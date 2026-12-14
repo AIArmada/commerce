@@ -17,6 +17,7 @@ return new class extends Migration
             $table->foreignUuid('link_id')->nullable()->index();
             $table->uuid('canonical_tracking_link_id')->nullable()->index();
             $table->uuid('verified_click_id')->nullable()->index();
+            $table->uuid('local_order_id')->nullable()->unique();
             $table->timestampTz('verified_clicked_at')->nullable();
             $table->uuid('canonical_promotion_code_id')->nullable()->index();
             $table->string('redemption_evidence_key', 64)->nullable()->unique();

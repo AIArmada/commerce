@@ -13,6 +13,7 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Actions\FulfillConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\RecordOrderAttribution;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\SupersedeConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
+use AIArmada\AffiliateNetwork\Features\Ledger\Queries\ResolveLocalOrderLeg;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Orders\Events\CommissionAttributionRequired;
@@ -30,6 +31,7 @@ final class FinalizeNetworkAttribution
         private readonly Fulfillment $fulfillment,
         private readonly AffiliateIdentityResolver $identities,
         private readonly RecordOrderAttribution $orderAttribution,
+        private readonly ResolveLocalOrderLeg $localOrderLeg,
     ) {}
 
     public function handle(CommissionAttributionRequired $event): void
@@ -52,10 +54,7 @@ final class FinalizeNetworkAttribution
             return;
         }
 
-        $leg = NetworkConversionLeg::query()
-            ->withoutGlobalScopes()
-            ->whereKey($legId)
-            ->first();
+        $leg = $this->localOrderLeg->execute($order, $attribution);
 
         if (! $leg instanceof NetworkConversionLeg || $leg->status !== LegStatus::Provisional) {
             return;

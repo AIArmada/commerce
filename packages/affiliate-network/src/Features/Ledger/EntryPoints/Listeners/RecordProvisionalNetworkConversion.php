@@ -12,6 +12,7 @@ use AIArmada\AffiliateNetwork\Features\Attribution\Api\AttributionApi;
 use AIArmada\AffiliateNetwork\Features\Attribution\Api\OfferLinkRecord;
 use AIArmada\AffiliateNetwork\Features\Catalog\Api\CatalogApi;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\RecordNetworkConversion;
+use AIArmada\AffiliateNetwork\Features\Ledger\Queries\ResolveLocalOrderLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\RecordOrderAttribution;
 use AIArmada\AffiliateNetwork\Platform\AttributionCookie;
 use AIArmada\Orders\Events\CommissionAttributionRequired;
@@ -25,6 +26,7 @@ final class RecordProvisionalNetworkConversion
         private readonly CatalogApi $catalog,
         private readonly RecordNetworkConversion $recordConversion,
         private readonly RecordOrderAttribution $orderAttribution,
+        private readonly ResolveLocalOrderLeg $localOrderLeg,
     ) {}
 
     public function handle(CommissionAttributionRequired $event): void
@@ -39,6 +41,9 @@ final class RecordProvisionalNetworkConversion
         $stored = $metadata['network_attribution'] ?? null;
 
         if (is_array($stored) && is_string($stored['leg_id'] ?? null) && $stored['leg_id'] !== '') {
+            $leg = $this->localOrderLeg->execute($order, $stored);
+            $this->orderAttribution->writeTouch($order, $leg?->verified_clicked_at?->toIso8601String());
+
             return;
         }
 
@@ -98,6 +103,7 @@ final class RecordProvisionalNetworkConversion
                 subId3: $attribution['sub3'],
                 occurredAt: $occurredAt,
                 verifiedClickId: $attribution['click_id'],
+                localOrderId: (string) $order->getKey(),
             );
         } catch (AffiliateProfileRequired | CapExceededException | InvalidArgumentException | RestrictionViolatedException) {
             $this->orderAttribution->writeTouch($order, null);

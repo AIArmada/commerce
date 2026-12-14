@@ -26,6 +26,7 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property string|null $redemption_evidence_key
  * @property string|null $redemption_reference
  * @property string|null $canonical_tracking_link_id
+ * @property string|null $local_order_id
  * @property string|null $verified_click_id
  * @property CarbonImmutable|null $verified_clicked_at
  * @property string|null $link_id
@@ -101,6 +102,7 @@ class NetworkConversionLeg extends Model implements Auditable
     protected $fillable = [
         'link_id',
         'canonical_tracking_link_id',
+        'local_order_id',
         'verified_click_id',
         'verified_clicked_at',
         'canonical_promotion_code_id',
@@ -166,8 +168,8 @@ class NetworkConversionLeg extends Model implements Auditable
     protected static function booted(): void
     {
         static::updating(function (self $leg): void {
-            if ($leg->isDirty(['payout_operator', 'canonical_tracking_link_id', 'verified_click_id', 'verified_clicked_at', 'canonical_promotion_code_id', 'redemption_evidence_key', 'redemption_reference'])) {
-                throw new LogicException('A conversion cannot change its payout operator or canonical tracking link.');
+            if ($leg->isDirty(['payout_operator', 'canonical_tracking_link_id', 'local_order_id', 'verified_click_id', 'verified_clicked_at', 'canonical_promotion_code_id', 'redemption_evidence_key', 'redemption_reference'])) {
+                throw new LogicException('A conversion cannot change its payout operator, order binding or canonical promotion evidence.');
             }
         });
     }

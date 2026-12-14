@@ -62,7 +62,12 @@ final class PostConversionLeg
         ?ExternalCommissionOutcome $externalCommission = null,
         ?VerifiedManagedRedemption $redemption = null,
         ?string $verifiedClickId = null,
+        ?string $localOrderId = null,
     ): NetworkConversionLeg {
+        if ($localOrderId !== null && ($status !== LegStatus::Provisional || $verifiedClickId === null || $occurredAt === null)) {
+            throw new InvalidArgumentException('Local checkout requires a provisional conversion with verified click and payment occurrence.');
+        }
+
         $reportedOccurrence = $occurredAt?->startOfSecond();
         $siteId ??= $this->catalog->findOfferUnscoped($offerId)?->siteId;
 
@@ -79,7 +84,7 @@ final class PostConversionLeg
         $existing = $this->findByIdempotencyKey($idempotencyKey);
 
         if ($existing instanceof NetworkConversionLeg) {
-            $this->assertReplayMatches($existing, $affiliateId, $offerId, $siteId, $eventType, $revenueMinor, $currency, $linkId, $couponCode, $reportedOccurrence, $externalCommission, $redemption, $verifiedClickId);
+            $this->assertReplayMatches($existing, $affiliateId, $offerId, $siteId, $eventType, $revenueMinor, $currency, $linkId, $couponCode, $reportedOccurrence, $externalCommission, $redemption, $verifiedClickId, $localOrderId);
 
             return $existing;
         }
@@ -88,7 +93,7 @@ final class PostConversionLeg
         $connection = (new NetworkConversionLeg)->getConnection();
 
         try {
-            $leg = $connection->transaction(function () use ($affiliateId, $connection, $offerId, $idempotencyKey, $siteId, $revenueMinor, $currency, $externalReference, $eventType, $status, $linkId, $couponCode, $linkCode, $subId, $subId2, $subId3, $metadata, $occurredAt, $reportedOccurrence, $country, $channel, $device, $externalCommission, $redemption, $verifiedClickId): NetworkConversionLeg {
+            $leg = $connection->transaction(function () use ($affiliateId, $connection, $offerId, $idempotencyKey, $siteId, $revenueMinor, $currency, $externalReference, $eventType, $status, $linkId, $couponCode, $linkCode, $subId, $subId2, $subId3, $metadata, $occurredAt, $reportedOccurrence, $country, $channel, $device, $externalCommission, $redemption, $verifiedClickId, $localOrderId): NetworkConversionLeg {
                 $this->affiliateProfileGuard->lockForWrite($affiliateId, spl_object_id($connection));
                 $offer = $this->catalog->lockOfferUnscoped($offerId, spl_object_id($connection));
 
@@ -105,7 +110,7 @@ final class PostConversionLeg
                 $existing = $this->findByIdempotencyKey($idempotencyKey);
 
                 if ($existing instanceof NetworkConversionLeg) {
-                    $this->assertReplayMatches($existing, $affiliateId, $offerId, $siteId, $eventType, $revenueMinor, $currency, $linkId, $couponCode, $reportedOccurrence, $externalCommission, $redemption, $verifiedClickId);
+                    $this->assertReplayMatches($existing, $affiliateId, $offerId, $siteId, $eventType, $revenueMinor, $currency, $linkId, $couponCode, $reportedOccurrence, $externalCommission, $redemption, $verifiedClickId, $localOrderId);
 
                     return $existing;
                 }
@@ -227,6 +232,7 @@ final class PostConversionLeg
                     'link_id' => $linkId,
                     'canonical_tracking_link_id' => $canonicalTrackingLinkId,
                     'verified_click_id' => $verifiedClickId,
+                    'local_order_id' => $localOrderId,
                     'verified_clicked_at' => $verifiedTouch,
                     'canonical_promotion_code_id' => $canonicalPromotionCodeId,
                     'redemption_evidence_key' => $redemption?->key(),
@@ -278,10 +284,14 @@ final class PostConversionLeg
                     throw new InvalidArgumentException('Promotion redemption evidence has already been consumed.', previous: $exception);
                 }
 
+                if ($localOrderId !== null && NetworkConversionLeg::query()->withoutGlobalScopes()->where('local_order_id', $localOrderId)->exists()) {
+                    throw new InvalidArgumentException('Local order is already bound to a different commercial conversion.', previous: $exception);
+                }
+
                 throw $exception;
             }
 
-            $this->assertReplayMatches($existing, $affiliateId, $offerId, $siteId, $eventType, $revenueMinor, $currency, $linkId, $couponCode, $reportedOccurrence, $externalCommission, $redemption, $verifiedClickId);
+            $this->assertReplayMatches($existing, $affiliateId, $offerId, $siteId, $eventType, $revenueMinor, $currency, $linkId, $couponCode, $reportedOccurrence, $externalCommission, $redemption, $verifiedClickId, $localOrderId);
 
             return $existing;
         }
@@ -289,7 +299,7 @@ final class PostConversionLeg
         return $leg;
     }
 
-    private function assertReplayMatches(NetworkConversionLeg $existing, string $affiliateId, string $offerId, ?string $siteId, string $eventType, int $revenueMinor, ?string $currency, ?string $linkId, ?string $couponCode, ?CarbonImmutable $reportedOccurrence, ?ExternalCommissionOutcome $externalCommission, ?VerifiedManagedRedemption $redemption, ?string $verifiedClickId): void
+    private function assertReplayMatches(NetworkConversionLeg $existing, string $affiliateId, string $offerId, ?string $siteId, string $eventType, int $revenueMinor, ?string $currency, ?string $linkId, ?string $couponCode, ?CarbonImmutable $reportedOccurrence, ?ExternalCommissionOutcome $externalCommission, ?VerifiedManagedRedemption $redemption, ?string $verifiedClickId, ?string $localOrderId): void
     {
         if ($existing->affiliate_id !== $affiliateId
             || $existing->offer_id !== $offerId
@@ -297,6 +307,7 @@ final class PostConversionLeg
             || $existing->event_type !== $eventType
             || $existing->link_id !== $linkId
             || $existing->verified_click_id !== $verifiedClickId
+            || ($localOrderId !== null && $existing->local_order_id !== $localOrderId)
             || ($reportedOccurrence !== null && ! $existing->occurred_at->equalTo($reportedOccurrence))
             || $existing->coupon_code !== $couponCode
             || $existing->redemption_evidence_key !== $redemption?->key()

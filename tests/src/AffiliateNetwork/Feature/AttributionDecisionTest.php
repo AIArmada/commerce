@@ -332,6 +332,30 @@ describe('attribution decision', function (): void {
             ->and($this->link->fresh()->conversions)->toBe(0);
     });
 
+    test('a different paid order cannot reuse a provisional leg pointer', function (): void {
+        decisionAttributionRequest('affiliate_network_link', $this->link);
+        $order = Order::factory()->paid()->create();
+        app(RecordProvisionalNetworkConversion::class)->handle(new CommissionAttributionRequired($order));
+        $leg = NetworkConversionLeg::query()->sole();
+
+        $metadata = $order->fresh()->metadata;
+        $metadata['attribution_winner'] = 'network';
+        $metadata['attribution_decision_reason'] = 'network_last_touch';
+        $other = Order::factory()->paid()->create(['metadata' => $metadata]);
+
+        app(RecordProvisionalNetworkConversion::class)->handle(new CommissionAttributionRequired($other));
+        app(FinalizeNetworkAttribution::class)->handle(new CommissionAttributionRequired($other->fresh()));
+
+        expect($other->fresh()->metadata['network_touch_at'])->toBeNull()
+            ->and($leg->fresh()->status)->toBe(LegStatus::Provisional)
+            ->and($leg->local_order_id)->toBe((string) $order->getKey());
+
+        $order->update(['metadata' => $metadata]);
+        app(FinalizeNetworkAttribution::class)->handle(new CommissionAttributionRequired($order->fresh()));
+
+        expect($leg->fresh()->status)->toBe(LegStatus::Posted);
+    });
+
     test('finalizer supersedes the leg when the engine wins', function (): void {
         decisionAttributionRequest('affiliate_network_link', $this->link);
 
