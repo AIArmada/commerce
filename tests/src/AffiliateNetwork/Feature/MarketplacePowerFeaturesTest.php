@@ -34,6 +34,7 @@ use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Event;
 
 function marketplaceAffiliate(): Affiliate
@@ -462,7 +463,7 @@ test('a merchant can assign a coupon to an independently owned creator only for 
     $affiliate = OwnerContext::withOwner($creator, fn (): Affiliate => marketplaceAffiliate());
 
     expect(fn () => OwnerContext::withOwner($stranger, fn () => app(AssignOfferCoupon::class)->execute($offer->id, $affiliate->id, 'DENIED')))
-        ->toThrow(RuntimeException::class);
+        ->toThrow(AuthorizationException::class);
 
     $coupon = OwnerContext::withOwner($merchant, fn (): AffiliateOfferCoupon => app(AssignOfferCoupon::class)->execute($offer->id, $affiliate->id, 'AUTHORIZED'));
 

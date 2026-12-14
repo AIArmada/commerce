@@ -13,12 +13,12 @@ use AIArmada\AffiliateNetwork\Features\Ledger\EntryPoints\Listeners\RecordProvis
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\AffiliateNetwork\Platform\AttributionCookie;
-use AIArmada\Affiliates\AffiliatesServiceProvider;
 use AIArmada\Affiliates\Features\Attribution\Api\CartAttribution;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use AIArmada\Affiliates\Features\Conversions\Actions\RecordAffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\Api\OrderCommissionPipeline;
 use AIArmada\Affiliates\Features\Conversions\EntryPoints\Listeners\RunOrderCommissionPipeline;
+use AIArmada\Affiliates\Features\Conversions\FeatureServiceProvider as ConversionsFeatureServiceProvider;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Cart\Cart;
@@ -197,7 +197,7 @@ describe('attribution decision', function (): void {
 
         config(['affiliate-network.checkout.enabled' => true]);
         Event::forget(CommissionAttributionRequired::class);
-        (new AffiliatesServiceProvider(app()))->packageBooted();
+        (new ConversionsFeatureServiceProvider(app()))->boot();
         OwnerContext::withOwner($owner, fn () => event(new CommissionAttributionRequired($order)));
 
         $metadata = OwnerContext::withOwner($owner, fn (): array => $order->fresh()->metadata);
