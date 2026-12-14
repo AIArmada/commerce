@@ -195,6 +195,33 @@ describe('offer marketplace relation managers', function (): void {
             ->and($deal->affiliate_id)->toBe('aff-deal-1');
     });
 
+    test('network administrator manages a merchant scoped deal without changing canonical commission terms', function (): void {
+        config(['affiliate-network.owner.enabled' => true]);
+        $merchant = User::factory()->create();
+        $site = OwnerContext::withOwner($merchant, fn (): AffiliateSite => AffiliateSite::factory()->verified()->forOwner($merchant)->create());
+        $offer = OwnerContext::withOwner($merchant, fn (): AffiliateOffer => AffiliateOffer::factory()->forSite($site)->create());
+        $manager = new DealsRelationManager;
+        $manager->ownerRecord = $offer;
+        $host = new PhasefourHostComponent;
+        $table = $manager->table(Table::make($host));
+        $action = $table->getHeaderActions()[0];
+        $action->livewire($host);
+        $action->record(null);
+        $action->call(['data' => ['affiliate_id' => 'merchant-scoped-deal', 'network_fee_bp' => 350]]);
+
+        $deal = OwnerContext::withOwner($merchant, fn (): AffiliateOfferDeal => AffiliateOfferDeal::query()->where('offer_id', $offer->id)->sole());
+
+        expect($deal->network_fee_bp)->toBe(350)
+            ->and($deal->rate_base_bp)->toBeNull();
+
+        $revoke = $table->getAction('revoke');
+        $revoke->livewire($host);
+        $revoke->record($deal);
+        $revoke->call();
+
+        expect(OwnerContext::withOwner($merchant, fn (): bool => (bool) $deal->fresh()->is_active))->toBeFalse();
+    });
+
     test('network administrator assigns and revokes a coupon across merchant and creator ownership', function (): void {
         config(['affiliate-network.owner.enabled' => true, 'affiliates.owner.enabled' => true]);
         $merchant = User::factory()->create();

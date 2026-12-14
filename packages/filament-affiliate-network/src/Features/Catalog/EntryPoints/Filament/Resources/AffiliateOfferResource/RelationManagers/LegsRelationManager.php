@@ -65,6 +65,21 @@ final class LegsRelationManager extends RelationManager
                     ->badge()
                     ->toggleable(),
 
+                TextColumn::make('managed_program_id')
+                    ->label('Canonical program')
+                    ->copyable()
+                    ->toggleable(isToggledHiddenByDefault: true),
+
+                TextColumn::make('local_order_id')
+                    ->label('Native order')
+                    ->copyable()
+                    ->toggleable(isToggledHiddenByDefault: true),
+
+                TextColumn::make('metadata.attribution_winner')
+                    ->label('Attribution winner')
+                    ->badge()
+                    ->toggleable(isToggledHiddenByDefault: true),
+
                 TextColumn::make('coupon_code')
                     ->label('Coupon')
                     ->toggleable(isToggledHiddenByDefault: true),
@@ -92,7 +107,7 @@ final class LegsRelationManager extends RelationManager
                     ->sortable(),
 
                 TextColumn::make('payout_minor')
-                    ->label('Payout')
+                    ->label('Creator obligation')
                     ->formatStateUsing(fn (NetworkConversionLeg $record): string => MoneyFormatter::formatMinor($record->payout_minor, $record->commission_currency))
                     ->badge()
                     ->color('info')
