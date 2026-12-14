@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace AIArmada\Affiliates\Features\Payouts\Actions;
 
+use AIArmada\Affiliates\Exceptions\PayoutCompletionBlockedException;
 use AIArmada\Affiliates\Features\Conversions\Api\PayoutConversionSettlement;
 use AIArmada\Affiliates\Features\Payouts\Api\PayoutRelease;
 use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayout;
 use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayoutEvent;
 use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayoutOperation;
+use AIArmada\Affiliates\Features\Payouts\Queries\PayoutOperationQuery;
 use AIArmada\Affiliates\Features\Payouts\States\CancelledPayout;
 use AIArmada\Affiliates\Features\Payouts\States\CompletedPayout;
 use AIArmada\Affiliates\Features\Payouts\States\FailedPayout;
@@ -46,6 +48,7 @@ final readonly class UpdatePayoutStatus
         ?string $notes = null,
         array $metadata = [],
         bool $retainNote = false,
+        ?string $providerLease = null,
     ): AffiliatePayout {
         if ((new AffiliatePayoutEvent)->getConnection() !== $payout->getConnection()
             || (new AffiliatePayoutOperation)->getConnection() !== $payout->getConnection()) {
@@ -54,16 +57,26 @@ final readonly class UpdatePayoutStatus
 
         $connection = $payout->getConnection();
 
-        return $connection->transaction(function () use ($payout, $status, $notes, $metadata, $retainNote, $connection): AffiliatePayout {
+        return $connection->transaction(function () use ($payout, $status, $notes, $metadata, $retainNote, $connection, $providerLease): AffiliatePayout {
             $locked = AffiliatePayout::query()->lockForUpdate()->whereKey($payout->getKey())->firstOrFail();
             $owner = OwnerContext::fromTypeAndIdOrFail($locked->owner_type, $locked->owner_id);
 
-            return OwnerContext::withOwner($owner, function () use ($locked, $status, $notes, $metadata, $retainNote, $connection): AffiliatePayout {
+            return OwnerContext::withOwner($owner, function () use ($locked, $status, $notes, $metadata, $retainNote, $connection, $providerLease): AffiliatePayout {
                 $from = $locked->status;
                 $newStatus = PayoutStatus::fromString($status, $locked);
 
                 if ($from->equals($newStatus::class)) {
                     return $locked->refresh();
+                }
+
+                if ($newStatus->equals(CompletedPayout::class) || $newStatus->equals(FailedPayout::class) || $newStatus->equals(CancelledPayout::class)) {
+                    $operation = PayoutOperationQuery::forPayout($locked, $owner)->lockForUpdate()->first();
+                    $providerOutstanding = $operation !== null && in_array($operation->status, ['submitting', 'submitted', 'unknown', 'reversing'], true);
+
+                    if (($providerOutstanding || $providerLease !== null)
+                        && (! $providerOutstanding || $providerLease === null || $operation?->lease_expires_at?->toISOString() !== $providerLease)) {
+                        throw new PayoutCompletionBlockedException('An unresolved provider operation must be reconciled before changing payout status.');
+                    }
                 }
 
                 $overrideReason = null;

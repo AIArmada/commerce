@@ -356,6 +356,7 @@ final readonly class ProcessAffiliatePayout
                         CompletedPayout::value(),
                         'Provider outcome: completed',
                         $metadata,
+                        providerLease: $leaseExpiresAt,
                     );
                     $operation->refresh();
                     if (! $locked->forceFill([
@@ -412,6 +413,7 @@ final readonly class ProcessAffiliatePayout
                         FailedPayout::value(),
                         'Provider outcome: failed' . ($result->failureCode !== null ? ' (' . $result->failureCode . ')' : ''),
                         $metadata,
+                        providerLease: $leaseExpiresAt,
                     );
                     $operation->refresh();
                     if (! $locked->forceFill(['external_reference' => $reference])->save()) {

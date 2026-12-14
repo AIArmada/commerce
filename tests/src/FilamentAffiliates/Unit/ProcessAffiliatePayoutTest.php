@@ -10,6 +10,7 @@ use AIArmada\Affiliates\Data\PayoutStatusResult;
 use AIArmada\Affiliates\Drivers\Payouts\PayoutProcessorFactory;
 use AIArmada\Affiliates\Enums\CommissionType;
 use AIArmada\Affiliates\Enums\PayoutMethodType;
+use AIArmada\Affiliates\Exceptions\PayoutCompletionBlockedException;
 use AIArmada\Affiliates\Features\Conversions\Actions\ApplyConversionAccounting;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateBalance;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
@@ -20,6 +21,7 @@ use AIArmada\Affiliates\Features\Identity\Api\AffiliateLifecycle;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Payouts\Actions\CreatePayout;
 use AIArmada\Affiliates\Features\Payouts\Actions\ProcessAffiliatePayout;
+use AIArmada\Affiliates\Features\Payouts\Api\PayoutAdministration;
 use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayout;
 use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayoutEvent;
 use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayoutMethod;
@@ -490,3 +492,18 @@ test('conflicting or missing provider lookup cannot settle or resubmit a known p
         ->and($operation->funds_released_at)->toBeNull()
         ->and(AffiliateConversion::query()->where('affiliate_payout_id', $payout->id)->firstOrFail()->status->equals(ApprovedConversion::class))->toBeTrue();
 })->with(['completed', 'failed', 'pending', 'not_found']);
+
+test('operator status changes cannot settle or release an unresolved provider operation', function (string $providerStatus, string $terminalStatus): void {
+    $affiliate = createProcessPayoutAffiliate();
+    $payout = createProcessPayout($affiliate);
+    $operation = AffiliatePayoutOperation::query()->findOrFail($payout->affiliate_payout_operation_id);
+    $payout->forceFill(['status' => ProcessingPayout::class])->save();
+    $operation->forceFill(['status' => $providerStatus, 'lease_expires_at' => null])->save();
+
+    expect(fn () => app(PayoutAdministration::class)->updateStatus($payout->id, $terminalStatus))
+        ->toThrow(PayoutCompletionBlockedException::class, 'unresolved provider operation')
+        ->and($payout->fresh()->status->equals(ProcessingPayout::class))->toBeTrue()
+        ->and($operation->fresh()->status)->toBe($providerStatus)
+        ->and($operation->fresh()->funds_released_at)->toBeNull()
+        ->and(AffiliateConversion::query()->where('affiliate_payout_id', $payout->id)->firstOrFail()->status->equals(ApprovedConversion::class))->toBeTrue();
+})->with(['submitting', 'submitted', 'unknown', 'reversing'])->with(['completed', 'failed', 'cancelled']);

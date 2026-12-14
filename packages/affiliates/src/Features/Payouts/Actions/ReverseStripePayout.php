@@ -134,6 +134,7 @@ final readonly class ReverseStripePayout implements PayoutReversal
                     FailedPayout::value(),
                     'Provider transfer reversed.',
                     ['provider' => 'stripe', 'provider_status' => 'reversed'],
+                    providerLease: $claim['lease'],
                 );
 
                 if (! $operation->refresh()->forceFill([
