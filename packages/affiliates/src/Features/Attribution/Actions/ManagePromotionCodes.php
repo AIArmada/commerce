@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Affiliates\Features\Attribution\Actions;
 
+use AIArmada\Affiliates\Contracts\AffiliateRemovalGuard;
 use AIArmada\Affiliates\Features\Attribution\Api\PromotionCodeAdministration;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliatePromotionCode;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
@@ -11,11 +12,15 @@ use AIArmada\Affiliates\Features\Programs\Api\ProgramMembershipReader;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramReferenceReader;
 use AIArmada\Affiliates\Features\Programs\Api\TrackingProgramGuard;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
+use LogicException;
 use RuntimeException;
 
-final readonly class ManagePromotionCodes implements PromotionCodeAdministration
+final readonly class ManagePromotionCodes implements AffiliateRemovalGuard, PromotionCodeAdministration
 {
     public function __construct(
         private AffiliateProfileReader $profiles,
@@ -87,11 +92,45 @@ final readonly class ManagePromotionCodes implements PromotionCodeAdministration
             return false;
         }
 
-        $promotion = AffiliatePromotionCode::query()->where('affiliate_id', $affiliateId)
-            ->where('program_id', $programId)->where('scope_reference', $scopeReference)
-            ->where('code', mb_strtoupper(mb_trim($code)))->find($id);
+        $connection = (new AffiliatePromotionCode)->getConnection();
 
-        return $promotion !== null && $promotion->isActiveAt($at);
+        try {
+            return $connection->transaction(function () use ($id, $affiliateId, $programId, $scopeReference, $code, $at, $connection): bool {
+                $this->assertEligible($affiliateId, $programId, spl_object_id($connection));
+                $promotion = AffiliatePromotionCode::query()->where('affiliate_id', $affiliateId)
+                    ->where('program_id', $programId)->where('scope_reference', $scopeReference)
+                    ->where('code', mb_strtoupper(mb_trim($code)))->sharedLock()->find($id);
+
+                return $promotion !== null && $promotion->isActiveAt($at);
+            });
+        } catch (AuthorizationException | InvalidArgumentException | ModelNotFoundException) {
+            return false;
+        }
+    }
+
+    public function assertCanRemove(string $affiliateId, int $connectionInstanceId): void
+    {
+        $this->assertConnection($connectionInstanceId);
+
+        if (AffiliatePromotionCode::query()->withoutGlobalScope('affiliate_owner')->where('affiliate_id', $affiliateId)->exists()) {
+            throw ValidationException::withMessages(['affiliate' => 'An affiliate with issued promotion codes cannot be deleted.']);
+        }
+    }
+
+    public function assertProgramCanBeRemoved(string $programId, int $connectionIdentity): void
+    {
+        $this->assertConnection($connectionIdentity);
+
+        if (AffiliatePromotionCode::query()->withoutGlobalScope('affiliate_owner')->where('program_id', $programId)->exists()) {
+            throw ValidationException::withMessages(['program' => 'A program with issued promotion codes cannot be deleted.']);
+        }
+    }
+
+    private function assertConnection(int $connectionIdentity): void
+    {
+        if (spl_object_id((new AffiliatePromotionCode)->getConnection()) !== $connectionIdentity) {
+            throw new LogicException('Promotion code administration requires a shared database connection.');
+        }
     }
 
     private function assertEligible(string $affiliateId, string $programId, int $connectionIdentity): void

@@ -10,6 +10,7 @@ use AIArmada\AffiliateNetwork\Exceptions\ApplicationAlreadySubmittedException;
 use AIArmada\AffiliateNetwork\Features\Attribution\Actions\AssignOfferCoupon;
 use AIArmada\AffiliateNetwork\Features\Attribution\Actions\RevokeOfferCoupon;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferCoupon;
+use AIArmada\AffiliateNetwork\Features\Attribution\Queries\ResolveOfferCouponQuery;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\AcceptOfferInvitation;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\ApplyToOffer;
@@ -22,6 +23,8 @@ use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferApplicati
 use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferDeal;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\PostConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
+use AIArmada\Affiliates\Features\Attribution\Api\PromotionCodeAdministration;
+use AIArmada\Affiliates\Features\Attribution\Models\AffiliatePromotionCode;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Event;
@@ -244,6 +247,29 @@ describe('power feature: linkless promo-code attribution', function (): void {
         app(RevokeOfferCoupon::class)->execute((string) $coupon->getKey());
 
         expect($coupon->fresh()->is_active)->toBeFalse();
+    });
+
+    test('managed coupons delegate issuance and revocation to canonical Affiliates codes', function (): void {
+        $offer = marketplaceOffer(['requires_approval' => false]);
+        $affiliate = marketplaceAffiliate();
+        manageNetworkOffer($offer, $affiliate);
+
+        $coupon = app(AssignOfferCoupon::class)->execute((string) $offer->getKey(), (string) $affiliate->getKey(), 'managed-10');
+        $code = AffiliatePromotionCode::query()->findOrFail($coupon->canonical_promotion_code_id);
+
+        expect($code->affiliate_id)->toBe((string) $affiliate->getKey())
+            ->and($code->program_id)->toBe($offer->managed_program_id)
+            ->and($code->scope_reference)->toBe($offer->site_id)
+            ->and($code->code)->toBe('MANAGED-10')
+            ->and(app(ResolveOfferCouponQuery::class)->forSite($offer->site_id, 'managed-10')?->id)->toBe($coupon->id);
+
+        app(PromotionCodeAdministration::class)->revoke($code->id, $code->affiliate_id, $code->program_id, $code->scope_reference);
+        expect(app(ResolveOfferCouponQuery::class)->forSite($offer->site_id, 'managed-10'))->toBeNull()
+            ->and($coupon->fresh()->is_active)->toBeTrue();
+
+        app(RevokeOfferCoupon::class)->execute($coupon->id);
+        expect($coupon->fresh()->is_active)->toBeFalse()
+            ->and($code->fresh()->revoked_at)->not->toBeNull();
     });
 
     test('a coupon-only conversion records without a link', function (): void {

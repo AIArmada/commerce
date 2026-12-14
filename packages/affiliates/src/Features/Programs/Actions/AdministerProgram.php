@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Affiliates\Features\Programs\Actions;
 
 use AIArmada\Affiliates\Contracts\CreativeAssetRemoval;
+use AIArmada\Affiliates\Features\Attribution\Api\PromotionCodeAdministration;
 use AIArmada\Affiliates\Features\Commissions\Api\ProgramCommissionCleanup;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramAdministration;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
@@ -62,6 +63,8 @@ final readonly class AdministerProgram implements ProgramAdministration
                     throw new RuntimeException('Program deletion requires a shared database connection.');
                 }
             }
+
+            app(PromotionCodeAdministration::class)->assertProgramCanBeRemoved($programId, spl_object_id($connection));
 
             AffiliateProgramMembership::query()->withoutGlobalScope('affiliate_owner')->where('program_id', $programId)->delete();
             AffiliateProgramTier::query()->withoutGlobalScope('program_owner')->where('program_id', $programId)->delete();

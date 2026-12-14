@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Affiliates\Features\Attribution\Models;
 
+use AIArmada\Affiliates\Features\Programs\Api\TrackingProgramGuard;
 use AIArmada\Affiliates\Models\Concerns\ScopesByAffiliateOwner;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -34,6 +35,10 @@ final class AffiliatePromotionCode extends Model
 
     protected static function booted(): void
     {
+        static::creating(function (self $code): void {
+            app(TrackingProgramGuard::class)->assertReference($code->program_id, spl_object_id($code->getConnection()));
+        });
+
         static::updating(function (self $code): void {
             if ($code->isDirty(['affiliate_id', 'program_id', 'scope_reference', 'code', 'starts_at', 'ends_at'])
                 || ($code->getOriginal('revoked_at') !== null && $code->isDirty('revoked_at'))) {

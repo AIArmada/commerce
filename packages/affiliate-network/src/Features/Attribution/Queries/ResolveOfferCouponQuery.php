@@ -29,7 +29,7 @@ final class ResolveOfferCouponQuery
         }
 
         $offer = $this->catalog->findOfferUnscoped($coupon->offer_id);
-        if ($offer === null || ($offer->managedProgramId !== null && ($coupon->canonical_promotion_code_id === null
+        if ($offer === null || $offer->managedProgramId !== $coupon->canonical_program_id || ($offer->managedProgramId !== null && ($coupon->canonical_promotion_code_id === null
             || $coupon->canonical_program_id !== $offer->managedProgramId
             || ! app()->bound(ManagedPromotionCodes::class)
             || ! app(ManagedPromotionCodes::class)->isActive($coupon->canonical_promotion_code_id, $coupon->affiliate_id, $offer->managedProgramId, $coupon->site_id, $coupon->code, $at)))) {

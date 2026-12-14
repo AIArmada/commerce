@@ -12,5 +12,7 @@ interface PromotionCodeAdministration
 
     public function revoke(string $id, string $affiliateId, string $programId, string $scopeReference): void;
 
+    public function assertProgramCanBeRemoved(string $programId, int $connectionIdentity): void;
+
     public function isActive(string $id, string $affiliateId, string $programId, string $scopeReference, string $code, CarbonImmutable $at): bool;
 }

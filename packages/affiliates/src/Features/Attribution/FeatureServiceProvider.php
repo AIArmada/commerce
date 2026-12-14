@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Affiliates\Features\Attribution;
 
+use AIArmada\Affiliates\Contracts\AffiliateRemovalGuard;
 use AIArmada\Links\Contracts\LinkGateInterface;
 use AIArmada\Links\Events\LinkClicked;
 use AIArmada\Links\LinksServiceProvider;
@@ -34,6 +35,7 @@ final class FeatureServiceProvider extends ServiceProvider
         $app->bind(Api\CartAttribution::class, Actions\AttachAffiliateToCart::class);
         $app->bind(Api\TrackingLinkAdministration::class, Actions\ManageTrackingLinks::class);
         $app->bind(Api\PromotionCodeAdministration::class, Actions\ManagePromotionCodes::class);
+        $app->tag([Actions\ManagePromotionCodes::class], AffiliateRemovalGuard::class);
         $app->bind(Api\TrackingLinkReader::class, Queries\ReadTrackingLinks::class);
     }
 
