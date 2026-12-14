@@ -94,7 +94,7 @@ final class CreateOfferLink
                     throw AffiliatesNotInstalled::forFeature('managed promotion');
                 }
 
-                app(ManagedProgramCommission::class)->assertEligible($offer->managedProgramId, $lockedSite->ownerType, $lockedSite->ownerId, $affiliateId, $offer->currency, CarbonImmutable::now(), spl_object_id($connection));
+                app(ManagedProgramCommission::class)->assertEligible($offer->managedProgramId, $lockedSite->ownerType, $lockedSite->ownerId, $affiliateId, $offer->currency, CarbonImmutable::now(), spl_object_id($connection), $offer->siteId, $offer->id, $offer->payoutOperator->value);
             }
 
             $offerLink = AffiliateOfferLink::create([

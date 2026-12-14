@@ -9,7 +9,10 @@ use AIArmada\Affiliates\Features\Commissions\Api\CommissionRuleCalculation;
 use AIArmada\Affiliates\Features\Commissions\Api\CommissionSchedule;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramMembershipReader;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramParticipationReader;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramParticipationScope;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramReferenceReader;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
 
@@ -20,6 +23,7 @@ final readonly class AffiliateManagedProgramCommission implements ManagedProgram
         private ProgramMembershipReader $memberships,
         private CommissionRuleCalculation $commissions,
         private AffiliateProfileReader $profiles,
+        private ProgramParticipationReader $participation,
     ) {}
 
     public function assertProgram(string $programId, ?string $ownerType, string | int | null $ownerId, int $connectionIdentity): void
@@ -29,7 +33,7 @@ final readonly class AffiliateManagedProgramCommission implements ManagedProgram
         }
     }
 
-    public function assertEligible(string $programId, ?string $ownerType, string | int | null $ownerId, string $affiliateId, ?string $currency, CarbonImmutable $occurredAt, int $connectionIdentity): void
+    public function assertEligible(string $programId, ?string $ownerType, string | int | null $ownerId, string $affiliateId, ?string $currency, CarbonImmutable $occurredAt, int $connectionIdentity, string $siteId, string $offerId, string $operatorReference): ?string
     {
         $profile = $this->profiles->lock($affiliateId, $connectionIdentity);
 
@@ -39,6 +43,18 @@ final readonly class AffiliateManagedProgramCommission implements ManagedProgram
 
         $this->assertProgram($programId, $ownerType, $ownerId, $connectionIdentity);
 
+        if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled
+            && ($profile->reference->ownerType !== $ownerType || $profile->reference->ownerId !== ($ownerId === null ? null : (string) $ownerId))) {
+            $eligible = $this->participation->lockEligible($affiliateId, $programId, new ProgramParticipationScope($siteId, $offerId, $operatorReference), $occurredAt, $connectionIdentity);
+
+            if ($eligible->programOwnerType !== $ownerType || $eligible->programOwnerId !== (string) $ownerId
+                || ($currency !== null && $eligible->terms->currency !== mb_strtoupper($currency))) {
+                throw new InvalidArgumentException('Managed participation requires matching merchant and currency.');
+            }
+
+            return $eligible->grantId;
+        }
+
         $terms = $this->programs->commissionTerms($programId, $connectionIdentity, $occurredAt);
         $membership = $this->memberships->lockForEligibility($affiliateId, $programId, $connectionIdentity);
 
@@ -47,12 +63,15 @@ final readonly class AffiliateManagedProgramCommission implements ManagedProgram
             || CarbonImmutable::parse($membership->approvedAt)->greaterThan($occurredAt)) {
             throw new InvalidArgumentException('Managed promotion requires an active program, matching currency and approved membership.');
         }
+
+        return null;
     }
 
     /** @return array{commission: int, schedule: array<string, mixed>} */
-    public function resolve(string $programId, ?string $ownerType, string | int | null $ownerId, ?string $subjectType, ?string $subjectKey, string $affiliateId, int $revenueMinor, string $currency, string $eventType, CarbonImmutable $occurredAt, bool $commit, int $connectionIdentity): array
+    public function resolve(string $programId, ?string $ownerType, string | int | null $ownerId, ?string $subjectType, ?string $subjectKey, string $affiliateId, int $revenueMinor, string $currency, string $eventType, CarbonImmutable $occurredAt, bool $commit, int $connectionIdentity, string $siteId, string $offerId, string $operatorReference): array
     {
-        $this->assertEligible($programId, $ownerType, $ownerId, $affiliateId, $currency, $occurredAt, $connectionIdentity);
+        $grantId = $this->assertEligible($programId, $ownerType, $ownerId, $affiliateId, $currency, $occurredAt, $connectionIdentity, $siteId, $offerId, $operatorReference);
+        $scope = $grantId === null ? null : new ProgramParticipationScope($siteId, $offerId, $operatorReference);
 
         $context = [
             'program_id' => $programId,
@@ -68,8 +87,8 @@ final readonly class AffiliateManagedProgramCommission implements ManagedProgram
         }
 
         $result = $commit
-            ? $this->commissions->calculate($affiliateId, $revenueMinor, $context, $occurredAt)
-            : $this->commissions->quote($affiliateId, $revenueMinor, $context, $occurredAt);
+            ? $this->commissions->calculate($affiliateId, $revenueMinor, $context, $occurredAt, $scope)
+            : $this->commissions->quote($affiliateId, $revenueMinor, $context, $occurredAt, $scope);
 
         $schedule = $result->metadata['schedule'] ?? null;
 

@@ -65,6 +65,30 @@ final readonly class ProgramParticipationQuery implements ProgramParticipationRe
         );
     }
 
+    public function lockIssued(string $grantId, string $affiliateId, string $programId, CarbonImmutable $occurredAt, int $connectionIdentity): ProgramParticipationEligibility
+    {
+        $connection = (new AffiliateProgramParticipationGrant)->getConnection();
+
+        if (spl_object_id($connection) !== $connectionIdentity || $connection->transactionLevel() === 0 || ! Str::isUuid($grantId)) {
+            throw new AuthorizationException('Issued participation requires an exact grant and active shared transaction.');
+        }
+
+        $grant = AffiliateProgramParticipationGrant::query()->withoutGlobalScope('program_owner')
+            ->whereKey($grantId)->where('affiliate_id', $affiliateId)->where('program_id', $programId)->first();
+
+        if ($grant === null) {
+            throw new AuthorizationException('Issued participation grant is unavailable.');
+        }
+
+        $eligible = $this->lockEligible($affiliateId, $programId, new ProgramParticipationScope($grant->scope_reference, $grant->agreement_reference, $grant->operator_reference), $occurredAt, $connectionIdentity);
+
+        if ($eligible->grantId !== $grantId) {
+            throw new AuthorizationException('Issued participation grant is no longer active.');
+        }
+
+        return $eligible;
+    }
+
     /** @return array{AffiliateProgramParticipationGrant, AffiliateProgram} */
     public function lockForCreator(AffiliateLifecycleReference $affiliate, string $programId, ProgramParticipationScope $scope, int $connectionIdentity): array
     {

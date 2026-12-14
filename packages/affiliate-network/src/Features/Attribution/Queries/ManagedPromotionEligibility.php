@@ -41,8 +41,11 @@ final readonly class ManagedPromotionEligibility
             $connection = (new AffiliateOfferLink)->getConnection();
 
             return OwnerContext::withOwner($owner, fn (): bool => $connection->transaction(function () use ($offer, $affiliateId, $connection): bool {
-                $site = $this->sites->findByIdUnscoped($offer->siteId);
-                if ($site === null || ! $site->isVerified()) {
+                $lockedOffer = $this->catalog->lockOfferUnscoped($offer->id, spl_object_id($connection));
+                $site = $this->sites->lockSiteUnscoped($offer->siteId, spl_object_id($connection));
+                if ($site === null || ! $site->isVerified() || $lockedOffer === null
+                    || $lockedOffer->siteId !== $site->id || $lockedOffer->managedProgramId !== $offer->managedProgramId
+                    || $lockedOffer->payoutOperator !== $offer->payoutOperator || ! $lockedOffer->isActiveAt(CarbonImmutable::now())) {
                     return false;
                 }
 
@@ -54,6 +57,9 @@ final readonly class ManagedPromotionEligibility
                     $offer->currency,
                     CarbonImmutable::now(),
                     spl_object_id($connection),
+                    $lockedOffer->siteId,
+                    $lockedOffer->id,
+                    $lockedOffer->payoutOperator->value,
                 );
 
                 return true;

@@ -9,4 +9,6 @@ use Carbon\CarbonImmutable;
 interface ProgramParticipationReader
 {
     public function lockEligible(string $affiliateId, string $programId, ProgramParticipationScope $scope, CarbonImmutable $occurredAt, int $connectionIdentity): ProgramParticipationEligibility;
+
+    public function lockIssued(string $grantId, string $affiliateId, string $programId, CarbonImmutable $occurredAt, int $connectionIdentity): ProgramParticipationEligibility;
 }
