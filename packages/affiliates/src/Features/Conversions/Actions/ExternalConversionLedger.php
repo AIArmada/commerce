@@ -577,7 +577,7 @@ final readonly class ExternalConversionLedger implements MerchantLedger, Verifie
                 'status' => $locked->status->equals(PaidConversion::class) ? ApprovedConversion::class : $locked->status::class,
                 'owner_type' => $locked->owner_type,
                 'owner_id' => $locked->owner_id,
-                'occurred_at' => $verifiedCorrection?->occurredAt ?? CarbonImmutable::now(),
+                'occurred_at' => $verifiedCorrection->occurredAt ?? CarbonImmutable::now(),
                 'metadata' => [
                     'adjustment_reference' => $adjustmentReference,
                     'adjustment_reason' => $reason,

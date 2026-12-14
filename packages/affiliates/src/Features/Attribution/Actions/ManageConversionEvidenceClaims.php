@@ -18,6 +18,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use RuntimeException;
 
@@ -100,12 +101,12 @@ final class ManageConversionEvidenceClaims implements ConversionEvidenceClaims
     }
 
     /**
-     * @param Builder<ConversionEvidenceClaim> $query
+     * @param  Builder<ConversionEvidenceClaim>  $query
      * @return list<ConversionEvidenceClaimRecord>
      */
     private function page(Builder $query, string $scope, ?string $afterId, int $limit): array
     {
-        if ($limit < 1 || $limit > 100 || ($afterId !== null && ! \Illuminate\Support\Str::isUuid($afterId))) {
+        if ($limit < 1 || $limit > 100 || ($afterId !== null && ! Str::isUuid($afterId))) {
             throw new InvalidArgumentException('Invalid claim page.');
         }
 
