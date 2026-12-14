@@ -11,7 +11,8 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Queries\ResolveLegOwnerQuery;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
+use RuntimeException;
 
 final class ConfirmConversionLeg
 {
@@ -19,6 +20,7 @@ final class ConfirmConversionLeg
         private readonly CatalogApi $catalog,
         private readonly SitesApi $sites,
         private readonly ResolveLegOwnerQuery $owners,
+        private readonly ReserveConversionFunding $funding,
     ) {}
 
     /**
@@ -34,7 +36,9 @@ final class ConfirmConversionLeg
      */
     private function confirm(NetworkConversionLeg $leg, array $decisionMetadata): NetworkConversionLeg
     {
-        return DB::transaction(function () use ($leg, $decisionMetadata): NetworkConversionLeg {
+        $connection = $leg->getConnection();
+
+        return $connection->transaction(function () use ($leg, $decisionMetadata, $connection): NetworkConversionLeg {
             $locked = NetworkConversionLeg::query()
                 ->withoutGlobalScopes()
                 ->whereKey($leg->getKey())
@@ -52,23 +56,41 @@ final class ConfirmConversionLeg
             $occurredAt = $locked->occurred_at ?? CarbonImmutable::now();
             $metadata = array_merge($locked->metadata ?? [], $decisionMetadata);
 
+            if ($locked->site_id === null) {
+                throw new InvalidArgumentException('Conversion confirmation requires a merchant site.');
+            }
+
+            $this->funding->execute(
+                (string) $locked->offer_id,
+                (string) $locked->affiliate_id,
+                $locked->site_id,
+                $locked->commission_minor,
+                $locked->payout_minor,
+                $occurredAt,
+                spl_object_id($connection),
+            );
+
             if ($lockingDays > 0) {
-                $locked->forceFill([
+                if (! $locked->forceFill([
                     'status' => LegStatus::Pending,
                     'locks_at' => $occurredAt->addDays($lockingDays),
                     'locked_at' => null,
                     'metadata' => $metadata === [] ? null : $metadata,
-                ])->save();
+                ])->save()) {
+                    throw new RuntimeException('Conversion confirmation was cancelled.');
+                }
 
                 return $locked;
             }
 
-            $locked->forceFill([
+            if (! $locked->forceFill([
                 'status' => LegStatus::Posted,
                 'locks_at' => null,
                 'locked_at' => CarbonImmutable::now(),
                 'metadata' => $metadata === [] ? null : $metadata,
-            ])->save();
+            ])->save()) {
+                throw new RuntimeException('Conversion confirmation was cancelled.');
+            }
 
             return $locked;
         });

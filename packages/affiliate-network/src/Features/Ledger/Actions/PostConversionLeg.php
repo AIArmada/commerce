@@ -7,7 +7,6 @@ namespace AIArmada\AffiliateNetwork\Features\Ledger\Actions;
 use AIArmada\AffiliateNetwork\Data\CommercialEventIdentity;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Data\RestrictionContext;
-use AIArmada\AffiliateNetwork\Exceptions\CapExceededException;
 use AIArmada\AffiliateNetwork\Exceptions\RestrictionViolatedException;
 use AIArmada\AffiliateNetwork\Features\Catalog\Api\CatalogApi;
 use AIArmada\AffiliateNetwork\Features\Catalog\Api\OfferRecord;
@@ -27,7 +26,7 @@ final class PostConversionLeg
         private readonly SitesApi $sites,
         private readonly EnrollmentApi $enrollments,
         private readonly AffiliateProfileGuard $affiliateProfileGuard,
-        private readonly CheckOfferCaps $caps,
+        private readonly ReserveConversionFunding $funding,
     ) {}
 
     /**
@@ -144,16 +143,8 @@ final class PostConversionLeg
                     'occurred_at' => $occurredAt,
                 ];
 
-                if (in_array($effectiveStatus, [LegStatus::Pending, LegStatus::Posted], true) && $commission > 0) {
-                    $this->caps->check($offerId, $affiliateId, $payout, $occurredAt, $commission);
-
-                    if ($site !== null && $site->prepaidBalanceMinor !== null) {
-                        if ($site->prepaidBalanceMinor < $commission) {
-                            throw CapExceededException::forOffer($offerId, 'site_prepaid_balance');
-                        }
-
-                        $this->sites->adjustPrepaidBalance($site->id, -$commission);
-                    }
+                if (in_array($effectiveStatus, [LegStatus::Pending, LegStatus::Posted], true)) {
+                    $this->funding->execute($offerId, $affiliateId, $siteId, $commission, $payout, $occurredAt, spl_object_id($connection));
                 }
 
                 return NetworkConversionLeg::create($attributes);

@@ -257,6 +257,39 @@ describe('ledger leg actions', function (): void {
             ->and($superseded->metadata['superseded_reason'])->toBe('engine_won');
     });
 
+    test('confirming a provisional leg reserves merchant funds exactly once', function (): void {
+        $link = booksFixtures();
+        $site = AffiliateSite::query()->findOrFail($link->site_id);
+        $site->update(['prepaid_balance_minor' => 1500, 'budget_currency' => 'MYR']);
+
+        $leg = postBooksLeg($link, 10000, 'MYR', 'BOOKS-FUND-CONFIRM', LegStatus::Provisional);
+
+        expect($site->fresh()->prepaid_balance_minor)->toBe(1500);
+
+        $confirm = app(ConfirmConversionLeg::class);
+        $confirm->execute($leg);
+        $confirm->execute($leg);
+
+        expect($site->fresh()->prepaid_balance_minor)->toBe(500)
+            ->and($leg->fresh()->status)->toBe(LegStatus::Posted);
+
+        app(ReverseConversionLeg::class)->execute((string) $leg->getKey(), 'refund');
+
+        expect($site->fresh()->prepaid_balance_minor)->toBe(1500);
+    });
+
+    test('insufficient funds prevent provisional confirmation without creating a payable leg', function (): void {
+        $link = booksFixtures();
+        $site = AffiliateSite::query()->findOrFail($link->site_id);
+        $site->update(['prepaid_balance_minor' => 500, 'budget_currency' => 'MYR']);
+
+        $leg = postBooksLeg($link, 10000, 'MYR', 'BOOKS-FUND-DENIED', LegStatus::Provisional);
+
+        expect(fn () => app(ConfirmConversionLeg::class)->execute($leg))->toThrow(CapExceededException::class)
+            ->and($leg->fresh()->status)->toBe(LegStatus::Provisional)
+            ->and($site->fresh()->prepaid_balance_minor)->toBe(500);
+    });
+
     test('reverse marks the leg and posts a negated companion', function (): void {
         $link = booksFixtures(['network_fee_bp' => 2000]);
         $leg = postBooksLeg($link, 10000, 'MYR', 'BOOKS-REV');
