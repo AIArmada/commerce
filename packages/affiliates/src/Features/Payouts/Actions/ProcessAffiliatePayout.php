@@ -80,6 +80,11 @@ final readonly class ProcessAffiliatePayout
                         return ['error' => PayoutResult::failure('The payout operation is missing.', 'MISSING_PAYOUT_OPERATION')];
                     }
 
+                    if ($locked->external_reference !== null && $operation->provider_reference !== null
+                        && $locked->external_reference !== $operation->provider_reference) {
+                        return ['error' => PayoutResult::unknown('PAYOUT_PROVIDER_REFERENCE_CONFLICT')];
+                    }
+
                     if ($locked->status->equals(CompletedPayout::class)) {
                         $reference = $locked->external_reference ?? $operation->provider_reference;
 
@@ -241,6 +246,15 @@ final readonly class ProcessAffiliatePayout
                 throw new PayoutCompletionBlockedException($exception->getMessage(), previous: $exception);
             }
 
+            if ($claim['reconcile'] && $knownReference !== null && mb_trim($knownReference) !== '') {
+                return $this->recordResult(
+                    $claimedPayout,
+                    PayoutResult::unknown('PROVIDER_REFERENCE_NOT_FOUND', $knownReference),
+                    leaseExpiresAt: $claim['lease_expires_at'],
+                    knownReference: $knownReference,
+                );
+            }
+
             return $this->recordResult(
                 $claimedPayout,
                 $processor->process($claim['request']),
@@ -281,7 +295,7 @@ final readonly class ProcessAffiliatePayout
         }
 
         $connection = $payout->getConnection();
-        $recorded = $connection->transaction(function () use ($payout, $result, $notes, $leaseExpiresAt, $knownReference): bool {
+        $recorded = $connection->transaction(function () use ($payout, $result, $notes, $leaseExpiresAt, $knownReference): ?PayoutResult {
             $lockedQuery = AffiliatePayout::query();
 
             if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
@@ -291,26 +305,44 @@ final readonly class ProcessAffiliatePayout
             $locked = $lockedQuery->lockForUpdate()->find($payout->getKey());
 
             if (! $locked instanceof AffiliatePayout) {
-                return false;
+                return null;
             }
 
-            return OwnerContext::withOwner($this->ownerContext($locked), function () use ($locked, $result, $notes, $leaseExpiresAt, $knownReference): bool {
+            return OwnerContext::withOwner($this->ownerContext($locked), function () use ($locked, $result, $notes, $leaseExpiresAt, $knownReference): ?PayoutResult {
                 $operation = PayoutOperationQuery::forPayout($locked, $locked->owner)->lockForUpdate()->first();
 
                 if (! $operation instanceof AffiliatePayoutOperation) {
-                    return false;
+                    return null;
                 }
 
                 if ($locked->status->equals(CompletedPayout::class) || $locked->status->equals(FailedPayout::class)) {
-                    return false;
+                    return null;
                 }
 
                 if ($leaseExpiresAt === null || $operation->lease_expires_at?->toISOString() !== $leaseExpiresAt) {
-                    return false;
+                    return null;
+                }
+
+                $storedReference = $operation->provider_reference ?? $locked->external_reference;
+                if (($locked->external_reference !== null && $operation->provider_reference !== null
+                        && $locked->external_reference !== $operation->provider_reference)
+                    || ($knownReference !== null && $storedReference !== null && $knownReference !== $storedReference)) {
+                    return null;
+                }
+
+                $canonicalReference = $storedReference ?? $knownReference;
+                $reportedReference = $result->externalReference;
+                if ($reportedReference !== null && mb_trim($reportedReference) === '') {
+                    $reportedReference = null;
+                }
+
+                if ($canonicalReference !== null && $reportedReference !== null && $canonicalReference !== $reportedReference) {
+                    $result = PayoutResult::unknown('PAYOUT_PROVIDER_REFERENCE_CONFLICT', $canonicalReference);
+                    $reportedReference = null;
                 }
 
                 $fromStatus = $locked->status->getValue();
-                $reference = $result->externalReference ?? $knownReference ?? $locked->external_reference ?? $operation->provider_reference;
+                $reference = $canonicalReference ?? $reportedReference;
                 $metadata = array_filter([
                     'provider' => $result->metadata['provider'] ?? null,
                     'provider_status' => $result->getStatus(),
@@ -411,11 +443,11 @@ final readonly class ProcessAffiliatePayout
                     }
                 }
 
-                return true;
+                return $result;
             });
         }, attempts: 3);
 
-        return $recorded ? $result : PayoutResult::unknown('PAYOUT_RESULT_NOT_RECORDED');
+        return $recorded ?? PayoutResult::unknown('PAYOUT_RESULT_NOT_RECORDED');
     }
 
     private function ownerContext(AffiliatePayout $payout): ?Model

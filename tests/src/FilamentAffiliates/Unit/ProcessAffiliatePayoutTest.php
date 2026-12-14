@@ -457,3 +457,36 @@ test('provider completion without a provider reference cannot mark conversions p
         ->and($operation->fresh()->funds_released_at)->toBeNull()
         ->and(AffiliateConversion::query()->where('affiliate_payout_id', $payout->id)->firstOrFail()->status->equals(ApprovedConversion::class))->toBeTrue();
 })->with([false, true]);
+
+test('conflicting or missing provider lookup cannot settle or resubmit a known payout', function (string $status): void {
+    $affiliate = createProcessPayoutAffiliate();
+    $payout = createProcessPayout($affiliate);
+    $operation = AffiliatePayoutOperation::query()->findOrFail($payout->affiliate_payout_operation_id);
+    $payout->forceFill(['status' => ProcessingPayout::class, 'external_reference' => 'original-reference'])->save();
+    $operation->forceFill([
+        'status' => 'submitted',
+        'provider_reference' => 'original-reference',
+        'lease_expires_at' => null,
+    ])->save();
+
+    useFakeSuccessProcessor();
+    $processor = Mockery::mock(ProcessAffiliatePayoutFakeSuccessProcessor::class)->makePartial();
+    $processor->shouldReceive('getStatus')->once()->andReturn(new PayoutStatusResult(
+        $status,
+        $status === 'not_found' ? null : 'unrelated-reference',
+    ));
+    $processor->shouldNotReceive('process');
+    app()->instance(ProcessAffiliatePayoutFakeSuccessProcessor::class, $processor);
+
+    $result = app(ProcessAffiliatePayout::class)->handle($payout);
+    $operation->refresh();
+
+    expect($result->isUnknown())->toBeTrue()
+        ->and($result->failureCode)->toBe($status === 'not_found' ? 'PROVIDER_REFERENCE_NOT_FOUND' : 'PAYOUT_PROVIDER_REFERENCE_CONFLICT')
+        ->and($payout->fresh()->status->equals(ProcessingPayout::class))->toBeTrue()
+        ->and($payout->fresh()->external_reference)->toBe('original-reference')
+        ->and($operation->provider_reference)->toBe('original-reference')
+        ->and($operation->status)->toBe('unknown')
+        ->and($operation->funds_released_at)->toBeNull()
+        ->and(AffiliateConversion::query()->where('affiliate_payout_id', $payout->id)->firstOrFail()->status->equals(ApprovedConversion::class))->toBeTrue();
+})->with(['completed', 'failed', 'pending', 'not_found']);
