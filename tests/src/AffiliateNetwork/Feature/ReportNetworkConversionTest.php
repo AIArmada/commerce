@@ -15,7 +15,9 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Queries\CreatorCommercialSummaryQu
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\AffiliateNetwork\Platform\AttributionCookie;
 use AIArmada\Affiliates\Features\Attribution\Api\AttributionDecision;
+use AIArmada\Affiliates\Features\Attribution\Api\MerchantEventEvidenceVerifier;
 use AIArmada\Affiliates\Features\Attribution\Api\PromotionRedemptionVerifier;
+use AIArmada\Affiliates\Features\Attribution\Api\VerifiedMerchantEvent;
 use AIArmada\Affiliates\Features\Attribution\Api\VerifiedPromotionRedemption;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
@@ -325,7 +327,7 @@ describe('ReportNetworkConversionController', function (): void {
     });
 
     test('managed program uses the Affiliates decision instead of a merchant asserted winner', function (): void {
-        [, $offer, $affiliate] = postbackFixtures('managed-decision.example');
+        [$site, $offer, $affiliate] = postbackFixtures('managed-decision.example');
         $offer->update(['requires_approval' => false]);
         manageNetworkOffer($offer, $affiliate);
         $link = app(CreateOfferLink::class)->execute((string) $offer->getKey(), (string) $affiliate->getKey());
@@ -338,8 +340,11 @@ describe('ReportNetworkConversionController', function (): void {
             'is_bot' => false,
         ]);
 
+        $occurredAt = CarbonImmutable::now()->startOfSecond();
         $payload = [
             'site' => 'managed-decision.example',
+            'occurred_at' => $occurredAt->toIso8601String(),
+            'currency' => 'MYR',
             'link_code' => $link->link->slug,
             'external_reference' => 'MANAGED-TIE',
             'revenue_minor' => 5000,
@@ -355,7 +360,39 @@ describe('ReportNetworkConversionController', function (): void {
         expect(reportConversion([...$payload, 'network_click_id' => $click->id], 'site-secret')->getStatusCode())->toBe(422);
         $click->update(['is_bot' => false]);
 
-        $response = reportConversion([...$payload, 'network_click_id' => $click->id], 'site-secret');
+        expect(reportConversion([...$payload, 'network_click_id' => $click->id], 'site-secret')->getStatusCode())->toBe(422)
+            ->and(NetworkConversionLeg::query()->exists())->toBeFalse();
+
+        $evidence = new VerifiedMerchantEvent(
+            provider: 'test-source',
+            providerEventId: 'merchant-event-tie',
+            scopeReference: $site->id,
+            externalReference: 'MANAGED-TIE',
+            eventType: 'purchase',
+            revenueMinor: 5000,
+            currency: 'MYR',
+            occurredAt: $occurredAt,
+            engineTouchAt: CarbonImmutable::parse($touch),
+            networkClickId: $click->id,
+        );
+        $verifier = Mockery::mock(MerchantEventEvidenceVerifier::class);
+        $verifier->shouldReceive('verify')->with($site->id, 'MANAGED-TIE', 'purchase')->times(3)->andReturn($evidence);
+        app()->instance(MerchantEventEvidenceVerifier::class, $verifier);
+
+        expect(reportConversion([...$payload, 'network_click_id' => $click->id, 'revenue_minor' => 5001], 'site-secret')->getStatusCode())->toBe(422)
+            ->and(NetworkConversionLeg::query()->exists())->toBeFalse();
+
+        $otherClick = LinkClick::create([
+            'link_id' => $link->link_id,
+            'subject_type' => $link->link->subject_type,
+            'subject_id' => $link->canonical_tracking_link_id,
+            'occurred_at' => CarbonImmutable::parse($touch),
+            'is_bot' => false,
+        ]);
+        expect(reportConversion([...$payload, 'network_click_id' => $otherClick->id], 'site-secret')->getStatusCode())->toBe(422)
+            ->and(NetworkConversionLeg::query()->exists())->toBeFalse();
+
+        $response = reportConversion([...$payload, 'network_click_id' => $click->id, 'engine_touch_at' => null], 'site-secret');
 
         expect($response->getStatusCode())->toBe(200)
             ->and($response->getData(true)['decision'])->toBe([
@@ -364,6 +401,7 @@ describe('ReportNetworkConversionController', function (): void {
             ])
             ->and(NetworkConversionLeg::query()->sole()->status)->toBe(LegStatus::Superseded)
             ->and(NetworkConversionLeg::query()->sole()->verified_click_id)->toBe($click->id)
+            ->and(NetworkConversionLeg::query()->sole()->metadata['source_event_evidence']['provider_event_id'])->toBe('merchant-event-tie')
             ->and(AffiliateConversion::query()->exists())->toBeFalse();
     });
 
@@ -590,6 +628,23 @@ test('managed coupon redemption requires independent single-use evidence and pre
     $verifier->shouldReceive('verify')->with((string) $site->getKey(), 'proof-1')->twice()->andReturn($verified('proof-1', 'MANAGED-REDEMPTION'));
     $verifier->shouldReceive('verify')->with((string) $site->getKey(), 'proof-2')->once()->andReturn($verified('proof-2', 'MANAGED-REDEMPTION-2'));
     app()->instance(PromotionRedemptionVerifier::class, $verifier);
+
+    $source = Mockery::mock(MerchantEventEvidenceVerifier::class);
+    foreach (['MANAGED-REDEMPTION' => 'proof-1', 'MANAGED-REDEMPTION-2' => 'proof-2'] as $reference => $redemptionReference) {
+        $source->shouldReceive('verify')->with($site->id, $reference, 'purchase')->once()->andReturn(new VerifiedMerchantEvent(
+            provider: 'test-source',
+            providerEventId: $reference,
+            scopeReference: $site->id,
+            externalReference: $reference,
+            eventType: 'purchase',
+            revenueMinor: 5000,
+            currency: 'MYR',
+            occurredAt: $at,
+            engineTouchAt: null,
+            redemptionReference: $redemptionReference,
+        ));
+    }
+    app()->instance(MerchantEventEvidenceVerifier::class, $source);
 
     expect(reportConversion([...$payload, 'revenue_minor' => 6000], 'site-secret')->getStatusCode())->toBe(422);
     expect(reportConversion($payload, 'site-secret')->getStatusCode())->toBe(200)

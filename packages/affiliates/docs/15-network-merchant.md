@@ -74,7 +74,7 @@ Opt into automatic registration after the session middleware using
 `clear()` removes all referral session keys; clear only after the host
 has safely recorded the attribution.
 
-Managed referral redirects include `an_click`, the identifier of a persisted human click. The SDK retains it in the typed referral context and transports it as `networkClickId`. The Network verifies the canonical link, click identity and attribution window; it uses the Network-recorded click time rather than the merchant's observed time. Keep the same click identifier on retries. New managed coupon-only reports without verified click evidence are not accepted until canonical redemption evidence is available.
+Managed referral redirects include `an_click`, the identifier of a persisted human click. The SDK retains it in the typed referral context and transports it as `networkClickId`. The Network verifies the canonical link, click identity and attribution window; it uses the Network-recorded click time rather than the merchant's observed time. Keep the same click identifier on retries. Managed coupon-only reports require independently verified canonical redemption evidence. Every new managed remote event additionally requires the network host's independent `MerchantEventEvidenceVerifier` binding; the SDK submission itself is not that verification. It must resolve transaction terms, promotion evidence and competing direct-engine attribution from an authoritative source. No verifier is configured by default.
 
 Use the actual paid transaction instant as `$occurredAt`, retaining it unchanged on retries.
 

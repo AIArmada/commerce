@@ -89,10 +89,11 @@ Each request is authenticated with `$sites->matchesCatalogToken($site->id, $requ
 - `network_clicked_at` is required as the merchant's observed instant. For managed link attribution, also send `network_click_id` from the canonical redirect's `an_click` parameter. The network uses the persisted human click and validates its attribution window, rather than trusting the supplied time. Local checkout uses the same recorded click ID in its signed cart snapshot and persists that identity and occurrence on the conversion leg; a landing-page query alone is not sufficient managed attribution.
 - For managed coupon attribution, send `redemption_reference`. The host must bind an independent Affiliates `PromotionRedemptionVerifier` which resolves the provider redemption, canonical code, site, program, affiliate, transaction reference, event type, amount, currency and occurrence times. No verifier is enabled by default. A provider redemption identity can be consumed only once; the original accepted event can be replayed with its original evidence reference. Where both a link and a coupon are supplied, both must resolve to the same target and both forms of evidence are required.
 - `occurred_at` is required: the actual transaction instant, not the delivery time. Send the same instant on every retry. It must not precede either attribution touch.
+- For every new managed remote conversion, the network host must bind the Affiliates `MerchantEventEvidenceVerifier` to an independently authenticated source. It resolves the exact site, commercial reference and event type, amount, currency, occurrence, recorded click ID and/or redemption reference, and the authoritative direct-engine touch (or independently verified absence). A site token, a click identifier and a merchant-supplied timestamp alone cannot establish this evidence. Missing or conflicting evidence returns `422`; no verifier is enabled by default. Historical exact replays return the accepted decision without requerying the source. Source verification is not confirmation of creator payment.
 - For a managed offer with explicit Affiliates integration, the server delegates attribution to the canonical Affiliates policy. Merchant winner/reason fields are not authoritative. Standalone Network requires the external program's verified `attribution_winner` (`engine` or `network`) and `attribution_decision_reason`. The Network records the selected authority's result rather than calculating attribution itself. Both timestamps must parse; touches more than five minutes in the future are
   rejected (`422`).
 
-The Affiliates program authority decides on the observed instants: the newer touch wins, an absent
+The Affiliates program authority decides on the independently verified instants: the newer touch wins, an absent
 engine touch gives the network the win, and an exact tie goes to the engine
 (`>=`). An engine win records the leg as `superseded`; a network win records it
 `posted`.
@@ -131,7 +132,7 @@ Redeliveries return `duplicate: true` with the original conversion and decision.
 A retry cannot change the winner even if it reports different touch times. Merchant site, external reference and event type identify the commercial event independently of the link or coupon. Conflicting recorded terms (including amount, currency or promotional reference) return `409`.
 Reasons: `last_touch` (both touches present, engine won),
 `network_last_touch` (network won on a later touch), `engine_unattributed`
-(engine reported `null`, the verified network touch wins).
+(independent source confirms no engine attribution for managed offers, or the external authority reports no engine attribution).
 
 Superseded legs remain in link conversion counters (matching local checkout
 accounting) but never enter `CreatorCommercialSummaryQuery` and are never fulfilled.

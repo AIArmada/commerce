@@ -255,7 +255,24 @@ final class ReportNetworkConversionController extends Controller
             return response()->json(['message' => 'Link is no longer active.'], 410);
         }
 
+        $sourceEvidence = null;
+
         try {
+            if ($offer->managedProgramId !== null) {
+                $sourceEvidence = $authority->verifyManagedEvent(
+                    $site->id,
+                    $validated['external_reference'],
+                    $eventType,
+                    (int) $validated['revenue_minor'],
+                    $currency,
+                    $occurredAt,
+                    $verifiedClickId,
+                    $redemption?->evidenceReference,
+                );
+
+                $engineTouchAt = $sourceEvidence['engineTouch'];
+            }
+
             $decision = $authority->decide(
                 $engineTouchAt,
                 $networkClickedAt,
@@ -265,6 +282,16 @@ final class ReportNetworkConversionController extends Controller
             );
         } catch (InvalidArgumentException $exception) {
             return response()->json(['message' => $exception->getMessage()], 422);
+        }
+
+        $metadata = $decision;
+
+        if ($sourceEvidence !== null) {
+            $metadata['source_event_evidence'] = [
+                'provider' => $sourceEvidence['provider'],
+                'provider_event_id' => $sourceEvidence['providerEventId'],
+                'engine_touch_at' => $sourceEvidence['engineTouch']?->toIso8601String(),
+            ];
         }
 
         $status = $decision['attribution_winner'] === 'engine' ? LegStatus::Superseded : LegStatus::Posted;
@@ -288,7 +315,7 @@ final class ReportNetworkConversionController extends Controller
                 subId: $validated['sub_id'] ?? null,
                 subId2: $validated['sub_id_2'] ?? null,
                 subId3: $validated['sub_id_3'] ?? null,
-                metadata: $decision,
+                metadata: $metadata,
                 country: $validated['country'] ?? null,
                 channel: $validated['channel'] ?? null,
                 device: $validated['device'] ?? null,
