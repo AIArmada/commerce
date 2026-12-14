@@ -12,9 +12,15 @@ use AIArmada\Affiliates\Features\Commissions\Models\AffiliateVolumeTier;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\QualifiedConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramEnrollment;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramParticipationAdministration;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramParticipationScope;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\States\Active;
+use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Str;
 
@@ -236,4 +242,86 @@ test('late conversion quotes use occurrence-time rules and promotions', function
         ->and($engine->calculate($id, 10000, occurredAt: $at)->finalCommissionMinor)->toBe(2700)
         ->and($promotion->fresh()->current_uses)->toBe(1)
         ->and($engine->quote($id, 10000)->finalCommissionMinor)->toBe(1000);
+});
+
+
+test('delegated commission calculation uses only the authorized merchant program and preserves creator scope', function (): void {
+    config()->set('affiliates.owner.enabled', true);
+    config()->set('affiliates.owner.include_global', false);
+    config()->set('affiliates.owner.auto_assign_on_create', true);
+
+    $creator = User::factory()->create();
+    $merchant = User::factory()->create();
+    $affiliate = OwnerContext::withOwner($creator, fn (): Affiliate => Affiliate::create([
+        'code' => 'DELEGATED-ENGINE',
+        'name' => 'Delegated commission creator',
+        'status' => Active::class,
+        'commission_type' => CommissionType::Percentage,
+        'commission_rate' => 1000,
+        'currency' => 'USD',
+    ]));
+
+    [$program, $rule, $promotion] = OwnerContext::withOwner($merchant, function (): array {
+        $program = AffiliateProgram::create([
+            'name' => 'Delegated commission program',
+            'status' => ProgramStatus::Active,
+            'requires_approval' => false,
+            'commission_type' => CommissionType::Percentage,
+            'default_commission_rate_basis_points' => 2000,
+            'currency' => 'USD',
+        ]);
+        $rule = AffiliateCommissionRule::create([
+            'program_id' => $program->id,
+            'name' => 'Exact merchant rule',
+            'rule_type' => 'program',
+            'conditions' => [],
+            'priority' => 10,
+            'commission_type' => CommissionType::Percentage,
+            'commission_value' => 2500,
+            'is_active' => true,
+        ]);
+        $promotion = AffiliateCommissionPromotion::create([
+            'program_id' => $program->id,
+            'name' => 'Exact merchant bonus',
+            'bonus_type' => 'flat',
+            'bonus_value' => 200,
+            'starts_at' => now()->subDay(),
+            'ends_at' => now()->addDay(),
+            'max_uses' => 1,
+            'current_uses' => 0,
+        ]);
+
+        return [$program, $rule, $promotion];
+    });
+
+    $scope = new ProgramParticipationScope('merchant-site', 'merchant-offer', 'affiliate-ledger');
+    $grants = app(ProgramParticipationAdministration::class);
+    $engine = app(CommissionRuleCalculation::class);
+    $context = ['program_id' => $program->id];
+    $grant = OwnerContext::withOwner($merchant, fn (): string => $grants->issue($program->id, $affiliate->id, $scope));
+
+    OwnerContext::withOwner($creator, function () use ($affiliate, $program, $scope, $engine, $context, $rule, $grant): void {
+        expect(fn () => $engine->quote($affiliate->id, 10000, $context, participation: $scope))->toThrow(AuthorizationException::class);
+        app(ProgramEnrollment::class)->join($affiliate->id, $program->id, $scope);
+
+        expect(fn () => $engine->quote($affiliate->id, 10000, $context))->toThrow(ModelNotFoundException::class)
+            ->and(fn () => $engine->quote($affiliate->id, 10000, $context, participation: new ProgramParticipationScope('merchant-site', 'other-offer', 'affiliate-ledger')))->toThrow(AuthorizationException::class);
+
+        $quote = $engine->quote($affiliate->id, 10000, $context, participation: $scope);
+        expect($quote->finalCommissionMinor)->toBe(2700)
+            ->and($quote->appliedRules)->toBe([$rule->id])
+            ->and($quote->metadata['participation_grant_id'])->toBe($grant)
+            ->and(AffiliateProgram::query()->whereKey($program->id)->exists())->toBeFalse();
+
+        expect($engine->calculate($affiliate->id, 10000, $context, participation: $scope)->finalCommissionMinor)->toBe(2700)
+            ->and($engine->quote($affiliate->id, 10000, $context, participation: $scope)->finalCommissionMinor)->toBe(2500)
+            ->and(AffiliateProgram::query()->whereKey($program->id)->exists())->toBeFalse();
+    });
+
+    OwnerContext::withOwner($merchant, function () use ($promotion, $grants, $grant): void {
+        expect($promotion->fresh()->current_uses)->toBe(1)
+            ->and($grants->revoke($grant))->toBeTrue();
+    });
+
+    OwnerContext::withOwner($creator, fn () => expect(fn () => $engine->quote($affiliate->id, 10000, $context, participation: $scope))->toThrow(AuthorizationException::class));
 });

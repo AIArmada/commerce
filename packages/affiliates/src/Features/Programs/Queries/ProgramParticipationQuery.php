@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace AIArmada\Affiliates\Features\Programs\Queries;
 
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateLifecycleReference;
+use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramParticipationEligibility;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramParticipationReader;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramParticipationScope;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
@@ -14,8 +17,54 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Str;
 use LogicException;
 
-final readonly class ProgramParticipationQuery
+final readonly class ProgramParticipationQuery implements ProgramParticipationReader
 {
+    public function lockEligible(string $affiliateId, string $programId, ProgramParticipationScope $scope, CarbonImmutable $occurredAt, int $connectionIdentity): ProgramParticipationEligibility
+    {
+        $connection = (new AffiliateProgramMembership)->getConnection();
+
+        if (spl_object_id($connection) !== $connectionIdentity || $connection->transactionLevel() === 0) {
+            throw new LogicException('Program eligibility requires a shared active transaction.');
+        }
+
+        $profile = app(AffiliateProfileReader::class)->lock($affiliateId, $connectionIdentity);
+
+        if ($profile === null || ! $profile->canBeAttributed) {
+            throw new AuthorizationException('Program participation requires an attributable affiliate.');
+        }
+
+        [$grant, $program] = $this->lockForCreator($profile->reference, $programId, $scope, $connectionIdentity);
+        $membership = AffiliateProgramMembership::query()
+            ->where('program_id', $programId)
+            ->where('affiliate_id', $affiliateId)
+            ->sharedLock()->first();
+
+        if ($membership === null || ! $membership->isActive() || $membership->approved_at === null
+            || $membership->approved_at->gt($occurredAt)
+            || ($membership->expires_at !== null && $membership->expires_at->lt($occurredAt))
+            || $grant->created_at === null || $grant->created_at->gt($occurredAt)
+            || ($grant->expires_at !== null && $grant->expires_at->lte($occurredAt))) {
+            throw new AuthorizationException('Program participation requires an approved membership and grant at the event occurrence.');
+        }
+
+        $this->assertMembershipOrigin($membership, $grant);
+        $terms = app(ProgramReferenceQuery::class)->projectTerms($program, $occurredAt);
+
+        if (! $program->isActive() || ! $terms->active) {
+            throw new AuthorizationException('Program participation requires an active program.');
+        }
+
+        return new ProgramParticipationEligibility(
+            $grant->id,
+            $programId,
+            $affiliateId,
+            $grant->program_owner_type,
+            $grant->program_owner_id,
+            $terms,
+            app(ProgramMembershipQuery::class)->project($membership),
+        );
+    }
+
     /** @return array{AffiliateProgramParticipationGrant, AffiliateProgram} */
     public function lockForCreator(AffiliateLifecycleReference $affiliate, string $programId, ProgramParticipationScope $scope, int $connectionIdentity): array
     {

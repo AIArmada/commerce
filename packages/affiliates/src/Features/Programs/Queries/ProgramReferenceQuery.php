@@ -37,8 +37,11 @@ final readonly class ProgramReferenceQuery implements ProgramReferenceReader
 
         $program = AffiliateProgram::query()->sharedLock()->findOrFail($id);
 
-        $at ??= CarbonImmutable::now();
+        return $this->projectTerms($program, $at ?? CarbonImmutable::now());
+    }
 
+    public function projectTerms(AffiliateProgram $program, CarbonImmutable $at): ProgramCommissionTerms
+    {
         return new ProgramCommissionTerms(
             $program->commission_type,
             $program->default_commission_rate_basis_points,
