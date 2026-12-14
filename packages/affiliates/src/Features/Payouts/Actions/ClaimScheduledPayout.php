@@ -167,7 +167,9 @@ final class ClaimScheduledPayout
                     'owner_type' => $affiliate->reference->ownerType,
                     'owner_id' => $affiliate->reference->ownerId,
                 ]);
-                $operation->save();
+                if (! $operation->save()) {
+                    throw new LogicException('Scheduled payout claim was not persisted.');
+                }
 
                 $payout = new AffiliatePayout([
                     'affiliate_payout_operation_id' => $operation->id,
@@ -184,7 +186,9 @@ final class ClaimScheduledPayout
                     'owner_type' => $affiliate->reference->ownerType,
                     'owner_id' => $affiliate->reference->ownerId,
                 ]);
-                $payout->save();
+                if (! $payout->save()) {
+                    throw new LogicException('Scheduled payout was not persisted.');
+                }
 
                 $this->reservation->reserve(
                     $balance->id,
@@ -196,16 +200,22 @@ final class ClaimScheduledPayout
                     $conversionIds,
                 );
 
-                AffiliatePayoutEvent::query()->create([
+                $event = AffiliatePayoutEvent::query()->create([
                     'affiliate_payout_id' => $payout->getKey(),
                     'to_status' => PendingPayout::value(),
                     'notes' => 'Payout reserved by atomic scheduled operation ' . $operation->id,
                 ]);
 
-                $operation->forceFill([
+                if (! $event->exists) {
+                    throw new LogicException('Scheduled payout event was not persisted.');
+                }
+
+                if (! $operation->forceFill([
                     'affiliate_payout_id' => $payout->id,
                     'status' => 'reserved',
-                ])->save();
+                ])->save()) {
+                    throw new LogicException('Scheduled payout reservation was not persisted.');
+                }
 
                 return $operation->refresh();
             });

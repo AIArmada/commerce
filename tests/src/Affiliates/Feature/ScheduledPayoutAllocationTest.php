@@ -8,6 +8,9 @@ use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Payouts\Actions\ClaimScheduledPayout;
+use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayout;
+use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayoutEvent;
+use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayoutOperation;
 use AIArmada\Affiliates\States\Active;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Events\QueryExecuted;
@@ -209,3 +212,39 @@ test('direct scheduled claims reject paused and deactivated affiliates without r
             ->and(AffiliateConversion::query()->where('affiliate_id', $affiliate->id)->whereNotNull('affiliate_payout_id')->count())->toBe(0);
     }
 });
+
+test('cancelled scheduled payout writes roll back the claim and permit an exact retry', function (string $stage): void {
+    [$affiliate, $balance] = f05CreateAffiliate('F05CANCEL', 10_000);
+    f05InsertConversions($affiliate, [[6_000, 'USD']], CarbonImmutable::now()->subDays(60));
+    $cancel = true;
+
+    AffiliatePayoutOperation::saving(static function (AffiliatePayoutOperation $operation) use (&$cancel, $stage): ?bool {
+        if ($cancel && (($stage === 'claim' && $operation->status === 'claimed') || ($stage === 'reservation' && $operation->status === 'reserved'))) {
+            return false;
+        }
+
+        return null;
+    });
+    AffiliatePayout::creating(static function () use (&$cancel, $stage): ?bool {
+        return $cancel && $stage === 'payout' ? false : null;
+    });
+    AffiliatePayoutEvent::creating(static function () use (&$cancel, $stage): ?bool {
+        return $cancel && $stage === 'event' ? false : null;
+    });
+
+    $claim = app(ClaimScheduledPayout::class);
+    expect(fn () => $claim->handle((string) $affiliate->id, 5_000, 'USD'))->toThrow(LogicException::class)
+        ->and($balance->refresh()->available_minor)->toBe(10_000)
+        ->and($balance->payout_sequence)->toBe(0)
+        ->and(AffiliatePayoutOperation::query()->where('affiliate_id', $affiliate->id)->count())->toBe(0)
+        ->and(AffiliatePayout::query()->where('payee_id', $affiliate->id)->count())->toBe(0)
+        ->and(AffiliateConversion::query()->where('affiliate_id', $affiliate->id)->whereNotNull('affiliate_payout_id')->count())->toBe(0);
+
+    $cancel = false;
+    $operation = $claim->handle((string) $affiliate->id, 5_000, 'USD');
+
+    expect($operation?->status)->toBe('reserved')
+        ->and($operation?->amount_minor)->toBe(6_000)
+        ->and($balance->refresh()->available_minor)->toBe(4_000)
+        ->and($balance->payout_sequence)->toBe(1);
+})->with(['claim', 'payout', 'event', 'reservation']);
