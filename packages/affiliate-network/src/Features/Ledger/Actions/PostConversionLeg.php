@@ -24,6 +24,7 @@ use AIArmada\AffiliateNetwork\Features\Catalog\Api\CatalogApi;
 use AIArmada\AffiliateNetwork\Features\Catalog\Api\OfferRecord;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Api\EnrollmentApi;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
+use AIArmada\AffiliateNetwork\Features\Ledger\Queries\ResolveLocalOrderLeg;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
 use AIArmada\AffiliateNetwork\Platform\AffiliateProfileGuard;
 use Carbon\CarbonImmutable;
@@ -110,6 +111,7 @@ final class PostConversionLeg
 
         try {
             $leg = $connection->transaction(function () use ($affiliateId, $connection, $offerId, $idempotencyKey, $siteId, $revenueMinor, $currency, $externalReference, $eventType, $status, $linkId, $couponCode, $linkCode, $subId, $subId2, $subId3, $metadata, $occurredAt, $reportedOccurrence, $country, $channel, $device, $externalCommission, $redemption, $verifiedClickId, $localOrderId, $sourceEvidence): NetworkConversionLeg {
+                $localOrder = $localOrderId === null ? null : app(ResolveLocalOrderLeg::class)->lockOrder($localOrderId, spl_object_id($connection));
                 $this->affiliateProfileGuard->lockForWrite($affiliateId, spl_object_id($connection));
                 $offer = $this->catalog->lockOfferUnscoped($offerId, spl_object_id($connection));
 
@@ -129,6 +131,14 @@ final class PostConversionLeg
                     $this->assertReplayMatches($existing, $affiliateId, $offerId, $siteId, $eventType, $revenueMinor, $currency, $linkId, $couponCode, $reportedOccurrence, $externalCommission, $redemption, $verifiedClickId, $localOrderId, $sourceEvidence);
 
                     return $existing;
+                }
+
+                if ($offer->managedProgramId !== null && $sourceEvidence === null && $localOrder === null) {
+                    throw new CommercialEventConflict('Managed conversion requires independently verified source evidence or an eligible native order.');
+                }
+
+                if ($localOrder !== null && ($offer->managedProgramId === null || $couponCode !== null || $redemption !== null)) {
+                    throw new CommercialEventConflict('Native order conversion requires a managed link promotion.');
                 }
 
                 if ($sourceEvidence !== null) {
@@ -191,6 +201,10 @@ final class PostConversionLeg
                     }
                 } elseif ($verifiedClickId !== null) {
                     throw new InvalidArgumentException('Verified click evidence requires a managed promotion link.');
+                }
+
+                if ($localOrder !== null) {
+                    app(ResolveLocalOrderLeg::class)->assertPosting($localOrder, $siteId, $offerId, $affiliateId, $linkCode, $verifiedClickId, $verifiedTouch, $externalReference, $eventType, $revenueMinor, $currency, $occurredAt);
                 }
 
                 $canonicalPromotionCodeId = null;

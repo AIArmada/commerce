@@ -270,7 +270,7 @@ describe('ReportNetworkConversionController', function (): void {
                 revenueMinor: (int) $order->grand_total,
                 currency: $order->currency,
                 occurredAt: CarbonImmutable::instance($order->paid_at),
-                engineTouchAt: $clickedAt->subMinute(),
+                engineTouchAt: $clickedAt,
                 networkClickId: $click->id,
                 localOrderId: $verifiedOrderId,
             );
@@ -288,6 +288,7 @@ describe('ReportNetworkConversionController', function (): void {
         expect(reportConversion($payload, 'site-secret')->getStatusCode())->toBe(409);
 
         $metadata = $order->fresh()->metadata;
+        $metadata['engine_touch_at'] = $clickedAt->toIso8601String();
         $metadata['attribution_winner'] = 'engine';
         $metadata['attribution_decision_reason'] = 'last_touch';
         $order->update(['metadata' => $metadata]);

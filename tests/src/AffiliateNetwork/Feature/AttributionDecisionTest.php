@@ -5,9 +5,13 @@ declare(strict_types=1);
 use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Drivers\Affiliates\NetworkOrderCommissionPipeline;
 use AIArmada\AffiliateNetwork\Events\NetworkConversionRecorded;
+use AIArmada\AffiliateNetwork\Exceptions\CommercialEventConflict;
 use AIArmada\AffiliateNetwork\Features\Attribution\Actions\CreateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\ConfirmConversionLeg;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\PostConversionLeg;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\SupersedeConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\EntryPoints\Listeners\FinalizeNetworkAttribution;
 use AIArmada\AffiliateNetwork\Features\Ledger\EntryPoints\Listeners\RecordProvisionalNetworkConversion;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
@@ -225,8 +229,9 @@ describe('attribution decision', function (): void {
 
         $provisional = NetworkConversionLeg::query()->sole();
         $metadata = $order->fresh()->metadata;
+        $metadata['engine_touch_at'] = null;
         $metadata['attribution_winner'] = 'network';
-        $metadata['attribution_decision_reason'] = 'network_last_touch';
+        $metadata['attribution_decision_reason'] = 'engine_unattributed';
         $order->update(['metadata' => $metadata]);
 
         app(FinalizeNetworkAttribution::class)->handle(new CommissionAttributionRequired($order->fresh()));
@@ -343,8 +348,9 @@ describe('attribution decision', function (): void {
         $leg = NetworkConversionLeg::query()->sole();
 
         $metadata = $order->fresh()->metadata;
+        $metadata['engine_touch_at'] = null;
         $metadata['attribution_winner'] = 'network';
-        $metadata['attribution_decision_reason'] = 'network_last_touch';
+        $metadata['attribution_decision_reason'] = 'engine_unattributed';
         $other = Order::factory()->paid()->create(['metadata' => $metadata]);
 
         app(RecordProvisionalNetworkConversion::class)->handle(new CommissionAttributionRequired($other));
@@ -358,6 +364,77 @@ describe('attribution decision', function (): void {
         app(FinalizeNetworkAttribution::class)->handle(new CommissionAttributionRequired($order->fresh()));
 
         expect($leg->fresh()->status)->toBe(LegStatus::Posted);
+    });
+
+    test('direct managed posting requires independent source or signed persisted native order evidence', function (): void {
+        $clickedAt = now()->subMinute()->toIso8601String();
+        $click = decisionRecordedClick($this->link, $clickedAt);
+        $order = Order::factory()->paid()->create();
+        $post = app(PostConversionLeg::class);
+
+        expect(fn () => $post->execute(
+            offerId: $this->offer->id,
+            affiliateId: $this->affiliate->id,
+            revenueMinor: $order->grand_total,
+            currency: $order->currency,
+            externalReference: $order->order_number,
+            linkId: $this->link->id,
+        ))->toThrow(CommercialEventConflict::class, 'Managed conversion requires independently verified source evidence or an eligible native order.');
+
+        $attempt = fn (string $orderId) => $post->execute(
+            offerId: $this->offer->id,
+            affiliateId: $this->affiliate->id,
+            revenueMinor: $order->grand_total,
+            currency: $order->currency,
+            externalReference: $order->order_number,
+            status: LegStatus::Provisional,
+            linkId: $this->link->id,
+            linkCode: $this->link->trackedSlug(),
+            occurredAt: CarbonImmutable::instance($order->paid_at),
+            verifiedClickId: $click->id,
+            localOrderId: $orderId,
+        );
+
+        expect(fn () => $attempt((string) Str::uuid()))->toThrow(CommercialEventConflict::class)
+            ->and(fn () => $attempt($order->id))->toThrow(CommercialEventConflict::class)
+            ->and(NetworkConversionLeg::query()->exists())->toBeFalse()
+            ->and(AffiliateConversion::query()->exists())->toBeFalse()
+            ->and($this->link->fresh()->conversions)->toBe(0);
+    });
+
+    test('managed provisional transitions cannot override the stored canonical decision', function (): void {
+        decisionAttributionRequest('affiliate_network_link', $this->link);
+        $order = Order::factory()->paid()->create();
+        app(RecordProvisionalNetworkConversion::class)->handle(new CommissionAttributionRequired($order));
+        $leg = NetworkConversionLeg::query()->sole();
+        $balance = $this->site->fresh()->prepaid_balance_minor;
+        $confirm = app(ConfirmConversionLeg::class);
+        $supersede = app(SupersedeConversionLeg::class);
+
+        expect(fn () => $confirm->execute($leg, ['attribution_winner' => 'network']))->toThrow(CommercialEventConflict::class);
+
+        $metadata = $order->fresh()->metadata;
+        $metadata['engine_touch_at'] = $metadata['network_touch_at'];
+        $metadata['attribution_winner'] = 'network';
+        $metadata['attribution_decision_reason'] = 'network_last_touch';
+        $order->update(['metadata' => $metadata]);
+
+        expect(fn () => $confirm->execute($leg))->toThrow(CommercialEventConflict::class)
+            ->and($leg->fresh()->status)->toBe(LegStatus::Provisional)
+            ->and($this->site->fresh()->prepaid_balance_minor)->toBe($balance)
+            ->and(AffiliateConversion::query()->exists())->toBeFalse();
+
+        $metadata['engine_touch_at'] = null;
+        $metadata['attribution_decision_reason'] = 'engine_unattributed';
+        $order->update(['metadata' => $metadata]);
+
+        expect(fn () => $supersede->execute($leg, 'engine_won'))->toThrow(CommercialEventConflict::class);
+
+        app(FinalizeNetworkAttribution::class)->handle(new CommissionAttributionRequired($order->fresh()));
+
+        expect($leg->fresh()->status)->toBe(LegStatus::Posted)
+            ->and($leg->fresh()->metadata['attribution_decision_reason'])->toBe('engine_unattributed')
+            ->and(AffiliateConversion::query()->count())->toBe(1);
     });
 
     test('finalizer supersedes the leg when the engine wins', function (): void {
@@ -420,8 +497,9 @@ describe('attribution decision', function (): void {
 
         $leg = NetworkConversionLeg::query()->sole();
         $metadata = $order->fresh()->metadata;
+        $metadata['engine_touch_at'] = null;
         $metadata['attribution_winner'] = 'network';
-        $metadata['attribution_decision_reason'] = 'network_last_touch';
+        $metadata['attribution_decision_reason'] = 'engine_unattributed';
         $order->update(['metadata' => $metadata]);
 
         config(['affiliate-network.notifications.enabled' => false]);
@@ -488,8 +566,9 @@ describe('attribution decision', function (): void {
 
             $metadata = OwnerContext::withOwner($orderOwner, fn (): array => $order->fresh()->metadata);
             $legId = $metadata['network_attribution']['leg_id'];
+            $metadata['engine_touch_at'] = $winner === 'engine' ? $metadata['network_touch_at'] : null;
             $metadata['attribution_winner'] = $winner;
-            $metadata['attribution_decision_reason'] = 'last_touch';
+            $metadata['attribution_decision_reason'] = $winner === 'engine' ? 'last_touch' : 'engine_unattributed';
             OwnerContext::withOwner($orderOwner, fn () => $order->update(['metadata' => $metadata]));
 
             OwnerContext::withOwner($orderOwner, fn () => app(FinalizeNetworkAttribution::class)
@@ -530,6 +609,7 @@ describe('attribution decision', function (): void {
         app(RecordProvisionalNetworkConversion::class)->handle(new CommissionAttributionRequired($order));
 
         $metadata = $order->fresh()->metadata;
+        $metadata['engine_touch_at'] = null;
         $metadata['attribution_winner'] = 'network';
         $metadata['attribution_decision_reason'] = 'engine_unattributed';
         $order->update(['metadata' => $metadata]);
@@ -549,8 +629,9 @@ describe('attribution decision', function (): void {
         app(RecordProvisionalNetworkConversion::class)->handle(new CommissionAttributionRequired($order));
 
         $metadata = $order->fresh()->metadata;
+        $metadata['engine_touch_at'] = null;
         $metadata['attribution_winner'] = 'network';
-        $metadata['attribution_decision_reason'] = 'network_last_touch';
+        $metadata['attribution_decision_reason'] = 'engine_unattributed';
         $order->update(['metadata' => $metadata]);
 
         config(['affiliate-network.notifications.enabled' => false]);

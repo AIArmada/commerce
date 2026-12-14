@@ -6,10 +6,12 @@ namespace AIArmada\AffiliateNetwork\Features\Ledger\Actions;
 
 use AIArmada\AffiliateNetwork\Data\ExternalCommissionOutcome;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
+use AIArmada\AffiliateNetwork\Exceptions\CommercialEventConflict;
 use AIArmada\AffiliateNetwork\Features\Catalog\Api\CatalogApi;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Api\EnrollmentApi;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Queries\ResolveLegOwnerQuery;
+use AIArmada\AffiliateNetwork\Features\Ledger\Queries\ResolveLocalOrderLeg;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
 use AIArmada\AffiliateNetwork\Platform\AffiliateProfileGuard;
 use AIArmada\CommerceSupport\Support\OwnerContext;
@@ -45,6 +47,7 @@ final class ConfirmConversionLeg
         $connection = $leg->getConnection();
 
         return $connection->transaction(function () use ($leg, $decisionMetadata, $connection): NetworkConversionLeg {
+            $order = $leg->local_order_id === null ? null : app(ResolveLocalOrderLeg::class)->lockOrder($leg->local_order_id, spl_object_id($connection));
             $this->profiles->lockForWrite($leg->affiliate_id, spl_object_id($connection));
             $locked = NetworkConversionLeg::query()
                 ->withoutGlobalScopes()
@@ -70,6 +73,13 @@ final class ConfirmConversionLeg
             }
 
             if ($locked->managed_program_id !== null) {
+                if ($order === null || $locked->local_order_id !== (string) $order->getKey()) {
+                    throw new CommercialEventConflict('Managed provisional confirmation requires its bound native order.');
+                }
+
+                $decision = app(ResolveLocalOrderLeg::class)->assertDecision($order, $locked, 'network');
+                $metadata = array_merge($metadata, $decision);
+
                 if ($site === null) {
                     throw new InvalidArgumentException('Managed conversion requires a merchant site.');
                 }

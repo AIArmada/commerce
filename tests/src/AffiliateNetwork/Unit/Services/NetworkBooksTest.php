@@ -19,9 +19,11 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Actions\PostConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\RecordNetworkConversion;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\ReverseConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\SupersedeConversionLeg;
+use AIArmada\AffiliateNetwork\Features\Ledger\EntryPoints\Listeners\RecordProvisionalNetworkConversion;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Queries\LedgerReconciliationQuery;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
+use AIArmada\AffiliateNetwork\Platform\AttributionCookie;
 use AIArmada\Affiliates\Enums\CommissionType;
 use AIArmada\Affiliates\Enums\MembershipStatus;
 use AIArmada\Affiliates\Enums\ProgramStatus;
@@ -33,6 +35,10 @@ use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
 use AIArmada\Affiliates\States\Active as AffiliateActive;
+use AIArmada\Links\Models\LinkClick;
+use AIArmada\Orders\Events\CommissionAttributionRequired;
+use AIArmada\Orders\Models\Order;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Event;
 
 function booksFixtures(array $offerAttributes = []): AffiliateOfferLink
@@ -522,7 +528,35 @@ it('commits canonical managed commission and reserves funding atomically only on
     ]);
     $link = app(CreateOfferLink::class)->execute((string) $offer->getKey(), (string) $affiliate->getKey());
 
-    $leg = postBooksLeg($link, 10000, 'MYR', 'MANAGED-ATOMIC', LegStatus::Provisional);
+    config(['affiliate-network.checkout.enabled' => true]);
+    $clickedAt = CarbonImmutable::now()->subSeconds(30);
+    $click = LinkClick::create([
+        'link_id' => $link->link_id,
+        'subject_type' => $link->link->subject_type,
+        'subject_id' => $link->canonical_tracking_link_id,
+        'occurred_at' => $clickedAt,
+        'is_bot' => false,
+    ]);
+    $order = Order::factory()->paid()->create([
+        'order_number' => 'MANAGED-ATOMIC',
+        'grand_total' => 10000,
+        'currency' => 'MYR',
+        'metadata' => ['network_attribution' => AttributionCookie::sign([
+            'link_code' => (string) $link->trackedSlug(),
+            'affiliate_id' => $affiliate->id,
+            'offer_id' => $offer->id,
+            'site_id' => $site->id,
+            'click_id' => $click->id,
+            'clicked_at' => $clickedAt->toIso8601String(),
+        ])],
+    ]);
+    app(RecordProvisionalNetworkConversion::class)->handle(new CommissionAttributionRequired($order));
+    $leg = NetworkConversionLeg::query()->sole();
+    $metadata = $order->fresh()->metadata;
+    $metadata['engine_touch_at'] = null;
+    $metadata['attribution_winner'] = 'network';
+    $metadata['attribution_decision_reason'] = 'engine_unattributed';
+    $order->update(['metadata' => $metadata]);
 
     expect($leg->commission_minor)->toBe(2700)
         ->and($promotion->fresh()->current_uses)->toBe(0)

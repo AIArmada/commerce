@@ -70,6 +70,7 @@ final class RecordProvisionalNetworkConversion
 
         if (! $link instanceof OfferLinkRecord
             || $link->isExpired
+            || $link->slug === null
             || $link->affiliateId !== $attribution['affiliate_id']
             || $link->offerId !== $attribution['offer_id']) {
             $this->orderAttribution->writeTouch($order, null);
@@ -96,7 +97,17 @@ final class RecordProvisionalNetworkConversion
             return;
         }
 
-        $this->orderAttribution->writeTouch($order, $attribution['clicked_at']);
+        $this->orderAttribution->writeCandidate($order, [
+            'link_code' => $link->slug,
+            'affiliate_id' => $link->affiliateId,
+            'offer_id' => $link->offerId,
+            'site_id' => $link->siteId,
+            'clicked_at' => $attribution['clicked_at'],
+            'click_id' => $attribution['click_id'],
+            'sub1' => $attribution['sub1'],
+            'sub2' => $attribution['sub2'],
+            'sub3' => $attribution['sub3'],
+        ], $attribution['clicked_at']);
 
         try {
             $leg = $this->recordConversion->execute(
