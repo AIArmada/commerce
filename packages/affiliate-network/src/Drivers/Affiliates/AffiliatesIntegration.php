@@ -8,6 +8,7 @@ use AIArmada\AffiliateNetwork\AffiliateNetworkServiceProvider;
 use AIArmada\AffiliateNetwork\Contracts\AffiliateIdentityResolver;
 use AIArmada\AffiliateNetwork\Contracts\ManagedProgramCommission;
 use AIArmada\AffiliateNetwork\Contracts\ManagedProgramEnrollment;
+use AIArmada\AffiliateNetwork\Contracts\ManagedPromotionCodes;
 use AIArmada\AffiliateNetwork\Contracts\ManagedPromotionLinks;
 use AIArmada\AffiliateNetwork\Contracts\NetworkLedger;
 use AIArmada\AffiliateNetwork\Contracts\ProgramAttributionAuthority;
@@ -18,6 +19,7 @@ use AIArmada\Affiliates\Contracts\MerchantIdentity;
 use AIArmada\Affiliates\Contracts\MerchantLedger;
 use AIArmada\Affiliates\Events\AffiliateConversionReversed;
 use AIArmada\Affiliates\Features\Attribution\Api\ExternalReferralAuthorization;
+use AIArmada\Affiliates\Features\Attribution\Api\PromotionCodeAdministration;
 use AIArmada\Affiliates\Features\Attribution\Api\TrackingLinkAdministration;
 use AIArmada\Affiliates\Features\Attribution\Api\TrackingLinkReader;
 use AIArmada\Affiliates\Features\Commissions\Api\CommissionRuleCalculation;
@@ -38,7 +40,7 @@ final class AffiliatesIntegration
 {
     public static function register(Application $app): void
     {
-        foreach ([MerchantIdentity::class, MerchantLedger::class, MerchantCatalog::class, AffiliateAccessGuard::class, AffiliateProfileReader::class, OrderCommissionRegistration::class, CommissionRuleCalculation::class, ProgramEnrollment::class, ProgramMembershipReader::class, ProgramReferenceReader::class, TrackingLinkAdministration::class, TrackingLinkReader::class] as $contract) {
+        foreach ([MerchantIdentity::class, MerchantLedger::class, MerchantCatalog::class, AffiliateAccessGuard::class, AffiliateProfileReader::class, OrderCommissionRegistration::class, CommissionRuleCalculation::class, ProgramEnrollment::class, ProgramMembershipReader::class, ProgramReferenceReader::class, TrackingLinkAdministration::class, TrackingLinkReader::class, PromotionCodeAdministration::class] as $contract) {
             if (! interface_exists($contract) || ! $app->bound($contract)) {
                 throw AffiliatesNotInstalled::forFeature('explicit Affiliates integration');
             }
@@ -56,6 +58,7 @@ final class AffiliatesIntegration
         $app->bind(NetworkLedger::class, AffiliatesLedgerDriver::class);
         $app->bind(ManagedProgramCommission::class, AffiliateManagedProgramCommission::class);
         $app->bind(ManagedProgramEnrollment::class, AffiliateManagedProgramEnrollment::class);
+        $app->bind(ManagedPromotionCodes::class, AffiliateManagedPromotionCodes::class);
         $app->bind(ManagedPromotionLinks::class, AffiliateManagedPromotionLinks::class);
         $app->bind(ExternalReferralAuthorization::class, AffiliateExternalReferralAuthorization::class);
         $app->bind(ProgramAttributionAuthority::class, AffiliateProgramAttributionAuthority::class);

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\AffiliateNetwork\Features\Attribution\Actions;
 
 use AIArmada\AffiliateNetwork\Contracts\ManagedProgramCommission;
+use AIArmada\AffiliateNetwork\Contracts\ManagedPromotionCodes;
 use AIArmada\AffiliateNetwork\Exceptions\AffiliatesNotInstalled;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferCoupon;
 use AIArmada\AffiliateNetwork\Features\Catalog\Api\CatalogApi;
@@ -60,8 +61,11 @@ final class AssignOfferCoupon
         return $connection->transaction(function () use ($offer, $affiliateId, $normalized, $startsAt, $endsAt, $metadata, $connection): AffiliateOfferCoupon {
             $this->affiliateProfileGuard->lockForWrite($affiliateId, spl_object_id($connection));
 
+            $canonicalPromotionCodeId = null;
+            $canonicalProgramId = null;
+
             if ($offer->managedProgramId !== null) {
-                if (! app()->bound(ManagedProgramCommission::class)) {
+                if (! app()->bound(ManagedProgramCommission::class) || ! app()->bound(ManagedPromotionCodes::class)) {
                     throw AffiliatesNotInstalled::forFeature('managed promotion');
                 }
 
@@ -75,6 +79,8 @@ final class AssignOfferCoupon
                 }
 
                 app(ManagedProgramCommission::class)->assertEligible($offer->managedProgramId, $lockedSite->ownerType, $lockedSite->ownerId, $affiliateId, $lockedOffer->currency, CarbonImmutable::now(), spl_object_id($connection));
+                $canonicalProgramId = $offer->managedProgramId;
+                $canonicalPromotionCodeId = app(ManagedPromotionCodes::class)->issue($affiliateId, $canonicalProgramId, $offer->siteId, $normalized, $startsAt, $endsAt, spl_object_id($connection));
             }
 
             $exists = AffiliateOfferCoupon::query()
@@ -92,6 +98,8 @@ final class AssignOfferCoupon
                 'site_id' => $offer->siteId,
                 'affiliate_id' => $affiliateId,
                 'code' => $normalized,
+                'canonical_promotion_code_id' => $canonicalPromotionCodeId,
+                'canonical_program_id' => $canonicalProgramId,
                 'is_active' => true,
                 'starts_at' => $startsAt,
                 'ends_at' => $endsAt,

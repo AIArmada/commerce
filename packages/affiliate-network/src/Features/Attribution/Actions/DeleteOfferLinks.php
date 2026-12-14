@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\AffiliateNetwork\Features\Attribution\Actions;
 
+use AIArmada\AffiliateNetwork\Contracts\ManagedPromotionCodes;
 use AIArmada\AffiliateNetwork\Contracts\ManagedPromotionLinks;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferCoupon;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
@@ -55,10 +56,20 @@ final class DeleteOfferLinks
             ->where('offer_id', $offerId)
             ->delete();
 
-        AffiliateOfferCoupon::query()
-            ->withoutGlobalScopes()
-            ->where('offer_id', $offerId)
-            ->delete();
+        $coupons = AffiliateOfferCoupon::query()->withoutGlobalScopes()
+            ->where('offer_id', $offerId)->lockForUpdate()->get();
+
+        foreach ($coupons as $coupon) {
+            if ($coupon->canonical_promotion_code_id !== null) {
+                if ($coupon->canonical_program_id === null || ! app()->bound(ManagedPromotionCodes::class)) {
+                    throw new LogicException('Managed promotion identity or integration is unavailable.');
+                }
+
+                app(ManagedPromotionCodes::class)->revoke($coupon->canonical_promotion_code_id, $coupon->affiliate_id, $coupon->canonical_program_id, $coupon->site_id, spl_object_id($coupon->getConnection()));
+            }
+        }
+
+        AffiliateOfferCoupon::query()->withoutGlobalScopes()->where('offer_id', $offerId)->delete();
 
         $delete = app(DeleteLinkForSubject::class);
         $subjectType = (new AffiliateOfferLink)->getMorphClass();

@@ -33,6 +33,7 @@ final class FeatureServiceProvider extends ServiceProvider
         $app->bind(Api\AttributionTracking::class, Actions\TrackAffiliateVisit::class);
         $app->bind(Api\CartAttribution::class, Actions\AttachAffiliateToCart::class);
         $app->bind(Api\TrackingLinkAdministration::class, Actions\ManageTrackingLinks::class);
+        $app->bind(Api\PromotionCodeAdministration::class, Actions\ManagePromotionCodes::class);
         $app->bind(Api\TrackingLinkReader::class, Queries\ReadTrackingLinks::class);
     }
 

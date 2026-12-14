@@ -1,0 +1,60 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AIArmada\Affiliates\Features\Attribution\Models;
+
+use AIArmada\Affiliates\Models\Concerns\ScopesByAffiliateOwner;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Model;
+use LogicException;
+
+/**
+ * @property string $id
+ * @property string $affiliate_id
+ * @property string $program_id
+ * @property string $scope_reference
+ * @property string $code
+ * @property CarbonImmutable|null $starts_at
+ * @property CarbonImmutable|null $ends_at
+ * @property CarbonImmutable|null $revoked_at
+ */
+final class AffiliatePromotionCode extends Model
+{
+    use HasUuids;
+    use ScopesByAffiliateOwner;
+
+    protected $fillable = ['affiliate_id', 'program_id', 'scope_reference', 'code', 'starts_at', 'ends_at', 'revoked_at'];
+
+    public function getTable(): string
+    {
+        return config('affiliates.database.tables.promotion_codes', 'affiliate_promotion_codes');
+    }
+
+    protected static function booted(): void
+    {
+        static::updating(function (self $code): void {
+            if ($code->isDirty(['affiliate_id', 'program_id', 'scope_reference', 'code', 'starts_at', 'ends_at'])
+                || ($code->getOriginal('revoked_at') !== null && $code->isDirty('revoked_at'))) {
+                throw new LogicException('An issued promotion code and its revocation are immutable.');
+            }
+        });
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'starts_at' => 'immutable_datetime',
+            'ends_at' => 'immutable_datetime',
+            'revoked_at' => 'immutable_datetime',
+        ];
+    }
+
+    public function isActiveAt(CarbonImmutable $at): bool
+    {
+        return $this->revoked_at === null
+            && ($this->starts_at === null || $this->starts_at->lte($at))
+            && ($this->ends_at === null || $this->ends_at->gte($at));
+    }
+}

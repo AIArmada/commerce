@@ -1,0 +1,54 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AIArmada\AffiliateNetwork\Drivers\Affiliates;
+
+use AIArmada\AffiliateNetwork\Contracts\AffiliateIdentityResolver;
+use AIArmada\AffiliateNetwork\Contracts\ManagedPromotionCodes;
+use AIArmada\Affiliates\Features\Attribution\Api\PromotionCodeAdministration;
+use AIArmada\Affiliates\Features\Identity\Api\AffiliateAccessGuard;
+use AIArmada\CommerceSupport\Support\OwnerContext;
+use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use InvalidArgumentException;
+
+final readonly class AffiliateManagedPromotionCodes implements ManagedPromotionCodes
+{
+    public function __construct(
+        private PromotionCodeAdministration $codes,
+        private AffiliateAccessGuard $access,
+        private AffiliateIdentityResolver $identities,
+    ) {}
+
+    public function issue(string $affiliateId, string $programId, string $siteId, string $code, ?CarbonImmutable $startsAt, ?CarbonImmutable $endsAt, int $connectionIdentity): string
+    {
+        $this->access->assertConnection($connectionIdentity);
+
+        return $this->codes->issue($affiliateId, $programId, $siteId, $code, $startsAt, $endsAt);
+    }
+
+    public function revoke(string $id, string $affiliateId, string $programId, string $siteId, int $connectionIdentity): void
+    {
+        $this->access->assertConnection($connectionIdentity);
+        $this->codes->revoke($id, $affiliateId, $programId, $siteId);
+    }
+
+    public function isActive(string $id, string $affiliateId, string $programId, string $siteId, string $code, CarbonImmutable $at): bool
+    {
+        $identity = $this->identities->find($affiliateId);
+
+        if ($identity === null) {
+            return false;
+        }
+
+        try {
+            $owner = OwnerContext::fromTypeAndIdOrFail($identity->ownerType, $identity->ownerId);
+
+            return OwnerContext::withOwner($owner, fn (): bool => $this->codes->isActive($id, $affiliateId, $programId, $siteId, $code, $at));
+        } catch (AuthorizationException | InvalidArgumentException | ModelNotFoundException) {
+            return false;
+        }
+    }
+}

@@ -1,0 +1,27 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create(config('affiliates.database.tables.promotion_codes', 'affiliate_promotion_codes'), function (Blueprint $table): void {
+            $table->uuid('id')->primary();
+            $table->uuid('affiliate_id')->index();
+            $table->uuid('program_id')->index();
+            $table->string('scope_reference', 120);
+            $table->string('code', 64);
+            $table->timestampTz('starts_at')->nullable();
+            $table->timestampTz('ends_at')->nullable();
+            $table->timestampTz('revoked_at')->nullable();
+            $table->timestampsTz();
+
+            $table->unique(['scope_reference', 'code']);
+        });
+    }
+};
