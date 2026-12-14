@@ -98,6 +98,7 @@ describe('fulfillment', function (): void {
     });
 
     test('host fulfillment requires a posted leg and a non-empty reference', function (): void {
+        $host = new HostManualFulfillmentDriver;
         $affiliateId = (string) makeAffiliate('FULGUARD')->getKey();
         $link = fulfillmentLink($affiliateId, ['payout_operator' => PayoutOperator::HostManual]);
 
