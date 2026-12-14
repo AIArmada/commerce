@@ -79,7 +79,7 @@ final class PostConversionLeg
             $leg = $connection->transaction(function () use ($affiliateId, $connection, $offerId, $idempotencyKey, $siteId, $revenueMinor, $currency, $externalReference, $eventType, $status, $linkId, $couponCode, $linkCode, $subId, $subId2, $subId3, $metadata, $occurredAt, $country, $channel, $device): NetworkConversionLeg {
                 $this->affiliateProfileGuard->lockForWrite($affiliateId, spl_object_id($connection));
                 $offer = $this->catalog->lockOfferUnscoped($offerId, spl_object_id($connection));
-    
+
                 if ($offer === null || $offer->siteId !== $siteId) {
                     throw new InvalidArgumentException('Conversion site does not match the offer site.');
                 }
@@ -94,9 +94,7 @@ final class PostConversionLeg
                     return $existing;
                 }
 
-                if ($offer instanceof OfferRecord) {
-                    $this->assertRestrictions($offer, $revenueMinor, $currency, $country, $channel, $device);
-                }
+                $this->assertRestrictions($offer, $revenueMinor, $currency, $country, $channel, $device);
 
                 $pricingCurrency = $this->pricingCurrency($offer, $site?->budgetCurrency);
                 $resolvedCurrency = mb_strtoupper((string) ($currency ?? $pricingCurrency ?? config('affiliate-network.currency.default', 'MYR')));
