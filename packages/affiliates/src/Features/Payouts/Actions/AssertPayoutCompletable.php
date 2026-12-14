@@ -139,7 +139,9 @@ final readonly class AssertPayoutCompletable
         if ($recordCompletion) {
             $metadata = $payout->metadata ?? [];
             $metadata['payout_override']['override_completed_at'] = CarbonImmutable::now()->toIso8601String();
-            $payout->forceFill(['metadata' => $metadata])->save();
+            if (! $payout->forceFill(['metadata' => $metadata])->save()) {
+                throw new LogicException('Payout override completion write was cancelled.');
+            }
         }
 
         return mb_trim($reason);

@@ -47,7 +47,8 @@ final readonly class UpdatePayoutStatus
         array $metadata = [],
         bool $retainNote = false,
     ): AffiliatePayout {
-        if ((new AffiliatePayoutEvent)->getConnection() !== $payout->getConnection()) {
+        if ((new AffiliatePayoutEvent)->getConnection() !== $payout->getConnection()
+            || (new AffiliatePayoutOperation)->getConnection() !== $payout->getConnection()) {
             throw new LogicException('Payout status updates require a shared database connection.');
         }
 
@@ -74,6 +75,10 @@ final readonly class UpdatePayoutStatus
 
                 $locked->status->transitionTo($newStatus::class);
 
+                if (! $locked->refresh()->status->equals($newStatus::class)) {
+                    throw new LogicException('Payout status transition was cancelled.');
+                }
+
                 if ($newStatus->equals(CompletedPayout::class) && $locked->paid_at === null) {
                     $locked->paid_at = CarbonImmutable::now();
                 }
@@ -90,17 +95,23 @@ final readonly class UpdatePayoutStatus
                     $locked->metadata = array_merge($locked->metadata ?? [], ['notes' => $notes]);
                 }
 
-                $locked->save();
+                if (! $locked->save()) {
+                    throw new LogicException('Payout status write was cancelled.');
+                }
 
                 $this->syncConversions($locked, $newStatus);
 
-                AffiliatePayoutEvent::create([
+                $event = AffiliatePayoutEvent::create([
                     'affiliate_payout_id' => $locked->getKey(),
                     'from_status' => $from->getValue(),
                     'to_status' => $newStatus->getValue(),
                     'metadata' => $metadata ?: null,
                     'notes' => $notes ?? ($overrideReason !== null ? 'Completed under payout override: ' . $overrideReason : null),
                 ]);
+
+                if (! $event->exists) {
+                    throw new LogicException('Payout status event write was cancelled.');
+                }
 
                 $fresh = $locked->refresh();
                 $payload = [
@@ -148,16 +159,19 @@ final readonly class UpdatePayoutStatus
         $operation = AffiliatePayoutOperation::query()
             ->forOwner($payout->owner)
             ->whereKey($payout->affiliate_payout_operation_id)
+            ->lockForUpdate()
             ->first();
 
         if ($operation === null) {
-            return;
+            throw new LogicException('Payout reservation operation is missing.');
         }
 
-        $operation->forceFill([
+        if (! $operation->forceFill([
             'status' => $status,
             'completed_at' => $at,
             'lease_expires_at' => null,
-        ])->save();
+        ])->save()) {
+            throw new LogicException('Payout operation status write was cancelled.');
+        }
     }
 }

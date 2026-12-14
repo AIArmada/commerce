@@ -120,19 +120,25 @@ final readonly class ProcessAffiliatePayout
                             $operation->refresh();
                             $wasUnknown = $operation->status === 'unknown'
                                 && $operation->last_error_code === 'NO_DEFAULT_PAYOUT_METHOD';
-                            $operation->forceFill([
+                            if (! $operation->forceFill([
                                 'status' => 'unknown',
                                 'last_error_code' => 'NO_DEFAULT_PAYOUT_METHOD',
                                 'lease_expires_at' => null,
-                            ])->save();
+                            ])->save()) {
+                                throw new LogicException('Payout provider state write was cancelled.');
+                            }
 
                             if (! $wasUnknown) {
-                                AffiliatePayoutEvent::query()->create([
+                                $event = AffiliatePayoutEvent::query()->create([
                                     'affiliate_payout_id' => $locked->getKey(),
                                     'from_status' => $locked->status->getValue(),
                                     'to_status' => $locked->status->getValue(),
                                     'notes' => 'Provider reconciliation required, but no default payout method is configured.',
                                 ]);
+
+                                if (! $event->exists) {
+                                    throw new LogicException('Payout provider event write was cancelled.');
+                                }
                             }
 
                             return ['error' => PayoutResult::unknown('NO_DEFAULT_PAYOUT_METHOD')];
@@ -144,7 +150,9 @@ final readonly class ProcessAffiliatePayout
                             'No default payout method is configured.',
                         );
                         $operation->refresh();
-                        $operation->forceFill(['status' => 'failed', 'last_error_code' => 'NO_DEFAULT_PAYOUT_METHOD'])->save();
+                        if (! $operation->forceFill(['status' => 'failed', 'last_error_code' => 'NO_DEFAULT_PAYOUT_METHOD'])->save()) {
+                            throw new LogicException('Payout provider state write was cancelled.');
+                        }
 
                         return ['error' => PayoutResult::failure('No default payout method is configured.', 'NO_DEFAULT_PAYOUT_METHOD')];
                     }
@@ -159,10 +167,12 @@ final readonly class ProcessAffiliatePayout
                         'Payout claimed for processing.',
                     );
                     $operation->refresh();
-                    $operation->forceFill([
+                    if (! $operation->forceFill([
                         'status' => in_array($operation->status, ['submitting', 'unknown', 'submitted'], true) ? $operation->status : 'submitting',
                         'lease_expires_at' => CarbonImmutable::now()->addMinutes(5),
-                    ])->save();
+                    ])->save()) {
+                        throw new LogicException('Payout provider state write was cancelled.');
+                    }
                     $leaseExpiresAt = $operation->fresh()?->lease_expires_at?->toISOString();
 
                     return [
@@ -308,42 +318,54 @@ final readonly class ProcessAffiliatePayout
                         $metadata,
                     );
                     $operation->refresh();
-                    $locked->forceFill([
+                    if (! $locked->forceFill([
                         'external_reference' => $reference,
                         'metadata' => array_merge($locked->metadata ?? [], $metadata),
-                    ])->save();
-                    $operation->forceFill([
+                    ])->save()) {
+                        throw new LogicException('Payout provider state write was cancelled.');
+                    }
+                    if (! $operation->forceFill([
                         'status' => 'completed',
                         'provider_reference' => $reference,
                         'last_error_code' => null,
                         'completed_at' => CarbonImmutable::now(),
                         'lease_expires_at' => null,
-                    ])->save();
+                    ])->save()) {
+                        throw new LogicException('Payout provider state write was cancelled.');
+                    }
                     $eventRecorded = true;
                 } elseif ($result->isPending()) {
-                    $locked->forceFill([
+                    if (! $locked->forceFill([
                         'status' => ProcessingPayout::class,
                         'external_reference' => $reference,
                         'metadata' => array_merge($locked->metadata ?? [], $metadata),
-                    ])->save();
-                    $operation->forceFill([
+                    ])->save()) {
+                        throw new LogicException('Payout provider state write was cancelled.');
+                    }
+                    if (! $operation->forceFill([
                         'status' => 'submitted',
                         'provider_reference' => $reference,
                         'last_error_code' => null,
                         'lease_expires_at' => null,
-                    ])->save();
+                    ])->save()) {
+                        throw new LogicException('Payout provider state write was cancelled.');
+                    }
                 } elseif ($result->isUnknown()) {
-                    $locked->forceFill([
+                    if (! $locked->forceFill([
                         'status' => ProcessingPayout::class,
                         'external_reference' => $reference,
                         'metadata' => array_merge($locked->metadata ?? [], ['provider_status' => 'unknown']),
-                    ])->save();
-                    $operation->forceFill([
+                    ])->save()) {
+                        throw new LogicException('Payout provider state write was cancelled.');
+                    }
+                    if (! $operation->forceFill([
                         'status' => 'unknown',
                         'provider_reference' => $reference,
                         'last_error_code' => $result->failureCode,
                         'lease_expires_at' => null,
-                    ])->save();
+                    ])->save()) {
+                        throw new LogicException('Payout provider state write was cancelled.');
+                    }
                 } else {
                     $locked = $this->updatePayoutStatus->handle(
                         $locked,
@@ -352,25 +374,33 @@ final readonly class ProcessAffiliatePayout
                         $metadata,
                     );
                     $operation->refresh();
-                    $locked->forceFill(['external_reference' => $reference])->save();
-                    $operation->forceFill([
+                    if (! $locked->forceFill(['external_reference' => $reference])->save()) {
+                        throw new LogicException('Payout provider state write was cancelled.');
+                    }
+                    if (! $operation->forceFill([
                         'status' => 'failed',
                         'provider_reference' => $reference,
                         'last_error_code' => $result->failureCode,
                         'lease_expires_at' => null,
                         'completed_at' => CarbonImmutable::now(),
-                    ])->save();
+                    ])->save()) {
+                        throw new LogicException('Payout provider state write was cancelled.');
+                    }
                     $eventRecorded = true;
                 }
 
                 if (! $eventRecorded) {
                     $toStatus = $locked->refresh()->status->getValue();
-                    AffiliatePayoutEvent::query()->create([
+                    $event = AffiliatePayoutEvent::query()->create([
                         'affiliate_payout_id' => $locked->getKey(),
                         'from_status' => $fromStatus,
                         'to_status' => $toStatus,
                         'notes' => $notes ?? 'Provider outcome: ' . $result->getStatus() . ($result->failureCode !== null ? ' (' . $result->failureCode . ')' : ''),
                     ]);
+
+                    if (! $event->exists) {
+                        throw new LogicException('Payout provider event write was cancelled.');
+                    }
                 }
 
                 return true;

@@ -727,3 +727,37 @@ test('a cancelled payout reservation write rolls back the operation and funds an
         ->and($balance->fresh()->available_minor)->toBe(0)
         ->and($balance->fresh()->payout_sequence)->toBe(1);
 })->with(['operation', 'payout', 'balance', 'reservation']);
+
+test('a cancelled payout completion write preserves the reservation for retry', function (bool $reconcile, string $stage): void {
+    $affiliate = createCompletionGuardAffiliate();
+    $conversion = recordCompletionGuardConversion($affiliate);
+    $payout = app(CreatePayout::class)->handle([$conversion->id]);
+    $veto = true;
+
+    AffiliatePayout::saving(static function (AffiliatePayout $candidate) use ($stage, &$veto): bool {
+        return ! ($veto && $stage === 'status' && $candidate->isDirty('status'));
+    });
+    AffiliatePayoutOperation::saving(static function (AffiliatePayoutOperation $candidate) use ($stage, &$veto): bool {
+        return ! ($veto && $stage === 'operation' && $candidate->isDirty('status'));
+    });
+    AffiliatePayoutEvent::creating(static function () use ($stage, &$veto): bool {
+        return ! ($veto && $stage === 'event');
+    });
+
+    $complete = fn () => $reconcile
+        ? app(PayoutReconciliation::class)->reconcile($payout->id, 'completed', ['reference' => 'confirmed'])
+        : app(UpdatePayoutStatus::class)->handle($payout, 'completed');
+
+    expect($complete)->toThrow(LogicException::class, 'cancelled')
+        ->and($payout->fresh()->status->equals(PendingPayout::class))->toBeTrue()
+        ->and($payout->fresh()->paid_at)->toBeNull()
+        ->and($conversion->fresh()->status->equals(ApprovedConversion::class))->toBeTrue()
+        ->and($conversion->fresh()->affiliate_payout_id)->toBe($payout->id)
+        ->and(AffiliatePayoutOperation::query()->findOrFail($payout->affiliate_payout_operation_id)->status)->toBe('reserved');
+
+    $veto = false;
+    $complete();
+
+    expect($payout->fresh()->status->equals(CompletedPayout::class))->toBeTrue()
+        ->and($conversion->fresh()->status->equals(PaidConversion::class))->toBeTrue();
+})->with([false, true])->with(['status', 'operation', 'event']);

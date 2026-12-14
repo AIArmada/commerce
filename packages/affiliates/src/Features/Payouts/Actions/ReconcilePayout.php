@@ -98,15 +98,21 @@ final readonly class ReconcilePayout implements PayoutReconciliation
 
             $locked->status->transitionTo($statusClass);
 
-            $locked->forceFill([
+            if (! $locked->refresh()->status->equals($statusClass)) {
+                throw new LogicException('Payout reconciliation transition was cancelled.');
+            }
+
+            if (! $locked->forceFill([
                 'paid_at' => $newStatus->equals(CompletedPayout::class) ? CarbonImmutable::now() : $locked->paid_at,
                 'failed_at' => $newStatus->equals(FailedPayout::class) ? CarbonImmutable::now() : $locked->failed_at,
                 'cancelled_at' => $newStatus->equals(CancelledPayout::class) ? CarbonImmutable::now() : $locked->cancelled_at,
                 'metadata' => $metadata,
-            ])->save();
+            ])->save()) {
+                throw new LogicException('Payout reconciliation write was cancelled.');
+            }
 
             if ($operation instanceof AffiliatePayoutOperation) {
-                $operation->forceFill([
+                if (! $operation->forceFill([
                     'status' => match (true) {
                         $newStatus->equals(CompletedPayout::class) => 'completed',
                         $newStatus->equals(FailedPayout::class) => 'failed',
@@ -117,18 +123,24 @@ final readonly class ReconcilePayout implements PayoutReconciliation
                     'last_error_code' => $newStatus->equals(FailedPayout::class) ? 'PROVIDER_RECONCILED_FAILURE' : null,
                     'completed_at' => $newStatus->equals(CompletedPayout::class) || $newStatus->equals(FailedPayout::class) || $newStatus->equals(CancelledPayout::class) ? CarbonImmutable::now() : null,
                     'lease_expires_at' => null,
-                ])->save();
+                ])->save()) {
+                    throw new LogicException('Payout reconciliation operation write was cancelled.');
+                }
             }
 
             $this->syncConversions($locked, $newStatus);
 
-            AffiliatePayoutEvent::query()->create([
+            $event = AffiliatePayoutEvent::query()->create([
                 'affiliate_payout_id' => $locked->getKey(),
                 'from_status' => $fromStatus,
                 'to_status' => $newStatus->getValue(),
                 'notes' => 'Provider status reconciled to ' . $newStatus->getValue() . ($overrideReason !== null ? ' under payout override: ' . $overrideReason : ''),
                 'metadata' => ['provider_status' => $providerStatus],
             ]);
+
+            if (! $event->exists) {
+                throw new LogicException('Payout reconciliation event write was cancelled.');
+            }
 
             return true;
         }, attempts: 3);
