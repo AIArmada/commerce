@@ -12,6 +12,7 @@ use AIArmada\Affiliates\Features\Attribution\Api\ConversionEvidenceClaims;
 use AIArmada\Affiliates\Features\Attribution\Api\MerchantEventEvidenceVerifier;
 use AIArmada\Affiliates\Features\Attribution\Models\ConversionEvidenceClaim;
 use AIArmada\Affiliates\Features\Attribution\Models\ConversionEvidenceClaimEvent;
+use AIArmada\Affiliates\Features\Attribution\Models\ConversionEvidenceClaimNotification;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Carbon\CarbonImmutable;
@@ -286,6 +287,21 @@ final class ManageConversionEvidenceClaims implements ConversionEvidenceClaims
             throw new RuntimeException('Claim evidence event was cancelled.');
         }
 
+        $notification = ConversionEvidenceClaimNotification::query()->create([
+            'event_id' => $event->id,
+            'claim_id' => $claim->id,
+            'owner_type' => $claim->owner_type,
+            'owner_id' => $claim->owner_id,
+            'scope_reference' => $claim->scope_reference,
+            'version' => $version,
+            'action' => $action,
+            'status' => $status,
+        ]);
+
+        if (! $notification->exists) {
+            throw new RuntimeException('Claim notification persistence was cancelled.');
+        }
+
         ConversionEvidenceClaimChanged::dispatch(
             $claim->id,
             $claim->owner_type,
@@ -385,7 +401,7 @@ final class ManageConversionEvidenceClaims implements ConversionEvidenceClaims
     private function transaction(callable $callback): ConversionEvidenceClaimRecord
     {
         $connection = (new ConversionEvidenceClaim)->getConnection();
-        if ((new ConversionEvidenceClaimEvent)->getConnection() !== $connection) {
+        if ((new ConversionEvidenceClaimEvent)->getConnection() !== $connection || (new ConversionEvidenceClaimNotification)->getConnection() !== $connection) {
             throw new RuntimeException('Claim history requires a shared connection.');
         }
 

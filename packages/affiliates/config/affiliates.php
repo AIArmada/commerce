@@ -35,6 +35,7 @@ $tables = [
     'merchant_invoice_lines' => $tablePrefix . 'merchant_invoice_lines',
     'conversion_evidence_claims' => $tablePrefix . 'conversion_evidence_claims',
     'conversion_evidence_claim_events' => $tablePrefix . 'conversion_evidence_claim_events',
+    'conversion_evidence_claim_notifications' => $tablePrefix . 'conversion_evidence_claim_notifications',
     'commission_rules' => $tablePrefix . 'commission_rules',
     'volume_tiers' => $tablePrefix . 'volume_tiers',
     'commission_promotions' => $tablePrefix . 'commission_promotions',

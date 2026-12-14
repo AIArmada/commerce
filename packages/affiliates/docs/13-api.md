@@ -114,3 +114,19 @@ delivery remain host responsibilities. Use the after-commit
 ConversionEvidenceClaimChanged event for delivery; consumers should deduplicate
 by claim ID and version. Corroboration still requires an independently configured
 MerchantEventEvidenceVerifier; it never creates a financial obligation.
+
+## Durable claim notification handoff
+
+The claim transaction writes one notification per immutable history event. Hosts
+can bind operation-specific ConversionEvidenceClaimAccess permissions for
+list_notifications and acknowledge_notification and poll
+ConversionEvidenceClaimNotifications::pending($scope, $limit) in an explicitly
+resolved owner context. Deliver each record using its stable eventId as the
+idempotency key, then acknowledge it with acknowledge($scope, $eventId) only
+after the host transport accepts it. An unacknowledged record remains available
+for retry, including after process failure. Multiple pollers may receive the
+same record; delivery must be idempotent and version-aware. Acknowledgment is
+idempotent and never changes claim history or financial state. Notification
+records contain no receipt references, amounts or actor identities. The host
+owns recipient selection, channel consent, delivery and scheduling; no
+notification routes, recipient defaults or real provider are auto-enabled.

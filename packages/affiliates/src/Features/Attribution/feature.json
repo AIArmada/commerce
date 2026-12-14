@@ -11,6 +11,7 @@
     "table:affiliate_merchant_invoice_lines",
     "table:affiliate_conversion_evidence_claims",
     "table:affiliate_conversion_evidence_claim_events",
+    "table:affiliate_conversion_evidence_claim_notifications",
     "table:affiliate_merchant_event_postings",
     "table:affiliate_merchant_event_corrections"
   ],
