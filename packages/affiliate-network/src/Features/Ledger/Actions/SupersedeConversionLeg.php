@@ -8,6 +8,7 @@ use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Queries\ResolveLegOwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use RuntimeException;
 
 final class SupersedeConversionLeg
 {
@@ -42,7 +43,7 @@ final class SupersedeConversionLeg
             $metadata = array_merge($locked->metadata ?? [], ['superseded_reason' => $reason], $decisionMetadata);
             unset($metadata['managed_commission_schedule']);
 
-            $locked->forceFill([
+            if (! $locked->forceFill([
                 'status' => LegStatus::Superseded,
                 'commission_minor' => 0,
                 'fee_minor' => 0,
@@ -51,7 +52,9 @@ final class SupersedeConversionLeg
                 'tier_rate_bp' => null,
                 'tier_min_volume_minor' => null,
                 'metadata' => $metadata,
-            ])->save();
+            ])->save()) {
+                throw new RuntimeException('Conversion supersession was cancelled.');
+            }
 
             return $locked;
         });

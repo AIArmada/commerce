@@ -29,6 +29,7 @@ use AIArmada\Links\Models\LinkClick;
 use AIArmada\Orders\Events\CommissionAttributionRequired;
 use AIArmada\Orders\Models\Order;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
@@ -536,6 +537,39 @@ describe('attribution decision', function (): void {
 
         expect(NetworkConversionLeg::query()->count())->toBe(1)
             ->and(NetworkConversionLeg::query()->first()->status)->toBe(LegStatus::Posted);
+    });
+
+    test('a competing finalizer cannot emit a duplicate conversion event', function (): void {
+        decisionAttributionRequest('affiliate_network_link', $this->link);
+
+        $order = Order::factory()->paid()->create();
+        app(RecordProvisionalNetworkConversion::class)->handle(new CommissionAttributionRequired($order));
+
+        $metadata = $order->fresh()->metadata;
+        $metadata['attribution_winner'] = 'network';
+        $metadata['attribution_decision_reason'] = 'network_last_touch';
+        $order->update(['metadata' => $metadata]);
+
+        config(['affiliate-network.notifications.enabled' => false]);
+        $recorded = 0;
+        Event::listen(NetworkConversionRecorded::class, function () use (&$recorded): void {
+            $recorded++;
+        });
+
+        $finalizer = app(FinalizeNetworkAttribution::class);
+        $competed = false;
+        Event::listen(QueryExecuted::class, function (QueryExecuted $query) use ($finalizer, $order, &$competed): void {
+            if (! $competed && str_contains($query->sql, 'local_order_id') && str_contains($query->sql, 'network_conversion_legs')) {
+                $competed = true;
+                $finalizer->handle(new CommissionAttributionRequired($order->fresh()));
+            }
+        });
+
+        $finalizer->handle(new CommissionAttributionRequired($order->fresh()));
+
+        expect($competed)->toBeTrue()
+            ->and($recorded)->toBe(1)
+            ->and(NetworkConversionLeg::query()->sole()->status)->toBe(LegStatus::Posted);
     });
 
     test('order listeners register in decision order', function (): void {

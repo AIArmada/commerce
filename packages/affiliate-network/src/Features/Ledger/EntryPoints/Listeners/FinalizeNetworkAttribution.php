@@ -71,21 +71,25 @@ final class FinalizeNetworkAttribution
 
         $owner = $this->creatorOwner($snapshot->affiliateId);
 
-        OwnerContext::withOwner($owner, function () use ($legId, $winner, $reason): void {
+        $transitioned = OwnerContext::withOwner($owner, function () use ($legId, $winner, $reason): bool {
             if ($winner === 'engine') {
-                $this->supersedeConversionLeg->execute(
+                $superseded = $this->supersedeConversionLeg->execute(
                     $this->legModel($legId),
                     $reason,
                     ['attribution_winner' => 'engine', 'attribution_decision_reason' => $reason],
                 );
 
-                return;
+                return $superseded->wasChanged('status');
             }
 
             $confirmed = $this->confirmConversionLeg->execute(
                 $this->legModel($legId),
                 ['attribution_winner' => 'network', 'attribution_decision_reason' => $reason],
             );
+
+            if (! $confirmed->wasChanged('status')) {
+                return false;
+            }
 
             $site = $confirmed->site_id === null ? null : $this->sites->findByIdUnscoped((string) $confirmed->site_id);
 
@@ -101,9 +105,13 @@ final class FinalizeNetworkAttribution
                 counterRevenueMinor: (int) $confirmed->revenue_minor,
                 currency: $confirmed->revenue_currency,
             ));
+
+            return true;
         });
 
-        $this->orderAttribution->writeDecision($order, $metadata, $winner, $reason);
+        if ($transitioned) {
+            $this->orderAttribution->writeDecision($order, $metadata, $winner, $reason);
+        }
     }
 
     private function legModel(string $legId): NetworkConversionLeg
