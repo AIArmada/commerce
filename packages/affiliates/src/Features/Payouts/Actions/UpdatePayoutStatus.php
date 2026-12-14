@@ -30,6 +30,7 @@ final readonly class UpdatePayoutStatus
         private PayoutConversionSettlement $settlement,
         private PayoutRelease $release,
         private AssertPayoutCompletable $completionGate,
+        private VerifyPayoutSettlement $verification,
     ) {}
 
     /**
@@ -57,11 +58,17 @@ final readonly class UpdatePayoutStatus
 
         $connection = $payout->getConnection();
 
-        return $connection->transaction(function () use ($payout, $status, $notes, $metadata, $retainNote, $connection, $providerLease): AffiliatePayout {
+        $proof = null;
+        if (PayoutStatus::normalize($status) === CompletedPayout::value() && $providerLease === null) {
+            $preview = AffiliatePayout::query()->whereKey($payout->getKey())->firstOrFail();
+            $proof = $this->verification->preview($preview, CompletedPayout::value(), $preview->external_reference);
+        }
+
+        return $connection->transaction(function () use ($payout, $status, $notes, $metadata, $retainNote, $connection, $providerLease, $proof): AffiliatePayout {
             $locked = AffiliatePayout::query()->lockForUpdate()->whereKey($payout->getKey())->firstOrFail();
             $owner = OwnerContext::fromTypeAndIdOrFail($locked->owner_type, $locked->owner_id);
 
-            return OwnerContext::withOwner($owner, function () use ($locked, $status, $notes, $metadata, $retainNote, $connection, $providerLease, $owner): AffiliatePayout {
+            return OwnerContext::withOwner($owner, function () use ($locked, $status, $notes, $metadata, $retainNote, $connection, $providerLease, $owner, $proof): AffiliatePayout {
                 $from = $locked->status;
                 $newStatus = PayoutStatus::fromString($status, $locked);
 
@@ -69,6 +76,7 @@ final readonly class UpdatePayoutStatus
                     return $locked->refresh();
                 }
 
+                $operation = null;
                 if ($newStatus->equals(CompletedPayout::class) || $newStatus->equals(FailedPayout::class) || $newStatus->equals(CancelledPayout::class)) {
                     $operation = PayoutOperationQuery::forPayout($locked, $owner)->lockForUpdate()->first();
                     if (! PayoutOperationQuery::matchesPayout($locked, $operation)) {
@@ -88,6 +96,9 @@ final readonly class UpdatePayoutStatus
                 if ($newStatus->equals(CompletedPayout::class)) {
                     $locked->assertHomogeneousConversions();
                     $overrideReason = $this->completionGate->handle($locked);
+                    if ($providerLease === null) {
+                        $this->verification->record($locked, $operation, $proof, CompletedPayout::value(), $locked->external_reference);
+                    }
                 }
 
                 $locked->status->transitionTo($newStatus::class);

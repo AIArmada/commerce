@@ -27,6 +27,7 @@ final readonly class ReconcilePayout implements PayoutReconciliation
         private PayoutConversionSettlement $settlement,
         private PayoutRelease $release,
         private AssertPayoutCompletable $completionGate,
+        private VerifyPayoutSettlement $verification,
     ) {}
 
     /** @param array<string, mixed> $externalData */
@@ -44,7 +45,16 @@ final readonly class ReconcilePayout implements PayoutReconciliation
             throw new LogicException('Payout reconciliation requires a shared database connection.');
         }
 
-        $changed = $connection->transaction(function () use ($payoutId, $statusClass, $externalData, $externalStatus): bool {
+        $proof = null;
+        if (in_array($statusClass, [CompletedPayout::class, FailedPayout::class, CancelledPayout::class], true)) {
+            $preview = AffiliatePayout::query()->forOwner()->find($payoutId);
+            $reference = $externalData['reference'] ?? null;
+            if ($preview !== null && is_string($reference) && mb_trim($reference) !== '') {
+                $proof = $this->verification->preview($preview, $statusClass::value(), $reference);
+            }
+        }
+
+        $changed = $connection->transaction(function () use ($payoutId, $statusClass, $externalData, $externalStatus, $proof): bool {
             $locked = AffiliatePayout::query()->forOwner()->lockForUpdate()->find($payoutId);
 
             if (! $locked instanceof AffiliatePayout || $locked->status->equals($statusClass)) {
@@ -106,6 +116,10 @@ final readonly class ReconcilePayout implements PayoutReconciliation
             if ($newStatus->equals(CompletedPayout::class)) {
                 $locked->assertHomogeneousConversions();
                 $overrideReason = $this->completionGate->handle($locked);
+            }
+
+            if (in_array($statusClass, [CompletedPayout::class, FailedPayout::class, CancelledPayout::class], true)) {
+                $this->verification->record($locked, $operation, $proof, $newStatus->getValue(), $reference);
             }
 
             $metadata = array_merge($locked->metadata ?? [], array_filter([

@@ -802,3 +802,35 @@ test('a cancelled payout completion write preserves the reservation for retry', 
     expect($payout->fresh()->status->equals(CompletedPayout::class))->toBeTrue()
         ->and($conversion->fresh()->status->equals(PaidConversion::class))->toBeTrue();
 })->with([false, true])->with(['status', 'operation', 'event']);
+
+
+test('an operator assertion cannot settle a native payout without independent evidence', function (): void {
+    app()->forgetInstance(\AIArmada\Affiliates\Contracts\PayoutSettlementVerifier::class);
+
+    $affiliate = createCompletionGuardAffiliate();
+    $conversion = recordCompletionGuardConversion($affiliate);
+    $payout = app(CreatePayout::class)->handle([$conversion->id]);
+
+    expect(fn (): object => app(UpdatePayoutStatus::class)->handle($payout, 'completed'))
+        ->toThrow(PayoutCompletionBlockedException::class, 'Independent payout settlement evidence')
+        ->and(fn (): bool => app(PayoutReconciliation::class)->reconcile($payout->id, 'completed', ['reference' => 'unverified']))
+        ->toThrow(PayoutCompletionBlockedException::class, 'Independent payout settlement evidence')
+        ->and($payout->fresh()->status->equals(PendingPayout::class))->toBeTrue()
+        ->and($conversion->fresh()->status->equals(ApprovedConversion::class))->toBeTrue()
+        ->and($payout->fresh()->settlement_confirmation_key)->toBeNull();
+});
+
+test('verified native payout settlement records immutable evidence and rejects its reassignment', function (): void {
+    $affiliate = createCompletionGuardAffiliate();
+    $conversion = recordCompletionGuardConversion($affiliate);
+    $payout = app(CreatePayout::class)->handle([$conversion->id]);
+
+    $completed = app(UpdatePayoutStatus::class)->handle($payout, 'completed');
+
+    expect($completed->status->equals(CompletedPayout::class))->toBeTrue()
+        ->and($completed->settlement_confirmation_key)->not->toBeNull()
+        ->and($completed->settlement_evidence['outcome'])->toBe('completed')
+        ->and($conversion->fresh()->status->equals(PaidConversion::class))->toBeTrue()
+        ->and(fn (): bool => $completed->forceFill(['settlement_confirmation_key' => null])->save())
+        ->toThrow(LogicException::class, 'settlement evidence is immutable');
+});

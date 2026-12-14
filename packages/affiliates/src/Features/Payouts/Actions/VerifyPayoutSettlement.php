@@ -1,0 +1,82 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AIArmada\Affiliates\Features\Payouts\Actions;
+
+use AIArmada\Affiliates\Contracts\PayoutSettlementVerifier;
+use AIArmada\Affiliates\Data\PayoutSettlementSubject;
+use AIArmada\Affiliates\Data\VerifiedPayoutSettlement;
+use AIArmada\Affiliates\Exceptions\PayoutCompletionBlockedException;
+use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayout;
+use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayoutOperation;
+use AIArmada\Affiliates\Features\Payouts\Queries\PayoutOperationQuery;
+use AIArmada\Affiliates\Features\Payouts\States\PayoutStatus;
+
+final class VerifyPayoutSettlement
+{
+    public function preview(AffiliatePayout $payout, string $outcome, ?string $reference): ?VerifiedPayoutSettlement
+    {
+        if (! app()->bound(PayoutSettlementVerifier::class)) {
+            return null;
+        }
+
+        $operation = PayoutOperationQuery::forPayout($payout, $payout->owner)->first();
+
+        if (! PayoutOperationQuery::matchesPayout($payout, $operation)
+            || ! $payout->status->canTransitionTo(PayoutStatus::resolveStateClassFor($outcome, $payout))
+            || $operation?->lease_expires_at?->isFuture()) {
+            return null;
+        }
+
+        return app(PayoutSettlementVerifier::class)->verify($this->subject($payout, $operation), $outcome, $reference);
+    }
+
+    public function record(AffiliatePayout $payout, ?AffiliatePayoutOperation $operation, ?VerifiedPayoutSettlement $proof, string $outcome, ?string $reference): void
+    {
+        if ($proof === null || ! $proof->matches($this->subject($payout, $operation), $outcome, $reference)) {
+            throw new PayoutCompletionBlockedException('Independent payout settlement evidence matching the current obligation is required.');
+        }
+
+        if (AffiliatePayout::query()->withoutOwnerScope()
+            ->where('settlement_confirmation_key', $proof->key())
+            ->where('id', '!=', $payout->id)->exists()) {
+            throw new PayoutCompletionBlockedException('Payout settlement evidence is already allocated.');
+        }
+
+        $payout->forceFill([
+            'settlement_confirmation_key' => $proof->key(),
+            'settlement_evidence' => [
+                'subject' => $proof->subject->fingerprint(),
+                'outcome' => $proof->outcome,
+                'provider' => $proof->provider,
+                'transaction_id' => $proof->transactionId,
+                'reference' => $proof->reference,
+                'confirmed_at' => $proof->confirmedAt->toIso8601String(),
+            ],
+        ]);
+    }
+
+    private function subject(AffiliatePayout $payout, ?AffiliatePayoutOperation $operation): PayoutSettlementSubject
+    {
+        return new PayoutSettlementSubject(
+            id: $payout->id,
+            operationId: $payout->affiliate_payout_operation_id,
+            payerReference: $payout->payer_reference,
+            payeeType: $payout->payee_type,
+            payeeId: $payout->payee_id,
+            ownerType: $payout->owner_type,
+            ownerId: $payout->owner_id,
+            amountMinor: $payout->total_minor,
+            currency: $payout->currency,
+            conversionCount: $payout->conversion_count,
+            status: $payout->status->getValue(),
+            operationStatus: $operation?->status,
+            routeReference: $operation?->provider_route_reference,
+            methodFingerprint: $operation?->provider_method_fingerprint,
+            externalReference: $payout->external_reference ?? $operation?->provider_reference,
+            leaseExpiresAt: $operation?->lease_expires_at?->toISOString(),
+            createdAt: $payout->created_at?->toISOString(),
+        );
+    }
+}

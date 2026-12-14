@@ -21,6 +21,8 @@ return new class extends Migration
             $table->unsignedInteger('conversion_count')->default(0);
             $table->string('currency', 3)->default(config('affiliates.payouts.currency', 'USD'))->index();
             $table->jsonb('metadata')->nullable();
+            $table->string('settlement_confirmation_key', 64)->nullable()->unique();
+            $table->jsonb('settlement_evidence')->nullable();
             $table->string('payee_type')->nullable()->index();
             $table->uuid('payee_id')->nullable()->index();
             $table->nullableUuidMorphs('owner');

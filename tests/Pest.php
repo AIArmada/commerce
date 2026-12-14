@@ -309,6 +309,10 @@ pest()->extend(AffiliatesTestCase::class)->in(
 
 pest()->extend(AffiliatesEngineTestCase::class)->in('src/Affiliates/Engine');
 
+pest()->in('src/Affiliates/Feature', 'src/Affiliates/Unit', 'src/Affiliates/Integration', 'src/Affiliates/Engine', 'src/FilamentAffiliates', 'src/AffiliateNetwork', 'src/FilamentAffiliateNetwork', 'src/AffiliateCashPosting', 'src/Rewards')->beforeEach(function (): void {
+    app()->instance(\AIArmada\Affiliates\Contracts\PayoutSettlementVerifier::class, new \AIArmada\Commerce\Tests\Support\FixturePayoutSettlementVerifier);
+});
+
 pest()->extend(FilamentAffiliateNetworkTestCase::class)->in('src/FilamentAffiliateNetwork');
 
 pest()->extend(PersonsTestCase::class)->in('src/Persons');

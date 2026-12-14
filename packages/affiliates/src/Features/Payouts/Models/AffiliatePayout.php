@@ -42,6 +42,8 @@ use Spatie\ModelStates\HasStates;
  * @property string|null $owner_type
  * @property string|null $owner_id
  * @property array<string, mixed>|null $metadata
+ * @property string|null $settlement_confirmation_key
+ * @property array<string, mixed>|null $settlement_evidence
  * @property CarbonInterface|null $scheduled_at
  * @property CarbonInterface|null $paid_at
  * @property CarbonInterface|null $failed_at
@@ -91,6 +93,7 @@ class AffiliatePayout extends Model implements Auditable
     protected $casts = [
         'status' => PayoutStatus::class,
         'metadata' => 'array',
+        'settlement_evidence' => 'array',
         'scheduled_at' => 'immutable_datetime',
         'paid_at' => 'immutable_datetime',
         'failed_at' => 'immutable_datetime',
@@ -257,6 +260,11 @@ class AffiliatePayout extends Model implements Auditable
         });
 
         static::saving(function (self $payout): void {
+            if ($payout->exists && $payout->getRawOriginal('settlement_confirmation_key') !== null
+                && $payout->isDirty(['settlement_confirmation_key', 'settlement_evidence'])) {
+                throw new LogicException('Verified payout settlement evidence is immutable.');
+            }
+
             if ($payout->exists && $payout->isDirty('payer_reference')) {
                 throw new LogicException('Payout legal payer is immutable.');
             }

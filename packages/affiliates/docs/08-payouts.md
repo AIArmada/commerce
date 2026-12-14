@@ -411,6 +411,10 @@ $uplines = $uplineService->ancestors((string) $conversion->affiliate_id);
 
 A bound payout cannot change its reservation identity, payee, amount, currency, owner or conversion count. Its reservation cannot be detached or reassigned, and claimed reservation terms are immutable. Terminal status updates, reconciliation and provider reversal refuse broken forward or reverse bindings rather than releasing funds or marking conversions paid.
 
+## Independent settlement evidence
+
+Bind `AIArmada\\Affiliates\\Contracts\\PayoutSettlementVerifier` in the host to an independent authoritative payment source. A verifier receives the immutable payout and operation snapshot, requested terminal outcome and optional reference. It must verify the actual transaction, legal payer, recipient, amount, currency and outcome before returning `VerifiedPayoutSettlement`. The package never supplies a production default or treats an operator assertion as confirmation. Direct completion and externally reported terminal reconciliation require this proof. The snapshot is rechecked under lock; evidence is stored on the payout with a globally unique provider transaction confirmation key. The trusted leased processor path remains separate. A manual handoff reference is not a cash receipt; the host must independently correlate it with the payment transaction. No provider I/O occurs inside the action's settlement transaction.
+
 ## Provider idempotency and reconciliation
 
 Every provider submission is tied to the durable `AffiliatePayoutOperation`. Stripe receives the operation UUID as its `Idempotency-Key`; PayPal receives a stable 30-character identity derived from that UUID as both `sender_batch_id` and `sender_item_id`. Provider calls use bounded connect/read timeouts and retries. Retryable HTTP failures, transport exceptions, and ambiguous duplicate responses are recorded as `unknown`, while the payout remains processing for reconciliation. Provider references are persisted on both the payout and its operation, including completion-blocked and status-lookup outcomes. Raw provider or exception messages are never persisted or shown to operators.
