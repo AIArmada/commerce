@@ -25,9 +25,14 @@ final readonly class VerifiedMerchantEvent
         public ?string $engineAttributionId = null,
     ) {}
 
+    public static function isPaidServiceType(string $eventType): bool
+    {
+        return in_array($eventType, ['service_paid', 'invoice_line_paid', 'deposit_paid', 'installment_paid', 'milestone_paid'], true);
+    }
+
     public function requiresServiceAuthorization(): bool
     {
-        return $this->invoiceAllocation !== null || in_array($this->eventType, ['service_paid', 'invoice_line_paid', 'deposit_paid', 'installment_paid', 'milestone_paid'], true);
+        return $this->invoiceAllocation !== null || self::isPaidServiceType($this->eventType);
     }
 
     public function assertAllocation(): void

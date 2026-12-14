@@ -159,3 +159,11 @@ previous resolution, including when additional evidence is requested and
 provided during the appeal. Merchant respondents and claimants remain
 excluded from independent review. This is a human separation-of-duties
 control, not a fraud score or a substitute for provider evidence.
+
+Recognized paid-service event types cannot be posted through the generic
+MerchantLedger with an arbitrary source alias. They require the canonical
+independently verified service API or an accepted external commercial
+obligation whose authority validates the exact posting. The Network-only
+commercial ledger remains independent and does not implicitly create an
+Affiliates obligation. Generic externally computed non-service outcomes
+remain subject to their existing posting authority.

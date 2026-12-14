@@ -74,6 +74,13 @@ test('standalone verified service posting calculates native program commission a
             'last_referred_at' => $touch,
         ]);
 
+        foreach (['service_paid', 'invoice_line_paid', 'deposit_paid', 'installment_paid', 'milestone_paid'] as $eventType) {
+            $draft = new ExternalConversion('arbitrary-source', 'merchant-1', 'forged', $affiliate->id, 4000, 'MYR', 'forged-payment', 9000, $at, eventType: $eventType, programId: $program->id);
+
+            expect(fn () => app(MerchantLedger::class)->postExternalConversion($draft))->toThrow(InvalidArgumentException::class);
+        }
+        expect(AffiliateConversion::query()->count())->toBe(0);
+
         $posting = app(VerifiedServicePosting::class);
         expect(fn () => $posting->postVerifiedService('merchant-1', 'payment-1', 'installment_paid'))->toThrow(InvalidArgumentException::class);
 

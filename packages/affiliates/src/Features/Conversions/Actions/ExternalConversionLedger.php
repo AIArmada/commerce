@@ -17,6 +17,7 @@ use AIArmada\Affiliates\Features\Attribution\Api\PromotionCodeAdministration;
 use AIArmada\Affiliates\Features\Attribution\Api\TrackingLinkAdministration;
 use AIArmada\Affiliates\Features\Attribution\Api\TrackingLinkReader;
 use AIArmada\Affiliates\Features\Attribution\Api\VerifiedMerchantCorrection;
+use AIArmada\Affiliates\Features\Attribution\Api\VerifiedMerchantEvent;
 use AIArmada\Affiliates\Features\Commissions\Api\CommissionRuleCalculation;
 use AIArmada\Affiliates\Features\Commissions\Api\CommissionSchedule;
 use AIArmada\Affiliates\Features\Conversions\Api\AcceptedExternalConversionAuthorization;
@@ -71,7 +72,7 @@ final readonly class ExternalConversionLedger implements MerchantLedger, Verifie
             }
         }
 
-        if (! in_array($eventType, ['service_paid', 'invoice_line_paid', 'deposit_paid', 'installment_paid', 'milestone_paid'], true)
+        if (! VerifiedMerchantEvent::isPaidServiceType($eventType)
             || ! app()->bound(MerchantEventEvidenceVerifier::class)) {
             throw new InvalidArgumentException('Verified service posting requires a supported paid event and independent source verifier.');
         }
@@ -282,8 +283,9 @@ final readonly class ExternalConversionLedger implements MerchantLedger, Verifie
 
     public function postExternalConversion(ExternalConversion $draft): ?PostedConversion
     {
-        if ($draft->source === VerifiedServicePosting::SOURCE) {
-            throw new InvalidArgumentException('Verified service events must use the canonical independently verified posting API.');
+        if ($draft->source === VerifiedServicePosting::SOURCE
+            || (VerifiedMerchantEvent::isPaidServiceType($draft->eventType) && $draft->acceptedLegId === null)) {
+            throw new InvalidArgumentException('Verified service events must use the canonical independently verified posting API or an accepted external obligation.');
         }
 
         return $this->post($draft);
