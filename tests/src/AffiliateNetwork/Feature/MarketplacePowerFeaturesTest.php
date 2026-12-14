@@ -5,6 +5,7 @@ declare(strict_types=1);
 use AIArmada\AffiliateNetwork\Data\ApplicationStatus;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Data\OfferVisibility;
+use AIArmada\AffiliateNetwork\Events\ApplicationApproved;
 use AIArmada\AffiliateNetwork\Events\OfferInvitationCreated;
 use AIArmada\AffiliateNetwork\Exceptions\ApplicationAlreadySubmittedException;
 use AIArmada\AffiliateNetwork\Features\Attribution\Actions\AssignOfferCoupon;
@@ -16,7 +17,9 @@ use AIArmada\AffiliateNetwork\Features\Attribution\Queries\ResolveOfferLinkQuery
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\AcceptOfferInvitation;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\ApplyToOffer;
+use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\ApproveApplication;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\InviteAffiliateToOffer;
+use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\RejectApplication;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\RevokeApplication;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\RevokeOfferDeal;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\RevokeOfferInvitation;
@@ -269,6 +272,26 @@ describe('power feature: private offers and invitations', function (): void {
             ->and($second->fresh()->accepted_at)->not->toBeNull()
             ->and($first->fresh()->accepted_at)->not->toBeNull();
     });
+
+    test('cancelled application review writes cannot report success', function (string $transition): void {
+        $offer = marketplaceOffer(['requires_approval' => $transition !== 'revoke']);
+        $affiliate = marketplaceAffiliate();
+        $application = app(ApplyToOffer::class)->execute($offer->id, $affiliate->id);
+        $originalStatus = $application->status;
+
+        Event::fake([ApplicationApproved::class]);
+        AffiliateOfferApplication::updating(fn (AffiliateOfferApplication $model): bool => $model->getKey() !== $application->getKey());
+
+        $review = match ($transition) {
+            'approve' => fn () => app(ApproveApplication::class)->execute($application),
+            'reject' => fn () => app(RejectApplication::class)->execute($application, 'Rejected'),
+            'revoke' => fn () => app(RevokeApplication::class)->execute($application, 'Revoked'),
+        };
+
+        expect($review)->toThrow(RuntimeException::class, 'was cancelled')
+            ->and($application->fresh()->status)->toBe($originalStatus);
+        Event::assertNotDispatched(ApplicationApproved::class);
+    })->with(['approve', 'reject', 'revoke']);
 
     test('revoking an invitation invalidates it', function (): void {
         $offer = marketplaceOffer(['visibility' => OfferVisibility::Private]);
