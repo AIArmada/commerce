@@ -138,3 +138,30 @@ it('paginates only host-authorized claims without exposing another claimant or s
         expect($claims->listForScope('merchant-1'))->toHaveCount(3);
     });
 });
+
+it('preserves an outstanding independent evidence request when a merchant responds', function (): void {
+    OwnerContext::withOwner(null, function (): void {
+        $actor = 'customer';
+        $access = Mockery::mock(ConversionEvidenceClaimAccess::class);
+        $access->shouldReceive('actorReference')->andReturnUsing(function () use (&$actor): string {
+            return $actor;
+        });
+        app()->instance(ConversionEvidenceClaimAccess::class, $access);
+        $claims = app(ConversionEvidenceClaims::class);
+        $claim = $claims->submit('merchant-1', 'invoice-1', 'service_paid', 5000, 'MYR', 'receipt-1', 'submission-1', CarbonImmutable::now()->addDay());
+
+        $actor = 'reviewer';
+        $requested = $claims->transition('merchant-1', $claim->id, ConversionEvidenceClaimAction::RequestEvidence, 'request', 1, reasonCode: 'need_receipt');
+        expect($requested->status)->toBe('evidence_requested');
+
+        $actor = 'merchant';
+        $confirmed = $claims->transition('merchant-1', $claim->id, ConversionEvidenceClaimAction::MerchantConfirm, 'confirm', 2, 'merchant-receipt');
+        expect($confirmed->status)->toBe('evidence_requested')
+            ->and($confirmed->action)->toBe('merchant_confirm');
+
+        $actor = 'customer';
+        $provided = $claims->transition('merchant-1', $claim->id, ConversionEvidenceClaimAction::ProvideEvidence, 'provide', 3, 'receipt-2');
+        expect($provided->status)->toBe('pending')
+            ->and($claims->history('merchant-1', $claim->id))->toHaveCount(4);
+    });
+});
