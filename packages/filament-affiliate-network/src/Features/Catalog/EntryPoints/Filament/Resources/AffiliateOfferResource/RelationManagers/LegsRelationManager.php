@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filament\Resources\AffiliateOfferResource\RelationManagers;
 
 use AIArmada\AffiliateNetwork\Data\LegStatus;
+use AIArmada\AffiliateNetwork\Exceptions\CapExceededException;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\AdjustConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\LockMaturedLegs;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\ReverseConversionLeg;
@@ -171,7 +172,7 @@ final class LegsRelationManager extends RelationManager
                                 (int) $data['delta_revenue_minor'],
                                 (string) $data['reason'],
                             );
-                        } catch (InvalidArgumentException $exception) {
+                        } catch (CapExceededException | InvalidArgumentException $exception) {
                             throw ValidationException::withMessages(['delta_revenue_minor' => $exception->getMessage()]);
                         }
                     }),

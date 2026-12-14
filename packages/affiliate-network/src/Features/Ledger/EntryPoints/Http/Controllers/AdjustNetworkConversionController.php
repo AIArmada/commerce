@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\AffiliateNetwork\Features\Ledger\EntryPoints\Http\Controllers;
 
+use AIArmada\AffiliateNetwork\Exceptions\CapExceededException;
 use AIArmada\AffiliateNetwork\Features\Attribution\Api\AttributionApi;
 use AIArmada\AffiliateNetwork\Features\Attribution\Api\OfferCouponRecord;
 use AIArmada\AffiliateNetwork\Features\Attribution\Api\OfferLinkRecord;
@@ -100,7 +101,7 @@ final class AdjustNetworkConversionController extends Controller
                 $reason,
                 $newRevenue,
             );
-        } catch (InvalidArgumentException $exception) {
+        } catch (CapExceededException | InvalidArgumentException $exception) {
             return response()->json(['message' => $exception->getMessage()], 422);
         }
 

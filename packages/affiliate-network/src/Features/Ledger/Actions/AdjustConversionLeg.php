@@ -9,16 +9,14 @@ use AIArmada\AffiliateNetwork\Events\ConversionAdjusted;
 use AIArmada\AffiliateNetwork\Features\Attribution\Api\AttributionApi;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Queries\ResolveLegOwnerQuery;
-use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 final class AdjustConversionLeg
 {
     public function __construct(
-        private readonly SitesApi $sites,
+        private readonly ReserveConversionFunding $funding,
         private readonly AttributionApi $attribution,
         private readonly ResolveLegOwnerQuery $owners,
         private readonly PropagateLedgerAdjustment $propagation,
@@ -62,7 +60,8 @@ final class AdjustConversionLeg
         string $reason,
         ?int $newRevenueMinor,
     ): NetworkConversionLeg {
-        [$adjustment, $original] = DB::transaction(function () use ($legId, $adjustmentReference, $deltaRevenueMinor, $reason, $newRevenueMinor): array {
+        $connection = (new NetworkConversionLeg)->getConnection();
+        [$adjustment, $original] = $connection->transaction(function () use ($legId, $adjustmentReference, $deltaRevenueMinor, $reason, $newRevenueMinor, $connection): array {
             $original = NetworkConversionLeg::query()
                 ->withoutGlobalScopes()
                 ->whereKey($legId)
@@ -116,6 +115,16 @@ final class AdjustConversionLeg
             $deltaCommission = $ratio === null ? 0 : (int) round((int) $original->commission_minor * $ratio) - $currentCommission;
             $deltaFee = $ratio === null ? 0 : (int) round((int) $original->fee_minor * $ratio) - $currentFee;
             $deltaPayout = $deltaCommission - $deltaFee;
+            $occurredAt = CarbonImmutable::now();
+
+            $this->funding->adjust(
+                $original->offer_id,
+                $original->site_id ?? throw new InvalidArgumentException('Commercial adjustment requires a merchant site.'),
+                $deltaCommission,
+                $deltaPayout,
+                $occurredAt,
+                spl_object_id($connection),
+            );
 
             $adjustment = NetworkConversionLeg::create([
                 'link_id' => $original->link_id,
@@ -151,17 +160,11 @@ final class AdjustConversionLeg
                     'requested_delta_revenue_minor' => $deltaRevenueMinor,
                     'requested_new_revenue_minor' => $newRevenueMinor,
                 ],
-                'occurred_at' => CarbonImmutable::now(),
+                'occurred_at' => $occurredAt,
             ]);
 
             if ($original->link_id !== null) {
                 $this->attribution->recordLinkCounters((string) $original->link_id, $delta, 0);
-            }
-
-            $site = $original->site_id === null ? null : $this->sites->findByIdUnscoped((string) $original->site_id);
-
-            if ($site !== null && $site->prepaidBalanceMinor !== null && $deltaCommission !== 0) {
-                $this->sites->adjustPrepaidBalance((string) $site->id, -$deltaCommission);
             }
 
             if ($original->fulfilled_at !== null) {

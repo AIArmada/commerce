@@ -104,7 +104,7 @@ result is auto-approved.
 | `SupersedeConversionLeg` | `execute(NetworkConversionLeg $leg, string $reason, array $decisionMetadata = []): NetworkConversionLeg` |
 | `LockMaturedLegs` | `execute(?CarbonImmutable $asOf = null): list<string>` |
 | `ReverseConversionLeg` | `execute(string $legId, string $reason): NetworkConversionLeg` |
-| `AdjustConversionLeg` | `execute(string $legId, string $adjustmentReference, int $deltaRevenueMinor, string $reason): NetworkConversionLeg` |
+| `AdjustConversionLeg` | `execute(string $legId, string $adjustmentReference, ?int $deltaRevenueMinor, string $reason, ?int $newRevenueMinor = null): NetworkConversionLeg` |
 | `FulfillConversionLeg` | `execute(string $legId, ?string $reference = null): NetworkConversionLeg` |
 | `CheckOfferCaps` | `checkReason(string $offerId, ?string $affiliateId = null, int $proposedPayoutMinor = 0, ?CarbonImmutable $at = null): ?string`; `check(...): void` |
 | `GenerateMerchantStatement` | `execute(string $siteId, string $currency, CarbonImmutable $periodStart, CarbonImmutable $periodEnd): MerchantStatement` |
@@ -120,6 +120,8 @@ result is auto-approved.
 > model. Pass `$link->getKey()` as `$linkId`. The `network` link id may be omitted
 > for coupon-only attributions; supply `couponCode` on
 > `PostConversionLeg` instead.
+
+Adjustments reserve or release merchant prepaid funding in the same transaction as their ledger companion. Positive adjustments must respect merchant spend and offer payout caps; they do not consume another conversion slot. Monetary cap totals include signed adjustment companions in their posting period but not reversal companions, retaining the existing gross conversion-count policy.
 
 ### Postbacks
 

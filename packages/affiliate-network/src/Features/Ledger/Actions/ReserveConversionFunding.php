@@ -39,4 +39,32 @@ final readonly class ReserveConversionFunding
 
         $this->sites->adjustPrepaidBalance($siteId, -$commissionMinor);
     }
+
+    public function adjust(string $offerId, string $siteId, int $commissionDelta, int $payoutDelta, CarbonImmutable $at, int $connectionIdentity): void
+    {
+        $offer = $this->catalog->lockOfferUnscoped($offerId, $connectionIdentity);
+        $site = $this->sites->lockSiteUnscoped($siteId, $connectionIdentity);
+
+        if ($offer === null || $offer->siteId !== $siteId || $site === null) {
+            throw new InvalidArgumentException('Commercial adjustment requires an existing merchant site and matching offer.');
+        }
+
+        if ($commissionDelta > 0 || $payoutDelta > 0) {
+            if (! $site->isVerified()) {
+                throw new InvalidArgumentException('Increasing a commercial obligation requires a verified merchant site.');
+            }
+
+            $this->caps->check($offerId, proposedPayoutMinor: $payoutDelta, at: $at, proposedCommissionMinor: $commissionDelta, adjustment: true);
+        }
+
+        if ($site->prepaidBalanceMinor === null || $commissionDelta === 0) {
+            return;
+        }
+
+        if ($commissionDelta > $site->prepaidBalanceMinor) {
+            throw CapExceededException::forOffer($offerId, 'site_prepaid_balance');
+        }
+
+        $this->sites->adjustPrepaidBalance($siteId, -$commissionDelta);
+    }
 }

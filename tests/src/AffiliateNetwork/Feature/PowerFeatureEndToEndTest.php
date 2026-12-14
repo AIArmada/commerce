@@ -273,6 +273,33 @@ describe('power feature: partial refund and multi-event CPA', function (): void 
             ->and(NetworkConversionLeg::query()->where('parent_leg_id', $leg->getKey())->count())->toBe(1);
     });
 
+    test('adjustments reserve additional funding without consuming a second conversion slot', function (): void {
+        $offer = powerOffer(['total_conversion_cap' => 1, 'total_payout_cap_minor' => 2000, 'network_fee_bp' => 0]);
+        $site = $offer->site;
+        $site->update(['prepaid_balance_minor' => 1800]);
+        $leg = powerPost($offer, powerAffiliate(), 'FUNDED-ADJ', 10000);
+        $action = app(AdjustConversionLeg::class);
+
+        $first = $action->execute((string) $leg->getKey(), 'UP-1', 5000, 'price correction');
+        expect($first->commission_minor)->toBe(500)
+            ->and($site->fresh()->prepaid_balance_minor)->toBe(300);
+
+        expect(fn () => $action->execute((string) $leg->getKey(), 'UP-2', 4000, 'price correction'))
+            ->toThrow(CapExceededException::class)
+            ->and($site->fresh()->prepaid_balance_minor)->toBe(300)
+            ->and(NetworkConversionLeg::query()->where('parent_leg_id', $leg->getKey())->count())->toBe(1);
+
+        $site->update(['prepaid_balance_minor' => 1000]);
+        expect(fn () => $action->execute((string) $leg->getKey(), 'UP-3', 6000, 'price correction'))
+            ->toThrow(CapExceededException::class)
+            ->and($site->fresh()->prepaid_balance_minor)->toBe(1000)
+            ->and(NetworkConversionLeg::query()->where('parent_leg_id', $leg->getKey())->count())->toBe(1);
+
+        $refund = $action->execute((string) $leg->getKey(), 'DOWN-1', -5000, 'refund');
+        expect($refund->commission_minor)->toBe(-500)
+            ->and($site->fresh()->prepaid_balance_minor)->toBe(1500);
+    });
+
     test('distinct events on one reference earn separate multi-event CPA', function (): void {
         $offer = powerOffer([
             'rate_base_bp' => null,
