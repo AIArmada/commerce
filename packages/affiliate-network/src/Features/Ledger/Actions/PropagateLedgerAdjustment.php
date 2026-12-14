@@ -11,7 +11,6 @@ use AIArmada\AffiliateNetwork\Data\SettlementStatus;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\MerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
-use AIArmada\AffiliateNetwork\Platform\LedgerSourceRef;
 use Carbon\CarbonImmutable;
 use RuntimeException;
 
@@ -69,7 +68,7 @@ final readonly class PropagateLedgerAdjustment
         }
 
         $posted = $this->ledger->adjustPosting(
-            LedgerSourceRef::forLeg($root->link_id, $root->coupon_code, (string) $root->offer_id, $root->site_id),
+            $root->site_id ?? throw new RuntimeException('A commercial event requires a merchant site.'),
             (string) $root->external_reference,
             $reference,
             (int) $adjustment->revenue_minor,

@@ -9,9 +9,9 @@ use Carbon\CarbonImmutable;
 final readonly class NetworkConversionDraft
 {
     public function __construct(
-        public string $linkId,
+        public string $trackingRef,
         public string $offerId,
-        public ?string $siteId,
+        public string $siteId,
         public string $affiliateId,
         public string $linkCode,
         public int $revenueMinor,

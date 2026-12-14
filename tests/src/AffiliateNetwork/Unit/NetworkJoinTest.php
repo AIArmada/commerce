@@ -96,9 +96,9 @@ describe('network identity join', function (): void {
         ));
 
         $posted = app(NetworkLedger::class)->post(new NetworkConversionDraft(
-            linkId: (string) Str::uuid(),
+            trackingRef: (string) Str::uuid(),
             offerId: (string) Str::uuid(),
-            siteId: null,
+            siteId: (string) Str::uuid(),
             affiliateId: (string) $user->getKey(),
             linkCode: 'JOIN1',
             revenueMinor: 89900,
@@ -116,9 +116,9 @@ describe('network identity join', function (): void {
         $user = User::factory()->create();
 
         $posted = app(NetworkLedger::class)->post(new NetworkConversionDraft(
-            linkId: (string) Str::uuid(),
+            trackingRef: (string) Str::uuid(),
             offerId: (string) Str::uuid(),
-            siteId: null,
+            siteId: (string) Str::uuid(),
             affiliateId: (string) $user->getKey(),
             linkCode: 'JOIN2',
             revenueMinor: 89900,

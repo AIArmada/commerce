@@ -16,6 +16,7 @@ final readonly class ExternalConversion
 {
     public function __construct(
         public string $source,
+        public string $sourceScope,
         public string $sourceRef,
         public string $affiliateId,
         public int $revenueMinor,

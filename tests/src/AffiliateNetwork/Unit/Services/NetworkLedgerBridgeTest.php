@@ -144,7 +144,7 @@ describe('network ledger bridge', function (): void {
 
         expect($signup->fresh()->status)->toBe(LegStatus::Reversed)
             ->and($purchase->fresh()->status)->toBe(LegStatus::Posted)
-            ->and(app(MerchantLedger::class)->findPosting('marketplace', (string) $this->link->getKey(), 'BRIDGE-MULTI', 'purchase')?->commissionMinor)->toBe(2000)
+            ->and(app(MerchantLedger::class)->findPosting('marketplace', (string) $this->site->getKey(), 'BRIDGE-MULTI', 'purchase')?->commissionMinor)->toBe(2000)
             ->and(AffiliateBalance::query()->where('affiliate_id', $this->affiliate->getKey())->where('currency', 'USD')->firstOrFail()->holding_minor)->toBe(2000);
     });
 
@@ -405,6 +405,7 @@ describe('network ledger bridge', function (): void {
     test('reconciliation flags active merchant rows without a posted network leg', function (): void {
         app(MerchantLedger::class)->postExternalConversion(new ExternalConversion(
             source: 'marketplace',
+            sourceScope: (string) $this->site->getKey(),
             sourceRef: (string) $this->link->getKey(),
             affiliateId: (string) $this->affiliate->getKey(),
             revenueMinor: 10000,

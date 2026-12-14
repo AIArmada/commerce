@@ -44,9 +44,9 @@ final class AffiliateLedgerFulfillmentDriver implements Fulfillment
         }
 
         $posted = $this->ledger->post(new NetworkConversionDraft(
-            linkId: LedgerSourceRef::forLeg($leg->linkId, $leg->couponCode, $leg->offerId, $leg->siteId),
+            trackingRef: LedgerSourceRef::forLeg($leg->linkId, $leg->couponCode, $leg->offerId, $leg->siteId),
             offerId: $leg->offerId,
-            siteId: $leg->siteId,
+            siteId: $leg->siteId ?? throw new RuntimeException('A commercial event requires a merchant site.'),
             affiliateId: $leg->affiliateId,
             linkCode: $leg->linkCode ?? 'coupon:' . ($leg->couponCode ?? ''),
             revenueMinor: $leg->revenueMinor,

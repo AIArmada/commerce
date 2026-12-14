@@ -11,7 +11,6 @@ use AIArmada\AffiliateNetwork\Events\ConversionReversed;
 use AIArmada\AffiliateNetwork\Features\Attribution\Api\AttributionApi;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
-use AIArmada\AffiliateNetwork\Platform\LedgerSourceRef;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -147,8 +146,8 @@ final class ReverseConversionLeg
             return;
         }
 
-        $sourceRef = LedgerSourceRef::forLeg($leg->link_id, $leg->coupon_code, (string) $leg->offer_id, $leg->site_id);
+        $siteId = $leg->site_id ?? throw new InvalidArgumentException('A commercial event requires a merchant site.');
 
-        $this->ledger->voidPosting($sourceRef, (string) $leg->external_reference, $reason, (string) $leg->event_type);
+        $this->ledger->voidPosting($siteId, (string) $leg->external_reference, $reason, (string) $leg->event_type);
     }
 }

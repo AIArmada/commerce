@@ -23,7 +23,8 @@ final class AffiliatesLedgerDriver implements NetworkLedger
     {
         $posted = $this->merchants->postExternalConversion(new ExternalConversion(
             source: self::SOURCE,
-            sourceRef: $draft->linkId,
+            sourceScope: $draft->siteId,
+            sourceRef: $draft->trackingRef,
             affiliateId: $draft->affiliateId,
             revenueMinor: $draft->revenueMinor,
             currency: $draft->currency,
@@ -42,22 +43,22 @@ final class AffiliatesLedgerDriver implements NetworkLedger
         return $posted === null ? null : self::toNetworkPosted($posted);
     }
 
-    public function findPosted(string $linkId, string $externalReference, string $eventType = 'purchase'): ?NetworkPostedConversion
+    public function findPosted(string $siteId, string $externalReference, string $eventType = 'purchase'): ?NetworkPostedConversion
     {
-        $posted = $this->merchants->findPosting(self::SOURCE, $linkId, $externalReference, $eventType);
+        $posted = $this->merchants->findPosting(self::SOURCE, $siteId, $externalReference, $eventType);
 
         return $posted === null ? null : self::toNetworkPosted($posted);
     }
 
-    public function voidPosting(string $linkId, string $externalReference, string $reason, string $eventType = 'purchase'): ?NetworkPostedConversion
+    public function voidPosting(string $siteId, string $externalReference, string $reason, string $eventType = 'purchase'): ?NetworkPostedConversion
     {
-        $posted = $this->merchants->voidPosted(self::SOURCE, $linkId, $externalReference, $reason, $eventType);
+        $posted = $this->merchants->voidPosted(self::SOURCE, $siteId, $externalReference, $reason, $eventType);
 
         return $posted === null ? null : self::toNetworkPosted($posted);
     }
 
     public function adjustPosting(
-        string $sourceRef,
+        string $siteId,
         string $externalReference,
         string $adjustmentReference,
         int $deltaRevenueMinor,
@@ -65,7 +66,7 @@ final class AffiliatesLedgerDriver implements NetworkLedger
         string $reason,
         string $eventType = 'purchase',
     ): ?NetworkPostedConversion {
-        $posted = $this->merchants->adjustPosted(self::SOURCE, $sourceRef, $externalReference, $adjustmentReference, $deltaRevenueMinor, $deltaCommissionMinor, $reason, $eventType);
+        $posted = $this->merchants->adjustPosted(self::SOURCE, $siteId, $externalReference, $adjustmentReference, $deltaRevenueMinor, $deltaCommissionMinor, $reason, $eventType);
 
         return $posted === null ? null : self::toNetworkPosted($posted);
     }

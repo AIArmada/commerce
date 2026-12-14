@@ -90,6 +90,7 @@ final readonly class ReverseAffiliateConversion
             'idempotency_key' => $idempotencyKey,
             'affiliate_id' => $conversion->affiliate_id,
             'affiliate_code' => $conversion->affiliate_code,
+            'source_scope' => $conversion->source_scope,
             'source_ref' => $conversion->source_ref,
             'external_reference' => $conversion->external_reference,
             'conversion_type' => 'reversal',
@@ -127,6 +128,7 @@ final readonly class ReverseAffiliateConversion
         $conversion->getConnection()->afterCommit(function () use ($conversion, $reason): void {
             event(new AffiliateConversionReversed(
                 origin: is_string($conversion->origin) ? $conversion->origin : null,
+                sourceScope: $conversion->source_scope,
                 sourceRef: is_string($conversion->source_ref) ? $conversion->source_ref : null,
                 externalReference: is_string($conversion->external_reference) ? $conversion->external_reference : null,
                 reason: $reason,

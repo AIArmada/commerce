@@ -252,7 +252,7 @@ final class LedgerReconciliationQuery
             $postings = $this->ledger->postingsForExternalReference((string) $leg->external_reference);
             $origins = array_unique(array_map(
                 static fn (array $row): string => (string) ($row['origin'] ?? '') . '|' . (string) ($row['source_ref'] ?? ''),
-                array_filter($postings, static fn (array $row): bool => $row['event_type'] === $leg->event_type),
+                array_filter($postings, static fn (array $row): bool => $row['event_type'] === $leg->event_type && ($row['origin'] !== 'marketplace' || $row['source_scope'] === null || $row['source_scope'] === $leg->site_id)),
             ));
 
             if (count($origins) > 1) {

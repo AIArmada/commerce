@@ -53,6 +53,7 @@ function merchantSeamDraft(string $affiliateId, array $overrides = []): External
 {
     return new ExternalConversion(...array_merge([
         'source' => 'marketplace',
+        'sourceScope' => (string) Str::uuid(),
         'sourceRef' => (string) Str::uuid(),
         'affiliateId' => $affiliateId,
         'revenueMinor' => 89900,
@@ -98,14 +99,14 @@ describe('merchant seam', function (): void {
             ->and($ledger->postingsForSourceRef('marketplace', $draft->sourceRef))->toHaveCount(1);
     });
 
-    test('ledger rejects an idempotency collision rather than returning a different posting', function (): void {
+    test('ledger rejects a changed tracking reference for the same merchant event', function (): void {
         $affiliate = createTestAffiliate();
         $ledger = app(MerchantLedger::class);
         $first = merchantSeamDraft((string) $affiliate->getKey(), [
-            'source' => 'a|b', 'sourceRef' => 'c', 'externalReference' => 'd',
+            'source' => 'marketplace', 'sourceScope' => 'site-a', 'sourceRef' => 'link-a', 'externalReference' => 'order-a',
         ]);
         $collision = merchantSeamDraft((string) $affiliate->getKey(), [
-            'source' => 'a', 'sourceRef' => 'b|c', 'externalReference' => 'd',
+            'source' => 'marketplace', 'sourceScope' => 'site-a', 'sourceRef' => 'link-b', 'externalReference' => 'order-a',
         ]);
 
         expect($ledger->postExternalConversion($first))->not->toBeNull();
@@ -188,6 +189,7 @@ describe('merchant seam', function (): void {
 
         $conflict = new ExternalConversion(
             source: $draft->source,
+            sourceScope: $draft->sourceScope,
             sourceRef: $draft->sourceRef,
             affiliateId: $draft->affiliateId,
             revenueMinor: $draft->revenueMinor,
@@ -331,7 +333,7 @@ describe('merchant seam', function (): void {
         expect($posted)->not->toBeNull()
             ->and(AffiliateBalance::query()->where('affiliate_id', $affiliate->getKey())->where('currency', 'MYR')->first()->holding_minor)->toBe(13485);
 
-        $voided = $ledger->voidPosted('marketplace', $draft->sourceRef, $draft->externalReference, 'merchant refund');
+        $voided = $ledger->voidPosted('marketplace', $draft->sourceScope, $draft->externalReference, 'merchant refund');
 
         expect($voided)->not->toBeNull()
             ->and($voided->id)->toBe($posted->id)
@@ -371,7 +373,7 @@ describe('merchant seam', function (): void {
 
         $voided = OwnerContext::withOwner(null, fn (): ?PostedConversion => $ledger->voidPosted(
             'marketplace',
-            $draft->sourceRef,
+            $draft->sourceScope,
             $draft->externalReference,
             'network reversal'
         ));

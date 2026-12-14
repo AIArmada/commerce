@@ -59,6 +59,7 @@ final readonly class VoidAffiliateConversion
             $locked->getConnection()->afterCommit(function () use ($locked, $reason): void {
                 event(new AffiliateConversionReversed(
                     origin: is_string($locked->origin) ? $locked->origin : null,
+                    sourceScope: $locked->source_scope,
                     sourceRef: is_string($locked->source_ref) ? $locked->source_ref : null,
                     externalReference: is_string($locked->external_reference) ? $locked->external_reference : null,
                     reason: $reason,

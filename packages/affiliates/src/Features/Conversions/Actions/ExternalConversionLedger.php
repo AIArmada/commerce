@@ -34,7 +34,7 @@ use RuntimeException;
  *
  * Commission math arrives resolved on the draft; this service persists
  * the row, runs fraud and accounting, and emits the conversion event.
- * Posting is idempotent on (source, source ref, external reference, event type).
+ * Posting is idempotent on (source, source scope, external reference, event type).
  */
 final readonly class ExternalConversionLedger implements MerchantLedger
 {
@@ -79,13 +79,14 @@ final readonly class ExternalConversionLedger implements MerchantLedger
             : EloquentRecordReference::resolve(new RecordReference($reference->ownerType, $reference->ownerId));
 
         $autoApprove = (bool) config('affiliates.commissions.auto_approve', false);
-        $eventType = self::normalizeEventType($draft->eventType);
-        $idempotencyKey = self::idempotencyKeyFor($draft->source, $draft->sourceRef, $draft->externalReference, $eventType);
+        $eventType = $draft->eventType;
+        $idempotencyKey = self::idempotencyKeyFor($draft->source, $draft->sourceScope, $draft->externalReference, $eventType);
         $attributes = [
             'idempotency_key' => $idempotencyKey,
             'affiliate_id' => $reference->id,
             'affiliate_program_id' => $draft->programId,
             'affiliate_code' => $affiliate->code,
+            'source_scope' => $draft->sourceScope,
             'source_ref' => $draft->sourceRef,
             'subject_type' => $draft->metadata['subject_type'] ?? 'external_order',
             'subject_key' => $draft->externalReference,
@@ -156,16 +157,16 @@ final readonly class ExternalConversionLedger implements MerchantLedger
         return $conversion instanceof AffiliateConversion ? self::toPostedConversion($conversion) : null;
     }
 
-    public function findPosting(string $source, string $sourceRef, string $externalReference, string $eventType = 'purchase'): ?PostedConversion
+    public function findPosting(string $source, string $sourceScope, string $externalReference, string $eventType = 'purchase'): ?PostedConversion
     {
-        $conversion = $this->queryPosted($source, $sourceRef, $externalReference, $eventType)->first();
+        $conversion = $this->queryPosted($source, $sourceScope, $externalReference, $eventType)->first();
 
         return $conversion instanceof AffiliateConversion ? self::toPostedConversion($conversion) : null;
     }
 
-    public function voidPosted(string $source, string $sourceRef, string $externalReference, string $reason, string $eventType = 'purchase'): ?PostedConversion
+    public function voidPosted(string $source, string $sourceScope, string $externalReference, string $reason, string $eventType = 'purchase'): ?PostedConversion
     {
-        $conversion = $this->queryPosted($source, $sourceRef, $externalReference, $eventType)->first();
+        $conversion = $this->queryPosted($source, $sourceScope, $externalReference, $eventType)->first();
 
         if (! $conversion instanceof AffiliateConversion) {
             return null;
@@ -185,7 +186,7 @@ final readonly class ExternalConversionLedger implements MerchantLedger
 
     public function adjustPosted(
         string $source,
-        string $sourceRef,
+        string $sourceScope,
         string $externalReference,
         string $adjustmentReference,
         int $deltaRevenueMinor,
@@ -197,7 +198,7 @@ final readonly class ExternalConversionLedger implements MerchantLedger
             throw new InvalidArgumentException('Adjustments require a non-empty reference.');
         }
 
-        $original = $this->queryPosted($source, $sourceRef, $externalReference, $eventType)->first();
+        $original = $this->queryPosted($source, $sourceScope, $externalReference, $eventType)->first();
 
         if (! $original instanceof AffiliateConversion) {
             return null;
@@ -251,6 +252,7 @@ final readonly class ExternalConversionLedger implements MerchantLedger
                 'conversion_type' => 'adjustment',
                 'event_type' => $locked->event_type,
                 'origin' => $locked->origin,
+                'source_scope' => $locked->source_scope,
                 'source_ref' => $locked->source_ref,
                 'external_reference' => $locked->external_reference,
                 'subject_type' => $locked->subject_type,
@@ -303,10 +305,11 @@ final readonly class ExternalConversionLedger implements MerchantLedger
             ->withoutOwnerScope()
             ->where('external_reference', $externalReference)
             ->whereIn('status', self::ACTIVE_POSTING_STATUSES)
-            ->get(['origin', 'source_ref', 'commission_currency', 'commission_minor', 'event_type'])
+            ->get(['origin', 'source_scope', 'source_ref', 'commission_currency', 'commission_minor', 'event_type'])
             ->map(fn (AffiliateConversion $row): array => [
                 'origin' => $row->origin,
                 'event_type' => $row->event_type,
+                'source_scope' => $row->source_scope,
                 'source_ref' => $row->source_ref,
                 'commission_currency' => $row->commission_currency,
                 'commission_minor' => (int) $row->commission_minor,
@@ -368,7 +371,7 @@ final readonly class ExternalConversionLedger implements MerchantLedger
             throw new InvalidArgumentException('External conversion occurrence time conflicts with an existing posting.');
         }
 
-        foreach (['origin', 'source_ref', 'external_reference', 'affiliate_id', 'affiliate_program_id', 'conversion_type', 'event_type', 'owner_type', 'owner_id', 'value_minor', 'commission_minor', 'commission_currency'] as $field) {
+        foreach (['origin', 'source_scope', 'source_ref', 'external_reference', 'affiliate_id', 'affiliate_program_id', 'conversion_type', 'event_type', 'owner_type', 'owner_id', 'value_minor', 'commission_minor', 'commission_currency'] as $field) {
             if ((string) $conversion->getAttribute($field) !== (string) $attributes[$field]) {
                 throw new InvalidArgumentException('External conversion idempotency key conflicts with an existing posting.');
             }
@@ -383,26 +386,25 @@ final readonly class ExternalConversionLedger implements MerchantLedger
     /**
      * @return Builder<AffiliateConversion>
      */
-    private function queryPosted(string $source, string $sourceRef, string $externalReference, string $eventType): Builder
+    private function queryPosted(string $source, string $sourceScope, string $externalReference, string $eventType): Builder
     {
         return AffiliateConversion::query()
             ->withoutOwnerScope()
-            ->where('idempotency_key', self::idempotencyKeyFor($source, $sourceRef, $externalReference, $eventType))
+            ->where('idempotency_key', self::idempotencyKeyFor($source, $sourceScope, $externalReference, $eventType))
             ->where('origin', $source)
-            ->where('source_ref', $sourceRef)
+            ->where('source_scope', $sourceScope)
             ->where('external_reference', $externalReference)
-            ->where('event_type', self::normalizeEventType($eventType))
+            ->where('event_type', $eventType)
             ->where('conversion_type', 'external');
     }
 
-    private static function normalizeEventType(string $eventType): string
+    private static function idempotencyKeyFor(string $source, string $sourceScope, string $externalReference, string $eventType): string
     {
-        return mb_trim($eventType) !== '' ? mb_trim($eventType) : 'purchase';
-    }
+        if (mb_trim($source) === '' || mb_trim($sourceScope) === '' || mb_trim($externalReference) === '' || mb_trim($eventType) === '') {
+            throw new InvalidArgumentException('An external posting requires a source, source scope, external reference and event type.');
+        }
 
-    private static function idempotencyKeyFor(string $source, string $sourceRef, string $externalReference, string $eventType): string
-    {
-        return hash('sha256', implode('|', [$source, $sourceRef, $externalReference, self::normalizeEventType($eventType)]));
+        return hash('sha256', json_encode([$source, $sourceScope, $externalReference, $eventType], JSON_THROW_ON_ERROR));
     }
 
     private static function toPostedConversion(AffiliateConversion $conversion): PostedConversion

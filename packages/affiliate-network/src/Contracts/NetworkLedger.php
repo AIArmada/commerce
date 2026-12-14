@@ -18,15 +18,15 @@ interface NetworkLedger
 {
     public function post(NetworkConversionDraft $draft): ?NetworkPostedConversion;
 
-    public function findPosted(string $linkId, string $externalReference, string $eventType = 'purchase'): ?NetworkPostedConversion;
+    public function findPosted(string $siteId, string $externalReference, string $eventType = 'purchase'): ?NetworkPostedConversion;
 
     /**
      * Retract a posting (refund/void). Idempotent; null when never posted.
      */
-    public function voidPosting(string $linkId, string $externalReference, string $reason, string $eventType = 'purchase'): ?NetworkPostedConversion;
+    public function voidPosting(string $siteId, string $externalReference, string $reason, string $eventType = 'purchase'): ?NetworkPostedConversion;
 
     public function adjustPosting(
-        string $sourceRef,
+        string $siteId,
         string $externalReference,
         string $adjustmentReference,
         int $deltaRevenueMinor,
@@ -45,7 +45,7 @@ interface NetworkLedger
     /**
      * Active merchant postings sharing one external reference, all origins.
      *
-     * @return array<int, array{origin: string|null, source_ref: string|null, commission_currency: string|null, commission_minor: int, event_type: string}>
+     * @return array<int, array{origin: string|null, source_scope: string|null, source_ref: string|null, commission_currency: string|null, commission_minor: int, event_type: string}>
      */
     public function postingsForExternalReference(string $externalReference): array;
 }

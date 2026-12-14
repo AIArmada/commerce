@@ -17,7 +17,7 @@ use AIArmada\Affiliates\Data\PostedConversion;
 interface MerchantLedger
 {
     /**
-     * Post one external conversion. Idempotent on (source, source ref, external reference, event type):
+     * Post one external conversion. Idempotent on (source, source scope, external reference, event type):
      * redeliveries return the existing posting without new rows.
      */
     public function postExternalConversion(ExternalConversion $draft): ?PostedConversion;
@@ -29,11 +29,11 @@ interface MerchantLedger
      * conversion as not payable with balanced money. Idempotent:
      * re-voiding returns the settled view. Null when never posted.
      */
-    public function voidPosted(string $source, string $sourceRef, string $externalReference, string $reason, string $eventType = 'purchase'): ?PostedConversion;
+    public function voidPosted(string $source, string $sourceScope, string $externalReference, string $reason, string $eventType = 'purchase'): ?PostedConversion;
 
     public function adjustPosted(
         string $source,
-        string $sourceRef,
+        string $sourceScope,
         string $externalReference,
         string $adjustmentReference,
         int $deltaRevenueMinor,
@@ -42,7 +42,7 @@ interface MerchantLedger
         string $eventType = 'purchase',
     ): ?PostedConversion;
 
-    public function findPosting(string $source, string $sourceRef, string $externalReference, string $eventType = 'purchase'): ?PostedConversion;
+    public function findPosting(string $source, string $sourceScope, string $externalReference, string $eventType = 'purchase'): ?PostedConversion;
 
     /**
      * @return array<int, array{commission_currency: string|null, value_minor: int, commission_minor: int, external_reference: string|null, conversion_type: string|null, event_type: string}> Active postings for reconciliation.
@@ -55,7 +55,7 @@ interface MerchantLedger
      * Feeds the dual-reporting collision report: the same sale posted
      * by two origins (or two source refs) means two systems paid it.
      *
-     * @return array<int, array{origin: string|null, source_ref: string|null, commission_currency: string|null, commission_minor: int, event_type: string}>
+     * @return array<int, array{origin: string|null, source_scope: string|null, source_ref: string|null, commission_currency: string|null, commission_minor: int, event_type: string}>
      */
     public function postingsForExternalReference(string $externalReference): array;
 }

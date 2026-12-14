@@ -140,10 +140,10 @@ final class FakeNetworkLedger implements NetworkLedger
         );
     }
 
-    public function findPosted(string $linkId, string $externalReference, string $eventType = 'purchase'): ?NetworkPostedConversion
+    public function findPosted(string $siteId, string $externalReference, string $eventType = 'purchase'): ?NetworkPostedConversion
     {
         foreach ($this->posted as $draft) {
-            if ($draft->linkId === $linkId && $draft->externalReference === $externalReference && $draft->eventType === $eventType) {
+            if ($draft->siteId === $siteId && $draft->externalReference === $externalReference && $draft->eventType === $eventType) {
                 return new NetworkPostedConversion(
                     id: 'posted-' . $draft->externalReference,
                     affiliateCode: 'FAKE',
@@ -157,9 +157,9 @@ final class FakeNetworkLedger implements NetworkLedger
         return null;
     }
 
-    public function voidPosting(string $linkId, string $externalReference, string $reason, string $eventType = 'purchase'): ?NetworkPostedConversion
+    public function voidPosting(string $siteId, string $externalReference, string $reason, string $eventType = 'purchase'): ?NetworkPostedConversion
     {
-        $found = $this->findPosted($linkId, $externalReference, $eventType);
+        $found = $this->findPosted($siteId, $externalReference, $eventType);
 
         if ($found === null) {
             return null;
@@ -175,7 +175,7 @@ final class FakeNetworkLedger implements NetworkLedger
     }
 
     public function adjustPosting(
-        string $sourceRef,
+        string $siteId,
         string $externalReference,
         string $adjustmentReference,
         int $deltaRevenueMinor,
@@ -191,7 +191,7 @@ final class FakeNetworkLedger implements NetworkLedger
         $rows = [];
 
         foreach ($this->posted as $draft) {
-            if ($draft->linkId === $linkId) {
+            if ($draft->trackingRef === $linkId) {
                 $rows[] = [
                     'commission_currency' => $draft->currency,
                     'value_minor' => $draft->revenueMinor,
@@ -213,7 +213,8 @@ final class FakeNetworkLedger implements NetworkLedger
             if ($draft->externalReference === $externalReference) {
                 $rows[] = [
                     'origin' => 'marketplace',
-                    'source_ref' => $draft->linkId,
+                    'source_scope' => $draft->siteId,
+                    'source_ref' => $draft->trackingRef,
                     'commission_currency' => $draft->currency,
                     'commission_minor' => $draft->commissionMinor,
                     'event_type' => $draft->eventType,
@@ -408,9 +409,9 @@ describe('Network seam', function (): void {
         $leg = NetworkConversionLeg::query()->where('external_reference', 'ORDER-4')->firstOrFail();
         $ledger = new FakeNetworkLedger;
         $ledger->post(new NetworkConversionDraft(
-            linkId: (string) $link->getKey(),
+            trackingRef: (string) $link->getKey(),
             offerId: (string) $offer->getKey(),
-            siteId: null,
+            siteId: (string) $offer->site_id,
             affiliateId: 'aff-1',
             linkCode: 'X',
             revenueMinor: 5000,

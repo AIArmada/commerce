@@ -57,6 +57,7 @@ use Spatie\ModelStates\HasStates;
  * @property float|null $commission_rate_to_base
  * @property string|null $commission_rate_base
  * @property ConversionStatus $status
+ * @property string|null $source_scope
  * @property string|null $source_ref
  * @property string|null $affiliate_link_id
  * @property string|null $sharer_user_id
@@ -112,6 +113,7 @@ class AffiliateConversion extends Model
         'commission_rate_to_base',
         'commission_rate_base',
         'affiliate_link_id',
+        'source_scope',
         'source_ref',
         'sharer_user_id',
         'actor_user_id',
