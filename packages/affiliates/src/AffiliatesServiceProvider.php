@@ -127,7 +127,6 @@ final class AffiliatesServiceProvider extends PackageServiceProvider
             config('affiliates.features.commission_tracking.enabled', true)
             && \class_exists(CommissionAttributionRequired::class)
             && \interface_exists(CartManagerInterface::class)
-            && ! $this->networkCoordinatesAttribution()
         ) {
             $this->app->make(OrderCommissionRegistration::class)->register();
         }
@@ -224,23 +223,5 @@ final class AffiliatesServiceProvider extends PackageServiceProvider
                 $publicReferralContext
             );
         });
-    }
-
-    /**
-     * Whether the marketplace coordinates listener order.
-     *
-     * When both packages are installed, the network provider registers
-     * the attribution listeners in decision order (network provisional,
-     * engine, network finalizer), so the engine must not self-register
-     * and double-record. String class check only — the engine imports
-     * no network code; standalone behavior is untouched.
-     */
-    private function networkCoordinatesAttribution(): bool
-    {
-        $providers = $this->app->getLoadedProviders();
-
-        return isset($providers['AIArmada\AffiliateNetwork\AffiliateNetworkServiceProvider'])
-            && config('affiliate-network.checkout.enabled', false)
-            && config('affiliate-network.checkout.listen_for_orders', true);
     }
 }

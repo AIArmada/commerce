@@ -273,14 +273,8 @@ describe('Network seam', function (): void {
             fn (string $path): bool => ! str_contains($path, '/src/Drivers/'),
         ));
 
-        $allowed = [
-            $root . '/affiliate-network/src/AffiliateNetworkServiceProvider.php',
-            $root . '/affiliate-network/src/Features/Ledger/FeatureServiceProvider.php',
-        ];
-        sort($allowed);
-
         expect($adapterHits)->not->toBe([])
-            ->and($otherSrcHits)->toBe($allowed)
+            ->and($otherSrcHits)->toBe([])
             ->and(phpFilesWithNeedle($root . '/affiliate-network/database', 'AIArmada\\Affiliates'))->toBe([])
             ->and(phpFilesWithNeedle($root . '/affiliate-network/config', 'AIArmada\\Affiliates'))->toBe([])
             ->and(phpFilesWithNeedle($root . '/filament-affiliate-network/src', 'AIArmada\\Affiliates'))->toBe([]);
@@ -522,7 +516,7 @@ describe('Network seam', function (): void {
             ->and(method_exists(AffiliateOfferApplication::class, 'affiliate'))->toBeFalse();
     });
 
-    test('network binds the engine adapters when the engine is installed', function (): void {
+    test('network binds engine adapters when integration is explicitly enabled', function (): void {
         expect(app()->bound(AffiliateIdentityResolver::class))->toBeTrue()
             ->and(app(AffiliateIdentityResolver::class))->toBeInstanceOf(AffiliatesIdentityDriver::class)
             ->and(app(NetworkLedger::class))->toBeInstanceOf(AffiliatesLedgerDriver::class)

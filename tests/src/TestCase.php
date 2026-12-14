@@ -342,6 +342,10 @@ abstract class TestCase extends Orchestra
 
         $app['config']->set('vouchers.stacking.mode', 'sequential');
 
+        $providers = $this->getPackageProviders($app);
+        $app['config']->set('affiliate-network.integrations.affiliates.enabled',
+            in_array(AffiliatesServiceProvider::class, $providers, true)
+            && in_array(AffiliateNetworkServiceProvider::class, $providers, true));
         $app['config']->set('affiliate-network.owner.enabled', false);
         $app['config']->set('affiliate-network.owner.include_global', false);
         $app['config']->set('affiliate-network.owner.auto_assign_on_create', true);

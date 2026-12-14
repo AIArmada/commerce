@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use AIArmada\AffiliateNetwork\AffiliateNetworkServiceProvider;
+use AIArmada\AffiliateNetwork\Drivers\Affiliates\NetworkOrderCommissionRegistration;
 use AIArmada\Affiliates\AffiliatesServiceProvider;
 use AIArmada\Affiliates\Events\AffiliateConversionRecorded;
 use AIArmada\Affiliates\Events\AffiliateProgramJoined;
@@ -19,7 +19,9 @@ use AIArmada\Affiliates\Features\Commissions\Models\AffiliateCommissionPromotion
 use AIArmada\Affiliates\Features\Commissions\Models\AffiliateCommissionRule;
 use AIArmada\Affiliates\Features\Commissions\Models\AffiliateCommissionTemplate;
 use AIArmada\Affiliates\Features\Commissions\Models\AffiliateVolumeTier;
+use AIArmada\Affiliates\Features\Conversions\Api\OrderCommissionRegistration;
 use AIArmada\Affiliates\Features\Conversions\EntryPoints\Listeners\RecordCommissionForOrder;
+use AIArmada\Affiliates\Features\Conversions\EntryPoints\Listeners\RegisterOrderCommissionListener;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateBalance;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Fraud\Models\AffiliateFraudSignal;
@@ -221,7 +223,7 @@ it('registers one engine conversion listener across affiliate-network checkout g
     config()->set('affiliates.cookies.enabled', false);
     config()->set('affiliates.public_pages.enabled', false);
 
-    app()->register(AffiliateNetworkServiceProvider::class);
+    app()->bind(OrderCommissionRegistration::class, fn (): OrderCommissionRegistration => new NetworkOrderCommissionRegistration(new RegisterOrderCommissionListener));
 
     $cases = [
         ['checkout' => false, 'listen' => true, 'tracking' => true, 'expected' => 1],
@@ -237,7 +239,6 @@ it('registers one engine conversion listener across affiliate-network checkout g
         config()->set('affiliates.features.commission_tracking.enabled', $case['tracking']);
 
         (new AffiliatesServiceProvider(app()))->packageBooted();
-        (new AffiliateNetworkServiceProvider(app()))->packageBooted();
 
         $listeners = Event::getRawListeners()[CommissionAttributionRequired::class] ?? [];
         $engineListeners = array_values(array_filter(

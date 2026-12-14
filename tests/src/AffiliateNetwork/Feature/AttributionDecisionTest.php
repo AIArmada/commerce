@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use AIArmada\AffiliateNetwork\AffiliateNetworkServiceProvider;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Events\NetworkConversionRecorded;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
@@ -16,6 +15,7 @@ use AIArmada\Affiliates\AffiliatesServiceProvider;
 use AIArmada\Affiliates\Features\Attribution\Api\CartAttribution;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use AIArmada\Affiliates\Features\Conversions\Actions\RecordAffiliateConversion;
+use AIArmada\Affiliates\Features\Conversions\Api\OrderCommissionRegistration;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Cart\Cart;
@@ -181,8 +181,6 @@ describe('attribution decision', function (): void {
         config(['affiliate-network.checkout.enabled' => true]);
         Event::forget(CommissionAttributionRequired::class);
         (new AffiliatesServiceProvider(app()))->packageBooted();
-        app()->getProvider(AffiliateNetworkServiceProvider::class)->packageBooted();
-
         OwnerContext::withOwner($owner, fn () => event(new CommissionAttributionRequired($order)));
 
         $metadata = OwnerContext::withOwner($owner, fn (): array => $order->fresh()->metadata);
@@ -485,7 +483,7 @@ describe('attribution decision', function (): void {
     test('order listeners register in decision order', function (): void {
         Event::forget(CommissionAttributionRequired::class);
 
-        app()->getProvider(AffiliateNetworkServiceProvider::class)->packageBooted();
+        app(OrderCommissionRegistration::class)->register();
 
         expect(Event::getRawListeners()[CommissionAttributionRequired::class])->toBe([
             RecordProvisionalNetworkConversion::class,

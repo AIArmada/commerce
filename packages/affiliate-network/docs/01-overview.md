@@ -9,9 +9,11 @@ title: Overview
 `aiarmada/affiliate-network` is a standalone multi-merchant affiliate
 marketplace: merchant sites, offers, creator enrollment, tracking links, an
 append-only conversion ledger, merchant settlement statements, and outbound
-creator postbacks. It never requires `aiarmada/affiliates`; when that package
-is installed it binds local adapters for identity, the merchant ledger,
-fulfillment, and catalog mirroring through the network seams.
+creator postbacks. It never requires `aiarmada/affiliates`. Explicitly enable
+`integrations.affiliates.enabled` to bind the installed engine's identity,
+ledger, fulfillment and catalog adapters. The optional integration decorates
+the engine's order commission registration; Affiliates itself does not detect
+or depend on Network. Local checkout requires explicit integration.
 
 > **warning**
 > Breaking change: the network seam. Public APIs take affiliate IDs (`string`)

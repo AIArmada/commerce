@@ -89,6 +89,7 @@ abstract class AffiliateNetworkTestCase extends Orchestra
         $app['config']->set('data.max_transformation_depth', 512);
         $app['config']->set('data.throw_when_max_transformation_depth_reached', true);
 
+        $app['config']->set('affiliate-network.integrations.affiliates.enabled', true);
         $app['config']->set('affiliate-network.owner.enabled', false);
         $app['config']->set('affiliate-network.owner.include_global', false);
         $app['config']->set('affiliates.owner.enabled', false);

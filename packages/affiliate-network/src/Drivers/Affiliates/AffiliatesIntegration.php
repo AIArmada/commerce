@@ -1,0 +1,57 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AIArmada\AffiliateNetwork\Drivers\Affiliates;
+
+use AIArmada\AffiliateNetwork\AffiliateNetworkServiceProvider;
+use AIArmada\AffiliateNetwork\Contracts\AffiliateIdentityResolver;
+use AIArmada\AffiliateNetwork\Contracts\Fulfillment;
+use AIArmada\AffiliateNetwork\Contracts\NetworkLedger;
+use AIArmada\AffiliateNetwork\Exceptions\AffiliatesNotInstalled;
+use AIArmada\AffiliateNetwork\Features\Ledger\EntryPoints\Listeners\ReverseNetworkConversion;
+use AIArmada\Affiliates\Contracts\AffiliateRemovalGuard;
+use AIArmada\Affiliates\Contracts\MerchantIdentity;
+use AIArmada\Affiliates\Contracts\MerchantLedger;
+use AIArmada\Affiliates\Events\AffiliateConversionReversed;
+use AIArmada\Affiliates\Features\Conversions\Api\OrderCommissionRegistration;
+use AIArmada\Affiliates\Features\Identity\Api\AffiliateAccessGuard;
+use AIArmada\Affiliates\Features\Programs\Api\MerchantCatalog;
+use AIArmada\Cart\Runtime\CartManagerInterface;
+use AIArmada\Orders\Events\CommissionAttributionRequired;
+use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\Facades\Event;
+use LogicException;
+
+final class AffiliatesIntegration
+{
+    public static function register(Application $app): void
+    {
+        foreach ([MerchantIdentity::class, MerchantLedger::class, MerchantCatalog::class, AffiliateAccessGuard::class, OrderCommissionRegistration::class] as $contract) {
+            if (! interface_exists($contract) || ! $app->bound($contract)) {
+                throw AffiliatesNotInstalled::forFeature('explicit Affiliates integration');
+            }
+        }
+
+        if (config('affiliate-network.checkout.enabled', false)
+            && config('affiliate-network.checkout.listen_for_orders', true)
+            && (! config('affiliates.features.commission_tracking.enabled', true)
+                || ! class_exists(CommissionAttributionRequired::class)
+                || ! interface_exists(CartManagerInterface::class))) {
+            throw new LogicException('Integrated network checkout requires Affiliates commission tracking, Orders and Cart.');
+        }
+
+        $app->bind(AffiliateIdentityResolver::class, AffiliatesIdentityDriver::class);
+        $app->bind(NetworkLedger::class, AffiliatesLedgerDriver::class);
+        $app->bind(Fulfillment::class, EnginePayoutFulfillmentDriver::class);
+        $app->bind(AffiliateNetworkServiceProvider::LOCAL_READER_KEY, AffiliatesCatalogDriver::class);
+        $app->tag([NetworkAffiliateRemovalGuard::class], AffiliateRemovalGuard::class);
+
+        $app->extend(
+            OrderCommissionRegistration::class,
+            static fn (OrderCommissionRegistration $registration): OrderCommissionRegistration => new NetworkOrderCommissionRegistration($registration),
+        );
+
+        Event::listen(AffiliateConversionReversed::class, ReverseNetworkConversion::class);
+    }
+}

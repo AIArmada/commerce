@@ -18,7 +18,7 @@ title: Installation
 - `aiarmada/commerce-support` (owner scoping, money, HTTP guards)
 - `aiarmada/links` (public tracked redirects)
 - Spatie Media Library v11 (creative assets; `intervention/image` only if you convert formats)
-- `aiarmada/affiliates` (optional; binds the engine identity, ledger, fulfillment, and catalog adapters)
+- `aiarmada/affiliates` (optional; explicitly enabled engine identity, ledger, fulfillment, and catalog adapters)
 
 ## Install via Composer
 
@@ -32,6 +32,16 @@ fulfillment, or mirror local catalogs, also require the engine:
 ```bash
 composer require aiarmada/affiliates
 ```
+
+In the host's `config/affiliate-network.php`, explicitly set:
+
+```php
+'integrations' => [
+    'affiliates' => ['enabled' => true],
+],
+```
+
+Installation alone never activates the integration. Local checkout requires this explicit integration. Missing engine contracts fail application boot.
 
 ## Publish Configuration
 

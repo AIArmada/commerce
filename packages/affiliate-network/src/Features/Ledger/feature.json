@@ -21,6 +21,7 @@
     "Actions/AdjustConversionLeg.php",
     "Actions/LockMaturedLegs.php",
     "Actions/ReverseConversionLeg.php",
-    "Queries/LedgerReconciliationQuery.php"
+    "Queries/LedgerReconciliationQuery.php",
+    "EntryPoints/Listeners/ReverseNetworkConversion.php"
   ]
 }

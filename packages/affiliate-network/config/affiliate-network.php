@@ -75,6 +75,12 @@ return [
         'respect_dnt' => env('AFFILIATE_NETWORK_COOKIE_RESPECT_DNT', false),
     ],
 
+    'integrations' => [
+        'affiliates' => [
+            'enabled' => false,
+        ],
+    ],
+
     'checkout' => [
         'enabled' => env('AFFILIATE_NETWORK_CHECKOUT_ENABLED', false),
         'middleware_group' => env('AFFILIATE_NETWORK_MIDDLEWARE_GROUP', 'web'),

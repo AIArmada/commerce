@@ -9,14 +9,9 @@ use AIArmada\AffiliateNetwork\Contracts\CatalogReader;
 use AIArmada\AffiliateNetwork\Contracts\CreatorPostbackTransport;
 use AIArmada\AffiliateNetwork\Contracts\DnsResolver;
 use AIArmada\AffiliateNetwork\Contracts\Fulfillment;
-use AIArmada\AffiliateNetwork\Contracts\NetworkLedger;
 use AIArmada\AffiliateNetwork\Contracts\NotificationDispatcher;
 use AIArmada\AffiliateNetwork\Contracts\SiteContentClient;
-use AIArmada\AffiliateNetwork\Drivers\Affiliates\AffiliatesCatalogDriver;
-use AIArmada\AffiliateNetwork\Drivers\Affiliates\AffiliatesIdentityDriver;
-use AIArmada\AffiliateNetwork\Drivers\Affiliates\AffiliatesLedgerDriver;
-use AIArmada\AffiliateNetwork\Drivers\Affiliates\EnginePayoutFulfillmentDriver;
-use AIArmada\AffiliateNetwork\Drivers\Affiliates\NetworkAffiliateRemovalGuard;
+use AIArmada\AffiliateNetwork\Drivers\Affiliates\AffiliatesIntegration;
 use AIArmada\AffiliateNetwork\Drivers\CommunicationsNotificationDriver;
 use AIArmada\AffiliateNetwork\Drivers\HostManualFulfillmentDriver;
 use AIArmada\AffiliateNetwork\Drivers\HttpCreatorPostbackDriver;
@@ -37,16 +32,13 @@ use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferInvitatio
 use AIArmada\AffiliateNetwork\Features\Ledger\EntryPoints\Console\GenerateMerchantStatementsCommand;
 use AIArmada\AffiliateNetwork\Features\Ledger\EntryPoints\Console\LockMaturedLegsCommand;
 use AIArmada\AffiliateNetwork\Features\Ledger\EntryPoints\Console\ReconcileNetworkLedgerCommand;
-use AIArmada\AffiliateNetwork\Features\Ledger\EntryPoints\Listeners\FinalizeNetworkAttribution;
-use AIArmada\AffiliateNetwork\Features\Ledger\EntryPoints\Listeners\RecordProvisionalNetworkConversion;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\MerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Postbacks\Models\CreatorPostbackDelivery;
 use AIArmada\AffiliateNetwork\Features\Postbacks\Models\CreatorPostbackEndpoint;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
-use AIArmada\Affiliates\Contracts\AffiliateRemovalGuard;
 use Illuminate\Database\Eloquent\Relations\Relation;
-use Illuminate\Support\Facades\Event;
+use LogicException;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
 
@@ -86,30 +78,27 @@ final class AffiliateNetworkServiceProvider extends PackageServiceProvider
         $this->app->bind(DnsResolver::class, NativeDnsDriver::class);
         $this->app->bind(CatalogReader::class, RemoteCatalogHttpDriver::class);
         $this->app->bind(CreatorPostbackTransport::class, HttpCreatorPostbackDriver::class);
+
+        $this->app->booting(function (): void {
+            if (config('affiliate-network.integrations.affiliates.enabled', false)) {
+                AffiliatesIntegration::register($this->app);
+            }
+        });
     }
 
     public function packageBooted(): void
     {
-        if ($this->engineInstalled()) {
-            $this->bindEngineAdapters();
+        if (config('affiliate-network.checkout.enabled', false)
+            && ! config('affiliate-network.integrations.affiliates.enabled', false)) {
+            throw new LogicException('Network checkout requires explicit Affiliates integration.');
+        }
+
+        if (config('affiliate-network.integrations.affiliates.enabled', false)
+            && ! $this->app->bound(Contracts\NetworkLedger::class)) {
+            throw new LogicException('Affiliates integration was not registered before application boot.');
         }
 
         $this->registerMorphMap();
-        $this->bootCheckoutIntegration();
-    }
-
-    private function engineInstalled(): bool
-    {
-        return isset($this->app->getLoadedProviders()['AIArmada\Affiliates\AffiliatesServiceProvider']);
-    }
-
-    private function bindEngineAdapters(): void
-    {
-        $this->app->bind(AffiliateIdentityResolver::class, AffiliatesIdentityDriver::class);
-        $this->app->bind(NetworkLedger::class, AffiliatesLedgerDriver::class);
-        $this->app->bind(Fulfillment::class, EnginePayoutFulfillmentDriver::class);
-        $this->app->bind(self::LOCAL_READER_KEY, AffiliatesCatalogDriver::class);
-        $this->app->tag([NetworkAffiliateRemovalGuard::class], AffiliateRemovalGuard::class);
     }
 
     private function registerMorphMap(): void
@@ -129,37 +118,5 @@ final class AffiliateNetworkServiceProvider extends PackageServiceProvider
             'creator_postback_endpoint' => CreatorPostbackEndpoint::class,
             'creator_postback_delivery' => CreatorPostbackDelivery::class,
         ]);
-    }
-
-    private function bootCheckoutIntegration(): void
-    {
-        if (! config('affiliate-network.checkout.enabled', false)) {
-            return;
-        }
-
-        $this->registerOrderListeners();
-    }
-
-    private function registerOrderListeners(): void
-    {
-        if (! config('affiliate-network.checkout.listen_for_orders', true)) {
-            return;
-        }
-
-        $eventClass = 'AIArmada\\Orders\\Events\\CommissionAttributionRequired';
-
-        if (! class_exists($eventClass)) {
-            return;
-        }
-
-        Event::listen($eventClass, RecordProvisionalNetworkConversion::class);
-
-        if ($this->engineInstalled()
-            && config('affiliates.features.commission_tracking.enabled', true)
-            && \interface_exists('AIArmada\\Cart\\Runtime\\CartManagerInterface')) {
-            $this->app->make('AIArmada\Affiliates\Features\Conversions\Api\OrderCommissionRegistration')->register();
-        }
-
-        Event::listen($eventClass, FinalizeNetworkAttribution::class);
     }
 }
