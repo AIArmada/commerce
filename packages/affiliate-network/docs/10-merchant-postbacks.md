@@ -325,3 +325,7 @@ is missing.
 
 The SDK has no outbox: each merchant host must persist failed reports and retry
 them with the same order reference.
+
+## Independent managed correction evidence
+
+For new adjustments or voids of managed remote conversions, the host must bind the canonical Affiliates `MerchantCorrectionEvidenceVerifier`. Its verification result must identify the original independently verified source event, the merchant site, conversion reference and event type, the correction identity, currency, prior net revenue and corrected target, and the correction occurrence. A site token or a request-supplied reason is not sufficient evidence. The network verifies the receipt against the locked original leg and stores the independent correction identity uniquely and immutably. Exact retries of an already recorded correction return the existing outcome. A consumed, expired or revoked promotion remains resolvable for historical correction; that lookup does not authorize new conversions. No independent verifier is supplied by default.

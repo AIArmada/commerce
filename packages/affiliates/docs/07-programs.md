@@ -319,3 +319,27 @@ Program creatives are included in the [version 2 catalog](14-catalog.md).
 Their asset URLs are absolute so remote networks can display public files.
 General creatives without a program are excluded. The network builds its own
 tracking links; the merchant's personalized embed HTML is never transferred.
+
+## Delegated cross-owner enrollment
+
+A merchant that owns a program can issue an explicit participation grant to an owned canonical creator profile. The scope must identify the exact commercial site, agreement (offer) and payout operator. This is an enrollment authorization, not a transfer of program ownership or permission to move money.
+
+```php
+use AIArmada\Affiliates\Features\Programs\Api\ProgramEnrollment;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramParticipationAdministration;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramParticipationScope;
+use AIArmada\CommerceSupport\Support\OwnerContext;
+
+$scope = new ProgramParticipationScope($siteId, $offerId, $payoutOperator);
+$grants = app(ProgramParticipationAdministration::class);
+$grantId = OwnerContext::withOwner($merchant, fn () => $grants->issue(
+    $programId, $affiliateId, $scope,
+));
+$membership = OwnerContext::withOwner($creator, fn () => app(ProgramEnrollment::class)->join(
+    $affiliateId, $programId, $scope,
+));
+OwnerContext::withOwner($merchant, fn () => $grants->review($grantId, true));
+OwnerContext::withOwner($merchant, fn () => $grants->revoke($grantId));
+```
+
+Grants bind both owner identities, the program, the creator and the commercial scope. A private program may accept a specifically granted creator, subject to its existing membership eligibility and approval rules. Ordinary owner-scoped queries remain isolated; a grant is not a tenant-wide read or write override. Revocation is terminal and the creator can still relinquish the membership. Existing grant history prevents destructive removal of the program or creator. Cross-owner promotion, commission and settlement support must not be enabled until the same exact grant authority is enforced in those downstream paths.

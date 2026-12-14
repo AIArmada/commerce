@@ -36,6 +36,8 @@ final readonly class ProgramParticipationQuery
 
         $grant = AffiliateProgramParticipationGrant::query()->withoutGlobalScope('program_owner')
             ->where('program_id', $programId)
+            ->where('program_owner_type', $program->owner_type)
+            ->where('program_owner_id', $program->owner_id)
             ->where('affiliate_id', $affiliate->id)
             ->where('affiliate_owner_type', $affiliate->ownerType)
             ->where('affiliate_owner_id', $affiliate->ownerId)

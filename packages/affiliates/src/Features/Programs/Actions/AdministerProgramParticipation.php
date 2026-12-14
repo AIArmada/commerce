@@ -64,6 +64,8 @@ final readonly class AdministerProgramParticipation implements ProgramParticipat
 
             $existing = AffiliateProgramParticipationGrant::query()
                 ->where('program_id', $programId)
+                ->where('program_owner_type', $program->owner_type)
+                ->where('program_owner_id', $program->owner_id)
                 ->where('affiliate_id', $affiliateId)
                 ->where('scope_reference', $scope->scopeReference)
                 ->where('agreement_reference', $scope->agreementReference)
@@ -83,6 +85,8 @@ final readonly class AdministerProgramParticipation implements ProgramParticipat
 
             return AffiliateProgramParticipationGrant::query()->create([
                 'program_id' => $programId,
+                'program_owner_type' => $program->owner_type,
+                'program_owner_id' => $program->owner_id,
                 'affiliate_id' => $affiliateId,
                 'affiliate_owner_type' => $identity->ownerType,
                 'affiliate_owner_id' => $identity->ownerId,
@@ -137,7 +141,8 @@ final readonly class AdministerProgramParticipation implements ProgramParticipat
             $program = OwnerWriteGuard::findOrFailForOwner(AffiliateProgram::class, $preview->program_id, lockForUpdate: true);
             $grant = AffiliateProgramParticipationGrant::query()->lockForUpdate()->findOrFail($grantId);
 
-            if ($grant->revoked_at !== null || ($grant->expires_at !== null && ! $grant->expires_at->isFuture())) {
+            if ($grant->program_owner_type !== $program->owner_type || $grant->program_owner_id !== $program->owner_id
+                || $grant->revoked_at !== null || ($grant->expires_at !== null && ! $grant->expires_at->isFuture())) {
                 throw new AuthorizationException('Program participation grant is no longer active.');
             }
 

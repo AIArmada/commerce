@@ -13,6 +13,8 @@ return new class extends Migration
         Schema::create(config('affiliates.database.tables.program_participation_grants', 'affiliate_program_participation_grants'), function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('program_id')->index();
+            $table->string('program_owner_type');
+            $table->string('program_owner_id');
             $table->foreignUuid('affiliate_id')->index();
             $table->string('affiliate_owner_type');
             $table->string('affiliate_owner_id');
