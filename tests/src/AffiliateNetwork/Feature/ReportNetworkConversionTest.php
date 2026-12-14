@@ -26,14 +26,17 @@ use AIArmada\Affiliates\Contracts\MerchantLedger;
 use AIArmada\Affiliates\Features\Attribution\Api\AttributionDecision;
 use AIArmada\Affiliates\Features\Attribution\Api\MerchantCorrectionEvidenceVerifier;
 use AIArmada\Affiliates\Features\Attribution\Api\MerchantEventEvidenceVerifier;
+use AIArmada\Affiliates\Features\Attribution\Api\MerchantEventIdentityConflict;
 use AIArmada\Affiliates\Features\Attribution\Api\PromotionRedemptionVerifier;
 use AIArmada\Affiliates\Features\Attribution\Api\VerifiedInvoiceAllocation;
 use AIArmada\Affiliates\Features\Attribution\Api\VerifiedMerchantCorrection;
 use AIArmada\Affiliates\Features\Attribution\Api\VerifiedMerchantEvent;
 use AIArmada\Affiliates\Features\Attribution\Api\VerifiedPromotionRedemption;
+use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use AIArmada\Affiliates\Features\Attribution\Models\MerchantEventPosting;
 use AIArmada\Affiliates\Features\Conversions\Actions\ReverseAffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\Actions\VoidAffiliateConversion;
+use AIArmada\Affiliates\Features\Conversions\Api\VerifiedServicePosting;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
@@ -1131,3 +1134,85 @@ test('managed invoice installments preserve the independently verified allocatio
             ->and(AffiliateConversion::query()->where('accepted_external_leg_id', $leg->id)->count())->toBe(1);
     }
 });
+
+test('mixed service evidence requires the independently resolved canonical winning route', function (bool $engineWins): void {
+    OwnerContext::withOwner(null, function () use ($engineWins): void {
+        [$site, $offer, $affiliate] = postbackFixtures('mixed-service.example');
+        $offer->update(['requires_approval' => false]);
+        manageNetworkOffer($offer, $affiliate);
+        $link = app(CreateOfferLink::class)->execute($offer->id, $affiliate->id);
+        $networkTouch = CarbonImmutable::now()->subMinute()->startOfSecond();
+        $engineTouch = $engineWins ? $networkTouch->addSeconds(10) : $networkTouch->subSeconds(10);
+        $at = CarbonImmutable::now()->startOfSecond();
+        $click = LinkClick::create([
+            'link_id' => $link->link_id,
+            'subject_type' => $link->link->subject_type,
+            'subject_id' => $link->canonical_tracking_link_id,
+            'occurred_at' => $networkTouch,
+            'is_bot' => false,
+        ]);
+        $attribution = AffiliateAttribution::query()->create([
+            'affiliate_id' => $affiliate->id,
+            'affiliate_code' => $affiliate->code,
+            'affiliate_program_id' => $offer->managed_program_id,
+            'subject_type' => 'service',
+            'subject_key' => 'service-1',
+            'cookie_value' => 'mixed-service',
+            'cart_instance' => 'default',
+            'last_referred_at' => $engineTouch,
+        ]);
+        $evidence = new VerifiedMerchantEvent(
+            provider: 'pos',
+            providerEventId: 'mixed-event',
+            scopeReference: $site->id,
+            externalReference: 'MIXED-SERVICE',
+            eventType: 'service_paid',
+            revenueMinor: 5000,
+            currency: 'MYR',
+            occurredAt: $at,
+            engineTouchAt: $engineTouch,
+            networkClickId: $click->id,
+            engineAttributionId: $attribution->id,
+        );
+        $verifier = Mockery::mock(MerchantEventEvidenceVerifier::class);
+        $verifier->shouldReceive('verify')->with($site->id, 'MIXED-SERVICE', 'service_paid')->times($engineWins ? 4 : 3)->andReturn($evidence);
+        app()->instance(MerchantEventEvidenceVerifier::class, $verifier);
+        $post = fn () => app(VerifiedServicePosting::class)->postVerifiedService($site->id, 'MIXED-SERVICE', 'service_paid');
+
+        expect($post)->toThrow(MerchantEventIdentityConflict::class)
+            ->and(AffiliateConversion::query()->count())->toBe(0);
+
+        $response = reportConversion([
+            'site' => $site->domain,
+            'link_code' => $link->link->slug,
+            'network_click_id' => $click->id,
+            'external_reference' => 'MIXED-SERVICE',
+            'event_type' => 'service_paid',
+            'revenue_minor' => 5000,
+            'currency' => 'MYR',
+            'network_clicked_at' => $networkTouch->toIso8601String(),
+            'occurred_at' => $at->toIso8601String(),
+            'commission_minor' => null,
+            'commission_currency' => null,
+            'commission_evidence_reference' => null,
+        ], 'site-secret');
+
+        expect($response->getStatusCode())->toBe(200)
+            ->and(MerchantEventPosting::query()->sole()->route)->toBe($engineWins ? 'engine' : 'network');
+
+        if ($engineWins) {
+            expect(NetworkConversionLeg::query()->sole()->status)->toBe(LegStatus::Superseded)
+                ->and(AffiliateConversion::query()->count())->toBe(0);
+            $posted = $post();
+            expect($posted->commissionMinor)->toBe(500)
+                ->and($post()->id)->toBe($posted->id)
+                ->and(AffiliateConversion::query()->sole()->origin)->toBe(VerifiedServicePosting::SOURCE);
+        } else {
+            expect(NetworkConversionLeg::query()->sole()->status)->toBe(LegStatus::Posted)
+                ->and(fn () => $post())->toThrow(MerchantEventIdentityConflict::class)
+                ->and(AffiliateConversion::query()->sole()->accepted_external_leg_id)->toBe(NetworkConversionLeg::query()->sole()->id);
+        }
+
+        expect(AffiliateConversion::query()->count())->toBe(1);
+    });
+})->with([true, false]);
