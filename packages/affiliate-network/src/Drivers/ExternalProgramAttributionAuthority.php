@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\AffiliateNetwork\Drivers;
 
 use AIArmada\AffiliateNetwork\Contracts\ProgramAttributionAuthority;
+use AIArmada\AffiliateNetwork\Data\VerifiedManagedCorrection;
 use AIArmada\AffiliateNetwork\Data\VerifiedManagedEvent;
 use AIArmada\AffiliateNetwork\Exceptions\AffiliatesNotInstalled;
 use Carbon\CarbonImmutable;
@@ -15,6 +16,11 @@ final class ExternalProgramAttributionAuthority implements ProgramAttributionAut
     public function verifyManagedEvent(string $siteId, string $externalReference, string $eventType, int $revenueMinor, ?string $currency, CarbonImmutable $occurredAt, ?string $clickId, ?string $redemptionReference): VerifiedManagedEvent
     {
         throw AffiliatesNotInstalled::forFeature('managed source event verification');
+    }
+
+    public function verifyManagedCorrection(string $siteId, string $externalReference, string $eventType, string $correctionReference, string $operation): VerifiedManagedCorrection
+    {
+        throw AffiliatesNotInstalled::forFeature('managed source correction verification');
     }
 
     public function decide(?CarbonImmutable $engineTouch, CarbonImmutable $networkTouch, ?string $reportedWinner, ?string $reportedReason, bool $managed): array

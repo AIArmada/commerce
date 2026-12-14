@@ -17,8 +17,10 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Queries\CreatorCommercialSummaryQu
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\AffiliateNetwork\Platform\AttributionCookie;
 use AIArmada\Affiliates\Features\Attribution\Api\AttributionDecision;
+use AIArmada\Affiliates\Features\Attribution\Api\MerchantCorrectionEvidenceVerifier;
 use AIArmada\Affiliates\Features\Attribution\Api\MerchantEventEvidenceVerifier;
 use AIArmada\Affiliates\Features\Attribution\Api\PromotionRedemptionVerifier;
+use AIArmada\Affiliates\Features\Attribution\Api\VerifiedMerchantCorrection;
 use AIArmada\Affiliates\Features\Attribution\Api\VerifiedMerchantEvent;
 use AIArmada\Affiliates\Features\Attribution\Api\VerifiedPromotionRedemption;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
@@ -743,15 +745,54 @@ test('managed promotion passes accept one verified event and never make a scan p
         'external_reference' => 'MANAGED-PASS',
     ];
     $server = ['HTTP_AUTHORIZATION' => 'Bearer site-secret'];
-    $adjustment = app()->call(AdjustNetworkConversionController::class, [
+    $adjust = fn (int $delta = -500) => app()->call(AdjustNetworkConversionController::class, [
         'request' => Request::create('/api/affiliate-network/conversions/adjust', 'POST', [
             ...$correction,
             'adjustment_reference' => 'PASS-ADJUST',
-            'delta_revenue_minor' => -500,
+            'delta_revenue_minor' => $delta,
             'reason' => 'partial refund',
         ], [], [], $server),
     ]);
-    expect($adjustment->getStatusCode())->toBe(200);
+    expect($adjust()->getStatusCode())->toBe(422)
+        ->and(NetworkConversionLeg::query()->count())->toBe(1);
+
+    $corrections = Mockery::mock(MerchantCorrectionEvidenceVerifier::class);
+    $corrections->shouldReceive('verify')->with($site->id, 'MANAGED-PASS', 'purchase', 'PASS-ADJUST', 'adjust')->twice()->andReturn(new VerifiedMerchantCorrection(
+        provider: 'test-source',
+        providerCorrectionId: 'pass-adjust-1',
+        originalProvider: 'test-source',
+        originalProviderEventId: 'pass-event-1',
+        scopeReference: $site->id,
+        externalReference: 'MANAGED-PASS',
+        eventType: 'purchase',
+        correctionReference: 'PASS-ADJUST',
+        operation: 'adjust',
+        previousRevenueMinor: 5000,
+        newRevenueMinor: 4500,
+        currency: 'MYR',
+        occurredAt: $at,
+    ));
+    $corrections->shouldReceive('verify')->with($site->id, 'MANAGED-PASS', 'purchase', 'void', 'reverse')->once()->andReturn(new VerifiedMerchantCorrection(
+        provider: 'test-source',
+        providerCorrectionId: 'pass-void-1',
+        originalProvider: 'test-source',
+        originalProviderEventId: 'pass-event-1',
+        scopeReference: $site->id,
+        externalReference: 'MANAGED-PASS',
+        eventType: 'purchase',
+        correctionReference: 'void',
+        operation: 'reverse',
+        previousRevenueMinor: 4500,
+        newRevenueMinor: 0,
+        currency: 'MYR',
+        occurredAt: $at,
+    ));
+    app()->instance(MerchantCorrectionEvidenceVerifier::class, $corrections);
+
+    expect($adjust(-100)->getStatusCode())->toBe(422)
+        ->and($adjust()->getStatusCode())->toBe(200)
+        ->and($adjust()->getStatusCode())->toBe(200)
+        ->and(NetworkConversionLeg::query()->count())->toBe(2);
 
     $reverse = fn () => app()->call(VoidNetworkConversionController::class, [
         'request' => Request::create('/api/affiliate-network/conversions/void', 'POST', [

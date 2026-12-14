@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace AIArmada\AffiliateNetwork\Drivers\Affiliates;
 
 use AIArmada\AffiliateNetwork\Contracts\ProgramAttributionAuthority;
+use AIArmada\AffiliateNetwork\Data\VerifiedManagedCorrection;
 use AIArmada\AffiliateNetwork\Data\VerifiedManagedEvent;
 use AIArmada\AffiliateNetwork\Drivers\ExternalProgramAttributionAuthority;
 use AIArmada\Affiliates\Features\Attribution\Api\AttributionDecision;
+use AIArmada\Affiliates\Features\Attribution\Api\MerchantCorrectionEvidenceVerifier;
 use AIArmada\Affiliates\Features\Attribution\Api\MerchantEventEvidenceVerifier;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
@@ -46,6 +48,35 @@ final class AffiliateProgramAttributionAuthority implements ProgramAttributionAu
         $verified->assertMatches($siteId, $externalReference, $eventType, $revenueMinor, $currency, $occurredAt, $clickId, $redemptionReference);
 
         return $verified;
+    }
+
+    public function verifyManagedCorrection(string $siteId, string $externalReference, string $eventType, string $correctionReference, string $operation): VerifiedManagedCorrection
+    {
+        if (! app()->bound(MerchantCorrectionEvidenceVerifier::class)) {
+            throw new InvalidArgumentException('Managed conversion requires independent correction verification.');
+        }
+
+        $evidence = app(MerchantCorrectionEvidenceVerifier::class)->verify($siteId, $externalReference, $eventType, $correctionReference, $operation);
+
+        if ($evidence === null) {
+            throw new InvalidArgumentException('Managed conversion correction is not verified.');
+        }
+
+        return new VerifiedManagedCorrection(
+            $evidence->provider,
+            $evidence->providerCorrectionId,
+            $evidence->originalProvider,
+            $evidence->originalProviderEventId,
+            $evidence->scopeReference,
+            $evidence->externalReference,
+            $evidence->eventType,
+            $evidence->correctionReference,
+            $evidence->operation,
+            $evidence->previousRevenueMinor,
+            $evidence->newRevenueMinor,
+            mb_strtoupper($evidence->currency),
+            $evidence->occurredAt,
+        );
     }
 
     public function decide(?CarbonImmutable $engineTouch, CarbonImmutable $networkTouch, ?string $reportedWinner, ?string $reportedReason, bool $managed): array

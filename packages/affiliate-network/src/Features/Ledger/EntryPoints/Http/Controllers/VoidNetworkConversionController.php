@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\AffiliateNetwork\Features\Ledger\EntryPoints\Http\Controllers;
 
+use AIArmada\AffiliateNetwork\Contracts\ProgramAttributionAuthority;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Features\Attribution\Api\AttributionApi;
 use AIArmada\AffiliateNetwork\Features\Attribution\Api\OfferCouponRecord;
@@ -24,6 +25,7 @@ final class VoidNetworkConversionController extends Controller
         SitesApi $sites,
         AttributionApi $attribution,
         LedgerApi $ledger,
+        ProgramAttributionAuthority $authority,
         ReverseConversionLeg $reverseConversionLeg,
     ): JsonResponse {
         $siteIdentifier = $request->input('site');
@@ -96,7 +98,8 @@ final class VoidNetworkConversionController extends Controller
             if ($duplicate) {
                 $reversal = $leg;
             } else {
-                $companion = $reverseConversionLeg->execute($leg->id, $reason);
+                $sourceCorrection = $leg->managedProgramId === null ? null : $authority->verifyManagedCorrection($site->id, $leg->externalReference, $leg->eventType, 'void', 'reverse');
+                $companion = $reverseConversionLeg->execute($leg->id, $reason, $sourceCorrection, remote: true);
                 $duplicate = ! $companion->wasRecentlyCreated;
                 $reversal = $companion->toSnapshot();
             }

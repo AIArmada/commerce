@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\AffiliateNetwork\Features\Ledger\EntryPoints\Http\Controllers;
 
+use AIArmada\AffiliateNetwork\Contracts\ProgramAttributionAuthority;
 use AIArmada\AffiliateNetwork\Exceptions\CapExceededException;
 use AIArmada\AffiliateNetwork\Features\Attribution\Api\AttributionApi;
 use AIArmada\AffiliateNetwork\Features\Attribution\Api\OfferCouponRecord;
@@ -24,6 +25,7 @@ final class AdjustNetworkConversionController extends Controller
         SitesApi $sites,
         AttributionApi $attribution,
         LedgerApi $ledger,
+        ProgramAttributionAuthority $authority,
         AdjustConversionLeg $adjustConversionLeg,
     ): JsonResponse {
         $siteIdentifier = $request->input('site');
@@ -96,6 +98,16 @@ final class AdjustNetworkConversionController extends Controller
             : 'adjustment';
 
         try {
+            $sourceCorrection = null;
+
+            if ($leg->managedProgramId !== null) {
+                $existing = $ledger->findLegByIdempotencyKeyUnscoped('adj:' . $leg->id . ':' . $validated['adjustment_reference']);
+
+                if ($existing === null) {
+                    $sourceCorrection = $authority->verifyManagedCorrection($site->id, $leg->externalReference, $leg->eventType, $validated['adjustment_reference'], 'adjust');
+                }
+            }
+
             $adjustment = $adjustConversionLeg->execute(
                 $leg->id,
                 $validated['adjustment_reference'],
@@ -104,6 +116,8 @@ final class AdjustNetworkConversionController extends Controller
                 $newRevenue,
                 isset($validated['new_commission_minor']) ? (int) $validated['new_commission_minor'] : null,
                 $validated['commission_evidence_reference'] ?? null,
+                $sourceCorrection,
+                remote: true,
             );
         } catch (CapExceededException | InvalidArgumentException $exception) {
             return response()->json(['message' => $exception->getMessage()], 422);

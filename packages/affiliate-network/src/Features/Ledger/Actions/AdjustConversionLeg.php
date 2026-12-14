@@ -6,6 +6,7 @@ namespace AIArmada\AffiliateNetwork\Features\Ledger\Actions;
 
 use AIArmada\AffiliateNetwork\Contracts\ManagedProgramCommission;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
+use AIArmada\AffiliateNetwork\Data\VerifiedManagedCorrection;
 use AIArmada\AffiliateNetwork\Events\ConversionAdjusted;
 use AIArmada\AffiliateNetwork\Exceptions\AffiliatesNotInstalled;
 use AIArmada\AffiliateNetwork\Features\Attribution\Api\AttributionApi;
@@ -32,6 +33,8 @@ final class AdjustConversionLeg
         ?int $newRevenueMinor = null,
         ?int $newCommissionMinor = null,
         ?string $commissionEvidenceReference = null,
+        ?VerifiedManagedCorrection $sourceCorrection = null,
+        bool $remote = false,
     ): NetworkConversionLeg {
         if (mb_trim($adjustmentReference) === '') {
             throw new InvalidArgumentException('Adjustments require a non-empty adjustment reference.');
@@ -58,6 +61,8 @@ final class AdjustConversionLeg
             $newRevenueMinor,
             $newCommissionMinor,
             $commissionEvidenceReference,
+            $sourceCorrection,
+            $remote,
         ));
     }
 
@@ -69,9 +74,11 @@ final class AdjustConversionLeg
         ?int $newRevenueMinor,
         ?int $newCommissionMinor,
         ?string $commissionEvidenceReference,
+        ?VerifiedManagedCorrection $sourceCorrection,
+        bool $remote,
     ): NetworkConversionLeg {
         $connection = (new NetworkConversionLeg)->getConnection();
-        [$adjustment, $original] = $connection->transaction(function () use ($legId, $adjustmentReference, $deltaRevenueMinor, $reason, $newRevenueMinor, $newCommissionMinor, $commissionEvidenceReference, $connection): array {
+        [$adjustment, $original] = $connection->transaction(function () use ($legId, $adjustmentReference, $deltaRevenueMinor, $reason, $newRevenueMinor, $newCommissionMinor, $commissionEvidenceReference, $sourceCorrection, $remote, $connection): array {
             $original = NetworkConversionLeg::query()
                 ->withoutGlobalScopes()
                 ->whereKey($legId)
@@ -98,6 +105,11 @@ final class AdjustConversionLeg
                 ->first();
 
             if ($existing instanceof NetworkConversionLeg) {
+                if (($remote && $original->managed_program_id !== null && ! isset($existing->metadata['source_correction_evidence']))
+                    || ($sourceCorrection !== null && $existing->source_event_key !== $sourceCorrection->key())) {
+                    throw new InvalidArgumentException('Adjustment reference does not match verified source correction.');
+                }
+
                 if (($existing->metadata['requested_delta_revenue_minor'] ?? null) !== $deltaRevenueMinor
                     || ($existing->metadata['requested_new_revenue_minor'] ?? null) !== $newRevenueMinor
                     || ($existing->metadata['requested_new_commission_minor'] ?? null) !== $newCommissionMinor
@@ -125,6 +137,18 @@ final class AdjustConversionLeg
             $targetRevenue = $newRevenueMinor ?? $currentRevenue + (int) $deltaRevenueMinor;
             $delta = $targetRevenue - $currentRevenue;
 
+            if ($remote && $original->managed_program_id !== null && $sourceCorrection === null) {
+                throw new InvalidArgumentException('Managed remote adjustment requires verified source correction.');
+            }
+
+            if ($sourceCorrection !== null) {
+                $sourceCorrection->assertMatches($original->toSnapshot(), $adjustmentReference, 'adjust', $currentRevenue, $targetRevenue);
+
+                if (NetworkConversionLeg::query()->withoutGlobalScopes()->where('source_event_key', $sourceCorrection->key())->exists()) {
+                    throw new InvalidArgumentException('Source correction is already bound to a commercial event.');
+                }
+            }
+
             if ($targetRevenue < 0 || $delta === 0) {
                 throw new InvalidArgumentException('Adjustment must change revenue and cannot reduce it below zero.');
             }
@@ -151,7 +175,7 @@ final class AdjustConversionLeg
             $deltaCommission = $targetCommission - $currentCommission;
             $deltaFee = $targetFee - $currentFee;
             $deltaPayout = $deltaCommission - $deltaFee;
-            $occurredAt = CarbonImmutable::now();
+            $occurredAt = $sourceCorrection?->occurredAt->startOfSecond() ?? CarbonImmutable::now();
 
             $this->funding->adjust(
                 $original->offer_id,
@@ -176,6 +200,7 @@ final class AdjustConversionLeg
                 'link_code' => $original->link_code,
                 'idempotency_key' => $idempotencyKey,
                 'parent_leg_id' => $original->getKey(),
+                'source_event_key' => $sourceCorrection?->key(),
                 'adjustment_sequence' => (int) $companions->max('adjustment_sequence') + 1,
                 'revenue_minor' => $delta,
                 'revenue_currency' => $original->revenue_currency,
@@ -202,6 +227,7 @@ final class AdjustConversionLeg
                     'requested_new_revenue_minor' => $newRevenueMinor,
                     'requested_new_commission_minor' => $newCommissionMinor,
                     'commission_evidence_reference' => $commissionEvidenceReference,
+                    'source_correction_evidence' => $sourceCorrection?->toArray(),
                 ],
                 'occurred_at' => $occurredAt,
             ]);

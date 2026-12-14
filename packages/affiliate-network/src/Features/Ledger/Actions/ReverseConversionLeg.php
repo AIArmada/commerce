@@ -8,6 +8,7 @@ use AIArmada\AffiliateNetwork\Contracts\AffiliateIdentityResolver;
 use AIArmada\AffiliateNetwork\Contracts\NetworkLedger;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Data\PayoutOperator;
+use AIArmada\AffiliateNetwork\Data\VerifiedManagedCorrection;
 use AIArmada\AffiliateNetwork\Events\ConversionReversed;
 use AIArmada\AffiliateNetwork\Exceptions\AffiliatesNotInstalled;
 use AIArmada\AffiliateNetwork\Features\Attribution\Api\AttributionApi;
@@ -27,7 +28,7 @@ final class ReverseConversionLeg
         private readonly ?NetworkLedger $ledger = null,
     ) {}
 
-    public function execute(string $legId, string $reason): NetworkConversionLeg
+    public function execute(string $legId, string $reason, ?VerifiedManagedCorrection $sourceCorrection = null, bool $remote = false): NetworkConversionLeg
     {
         $preview = NetworkConversionLeg::query()
             ->withoutGlobalScopes()
@@ -39,12 +40,12 @@ final class ReverseConversionLeg
             ? null
             : OwnerContext::fromTypeAndId($identity->ownerType, $identity->ownerId);
 
-        return OwnerContext::withOwner($owner, fn (): NetworkConversionLeg => $this->reverse($legId, $reason));
+        return OwnerContext::withOwner($owner, fn (): NetworkConversionLeg => $this->reverse($legId, $reason, $sourceCorrection, $remote));
     }
 
-    private function reverse(string $legId, string $reason): NetworkConversionLeg
+    private function reverse(string $legId, string $reason, ?VerifiedManagedCorrection $sourceCorrection, bool $remote): NetworkConversionLeg
     {
-        [$reversal, $original] = (new NetworkConversionLeg)->getConnection()->transaction(function () use ($legId, $reason): array {
+        [$reversal, $original] = (new NetworkConversionLeg)->getConnection()->transaction(function () use ($legId, $reason, $sourceCorrection, $remote): array {
             $locked = NetworkConversionLeg::query()
                 ->withoutGlobalScopes()
                 ->whereKey($legId)
@@ -79,6 +80,18 @@ final class ReverseConversionLeg
             $netFee = (int) $locked->fee_minor + (int) $adjustments->sum('fee_minor');
             $netPayout = $netCommission - $netFee;
 
+            if ($remote && $locked->managed_program_id !== null && $sourceCorrection === null) {
+                throw new InvalidArgumentException('Managed remote reversal requires verified source correction.');
+            }
+
+            if ($sourceCorrection !== null) {
+                $sourceCorrection->assertMatches($locked->toSnapshot(), 'void', 'reverse', $netRevenue, 0);
+
+                if (NetworkConversionLeg::query()->withoutGlobalScopes()->where('source_event_key', $sourceCorrection->key())->exists()) {
+                    throw new InvalidArgumentException('Source correction is already bound to a commercial event.');
+                }
+            }
+
             foreach ($adjustments as $adjustment) {
                 if (! $adjustment->forceFill(['status' => LegStatus::Reversed])->save()) {
                     throw new RuntimeException('Conversion adjustment reversal was cancelled.');
@@ -103,6 +116,7 @@ final class ReverseConversionLeg
                 'link_code' => $locked->link_code,
                 'idempotency_key' => 'rev:' . $locked->getKey(),
                 'parent_leg_id' => $locked->getKey(),
+                'source_event_key' => $sourceCorrection?->key(),
                 'revenue_minor' => 0,
                 'revenue_currency' => $locked->revenue_currency,
                 'commission_minor' => -$netCommission,
@@ -119,8 +133,8 @@ final class ReverseConversionLeg
                 'sub_id' => $locked->sub_id,
                 'sub_id_2' => $locked->sub_id_2,
                 'sub_id_3' => $locked->sub_id_3,
-                'metadata' => ['reverses_id' => (string) $locked->getKey(), 'reversal_reason' => $reason],
-                'occurred_at' => CarbonImmutable::now(),
+                'metadata' => ['reverses_id' => (string) $locked->getKey(), 'reversal_reason' => $reason, 'source_correction_evidence' => $sourceCorrection?->toArray()],
+                'occurred_at' => $sourceCorrection?->occurredAt->startOfSecond() ?? CarbonImmutable::now(),
             ]);
 
             if ($locked->link_id !== null) {
