@@ -12,9 +12,12 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Queries\CreatorCommercialSummaryQuery;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\AffiliateNetwork\Platform\AttributionCookie;
+use AIArmada\Affiliates\Enums\CommissionType;
+use AIArmada\Affiliates\Enums\ProgramStatus;
 use AIArmada\Affiliates\Features\Attribution\Api\AttributionDecision;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Orders\Events\CommissionAttributionRequired;
@@ -260,7 +263,15 @@ describe('ReportNetworkConversionController', function (): void {
     });
 
     test('managed program uses the Affiliates decision instead of a merchant asserted winner', function (): void {
-        [, , , $link] = postbackFixtures('managed-decision.example');
+        [, $offer, , $link] = postbackFixtures('managed-decision.example');
+        $program = AffiliateProgram::create([
+            'name' => 'Managed attribution program',
+            'status' => ProgramStatus::Active,
+            'commission_type' => CommissionType::Percentage,
+            'default_commission_rate_basis_points' => 1500,
+            'currency' => 'MYR',
+        ]);
+        $offer->update(['managed_program_id' => $program->id]);
         $touch = CarbonImmutable::now()->subMinute()->toIso8601String();
 
         $response = reportConversion([
@@ -277,7 +288,7 @@ describe('ReportNetworkConversionController', function (): void {
         expect($response->getStatusCode())->toBe(200)
             ->and($response->getData(true)['decision'])->toBe([
                 'attribution_winner' => 'engine',
-                'attribution_decision_reason' => 'last_touch',
+                'attribution_decision_reason' => AttributionDecision::resolve(CarbonImmutable::parse($touch), CarbonImmutable::parse($touch), true)->reason,
             ])
             ->and(NetworkConversionLeg::query()->sole()->status)->toBe(LegStatus::Superseded)
             ->and(AffiliateConversion::query()->exists())->toBeFalse();

@@ -160,6 +160,7 @@ final class ReportNetworkConversionController extends Controller
                 $networkClickedAt,
                 $validated['attribution_winner'] ?? null,
                 $validated['attribution_decision_reason'] ?? null,
+                $offer->managedProgramId !== null,
             );
         } catch (InvalidArgumentException $exception) {
             return response()->json(['message' => $exception->getMessage()], 422);

@@ -35,9 +35,14 @@ test('standalone network requires the external program decision without calculat
     $authority = app(ProgramAttributionAuthority::class);
     $touch = CarbonImmutable::now();
 
-    expect(fn () => $authority->decide(null, $touch, null, null))->toThrow(InvalidArgumentException::class)
-        ->and($authority->decide($touch, $touch, 'network', 'external_verified'))->toBe([
+    expect(fn () => $authority->decide(null, $touch, null, null, false))->toThrow(InvalidArgumentException::class)
+        ->and($authority->decide($touch, $touch, 'network', 'external_verified', false))->toBe([
             'attribution_winner' => 'network',
             'attribution_decision_reason' => 'external_verified',
         ]);
+});
+
+test('managed attribution fails closed without the Affiliates integration', function (): void {
+    expect(fn () => app(ProgramAttributionAuthority::class)->decide(null, CarbonImmutable::now(), 'network', 'external_verified', true))
+        ->toThrow(AffiliatesNotInstalled::class);
 });
