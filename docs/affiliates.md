@@ -5,125 +5,102 @@ status: current
 
 # Affiliate routing across package boundaries
 
-Where an affiliate touch travels when it crosses `affiliates`,
-`affiliate-network`, `vouchers`, `checkout`/`orders`, `cart`, and the
-Filament adapters. Package docs stay canonical; this is the map.
+This map describes the responsibilities of Affiliates, Affiliate Network,
+the explicit native integration, and their host applications. The package
+documentation and public feature contracts define the detailed APIs.
 
-## The two books
+## Independent installations and responsibilities
 
-- **Merchant books** (`aiarmada/affiliates`): attributions, touchpoints,
-  conversions, payouts for one merchant's own program. Conversions carry
-  `origin` + `source_ref` provenance.
-- **Network books** (`aiarmada/affiliate-network`): marketplace legs. One
-  append-only `NetworkConversionLeg` per conversion — revenue, commission, fee,
-  payout, pricing tier, event type. Balances derive from posted legs at read
-  time; reversals and adjustments post companion legs.
+- **Affiliates** owns participant identity, program membership, canonical
+  promotions, verified attribution and transaction evidence, commission
+  calculation, fraud and maturity, payer/currency balances, and native payouts.
+  It supports merchant-local commerce without Affiliate Network.
+- **Affiliate Network** owns the multi-merchant marketplace: sites, offers,
+  commercial enrollment, external attribution reports, accepted commercial
+  obligations, fees, merchant funding and receivables, settlement, and creator
+  postbacks. It supports independent external/manual operation without Affiliates.
+- **Official integration** is selected explicitly with
+  `affiliate-network.integrations.affiliates.enabled`. Installing both
+  packages does not activate it. Managed programs delegate execution to
+  Affiliates; missing required integration contracts fail closed.
+- **Host applications** own authenticated actor mapping, legal payer and
+  commercial scope authorization, evidence providers, customer and merchant
+  interfaces, privacy/retention, and payment provider configuration. RIZQ's
+  native marketplace requires both packages and explicitly enables integration.
+  Merchants participating in a managed program need neither package themselves.
 
-The books meet in exactly one place: **fulfillment**. A posted leg goes to
-exactly one payer — the engine fulfils merchant payouts when installed,
-otherwise the host records a run against the leg with a non-empty payout
-reference. Recording a standalone conversion never claims it has been paid.
+## Attribution and financial routing
 
-## Touch → order → money
+1. Affiliate tracking links, scoped codes and one-time passes identify a
+   promotion. Managed Network promotions delegate canonical issuance and
+   redemption to Affiliates. A click, QR scan or coupon is not proof of payment.
+2. Native checkout records authoritative paid-order evidence. The explicit
+   integration arbitrates direct and Network touches before finalizing the
+   winning obligation. Native registration-line attribution cannot also
+   create a whole-order Network obligation.
+3. Remote managed reports require an independently verified source event,
+   canonical promotion evidence and authoritative direct attribution (or its
+   verified absence). Affiliates claims immutable provider identity and
+   commercial posting authority. Native-order aliases can acknowledge the
+   finalized decision, not create another obligation.
+4. External programs supply an authorized external attribution decision and
+   commission outcome. Network records the commercial outcome rather than
+   running a duplicate commission engine. Site-token authentication alone
+   does not prove a paid event.
+5. Independently verified service invoices and payments use the same canonical
+   identity, item-allocation, and winning-route controls. Standalone
+   `VerifiedServicePosting` calculates native commission from verified
+   evidence; the claim-review workflow cannot create a financial obligation.
 
-1. **Visit.** `?aff=CODE` (engine cookie) or `?anl=slug` (network cookie) lands;
-   `TrackAffiliateCookie` / `TrackNetworkLinkCookie` persist it. The network
-   middleware also writes a validated click snapshot to the current cart
-   metadata. Voucher codes attach via the voucher bridge
-   (`default_voucher_code`). Linkless network attribution is also possible via
-   an affiliate-assigned promo coupon (`AffiliateOfferCoupon`).
-2. **Cart.** `CartBridge` hydrates cookie attribution onto the cart.
-3. **Checkout.** Checkout copies the network snapshot into order metadata so
-   retries resume without cookies. The merchant records its conversion
-   (`RecordAffiliateConversion`, stamped with `origin`/`source_ref`) and — for
-   network-referred orders — reports the paid order via
-   `NetworkPostbackGateway` (idempotent on link/coupon + order reference +
-   event type).
-4. **Shared checkout.** When engine and network observe the same order, the
-   engine posts its conversion and the network posts a *provisional* leg; the
-   last-touch decider confirms the winner and supersedes the loser. Every
-   decision records `attribution_winner` + `attribution_decision_reason`.
+Replays retain the accepted route and terms. Conflicts fail closed. Managed
+corrections require independently verified correction identity, original
+winning route and accepted commission terms; native and Network postings do
+not blindly mirror each other's reversals. External programs supply the
+authorized corrected outcome. A correction is not proof of a cash payment.
 
-Remote postbacks use a separate decision because the merchant engine and
-network share no order event. `CaptureNetworkReferral` stores the
-server-observed network click time with the link code; the merchant sends that
-time and its engine touch. The network keeps the newer touch, ties go to the
-engine, and a null engine touch defaults to the network. If the response says
-the network won, the host skips its local `RecordAffiliateConversion` or settles
-an existing conversion through `VoidAffiliateConversion::run($conversion, 'network_attribution_won')`.
+## Funding, settlement and payouts
 
-Merchant reversals and voids emit a merchant-vocabulary event. When both packages
-are installed, the network mirrors the first reversal into its ledger; retries
-converge on one negated companion leg. Remote merchants get the same symmetry
-over HTTP: after voiding locally, `NetworkPostbackGateway::voidConversion()`
-retracts the network leg through the idempotent void endpoint. Partial refunds
-use `adjustConversion()` → `AdjustConversionLeg`, posting a proportional
-companion leg.
+- Merchant funding and spend caps use gross commission obligations in the
+  configured funding currency. Creator payout and Network fee are distinct
+  commercial components.
+- Pending commercial legs respect their locking window before maturity.
+- Merchant statements carry signed commercial obligations and immutable
+  independently verified cash receipts. Partial receipts do not by themselves
+  release a pay-when-paid creator obligation. Explicit authorized credit
+  allocation is a separate noncash settlement path.
+- A financial leg retains its accepted payout operator and commercial
+  provenance. Native Affiliate payouts partition balances and reservations by
+  approved payer and currency. Standalone Network host-manual creator payments
+  require independent evidence. A ledger handoff, provider submission or
+  status label is not by itself proof of independent cash settlement.
 
-## Network settlement lifecycle
+## Evidence review and notifications
 
-- **Locking window:** `offer.locking_days` → `site.default_locking_days` →
-  `locking.default_days`. A non-zero window writes `pending` legs with
-  `locks_at`; `LockMaturedLegs` matures them to `posted`.
-- **Caps:** `CheckOfferCaps` enforces daily/monthly/total/per-affiliate
-  conversion caps, monthly/total payout caps, site monthly spend, and prepaid
-  balance.
-- **Statements:** `GenerateMerchantStatement` aggregates posted, unstated
-  non-companion legs per site/currency/period; `IssueMerchantStatement` sets
-  `issued_at`/`due_at`; `RecordMerchantPayment` settles (and fulfils when
-  `require_settled_for_payout`); `VoidMerchantStatement` detaches legs.
-- **Outbound postbacks:** `ConfigureCreatorPostback` + `EnqueueCreatorPostbacks`
-  deliver signed (`HMAC-SHA256`) events for recorded/locked/reversed/adjusted
-  conversions, with `sub1`/`sub2`/`sub3` propagation through
-  `PublicHttpUrlGuard`-validated transport.
+Affiliates owns customer claim submission, merchant assertions, independent
+corroboration, appeals, immutable history and durable notification handoff.
+Host-authorized HTTP actions and the Filament review page use the same
+scoped domain API. Notification delivery requires explicit host transport
+and consent policy. A verified claim is not an approved commission or payout.
+Rewards and Vouchers remain the owners of separately authorized customer
+incentives; neither is an alternative to regulated-program approval.
 
-## The seams (contracts, not classes)
+## Administration and verification
 
-- `affiliates`: `MerchantLedger`, `MerchantIdentity`, `MerchantCatalog`
-  — merchant vocabulary only; the engine never names the marketplace.
-- `affiliate-network`: `NetworkLedger`, `Fulfillment`,
-  `AffiliateIdentityResolver`, `CatalogReader`, `DnsResolver`,
-  `SiteContentClient`, `SiteVerificationStrategy`, `CreatorPostbackTransport`
-  — bound to engine adapters at boot when the engine is installed, standalone
-  otherwise.
+`filament-affiliates` administers native participants, programs, conversions,
+payouts, fraud and evidence review. `filament-affiliate-network` administers
+commercial sites, offers, enrollment, obligations, merchant statements and
+creator settlement. Both use their owning domain APIs; financial mutations
+must not bypass owner or evidence checks.
 
-## Architecture note (Modular Dune)
+Use `vendor/bin/dune architecture`, the root static analysis and the
+standalone/integrated consumer CI proofs to verify package boundaries.
+Runtime checks do not establish legal, provider, custody, retention or
+deployed-data approval.
 
-`affiliate-network` is a Modular Dune package. Its six features own their writes
-and expose only `Api/*` across boundaries:
+## Read next
 
-| Feature | Owns |
-|---|---|
-| `Sites` | sites, verification, catalog tokens, prepaid balance |
-| `Catalog` | offers, categories, creatives, catalog sync, discovery, metrics |
-| `Enrollment` | applications, invitations, per-affiliate deals |
-| `Attribution` | links, coupons, click/conversion counters |
-| `Ledger` | conversion legs, caps, locking, statements, merchant HTTP routes |
-| `Postbacks` | creator endpoint config and delivery |
-
-Cross-feature calls use `Api\*`; writes go through `Actions`; reads use
-`Queries`. Admins/operators can prove boundaries with
-`vendor/bin/dune architecture` from the Commerce monorepo root.
-
-## Admin surfaces
-
-- `filament-affiliates`: partners, conversions (origin/source-ref columns,
-  reverse action), payouts, programs, ranks, fraud.
-- `filament-affiliate-network`:
-  - **Sites** — catalog sync, token rotation, verification, settlement/locking
-    configuration.
-  - **Offers** — fees, tiers, caps, fallback URL/offer, event rates, active
-    promotions, restrictions, and six relation tabs: creatives, links, legs
-    (adjust/lock/reverse), invitations, deals, coupons.
-  - **Categories** and **Applications** (approve/reject/revoke + bulk approve).
-  - **Merchant statements** (admin-only: generate/issue/record verified payment/void).
-  - **Merchant dashboard** (owner-scoped) and network stats/top-offers widgets
-    (network-wide, 30s cache).
-
-Proven end to end by `demo/tests/chrome/affiliate-surfaces.mjs`
-(`npm run chrome:affiliates` from `demo/`).
-
-## Reference apps
-
-- `rizq` — standalone network marketplace (no engine install).
-- `cellmaxx` — merchant store on the engine, reporting to rizq.
+- [Affiliates API](../packages/affiliates/docs/13-api.md)
+- [Verified merchant event and service posting](../packages/affiliates/docs/15-network-merchant.md)
+- [Affiliate Network installation](../packages/affiliate-network/docs/02-installation.md)
+- [Merchant postbacks](../packages/affiliate-network/docs/10-merchant-postbacks.md)
+- [Merchant settlement](../packages/affiliate-network/docs/11-merchant-self-service.md)

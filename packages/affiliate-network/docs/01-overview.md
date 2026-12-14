@@ -15,23 +15,11 @@ ledger, fulfillment and catalog adapters. The optional integration decorates
 the engine's order commission registration; Affiliates itself does not detect
 or depend on Network. Local checkout requires explicit integration.
 
-> **warning**
-> Breaking change: the network seam. Public APIs take affiliate IDs (`string`)
-> instead of `Affiliate` models (`ApplyToOffer`, `CreateOfferLink`,
-> `isApprovedForOffer`, and friends), and factories use `forAffiliateId()`.
-> Every offer — mirrored or hand-written — enrolls through the network
-> application flow, which never touches merchant program memberships.
-> Migration: pass `(string) $affiliate->getKey()` at call sites and read
-> enrollment state through network rows. There is no data migration —
-> `affiliate_id` columns are unchanged.
-
-> **warning**
-> The package was reorganized from a flat `src/{Actions,Models,Services,...}`
-> layout into a Modular Dune architecture. Every legacy namespace
-> (`AIArmada\AffiliateNetwork\{Actions,Adapters,Console,Enums,Http,Listeners,Models,Services,Strategies,Support}\*`)
-> is gone. Import from `Features\<Feature>\{Actions,Models,Api,Queries,Extensions,EntryPoints}`
-> or the package-wide `Contracts`, `Data`, `Drivers`, `Events`, `Exceptions`,
-> and `Notifications` namespaces instead.
+Managed offers use explicitly delegated canonical program membership and
+scoped promotion issuance; external offers retain independent commercial
+enrollment. The Network API takes participant identifiers rather than
+requiring Affiliates models. Feature-local writes use their native Dune
+feature and public API contracts.
 
 ## What this package owns
 
@@ -144,15 +132,16 @@ All tables share the configurable `database.table_prefix` (`affiliate_network_`)
 ## Discovery, enrollment, and conversion boundaries
 
 `affiliate-network` owns discovery and the network money books.
-`affiliates` owns merchant-local execution. The two books meet only at
-fulfillment: a posted leg goes to exactly one payer.
+`affiliates` owns merchant-local execution. The explicit managed integration coordinates verified attribution, canonical
+commission calculation, commercial acceptance and fulfillment. Each event has
+one winning financial route; each obligation retains its accepted payout
+operator.
 
 - Conversion precedence is split: the network records link/coupon attribution
   and network legs; the engine records merchant commission and payout state.
 - `RecordNetworkConversion` requires a non-empty `externalReference` and is
-  idempotent on `(link|coupon, reference, event_type)`.
-- Catalog sync mirrors offers with `source = mirrored`; operator rate edits flip
-  the offer to `manual` and later syncs hold rates back (`locked`).
+  idempotent on `(site, external_reference, event_type)`; conflicting promotion or source terms are rejected.
+- Managed catalog sync derives program commission terms from Affiliates. External offers retain their separately authorized commercial terms; operator edits cannot replace the canonical managed commission authority.
 
 ## Requirements
 
