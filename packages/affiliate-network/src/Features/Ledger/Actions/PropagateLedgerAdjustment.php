@@ -8,7 +8,6 @@ use AIArmada\AffiliateNetwork\Contracts\NetworkLedger;
 use AIArmada\AffiliateNetwork\Data\FulfillmentReceipt;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Data\PayoutOperator;
-use AIArmada\AffiliateNetwork\Data\SettlementStatus;
 use AIArmada\AffiliateNetwork\Exceptions\AffiliatesNotInstalled;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\MerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
@@ -50,16 +49,21 @@ final readonly class PropagateLedgerAdjustment
             throw new RuntimeException('Adjustment fulfillment requires its fulfilled posted root.');
         }
 
-        $site = $root->site_id === null ? null : $this->sites->findByIdUnscoped($root->site_id);
+        if ($adjustment->payout_minor > 0) {
+            $site = $root->site_id === null ? null : $this->sites->lockSiteUnscoped($root->site_id, spl_object_id($root->getConnection()));
 
-        if ($site?->requireSettledForPayout === true && $adjustment->payout_minor > 0) {
-            if ($adjustment->statement_id === null || ! MerchantStatement::query()->withoutGlobalScopes()
-                ->whereKey($adjustment->statement_id)->where('site_id', $root->site_id)
-                ->where('currency', $adjustment->commission_currency)
-                ->where('status', SettlementStatus::Paid)
-                ->whereNotNull('payment_confirmation_key')->whereNotNull('payment_provider')
-                ->whereNotNull('payment_transaction_id')->whereNotNull('paid_at')->exists()) {
+            if ($site === null || ! $site->isVerified()) {
                 return;
+            }
+
+            if ($site->requireSettledForPayout) {
+                $statement = $adjustment->statement_id === null ? null : MerchantStatement::query()->withoutGlobalScopes()
+                    ->whereKey($adjustment->statement_id)->where('site_id', $root->site_id)
+                    ->where('currency', $adjustment->commission_currency)->sharedLock()->first();
+
+                if ($statement === null || ! $statement->hasConfirmedPayment()) {
+                    return;
+                }
             }
         }
 

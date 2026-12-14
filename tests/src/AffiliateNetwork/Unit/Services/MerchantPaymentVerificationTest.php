@@ -60,3 +60,22 @@ test('verified payment is durable and cannot settle another statement', function
         ->toThrow(InvalidArgumentException::class, 'already allocated')
         ->and($second->fresh()->status)->toBe(SettlementStatus::Issued);
 });
+
+test('issued statement terms and verified settlement evidence cannot be rewritten', function (): void {
+    $statement = MerchantStatement::factory()->issued()->create(['commission_minor' => 1000]);
+
+    expect(fn () => $statement->forceFill(['commission_minor' => 1])->save())
+        ->toThrow(LogicException::class, 'Issued merchant statement terms are immutable.');
+
+    $paid = app(MarkMerchantStatementPaid::class)->execute((string) $statement->getKey(), 'WIRE-IMMUTABLE');
+
+    expect($paid->hasConfirmedPayment())->toBeTrue()
+        ->and(fn () => $paid->forceFill(['payment_transaction_id' => 'rewritten'])->save())
+        ->toThrow(LogicException::class, 'Terminal merchant statement settlement evidence is immutable.');
+
+    MerchantStatement::query()->whereKey($paid->getKey())->update(['payment_confirmation_key' => str_repeat('0', 64)]);
+
+    expect($paid->fresh()->hasConfirmedPayment())->toBeFalse()
+        ->and(fn () => app(MarkMerchantStatementPaid::class)->execute((string) $paid->getKey(), 'WIRE-IMMUTABLE'))
+        ->toThrow(InvalidArgumentException::class, 'Recorded settlement lacks independent payment confirmation.');
+});

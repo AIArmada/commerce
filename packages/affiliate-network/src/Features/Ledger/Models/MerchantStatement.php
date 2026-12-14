@@ -6,6 +6,7 @@ namespace AIArmada\AffiliateNetwork\Features\Ledger\Models;
 
 use AIArmada\AffiliateNetwork\Data\MerchantStatementSummary;
 use AIArmada\AffiliateNetwork\Data\SettlementStatus;
+use AIArmada\AffiliateNetwork\Data\VerifiedMerchantPayment;
 use AIArmada\AffiliateNetwork\Database\Factories\MerchantStatementFactory;
 use AIArmada\AffiliateNetwork\Platform\RelatedModelResolver;
 use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
@@ -18,6 +19,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use LogicException;
 use OwenIt\Auditing\Contracts\Auditable;
 
 /**
@@ -107,6 +109,26 @@ class MerchantStatement extends Model implements Auditable
         return $this->hasMany(NetworkConversionLeg::class, 'statement_id');
     }
 
+    protected static function booted(): void
+    {
+        static::updating(function (self $statement): void {
+            $previous = $statement->getOriginal('status');
+
+            if ($previous !== SettlementStatus::Draft && $statement->isDirty(['owner_type', 'owner_id', 'site_id', 'statement_number', 'currency', 'period_start', 'period_end', 'leg_count', 'gross_revenue_minor', 'commission_minor', 'fee_minor', 'payout_minor', 'issued_at', 'due_at'])) {
+                throw new LogicException('Issued merchant statement terms are immutable.');
+            }
+
+            if (in_array($previous, [SettlementStatus::Paid, SettlementStatus::Void], true) && $statement->isDirty(['status', 'paid_at', 'payment_reference', 'payment_confirmation_key', 'payment_provider', 'payment_transaction_id'])) {
+                throw new LogicException('Terminal merchant statement settlement evidence is immutable.');
+            }
+
+            if ($statement->status === SettlementStatus::Paid && $previous !== SettlementStatus::Paid
+                && ($previous !== SettlementStatus::Issued || ! $statement->hasConfirmedPayment())) {
+                throw new LogicException('Merchant statement settlement requires issued terms and valid payment evidence.');
+            }
+        });
+    }
+
     protected function casts(): array
     {
         return [
@@ -129,11 +151,26 @@ class MerchantStatement extends Model implements Auditable
 
     public function hasConfirmedPayment(): bool
     {
-        return $this->status === SettlementStatus::Paid
-            && $this->payment_confirmation_key !== null
-            && $this->payment_provider !== null
-            && $this->payment_transaction_id !== null
-            && $this->paid_at !== null;
+        if ($this->status !== SettlementStatus::Paid || $this->payment_confirmation_key === null
+            || $this->payment_provider === null || mb_trim($this->payment_provider) === ''
+            || $this->payment_transaction_id === null || mb_trim($this->payment_transaction_id) === ''
+            || $this->payment_reference === null || mb_trim($this->payment_reference) === ''
+            || $this->paid_at === null || $this->paid_at->isAfter(CarbonImmutable::now())) {
+            return false;
+        }
+
+        $payment = new VerifiedMerchantPayment(
+            (string) $this->getKey(),
+            $this->site_id,
+            $this->payment_provider,
+            $this->payment_transaction_id,
+            $this->payment_reference,
+            $this->commission_minor,
+            $this->currency,
+            $this->paid_at,
+        );
+
+        return hash_equals($payment->key(), $this->payment_confirmation_key);
     }
 
     public function toSummary(): MerchantStatementSummary
