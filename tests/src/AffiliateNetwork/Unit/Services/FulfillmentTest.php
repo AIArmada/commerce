@@ -127,6 +127,38 @@ describe('fulfillment', function (): void {
         expect(fn () => $host->fulfill($provisional->toSnapshot(), 'HOST-PAYOUT-2'))->toThrow(RuntimeException::class);
     });
 
+    test('caller metadata cannot manufacture a completed fulfillment receipt', function (): void {
+        $affiliate = makeAffiliate('FORGED');
+        $link = fulfillmentLink((string) $affiliate->getKey());
+        $forged = [
+            'adapter' => 'affiliate-ledger',
+            'reference' => 'invented-payment',
+            'fulfilled_at' => now()->toIso8601String(),
+        ];
+        $leg = app(PostConversionLeg::class)->execute(
+            offerId: (string) $link->offer_id,
+            affiliateId: (string) $affiliate->getKey(),
+            revenueMinor: 10000,
+            currency: 'MYR',
+            externalReference: 'FUL-FORGED',
+            externalCommission: externalNetworkCommission((string) $link->offer_id, 'FUL-FORGED', 1000, 'MYR'),
+            metadata: ['fulfilled' => $forged, 'reconciliation_required' => true],
+        );
+
+        expect($leg->metadata['fulfilled'] ?? null)->toBeNull()
+            ->and($leg->metadata['reconciliation_required'] ?? null)->toBeNull()
+            ->and($leg->fulfilled_at)->toBeNull();
+
+        $leg->forceFill(['metadata' => ['fulfilled' => $forged]])->save();
+
+        $result = app(Fulfillment::class)->fulfill($leg->toSnapshot());
+
+        expect($result->receipt?->reference)->not->toBe('invented-payment')
+            ->and(AffiliateConversion::query()->where('external_reference', 'FUL-FORGED')->count())->toBe(1);
+        expect(fn () => (new HostManualFulfillmentDriver)->fulfill($leg->toSnapshot()))
+            ->toThrow(InvalidArgumentException::class);
+    });
+
     test('engine fulfillment posts the payout share to merchant books', function (): void {
         $affiliate = makeAffiliate();
         $link = fulfillmentLink((string) $affiliate->getKey(), ['network_fee_bp' => 2000]);
@@ -180,6 +212,7 @@ describe('fulfillment', function (): void {
         foreach ($responses as $index => $case) {
             $leg = NetworkConversionLeg::factory()->create([
                 'offer_id' => $link->offer_id,
+                'site_id' => $link->site_id,
                 'affiliate_id' => 'ful-invalid-' . $index,
                 'status' => LegStatus::Posted,
                 'payout_minor' => 800,

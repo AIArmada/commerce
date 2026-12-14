@@ -124,7 +124,7 @@ final class LockMaturedLegs
 
         $site = $leg->site_id === null ? null : $this->sites->findByIdUnscoped((string) $leg->site_id);
 
-        if ($site !== null && $site->requireSettledForPayout) {
+        if ($site === null || ! $site->isVerified() || $site->requireSettledForPayout) {
             return;
         }
 

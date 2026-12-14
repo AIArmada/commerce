@@ -109,7 +109,11 @@ final class FulfillConversionLeg
     {
         $site = $leg->site_id === null ? null : $this->sites->findByIdUnscoped((string) $leg->site_id);
 
-        if ($site === null || ! $site->requireSettledForPayout) {
+        if ($site === null || ! $site->isVerified()) {
+            return false;
+        }
+
+        if (! $site->requireSettledForPayout) {
             return true;
         }
 
@@ -123,6 +127,7 @@ final class FulfillConversionLeg
     private function persistOutcome(NetworkConversionLeg $leg, FulfillmentResult $result): void
     {
         $metadata = $leg->metadata ?? [];
+        unset($metadata['fulfilled'], $metadata['unfulfillable'], $metadata['reconciliation_required']);
 
         if ($result->receipt !== null) {
             $metadata['fulfilled'] = $result->receipt->toArray();

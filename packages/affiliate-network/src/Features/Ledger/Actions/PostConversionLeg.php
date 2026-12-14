@@ -103,7 +103,7 @@ final class PostConversionLeg
                 $pricingCurrency = $this->pricingCurrency($offer, $site?->budgetCurrency);
                 $resolvedCurrency = mb_strtoupper((string) ($currency ?? $pricingCurrency ?? config('affiliate-network.currency.default', 'MYR')));
 
-                unset($metadata['managed_commission_schedule'], $metadata['external_commission_outcome']);
+                unset($metadata['managed_commission_schedule'], $metadata['external_commission_outcome'], $metadata['fulfilled'], $metadata['unfulfillable'], $metadata['reconciliation_required'], $metadata['adjustment_reference'], $metadata['adjustment_reason'], $metadata['reverses_id'], $metadata['superseded_reason']);
 
                 if ($offer->managedProgramId !== null && $externalCommission !== null) {
                     throw new InvalidArgumentException('Managed programs cannot accept externally supplied commission amounts.');

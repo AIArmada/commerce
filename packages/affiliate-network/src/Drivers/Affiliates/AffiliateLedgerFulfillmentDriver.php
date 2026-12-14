@@ -34,12 +34,17 @@ final class AffiliateLedgerFulfillmentDriver implements Fulfillment
 
         $existing = $leg->metadata['fulfilled'] ?? null;
 
-        if (is_array($existing) && isset($existing['fulfilled_at'])) {
+        if ($leg->fulfilledAt !== null) {
+            if (! is_array($existing) || ($existing['adapter'] ?? null) !== 'affiliate-ledger'
+                || ! is_string($existing['reference'] ?? null) || mb_trim($existing['reference']) === '') {
+                throw new RuntimeException('Persisted fulfillment receipt does not match its selected adapter.');
+            }
+
             return new FulfillmentResult(receipt: new FulfillmentReceipt(
                 legId: $leg->id,
-                adapter: (string) ($existing['adapter'] ?? 'affiliate-ledger'),
-                reference: isset($existing['reference']) ? (string) $existing['reference'] : null,
-                fulfilledAt: CarbonImmutable::parse((string) $existing['fulfilled_at']),
+                adapter: 'affiliate-ledger',
+                reference: $existing['reference'],
+                fulfilledAt: $leg->fulfilledAt,
             ));
         }
 
