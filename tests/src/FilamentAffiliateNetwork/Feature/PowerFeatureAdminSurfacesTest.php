@@ -565,7 +565,7 @@ describe('affiliate site power actions', function (): void {
     test('statements relation manager lists and drives the lifecycle', function (): void {
         $site = powerFeatureSite();
         $draft = MerchantStatement::factory()->forSite($site)->draft()->create();
-        $issued = MerchantStatement::factory()->forSite($site)->issued()->create();
+        $issued = MerchantStatement::factory()->forSite($site)->issued()->create(['commission_minor' => 1000]);
 
         $manager = new StatementsRelationManager;
         $manager->ownerRecord = $site;

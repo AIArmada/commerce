@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliateNetwork\Features\Ledger\EntryPoints\Filament\Resources\MerchantStatementResource\Tables;
 
+use AIArmada\AffiliateNetwork\Contracts\MerchantPaymentVerifier;
 use AIArmada\AffiliateNetwork\Data\SettlementStatus;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\IssueMerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\MarkMerchantStatementPaid;
@@ -108,10 +109,10 @@ final class MerchantStatementsTable
                             ->send();
                     }),
                 Actions\Action::make('mark_paid')
-                    ->label('Mark Paid')
+                    ->label('Verify Payment')
                     ->icon('heroicon-o-banknotes')
                     ->color('success')
-                    ->visible(fn (MerchantStatement $record): bool => $record->status === SettlementStatus::Issued)
+                    ->visible(fn (MerchantStatement $record): bool => $record->status === SettlementStatus::Issued && app()->bound(MerchantPaymentVerifier::class))
                     ->form([
                         TextInput::make('payment_reference')
                             ->label('Payment reference')
@@ -126,7 +127,7 @@ final class MerchantStatementsTable
                         app(MarkMerchantStatementPaid::class)->execute((string) $record->getKey(), $reference);
 
                         Notification::make()
-                            ->title('Statement marked paid')
+                            ->title('Merchant payment verified')
                             ->success()
                             ->send();
                     }),

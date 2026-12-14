@@ -55,7 +55,9 @@ final readonly class PropagateLedgerAdjustment
         if ($site?->requireSettledForPayout === true && $adjustment->payout_minor > 0) {
             if ($adjustment->statement_id === null || ! MerchantStatement::query()->withoutGlobalScopes()
                 ->whereKey($adjustment->statement_id)->where('site_id', $root->site_id)
-                ->where('status', SettlementStatus::Paid)->exists()) {
+                ->where('status', SettlementStatus::Paid)
+                ->whereNotNull('payment_confirmation_key')->whereNotNull('payment_provider')
+                ->whereNotNull('payment_transaction_id')->whereNotNull('paid_at')->exists()) {
                 return;
             }
         }

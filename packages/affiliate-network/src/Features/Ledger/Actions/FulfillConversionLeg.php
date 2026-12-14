@@ -7,7 +7,6 @@ namespace AIArmada\AffiliateNetwork\Features\Ledger\Actions;
 use AIArmada\AffiliateNetwork\Contracts\Fulfillment;
 use AIArmada\AffiliateNetwork\Data\FulfillmentResult;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
-use AIArmada\AffiliateNetwork\Data\SettlementStatus;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\MerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Queries\ResolveLegOwnerQuery;
@@ -121,7 +120,7 @@ final class FulfillConversionLeg
             ? null
             : MerchantStatement::query()->withoutGlobalScopes()->whereKey($leg->statement_id)->first();
 
-        return $statement instanceof MerchantStatement && $statement->site_id === $leg->site_id && $statement->status === SettlementStatus::Paid;
+        return $statement instanceof MerchantStatement && $statement->site_id === $leg->site_id && $statement->hasConfirmedPayment();
     }
 
     private function persistOutcome(NetworkConversionLeg $leg, FulfillmentResult $result): void

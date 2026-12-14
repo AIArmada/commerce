@@ -82,6 +82,9 @@ class MerchantStatementFactory extends Factory
             'due_at' => CarbonImmutable::now()->addDays(20),
             'paid_at' => CarbonImmutable::now(),
             'payment_reference' => 'PAY-' . Str::upper(Str::random(8)),
+            'payment_confirmation_key' => hash('sha256', Str::random(32)),
+            'payment_provider' => 'test-provider',
+            'payment_transaction_id' => Str::uuid()->toString(),
         ]);
     }
 

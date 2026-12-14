@@ -29,7 +29,17 @@ it('restricts merchant statement transitions to the actual statement owner', fun
     $statement = OwnerContext::withOwner($merchant, function () use ($merchant, $initial): MerchantStatement {
         $site = AffiliateSite::factory()->verified()->forOwner($merchant)->create();
 
-        return MerchantStatement::factory()->forSite($site)->forOwner($merchant)->create(['status' => $initial, 'payment_reference' => $initial === SettlementStatus::Paid ? 'WIRE-OWNER' : null]);
+        $factory = MerchantStatement::factory()->forSite($site)->forOwner($merchant);
+
+        if ($initial === SettlementStatus::Paid) {
+            $factory = $factory->paid();
+        }
+
+        return $factory->create([
+            'status' => $initial,
+            'commission_minor' => 1000,
+            'payment_reference' => $initial === SettlementStatus::Paid ? 'WIRE-OWNER' : null,
+        ]);
     });
     $id = (string) $statement->getKey();
 

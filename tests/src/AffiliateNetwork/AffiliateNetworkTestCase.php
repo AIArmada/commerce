@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace AIArmada\Commerce\Tests\AffiliateNetwork;
 
 use AIArmada\AffiliateNetwork\AffiliateNetworkServiceProvider;
+use AIArmada\AffiliateNetwork\Contracts\MerchantPaymentVerifier;
+use AIArmada\AffiliateNetwork\Data\MerchantStatementSummary;
+use AIArmada\AffiliateNetwork\Data\VerifiedMerchantPayment;
 use AIArmada\Affiliates\AffiliatesServiceProvider;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\Support\RefreshPostgresDatabase;
@@ -14,6 +17,7 @@ use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use AIArmada\Contacting\ContactingServiceProvider;
 use AIArmada\Links\LinksServiceProvider;
 use AIArmada\Orders\Features\Lifecycle\FeatureServiceProvider as OrdersLifecycleServiceProvider;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Schema;
@@ -48,6 +52,23 @@ abstract class AffiliateNetworkTestCase extends Orchestra
         parent::setUp();
 
         Model::reguard();
+
+        app()->instance(MerchantPaymentVerifier::class, new class implements MerchantPaymentVerifier
+        {
+            public function verify(MerchantStatementSummary $statement, string $reference): ?VerifiedMerchantPayment
+            {
+                return new VerifiedMerchantPayment(
+                    $statement->id,
+                    $statement->siteId,
+                    'test-provider',
+                    $reference,
+                    $reference,
+                    $statement->commissionMinor,
+                    $statement->currency,
+                    CarbonImmutable::now()->startOfSecond(),
+                );
+            }
+        });
 
         Factory::guessFactoryNamesUsing(function (string $modelName): string {
             return 'AIArmada\\AffiliateNetwork\\Database\\Factories\\' . Str::afterLast($modelName, '\\') . 'Factory';

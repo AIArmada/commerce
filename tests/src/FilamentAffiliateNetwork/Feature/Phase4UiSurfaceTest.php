@@ -103,7 +103,7 @@ describe('MerchantStatementResource', function (): void {
     });
 
     test('mark paid action records the payment reference', function (): void {
-        $statement = MerchantStatement::factory()->forSite(phasefourSite())->issued()->create();
+        $statement = MerchantStatement::factory()->forSite(phasefourSite())->issued()->create(['commission_minor' => 1000]);
 
         $host = new PhasefourHostComponent;
         $action = MerchantStatementsTable::configure(Table::make($host))->getAction('mark_paid');

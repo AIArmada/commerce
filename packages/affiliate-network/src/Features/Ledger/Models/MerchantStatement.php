@@ -39,6 +39,9 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property CarbonImmutable|null $due_at
  * @property CarbonImmutable|null $paid_at
  * @property string|null $payment_reference
+ * @property string|null $payment_confirmation_key
+ * @property string|null $payment_provider
+ * @property string|null $payment_transaction_id
  * @property array<string, mixed>|null $metadata
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
@@ -122,6 +125,15 @@ class MerchantStatement extends Model implements Auditable
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];
+    }
+
+    public function hasConfirmedPayment(): bool
+    {
+        return $this->status === SettlementStatus::Paid
+            && $this->payment_confirmation_key !== null
+            && $this->payment_provider !== null
+            && $this->payment_transaction_id !== null
+            && $this->paid_at !== null;
     }
 
     public function toSummary(): MerchantStatementSummary
