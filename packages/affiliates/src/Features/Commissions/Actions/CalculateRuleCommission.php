@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Affiliates\Features\Commissions\Actions;
 
+use AIArmada\Affiliates\Enums\CommissionType;
 use AIArmada\Affiliates\Features\Attribution\Api\TrackingLinkReader;
 use AIArmada\Affiliates\Features\Commissions\Api\CommissionCalculationResult;
 use AIArmada\Affiliates\Features\Commissions\Api\CommissionPricing;
@@ -16,6 +17,7 @@ use AIArmada\Affiliates\Features\Conversions\Api\ConversionStatisticsReader;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateAccessGuard;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfile;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramReferenceReader;
 use AIArmada\Affiliates\Support\RevenueVolume;
 use AIArmada\CommerceSupport\Support\CurrencyConverter;
 use Carbon\CarbonImmutable;
@@ -77,11 +79,12 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
             'order_amount_minor' => $orderAmountMinor,
         ]);
 
+        $defaultCommission = $this->defaultCommission($orderAmountMinor, $context);
         $rules = $this->rules->matchingRules($context);
 
-        $baseCommission = $this->calculateBaseCommission($rules, $orderAmountMinor);
+        $baseCommission = $rules->first()?->calculateCommission($orderAmountMinor) ?? $defaultCommission;
 
-        $volumeBonus = $this->calculateVolumeBonus($affiliate, $orderAmountMinor, $context);
+        $volumeBonus = $this->calculateVolumeBonus($affiliate, $orderAmountMinor, $context, $defaultCommission);
 
         $promotionBonus = $this->calculatePromotionBonus($affiliate, $baseCommission, $context, $consumePromotions);
 
@@ -134,24 +137,32 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
             ->get();
     }
 
-    /**
-     * @param  Collection<int, AffiliateCommissionRule>  $rules
-     */
-    private function calculateBaseCommission(Collection $rules, int $orderAmountMinor): int
+    /** @param array<string, mixed> $context */
+    private function defaultCommission(int $orderAmountMinor, array $context): int
     {
-        $rule = $rules->first();
+        $programId = $context['program_id'] ?? null;
 
-        if (! $rule) {
-            $defaultRateBasisPoints = (int) config('affiliates.commissions.default_rate', 1000);
-
-            return (int) round($orderAmountMinor * $defaultRateBasisPoints / 10000);
+        if ($programId === null) {
+            return (int) round($orderAmountMinor * (int) config('affiliates.commissions.default_rate', 1000) / 10000);
         }
 
-        return $rule->calculateCommission($orderAmountMinor);
+        if (! is_string($programId)) {
+            throw new LogicException('A program ID must be a UUID string.');
+        }
+
+        $terms = app(ProgramReferenceReader::class)->commissionTerms(
+            $programId,
+            spl_object_id((new AffiliateCommissionPromotion)->getConnection())
+        );
+
+        return match ($terms->type) {
+            CommissionType::Percentage => (int) round($orderAmountMinor * $terms->value / 10000),
+            CommissionType::Fixed => $terms->value,
+        };
     }
 
     /** @param array<string, mixed> $context */
-    private function calculateVolumeBonus(AffiliateProfile $affiliate, int $orderAmountMinor, array $context): int
+    private function calculateVolumeBonus(AffiliateProfile $affiliate, int $orderAmountMinor, array $context, int $defaultCommission): int
     {
         $programId = $context['program_id'] ?? null;
 
@@ -207,9 +218,6 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
         }
 
         $tierCommission = (int) round($orderAmountMinor * $tier->commission_rate_basis_points / 10000);
-        $defaultRateBasisPoints = (int) config('affiliates.commissions.default_rate', 1000);
-        $defaultCommission = (int) round($orderAmountMinor * $defaultRateBasisPoints / 10000);
-
         return max(0, $tierCommission - $defaultCommission);
     }
 

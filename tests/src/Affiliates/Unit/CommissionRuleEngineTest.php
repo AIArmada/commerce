@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use AIArmada\Affiliates\Enums\CommissionType;
+use AIArmada\Affiliates\Enums\ProgramStatus;
 use AIArmada\Affiliates\Features\Commissions\Api\CommissionCalculationResult;
 use AIArmada\Affiliates\Features\Commissions\Api\CommissionRuleCalculation;
 use AIArmada\Affiliates\Features\Commissions\Models\AffiliateCommissionPromotion;
@@ -10,7 +12,10 @@ use AIArmada\Affiliates\Features\Commissions\Models\AffiliateVolumeTier;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\QualifiedConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\States\Active;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Str;
 
 test('CommissionRuleCalculation calculate returns CommissionCalculationResult', function (): void {
     $engine = app(CommissionRuleCalculation::class);
@@ -150,4 +155,41 @@ test('commission quotes do not consume promotion usage', function (): void {
         ->and($engine->calculate($id, 10000)->promotionBonusMinor)->toBe(200)
         ->and($promotion->fresh()->current_uses)->toBe(1)
         ->and($engine->quote($id, 10000)->promotionBonusMinor)->toBe(0);
+});
+
+test('program quotes use canonical program terms instead of the global default', function (): void {
+    $affiliate = Affiliate::create([
+        'code' => 'ENGINE-PROGRAM',
+        'name' => 'Program Quote Test',
+        'status' => Active::class,
+        'commission_type' => CommissionType::Percentage,
+        'commission_rate' => 1000,
+        'currency' => 'USD',
+    ]);
+
+    $program = AffiliateProgram::create([
+        'name' => 'Managed Program',
+        'status' => ProgramStatus::Active,
+        'commission_type' => CommissionType::Percentage,
+        'default_commission_rate_basis_points' => 2500,
+        'cookie_lifetime_days' => 30,
+        'currency' => 'USD',
+    ]);
+
+    $engine = app(CommissionRuleCalculation::class);
+    $id = (string) $affiliate->getKey();
+    $context = ['program_id' => (string) $program->getKey()];
+
+    expect($engine->quote($id, 10000, $context)->baseCommissionMinor)->toBe(2500);
+
+    $program->update([
+        'commission_type' => CommissionType::Fixed,
+        'default_commission_rate_basis_points' => 750,
+    ]);
+
+    expect($engine->quote($id, 10000, $context)->baseCommissionMinor)->toBe(750)
+        ->and($engine->calculate($id, 10000, $context)->baseCommissionMinor)->toBe(750);
+
+    expect(fn () => $engine->quote($id, 10000, ['program_id' => (string) Str::uuid()]))
+        ->toThrow(ModelNotFoundException::class);
 });

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Affiliates\Features\Programs\Queries;
 
+use AIArmada\Affiliates\Features\Programs\Api\ProgramCommissionTerms;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramReferenceReader;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\CommerceSupport\Support\LikeSearch;
@@ -19,6 +20,24 @@ use RuntimeException;
 
 final readonly class ProgramReferenceQuery implements ProgramReferenceReader
 {
+    public function commissionTerms(string $id, int $connectionIdentity): ProgramCommissionTerms
+    {
+        $connection = (new AffiliateProgram)->getConnection();
+        $this->assertSharedConnection($connectionIdentity);
+
+        if ($connection->transactionLevel() < 1) {
+            throw new LogicException('Commission terms require an active database transaction.');
+        }
+
+        if (! Str::isUuid($id)) {
+            throw (new ModelNotFoundException)->setModel(AffiliateProgram::class, [$id]);
+        }
+
+        $program = AffiliateProgram::query()->sharedLock()->findOrFail($id);
+
+        return new ProgramCommissionTerms($program->commission_type, $program->default_commission_rate_basis_points);
+    }
+
     public function assertReadable(string $id): void
     {
         if (! Str::isUuid($id)) {
