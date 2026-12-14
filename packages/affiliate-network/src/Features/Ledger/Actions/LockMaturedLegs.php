@@ -13,7 +13,6 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Queries\ResolveLegOwnerQuery;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Facades\DB;
 
 final class LockMaturedLegs
 {
@@ -44,7 +43,7 @@ final class LockMaturedLegs
         $locked = [];
 
         foreach ($ids as $id) {
-            $result = $this->lockOne($id);
+            $result = $this->lockOne($id, $asOf);
 
             if ($result !== null) {
                 $locked[] = $result;
@@ -54,7 +53,7 @@ final class LockMaturedLegs
         return $locked;
     }
 
-    private function lockOne(string $legId): ?string
+    private function lockOne(string $legId, CarbonImmutable $asOf): ?string
     {
         $preview = NetworkConversionLeg::query()
             ->withoutGlobalScopes()
@@ -67,19 +66,23 @@ final class LockMaturedLegs
 
         $owner = $this->owners->forLeg($preview);
 
-        return OwnerContext::withOwner($owner, fn (): ?string => $this->lockInOwnerContext($legId));
+        return OwnerContext::withOwner($owner, fn (): ?string => $this->lockInOwnerContext($legId, $asOf));
     }
 
-    private function lockInOwnerContext(string $legId): ?string
+    private function lockInOwnerContext(string $legId, CarbonImmutable $asOf): ?string
     {
-        $snapshot = DB::transaction(function () use ($legId): ?NetworkLegSnapshot {
+        $snapshot = (new NetworkConversionLeg)->getConnection()->transaction(function () use ($legId, $asOf): ?NetworkLegSnapshot {
             $leg = NetworkConversionLeg::query()
                 ->withoutGlobalScopes()
                 ->whereKey($legId)
+                ->where('status', LegStatus::Pending)
+                ->whereNull('parent_leg_id')
+                ->whereNotNull('locks_at')
+                ->where('locks_at', '<=', $asOf)
                 ->lockForUpdate()
                 ->first();
 
-            if (! $leg instanceof NetworkConversionLeg || $leg->status !== LegStatus::Pending) {
+            if (! $leg instanceof NetworkConversionLeg) {
                 return null;
             }
 
