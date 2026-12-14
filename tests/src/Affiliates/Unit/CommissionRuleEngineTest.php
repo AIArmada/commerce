@@ -244,7 +244,6 @@ test('late conversion quotes use occurrence-time rules and promotions', function
         ->and($engine->quote($id, 10000)->finalCommissionMinor)->toBe(1000);
 });
 
-
 test('delegated commission calculation uses only the authorized merchant program and preserves creator scope', function (): void {
     config()->set('affiliates.owner.enabled', true);
     config()->set('affiliates.owner.include_global', false);

@@ -100,7 +100,7 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
         [$defaultType, $defaultValue] = $authorization === null
             ? $this->defaultTerms($context, $occurredAt)
             : [$authorization->terms->type, $authorization->terms->value];
-        $rules = $this->withProgramConfiguration($authorization, fn (): Collection => $this->rules->matchingRules($context, $occurredAt));
+        $rules = $this->withProgramConfiguration($authorization, fn () => $this->rules->matchingRules($context, $occurredAt));
         $rule = $rules->first();
         $maximum = config('affiliates.commissions.maximum_minor');
         $schedule = new CommissionSchedule(
@@ -219,7 +219,7 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
             return $volumeIn[$currency] ??= RevenueVolume::measurableIn($folded, $currency);
         };
 
-        $tier = $this->withProgramConfiguration($authorization, fn (): Collection => $this->volumeTiersForProgram($programId))
+        $tier = $this->withProgramConfiguration($authorization, fn () => $this->volumeTiersForProgram($programId))
             ->filter(fn (AffiliateVolumeTier $candidate): bool => $candidate->containsVolume($volumeFor($candidate->currencyCode())))
             ->sort(function (AffiliateVolumeTier $left, AffiliateVolumeTier $right) use ($reference): int {
                 $converter = app(CurrencyConverter::class);
@@ -253,7 +253,7 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
     {
         $programId = $context['program_id'] ?? null;
 
-        $promotions = $this->withProgramConfiguration($authorization, fn (): Collection => $this->promotionsForProgram($programId, $occurredAt))
+        $promotions = $this->withProgramConfiguration($authorization, fn () => $this->promotionsForProgram($programId, $occurredAt))
             ->filter(fn (AffiliateCommissionPromotion $promo) => $promo->appliesToAffiliate($affiliate->reference->id, $occurredAt));
 
         $selected = [];
@@ -266,9 +266,11 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
 
         return $selected;
     }
+
     /**
      * @template TResult
-     * @param Closure(): TResult $operation
+     *
+     * @param  Closure(): TResult  $operation
      * @return TResult
      */
     private function withProgramConfiguration(?ProgramParticipationEligibility $authorization, Closure $operation): mixed

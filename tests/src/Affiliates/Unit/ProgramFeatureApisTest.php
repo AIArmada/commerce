@@ -478,7 +478,6 @@ test('cross-owner participation requires an exact merchant grant and preserves b
         ->and(fn () => $join($otherScope))->toThrow(AuthorizationException::class);
 });
 
-
 test('cancelled program enrollment cannot report a membership', function (): void {
     Event::fake([AffiliateProgramJoined::class]);
     $affiliateId = $this->affiliate->id;
@@ -499,7 +498,6 @@ test('cancelled program relinquishment preserves membership', function (): void 
         ->and(app(ProgramMembershipReader::class)->find($this->affiliate->id, $this->program->id)?->id)->toBe($membership->id);
     Event::assertNotDispatched(AffiliateProgramLeft::class);
 });
-
 
 test('cancelled native membership review preserves the pending decision', function (bool $approve): void {
     $this->program->update(['requires_approval' => true]);
