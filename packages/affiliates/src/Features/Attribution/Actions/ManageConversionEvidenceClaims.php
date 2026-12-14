@@ -217,6 +217,10 @@ final class ManageConversionEvidenceClaims implements ConversionEvidenceClaims
             throw new AuthorizationException('Merchant response and independent review must remain separate.');
         }
 
+        if (in_array($action->value, $reviewActions, true)) {
+            $this->assertIndependentAppealReviewer($claim, $actor);
+        }
+
         $closed = in_array($current->status, ['corroborated', 'rejected'], true);
         if ($action === ConversionEvidenceClaimAction::Appeal) {
             if (! $closed || $current->appeal_deadline === null || $current->appeal_deadline <= $now || $evidence === null || $reason === null || $deadline !== null) {
@@ -262,6 +266,22 @@ final class ManageConversionEvidenceClaims implements ConversionEvidenceClaims
             ConversionEvidenceClaimAction::Corroborate => 'corroborated',
             ConversionEvidenceClaimAction::Reject => 'rejected',
         };
+    }
+
+    private function assertIndependentAppealReviewer(ConversionEvidenceClaim $claim, string $actor): void
+    {
+        $appeal = $this->events($claim)->where('action', 'appeal')->orderByDesc('version')->first();
+
+        if ($appeal === null) {
+            return;
+        }
+
+        $previousResolution = $this->events($claim)->where('version', '<', $appeal->version)
+            ->whereIn('action', ['corroborate', 'reject'])->orderByDesc('version')->first();
+
+        if ($previousResolution !== null && $previousResolution->actor_reference === $actor) {
+            throw new AuthorizationException('An appeal requires a reviewer independent of the previous resolution.');
+        }
     }
 
     private function append(ConversionEvidenceClaim $claim, int $version, string $action, string $key, string $terms, string $actor, string $status, ?string $evidence = null, ?string $reason = null, ?CarbonImmutable $deadline = null, ?int $verifiedMinor = null, ?string $verifiedHash = null): ConversionEvidenceClaimEvent

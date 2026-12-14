@@ -153,3 +153,9 @@ stores a hash bound to event terms, route and approval. Exact historical
 replays and refunds retain original authority; they do not create new
 eligibility. No reward or voucher workaround, real legal approval, or
 provider configuration is supplied by the package.
+
+An appeal requires a reviewer distinct from the reviewer who issued its
+previous resolution, including when additional evidence is requested and
+provided during the appeal. Merchant respondents and claimants remain
+excluded from independent review. This is a human separation-of-duties
+control, not a fraud score or a substitute for provider evidence.

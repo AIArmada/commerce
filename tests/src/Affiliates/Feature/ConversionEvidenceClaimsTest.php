@@ -166,3 +166,40 @@ it('preserves an outstanding independent evidence request when a merchant respon
             ->and($claims->history('merchant-1', $claim->id))->toHaveCount(4);
     });
 });
+
+it('requires a different reviewer for an appeal even after an additional evidence request', function (): void {
+    OwnerContext::withOwner(null, function (): void {
+        $actor = 'customer';
+        $access = Mockery::mock(ConversionEvidenceClaimAccess::class);
+        $access->shouldReceive('actorReference')->andReturnUsing(function () use (&$actor): string {
+            return $actor;
+        });
+        app()->instance(ConversionEvidenceClaimAccess::class, $access);
+        $claims = app(ConversionEvidenceClaims::class);
+        $deadline = CarbonImmutable::now()->addDay();
+        $claim = $claims->submit('merchant-1', 'invoice-1', 'service_paid', 5000, 'MYR', 'receipt-1', 'submission-1', $deadline);
+
+        $actor = 'original-reviewer';
+        $claims->transition('merchant-1', $claim->id, ConversionEvidenceClaimAction::Reject, 'initial-rejection', 1, reasonCode: 'invalid', appealDeadline: $deadline);
+        $actor = 'customer';
+        $claims->transition('merchant-1', $claim->id, ConversionEvidenceClaimAction::Appeal, 'appeal', 2, 'receipt-2', 'disputed');
+
+        $actor = 'original-reviewer';
+        expect(fn () => $claims->transition('merchant-1', $claim->id, ConversionEvidenceClaimAction::Reject, 'self-review', 3, reasonCode: 'invalid', appealDeadline: $deadline))->toThrow(AuthorizationException::class)
+            ->and(fn () => $claims->transition('merchant-1', $claim->id, ConversionEvidenceClaimAction::RequestEvidence, 'self-request', 3, reasonCode: 'need_receipt'))->toThrow(AuthorizationException::class);
+
+        $actor = 'appeal-reviewer';
+        $claims->transition('merchant-1', $claim->id, ConversionEvidenceClaimAction::RequestEvidence, 'appeal-request', 3, reasonCode: 'need_receipt');
+        $actor = 'customer';
+        $claims->transition('merchant-1', $claim->id, ConversionEvidenceClaimAction::ProvideEvidence, 'provide', 4, 'receipt-3');
+
+        $actor = 'original-reviewer';
+        expect(fn () => $claims->transition('merchant-1', $claim->id, ConversionEvidenceClaimAction::Reject, 'self-review-after-request', 5, reasonCode: 'invalid', appealDeadline: $deadline))->toThrow(AuthorizationException::class);
+
+        $actor = 'appeal-reviewer';
+        $resolved = $claims->transition('merchant-1', $claim->id, ConversionEvidenceClaimAction::Reject, 'appeal-decision', 5, reasonCode: 'invalid', appealDeadline: $deadline);
+        expect($resolved->version)->toBe(6)
+            ->and($claims->history('merchant-1', $claim->id))->toHaveCount(6)
+            ->and(AffiliateConversion::query()->count())->toBe(0);
+    });
+});

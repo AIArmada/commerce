@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\FilamentAffiliates\Features\Attribution\EntryPoints\Filament\Pages\ConversionEvidenceReviewPage;
 use AIArmada\FilamentAffiliates\Features\Attribution\EntryPoints\Filament\Resources\AffiliateLinkResource;
 use AIArmada\FilamentAffiliates\Features\Attribution\EntryPoints\Filament\Resources\AffiliateTouchpointResource;
 use AIArmada\FilamentAffiliates\Features\Commissions\EntryPoints\Filament\Pages\ManageAffiliateBonusSettings;
@@ -67,6 +68,7 @@ it('registers affiliate resources, pages, and widgets', function (): void {
         AffiliateCreativeResource::class,
     ]);
     expect(array_values($panel->getPages()))->toEqualCanonicalizing([
+        ConversionEvidenceReviewPage::class,
         ManageAffiliateCommissionSettings::class,
         FraudReviewPage::class,
         PayoutBatchPage::class,
@@ -106,6 +108,7 @@ it('skips payout and program admin surfaces when commission tracking is disabled
         AffiliateCreativeResource::class,
     ]);
     expect(array_values($panel->getPages()))->toEqualCanonicalizing([
+        ConversionEvidenceReviewPage::class,
         ManageAffiliateCommissionSettings::class,
         FraudReviewPage::class,
         ReportsPage::class,
@@ -143,6 +146,7 @@ it('skips link admin surface when links feature is disabled', function (): void 
         AffiliateCreativeResource::class,
     ]);
     expect(array_values($panel->getPages()))->toEqualCanonicalizing([
+        ConversionEvidenceReviewPage::class,
         ManageAffiliateCommissionSettings::class,
         FraudReviewPage::class,
         PayoutBatchPage::class,
@@ -185,6 +189,7 @@ it('skips commission template admin surface when commission management is disabl
         AffiliateCreativeResource::class,
     ]);
     expect(array_values($panel->getPages()))->toEqualCanonicalizing([
+        ConversionEvidenceReviewPage::class,
         ManageAffiliateCommissionSettings::class,
         FraudReviewPage::class,
         PayoutBatchPage::class,
@@ -251,6 +256,7 @@ it('skips support and compliance admin surfaces when support compliance is disab
         AffiliateCreativeResource::class,
     ]);
     expect(array_values($panel->getPages()))->toEqualCanonicalizing([
+        ConversionEvidenceReviewPage::class,
         ManageAffiliateCommissionSettings::class,
         FraudReviewPage::class,
         PayoutBatchPage::class,
@@ -267,4 +273,13 @@ it('skips support and compliance admin surfaces when support compliance is disab
         PayoutQueueWidget::class,
         UplineVisualizationWidget::class,
     ]);
+});
+
+it('omits the evidence review page when attribution is disabled', function (): void {
+    config()->set('filament-affiliates.features.admin.attribution', false);
+
+    $panel = Panel::make();
+    (new FilamentAffiliatesPlugin)->register($panel);
+
+    expect(array_values($panel->getPages()))->not->toContain(ConversionEvidenceReviewPage::class);
 });
