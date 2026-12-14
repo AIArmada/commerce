@@ -270,3 +270,18 @@ Q15 acceptance: prove a Commerce merchant without local affiliate engine, a non-
 | Q15 | Managed merchant participation, source evidence vs external program outcome and minimal connector placement/isolated installs. | Prove external participation without either core engine, direct/managed coexistence, authenticated authority and native reuse. |
 
 All F01–F10 and A01–A12 remain open until exact-head runtime evidence and remediation. F/A identifiers overlap intentionally where a source finding is viewed through architecture and product lenses; do not count as 22 independent defects. Priority denotes remediation urgency, not proven exploit severity. User has authorized recording the findings and architecture, not a new refactor, schema change, dependency change, payment activation or deployment. Next phase is to derive and audit a concrete refactoring plan from this baseline, reconcile the provisional 154 items, then implement only within agreed scope. No test, performance or live legal/provider certification is claimed here.
+
+
+## Implementation evidence addendum — 2026-12-14
+
+The preceding sections preserve the pre-refactoring baseline at `f2859f02`. Implementation is authorized separately in [#130](https://github.com/AIArmada/commerce/pull/130); this document does not change the agreed architecture or claim closure of any F/A/Q item on partial evidence.
+
+| Finding | Source evidence in #130 | Remaining acceptance |
+| --- | --- | --- |
+| A01 / Q06–Q07 | Managed offers reject Network-side commission overrides; catalog and creative import tests now assert the canonical program's rate. | Delete the independent external-path program calculator; accept authenticated externally determined commission outcomes. Preserve immutable accepted-event terms and canonical adjustments. |
+| Q07–Q08 | Conversion adjustment funding and monetary caps share the commercial transaction in `16d9083e`. Signed adjustments affect monetary caps without consuming another conversion count. The existing prepaid balance guard already prevents negative balances. | Verify all concurrency and reversal cases; replace proportional commission recalculation with authoritative adjustments. |
+| Q08–Q09 | `84c700d8` requires an issued merchant statement, nonempty payment reference, and matching replay reference, including both Filament entry points. | A reference records operator evidence; it is not independent provider confirmation, legal custody authorization or creator payout. Verify actual payment, partial settlement and payer-specific obligations. |
+| Q03–Q04 / Q08 | Per-offer program authority is explicit, but enabled integration still globally binds the Affiliates ledger fulfillment adapter. | Distinguish program authority from payout operator. Prove that mixed managed/external programs cannot silently change payout operator or create duplicate creator liabilities. |
+| Q07 / Q14–Q15 | Network commercial-event identity is site/reference/event based and source occurrence is required by remote reporting. `8f03e405` fixes a replay fixture that regenerated occurrence time. | The Affiliates ledger handoff still uses link/coupon-derived source references; prove stable cross-ingress identity, evidence authenticity, direct/network arbitration and a merchant without either affiliate package. |
+
+Intermediate CI is evidence only for its own commit; final runtime, integration-mode, consumer and financial/legal gates remain open. No production deployment, compatibility bridge, backfill or payment activation is authorized by this addendum.
