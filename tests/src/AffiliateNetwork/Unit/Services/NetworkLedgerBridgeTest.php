@@ -321,10 +321,12 @@ describe('network ledger bridge', function (): void {
 
         $statementThree = $generate->execute((string) $this->site->getKey(), 'USD', CarbonImmutable::now()->subDay(), CarbonImmutable::now()->addDay());
         app(IssueMerchantStatement::class)->execute((string) $statementThree->getKey());
-        $pay->execute((string) $statementThree->getKey(), 'SETTLEMENT-THIRD');
+        expect($statementThree->commission_minor)->toBe(0)
+            ->and(fn () => $pay->execute((string) $statementThree->getKey(), 'SETTLEMENT-THIRD'))
+            ->toThrow(InvalidArgumentException::class, 'Independent payment confirmation');
 
-        expect($after->fresh()->fulfilled_at)->not->toBeNull()
-            ->and(AffiliateBalance::query()->where('affiliate_id', $this->affiliate->getKey())->where('currency', 'USD')->firstOrFail()->holding_minor)->toBe(1200);
+        expect($after->fresh()->fulfilled_at)->toBeNull()
+            ->and(AffiliateBalance::query()->where('affiliate_id', $this->affiliate->getKey())->where('currency', 'USD')->firstOrFail()->holding_minor)->toBe(1100);
     })->with([false, true]);
 
     test('reporting counts root conversions and pending locks without losing adjustment amounts', function (): void {

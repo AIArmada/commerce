@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
 use Illuminate\Support\Carbon;
+use InvalidArgumentException;
 use OwenIt\Auditing\Contracts\Auditable;
 
 /**
@@ -38,6 +39,7 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property string|null $subject_title_snapshot
  * @property array<string, mixed>|null $subject_metadata
  * @property string|null $origin
+ * @property string|null $external_referral_parameter
  * @property int $clicks
  * @property int $conversions
  * @property CarbonImmutable|null $deactivated_at
@@ -69,6 +71,7 @@ class AffiliateLink extends Model implements Auditable
         'subject_title_snapshot',
         'subject_metadata',
         'origin',
+        'external_referral_parameter',
         'clicks',
         'conversions',
         'deactivated_at',
@@ -150,6 +153,10 @@ class AffiliateLink extends Model implements Auditable
         });
 
         static::updating(function (self $link): void {
+            if ($link->isDirty('external_referral_parameter') || ($link->external_referral_parameter !== null && $link->isDirty(['affiliate_id', 'program_id', 'destination_url', 'origin', 'subject_type', 'subject_key', 'subject_id']))) {
+                throw new InvalidArgumentException('An issued external referral cannot change its authority or destination.');
+            }
+
             self::guardProgramReference($link);
         });
     }

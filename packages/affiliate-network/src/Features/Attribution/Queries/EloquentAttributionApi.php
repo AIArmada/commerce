@@ -30,6 +30,13 @@ final class EloquentAttributionApi implements AttributionApi
         return $this->links->byIdUnscoped($linkId)?->toRecord();
     }
 
+    public function findManagedLinkByPublicIdUnscoped(string $publicLinkId): ?OfferLinkRecord
+    {
+        return AffiliateOfferLink::query()->withoutGlobalScopes()
+            ->where('link_id', $publicLinkId)->whereNotNull('canonical_tracking_link_id')
+            ->first()?->toRecord();
+    }
+
     public function resolveLinkBySlug(string $slug): ?OfferLinkRecord
     {
         return $this->links->bySlug($slug)?->toRecord();

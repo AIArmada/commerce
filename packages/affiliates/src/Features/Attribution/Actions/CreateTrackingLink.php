@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
 use LogicException;
 use RuntimeException;
 
@@ -26,7 +27,7 @@ final readonly class CreateTrackingLink
     public function __construct(private TrackingProgramGuard $programs) {}
 
     /** @param array<string, mixed> $attributes */
-    public function handle(string $affiliateId, string $destinationUrl, array $attributes = []): AffiliateLink
+    public function handle(string $affiliateId, string $destinationUrl, array $attributes = [], ?string $verifiedHost = null, ?string $externalParameter = null): AffiliateLink
     {
         $programId = Arr::get($attributes, 'program_id');
 
@@ -50,6 +51,25 @@ final readonly class CreateTrackingLink
 
         $allowedHosts = AffiliateLinkDestination::allowedHosts($destinationUrl);
 
+        if ($externalParameter !== null || $verifiedHost !== null) {
+            if ($externalParameter === null || $verifiedHost === null || mb_trim($verifiedHost) === ''
+                || ! is_string($programId) || preg_match('/^[a-zA-Z][a-zA-Z0-9_]{0,63}$/D', $externalParameter) !== 1) {
+                throw new InvalidArgumentException('An external referral requires a verified destination, canonical program and referral parameter.');
+            }
+
+            $directParameters = ['aff_link', ...(array) config('affiliates.cookies.query_parameters', ['aff'])];
+            $reserved = [...$directParameters, $externalParameter];
+            parse_str((string) parse_url($destinationUrl, PHP_URL_QUERY), $destinationParameters);
+
+            if (in_array($externalParameter, $directParameters, true)
+                || array_intersect(array_keys($params), $reserved) !== []
+                || array_intersect(array_keys($destinationParameters), $reserved) !== []) {
+                throw new InvalidArgumentException('External referrals cannot include conflicting attribution parameters.');
+            }
+
+            $allowedHosts = [$verifiedHost];
+        }
+
         Validator::make($attributes, [
             'program_id' => ['nullable', 'string', 'uuid'],
             'deactivated_at' => ['nullable', 'date'],
@@ -66,7 +86,7 @@ final readonly class CreateTrackingLink
             throw new LogicException('Tracking link creation requires a shared database connection.');
         }
 
-        return $connection->transaction(function () use ($affiliateId, $connection, $destinationUrl, $attributes, $programId, $params, $subjectMetadata, $allowedHosts): AffiliateLink {
+        return $connection->transaction(function () use ($affiliateId, $connection, $destinationUrl, $attributes, $programId, $params, $subjectMetadata, $allowedHosts, $externalParameter): AffiliateLink {
             $affiliate = app(AffiliateProfileReader::class)->lock($affiliateId, spl_object_id($connection))
                 ?? throw new ModelNotFoundException('Affiliate not found.');
             if (! $affiliate->canBeAttributed) {
@@ -94,6 +114,7 @@ final readonly class CreateTrackingLink
                 'subject_title_snapshot' => Str::limit((string) Arr::get($attributes, 'subject_title_snapshot', ''), 200, ''),
                 'subject_metadata' => $subjectMetadata,
                 'origin' => Arr::get($attributes, 'origin'),
+                'external_referral_parameter' => $externalParameter,
                 'deactivated_at' => Arr::get($attributes, 'deactivated_at'),
             ]);
 
@@ -105,7 +126,7 @@ final readonly class CreateTrackingLink
                 [
                     'name' => $attributes['campaign'] ?? $affiliate->name,
                     'destination_url' => $destinationUrl,
-                    'parameters' => array_merge($params, ['aff_link' => (string) $affiliateLink->getKey()]),
+                    'parameters' => $externalParameter === null ? array_merge($params, ['aff_link' => (string) $affiliateLink->getKey()]) : $params,
                     'subject_type' => $affiliateLink->getMorphClass(),
                     'subject_id' => (string) $affiliateLink->getKey(),
                     'expires_at' => $attributes['expires_at'] ?? null,
@@ -115,7 +136,8 @@ final readonly class CreateTrackingLink
                 $affiliate->handle,
                 $attributes['link_label'] ?? $attributes['campaign'] ?? 'link',
                 false,
-                $allowedHosts
+                $allowedHosts,
+                $externalParameter === null ? [] : [$externalParameter],
             );
 
             if (! $affiliateLink->update(['tracking_url' => GenerateLinkUrl::run($tracked)])) {

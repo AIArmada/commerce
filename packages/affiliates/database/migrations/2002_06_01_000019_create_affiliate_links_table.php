@@ -30,6 +30,7 @@ return new class extends Migration
             $table->string('subject_title_snapshot', 200)->nullable();
             $table->jsonb('subject_metadata')->nullable();
             $table->string('origin', 32)->nullable()->index();
+            $table->string('external_referral_parameter', 64)->nullable();
             $table->unsignedBigInteger('clicks')->default(0);
             $table->unsignedBigInteger('conversions')->default(0);
             $table->timestampTz('deactivated_at')->nullable();

@@ -6,6 +6,7 @@ namespace AIArmada\AffiliateNetwork\Features\Attribution\Actions;
 
 use AIArmada\AffiliateNetwork\Contracts\AffiliateIdentityResolver;
 use AIArmada\AffiliateNetwork\Contracts\ManagedProgramCommission;
+use AIArmada\AffiliateNetwork\Contracts\ManagedPromotionLinks;
 use AIArmada\AffiliateNetwork\Exceptions\AffiliatesNotInstalled;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Catalog\Api\CatalogApi;
@@ -73,8 +74,10 @@ final class CreateOfferLink
         return $connection->transaction(function () use ($offer, $affiliateId, $options, $targetUrl, $connection): AffiliateOfferLink {
             $this->affiliateProfileGuard->lockForWrite($affiliateId, spl_object_id($connection));
 
+            $verifiedHost = null;
+
             if ($offer->managedProgramId !== null) {
-                if (! app()->bound(ManagedProgramCommission::class)) {
+                if (! app()->bound(ManagedProgramCommission::class) || ! app()->bound(ManagedPromotionLinks::class)) {
                     throw AffiliatesNotInstalled::forFeature('managed promotion');
                 }
 
@@ -86,6 +89,14 @@ final class CreateOfferLink
                     || ! $lockedOffer->isActiveAt(CarbonImmutable::now())) {
                     throw new RuntimeException('Managed promotion offer or site changed during issuance.');
                 }
+
+                if ($lockedOffer->requiresApproval && ! $this->enrollments->isApprovedForOfferUnscoped($lockedOffer->id, $affiliateId)) {
+                    throw new RuntimeException('Affiliate is not approved for this offer.');
+                }
+
+                $offer = $lockedOffer;
+                $verifiedHost = $lockedSite->domain;
+                $targetUrl = $this->resolveTargetUrl($offer, $verifiedHost, $options);
 
                 app(ManagedProgramCommission::class)->assertEligible($offer->managedProgramId, $lockedSite->ownerType, $lockedSite->ownerId, $affiliateId, $lockedOffer->currency, CarbonImmutable::now(), spl_object_id($connection));
             }
@@ -102,7 +113,7 @@ final class CreateOfferLink
                 'metadata' => $options['metadata'] ?? null,
             ]);
 
-            $link = $this->createTrackedLink($offerLink, $offer, $affiliateId, $targetUrl, $options);
+            $link = $this->createTrackedLink($offerLink, $offer, $affiliateId, $targetUrl, $options, $verifiedHost);
 
             $offerLink->forceFill(['link_id' => $link->getKey()])->save();
             $offerLink->refresh();
@@ -143,6 +154,7 @@ final class CreateOfferLink
         string $affiliateId,
         string $targetUrl,
         array $options,
+        ?string $verifiedHost,
     ): Link {
         Validator::make($options, [
             'link_style' => ['sometimes', 'string', 'in:short,branded'],
@@ -150,7 +162,6 @@ final class CreateOfferLink
         ])->validate();
 
         $style = $options['link_style'] ?? config('affiliate-network.links.default_style', 'short');
-        $identity = $style === 'branded' ? $this->identities->findAccessible($affiliateId) : null;
         $parameters = array_merge(
             QueryParameters::parse($options['custom_parameters'] ?? null),
             array_filter([
@@ -159,6 +170,41 @@ final class CreateOfferLink
                 'sub3' => $offerLink->sub_id_3,
             ]),
         );
+
+        if ($offer->managedProgramId !== null) {
+            if ($verifiedHost === null) {
+                throw new RuntimeException('Managed promotion requires a verified destination.');
+            }
+
+            $managed = app(ManagedPromotionLinks::class)->create(
+                $affiliateId,
+                $offer->managedProgramId,
+                $targetUrl,
+                $verifiedHost,
+                (string) config('affiliate-network.links.parameter', 'anl'),
+                [
+                    'campaign' => mb_substr($offer->name, 0, 255),
+                    'params' => $parameters,
+                    'link_style' => $style,
+                    'link_label' => $options['link_label'] ?? $offer->name,
+                    'subject_type' => $offer->subjectType,
+                    'subject_key' => $offer->subjectKey,
+                    'origin' => 'marketplace',
+                    'expires_at' => $options['expires_at'] ?? null,
+                    'deactivated_at' => $offerLink->is_active ? null : CarbonImmutable::now(),
+                    'sub_id' => $offerLink->sub_id,
+                    'sub_id_2' => $offerLink->sub_id_2,
+                    'sub_id_3' => $offerLink->sub_id_3,
+                ],
+                spl_object_id($offerLink->getConnection()),
+            );
+
+            $offerLink->forceFill(['canonical_tracking_link_id' => $managed['trackingLinkId']]);
+
+            return Link::query()->whereKey($managed['publicLinkId'])->firstOrFail();
+        }
+
+        $identity = $style === 'branded' ? $this->identities->findAccessible($affiliateId) : null;
 
         $link = CreatePublicLink::run([
             'name' => mb_substr(sprintf('%s / %s', $offer->name, mb_substr($affiliateId, 0, 8)), 0, 255),

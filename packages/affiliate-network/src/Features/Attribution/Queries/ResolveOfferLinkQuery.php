@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\AffiliateNetwork\Features\Attribution\Queries;
 
+use AIArmada\AffiliateNetwork\Contracts\ManagedPromotionLinks;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScope;
@@ -36,7 +37,13 @@ final class ResolveOfferLinkQuery
 
         $link = $query->first();
 
-        if ($requireActive && $link !== null && ! $this->managedEligibility->allows($link->offer_id, $link->affiliate_id)) {
+        if ($link !== null && $link->canonical_tracking_link_id !== null
+            && ($link->link_id === null || ! app()->bound(ManagedPromotionLinks::class)
+                || ! app(ManagedPromotionLinks::class)->isActive($link->canonical_tracking_link_id, $link->affiliate_id, $link->link_id))) {
+            $link->is_active = false;
+        }
+
+        if ($requireActive && $link !== null && (! $link->is_active || ! $this->managedEligibility->allows($link->offer_id, $link->affiliate_id))) {
             return null;
         }
 

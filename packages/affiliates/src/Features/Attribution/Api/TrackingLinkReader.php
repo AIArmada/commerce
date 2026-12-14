@@ -12,6 +12,8 @@ interface TrackingLinkReader
 
     public function belongsTo(string $linkId, string $affiliateId): bool;
 
+    public function isActiveExternalReferral(string $linkId, string $affiliateId, string $publicLinkId): bool;
+
     public function latestForDestination(string $affiliateId, string $destination): ?string;
 
     public function programVolume(string $affiliateId, string $programId, string $fallbackCurrency, ?DateTimeImmutable $since = null, bool $approvedOnly = false, ?DateTimeImmutable $until = null): ProgramLinkVolume;

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\AffiliateNetwork\Features\Attribution\Actions;
 
+use AIArmada\AffiliateNetwork\Contracts\ManagedPromotionLinks;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferCoupon;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
@@ -40,13 +41,13 @@ final class DeleteOfferLinks
             ->whereNotNull('link_id')
             ->orderBy('id')
             ->lockForUpdate()
-            ->get(['id', 'link_id']);
+            ->get(['id', 'link_id', 'canonical_tracking_link_id']);
 
         $trackedLinks = Link::query()
             ->withoutOwnerScope()
             ->whereIn('id', $links->pluck('link_id')->unique()->values())
             ->lockForUpdate()
-            ->get(['id', 'owner_type', 'owner_id'])
+            ->get(['id', 'owner_type', 'owner_id', 'subject_id'])
             ->keyBy(static fn (Link $link): string => (string) $link->getKey());
 
         AffiliateOfferLink::query()
@@ -69,7 +70,13 @@ final class DeleteOfferLinks
                 continue;
             }
 
-            $deleteLink = static fn (): bool => $delete->handle((string) $link->link_id, $subjectType, (string) $link->getKey());
+            if ($link->canonical_tracking_link_id !== null && ($tracked->subject_id !== $link->canonical_tracking_link_id || ! app()->bound(ManagedPromotionLinks::class))) {
+                throw new LogicException('Managed offer link identity or integration is unavailable.');
+            }
+
+            $deleteLink = $link->canonical_tracking_link_id !== null
+                ? static fn (): bool => app(ManagedPromotionLinks::class)->delete((string) $link->canonical_tracking_link_id)
+                : static fn (): bool => $delete->handle((string) $link->link_id, $subjectType, (string) $link->getKey());
             $owner = OwnerContext::fromTypeAndIdOrFail($tracked->owner_type, $tracked->owner_id);
             $deleted = OwnerContext::withOwner($owner, $deleteLink);
 

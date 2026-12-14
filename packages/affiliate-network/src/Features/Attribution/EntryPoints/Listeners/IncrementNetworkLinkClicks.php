@@ -16,11 +16,19 @@ final class IncrementNetworkLinkClicks
 
     public function handle(LinkClicked $event): void
     {
-        if ($event->link->subject_type !== (new AffiliateOfferLink)->getMorphClass()) {
+        if ($event->click->is_bot) {
             return;
         }
 
-        if ($event->click->is_bot) {
+        if ($event->link->subject_type !== (new AffiliateOfferLink)->getMorphClass()) {
+            if ($event->link->subject_id !== null) {
+                AffiliateOfferLink::query()->withoutGlobalScopes()
+                    ->where('link_id', $event->link->getKey())
+                    ->where('canonical_tracking_link_id', $event->link->subject_id)
+                    ->where('clicks', '<', $event->link->human_clicks)
+                    ->update(['clicks' => $event->link->human_clicks]);
+            }
+
             return;
         }
 

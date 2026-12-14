@@ -10,6 +10,8 @@ interface AttributionApi
 {
     public function findLinkByIdUnscoped(string $linkId): ?OfferLinkRecord;
 
+    public function findManagedLinkByPublicIdUnscoped(string $publicLinkId): ?OfferLinkRecord;
+
     public function resolveLinkBySlug(string $slug): ?OfferLinkRecord;
 
     public function findLinkBySlugUnscoped(string $slug, bool $requireActive = false): ?OfferLinkRecord;

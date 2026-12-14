@@ -30,6 +30,11 @@ final readonly class ManageTrackingLinks implements TrackingLinkAdministration
         return $this->data($this->creator->handle($affiliateId, $destinationUrl, $attributes));
     }
 
+    public function createForExternalReferral(string $affiliateId, string $destinationUrl, string $verifiedHost, string $parameter, array $attributes = []): TrackingLinkData
+    {
+        return $this->data($this->creator->handle($affiliateId, $destinationUrl, $attributes, $verifiedHost, $parameter));
+    }
+
     public function update(string $linkId, array $attributes): TrackingLinkData
     {
         return $this->data($this->updater->handle($linkId, $attributes));
@@ -131,6 +136,8 @@ final readonly class ManageTrackingLinks implements TrackingLinkAdministration
 
     private function data(AffiliateLink $link): TrackingLinkData
     {
-        return new TrackingLinkData((string) $link->getKey(), $link->tracking_url, $link->subject_type, $link->subject_key);
+        $tracked = $link->trackedLink()->first();
+
+        return new TrackingLinkData((string) $link->getKey(), $link->tracking_url, $link->subject_type, $link->subject_key, $tracked === null ? null : (string) $tracked->getKey());
     }
 }

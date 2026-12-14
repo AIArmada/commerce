@@ -32,13 +32,16 @@ final class OfferLinkGate implements FallbackRedirectGateInterface, LinkGateInte
 
     public function blockedReason(LinkGateContext $link): ?string
     {
-        if ($link->subjectType !== (new AffiliateOfferLink)->getMorphClass()) {
-            return null;
+        $networkSubject = $link->subjectType === (new AffiliateOfferLink)->getMorphClass();
+        $offerLink = $networkSubject
+            ? $this->attribution->findLinkByIdUnscoped((string) $link->subjectId)
+            : $this->attribution->findManagedLinkByPublicIdUnscoped($link->id);
+
+        if (! $offerLink instanceof OfferLinkRecord) {
+            return $networkSubject ? 'link_unknown' : null;
         }
 
-        $offerLink = $this->attribution->findLinkByIdUnscoped((string) $link->subjectId);
-
-        if (! $offerLink instanceof OfferLinkRecord || $offerLink->linkId !== $link->id) {
+        if ($offerLink->linkId !== $link->id || (! $networkSubject && $offerLink->canonicalTrackingLinkId !== $link->subjectId)) {
             return 'link_unknown';
         }
 
@@ -77,13 +80,13 @@ final class OfferLinkGate implements FallbackRedirectGateInterface, LinkGateInte
 
     public function fallbackUrl(LinkGateContext $link, string $reason): ?string
     {
-        if ($link->subjectType !== (new AffiliateOfferLink)->getMorphClass()) {
-            return null;
-        }
+        $networkSubject = $link->subjectType === (new AffiliateOfferLink)->getMorphClass();
+        $offerLink = $networkSubject
+            ? $this->attribution->findLinkByIdUnscoped((string) $link->subjectId)
+            : $this->attribution->findManagedLinkByPublicIdUnscoped($link->id);
 
-        $offerLink = $this->attribution->findLinkByIdUnscoped((string) $link->subjectId);
-
-        if (! $offerLink instanceof OfferLinkRecord || $offerLink->linkId !== $link->id) {
+        if (! $offerLink instanceof OfferLinkRecord || $offerLink->linkId !== $link->id
+            || (! $networkSubject && $offerLink->canonicalTrackingLinkId !== $link->subjectId)) {
             return null;
         }
 

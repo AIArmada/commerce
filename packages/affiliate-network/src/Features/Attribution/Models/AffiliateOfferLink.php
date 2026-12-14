@@ -20,6 +20,7 @@ use OwenIt\Auditing\Contracts\Auditable;
 
 /**
  * @property string $id
+ * @property string|null $canonical_tracking_link_id
  * @property string|null $link_id
  * @property string $offer_id
  * @property string $affiliate_id
@@ -170,6 +171,7 @@ class AffiliateOfferLink extends Model implements Auditable
             isActive: (bool) $this->is_active,
             isExpired: $this->isExpired(),
             metadata: $this->metadata,
+            canonicalTrackingLinkId: $this->canonical_tracking_link_id,
         );
     }
 }

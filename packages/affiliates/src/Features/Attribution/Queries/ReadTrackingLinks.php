@@ -11,6 +11,7 @@ use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Conversions\Api\LinkConversionReader;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateMetadataSelectionReader;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScope;
 use DateTimeImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Str;
@@ -63,6 +64,25 @@ final readonly class ReadTrackingLinks implements TrackingLinkReader
     {
         return Str::isUuid($linkId) && Str::isUuid($affiliateId)
             && AffiliateLink::query()->where('affiliate_id', $affiliateId)->whereKey($linkId)->exists();
+    }
+
+    public function isActiveExternalReferral(string $linkId, string $affiliateId, string $publicLinkId): bool
+    {
+        if (! Str::isUuid($linkId) || ! Str::isUuid($affiliateId) || ! Str::isUuid($publicLinkId)) {
+            return false;
+        }
+
+        $link = AffiliateLink::query()->withoutGlobalScope('affiliate_owner')
+            ->whereKey($linkId)->where('affiliate_id', $affiliateId)
+            ->whereNotNull('external_referral_parameter')->whereNull('deactivated_at')->first();
+
+        if ($link === null) {
+            return false;
+        }
+
+        $tracked = $link->trackedLink()->withoutGlobalScope(OwnerScope::class)->whereKey($publicLinkId)->first();
+
+        return $tracked !== null && ! $tracked->isExpired();
     }
 
     public function latestForDestination(string $affiliateId, string $destination): ?string

@@ -24,7 +24,9 @@ use AIArmada\Affiliates\Enums\CommissionRuleType;
 use AIArmada\Affiliates\Enums\MembershipStatus;
 use AIArmada\Affiliates\Enums\ProgramStatus;
 use AIArmada\Affiliates\Enums\ProgramVisibility;
+use AIArmada\Affiliates\Features\Attribution\Extensions\AffiliateLinkGate;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
+use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Commissions\Models\AffiliateCommissionRule;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Programs\Api\MerchantCatalog;
@@ -131,7 +133,7 @@ test('malformed creative snapshots fail subjects atomically and preserve the las
         ->and(AffiliateOffer::firstOrFail()->creatives_checksum)->toBe($before);
 });
 
-test('creative links use the network tracker and the creative destination', function (): void {
+test('managed creative links use one canonical affiliate tracking link and the creative destination', function (): void {
     $this->importer->execute($this->site->toRecord(), $this->program->id);
     $offer = AffiliateOffer::firstOrFail();
     $offer->update(['requires_approval' => false]);
@@ -139,7 +141,15 @@ test('creative links use the network tracker and the creative destination', func
     $creative = $offer->creatives()->firstOrFail();
     $link = app(CreateCreativeLink::class)->execute((string) $creative->getKey(), (string) $this->affiliate->getKey());
     $url = GenerateLinkUrl::run($link->link);
-    expect($url)->toContain('/go/')
+    $canonical = AffiliateLink::query()->sole();
+    $context = new LinkGateContext((string) $link->link->getKey(), $link->link->slug, $link->link->subject_type, $link->link->subject_id);
+    expect($canonical->getKey())->toBe($link->canonical_tracking_link_id)
+        ->and($canonical->program_id)->toBe($this->program->getKey())
+        ->and($canonical->external_referral_parameter)->toBe('anl')
+        ->and($link->link->subject_id)->toBe($canonical->getKey())
+        ->and($link->link->parameters)->not->toHaveKey('aff_link')
+        ->and(app(AffiliateLinkGate::class)->blockedReason($context))->toBeNull()
+        ->and($url)->toContain('/go/')
         ->and($url)->not->toContain('signature=')
         ->and($link->link->destination_url)->toBe('https://merchant.example/hero')
         ->and($link->link->parameters)->toHaveKey('anl')
