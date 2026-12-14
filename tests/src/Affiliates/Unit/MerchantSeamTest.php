@@ -325,6 +325,30 @@ describe('merchant seam', function (): void {
             ->and($identities->findIdForEmail('nobody-' . uniqid() . '@example.com'))->toBeNull();
     });
 
+    test('merchant recognition resolves owned contact data without ambient owner under automatic eager loading', function (): void {
+        config()->set('affiliates.owner.enabled', true);
+        config()->set('affiliates.owner.include_global', false);
+
+        $email = 'recognition-' . uniqid() . '@example.com';
+        $owner = User::query()->create([
+            'name' => 'Recognition Owner',
+            'email' => 'owner-' . $email,
+            'password' => 'secret',
+        ]);
+        $affiliate = OwnerContext::withOwner($owner, fn (): Affiliate => merchantSeamVerifiedAffiliate($email));
+        $automatic = \Illuminate\Database\Eloquent\Model::isAutomaticallyEagerLoadingRelationships();
+        \Illuminate\Database\Eloquent\Model::automaticallyEagerLoadRelationships();
+
+        try {
+            $identity = app(MerchantIdentity::class)->find($affiliate->id);
+            expect($identity?->id)->toBe($affiliate->id)
+                ->and($identity?->email)->toBe($email)
+                ->and((string) $identity?->ownerId)->toBe((string) $owner->getKey());
+        } finally {
+            \Illuminate\Database\Eloquent\Model::automaticallyEagerLoadRelationships($automatic);
+        }
+    });
+
     test('identity ignores unverified email and prefers the current owner', function (): void {
         config()->set('affiliates.owner.enabled', true);
         config()->set('affiliates.owner.include_global', false);
