@@ -81,6 +81,10 @@ final class AffiliatePayoutOperation extends Model
                 }
             }
 
+            if ($operation->getRawOriginal('provider_reference') !== null && $operation->isDirty('provider_reference')) {
+                throw new LogicException('Recorded payout provider reference is immutable.');
+            }
+
             if ($operation->getRawOriginal('affiliate_payout_id') !== null && $operation->isDirty('affiliate_payout_id')) {
                 throw new LogicException('Bound payout operation identity is immutable.');
             }

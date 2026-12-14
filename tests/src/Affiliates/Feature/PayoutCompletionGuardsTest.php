@@ -913,3 +913,17 @@ test('terminal status changes refuse contradictory stored provider references', 
         ->and($conversion->fresh()->affiliate_payout_id)->toBe($payout->id)
         ->and($operation->fresh()->provider_reference)->toBe('operation-reference');
 })->with(['completed', 'failed', 'cancelled']);
+
+test('a reservation cannot discard or substitute its recorded provider identity', function (?string $replacement): void {
+    $affiliate = createCompletionGuardAffiliate();
+    $conversion = recordCompletionGuardConversion($affiliate);
+    $payout = app(CreatePayout::class)->handle([$conversion->id]);
+    $operation = AffiliatePayoutOperation::query()->findOrFail($payout->affiliate_payout_operation_id);
+    $operation->update(['provider_reference' => 'accepted-provider-reference']);
+
+    expect(fn (): bool => $operation->update(['provider_reference' => $replacement]))
+        ->toThrow(LogicException::class, 'provider reference is immutable')
+        ->and($operation->fresh()->provider_reference)->toBe('accepted-provider-reference')
+        ->and($payout->fresh()->status->equals(PendingPayout::class))->toBeTrue()
+        ->and($conversion->fresh()->affiliate_payout_id)->toBe($payout->id);
+})->with([null, 'different-provider-reference']);
