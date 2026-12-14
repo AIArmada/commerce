@@ -12,7 +12,7 @@ interface TrackingLinkReader
 
     public function belongsTo(string $linkId, string $affiliateId): bool;
 
-    public function lockExternalReferral(string $linkId, string $affiliateId, string $programId, int $connectionIdentity): bool;
+    public function lockExternalReferral(string $linkId, string $affiliateId, string $programId, int $connectionIdentity, ?string $grantId = null): bool;
 
     public function isActiveExternalReferral(string $linkId, string $affiliateId, string $publicLinkId, string $programId, ?string $grantId): bool;
 

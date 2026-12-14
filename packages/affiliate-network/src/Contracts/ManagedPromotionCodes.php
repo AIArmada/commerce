@@ -14,7 +14,7 @@ interface ManagedPromotionCodes
     /** @return array{id: string, code: string} */
     public function issuePass(string $affiliateId, string $programId, string $siteId, CarbonImmutable $expiresAt, int $connectionIdentity, ?string $grantId): array;
 
-    public function claimRedemption(VerifiedManagedRedemption $redemption, int $connectionIdentity): void;
+    public function claimRedemption(VerifiedManagedRedemption $redemption, int $connectionIdentity, ?string $grantId): void;
 
     public function revoke(string $id, string $affiliateId, string $programId, string $siteId, int $connectionIdentity): void;
 

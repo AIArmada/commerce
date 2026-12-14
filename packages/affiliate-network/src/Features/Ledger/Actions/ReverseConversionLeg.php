@@ -110,6 +110,8 @@ final class ReverseConversionLeg
                 'canonical_promotion_code_id' => $locked->canonical_promotion_code_id,
                 'offer_id' => $locked->offer_id,
                 'managed_program_id' => $locked->managed_program_id,
+                'participation_grant_id' => $locked->participation_grant_id,
+                'participation_accepted_at' => $locked->participation_accepted_at,
                 'payout_operator' => $locked->payout_operator,
                 'site_id' => $locked->site_id,
                 'affiliate_id' => $locked->affiliate_id,

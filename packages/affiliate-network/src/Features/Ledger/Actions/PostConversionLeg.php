@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace AIArmada\AffiliateNetwork\Features\Ledger\Actions;
 
+use AIArmada\AffiliateNetwork\Contracts\ManagedProgramCommission;
 use AIArmada\AffiliateNetwork\Contracts\ManagedPromotionCodes;
+use AIArmada\AffiliateNetwork\Contracts\ManagedPromotionLinks;
 use AIArmada\AffiliateNetwork\Contracts\NetworkLedger;
 use AIArmada\AffiliateNetwork\Data\CommercialEventIdentity;
 use AIArmada\AffiliateNetwork\Data\ExternalCommissionOutcome;
@@ -25,6 +27,7 @@ use AIArmada\AffiliateNetwork\Platform\AffiliateProfileGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use InvalidArgumentException;
+use RuntimeException;
 
 final class PostConversionLeg
 {
@@ -130,6 +133,23 @@ final class PostConversionLeg
                     }
                 }
 
+                $grantId = null;
+
+                if ($offer->managedProgramId !== null && $status !== LegStatus::Superseded) {
+                    if ($site === null || ! $site->isVerified() || ! app()->bound(ManagedProgramCommission::class)) {
+                        throw new InvalidArgumentException('Managed conversion requires a verified merchant and commission authority.');
+                    }
+
+                    $grantId = app(ManagedProgramCommission::class)->assertEligible($offer->managedProgramId, $site->ownerType, $site->ownerId, $affiliateId, $currency, $occurredAt, spl_object_id($connection), $siteId, $offerId, $offer->payoutOperator->value);
+
+                    if ($grantId !== null && (! $this->enrollments->allowsPromotionUnscoped($offer, $affiliateId, spl_object_id($connection))
+                        || ($sourceEvidence === null && $localOrderId === null)
+                        || ($linkId !== null && $verifiedClickId === null)
+                        || ($linkId === null && $redemption === null))) {
+                        throw new InvalidArgumentException('Delegated conversion requires approved participation and verified event and promotion evidence.');
+                    }
+                }
+
                 $canonicalTrackingLinkId = null;
                 $verifiedTouch = null;
 
@@ -142,6 +162,11 @@ final class PostConversionLeg
                     }
 
                     $canonicalTrackingLinkId = $promotion->canonicalTrackingLinkId;
+
+                    if ($status !== LegStatus::Superseded && (! app()->bound(ManagedPromotionLinks::class)
+                        || ! app(ManagedPromotionLinks::class)->lockForConversion($canonicalTrackingLinkId, $affiliateId, $offer->managedProgramId, $grantId, spl_object_id($connection)))) {
+                        throw new InvalidArgumentException('Managed conversion promotion does not match its issuing grant and program.');
+                    }
 
                     if ($verifiedClickId !== null) {
                         $verifiedTouch = $this->attribution->verifiedManagedLinkTouch($promotion, $verifiedClickId);
@@ -175,7 +200,7 @@ final class PostConversionLeg
                         throw new InvalidArgumentException('Promotion redemption evidence has already been consumed.');
                     }
 
-                    app(ManagedPromotionCodes::class)->claimRedemption($redemption, spl_object_id($connection));
+                    app(ManagedPromotionCodes::class)->claimRedemption($redemption, spl_object_id($connection), $grantId);
                 } elseif ($redemption !== null) {
                     throw new InvalidArgumentException('Redemption evidence requires a managed coupon conversion.');
                 }
@@ -216,6 +241,10 @@ final class PostConversionLeg
                         in_array($status, [LegStatus::Pending, LegStatus::Posted], true),
                         spl_object_id($connection),
                     );
+                    if ($allocation['grantId'] !== $grantId) {
+                        throw new InvalidArgumentException('Conversion participation changed during acceptance.');
+                    }
+
                     $commission = $allocation['commission'];
                     $feeBp = $allocation['feeBp'];
                     $fee = $allocation['fee'];
@@ -261,6 +290,8 @@ final class PostConversionLeg
                     'redemption_reference' => $redemption?->evidenceReference,
                     'offer_id' => $offerId,
                     'managed_program_id' => $offer->managedProgramId,
+                    'participation_grant_id' => $grantId,
+                    'participation_accepted_at' => $grantId !== null && in_array($effectiveStatus, [LegStatus::Pending, LegStatus::Posted], true) ? CarbonImmutable::now() : null,
                     'payout_operator' => $offer->payoutOperator,
                     'site_id' => $siteId,
                     'affiliate_id' => $affiliateId,
@@ -292,7 +323,13 @@ final class PostConversionLeg
                     $this->funding->execute($offerId, $affiliateId, $siteId, $commission, $payout, $occurredAt, spl_object_id($connection));
                 }
 
-                return NetworkConversionLeg::create($attributes);
+                $created = NetworkConversionLeg::create($attributes);
+
+                if (! $created->exists) {
+                    throw new RuntimeException('Conversion acceptance was cancelled.');
+                }
+
+                return $created;
             }, attempts: 1);
         } catch (QueryException $exception) {
             if (! self::isUniqueViolation($exception)) {
@@ -333,6 +370,7 @@ final class PostConversionLeg
             || $existing->event_type !== $eventType
             || $existing->link_id !== $linkId
             || $existing->verified_click_id !== $verifiedClickId
+            || ($existing->participation_grant_id !== null && ($existing->local_order_id !== $localOrderId || $existing->source_event_key !== $sourceEvidence?->key()))
             || ($localOrderId !== null && $existing->local_order_id !== $localOrderId)
             || ($sourceEvidence !== null && $existing->source_event_key !== $sourceEvidence->key())
             || ($reportedOccurrence !== null && ! $existing->occurred_at->equalTo($reportedOccurrence))

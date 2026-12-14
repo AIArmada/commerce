@@ -7,6 +7,7 @@ namespace AIArmada\AffiliateNetwork\Features\Ledger\Actions;
 use AIArmada\AffiliateNetwork\Data\ExternalCommissionOutcome;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Features\Catalog\Api\CatalogApi;
+use AIArmada\AffiliateNetwork\Features\Enrollment\Api\EnrollmentApi;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Queries\ResolveLegOwnerQuery;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
@@ -25,6 +26,7 @@ final class ConfirmConversionLeg
         private readonly ReserveConversionFunding $funding,
         private readonly ResolveManagedCommission $managed,
         private readonly AffiliateProfileGuard $profiles,
+        private readonly EnrollmentApi $enrollments,
     ) {}
 
     /**
@@ -63,7 +65,7 @@ final class ConfirmConversionLeg
             unset($decisionMetadata['source_event_evidence'], $decisionMetadata['source_correction_evidence'], $decisionMetadata['managed_commission_schedule'], $decisionMetadata['external_commission_outcome'], $decisionMetadata['fulfilled'], $decisionMetadata['unfulfillable'], $decisionMetadata['reconciliation_required'], $decisionMetadata['adjustment_reference'], $decisionMetadata['adjustment_reason'], $decisionMetadata['reverses_id'], $decisionMetadata['superseded_reason']);
             $metadata = array_merge($locked->metadata ?? [], $decisionMetadata);
 
-            if ($offer === null || $offer->managedProgramId !== $locked->managed_program_id) {
+            if ($offer === null || $offer->managedProgramId !== $locked->managed_program_id || $offer->siteId !== $siteId || $offer->payoutOperator !== $locked->payout_operator) {
                 throw new InvalidArgumentException('The conversion program authority no longer matches its offer.');
             }
 
@@ -83,8 +85,13 @@ final class ConfirmConversionLeg
                     true,
                     spl_object_id($connection),
                 );
+                if ($allocation['grantId'] !== $locked->participation_grant_id || ($allocation['grantId'] !== null && ! $this->enrollments->allowsPromotionUnscoped($offer, $locked->affiliate_id, spl_object_id($connection)))) {
+                    throw new InvalidArgumentException('Conversion participation changed before confirmation.');
+                }
+
                 $metadata['managed_commission_schedule'] = $allocation['schedule'];
                 $locked->forceFill([
+                    'participation_accepted_at' => $allocation['grantId'] !== null ? CarbonImmutable::now() : null,
                     'commission_minor' => $allocation['commission'],
                     'fee_minor' => $allocation['fee'],
                     'fee_bp' => $allocation['feeBp'],

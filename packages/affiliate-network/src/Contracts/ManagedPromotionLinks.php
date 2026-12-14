@@ -14,5 +14,7 @@ interface ManagedPromotionLinks
 
     public function isActive(string $trackingLinkId, string $affiliateId, string $publicLinkId, string $programId, ?string $grantId): bool;
 
+    public function lockForConversion(string $trackingLinkId, string $affiliateId, string $programId, ?string $grantId, int $connectionIdentity): bool;
+
     public function delete(string $trackingLinkId): bool;
 }

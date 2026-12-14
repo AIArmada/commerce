@@ -26,6 +26,8 @@ return new class extends Migration
             $table->foreignUuid('offer_id')->index();
             $table->string('payout_operator', 32)->default('host-manual');
             $table->uuid('managed_program_id')->nullable()->index();
+            $table->uuid('participation_grant_id')->nullable()->index();
+            $table->timestampTz('participation_accepted_at')->nullable();
             $table->foreignUuid('site_id')->nullable()->index();
             $table->string('affiliate_id')->index();
             $table->string('link_code', 64)->nullable();

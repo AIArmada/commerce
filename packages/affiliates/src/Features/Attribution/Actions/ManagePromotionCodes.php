@@ -128,7 +128,7 @@ final readonly class ManagePromotionCodes implements AffiliateRemovalGuard, Prom
         }, attempts: 3);
     }
 
-    public function claimVerifiedRedemption(VerifiedPromotionRedemption $evidence, int $connectionIdentity): void
+    public function claimVerifiedRedemption(VerifiedPromotionRedemption $evidence, int $connectionIdentity, ?string $grantId = null): void
     {
         $this->assertConnection($connectionIdentity);
         $connection = (new AffiliatePromotionCode)->getConnection();
@@ -144,7 +144,7 @@ final readonly class ManagePromotionCodes implements AffiliateRemovalGuard, Prom
         }
 
         $query = AffiliatePromotionCode::query()->where('affiliate_id', $evidence->affiliateId)
-            ->where('program_id', $evidence->programId)->where('scope_reference', $evidence->scopeReference);
+            ->where('program_id', $evidence->programId)->where('scope_reference', $evidence->scopeReference)->where('participation_grant_id', $grantId);
         $preview = (clone $query)->findOrFail($evidence->promotionCodeId);
         $this->assertEligible($evidence->affiliateId, $evidence->programId, $connectionIdentity, $preview->participation_grant_id, $evidence->scopeReference, $evidence->redeemedAt);
 
@@ -201,7 +201,7 @@ final readonly class ManagePromotionCodes implements AffiliateRemovalGuard, Prom
         }
     }
 
-    public function lockForConversion(string $id, string $affiliateId, string $programId, string $scopeReference, string $externalReference, string $eventType, int $revenueMinor, string $currency, CarbonImmutable $occurredAt, string $postingKey, int $connectionIdentity): bool
+    public function lockForConversion(string $id, string $affiliateId, string $programId, string $scopeReference, string $externalReference, string $eventType, int $revenueMinor, string $currency, CarbonImmutable $occurredAt, string $postingKey, int $connectionIdentity, ?string $grantId = null): bool
     {
         $this->assertConnection($connectionIdentity);
 
@@ -212,7 +212,7 @@ final readonly class ManagePromotionCodes implements AffiliateRemovalGuard, Prom
 
         $promotion = AffiliatePromotionCode::query()->where('affiliate_id', $affiliateId)
             ->where('program_id', $programId)->where('scope_reference', $scopeReference)
-            ->whereKey($id)->lockForUpdate()->first();
+            ->where('participation_grant_id', $grantId)->whereKey($id)->lockForUpdate()->first();
 
         if ($promotion === null) {
             return false;

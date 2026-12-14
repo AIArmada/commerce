@@ -36,6 +36,11 @@ final readonly class AffiliateManagedPromotionLinks implements ManagedPromotionL
         return $this->reader->isActiveExternalReferral($trackingLinkId, $affiliateId, $publicLinkId, $programId, $grantId);
     }
 
+    public function lockForConversion(string $trackingLinkId, string $affiliateId, string $programId, ?string $grantId, int $connectionIdentity): bool
+    {
+        return $this->reader->lockExternalReferral($trackingLinkId, $affiliateId, $programId, $connectionIdentity, $grantId);
+    }
+
     public function delete(string $trackingLinkId): bool
     {
         return $this->administration->delete($trackingLinkId);

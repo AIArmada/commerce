@@ -66,9 +66,9 @@ final readonly class ReadTrackingLinks implements TrackingLinkReader
             && AffiliateLink::query()->where('affiliate_id', $affiliateId)->whereKey($linkId)->exists();
     }
 
-    public function lockExternalReferral(string $linkId, string $affiliateId, string $programId, int $connectionIdentity): bool
+    public function lockExternalReferral(string $linkId, string $affiliateId, string $programId, int $connectionIdentity, ?string $grantId = null): bool
     {
-        if (spl_object_id((new AffiliateLink)->getConnection()) !== $connectionIdentity) {
+        if (spl_object_id((new AffiliateLink)->getConnection()) !== $connectionIdentity || (new AffiliateLink)->getConnection()->transactionLevel() === 0) {
             throw new LogicException('External referral posting requires a shared database connection.');
         }
 
@@ -78,7 +78,7 @@ final readonly class ReadTrackingLinks implements TrackingLinkReader
 
         return AffiliateLink::query()->whereKey($linkId)
             ->where('affiliate_id', $affiliateId)->where('program_id', $programId)
-            ->whereNotNull('external_referral_parameter')->lockForUpdate()->first() !== null;
+            ->where('participation_grant_id', $grantId)->whereNotNull('external_referral_parameter')->lockForUpdate()->first() !== null;
     }
 
     public function isActiveExternalReferral(string $linkId, string $affiliateId, string $publicLinkId, string $programId, ?string $grantId): bool

@@ -194,6 +194,8 @@ final class AdjustConversionLeg
                 'canonical_promotion_code_id' => $original->canonical_promotion_code_id,
                 'offer_id' => $original->offer_id,
                 'managed_program_id' => $original->managed_program_id,
+                'participation_grant_id' => $original->participation_grant_id,
+                'participation_accepted_at' => $original->participation_accepted_at,
                 'payout_operator' => $original->payout_operator,
                 'site_id' => $original->site_id,
                 'affiliate_id' => $original->affiliate_id,

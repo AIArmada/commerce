@@ -47,5 +47,7 @@ final readonly class NetworkLegSnapshot
         public ?CarbonImmutable $verifiedClickedAt = null,
         public ?string $canonicalPromotionCodeId = null,
         public ?string $redemptionReference = null,
+        public ?string $participationGrantId = null,
+        public ?CarbonImmutable $participationAcceptedAt = null,
     ) {}
 }

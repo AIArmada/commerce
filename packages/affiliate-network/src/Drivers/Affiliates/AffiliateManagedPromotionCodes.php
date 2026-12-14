@@ -41,7 +41,7 @@ final readonly class AffiliateManagedPromotionCodes implements ManagedPromotionC
         return ['id' => $pass->id, 'code' => $pass->token];
     }
 
-    public function claimRedemption(VerifiedManagedRedemption $redemption, int $connectionIdentity): void
+    public function claimRedemption(VerifiedManagedRedemption $redemption, int $connectionIdentity, ?string $grantId): void
     {
         $this->access->assertConnection($connectionIdentity);
         $this->codes->claimVerifiedRedemption(new VerifiedPromotionRedemption(
@@ -58,7 +58,7 @@ final readonly class AffiliateManagedPromotionCodes implements ManagedPromotionC
             $redemption->currency,
             $redemption->occurredAt,
             $redemption->redeemedAt,
-        ), $connectionIdentity);
+        ), $connectionIdentity, $grantId);
     }
 
     public function revoke(string $id, string $affiliateId, string $programId, string $siteId, int $connectionIdentity): void

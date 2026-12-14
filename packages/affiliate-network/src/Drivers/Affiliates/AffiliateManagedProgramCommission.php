@@ -67,7 +67,7 @@ final readonly class AffiliateManagedProgramCommission implements ManagedProgram
         return null;
     }
 
-    /** @return array{commission: int, schedule: array<string, mixed>} */
+    /** @return array{commission: int, schedule: array<string, mixed>, grantId: string|null} */
     public function resolve(string $programId, ?string $ownerType, string | int | null $ownerId, ?string $subjectType, ?string $subjectKey, string $affiliateId, int $revenueMinor, string $currency, string $eventType, CarbonImmutable $occurredAt, bool $commit, int $connectionIdentity, string $siteId, string $offerId, string $operatorReference): array
     {
         $grantId = $this->assertEligible($programId, $ownerType, $ownerId, $affiliateId, $currency, $occurredAt, $connectionIdentity, $siteId, $offerId, $operatorReference);
@@ -96,7 +96,7 @@ final readonly class AffiliateManagedProgramCommission implements ManagedProgram
             throw new InvalidArgumentException('Managed commission calculation did not return accepted terms.');
         }
 
-        return ['commission' => $result->finalCommissionMinor, 'schedule' => CommissionSchedule::fromArray($schedule)->toArray()];
+        return ['commission' => $result->finalCommissionMinor, 'schedule' => CommissionSchedule::fromArray($schedule)->toArray(), 'grantId' => $grantId];
     }
 
     /** @param array<string, mixed> $schedule */

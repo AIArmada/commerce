@@ -34,6 +34,8 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property string $offer_id
  * @property PayoutOperator $payout_operator
  * @property string|null $managed_program_id
+ * @property string|null $participation_grant_id
+ * @property CarbonImmutable|null $participation_accepted_at
  * @property string|null $site_id
  * @property string $affiliate_id
  * @property string|null $link_code
@@ -113,6 +115,8 @@ class NetworkConversionLeg extends Model implements Auditable
         'offer_id',
         'payout_operator',
         'managed_program_id',
+        'participation_grant_id',
+        'participation_accepted_at',
         'site_id',
         'affiliate_id',
         'link_code',
@@ -177,8 +181,16 @@ class NetworkConversionLeg extends Model implements Auditable
                 throw new LogicException('Verified source evidence is immutable.');
             }
 
-            if ($leg->isDirty(['payout_operator', 'canonical_tracking_link_id', 'local_order_id', 'source_event_key', 'verified_click_id', 'verified_clicked_at', 'canonical_promotion_code_id', 'redemption_evidence_key', 'redemption_reference'])) {
+            if ($leg->isDirty(['payout_operator', 'participation_grant_id', 'canonical_tracking_link_id', 'local_order_id', 'source_event_key', 'verified_click_id', 'verified_clicked_at', 'canonical_promotion_code_id', 'redemption_evidence_key', 'redemption_reference'])) {
                 throw new LogicException('A conversion cannot change its payout operator, order binding or canonical promotion evidence.');
+            }
+
+            if ($leg->participation_grant_id !== null && $leg->isDirty(['affiliate_id', 'managed_program_id', 'offer_id', 'site_id', 'external_reference', 'event_type', 'link_id', 'coupon_code', 'idempotency_key', 'occurred_at'])) {
+                throw new LogicException('Delegated conversion identity is immutable.');
+            }
+
+            if ($leg->isDirty('participation_accepted_at') && ($leg->participation_grant_id === null || $leg->getOriginal('participation_accepted_at') !== null || $leg->getOriginal('status') !== LegStatus::Provisional || ! in_array($leg->status, [LegStatus::Pending, LegStatus::Posted], true) || $leg->participation_accepted_at === null)) {
+                throw new LogicException('Delegated acceptance time can only be recorded once on confirmation.');
             }
         });
     }
@@ -198,6 +210,7 @@ class NetworkConversionLeg extends Model implements Auditable
             'payout_operator' => PayoutOperator::class,
             'metadata' => 'array',
             'occurred_at' => 'immutable_datetime',
+            'participation_accepted_at' => 'immutable_datetime',
             'verified_clicked_at' => 'immutable_datetime',
             'locks_at' => 'immutable_datetime',
             'locked_at' => 'immutable_datetime',
@@ -227,6 +240,8 @@ class NetworkConversionLeg extends Model implements Auditable
             offerId: (string) $this->offer_id,
             payoutOperator: $this->payout_operator,
             managedProgramId: $this->managed_program_id,
+            participationGrantId: $this->participation_grant_id,
+            participationAcceptedAt: $this->participation_accepted_at,
             siteId: $this->site_id,
             affiliateId: (string) $this->affiliate_id,
             linkCode: $this->link_code,
