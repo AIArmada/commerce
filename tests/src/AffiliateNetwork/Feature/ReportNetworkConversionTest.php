@@ -452,3 +452,22 @@ describe('ReportNetworkConversionController', function (): void {
         expect($link->fresh()->conversions)->toBe(0);
     });
 });
+
+test('merchant postbacks preserve the transaction instant and reject conflicting replay times', function (): void {
+    [, , , $link] = postbackFixtures('occurrence-replay.example');
+    $at = CarbonImmutable::now()->subMinute()->startOfSecond();
+    $payload = [
+        'site' => 'occurrence-replay.example',
+        'link_code' => $link->link->slug,
+        'external_reference' => 'ORDER-OCCURRENCE',
+        'revenue_minor' => 10000,
+        'currency' => 'MYR',
+        'network_clicked_at' => $at->subMinute()->toIso8601String(),
+        'occurred_at' => $at->toIso8601String(),
+    ];
+
+    expect(reportConversion($payload, 'site-secret')->getStatusCode())->toBe(200)
+        ->and(NetworkConversionLeg::query()->sole()->occurred_at->equalTo($at))->toBeTrue()
+        ->and(reportConversion($payload, 'site-secret')->getData(true)['duplicate'])->toBeTrue()
+        ->and(reportConversion(array_replace($payload, ['occurred_at' => $at->addSecond()->toIso8601String()]), 'site-secret')->getStatusCode())->toBe(409);
+});

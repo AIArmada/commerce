@@ -26,6 +26,7 @@ if ($referral !== null) {
         (string) $order->number,
         (int) $order->total_minor,
         $referral->clickedAt,
+        $occurredAt,
         $engineTouchAt,
         (string) $order->currency,
         subIds: $referral->subIds,
@@ -71,6 +72,8 @@ Opt into automatic registration after the session middleware using
 `MerchantReferralReader::read()` returns the typed click context and its
 `clear()` removes all three referral session keys; clear only after the host
 has safely recorded the attribution.
+
+Use the actual paid transaction instant as `$occurredAt`, retaining it unchanged on retries.
 
 For background delivery, dispatch
 `AIArmada\\Affiliates\\Features\\Merchant\\EntryPoints\\Jobs\\ReportNetworkConversionJob`

@@ -141,6 +141,7 @@ final class RecordNetworkConversion
                 subId2: $subId2,
                 subId3: $subId3,
                 metadata: $metadata,
+                occurredAt: $occurredAt,
             );
 
             if ($linkId !== null && $linkId !== '' && $leg->wasRecentlyCreated) {

@@ -204,7 +204,7 @@ final class PostConversionLeg
             || $existing->site_id !== $siteId
             || $existing->event_type !== $eventType
             || $existing->link_id !== $linkId
-            || ($reportedOccurrence !== null && ! $existing->occurred_at?->equalTo($reportedOccurrence))
+            || ($reportedOccurrence !== null && ! $existing->occurred_at->equalTo($reportedOccurrence))
             || $existing->coupon_code !== $couponCode
             || $existing->revenue_minor !== max(0, $revenueMinor)
             || $existing->revenue_currency !== ($currency === null ? null : mb_strtoupper($currency))) {

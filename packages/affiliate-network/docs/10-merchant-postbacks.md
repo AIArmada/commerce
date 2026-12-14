@@ -69,6 +69,7 @@ Each request is authenticated with `$sites->matchesCatalogToken($site->id, $requ
   "device": "mobile",
   "engine_touch_at": "2026-10-17T08:55:00+08:00",
   "network_clicked_at": "2026-10-17T08:57:00+08:00",
+  "occurred_at": "2026-10-17T09:10:00+08:00",
   "attribution_winner": "network",
   "attribution_decision_reason": "network_last_touch"
 }
@@ -83,7 +84,8 @@ Each request is authenticated with `$sites->matchesCatalogToken($site->id, $requ
   engine has no touch.
 - `network_clicked_at` is required and must be the server-observed instant
   captured with the network link code.
-- With explicit Affiliates integration, the server delegates attribution to the canonical Affiliates policy. Merchant winner/reason fields are not authoritative. Standalone Network requires the external program's verified `attribution_winner` (`engine` or `network`) and `attribution_decision_reason`. The Network records the selected authority's result rather than calculating attribution itself. Both timestamps must parse; touches more than five minutes in the future are
+- `occurred_at` is required: the actual transaction instant, not the delivery time. Send the same instant on every retry. It must not precede either attribution touch.
+- For a managed offer with explicit Affiliates integration, the server delegates attribution to the canonical Affiliates policy. Merchant winner/reason fields are not authoritative. Standalone Network requires the external program's verified `attribution_winner` (`engine` or `network`) and `attribution_decision_reason`. The Network records the selected authority's result rather than calculating attribution itself. Both timestamps must parse; touches more than five minutes in the future are
   rejected (`422`).
 
 The Affiliates program authority decides on the observed instants: the newer touch wins, an absent
@@ -277,6 +279,7 @@ $result = $client->report(
     externalReference: $order->number,
     revenueMinor: $order->total_minor,
     networkClickedAt: $networkClickedAt,
+    occurredAt: $occurredAt,
     engineTouchAt: $engineTouchAt,
     currency: $order->currency,
     couponCode: null,

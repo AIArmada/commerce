@@ -107,7 +107,7 @@ $leg = app(RecordNetworkConversion::class)->execute(
 
 Merchant → network (enabled by `postbacks.enabled`):
 
-- `POST {prefix}/conversions` — `site`, one of `link_code`/`coupon_code`, `external_reference`, `revenue_minor`, `currency?`, `event_type?`, `sub_id`/`sub_id_2`/`sub_id_3`, `country?`, `channel?`, `device?`, `engine_touch_at` (present, nullable), `network_clicked_at`.
+- `POST {prefix}/conversions` — `site`, one of `link_code`/`coupon_code`, `external_reference`, `revenue_minor`, `currency?`, `event_type?`, `sub_id`/`sub_id_2`/`sub_id_3`, `country?`, `channel?`, `device?`, `engine_touch_at` (present, nullable), `network_clicked_at`, `occurred_at` (required transaction instant; unchanged on retry).
 - `POST {prefix}/conversions/void` — adds `reason`; idempotent reversal.
 - `POST {prefix}/conversions/adjust` — `adjustment_reference` plus `delta_revenue_minor` or `new_revenue_minor`.
 - Auth: bearer catalog token (`IssueCatalogToken`/`RotateCatalogToken`), constant-time check via `SitesApi::matchesCatalogToken`.
