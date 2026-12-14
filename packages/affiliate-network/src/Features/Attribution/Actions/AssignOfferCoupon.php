@@ -94,7 +94,7 @@ final class AssignOfferCoupon
 
             if ($lockedOffer === null || $lockedSite === null || ! $lockedSite->isVerified()
                 || $lockedOffer->siteId !== $lockedSite->id || $lockedOffer->managedProgramId !== $offer->managedProgramId
-                || ($merchantAssignment && ($lockedSite->ownerType !== $site?->ownerType || (string) $lockedSite->ownerId !== (string) $site?->ownerId))
+                || ($merchantAssignment && ($lockedSite->ownerType !== $site->ownerType || (string) $lockedSite->ownerId !== (string) $site->ownerId))
                 || ! $lockedOffer->isActiveAt(CarbonImmutable::now())) {
                 throw new RuntimeException('Promotion offer or site changed during issuance.');
             }
