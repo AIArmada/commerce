@@ -285,3 +285,18 @@ The preceding sections preserve the pre-refactoring baseline at `f2859f02`. Impl
 | Q07 / Q14–Q15 | Network commercial-event identity is site/reference/event based and source occurrence is required by remote reporting. `8f03e405` fixes a replay fixture that regenerated occurrence time. | The Affiliates ledger handoff still uses link/coupon-derived source references; prove stable cross-ingress identity, evidence authenticity, direct/network arbitration and a merchant without either affiliate package. |
 
 Intermediate CI is evidence only for its own commit; final runtime, integration-mode, consumer and financial/legal gates remain open. No production deployment, compatibility bridge, backfill or payment activation is authorized by this addendum.
+
+
+## Further implementation evidence — 2026-12-14
+
+At #130 head `4c861e933006247573c5b394703c650b436e1db0`, the following source changes supersede the corresponding implementation gaps in the previous addendum. They do not close the underlying acceptance criteria without exact-head verification.
+
+| Finding / decision | Implemented source evidence | Remaining acceptance |
+| --- | --- | --- |
+| D08, D14–D18 / Q03–Q04 | `29136186` removes integrated host-user/email inference and requires canonical affiliate profiles. Standalone identity remains an explicitly selected mode. | Verify cross-owner identities, enrollment, authorization, lifecycle and downstream consumers. |
+| A01 / Q06 | `ddd9fe1a` freezes accepted rule, tier, promotion and clamp terms in the Affiliates commission schedule; managed adjustments use that schedule. `56485698` deletes the Network commission calculator rather than relocating it. | Verify quote/commit atomicity, historical terms, promotion usage and all currency/reversal cases. |
+| Q07–Q08 | `fb6fc912` replaces proportional adjustment math with canonical managed recalculation or an externally supplied corrected commission total and evidence reference. `56485698` requires a typed external commission outcome tied to site, reference and event type. | Independently authenticate external evidence beyond the submitting site's credentials; prove one creator obligation and payer-specific reconciliation. |
+| D18–D21 / Q14–Q15 | `4c861e93` gates managed link/coupon issuance on canonical program eligibility and locks the relevant commercial offer and site. | Complete tracking, code/coupon lifecycle, counters, evidence verification, redirect/revocation, canonical promotion API and delegated cross-owner membership. Issuance validation alone does not consolidate tracking. |
+| Q12–Q15 | SDK, Filament adjustment surfaces, usage/API docs and regression fixtures updated. | Complete exact-head CI, all installation modes, merchant-only participation, omnichannel evidence and native RIZQ adoption against the verified revision. |
+
+Exact-head CI: [run 49218767908](https://github.com/AIArmada/commerce/actions/runs/49218767908). Predecessor runs are not verification of the new head. The duplicate commission calculation and proportional adjustment paths are removed in source; financial settlement, legal payer/custody authorization, independently confirmed payment and all remaining F/A/Q acceptance gates are not certified. No live-money activation or destructive deployment is authorized.
