@@ -43,7 +43,7 @@ final class RecordNetworkConversion
         ?string $subId2 = null,
         ?string $subId3 = null,
         array $metadata = [],
-        ?string $couponId = null,
+
         ?string $country = null,
         ?string $channel = null,
         ?string $device = null,
@@ -72,7 +72,7 @@ final class RecordNetworkConversion
             subId2: $subId2,
             subId3: $subId3,
             metadata: $metadata,
-            couponId: $couponId,
+
             country: $country,
             channel: $channel,
             device: $device,
@@ -97,7 +97,7 @@ final class RecordNetworkConversion
         ?string $subId2,
         ?string $subId3,
         array $metadata,
-        ?string $couponId,
+
         ?string $country,
         ?string $channel,
         ?string $device,
@@ -117,7 +117,7 @@ final class RecordNetworkConversion
             $subId2,
             $subId3,
             $metadata,
-            $couponId,
+
             $country,
             $channel,
             $device,
@@ -131,7 +131,7 @@ final class RecordNetworkConversion
                 eventType: $eventType,
                 status: $status,
                 linkId: $linkId,
-                couponId: $couponId,
+
                 country: $country,
                 channel: $channel,
                 device: $device,

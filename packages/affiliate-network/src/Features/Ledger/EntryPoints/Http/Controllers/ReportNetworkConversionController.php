@@ -174,7 +174,7 @@ final class ReportNetworkConversionController extends Controller
                 subId2: $validated['sub_id_2'] ?? null,
                 subId3: $validated['sub_id_3'] ?? null,
                 metadata: $decision,
-                couponId: $coupon instanceof OfferCouponRecord ? $coupon->id : null,
+
                 country: $validated['country'] ?? null,
                 channel: $validated['channel'] ?? null,
                 device: $validated['device'] ?? null,

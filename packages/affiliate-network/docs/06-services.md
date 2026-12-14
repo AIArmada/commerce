@@ -99,7 +99,7 @@ result is auto-approved.
 | Action | Signature |
 |---|---|
 | `RecordNetworkConversion` | `execute(string $offerId, string $affiliateId, int $revenueMinor, ?string $currency, string $externalReference, string $eventType = 'purchase', LegStatus $status = LegStatus::Posted, ?string $linkId = null, ?string $couponCode = null, ?string $linkCode = null, ?string $subId = null, ?string $subId2 = null, ?string $subId3 = null, array $metadata = []): NetworkConversionLeg` |
-| `PostConversionLeg` | `execute(string $offerId, string $affiliateId, int $revenueMinor, ?string $currency, string $externalReference, string $eventType = 'purchase', LegStatus $status = LegStatus::Posted, ?string $linkId = null, ?string $couponId = null, ?string $couponCode = null, ?string $siteId = null, ?string $linkCode = null, ?string $subId = null, ?string $subId2 = null, ?string $subId3 = null, array $metadata = [], ?CarbonImmutable $occurredAt = null): NetworkConversionLeg` |
+| `PostConversionLeg` | `execute(string $offerId, string $affiliateId, int $revenueMinor, ?string $currency, string $externalReference, string $eventType = 'purchase', LegStatus $status = LegStatus::Posted, ?string $linkId = null, ?string $couponCode = null, ?string $siteId = null, ?string $linkCode = null, ?string $subId = null, ?string $subId2 = null, ?string $subId3 = null, array $metadata = [], ?CarbonImmutable $occurredAt = null): NetworkConversionLeg` |
 | `ConfirmConversionLeg` | `execute(NetworkConversionLeg $leg, array $decisionMetadata = []): NetworkConversionLeg` |
 | `SupersedeConversionLeg` | `execute(NetworkConversionLeg $leg, string $reason, array $decisionMetadata = []): NetworkConversionLeg` |
 | `LockMaturedLegs` | `execute(?CarbonImmutable $asOf = null): list<string>` |
@@ -118,8 +118,8 @@ result is auto-approved.
 > `RecordNetworkConversion` and `PostConversionLeg` take **scalar IDs** —
 > `(string $offerId, string $affiliateId, ...)` — never an `AffiliateOfferLink`
 > model. Pass `$link->getKey()` as `$linkId`. The `network` link id may be omitted
-> for coupon-only attributions; supply `couponCode` (and `couponId` on
-> `PostConversionLeg`) instead.
+> for coupon-only attributions; supply `couponCode` on
+> `PostConversionLeg` instead.
 
 ### Postbacks
 

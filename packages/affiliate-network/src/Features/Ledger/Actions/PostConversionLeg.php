@@ -42,7 +42,7 @@ final class PostConversionLeg
         string $eventType = 'purchase',
         LegStatus $status = LegStatus::Posted,
         ?string $linkId = null,
-        ?string $couponId = null,
+
         ?string $couponCode = null,
         ?string $siteId = null,
         ?string $linkCode = null,
@@ -68,7 +68,7 @@ final class PostConversionLeg
         $existing = $this->findByIdempotencyKey($idempotencyKey);
 
         if ($existing instanceof NetworkConversionLeg) {
-            $resolvedSiteId = $siteId ?? $this->catalog->findOfferUnscoped($offerId)?->siteId;
+            $resolvedSiteId = $siteId;
             $this->assertReplayMatches($existing, $affiliateId, $offerId, $resolvedSiteId, $eventType, $revenueMinor, $currency, $linkId, $couponCode);
 
             return $existing;
@@ -81,13 +81,13 @@ final class PostConversionLeg
             $leg = $connection->transaction(function () use ($affiliateId, $connection, $offerId, $idempotencyKey, $siteId, $revenueMinor, $currency, $externalReference, $eventType, $status, $linkId, $couponCode, $linkCode, $subId, $subId2, $subId3, $metadata, $occurredAt, $country, $channel, $device): NetworkConversionLeg {
                 $this->affiliateProfileGuard->lockForWrite($affiliateId, spl_object_id($connection));
                 $offer = $this->catalog->lockOfferUnscoped($offerId, spl_object_id($connection));
-                $resolvedSiteId = $siteId ?? $offer?->siteId;
+                $resolvedSiteId = $siteId;
 
                 if ($offer !== null && $offer->siteId !== $resolvedSiteId) {
                     throw new InvalidArgumentException('Conversion site does not match the offer site.');
                 }
 
-                $site = $resolvedSiteId === null ? null : $this->sites->lockSiteUnscoped($resolvedSiteId, spl_object_id($connection));
+                $site = $this->sites->lockSiteUnscoped($resolvedSiteId, spl_object_id($connection));
 
                 $existing = $this->findByIdempotencyKey($idempotencyKey);
 
@@ -174,7 +174,7 @@ final class PostConversionLeg
                 throw $exception;
             }
 
-            $resolvedSiteId = $siteId ?? $this->catalog->findOfferUnscoped($offerId)?->siteId;
+            $resolvedSiteId = $siteId;
             $this->assertReplayMatches($existing, $affiliateId, $offerId, $resolvedSiteId, $eventType, $revenueMinor, $currency, $linkId, $couponCode);
 
             return $existing;

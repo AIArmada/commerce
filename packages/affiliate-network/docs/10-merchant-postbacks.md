@@ -86,7 +86,7 @@ Each request is authenticated with `$sites->matchesCatalogToken($site->id, $requ
 - The authenticated program authority must send `attribution_winner` (`engine` or `network`) and `attribution_decision_reason`. Affiliates determines these using its canonical policy; standalone external programs submit their own verified decision. Network records the result rather than calculating attribution. Both timestamps must parse; touches more than five minutes in the future are
   rejected (`422`).
 
-The winner is decided on the reported instants: the newer touch wins, an absent
+The Affiliates program authority decides on the observed instants: the newer touch wins, an absent
 engine touch gives the network the win, and an exact tie goes to the engine
 (`>=`). An engine win records the leg as `superseded`; a network win records it
 `posted`.

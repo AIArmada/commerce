@@ -69,7 +69,7 @@ function powerPost(AffiliateOffer $offer, Affiliate $affiliate, string $referenc
         linkId: $extra['link_id'] ?? null,
         linkCode: $extra['link_code'] ?? null,
         couponCode: $extra['coupon_code'] ?? null,
-        couponId: $extra['coupon_id'] ?? null,
+
         eventType: $extra['event_type'] ?? 'purchase',
         status: $extra['status'] ?? LegStatus::Posted,
     );

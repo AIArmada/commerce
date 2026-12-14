@@ -495,7 +495,7 @@ $leg = app(PostConversionLeg::class)->execute(
     eventType: 'purchase',
     status: LegStatus::Posted,
     linkId: $linkId,
-    couponId: null,
+
     couponCode: null,
     siteId: $siteId,
     linkCode: null,

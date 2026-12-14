@@ -255,7 +255,7 @@ describe('power feature: linkless promo-code attribution', function (): void {
             revenueMinor: 10000,
             currency: 'MYR',
             externalReference: 'COUPON-1',
-            couponId: 'coupon-uuid',
+
             couponCode: 'PROMO1',
         );
 

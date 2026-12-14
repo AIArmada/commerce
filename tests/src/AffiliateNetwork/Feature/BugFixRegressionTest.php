@@ -204,12 +204,12 @@ describe('bug fix regressions', function (): void {
         $offer = bugFixOffer($site, ['rate_base_bp' => 1000]);
         $affiliate = bugFixAffiliate();
 
-        $couponA = AffiliateOfferCoupon::factory()
+        AffiliateOfferCoupon::factory()
             ->forOffer($offer)
             ->forAffiliateId((string) $affiliate->getKey())
             ->withCode('SAVE10A')
             ->create();
-        $couponB = AffiliateOfferCoupon::factory()
+        AffiliateOfferCoupon::factory()
             ->forOffer($offer)
             ->forAffiliateId((string) $affiliate->getKey())
             ->withCode('SAVE10B')
