@@ -104,8 +104,12 @@ final readonly class AdministerProgramParticipation implements ProgramParticipat
 
         return $connection->transaction(function () use ($grantId): bool {
             $preview = AffiliateProgramParticipationGrant::query()->findOrFail($grantId);
-            OwnerWriteGuard::findOrFailForOwner(AffiliateProgram::class, $preview->program_id, lockForUpdate: true);
+            $program = OwnerWriteGuard::findOrFailForOwner(AffiliateProgram::class, $preview->program_id, lockForUpdate: true);
             $grant = AffiliateProgramParticipationGrant::query()->lockForUpdate()->findOrFail($grantId);
+
+            if ($grant->program_owner_type !== $program->owner_type || $grant->program_owner_id !== $program->owner_id) {
+                throw new AuthorizationException('Program participation issuing owner changed.');
+            }
 
             if ($grant->revoked_at !== null) {
                 return false;
@@ -154,7 +158,7 @@ final readonly class AdministerProgramParticipation implements ProgramParticipat
                 $membership = AffiliateProgramMembership::query()
                     ->where('program_id', $grant->program_id)
                     ->where('affiliate_id', $grant->affiliate_id)
-                    ->where('participation_grant_id', $grant->id)
+                    ->whereNotNull('participation_grant_id')
                     ->lockForUpdate()->firstOrFail();
 
                 return app(ProgramParticipationContext::class)->within($grant, fn (): bool => app(ReviewProgramMembership::class)->transition(
@@ -163,7 +167,7 @@ final readonly class AdministerProgramParticipation implements ProgramParticipat
                     $program,
                     $approved ? MembershipStatus::Approved : MembershipStatus::Rejected,
                     $reviewedBy,
-                ));
+                ), $membership);
             });
         }, attempts: 3);
     }
