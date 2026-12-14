@@ -23,6 +23,7 @@ use AIArmada\AffiliateNetwork\Features\Attribution\Queries\ResolveOfferLinkQuery
 use AIArmada\AffiliateNetwork\Features\Catalog\Actions\CreateOffer;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\ApplyToOffer;
+use AIArmada\AffiliateNetwork\Features\Enrollment\Api\EnrollmentApi;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferApplication;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\FulfillConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\PostConversionLeg;
@@ -115,6 +116,20 @@ describe('cross-tenant application flow', function (): void {
 
         expect($application->status)->toBe(ApplicationStatus::Pending)
             ->and($application->affiliate_id)->toBe((string) $affiliate->getKey());
+
+        $affiliateId = (string) $affiliate->getKey();
+        $offerId = (string) $offer->getKey();
+        $enrollment = app(EnrollmentApi::class);
+
+        expect(OwnerContext::withOwner($creator, fn (): array => $enrollment->creatorApplicationStatusMap($affiliateId, [$offerId])))
+            ->toBe([$offerId => ApplicationStatus::Pending])
+            ->and(OwnerContext::withOwner($creator, fn (): array => $enrollment->applicationStatusMap($affiliateId, [$offerId])))
+            ->toBe([$offerId => null])
+            ->and(OwnerContext::withOwner($merchant, fn (): array => $enrollment->applicationStatusMap($affiliateId, [$offerId])))
+            ->toBe([$offerId => ApplicationStatus::Pending]);
+
+        expect(fn () => OwnerContext::withOwner(User::factory()->create(), fn (): array => $enrollment->creatorApplicationStatusMap($affiliateId, [$offerId])))
+            ->toThrow(AuthorizationException::class);
 
         $notification = collect($this->dispatcher->dispatched)
             ->firstWhere('purpose', 'affiliate-network.application_submitted');

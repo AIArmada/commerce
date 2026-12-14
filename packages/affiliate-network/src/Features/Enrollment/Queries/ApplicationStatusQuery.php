@@ -4,17 +4,24 @@ declare(strict_types=1);
 
 namespace AIArmada\AffiliateNetwork\Features\Enrollment\Queries;
 
+use AIArmada\AffiliateNetwork\Contracts\AffiliateIdentityResolver;
 use AIArmada\AffiliateNetwork\Data\ApplicationStatus;
 use AIArmada\AffiliateNetwork\Data\OfferVisibility;
 use AIArmada\AffiliateNetwork\Features\Catalog\Api\OfferRecord;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Api\DealRateOverride;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferApplication;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferDeal;
+use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Builder;
 use LogicException;
 
 final class ApplicationStatusQuery
 {
+    public function __construct(private readonly AffiliateIdentityResolver $identities) {}
+
     public function isApprovedForOffer(string $offerId, string $affiliateId): bool
     {
         return AffiliateOfferApplication::query()
@@ -82,6 +89,41 @@ final class ApplicationStatusQuery
      */
     public function applicationStatusMap(string $affiliateId, array $offerIds): array
     {
+        return $this->statusMap(AffiliateOfferApplication::query(), $affiliateId, $offerIds);
+    }
+
+    /**
+     * @param  array<int, string>  $offerIds
+     * @return array<string, ApplicationStatus|null>
+     */
+    public function creatorApplicationStatusMap(string $affiliateId, array $offerIds): array
+    {
+        $config = OwnerScopeConfigFactory::fromConfig('affiliate-network.owner');
+        $owner = OwnerContext::resolveConfigured($config);
+
+        if ($config->enabled) {
+            OwnerContext::assertResolvedOrExplicitGlobal($owner);
+        }
+
+        $identity = $this->identities->findAccessible($affiliateId);
+
+        if ($identity === null || ($config->enabled && (
+            $identity->ownerType !== $owner?->getMorphClass()
+            || (string) $identity->ownerId !== (string) $owner?->getKey()
+        ))) {
+            throw new AuthorizationException('The affiliate does not belong to the current creator.');
+        }
+
+        return $this->statusMap(AffiliateOfferApplication::query()->withoutOwnerScope(), $affiliateId, $offerIds);
+    }
+
+    /**
+     * @param  Builder<AffiliateOfferApplication>  $query
+     * @param  array<int, string>  $offerIds
+     * @return array<string, ApplicationStatus|null>
+     */
+    private function statusMap(Builder $query, string $affiliateId, array $offerIds): array
+    {
         $map = [];
 
         foreach ($offerIds as $offerId) {
@@ -92,7 +134,7 @@ final class ApplicationStatusQuery
             return $map;
         }
 
-        foreach (AffiliateOfferApplication::query()
+        foreach ($query
             ->where('affiliate_id', $affiliateId)
             ->whereIn('offer_id', array_keys($map))
             ->pluck('status', 'offer_id') as $offerId => $status) {

@@ -56,6 +56,11 @@ final class EloquentEnrollmentApi implements ApplicationSignalReader, Enrollment
         return $this->query->applicationStatusMap($affiliateId, $offerIds);
     }
 
+    public function creatorApplicationStatusMap(string $affiliateId, array $offerIds): array
+    {
+        return $this->query->creatorApplicationStatusMap($affiliateId, $offerIds);
+    }
+
     public function approvedOfferIds(string $affiliateId, int $limit = 500): array
     {
         return $this->query->approvedOfferIds($affiliateId, $limit);

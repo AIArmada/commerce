@@ -27,6 +27,14 @@ interface EnrollmentApi
     public function applicationStatusMap(string $affiliateId, array $offerIds): array;
 
     /**
+     * Read the current creator's applications across merchant owners.
+     *
+     * @param  array<int, string>  $offerIds
+     * @return array<string, ApplicationStatus|null>
+     */
+    public function creatorApplicationStatusMap(string $affiliateId, array $offerIds): array;
+
+    /**
      * @return array<int, string>
      */
     public function approvedOfferIds(string $affiliateId, int $limit = 500): array;
