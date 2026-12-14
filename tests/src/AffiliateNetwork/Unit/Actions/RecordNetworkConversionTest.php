@@ -68,7 +68,7 @@ describe('RecordNetworkConversion', function (): void {
     });
 
     test('dispatches NetworkConversionRecorded event', function (): void {
-        Event::fake();
+        Event::fake([NetworkConversionRecorded::class]);
 
         $this->action->execute(
             offerId: (string) $this->offer->id,

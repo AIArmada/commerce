@@ -300,8 +300,16 @@ test('upline allocation skips purpose-tagged earners and ancestors', function ()
 
     config(['affiliates.payouts.multi_level.levels' => [0.1, 0.05]]);
 
+    $posting = AffiliateConversion::create([
+        'affiliate_id' => $child->getKey(),
+        'affiliate_code' => $child->code,
+        'commission_minor' => 1000,
+        'commission_currency' => 'USD',
+        'status' => PendingConversion::class,
+        'occurred_at' => now(),
+    ]);
     $action->handle([new AffiliateConversionData(
-        id: (string) Str::uuid(),
+        id: (string) $posting->getKey(),
         affiliateId: (string) $child->getKey(),
         affiliateCode: $child->code,
         uplineLevels: [['level' => 1, 'share' => 0.05], ['level' => 2, 'share' => 0.05]],

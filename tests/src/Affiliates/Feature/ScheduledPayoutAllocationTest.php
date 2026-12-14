@@ -50,6 +50,7 @@ function f05InsertConversions(Affiliate $affiliate, array $specs, CarbonImmutabl
             'id' => (string) Str::uuid(),
             'affiliate_id' => $affiliate->id,
             'affiliate_code' => $affiliate->code,
+            'payer_reference' => 'test-payer',
             'external_reference' => 'F05-' . Str::random(8) . '-' . $i,
             'value_minor' => 50_000,
             'commission_minor' => $spec[0],

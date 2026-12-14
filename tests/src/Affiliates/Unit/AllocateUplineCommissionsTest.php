@@ -35,8 +35,16 @@ test('allocates upline commissions from voucher share overrides', function (): v
     );
 
     $status = ConversionStatus::fromString(PendingConversion::class);
+    $posting = AffiliateConversion::create([
+        'affiliate_id' => $child->getKey(),
+        'affiliate_code' => $child->code,
+        'commission_minor' => 1000,
+        'commission_currency' => 'MYR',
+        'status' => PendingConversion::class,
+        'occurred_at' => now(),
+    ]);
     $baseConversion = new AffiliateConversionData(
-        id: (string) Str::uuid(),
+        id: (string) $posting->getKey(),
         affiliateId: $child->getKey(),
         affiliateCode: $child->code,
         uplineLevels: [
