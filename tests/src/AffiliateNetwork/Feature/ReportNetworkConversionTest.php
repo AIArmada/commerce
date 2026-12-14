@@ -3,10 +3,13 @@
 declare(strict_types=1);
 
 use AIArmada\AffiliateNetwork\Data\LegStatus;
+use AIArmada\AffiliateNetwork\Data\VerifiedManagedCorrection;
 use AIArmada\AffiliateNetwork\Features\Attribution\Actions\AssignOfferCoupon;
 use AIArmada\AffiliateNetwork\Features\Attribution\Actions\CreateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\AdjustConversionLeg;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\ReverseConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\EntryPoints\Http\Controllers\AdjustNetworkConversionController;
 use AIArmada\AffiliateNetwork\Features\Ledger\EntryPoints\Http\Controllers\ReportNetworkConversionController;
 use AIArmada\AffiliateNetwork\Features\Ledger\EntryPoints\Http\Controllers\VoidNetworkConversionController;
@@ -794,6 +797,27 @@ test('managed promotion passes accept one verified event and never make a scan p
         ->and($adjust()->getStatusCode())->toBe(200)
         ->and(NetworkConversionLeg::query()->count())->toBe(2);
 
+    $root = NetworkConversionLeg::query()->whereNull('parent_leg_id')->sole();
+    $changedAdjustment = new VerifiedManagedCorrection(
+        'test-source',
+        'pass-adjust-1',
+        'test-source',
+        'pass-event-1',
+        $site->id,
+        'MANAGED-PASS',
+        'purchase',
+        'PASS-ADJUST',
+        'adjust',
+        5000,
+        4400,
+        'MYR',
+        $at,
+    );
+
+    expect(fn () => app(AdjustConversionLeg::class)->execute($root->id, 'PASS-ADJUST', -500, 'retry', sourceCorrection: $changedAdjustment))
+        ->toThrow(InvalidArgumentException::class, 'Replay conflicts with recorded correction evidence.')
+        ->and(NetworkConversionLeg::query()->count())->toBe(2);
+
     $reverse = fn () => app()->call(VoidNetworkConversionController::class, [
         'request' => Request::create('/api/affiliate-network/conversions/void', 'POST', [
             ...$correction,
@@ -803,4 +827,24 @@ test('managed promotion passes accept one verified event and never make a scan p
     expect($reverse()->getStatusCode())->toBe(200)
         ->and($reverse()->getData(true)['duplicate'])->toBeTrue()
         ->and(NetworkConversionLeg::query()->where('status', LegStatus::Reversed)->count())->toBe(3);
+
+    $changedReversal = new VerifiedManagedCorrection(
+        'test-source',
+        'pass-void-1',
+        'test-source',
+        'pass-event-1',
+        $site->id,
+        'MANAGED-PASS',
+        'purchase',
+        'void',
+        'reverse',
+        4400,
+        0,
+        'MYR',
+        $at,
+    );
+
+    expect(fn () => app(ReverseConversionLeg::class)->execute($root->id, 'retry', $changedReversal))
+        ->toThrow(InvalidArgumentException::class, 'Replay conflicts with recorded correction evidence.')
+        ->and(NetworkConversionLeg::query()->count())->toBe(3);
 });

@@ -95,10 +95,10 @@ final class VoidNetworkConversionController extends Controller
         $duplicate = ! in_array($leg->status, [LegStatus::Pending, LegStatus::Posted], true);
 
         try {
-            if ($duplicate) {
+            if ($leg->status === LegStatus::Superseded) {
                 $reversal = $leg;
             } else {
-                $sourceCorrection = $leg->managedProgramId === null ? null : $authority->verifyManagedCorrection($site->id, $leg->externalReference, $leg->eventType, 'void', 'reverse');
+                $sourceCorrection = $leg->managedProgramId === null || $duplicate ? null : $authority->verifyManagedCorrection($site->id, $leg->externalReference, $leg->eventType, 'void', 'reverse');
                 $companion = $reverseConversionLeg->execute($leg->id, $reason, $sourceCorrection, remote: true);
                 $duplicate = ! $companion->wasRecentlyCreated;
                 $reversal = $companion->toSnapshot();

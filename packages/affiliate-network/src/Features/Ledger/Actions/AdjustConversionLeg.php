@@ -15,6 +15,7 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Queries\ResolveLegOwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
+use RuntimeException;
 
 final class AdjustConversionLeg
 {
@@ -109,6 +110,8 @@ final class AdjustConversionLeg
                     || ($sourceCorrection !== null && $existing->source_event_key !== $sourceCorrection->key())) {
                     throw new InvalidArgumentException('Adjustment reference does not match verified source correction.');
                 }
+
+                $sourceCorrection?->assertReplay($original->toSnapshot(), $adjustmentReference, 'adjust', $existing->metadata['source_correction_evidence'] ?? null);
 
                 if (($existing->metadata['requested_delta_revenue_minor'] ?? null) !== $deltaRevenueMinor
                     || ($existing->metadata['requested_new_revenue_minor'] ?? null) !== $newRevenueMinor
@@ -233,6 +236,10 @@ final class AdjustConversionLeg
                 ],
                 'occurred_at' => $occurredAt,
             ]);
+
+            if (! $adjustment->exists) {
+                throw new RuntimeException('Conversion adjustment creation was cancelled.');
+            }
 
             if ($original->link_id !== null) {
                 $this->attribution->recordLinkCounters((string) $original->link_id, $delta, 0);

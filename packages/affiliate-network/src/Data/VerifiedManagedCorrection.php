@@ -56,6 +56,21 @@ final readonly class VerifiedManagedCorrection
         }
     }
 
+    public function assertReplay(NetworkLegSnapshot $leg, string $correctionReference, string $operation, mixed $recorded): void
+    {
+        $this->assertMatches($leg, $correctionReference, $operation, $this->previousRevenueMinor, $this->newRevenueMinor);
+
+        if (! is_array($recorded)) {
+            throw new InvalidArgumentException('Recorded correction evidence is missing.');
+        }
+
+        foreach ($this->toArray() as $key => $value) {
+            if (($recorded[$key] ?? null) !== $value) {
+                throw new InvalidArgumentException('Replay conflicts with recorded correction evidence.');
+            }
+        }
+    }
+
     /** @return array{provider: string, provider_correction_id: string, original_provider: string, original_provider_event_id: string, correction_reference: string, operation: string, previous_revenue_minor: int, new_revenue_minor: int, currency: string, occurred_at: string} */
     public function toArray(): array
     {

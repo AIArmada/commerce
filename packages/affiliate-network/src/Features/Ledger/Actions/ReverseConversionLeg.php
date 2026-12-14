@@ -59,6 +59,13 @@ final class ReverseConversionLeg
             if ($locked->status === LegStatus::Reversed) {
                 $companion = $this->findCompanion($locked);
 
+                if ((($remote || $locked->source_event_key !== null) && $locked->managed_program_id !== null && ! isset($companion->metadata['source_correction_evidence']))
+                    || ($sourceCorrection !== null && $companion->source_event_key !== $sourceCorrection->key())) {
+                    throw new InvalidArgumentException('Reversal does not match verified source correction.');
+                }
+
+                $sourceCorrection?->assertReplay($locked->toSnapshot(), 'void', 'reverse', $companion->metadata['source_correction_evidence'] ?? null);
+
                 return [$companion, $locked];
             }
 
@@ -138,6 +145,10 @@ final class ReverseConversionLeg
                 'metadata' => ['reverses_id' => (string) $locked->getKey(), 'reversal_reason' => $reason, 'source_correction_evidence' => $sourceCorrection?->toArray()],
                 'occurred_at' => $sourceCorrection?->occurredAt->startOfSecond() ?? CarbonImmutable::now(),
             ]);
+
+            if (! $companion->exists) {
+                throw new RuntimeException('Conversion reversal companion creation was cancelled.');
+            }
 
             if ($locked->link_id !== null) {
                 $this->attribution->recordLinkCounters((string) $locked->link_id, -$netRevenue, -1);
