@@ -3,7 +3,9 @@
 declare(strict_types=1);
 
 use AIArmada\Affiliates\Contracts\MerchantLedger;
+use AIArmada\Affiliates\Contracts\PayoutSettlementVerifier;
 use AIArmada\Affiliates\Data\ExternalConversion;
+use AIArmada\Affiliates\Exceptions\PayoutCompletionBlockedException;
 use AIArmada\Affiliates\Features\Attribution\Api\ConversionEvidenceClaimAccess;
 use AIArmada\Affiliates\Features\Attribution\Api\ConversionEvidenceClaimAction;
 use AIArmada\Affiliates\Features\Attribution\Api\ConversionEvidenceClaims;
@@ -17,16 +19,31 @@ use AIArmada\Affiliates\Features\Attribution\Api\VerifiedMerchantEvent;
 use AIArmada\Affiliates\Features\Attribution\Api\VerifiedServiceAuthorization;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use AIArmada\Affiliates\Features\Attribution\Models\MerchantEventPosting;
+use AIArmada\Affiliates\Features\Conversions\Api\ConversionMaturity;
 use AIArmada\Affiliates\Features\Conversions\Api\VerifiedServicePosting;
+use AIArmada\Affiliates\Features\Conversions\Models\AffiliateBalance;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
+use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
+use AIArmada\Affiliates\Features\Conversions\States\PaidConversion;
+use AIArmada\Affiliates\Features\Conversions\States\QualifiedConversion;
+use AIArmada\Affiliates\Features\Payouts\Actions\CreatePayout;
+use AIArmada\Affiliates\Features\Payouts\Actions\UpdatePayoutStatus;
+use AIArmada\Affiliates\Features\Payouts\States\CompletedPayout;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
+use AIArmada\Commerce\Tests\Support\FixturePayoutSettlementVerifier;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 
-test('standalone verified service posting calculates native program commission and binds a single financial route', function (): void {
-    OwnerContext::withOwner(null, function (): void {
+test('standalone verified service posting calculates native program commission and binds a single financial route', function (bool $settleBeforeRefund): void {
+    OwnerContext::withOwner(null, function () use ($settleBeforeRefund): void {
+        if ($settleBeforeRefund) {
+            config()->set('affiliates.commissions.auto_approve', false);
+            config()->set('affiliates.commissions.default_status', 'qualified');
+            config()->set('affiliates.payouts.maturity_days', 30);
+        }
+
         $affiliate = createTestAffiliate(['code' => 'VERIFIED-SERVICE', 'currency' => 'MYR']);
         $program = AffiliateProgram::query()->create([
             'name' => 'Service program',
@@ -124,6 +141,38 @@ test('standalone verified service posting calculates native program commission a
         expect(fn () => app(MerchantLedger::class)->adjustPosted(VerifiedServicePosting::SOURCE, 'merchant-1', 'payment-1', 'forged', -1000, -900, 'unverified', 'installment_paid'))->toThrow(InvalidArgumentException::class)
             ->and(fn () => $posting->correctVerifiedService('merchant-1', 'payment-1', 'installment_paid', 'refund-1'))->toThrow(InvalidArgumentException::class);
 
+        $payout = null;
+
+        if ($settleBeforeRefund) {
+            $conversion = AffiliateConversion::query()->findOrFail($first->id);
+            $balance = AffiliateBalance::query()->where('affiliate_id', $affiliate->id)->where('currency', 'MYR')->where('payer_reference', $conversion->payer_reference)->sole();
+            expect($conversion->status->equals(QualifiedConversion::class))->toBeTrue()
+                ->and($balance->holding_minor)->toBe(600)
+                ->and($balance->available_minor)->toBe(0)
+                ->and(app(ConversionMaturity::class)->mature($first->id))->toBeFalse()
+                ->and(fn () => app(CreatePayout::class)->handle([$first->id]))->toThrow(InvalidArgumentException::class);
+
+            config()->set('affiliates.payouts.maturity_days', 0);
+            expect(app(ConversionMaturity::class)->mature($first->id))->toBeTrue()
+                ->and(app(ConversionMaturity::class)->mature($first->id))->toBeFalse()
+                ->and($conversion->refresh()->status->equals(ApprovedConversion::class))->toBeTrue()
+                ->and($balance->refresh()->holding_minor)->toBe(0)
+                ->and($balance->available_minor)->toBe(600);
+
+            $payout = app(CreatePayout::class)->handle([$first->id]);
+            expect($payout->total_minor)->toBe(600)
+                ->and($payout->payer_reference)->toBe($conversion->payer_reference)
+                ->and($balance->refresh()->available_minor)->toBe(0)
+                ->and(fn () => app(UpdatePayoutStatus::class)->handle($payout, 'completed'))->toThrow(PayoutCompletionBlockedException::class);
+
+            app()->instance(PayoutSettlementVerifier::class, new FixturePayoutSettlementVerifier);
+            $payout = app(UpdatePayoutStatus::class)->handle($payout->refresh(), 'completed');
+            expect($payout->status->equals(CompletedPayout::class))->toBeTrue()
+                ->and($payout->settlement_confirmation_key)->not->toBeNull()
+                ->and($conversion->refresh()->status->equals(PaidConversion::class))->toBeTrue()
+                ->and($conversion->affiliate_payout_id)->toBe($payout->id);
+        }
+
         $correctionAt = CarbonImmutable::now()->startOfSecond();
         $refund = new VerifiedMerchantCorrection('pos', 'refund-event-1', 'pos', 'event-1', 'merchant-1', 'payment-1', 'installment_paid', 'refund-1', 'adjust', 4000, 3000, 'MYR', $correctionAt);
         $full = new VerifiedMerchantCorrection('pos', 'refund-event-2', 'pos', 'event-1', 'merchant-1', 'payment-1', 'installment_paid', 'refund-2', 'adjust', 3000, 0, 'MYR', $correctionAt);
@@ -139,5 +188,12 @@ test('standalone verified service posting calculates native program commission a
             ->and(AffiliateConversion::query()->count())->toBe(3)
             ->and((int) AffiliateConversion::query()->sum('commission_minor'))->toBe(0)
             ->and((int) AffiliateConversion::query()->sum('value_minor'))->toBe(0);
+
+        if ($payout !== null) {
+            expect($payout->refresh()->total_minor)->toBe(600)
+                ->and($payout->status->equals(CompletedPayout::class))->toBeTrue()
+                ->and(AffiliateConversion::query()->findOrFail($first->id)->status->equals(PaidConversion::class))->toBeTrue()
+                ->and(AffiliateBalance::query()->where('affiliate_id', $affiliate->id)->where('currency', 'MYR')->where('payer_reference', $payout->payer_reference)->sole()->available_minor)->toBe(-600);
+        }
     });
-});
+})->with(['refund before settlement' => [false], 'refund after verified settlement' => [true]]);
