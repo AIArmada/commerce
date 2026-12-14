@@ -42,6 +42,10 @@ final class FinalizeNetworkAttribution
 
         $order = $event->order;
         $metadata = is_array($order->metadata) ? $order->metadata : [];
+
+        if (data_get($metadata, 'payment_data.affiliate_commission.strategy') === 'registration_lines') {
+            return;
+        }
         $attribution = $metadata['network_attribution'] ?? null;
 
         if (! is_array($attribution)) {
