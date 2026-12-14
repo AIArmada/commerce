@@ -9,6 +9,8 @@ use AIArmada\Affiliates\Features\Commissions\Models\AffiliateCommissionPromotion
 use AIArmada\Affiliates\Features\Conversions\Actions\RecordAffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateBalance;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
+use AIArmada\Affiliates\Features\Fraud\Api\FraudApi;
+use AIArmada\Affiliates\Features\Fraud\Api\FraudAssessment;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\States\Active;
@@ -434,4 +436,51 @@ it('freezes the commission decision when the raw attribution event is replayed w
         ->and($order->fresh()->commission_attributed_at->equalTo($completedAt))->toBeTrue()
         ->and(AffiliateConversion::query()->count())->toBe(1)
         ->and(AffiliateConversion::query()->sole()->affiliate_id)->toBe($first->id);
+});
+
+it('rolls back a cancelled conversion write without marking attribution complete', function (): void {
+    $affiliate = createTestAffiliate();
+    $cart = app('cart')->getCurrentCart();
+    app(CartAttribution::class)->attach((string) $affiliate->getKey(), $cart);
+    $cart->add('cancelled-conversion-item', 'Order item', 100.00, 1);
+    $order = Order::factory()->paid()->create(['metadata' => ['cart_id' => $cart->getId()]]);
+    $veto = true;
+    AffiliateConversion::creating(static function () use (&$veto): bool {
+        return ! $veto;
+    });
+
+    expect(fn () => event(new CommissionAttributionRequired($order)))
+        ->toThrow(LogicException::class, 'Affiliate conversion creation was cancelled.');
+
+    expect($order->fresh()->commission_attributed_at)->toBeNull()
+        ->and(AffiliateConversion::query()->count())->toBe(0)
+        ->and(AffiliateBalance::query()->where('affiliate_id', $affiliate->id)->sum('lifetime_earnings_minor'))->toBe(0);
+
+    $veto = false;
+    event(new CommissionAttributionRequired($order));
+    event(new CommissionAttributionRequired($order));
+
+    expect($order->fresh()->commission_attributed_at)->not->toBeNull()
+        ->and(AffiliateConversion::query()->count())->toBe(1);
+});
+
+it('rolls back conversion recording when fraud rejection cannot be persisted', function (): void {
+    $affiliate = createTestAffiliate();
+    $cart = app('cart')->getCurrentCart();
+    app(CartAttribution::class)->attach((string) $affiliate->getKey(), $cart);
+    $cart->add('fraud-veto-item', 'Order item', 100.00, 1);
+
+    $fraud = Mockery::mock(FraudApi::class);
+    $fraud->shouldReceive('analyzeConversion')->once()->andReturn(new FraudAssessment(false, 100, []));
+    app()->instance(FraudApi::class, $fraud);
+    AffiliateConversion::updating(static fn (): bool => false);
+
+    expect(fn () => app(RecordAffiliateConversion::class)->record($cart, [
+        'external_reference' => 'fraud-veto-order',
+        'subtotal' => 10000,
+        'total' => 10000,
+    ]))->toThrow(LogicException::class, 'Affiliate conversion fraud rejection was cancelled.');
+
+    expect(AffiliateConversion::query()->count())->toBe(0)
+        ->and(AffiliateBalance::query()->where('affiliate_id', $affiliate->id)->sum('lifetime_earnings_minor'))->toBe(0);
 });

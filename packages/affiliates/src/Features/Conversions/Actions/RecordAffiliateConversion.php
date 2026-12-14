@@ -262,8 +262,9 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
                     return ['existing' => $conversion->toData()];
                 }
 
-                if (! $this->fraud->analyzeConversion((string) $conversion->getKey())->allowed) {
-                    $conversion->update(['status' => RejectedConversion::class]);
+                if (! $this->fraud->analyzeConversion((string) $conversion->getKey())->allowed
+                    && ! $conversion->update(['status' => RejectedConversion::class])) {
+                    throw new LogicException('Affiliate conversion fraud rejection was cancelled.');
                 }
 
                 $this->accounting->handle($conversion);
@@ -334,7 +335,9 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
             $conversion = (new AffiliateConversion)->getConnection()->transaction(function () use ($attributes): AffiliateConversion {
                 $model = new AffiliateConversion(Arr::except($attributes, ['owner_type', 'owner_id']));
                 $model->forceFill(Arr::only($attributes, ['owner_type', 'owner_id']));
-                $model->save();
+                if (! $model->save()) {
+                    throw new LogicException('Affiliate conversion creation was cancelled.');
+                }
 
                 return $model;
             }, attempts: 1);
