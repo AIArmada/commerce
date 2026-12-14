@@ -102,12 +102,12 @@ if ($affiliates) {
         throw new RuntimeException('Native Affiliates bindings are missing.');
     }
 
-    $registration = $app->make(AIArmada\Affiliates\Features\Conversions\Api\OrderCommissionRegistration::class);
+    $pipeline = $app->make(AIArmada\Affiliates\Features\Conversions\Api\OrderCommissionPipeline::class);
     $expected = $enabled
-        ? AIArmada\AffiliateNetwork\Drivers\Affiliates\NetworkOrderCommissionRegistration::class
-        : AIArmada\Affiliates\Features\Conversions\EntryPoints\Listeners\RegisterOrderCommissionListener::class;
-    if (! $registration instanceof $expected) {
-        throw new RuntimeException('Unexpected native commission listener registration.');
+        ? AIArmada\AffiliateNetwork\Drivers\Affiliates\NetworkOrderCommissionPipeline::class
+        : AIArmada\Affiliates\Features\Conversions\EntryPoints\Listeners\RecordCommissionForOrder::class;
+    if (! $pipeline instanceof $expected) {
+        throw new RuntimeException('Unexpected native commission pipeline.');
     }
 }
 
