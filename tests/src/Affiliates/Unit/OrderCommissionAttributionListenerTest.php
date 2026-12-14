@@ -94,7 +94,7 @@ it('fails closed when an order carries a malformed owner tuple', function (): vo
 
     Log::shouldHaveReceived('warning')
         ->once()
-        ->with('affiliates.order_commission_skipped_malformed_owner_tuple', Mockery::on(function (array $context) use ($order, $bogusType): bool {
+        ->with('orders.commission_attribution_skipped_malformed_owner_tuple', Mockery::on(function (array $context) use ($order, $bogusType): bool {
             return ($context['order_id'] ?? null) === $order->id
                 && ($context['owner_type'] ?? null) === $bogusType
                 && array_key_exists('message', $context);
@@ -414,4 +414,24 @@ it('does not duplicate a cart conversion after its commission rate changes', fun
     expect($first)->not->toBeNull()
         ->and($second->id)->toBe($first->id)
         ->and(AffiliateConversion::query()->where('affiliate_id', $affiliate->id)->count())->toBe(1);
+});
+
+it('freezes the commission decision when the raw attribution event is replayed with a different cart', function (): void {
+    $first = createTestAffiliate();
+    $second = createTestAffiliate();
+    $cart = app('cart')->getCurrentCart();
+    app(CartAttribution::class)->attach((string) $first->getKey(), $cart);
+    $cart->add('commission-replay-item', 'Order item', 100.00, 1);
+    $order = Order::factory()->paid()->create(['metadata' => ['cart_id' => $cart->getId()]]);
+
+    event(new CommissionAttributionRequired($order));
+
+    $completedAt = $order->fresh()->commission_attributed_at;
+    app(CartAttribution::class)->attach((string) $second->getKey(), $cart);
+    event(new CommissionAttributionRequired($order));
+
+    expect($completedAt)->not->toBeNull()
+        ->and($order->fresh()->commission_attributed_at->equalTo($completedAt))->toBeTrue()
+        ->and(AffiliateConversion::query()->count())->toBe(1)
+        ->and(AffiliateConversion::query()->sole()->affiliate_id)->toBe($first->id);
 });

@@ -13,11 +13,13 @@ use AIArmada\AffiliateNetwork\Features\Attribution\Api\OfferLinkRecord;
 use AIArmada\AffiliateNetwork\Features\Catalog\Api\CatalogApi;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\RecordNetworkConversion;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\RecordOrderAttribution;
+use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Queries\ResolveLocalOrderLeg;
 use AIArmada\AffiliateNetwork\Platform\AttributionCookie;
 use AIArmada\Orders\Events\CommissionAttributionRequired;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
+use LogicException;
 
 final class RecordProvisionalNetworkConversion
 {
@@ -36,6 +38,10 @@ final class RecordProvisionalNetworkConversion
         }
 
         $order = $event->order;
+        if ((new NetworkConversionLeg)->getConnection() !== $order->getConnection()) {
+            throw new LogicException('Order and network commission attribution require a shared database connection.');
+        }
+
         $metadata = is_array($order->metadata) ? $order->metadata : [];
 
         $stored = $metadata['network_attribution'] ?? null;

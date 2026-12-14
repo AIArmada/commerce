@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\AffiliateNetwork\AffiliateNetworkServiceProvider;
-use AIArmada\AffiliateNetwork\Drivers\Affiliates\NetworkOrderCommissionRegistration;
+use AIArmada\AffiliateNetwork\Drivers\Affiliates\NetworkOrderCommissionPipeline;
 use AIArmada\Affiliates\AffiliatesServiceProvider;
 use AIArmada\Affiliates\Events\AffiliateConversionRecorded;
 use AIArmada\Affiliates\Events\AffiliateProgramJoined;
@@ -20,9 +20,9 @@ use AIArmada\Affiliates\Features\Commissions\Models\AffiliateCommissionPromotion
 use AIArmada\Affiliates\Features\Commissions\Models\AffiliateCommissionRule;
 use AIArmada\Affiliates\Features\Commissions\Models\AffiliateCommissionTemplate;
 use AIArmada\Affiliates\Features\Commissions\Models\AffiliateVolumeTier;
-use AIArmada\Affiliates\Features\Conversions\Api\OrderCommissionRegistration;
+use AIArmada\Affiliates\Features\Conversions\Api\OrderCommissionPipeline;
 use AIArmada\Affiliates\Features\Conversions\EntryPoints\Listeners\RecordCommissionForOrder;
-use AIArmada\Affiliates\Features\Conversions\EntryPoints\Listeners\RegisterOrderCommissionListener;
+use AIArmada\Affiliates\Features\Conversions\EntryPoints\Listeners\RunOrderCommissionPipeline;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateBalance;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Fraud\Models\AffiliateFraudSignal;
@@ -182,7 +182,7 @@ it('registers the commission listener only when commission tracking is enabled',
 
     Event::shouldReceive('listen')
         ->once()
-        ->with(CommissionAttributionRequired::class, RecordCommissionForOrder::class);
+        ->with(CommissionAttributionRequired::class, RunOrderCommissionPipeline::class);
     Event::shouldReceive('listen')
         ->once()
         ->with(AffiliateProgramJoined::class, NotifyProgramJoined::class);
@@ -225,7 +225,7 @@ it('registers one engine conversion listener across affiliate-network checkout g
     config()->set('affiliates.public_pages.enabled', false);
 
     app()->register(AffiliateNetworkServiceProvider::class);
-    app()->bind(OrderCommissionRegistration::class, fn (): OrderCommissionRegistration => new NetworkOrderCommissionRegistration(new RegisterOrderCommissionListener));
+    app()->bind(OrderCommissionPipeline::class, fn (): OrderCommissionPipeline => new NetworkOrderCommissionPipeline(app(RecordCommissionForOrder::class)));
 
     $cases = [
         ['checkout' => false, 'listen' => true, 'tracking' => true, 'expected' => 1],
@@ -245,7 +245,7 @@ it('registers one engine conversion listener across affiliate-network checkout g
         $listeners = Event::getRawListeners()[CommissionAttributionRequired::class] ?? [];
         $engineListeners = array_values(array_filter(
             $listeners,
-            static fn (mixed $listener): bool => $listener === RecordCommissionForOrder::class,
+            static fn (mixed $listener): bool => $listener === RunOrderCommissionPipeline::class,
         ));
 
         expect($engineListeners)->toHaveCount($case['expected']);

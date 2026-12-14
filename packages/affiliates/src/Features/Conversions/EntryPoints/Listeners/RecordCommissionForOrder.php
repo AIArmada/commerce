@@ -6,6 +6,8 @@ namespace AIArmada\Affiliates\Features\Conversions\EntryPoints\Listeners;
 
 use AIArmada\Affiliates\Features\Attribution\Api\AttributionDecision;
 use AIArmada\Affiliates\Features\Conversions\Api\CartConversionRecording;
+use AIArmada\Affiliates\Features\Conversions\Api\OrderCommissionPipeline;
+use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Cart\Runtime\CartManagerInterface;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleParser;
@@ -14,6 +16,7 @@ use AIArmada\Orders\Events\CommissionAttributionRequired;
 use AIArmada\Orders\Models\Order;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
+use LogicException;
 use Throwable;
 
 /**
@@ -38,7 +41,7 @@ use Throwable;
  * The loser records nothing — the winner's row plus these markers are the
  * complete audit trail. Alone (no network key), the engine trivially wins.
  */
-final readonly class RecordCommissionForOrder
+final readonly class RecordCommissionForOrder implements OrderCommissionPipeline
 {
     public function __construct(
         private CartConversionRecording $recordAffiliateConversion,
@@ -49,6 +52,10 @@ final readonly class RecordCommissionForOrder
     public function handle(CommissionAttributionRequired $event): void
     {
         $order = $event->order;
+        if ((new AffiliateConversion)->getConnection() !== $order->getConnection()) {
+            throw new LogicException('Order and affiliate commission attribution require a shared database connection.');
+        }
+
         $metadata = $order->getAttribute('metadata');
         $metadata = is_array($metadata) ? $metadata : [];
         $reference = $order->order_number ?? $order->id;

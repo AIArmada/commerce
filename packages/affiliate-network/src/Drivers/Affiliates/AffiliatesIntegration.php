@@ -22,7 +22,7 @@ use AIArmada\Affiliates\Features\Attribution\Api\TrackingLinkAdministration;
 use AIArmada\Affiliates\Features\Attribution\Api\TrackingLinkReader;
 use AIArmada\Affiliates\Features\Commissions\Api\CommissionRuleCalculation;
 use AIArmada\Affiliates\Features\Conversions\Api\AcceptedExternalConversionAuthorization;
-use AIArmada\Affiliates\Features\Conversions\Api\OrderCommissionRegistration;
+use AIArmada\Affiliates\Features\Conversions\Api\OrderCommissionPipeline;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateAccessGuard;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
 use AIArmada\Affiliates\Features\Programs\Api\MerchantCatalog;
@@ -38,7 +38,7 @@ final class AffiliatesIntegration
 {
     public static function register(Application $app): void
     {
-        foreach ([MerchantIdentity::class, MerchantLedger::class, MerchantCatalog::class, AffiliateAccessGuard::class, AffiliateProfileReader::class, OrderCommissionRegistration::class, CommissionRuleCalculation::class, ProgramEnrollment::class, ProgramMembershipReader::class, ProgramReferenceReader::class, TrackingLinkAdministration::class, TrackingLinkReader::class, PromotionCodeAdministration::class] as $contract) {
+        foreach ([MerchantIdentity::class, MerchantLedger::class, MerchantCatalog::class, AffiliateAccessGuard::class, AffiliateProfileReader::class, OrderCommissionPipeline::class, CommissionRuleCalculation::class, ProgramEnrollment::class, ProgramMembershipReader::class, ProgramReferenceReader::class, TrackingLinkAdministration::class, TrackingLinkReader::class, PromotionCodeAdministration::class] as $contract) {
             if (! interface_exists($contract) || ! $app->bound($contract)) {
                 throw AffiliatesNotInstalled::forFeature('explicit Affiliates integration');
             }
@@ -65,8 +65,8 @@ final class AffiliatesIntegration
         $app->tag([NetworkAffiliateRemovalGuard::class], AffiliateRemovalGuard::class);
 
         $app->extend(
-            OrderCommissionRegistration::class,
-            static fn (OrderCommissionRegistration $registration): OrderCommissionRegistration => new NetworkOrderCommissionRegistration($registration),
+            OrderCommissionPipeline::class,
+            static fn (OrderCommissionPipeline $registration): OrderCommissionPipeline => new NetworkOrderCommissionPipeline($registration),
         );
     }
 }

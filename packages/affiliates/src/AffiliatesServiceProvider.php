@@ -30,7 +30,7 @@ use AIArmada\Affiliates\Features\Attribution\EntryPoints\Listeners\VoucherIntegr
 use AIArmada\Affiliates\Features\Attribution\EntryPoints\Middleware\CaptureAffiliateReferralFromPath;
 use AIArmada\Affiliates\Features\Attribution\EntryPoints\Middleware\HydratePublicAffiliateReferralContext;
 use AIArmada\Affiliates\Features\Attribution\EntryPoints\Middleware\TrackAffiliateCookie;
-use AIArmada\Affiliates\Features\Conversions\Api\OrderCommissionRegistration;
+use AIArmada\Affiliates\Features\Conversions\EntryPoints\Listeners\RunOrderCommissionPipeline;
 use AIArmada\Affiliates\Features\Identity\EntryPoints\Listeners\AutoApproveOpenAffiliate;
 use AIArmada\Affiliates\Features\Identity\EntryPoints\Listeners\NotifyConversionRecorded;
 use AIArmada\Affiliates\Features\Identity\EntryPoints\Listeners\NotifyProgramJoined;
@@ -128,7 +128,7 @@ final class AffiliatesServiceProvider extends PackageServiceProvider
             && \class_exists(CommissionAttributionRequired::class)
             && \interface_exists(CartManagerInterface::class)
         ) {
-            $this->app->make(OrderCommissionRegistration::class)->register();
+            Event::listen(CommissionAttributionRequired::class, RunOrderCommissionPipeline::class);
         }
 
         Event::listen(AffiliateProgramJoined::class, NotifyProgramJoined::class);
