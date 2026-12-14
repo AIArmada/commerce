@@ -19,6 +19,7 @@ use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Links\Models\LinkClick;
 use AIArmada\Orders\Events\CommissionAttributionRequired;
 use AIArmada\Orders\Models\Order;
 use Carbon\CarbonImmutable;
@@ -317,8 +318,15 @@ describe('ReportNetworkConversionController', function (): void {
         manageNetworkOffer($offer, $affiliate);
         $link = app(CreateOfferLink::class)->execute((string) $offer->getKey(), (string) $affiliate->getKey());
         $touch = CarbonImmutable::now()->subMinute()->toIso8601String();
+        $click = LinkClick::create([
+            'link_id' => $link->link_id,
+            'subject_type' => $link->link->subject_type,
+            'subject_id' => $link->canonical_tracking_link_id,
+            'occurred_at' => CarbonImmutable::parse($touch),
+            'is_bot' => false,
+        ]);
 
-        $response = reportConversion([
+        $payload = [
             'site' => 'managed-decision.example',
             'link_code' => $link->link->slug,
             'external_reference' => 'MANAGED-TIE',
@@ -327,7 +335,15 @@ describe('ReportNetworkConversionController', function (): void {
             'network_clicked_at' => $touch,
             'attribution_winner' => 'network',
             'attribution_decision_reason' => 'merchant_claim',
-        ], 'site-secret');
+        ];
+
+        expect(reportConversion($payload, 'site-secret')->getStatusCode())->toBe(422)
+            ->and(NetworkConversionLeg::query()->exists())->toBeFalse();
+        $click->update(['is_bot' => true]);
+        expect(reportConversion([...$payload, 'network_click_id' => $click->id], 'site-secret')->getStatusCode())->toBe(422);
+        $click->update(['is_bot' => false]);
+
+        $response = reportConversion([...$payload, 'network_click_id' => $click->id], 'site-secret');
 
         expect($response->getStatusCode())->toBe(200)
             ->and($response->getData(true)['decision'])->toBe([
@@ -335,6 +351,7 @@ describe('ReportNetworkConversionController', function (): void {
                 'attribution_decision_reason' => AttributionDecision::resolve(CarbonImmutable::parse($touch), CarbonImmutable::parse($touch), true)->reason,
             ])
             ->and(NetworkConversionLeg::query()->sole()->status)->toBe(LegStatus::Superseded)
+            ->and(NetworkConversionLeg::query()->sole()->metadata['verified_network_click_id'])->toBe($click->id)
             ->and(AffiliateConversion::query()->exists())->toBeFalse();
     });
 

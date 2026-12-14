@@ -9,6 +9,7 @@ use AIArmada\Affiliates\Features\Merchant\EntryPoints\Middleware\CaptureNetworkR
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 
 function merchantRequest(array $query): Request
 {
@@ -135,19 +136,22 @@ describe('Merchant SDK integration helpers', function (): void {
     test('registers the middleware alias and reads and clears typed referral context', function (): void {
         expect(app('router')->getMiddleware()['affiliates.network_referral'])->toBe(CaptureNetworkReferral::class);
 
-        $request = merchantRequest(['anl' => 'link123', 'sub1' => 'alpha', 'sub3' => 'gamma']);
+        $clickId = (string) Str::uuid();
+        $request = merchantRequest(['anl' => 'link123', 'an_click' => $clickId, 'sub1' => 'alpha', 'sub3' => 'gamma']);
         app(CaptureNetworkReferral::class)->handle($request, static fn ($req) => response('ok'));
         $reader = app(MerchantReferralReader::class);
         $context = $reader->read($request->session());
 
         expect($context?->linkCode)->toBe('link123')
             ->and($context?->clickedAt)->toBeInstanceOf(CarbonImmutable::class)
+            ->and($context?->clickId)->toBe($clickId)
             ->and($context?->subIds)->toBe(['sub1' => 'alpha', 'sub3' => 'gamma']);
 
         $reader->clear($request->session());
 
         expect($reader->read($request->session()))->toBeNull()
-            ->and($request->session()->has('affiliate_network.link_code_sub_ids'))->toBeFalse();
+            ->and($request->session()->has('affiliate_network.link_code_sub_ids'))->toBeFalse()
+            ->and($request->session()->has('affiliate_network.link_code_click_id'))->toBeFalse();
     });
 
     test('queued reports throw for transient server failures', function (): void {
@@ -204,3 +208,13 @@ describe('CaptureNetworkReferral sub id capture', function (): void {
             ->and($fresh->session()->get('affiliate_network.link_code_sub_ids'))->toBe([]);
     });
 });
+
+    test('queued managed reports retain the recorded click identifier', function (): void {
+        configureMerchant();
+        Http::fake(['*' => Http::response(['ok' => true], 200)]);
+        $clickId = (string) Str::uuid();
+        $job = new ReportNetworkConversionJob('link123', 'CLICK-EVIDENCE', 1000, CarbonImmutable::now(), CarbonImmutable::now(), networkClickId: $clickId);
+        $job->handle(app(NetworkPostbackGateway::class));
+
+        Http::assertSent(static fn ($request): bool => $request['network_click_id'] === $clickId);
+    });

@@ -30,6 +30,7 @@ if ($referral !== null) {
         $engineTouchAt,
         (string) $order->currency,
         subIds: $referral->subIds,
+        networkClickId: $referral->clickId,
     );
 
     $decision = $result->decision;
@@ -70,8 +71,10 @@ The `affiliates.network_referral` alias is always registered when a router is av
 Opt into automatic registration after the session middleware using
 `merchant.auto_register_middleware` and `merchant.middleware_group`.
 `MerchantReferralReader::read()` returns the typed click context and its
-`clear()` removes all three referral session keys; clear only after the host
+`clear()` removes all referral session keys; clear only after the host
 has safely recorded the attribution.
+
+Managed referral redirects include `an_click`, the identifier of a persisted human click. The SDK retains it in the typed referral context and transports it as `networkClickId`. The Network verifies the canonical link, click identity and attribution window; it uses the Network-recorded click time rather than the merchant's observed time. Keep the same click identifier on retries. New managed coupon-only reports without verified click evidence are not accepted until canonical redemption evidence is available.
 
 Use the actual paid transaction instant as `$occurredAt`, retaining it unchanged on retries.
 
@@ -84,7 +87,7 @@ job. Use synchronous reporting when the host needs to act on the immediate
 attribution decision; the queued job is delivery-only.
 
 Configure `connect_timeout_seconds` and `timeout_seconds` to bound network
-requests. Reporting is idempotent on (network link or coupon, order reference, event type) —
+requests. Reporting is idempotent on (merchant site, order reference, event type) —
 redeliveries are safe. Persist failed reports in the host application and
 retry them with the same order reference; this client does not provide an
 outbox.
