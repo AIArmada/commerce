@@ -165,3 +165,46 @@ test('an ambiguous reversal keeps the payout reserved for an idempotent reversal
         ->and($operation->last_error_code)->toBe('REVERSAL_OUTCOME_UNKNOWN')
         ->and($operation->lease_expires_at)->toBeNull();
 });
+
+test('reversal refuses inconsistent provider reference evidence', function (): void {
+    $payout = createReversalLeasePayout();
+    $operation = AffiliatePayoutOperation::query()->findOrFail($payout->affiliate_payout_operation_id);
+    $operation->forceFill(['provider_reference' => 'unrelated-transfer'])->save();
+    $probe = new ReversalLeaseProbeProcessor;
+    useReversalProbe($probe);
+
+    expect(app(PayoutReversal::class)->reverse($payout->id))->toBeFalse()
+        ->and($probe->cancellations)->toBe(0)
+        ->and($operation->fresh()->status)->toBe('submitted')
+        ->and($payout->fresh()->status->equals(ProcessingPayout::class))->toBeTrue();
+});
+
+test('cancelled reversal writes cannot report success or release the payout', function (string $stage): void {
+    $payout = createReversalLeasePayout();
+    $operation = AffiliatePayoutOperation::query()->findOrFail($payout->affiliate_payout_operation_id);
+    $probe = new ReversalLeaseProbeProcessor($stage !== 'unknown');
+    useReversalProbe($probe);
+    $veto = true;
+
+    AffiliatePayoutOperation::saving(static function (AffiliatePayoutOperation $candidate) use ($stage, &$veto): bool {
+        return ! ($veto && match ($stage) {
+            'claim' => $candidate->isDirty('status') && $candidate->status === 'reversing',
+            'unknown' => $candidate->isDirty('last_error_code') && $candidate->last_error_code === 'REVERSAL_OUTCOME_UNKNOWN',
+            'terminal' => $candidate->isDirty('status') && $candidate->status === 'reversed',
+        });
+    });
+
+    expect(fn (): bool => app(PayoutReversal::class)->reverse($payout->id))->toThrow(LogicException::class, 'cancelled')
+        ->and($probe->cancellations)->toBe($stage === 'claim' ? 0 : 1)
+        ->and($payout->fresh()->status->equals(ProcessingPayout::class))->toBeTrue()
+        ->and($operation->fresh()->status)->toBe($stage === 'claim' ? 'submitted' : 'reversing')
+        ->and($operation->fresh()->funds_released_at)->toBeNull();
+
+    $veto = false;
+    $operation->refresh()->forceFill(['lease_expires_at' => null])->save();
+    useReversalProbe(new ReversalLeaseProbeProcessor);
+
+    expect(app(PayoutReversal::class)->reverse($payout->id))->toBeTrue()
+        ->and($operation->fresh()->status)->toBe('reversed')
+        ->and($payout->fresh()->status->equals(FailedPayout::class))->toBeTrue();
+})->with(['claim', 'unknown', 'terminal']);

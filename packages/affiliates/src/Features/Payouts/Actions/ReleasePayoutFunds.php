@@ -9,6 +9,7 @@ use AIArmada\Affiliates\Features\Payouts\Api\PayoutRelease;
 use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayout;
 use AIArmada\Affiliates\Features\Payouts\Queries\PayoutOperationQuery;
 use Carbon\CarbonImmutable;
+use LogicException;
 
 final readonly class ReleasePayoutFunds implements PayoutRelease
 {
@@ -21,7 +22,9 @@ final readonly class ReleasePayoutFunds implements PayoutRelease
 
             if ($this->settlement->release($payoutId)) {
                 $operation = PayoutOperationQuery::forPayout($payout)->lockForUpdate()->firstOrFail();
-                $operation->forceFill(['funds_released_at' => CarbonImmutable::now()])->save();
+                if (! $operation->forceFill(['funds_released_at' => CarbonImmutable::now()])->save()) {
+                    throw new LogicException('Payout release evidence write was cancelled.');
+                }
             }
         }, attempts: 3);
     }

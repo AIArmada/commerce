@@ -65,15 +65,20 @@ final readonly class ReverseStripePayout implements PayoutReversal
                     return ['result' => false];
                 }
 
-                if ($payout->external_reference === null && $operation->provider_reference === null) {
+                $reference = $payout->external_reference ?? $operation->provider_reference;
+                if ($reference === null || mb_trim($reference) === ''
+                    || ($payout->external_reference !== null && $operation->provider_reference !== null
+                        && $payout->external_reference !== $operation->provider_reference)) {
                     return ['result' => false];
                 }
 
-                $operation->forceFill([
+                if (! $operation->forceFill([
                     'status' => 'reversing',
                     'last_error_code' => null,
                     'lease_expires_at' => CarbonImmutable::now()->addMinutes(5),
-                ])->save();
+                ])->save()) {
+                    throw new LogicException('Payout reversal claim write was cancelled.');
+                }
 
                 return [
                     'request' => PayoutRequestQuery::fromPayout($payout, []),
@@ -106,11 +111,20 @@ final readonly class ReverseStripePayout implements PayoutReversal
                     return false;
                 }
 
+                $reference = $payout->external_reference ?? $operation->provider_reference;
+                if ($reference !== $claim['request']->externalReference
+                    || ($payout->external_reference !== null && $operation->provider_reference !== null
+                        && $payout->external_reference !== $operation->provider_reference)) {
+                    return false;
+                }
+
                 if (! $cancelled) {
-                    $operation->forceFill([
+                    if (! $operation->forceFill([
                         'last_error_code' => 'REVERSAL_OUTCOME_UNKNOWN',
                         'lease_expires_at' => null,
-                    ])->save();
+                    ])->save()) {
+                        throw new LogicException('Payout reversal outcome write was cancelled.');
+                    }
 
                     return false;
                 }
@@ -122,11 +136,13 @@ final readonly class ReverseStripePayout implements PayoutReversal
                     ['provider' => 'stripe', 'provider_status' => 'reversed'],
                 );
 
-                $operation->refresh()->forceFill([
+                if (! $operation->refresh()->forceFill([
                     'status' => 'reversed',
                     'last_error_code' => null,
                     'lease_expires_at' => null,
-                ])->save();
+                ])->save()) {
+                    throw new LogicException('Payout reversal completion write was cancelled.');
+                }
 
                 return true;
             });
