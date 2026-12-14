@@ -239,28 +239,12 @@ class AffiliateConversion extends Model
         static::creating(function (self $conversion): void {
             self::stampConversionRate($conversion);
 
-            if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
-                return;
-            }
 
-            if ($conversion->owner_id !== null) {
-                return;
-            }
-
-            if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->autoAssignOnCreate) {
-                return;
-            }
-
-            $owner = OwnerContext::resolve();
-
-            if ($owner) {
-                $conversion->owner_type = $owner->getMorphClass();
-                $conversion->owner_id = $owner->getKey();
-            }
         });
 
         static::saving(function (self $conversion): void {
             if (! $conversion->exists) {
+                self::assignOwner($conversion);
                 $conversion->payer_reference = self::resolvePayer($conversion);
             }
 
@@ -371,6 +355,28 @@ class AffiliateConversion extends Model
     public function isPaid(): bool
     {
         return $this->paid_at !== null;
+    }
+
+    private static function assignOwner(self $conversion): void
+    {
+        if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
+            return;
+        }
+
+        if ($conversion->owner_id !== null) {
+            return;
+        }
+
+        if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->autoAssignOnCreate) {
+            return;
+        }
+
+        $owner = OwnerContext::resolve();
+
+        if ($owner) {
+            $conversion->owner_type = $owner->getMorphClass();
+            $conversion->owner_id = $owner->getKey();
+        }
     }
 
     private static function resolvePayer(self $conversion): string

@@ -283,21 +283,21 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
     public function auditAllAffiliateBalances(string $affiliateId): array
     {
         $identity = $this->assertAuditIdentity($affiliateId);
-        $currencies = array_map(static fn ($balance): string => $balance->currency, $this->balances->forAffiliate($affiliateId));
+        $balances = $this->balances->forAffiliate($affiliateId);
 
         $audits = [];
 
-        foreach ($currencies as $currency) {
-            $audits[(string) $currency] = $this->auditBalance($affiliateId, (string) $currency, $identity);
+        foreach ($balances as $balance) {
+            $audits[$balance->payerReference . '|' . $balance->currency] = $this->auditBalance($affiliateId, $balance->currency, $balance->payerReference, $identity);
         }
 
         return $audits;
     }
 
     /** @return array<string, int|string|bool> */
-    public function auditAffiliateBalance(string $affiliateId, string $currency): array
+    public function auditAffiliateBalance(string $affiliateId, string $currency, string $payerReference): array
     {
-        return $this->auditBalance($affiliateId, $currency, $this->assertAuditIdentity($affiliateId));
+        return $this->auditBalance($affiliateId, $currency, $payerReference, $this->assertAuditIdentity($affiliateId));
     }
 
     private function assertAuditIdentity(string $affiliateId): int
@@ -317,10 +317,10 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
     }
 
     /** @return array<string, int|string|bool> */
-    private function auditBalance(string $affiliateId, string $currency, int $connectionIdentity): array
+    private function auditBalance(string $affiliateId, string $currency, string $payerReference, int $connectionIdentity): array
     {
         $currency = mb_strtoupper($currency);
-        $audit = $this->statistics->balanceAudit($affiliateId, $currency, $connectionIdentity);
+        $audit = $this->statistics->balanceAudit($affiliateId, $currency, $payerReference, $connectionIdentity);
         $approvedCommissions = $audit->approvedMinor;
         $directPaidClawbacks = $audit->directPaidClawbacksMinor;
         $completedPayoutConversions = 0;
@@ -329,6 +329,7 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
             $completed = AffiliatePayout::query()->forOwner()
                 ->whereKey($ids)
                 ->where('status', CompletedPayout::value())
+                ->where('payer_reference', $payerReference)
                 ->whereRaw('UPPER(currency) = ?', [$currency])
                 ->pluck('id');
 
@@ -339,6 +340,7 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
 
         $reservedOperations = AffiliatePayoutOperation::query()
             ->where('affiliate_id', $affiliateId)
+            ->where('payer_reference', $payerReference)
             ->whereRaw('UPPER(currency) = ?', [$currency])
             ->whereNotNull('payout_sequence')
             ->whereNull('funds_released_at');
@@ -349,11 +351,12 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
             ->whereHas('payout', static fn (Builder $query): Builder => $query->whereIn('status', [PendingPayout::value(), ProcessingPayout::value()]))
             ->sum('amount_minor');
         $expectedAvailable = $approvedCommissions + $completedPayoutConversions - $paidOut - $pendingPayouts - $directPaidClawbacks;
-        $actualAvailable = $this->balances->find($affiliateId, $currency)->availableMinor ?? 0;
+        $actualAvailable = $this->balances->find($affiliateId, $currency, $payerReference)->availableMinor ?? 0;
         $discrepancy = $expectedAvailable - $actualAvailable;
 
         return [
             'affiliate_id' => $affiliateId,
+            'payer_reference' => $payerReference,
             'currency' => $currency,
             'expected_available_minor' => $expectedAvailable,
             'actual_available_minor' => $actualAvailable,
