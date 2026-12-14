@@ -26,6 +26,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use LogicException;
 use Spatie\ModelStates\HasStates;
 
 /**
@@ -223,7 +224,7 @@ class AffiliateConversion extends Model
     {
         static::updating(function (self $conversion): void {
             if ($conversion->isDirty(['participation_grant_id', 'accepted_external_leg_id']) || ($conversion->participation_grant_id !== null && $conversion->isDirty(['affiliate_id', 'affiliate_program_id', 'affiliate_link_id', 'affiliate_promotion_code_id', 'source_scope', 'source_ref', 'external_reference', 'event_type', 'origin', 'idempotency_key', 'owner_id', 'owner_type', 'occurred_at']))) {
-                throw new \LogicException('Accepted external participation identity is immutable.');
+                throw new LogicException('Accepted external participation identity is immutable.');
             }
         });
 
