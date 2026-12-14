@@ -430,7 +430,10 @@ describe('ReportNetworkConversionController', function (): void {
             networkClickId: $click->id,
         );
         $verifier = Mockery::mock(MerchantEventEvidenceVerifier::class);
-        $verifier->shouldReceive('verify')->with($site->id, 'MANAGED-TIE', 'purchase')->times(3)->andReturn($evidence);
+        $replayEvidence = $evidence;
+        $verifier->shouldReceive('verify')->with($site->id, 'MANAGED-TIE', 'purchase')->times(6)->andReturnUsing(function () use (&$replayEvidence): VerifiedMerchantEvent {
+            return $replayEvidence;
+        });
         $verifier->shouldReceive('verify')->with($site->id, 'MANAGED-TIE-2', 'purchase')->once()->andReturn(new VerifiedMerchantEvent(
             provider: $evidence->provider,
             providerEventId: $evidence->providerEventId,
@@ -503,6 +506,39 @@ describe('ReportNetworkConversionController', function (): void {
         expect(reportConversion([...$payload, 'network_click_id' => $click->id], 'site-secret')->getData(true)['duplicate'])->toBeTrue()
             ->and(reportConversion([...$payload, 'network_click_id' => $click->id, 'external_reference' => 'MANAGED-TIE-2'], 'site-secret')->getStatusCode())->toBe(409)
             ->and(NetworkConversionLeg::query()->count())->toBe(1);
+
+        $replayEvidence = new VerifiedMerchantEvent(
+            provider: $evidence->provider,
+            providerEventId: $evidence->providerEventId,
+            scopeReference: $site->id,
+            externalReference: 'MANAGED-TIE',
+            eventType: 'purchase',
+            revenueMinor: 5000,
+            currency: 'MYR',
+            occurredAt: $occurredAt,
+            engineTouchAt: CarbonImmutable::parse($touch),
+            networkClickId: $click->id,
+            localOrderId: (string) Order::factory()->paid()->create()->getKey(),
+        );
+
+        expect(reportConversion([...$payload, 'network_click_id' => $click->id], 'site-secret')->getStatusCode())->toBe(409);
+
+        $replayEvidence = new VerifiedMerchantEvent(
+            provider: $evidence->provider,
+            providerEventId: 'different-provider-event',
+            scopeReference: $site->id,
+            externalReference: 'MANAGED-TIE',
+            eventType: 'purchase',
+            revenueMinor: 5000,
+            currency: 'MYR',
+            occurredAt: $occurredAt,
+            engineTouchAt: CarbonImmutable::parse($touch),
+            networkClickId: $click->id,
+        );
+
+        expect(reportConversion([...$payload, 'network_click_id' => $click->id], 'site-secret')->getStatusCode())->toBe(409)
+            ->and(NetworkConversionLeg::query()->count())->toBe(1)
+            ->and(AffiliateConversion::query()->exists())->toBeFalse();
     });
 
     test('engine wins ties and supersedes the network leg without payable balance or fulfillment', function (): void {
@@ -731,7 +767,7 @@ test('managed coupon redemption requires independent single-use evidence and pre
 
     $source = Mockery::mock(MerchantEventEvidenceVerifier::class);
     foreach (['MANAGED-REDEMPTION' => 'proof-1', 'MANAGED-REDEMPTION-2' => 'proof-2'] as $reference => $redemptionReference) {
-        $source->shouldReceive('verify')->with($site->id, $reference, 'purchase')->once()->andReturn(new VerifiedMerchantEvent(
+        $source->shouldReceive('verify')->with($site->id, $reference, 'purchase')->times($reference === 'MANAGED-REDEMPTION' ? 2 : 1)->andReturn(new VerifiedMerchantEvent(
             provider: 'test-source',
             providerEventId: $reference,
             scopeReference: $site->id,
@@ -786,7 +822,7 @@ test('managed promotion passes accept one verified event and never make a scan p
             redeemedAt: $at,
         ));
     }
-    $sourceVerifier->shouldReceive('verify')->with($site->id, 'MANAGED-PASS', 'purchase')->once()->andReturn(new VerifiedMerchantEvent(
+    $sourceVerifier->shouldReceive('verify')->with($site->id, 'MANAGED-PASS', 'purchase')->twice()->andReturn(new VerifiedMerchantEvent(
         provider: 'test-source',
         providerEventId: 'pass-event-1',
         scopeReference: $site->id,
