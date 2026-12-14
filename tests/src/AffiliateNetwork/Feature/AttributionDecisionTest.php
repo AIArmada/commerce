@@ -303,7 +303,8 @@ describe('attribution decision', function (): void {
         $snapshot = decisionNetworkAttributionSnapshot($this->link, now()->subHour()->toIso8601String());
         $replacementAffiliate = createTestAffiliate();
         $snapshot['affiliate_id'] = (string) $replacementAffiliate->getKey();
-        $this->link->update(['affiliate_id' => (string) $replacementAffiliate->getKey()]);
+        expect(fn () => $this->link->update(['affiliate_id' => (string) $replacementAffiliate->getKey()]))->toThrow(LogicException::class);
+        $this->link->newQuery()->whereKey($this->link->getKey())->update(['affiliate_id' => (string) $replacementAffiliate->getKey()]);
         app()->instance('request', Request::create('/orders/replay', 'GET'));
 
         $order = Order::factory()->paid()->create([
