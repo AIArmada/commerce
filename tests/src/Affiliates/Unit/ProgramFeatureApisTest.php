@@ -499,3 +499,16 @@ test('cancelled program relinquishment preserves membership', function (): void 
         ->and(app(ProgramMembershipReader::class)->find($this->affiliate->id, $this->program->id)?->id)->toBe($membership->id);
     Event::assertNotDispatched(AffiliateProgramLeft::class);
 });
+
+
+test('cancelled native membership review preserves the pending decision', function (bool $approve): void {
+    $this->program->update(['requires_approval' => true]);
+    $membership = app(ProgramEnrollment::class)->join($this->affiliate->id, $this->program->id);
+    Event::fake([AffiliateProgramJoined::class]);
+    AffiliateProgramMembership::updating(fn (AffiliateProgramMembership $model): bool => $model->id !== $membership->id);
+    $review = app(MembershipReviewApi::class);
+
+    expect(fn () => $approve ? $review->approve($membership->id) : $review->reject($membership->id))->toThrow(RuntimeException::class, 'was cancelled')
+        ->and(app(ProgramMembershipReader::class)->find($this->affiliate->id, $this->program->id)?->status)->toBe(MembershipStatus::Pending->value);
+    Event::assertNotDispatched(AffiliateProgramJoined::class);
+})->with([true, false]);

@@ -17,6 +17,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use LogicException;
+use RuntimeException;
 
 final readonly class ReviewProgramMembership implements MembershipReviewApi
 {
@@ -66,21 +67,25 @@ final readonly class ReviewProgramMembership implements MembershipReviewApi
         }
 
         if ($status === MembershipStatus::Rejected) {
-            $membership->update([
+            if (! $membership->update([
                 'status' => MembershipStatus::Rejected,
                 'rejected_at' => CarbonImmutable::now(),
-            ]);
+            ])) {
+                throw new RuntimeException('Program membership rejection was cancelled.');
+            }
 
             return true;
         }
 
-        $membership->update([
+        if (! $membership->update([
             'status' => MembershipStatus::Approved,
             'approved_at' => CarbonImmutable::now(),
             'approved_by' => $approvedBy,
             'rejected_at' => null,
             'suspended_at' => null,
-        ]);
+        ])) {
+            throw new RuntimeException('Program membership approval was cancelled.');
+        }
 
         $joined = $membership->joinReference($affiliate->reference, $program);
         $connection->afterCommit(fn () => $this->events->dispatch(new AffiliateProgramJoined($joined)));
