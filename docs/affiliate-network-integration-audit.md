@@ -495,3 +495,13 @@ Recognition of a negative merchant credit is not yet cash refund, netting, custo
 - Current head `b4452ad86abd430cafb9efa0b133095f9d3f6e46`, 147 commits, 313 changed files. [Exact-head CI 49289135180](https://github.com/AIArmada/commerce/actions/runs/49289135180): {"success":22,"skipped":2} at inspection. No running jobs at inspection.
 
 Payer isolation audit: native `AffiliateBalance` still has unique affiliate/currency; `ApplyConversionAccounting`, `BalanceReader`, manual/scheduled allocation, reservation/release, operation sequencing and provider requests must all be cut over together to an explicit immutable approved payer reference. Do not infer payer from creator owner, merchant site, program or source string, and do not introduce a temporary compatibility partition. Legal payer and custody/provider approvals are external gates (Q09); no approved actual mapping or account is assumed. Complete cross-authority all-ingress arbitration, explicit credit allocations and actual provider reconciliation, payer-separated ledger and payout batch acceptance, omnichannel/Filament/consumer gates, and RIZQ native adoption. No schema rollout or production payment activation (Q10).
+
+
+### Final verification checkpoint and subsequent payout hardening
+
+- [CI 49289135180](https://github.com/AIArmada/commerce/actions/runs/49289135180) completed successfully at `b4452ad8`: 22 successful jobs, two optional cache/history jobs skipped, no failures. All eight Pest shards, static analysis, Dune checks, PostgreSQL integration, both Signals capacity gates and independent consumer proof passed.
+- `e0bbad6b`: scheduled claim, payout creation, audit event and reservation writes reject cancelled persistence and roll back atomically; four-stage retry regression.
+- `bb2b2bdd`: no local payout UUID may substitute for a missing provider reference. Unreferenced provider completion remains unknown; a stale/unrecorded result cannot be reported as completed. Submission and reconciliation regressions added.
+- Latest implementation HEAD: `bb2b2bddcc3b206e0e8b8f65f11a766c9eeaaec9`. [CI 49291242519](https://github.com/AIArmada/commerce/actions/runs/49291242519) is running; the two subsequent changes are not yet verified. Earlier run 49291089076 was superseded, not a passing run.
+
+Remaining engineering: explicit immutable host-approved payer partition across native conversion, balance, reservation, payout, release and provider routing; credit allocation and verified creator settlement; cross-authority event arbitration and remaining consumer/Filament acceptance; RIZQ adoption. Do not infer payer identities, implement compatibility paths, or activate real-money processing without approved legal/provider/data decisions.
