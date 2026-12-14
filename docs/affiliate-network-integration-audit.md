@@ -517,3 +517,18 @@ Remaining engineering: explicit immutable host-approved payer partition across n
 - [`87d33594`](https://github.com/AIArmada/commerce/commit/87d335942a285181e5dcdd100f5dfc3b89fc2d96): capture owner in the guarded status closure and remove redundant nullsafe access identified by PHPStan; document the new reference contract. Implementation HEAD at recording: `87d335942a285181e5dcdd100f5dfc3b89fc2d96`. Exact-head runtime verification pending.
 
 These are reference-integrity and transaction-boundary changes, not independent verification of actual disbursement. Remaining acceptance: immutable host-approved payer partition throughout native ledger, reservations, release and provider routing; explicit merchant credit allocation, independently verified creator settlement, cross-authority direct/managed arbitration, remaining Filament and omnichannel/consumer acceptance and exact-head RIZQ adoption. External Q09/Q10 payer, custody/provider/legal and live-data decisions remain unresolved. No compatibility, backfill, payment activation or schema rollout.
+
+
+## Merchant statement recovery, atomic conversion accounting and authorized credit allocation — 2026-12-14
+
+Implementation #130 checkpoint: `f2aee84bb769ab67e4ca9ac905697a4c459ca782`.
+
+- `04afc019`: scheduled merchant statements recover eligible unbilled prior periods when no explicit start is supplied; explicit date boundaries remain authoritative. Regression covers late billing and repeat execution.
+- `2f8e05d6`: all conversion accounting persistence rejects vetoed writes, including balance creation, status, maturity, external fraud rejection and holding-marker persistence. Atomic failure/retry regressions added.
+- `e40203f2`: independently authorized merchant credit allocations, immutable allocation references and ordered locking; exact replay, same merchant/site/owner/currency, remaining credit and receivable bounds, atomic projections and void protection. Host authorization is required. Cash receipt and credit application are different evidence; `credit_settled` is not cash-paid and cannot release cash-gated creator earnings. Both Filament statement contexts and receivables reporting expose the distinction.
+- `00bd7fd0`: fix import-order diagnostic and add model-level void protection. Static analysis passed on CI 49302245736 before supersession.
+- `f2aee84b`: native bridge regression proving credit-only settlement cannot unlock cash-gated creator earnings; Filament action execution and both surfaces wiring coverage.
+
+Verification: prior `87d33594` run 49299270030 passed all eight Pest shards, static analysis, Dune, independent consumer proof and both Signals capacity gates; PostgreSQL and aggregate CI were cancelled on supersession. Run 49301026208 reported a Pint import-order failure, fixed above; no waiver. Exact-head [CI 49302719718](https://github.com/AIArmada/commerce/actions/runs/49302719718) is not yet complete. Do not claim exact-head acceptance.
+
+Explicit independent statement credit allocation is implemented, pending exact-head verification. This does not authorize cash refunds, cross-merchant netting or credit-funded creator cash payouts. Remaining: payer-separated native ledger and routing with explicit approved payer identity; all-ingress economic-event arbitration (including local paid-order replay); independently verified creator settlement; full consumer/Filament/omnichannel acceptance and exact-head RIZQ adoption. Q09/Q10 actual legal/provider and deployed-data approvals remain open. No backwards compatibility, backfill or real-money activation.
