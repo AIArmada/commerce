@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Data\SettlementStatus;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\GenerateMerchantStatement;
@@ -162,4 +163,53 @@ it('voids only the authorized statement while preserving unrelated creator legs'
         ->and($otherReceivables['outstanding'][$otherStatement->site_id . '|MYR']['fee_minor'])->toBe(200)
         ->and($otherReceivables['outstanding'][$otherStatement->site_id . '|MYR']['payout_minor'])->toBe(800)
         ->and($creatorReceivables)->toBe(['unbilled' => [], 'outstanding' => []]);
+});
+
+it('bills late posted prior-period obligations exactly once without including pending or future legs', function (): void {
+    $site = AffiliateSite::factory()->verified()->create();
+    $offer = AffiliateOffer::factory()->published()->forSite($site)->create();
+    $old = CarbonImmutable::parse('2026-08-10T12:00:00Z');
+    $current = CarbonImmutable::parse('2026-10-10T12:00:00Z');
+    $oldLeg = NetworkConversionLeg::factory()->forOffer($offer)->create(['occurred_at' => $old, 'commission_minor' => 1000, 'payout_minor' => 1000]);
+    $currentLeg = NetworkConversionLeg::factory()->forOffer($offer)->create(['occurred_at' => $current, 'commission_minor' => 2000, 'payout_minor' => 2000]);
+    $late = NetworkConversionLeg::factory()->forOffer($offer)->pending()->create(['occurred_at' => $old, 'commission_minor' => 3000, 'payout_minor' => 3000]);
+    $future = NetworkConversionLeg::factory()->forOffer($offer)->create(['occurred_at' => $current->addMonth(), 'commission_minor' => 4000, 'payout_minor' => 4000]);
+
+    $arguments = ['--period-end' => '2026-10-31T23:59:59Z', '--issue' => true];
+
+    $this->artisan('affiliate-network:generate-statements', $arguments)->assertSuccessful();
+
+    $first = MerchantStatement::query()->sole();
+    expect($first->commission_minor)->toBe(3000)
+        ->and($first->period_start->toDateString())->toBe('2026-08-01')
+        ->and($first->status)->toBe(SettlementStatus::Issued)
+        ->and($oldLeg->fresh()->statement_id)->toBe($first->id)
+        ->and($currentLeg->fresh()->statement_id)->toBe($first->id)
+        ->and($late->fresh()->statement_id)->toBeNull()
+        ->and($future->fresh()->statement_id)->toBeNull();
+
+    $late->forceFill(['status' => LegStatus::Posted])->save();
+
+    $this->artisan('affiliate-network:generate-statements', $arguments)->assertSuccessful();
+    $this->artisan('affiliate-network:generate-statements', $arguments)->assertSuccessful();
+
+    $second = MerchantStatement::query()->whereKeyNot($first->id)->sole();
+    expect($second->commission_minor)->toBe(3000)
+        ->and($late->fresh()->statement_id)->toBe($second->id)
+        ->and($first->fresh()->commission_minor)->toBe(3000)
+        ->and($future->fresh()->statement_id)->toBeNull()
+        ->and(MerchantStatement::query()->count())->toBe(2);
+});
+
+it('honors an explicitly bounded statement period and rejects an inverted period', function (): void {
+    $site = AffiliateSite::factory()->verified()->create();
+    $offer = AffiliateOffer::factory()->published()->forSite($site)->create();
+    $before = NetworkConversionLeg::factory()->forOffer($offer)->create(['occurred_at' => CarbonImmutable::parse('2026-09-30T12:00:00Z')]);
+    $inside = NetworkConversionLeg::factory()->forOffer($offer)->create(['occurred_at' => CarbonImmutable::parse('2026-10-01T12:00:00Z')]);
+
+    $this->artisan('affiliate-network:generate-statements', ['--period-start' => '2026-11-01T00:00:00Z', '--period-end' => '2026-10-31T23:59:59Z'])->assertFailed();
+    $this->artisan('affiliate-network:generate-statements', ['--period-start' => '2026-10-01T00:00:00Z', '--period-end' => '2026-10-31T23:59:59Z'])->assertSuccessful();
+
+    expect($before->fresh()->statement_id)->toBeNull()
+        ->and($inside->fresh()->statement_id)->toBe(MerchantStatement::query()->sole()->id);
 });

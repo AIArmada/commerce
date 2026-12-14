@@ -727,6 +727,8 @@ php artisan affiliate-network:reconcile [--offer={offerId}] [--repair] [--fail-o
 # Mature pending legs whose locking window elapsed
 php artisan affiliate-network:lock-matured [--as-of=...]
 
-# Generate statements for a period (defaults to last month), optionally issue
+# Generate unbilled statements through last month, optionally restrict the period and issue
 php artisan affiliate-network:generate-statements [--period-start=...] [--period-end=...] [--issue]
 ```
+
+Without an explicit period start, statement generation includes eligible, previously unbilled legs from earlier periods through the selected cutoff. Each merchant/currency statement records the earliest eligible occurrence month as its period start. Late-posted legs appear on a subsequent statement; issued statements are never reopened or rewritten. An explicit start restricts the selection to the requested window.

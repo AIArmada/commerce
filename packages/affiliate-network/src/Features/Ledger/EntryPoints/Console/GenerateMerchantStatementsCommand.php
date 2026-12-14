@@ -16,8 +16,8 @@ use Illuminate\Database\Eloquent\Model;
 final class GenerateMerchantStatementsCommand extends Command
 {
     protected $signature = 'affiliate-network:generate-statements
-                            {--period-start= : Period start (defaults to the start of last month)}
-                            {--period-end= : Period end (defaults to the end of last month)}
+                            {--period-start= : Optional earliest occurrence (defaults to all unbilled prior periods)}
+                            {--period-end= : Period end (defaults to the end of the previous month or selected start month)}
                             {--issue : Issue draft statements immediately}';
 
     protected $description = 'Generate merchant statements from posted conversion legs';
@@ -32,19 +32,36 @@ final class GenerateMerchantStatementsCommand extends Command
             return self::FAILURE;
         }
 
-        $periodStart = $this->resolveDate('period-start') ?? CarbonImmutable::now()->subMonthNoOverflow()->startOfMonth();
-        $periodEnd = $this->resolveDate('period-end') ?? $periodStart->endOfMonth();
+        $periodStart = $this->resolveDate('period-start');
+        $periodEnd = $this->resolveDate('period-end') ?? ($periodStart ?? CarbonImmutable::now()->subMonthNoOverflow())->endOfMonth();
+
+        if ($periodStart !== null && $periodStart->gt($periodEnd)) {
+            $this->error('Statement period start must not be after the period end.');
+
+            return self::FAILURE;
+        }
 
         $leg = new NetworkConversionLeg;
         $site = new $siteModel;
+        if ($leg->getConnection() !== $site->getConnection()) {
+            $this->error('Merchant statement generation requires a shared database connection.');
+
+            return self::FAILURE;
+        }
+
         $groups = $leg->getConnection()->query()->fromSub(NetworkConversionLeg::query()->withoutGlobalScopes()->billable()->toBase(), 'legs')
             ->join($site->getTable() . ' as sites', 'sites.id', '=', 'legs.site_id')
             ->whereNull('legs.statement_id')
-            ->whereBetween('legs.occurred_at', [$periodStart, $periodEnd])
+            ->where('legs.occurred_at', '<=', $periodEnd)
             ->select(['legs.site_id', 'legs.commission_currency', 'sites.owner_type', 'sites.owner_id'])
-            ->distinct()
+            ->selectRaw('MIN(legs.occurred_at) AS first_occurrence')
+            ->groupBy('legs.site_id', 'legs.commission_currency', 'sites.owner_type', 'sites.owner_id')
             ->orderBy('legs.site_id')
             ->orderBy('legs.commission_currency');
+
+        if ($periodStart !== null) {
+            $groups->where('legs.occurred_at', '>=', $periodStart);
+        }
 
         $ownerEnabled = OwnerScopeConfigFactory::fromConfig('affiliate-network.owner')->enabled;
         $currentOwner = OwnerContext::resolve();
@@ -82,8 +99,11 @@ final class GenerateMerchantStatementsCommand extends Command
                     $owners[$key] = OwnerContext::fromTypeAndIdOrFail($group->owner_type, $group->owner_id);
                 }
 
-                $run = function () use ($generate, $issue, $lastSiteId, $lastCurrency, $periodStart, $periodEnd): void {
-                    $statement = $generate->execute($lastSiteId, $lastCurrency, $periodStart, $periodEnd);
+                $statementStart = $periodStart ?? CarbonImmutable::parse((string) $group->first_occurrence)
+                    ->setTimezone($periodEnd->getTimezone())->startOfMonth();
+
+                $run = function () use ($generate, $issue, $lastSiteId, $lastCurrency, $statementStart, $periodEnd): void {
+                    $statement = $generate->execute($lastSiteId, $lastCurrency, $statementStart, $periodEnd);
 
                     if ((bool) $this->option('issue')) {
                         $issue->execute((string) $statement->getKey());
