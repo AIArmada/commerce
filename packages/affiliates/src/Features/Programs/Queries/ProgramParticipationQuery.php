@@ -7,6 +7,7 @@ namespace AIArmada\Affiliates\Features\Programs\Queries;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateLifecycleReference;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramParticipationScope;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
+use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramParticipationGrant;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -53,5 +54,32 @@ final readonly class ProgramParticipationQuery
         }
 
         return [$grant, $program];
+    }
+
+    public function assertMembershipOrigin(AffiliateProgramMembership $membership, AffiliateProgramParticipationGrant $grant): void
+    {
+        $connection = $grant->getConnection();
+
+        if ($membership->getConnection() !== $connection || $connection->transactionLevel() === 0) {
+            throw new LogicException('Delegated membership requires a shared active transaction.');
+        }
+
+        if ($membership->program_id !== $grant->program_id || $membership->affiliate_id !== $grant->affiliate_id || $membership->participation_grant_id === null) {
+            throw new AuthorizationException('Delegated membership has a different program or affiliate identity.');
+        }
+
+        $origin = AffiliateProgramParticipationGrant::query()->withoutGlobalScope('program_owner')
+            ->whereKey($membership->participation_grant_id)
+            ->where('program_id', $grant->program_id)
+            ->where('program_owner_type', $grant->program_owner_type)
+            ->where('program_owner_id', $grant->program_owner_id)
+            ->where('affiliate_id', $grant->affiliate_id)
+            ->where('affiliate_owner_type', $grant->affiliate_owner_type)
+            ->where('affiliate_owner_id', $grant->affiliate_owner_id)
+            ->sharedLock()->first();
+
+        if ($origin === null) {
+            throw new AuthorizationException('Delegated membership has a different originating owner identity.');
+        }
     }
 }
