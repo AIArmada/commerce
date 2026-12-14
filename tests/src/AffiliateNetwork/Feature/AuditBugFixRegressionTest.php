@@ -186,9 +186,14 @@ it('de-duplicates postbacks by reference while owner scoping is enabled', functi
         return AffiliateOfferLink::factory()->forOffer($offer)->forAffiliateId((string) $affiliate->getKey())->create(['currency' => 'MYR']);
     });
 
+    $payload = [
+        'external_reference' => 'OWNED-DEDUPE',
+        'occurred_at' => CarbonImmutable::now()->toIso8601String(),
+    ];
+
     [$first, $second] = OwnerContext::withOwner($owner, fn (): array => [
-        auditReport($link, ['external_reference' => 'OWNED-DEDUPE']),
-        auditReport($link, ['external_reference' => 'OWNED-DEDUPE']),
+        auditReport($link, $payload),
+        auditReport($link, $payload),
     ]);
 
     expect($first->getData(true)['duplicate'])->toBeFalse()
