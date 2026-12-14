@@ -8,6 +8,8 @@ use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Data\NetworkLegSnapshot;
 use AIArmada\AffiliateNetwork\Data\NotificationPayload;
 use AIArmada\AffiliateNetwork\Data\PayoutOperator;
+use AIArmada\AffiliateNetwork\Data\VerifiedManagedEvent;
+use AIArmada\AffiliateNetwork\Data\VerifiedManagedRedemption;
 use AIArmada\AffiliateNetwork\Events\ApplicationApproved;
 use AIArmada\AffiliateNetwork\Events\ApplicationSubmitted;
 use AIArmada\AffiliateNetwork\Events\NetworkConversionRecorded;
@@ -22,11 +24,16 @@ use AIArmada\AffiliateNetwork\Features\Catalog\Actions\CreateOffer;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\ApplyToOffer;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferApplication;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\FulfillConversionLeg;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\PostConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
+use AIArmada\Affiliates\Contracts\MerchantLedger;
+use AIArmada\Affiliates\Data\ExternalConversion;
 use AIArmada\Affiliates\Enums\CommissionType;
 use AIArmada\Affiliates\Enums\ProgramStatus;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliatePromotionCode;
+use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateRemoval;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramParticipationAdministration;
@@ -191,6 +198,7 @@ test('managed promotion assets retain the issuing grant across merchant and crea
     config([
         'affiliate-network.owner.enabled' => true,
         'affiliate-network.owner.include_global' => false,
+        'affiliate-network.locking.default_days' => 0,
         'affiliates.owner.enabled' => true,
         'affiliates.owner.include_global' => false,
         'affiliates.owner.auto_assign_on_create' => true,
@@ -265,11 +273,43 @@ test('managed promotion assets retain the issuing grant across merchant and crea
         ->and($coupons->forSite($site->id, $coupon->code)?->id)->toBe($coupon->id)
         ->and($coupons->forSite($site->id, $pass->code)?->id)->toBe($pass->id);
 
+    $occurredAt = CarbonImmutable::now()->startOfSecond();
+    $redemption = new VerifiedManagedRedemption('test-provider', 'delegated-redemption-1', 'delegated-evidence-1', $coupon->canonical_promotion_code_id, $site->id, $program->id, $affiliate->id, 'DELEGATED-ORDER-1', 'purchase', 10000, 'MYR', $occurredAt, $occurredAt);
+    $event = new VerifiedManagedEvent('test-source', 'delegated-event-1', $site->id, 'DELEGATED-ORDER-1', 'purchase', 10000, 'MYR', $occurredAt, null, null, $redemption->evidenceReference);
+    $leg = OwnerContext::withOwner($creator, fn () => app(PostConversionLeg::class)->execute(
+        $offer->id, $affiliate->id, 10000, 'MYR', 'DELEGATED-ORDER-1',
+        couponCode: $coupon->code, siteId: $site->id, occurredAt: $occurredAt, redemption: $redemption, sourceEvidence: $event,
+    ));
+
+    expect($leg->participation_grant_id)->toBe($grant)
+        ->and($leg->participation_accepted_at)->not->toBeNull()
+        ->and($leg->status)->toBe(LegStatus::Posted);
+
+    expect(fn () => app(MerchantLedger::class)->postExternalConversion(new ExternalConversion(
+        source: 'marketplace', sourceScope: $site->id, sourceRef: 'forged', affiliateId: $affiliate->id,
+        revenueMinor: 10000, currency: 'MYR', externalReference: 'DELEGATED-ORDER-1',
+        commissionMinor: $leg->payout_minor + 1, occurredAt: $occurredAt,
+        programId: $program->id, affiliatePromotionCodeId: $coupon->canonical_promotion_code_id,
+        participationGrantId: $grant, acceptedLegId: $leg->id,
+    )))->toThrow(InvalidArgumentException::class);
+
     expect(OwnerContext::withOwner($merchant, fn (): bool => $grants->revoke($grant)))->toBeTrue()
         ->and($links->bySlugUnscoped($slug, true))->toBeNull()
         ->and($coupons->forSite($site->id, $coupon->code))->toBeNull()
         ->and($coupons->forSite($site->id, $pass->code))->toBeNull()
         ->and($links->bySlugUnscoped($otherSlug, true)?->id)->toBe($otherLink->id);
+
+    $fulfilled = app(FulfillConversionLeg::class)->execute($leg->id);
+    expect($fulfilled->fulfilled_at)->not->toBeNull();
+
+    OwnerContext::withOwner($creator, function () use ($leg, $grant): void {
+        $conversion = AffiliateConversion::query()->where('accepted_external_leg_id', $leg->id)->sole();
+
+        expect($conversion->participation_grant_id)->toBe($grant)
+            ->and($conversion->commission_minor)->toBe($leg->payout_minor);
+    });
+
+    expect(app(FulfillConversionLeg::class)->execute($leg->id)->fulfilled_at)->not->toBeNull();
 
     $replacementGrant = $issue($scope);
     expect($replacementGrant)->not->toBe($grant)
