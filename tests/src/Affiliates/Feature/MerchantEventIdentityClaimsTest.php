@@ -2,10 +2,13 @@
 
 declare(strict_types=1);
 
+use AIArmada\Affiliates\Features\Attribution\Api\MerchantEventCorrectionClaims;
 use AIArmada\Affiliates\Features\Attribution\Api\MerchantEventIdentityClaims;
 use AIArmada\Affiliates\Features\Attribution\Api\MerchantEventIdentityConflict;
 use AIArmada\Affiliates\Features\Attribution\Api\VerifiedInvoiceAllocation;
+use AIArmada\Affiliates\Features\Attribution\Api\VerifiedMerchantCorrection;
 use AIArmada\Affiliates\Features\Attribution\Api\VerifiedMerchantEvent;
+use AIArmada\Affiliates\Features\Attribution\Models\MerchantEventCorrection;
 use AIArmada\Affiliates\Features\Attribution\Models\MerchantEventIdentity;
 use AIArmada\Affiliates\Features\Attribution\Models\MerchantEventPosting;
 use AIArmada\Affiliates\Features\Attribution\Models\MerchantInvoiceLine;
@@ -150,4 +153,27 @@ test('verified remote economic events bind one immutable financial route within 
     $posting = MerchantEventPosting::query()->sole();
     expect(fn () => $posting->update(['route' => 'network']))->toThrow(LogicException::class)
         ->and(fn () => $posting->delete())->toThrow(LogicException::class);
+});
+
+test('verified corrections share the original immutable financial route and reject cross-provider aliases', function (): void {
+    $events = app(MerchantEventIdentityClaims::class);
+    $corrections = app(MerchantEventCorrectionClaims::class);
+    $event = merchantIdentityEvidence('remote-reference');
+    $events->assertOrClaim($event);
+    $connection = (new MerchantEventPosting)->getConnection();
+    $connection->transaction(fn () => $events->bindPosting($event, 'engine', spl_object_id($connection)));
+    $correction = new VerifiedMerchantCorrection('provider', 'refund-1', $event->provider, $event->providerEventId, $event->scopeReference, $event->externalReference, $event->eventType, 'refund-reference', 'adjust', 5000, 4000, 'MYR', $event->occurredAt);
+
+    expect(fn () => $connection->transaction(fn () => $corrections->assertClaimed($correction, 'engine', spl_object_id($connection))))->toThrow(MerchantEventIdentityConflict::class)
+        ->and(fn () => $corrections->assertOrClaim($correction, 'network'))->toThrow(MerchantEventIdentityConflict::class);
+
+    $corrections->assertOrClaim($correction, 'engine');
+    $corrections->assertOrClaim($correction, 'engine');
+    $connection->transaction(fn () => $corrections->assertClaimed($correction, 'engine', spl_object_id($connection)));
+
+    $alias = new VerifiedMerchantCorrection('other-provider', 'refund-2', $event->provider, $event->providerEventId, $event->scopeReference, $event->externalReference, $event->eventType, 'refund-reference', 'adjust', 5000, 4000, 'MYR', $event->occurredAt);
+
+    expect(fn () => $corrections->assertOrClaim($alias, 'engine'))->toThrow(MerchantEventIdentityConflict::class)
+        ->and(MerchantEventCorrection::query()->count())->toBe(1)
+        ->and(fn () => MerchantEventCorrection::query()->sole()->update(['route' => 'network']))->toThrow(LogicException::class);
 });

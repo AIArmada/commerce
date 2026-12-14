@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\AffiliateNetwork\Features\Ledger\Actions;
 
 use AIArmada\AffiliateNetwork\Contracts\ManagedProgramCommission;
+use AIArmada\AffiliateNetwork\Contracts\ProgramAttributionAuthority;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Data\VerifiedManagedCorrection;
 use AIArmada\AffiliateNetwork\Events\ConversionAdjusted;
@@ -146,6 +147,7 @@ final class AdjustConversionLeg
 
             if ($sourceCorrection !== null) {
                 $sourceCorrection->assertMatches($original->toSnapshot(), $adjustmentReference, 'adjust', $currentRevenue, $targetRevenue);
+                app(ProgramAttributionAuthority::class)->assertManagedCorrectionClaim($sourceCorrection, spl_object_id($connection));
 
                 if (NetworkConversionLeg::query()->withoutGlobalScopes()->where('source_event_key', $sourceCorrection->key())->exists()) {
                     throw new InvalidArgumentException('Source correction is already bound to a commercial event.');

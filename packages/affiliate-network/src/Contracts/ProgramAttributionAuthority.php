@@ -18,6 +18,8 @@ interface ProgramAttributionAuthority
 
     public function verifyManagedCorrection(string $siteId, string $externalReference, string $eventType, string $correctionReference, string $operation): VerifiedManagedCorrection;
 
+    public function assertManagedCorrectionClaim(VerifiedManagedCorrection $correction, int $connectionIdentity): void;
+
     /** @return array{attribution_winner: string, attribution_decision_reason: string} */
     public function decide(?CarbonImmutable $engineTouch, CarbonImmutable $networkTouch, ?string $reportedWinner, ?string $reportedReason, bool $managed): array;
 }

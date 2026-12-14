@@ -11,10 +11,12 @@ use AIArmada\AffiliateNetwork\Drivers\ExternalProgramAttributionAuthority;
 use AIArmada\AffiliateNetwork\Exceptions\CommercialEventConflict;
 use AIArmada\Affiliates\Features\Attribution\Api\AttributionDecision;
 use AIArmada\Affiliates\Features\Attribution\Api\MerchantCorrectionEvidenceVerifier;
+use AIArmada\Affiliates\Features\Attribution\Api\MerchantEventCorrectionClaims;
 use AIArmada\Affiliates\Features\Attribution\Api\MerchantEventEvidenceVerifier;
 use AIArmada\Affiliates\Features\Attribution\Api\MerchantEventIdentityClaims;
 use AIArmada\Affiliates\Features\Attribution\Api\MerchantEventIdentityConflict;
 use AIArmada\Affiliates\Features\Attribution\Api\VerifiedInvoiceAllocation;
+use AIArmada\Affiliates\Features\Attribution\Api\VerifiedMerchantCorrection;
 use AIArmada\Affiliates\Features\Attribution\Api\VerifiedMerchantEvent;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
@@ -110,11 +112,12 @@ final class AffiliateProgramAttributionAuthority implements ProgramAttributionAu
 
         $evidence = app(MerchantCorrectionEvidenceVerifier::class)->verify($siteId, $externalReference, $eventType, $correctionReference, $operation);
 
-        if ($evidence === null) {
+        if ($evidence === null || $evidence->scopeReference !== $siteId || $evidence->externalReference !== $externalReference
+            || $evidence->eventType !== $eventType || $evidence->correctionReference !== $correctionReference || $evidence->operation !== $operation) {
             throw new InvalidArgumentException('Managed conversion correction is not verified.');
         }
 
-        return new VerifiedManagedCorrection(
+        $verified = new VerifiedManagedCorrection(
             $evidence->provider,
             $evidence->providerCorrectionId,
             $evidence->originalProvider,
@@ -129,6 +132,29 @@ final class AffiliateProgramAttributionAuthority implements ProgramAttributionAu
             mb_strtoupper($evidence->currency),
             $evidence->occurredAt,
         );
+
+        app(MerchantEventCorrectionClaims::class)->assertOrClaim($evidence, 'network');
+
+        return $verified;
+    }
+
+    public function assertManagedCorrectionClaim(VerifiedManagedCorrection $correction, int $connectionIdentity): void
+    {
+        app(MerchantEventCorrectionClaims::class)->assertClaimed(new VerifiedMerchantCorrection(
+            $correction->provider,
+            $correction->providerCorrectionId,
+            $correction->originalProvider,
+            $correction->originalProviderEventId,
+            $correction->scopeReference,
+            $correction->externalReference,
+            $correction->eventType,
+            $correction->correctionReference,
+            $correction->operation,
+            $correction->previousRevenueMinor,
+            $correction->newRevenueMinor,
+            $correction->currency,
+            $correction->occurredAt,
+        ), 'network', $connectionIdentity);
     }
 
     public function decide(?CarbonImmutable $engineTouch, CarbonImmutable $networkTouch, ?string $reportedWinner, ?string $reportedReason, bool $managed): array

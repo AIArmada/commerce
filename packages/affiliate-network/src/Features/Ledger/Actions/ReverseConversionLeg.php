@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\AffiliateNetwork\Features\Ledger\Actions;
 
 use AIArmada\AffiliateNetwork\Contracts\NetworkLedger;
+use AIArmada\AffiliateNetwork\Contracts\ProgramAttributionAuthority;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Data\PayoutOperator;
 use AIArmada\AffiliateNetwork\Data\VerifiedManagedCorrection;
@@ -90,6 +91,7 @@ final class ReverseConversionLeg
 
             if ($sourceCorrection !== null) {
                 $sourceCorrection->assertMatches($locked->toSnapshot(), 'void', 'reverse', $netRevenue, 0);
+                app(ProgramAttributionAuthority::class)->assertManagedCorrectionClaim($sourceCorrection, spl_object_id($locked->getConnection()));
 
                 if (NetworkConversionLeg::query()->withoutGlobalScopes()->where('source_event_key', $sourceCorrection->key())->exists()) {
                     throw new InvalidArgumentException('Source correction is already bound to a commercial event.');

@@ -33,6 +33,11 @@ final class ExternalProgramAttributionAuthority implements ProgramAttributionAut
         throw AffiliatesNotInstalled::forFeature('managed source correction verification');
     }
 
+    public function assertManagedCorrectionClaim(VerifiedManagedCorrection $correction, int $connectionIdentity): void
+    {
+        throw AffiliatesNotInstalled::forFeature('managed source correction verification');
+    }
+
     public function decide(?CarbonImmutable $engineTouch, CarbonImmutable $networkTouch, ?string $reportedWinner, ?string $reportedReason, bool $managed): array
     {
         if ($managed) {

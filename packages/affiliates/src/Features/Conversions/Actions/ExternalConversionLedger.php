@@ -10,6 +10,7 @@ use AIArmada\Affiliates\Data\PostedConversion;
 use AIArmada\Affiliates\Events\AffiliateConversionRecorded;
 use AIArmada\Affiliates\Features\Attribution\Api\AttributionConversionReader;
 use AIArmada\Affiliates\Features\Attribution\Api\MerchantCorrectionEvidenceVerifier;
+use AIArmada\Affiliates\Features\Attribution\Api\MerchantEventCorrectionClaims;
 use AIArmada\Affiliates\Features\Attribution\Api\MerchantEventEvidenceVerifier;
 use AIArmada\Affiliates\Features\Attribution\Api\MerchantEventIdentityClaims;
 use AIArmada\Affiliates\Features\Attribution\Api\PromotionCodeAdministration;
@@ -228,6 +229,9 @@ final readonly class ExternalConversionLedger implements MerchantLedger, Verifie
                 throw new InvalidArgumentException('Verified service correction does not match the original payment.');
             }
 
+            app(MerchantEventCorrectionClaims::class)->assertOrClaim($evidence, 'engine');
+            app(MerchantEventCorrectionClaims::class)->assertClaimed($evidence, 'engine', spl_object_id($connection));
+
             $key = self::correctionKey($evidence);
             $terms = self::correctionTerms($evidence);
             $existing = AffiliateConversion::query()->withoutOwnerScope()->where('verified_correction_key', $key)->first();
@@ -268,17 +272,12 @@ final readonly class ExternalConversionLedger implements MerchantLedger, Verifie
 
     private static function correctionKey(VerifiedMerchantCorrection $evidence): string
     {
-        return hash('sha256', json_encode([$evidence->provider, $evidence->providerCorrectionId], JSON_THROW_ON_ERROR));
+        return $evidence->identityKey();
     }
 
     private static function correctionTerms(VerifiedMerchantCorrection $evidence): string
     {
-        return hash('sha256', json_encode([
-            $evidence->provider, $evidence->providerCorrectionId, $evidence->originalProvider, $evidence->originalProviderEventId,
-            $evidence->scopeReference, $evidence->externalReference, $evidence->eventType, $evidence->correctionReference,
-            $evidence->operation, $evidence->previousRevenueMinor, $evidence->newRevenueMinor, $evidence->currency,
-            $evidence->occurredAt->utc()->toISOString(),
-        ], JSON_THROW_ON_ERROR));
+        return $evidence->termsHash();
     }
 
     public function postExternalConversion(ExternalConversion $draft): ?PostedConversion

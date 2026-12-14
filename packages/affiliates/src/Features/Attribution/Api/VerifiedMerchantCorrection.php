@@ -23,4 +23,37 @@ final readonly class VerifiedMerchantCorrection
         public string $currency,
         public CarbonImmutable $occurredAt,
     ) {}
+
+    public function identityKey(): string
+    {
+        return hash('sha256', json_encode([$this->provider, $this->providerCorrectionId], JSON_THROW_ON_ERROR));
+    }
+
+    public function originalIdentityKey(): string
+    {
+        return hash('sha256', json_encode([$this->originalProvider, $this->originalProviderEventId], JSON_THROW_ON_ERROR));
+    }
+
+    public function commercialKey(): string
+    {
+        return hash('sha256', json_encode([$this->scopeReference, $this->externalReference, $this->eventType], JSON_THROW_ON_ERROR));
+    }
+
+    public function referenceKey(): string
+    {
+        return hash('sha256', json_encode([$this->commercialKey(), $this->correctionReference], JSON_THROW_ON_ERROR));
+    }
+
+    public function termsHash(): string
+    {
+        return hash('sha256', json_encode([
+            $this->originalIdentityKey(),
+            $this->referenceKey(),
+            $this->operation,
+            $this->previousRevenueMinor,
+            $this->newRevenueMinor,
+            mb_strtoupper($this->currency),
+            $this->occurredAt->utc()->startOfSecond()->toIso8601String(),
+        ], JSON_THROW_ON_ERROR));
+    }
 }
