@@ -218,6 +218,7 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
         }
 
         $tierCommission = (int) round($orderAmountMinor * $tier->commission_rate_basis_points / 10000);
+
         return max(0, $tierCommission - $defaultCommission);
     }
 
