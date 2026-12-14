@@ -61,7 +61,7 @@ final readonly class UpdatePayoutStatus
             $locked = AffiliatePayout::query()->lockForUpdate()->whereKey($payout->getKey())->firstOrFail();
             $owner = OwnerContext::fromTypeAndIdOrFail($locked->owner_type, $locked->owner_id);
 
-            return OwnerContext::withOwner($owner, function () use ($locked, $status, $notes, $metadata, $retainNote, $connection, $providerLease): AffiliatePayout {
+            return OwnerContext::withOwner($owner, function () use ($locked, $status, $notes, $metadata, $retainNote, $connection, $providerLease, $owner): AffiliatePayout {
                 $from = $locked->status;
                 $newStatus = PayoutStatus::fromString($status, $locked);
 
@@ -74,7 +74,7 @@ final readonly class UpdatePayoutStatus
                     $providerOutstanding = $operation !== null && in_array($operation->status, ['submitting', 'submitted', 'unknown', 'reversing'], true);
 
                     if (($providerOutstanding || $providerLease !== null)
-                        && (! $providerOutstanding || $providerLease === null || $operation?->lease_expires_at?->toISOString() !== $providerLease)) {
+                        && (! $providerOutstanding || $providerLease === null || $operation->lease_expires_at?->toISOString() !== $providerLease)) {
                         throw new PayoutCompletionBlockedException('An unresolved provider operation must be reconciled before changing payout status.');
                     }
                 }
