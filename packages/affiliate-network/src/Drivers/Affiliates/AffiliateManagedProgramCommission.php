@@ -44,7 +44,7 @@ final readonly class AffiliateManagedProgramCommission implements ManagedProgram
         $this->assertProgram($programId, $ownerType, $ownerId, $connectionIdentity);
 
         if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled && $ownerType !== null && $ownerId !== null
-            && ($profile->reference->ownerType !== $ownerType || $profile->reference->ownerId !== ($ownerId === null ? null : (string) $ownerId))) {
+            && ($profile->reference->ownerType !== $ownerType || $profile->reference->ownerId !== (string) $ownerId)) {
             $eligible = $this->participation->lockEligible($affiliateId, $programId, new ProgramParticipationScope($siteId, $offerId, $operatorReference), $occurredAt, $connectionIdentity);
 
             if ($eligible->programOwnerType !== $ownerType || $eligible->programOwnerId !== (string) $ownerId
