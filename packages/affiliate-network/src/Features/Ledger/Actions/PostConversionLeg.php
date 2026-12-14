@@ -100,7 +100,7 @@ final class PostConversionLeg
                 $pricingCurrency = $this->pricingCurrency($offer, $site?->budgetCurrency);
                 $resolvedCurrency = mb_strtoupper((string) ($currency ?? $pricingCurrency ?? config('affiliate-network.currency.default', 'MYR')));
 
-                if ($offer->managedProgramId !== null && $status === LegStatus::Superseded) {
+                if ($status === LegStatus::Superseded) {
                     $commission = $feeBp = $fee = $payout = 0;
                     $tierRateBp = $tierMinVolume = null;
                 } elseif ($offer->managedProgramId !== null) {

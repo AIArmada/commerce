@@ -8,7 +8,6 @@ use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Queries\ResolveLegOwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerContext;
-use Illuminate\Support\Facades\DB;
 
 final class SupersedeConversionLeg
 {
@@ -29,7 +28,7 @@ final class SupersedeConversionLeg
      */
     private function supersede(NetworkConversionLeg $leg, string $reason, array $decisionMetadata): NetworkConversionLeg
     {
-        return DB::transaction(function () use ($leg, $reason, $decisionMetadata): NetworkConversionLeg {
+        return $leg->getConnection()->transaction(function () use ($leg, $reason, $decisionMetadata): NetworkConversionLeg {
             $locked = NetworkConversionLeg::query()
                 ->withoutGlobalScopes()
                 ->whereKey($leg->getKey())
@@ -42,6 +41,12 @@ final class SupersedeConversionLeg
 
             $locked->forceFill([
                 'status' => LegStatus::Superseded,
+                'commission_minor' => 0,
+                'fee_minor' => 0,
+                'fee_bp' => 0,
+                'payout_minor' => 0,
+                'tier_rate_bp' => null,
+                'tier_min_volume_minor' => null,
                 'metadata' => array_merge(
                     $locked->metadata ?? [],
                     ['superseded_reason' => $reason],

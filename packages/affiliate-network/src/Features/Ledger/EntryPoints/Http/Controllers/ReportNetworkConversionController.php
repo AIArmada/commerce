@@ -112,6 +112,11 @@ final class ReportNetworkConversionController extends Controller
             return response()->json(['message' => 'Coupon not found.'], 404);
         }
 
+        if ($link instanceof OfferLinkRecord && $coupon instanceof OfferCouponRecord
+            && ($link->offerId !== $coupon->offerId || $link->affiliateId !== $coupon->affiliateId)) {
+            return response()->json(['message' => 'Link and coupon refer to different attribution targets.'], 422);
+        }
+
         $offerId = $link instanceof OfferLinkRecord
             ? $link->offerId
             : ($coupon instanceof OfferCouponRecord ? $coupon->offerId : null);

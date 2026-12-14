@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\AffiliateNetwork\Data\LegStatus;
+use AIArmada\AffiliateNetwork\Features\Attribution\Actions\AssignOfferCoupon;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Ledger\EntryPoints\Http\Controllers\ReportNetworkConversionController;
@@ -137,6 +138,25 @@ describe('ReportNetworkConversionController', function (): void {
             ->and(AffiliateConversion::where('external_reference', 'ORDER-1')->count())->toBe(1);
     });
 
+    test('rejects a coupon belonging to a different creator on the same merchant site', function (): void {
+        [, $offer, , $link] = postbackFixtures('conflicting-attribution.example');
+        [, , $other] = postbackFixtures('other-attribution.example');
+        $offer->update(['requires_approval' => false]);
+        $coupon = app(AssignOfferCoupon::class)->execute((string) $offer->getKey(), (string) $other->getKey(), 'OTHER-CREATOR');
+
+        $response = reportConversion([
+            'site' => 'conflicting-attribution.example',
+            'link_code' => $link->link->slug,
+            'coupon_code' => $coupon->code,
+            'external_reference' => 'CONFLICTING-ATTRIBUTION',
+            'revenue_minor' => 5000,
+        ], 'site-secret');
+
+        expect($response->getStatusCode())->toBe(422)
+            ->and(NetworkConversionLeg::query()->exists())->toBeFalse()
+            ->and($link->fresh()->conversions)->toBe(0);
+    });
+
     test('redeliveries return existing state without touching counters', function (): void {
         [$site, $offer, $affiliate, $link] = postbackFixtures('redeliver.example');
 
@@ -145,6 +165,7 @@ describe('ReportNetworkConversionController', function (): void {
             'link_code' => $link->link->slug,
             'external_reference' => 'ORDER-9',
             'revenue_minor' => 5000,
+            'occurred_at' => CarbonImmutable::now()->toIso8601String(),
         ];
 
         $first = reportConversion($payload, 'site-secret');
@@ -196,6 +217,8 @@ describe('ReportNetworkConversionController', function (): void {
         ], 'site-secret')->getData(true);
 
         expect($finalized->status)->toBe(LegStatus::Superseded)
+            ->and($finalized->commission_minor)->toBe(0)
+            ->and($finalized->payout_minor)->toBe(0)
             ->and($finalized->metadata['attribution_winner'])->toBe('engine')
             ->and($finalized->metadata['attribution_decision_reason'])->toBe('last_touch')
             ->and($duplicate['duplicate'])->toBeTrue()
@@ -313,6 +336,8 @@ describe('ReportNetworkConversionController', function (): void {
 
         expect($payload['decision'])->toBe(['attribution_winner' => 'engine', 'attribution_decision_reason' => 'last_touch'])
             ->and($leg->status)->toBe(LegStatus::Superseded)
+            ->and($leg->commission_minor)->toBe(0)
+            ->and($leg->payout_minor)->toBe(0)
             ->and($leg->metadata['attribution_winner'])->toBe('engine')
             ->and($leg->metadata['attribution_decision_reason'])->toBe('last_touch')
             ->and($link->fresh()->conversions)->toBe(1)
@@ -327,11 +352,14 @@ describe('ReportNetworkConversionController', function (): void {
         [, , , $link] = postbackFixtures('decision-redeliver.example');
         $networkClickedAt = CarbonImmutable::now()->subMinutes(3);
 
+        $occurredAt = CarbonImmutable::now()->toIso8601String();
+
         $first = reportConversion([
             'site' => 'decision-redeliver.example',
             'link_code' => $link->link->slug,
             'external_reference' => 'ORDER-FIRST-DECISION',
             'revenue_minor' => 2500,
+            'occurred_at' => $occurredAt,
             'engine_touch_at' => $networkClickedAt->subMinute()->toIso8601String(),
             'network_clicked_at' => $networkClickedAt->toIso8601String(),
         ], 'site-secret')->getData(true);
@@ -341,6 +369,7 @@ describe('ReportNetworkConversionController', function (): void {
             'link_code' => $link->link->slug,
             'external_reference' => 'ORDER-FIRST-DECISION',
             'revenue_minor' => 2500,
+            'occurred_at' => $occurredAt,
             'engine_touch_at' => $networkClickedAt->addMinute()->toIso8601String(),
             'network_clicked_at' => $networkClickedAt->toIso8601String(),
         ], 'site-secret')->getData(true);
