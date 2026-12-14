@@ -764,3 +764,10 @@ Remaining: exact-head runtime and CI remediation, host-specific physical evidenc
 - `1a8051cf` adds a Filament operator review page behind explicit host permissions and evidence policy bindings. The page reads claim history and sends versioned review transitions through the Affiliates domain API, preserving owner scoping, independent corroboration and server-controlled appeal deadlines. Includes operator regression and docs. RIZQ candidate `dc2a0aa3db11de0c1f105c27e24090c678f3061c` pins this implementation for CI.
 
 Remaining: exact-head CI and remediation, actual host notification delivery and evidence provider configuration, Filament browser/operator acceptance, risk/incentive/regulated-program scenario evidence and final consumer release pin. Q09/Q10 actual legal, custody, retention and deployed-data decisions remain external. No compatibility, legacy, backfill, production activation or merge.
+
+### Canonical documentation and consumer verification follow-up
+
+- [Commerce CI 49386214367](https://github.com/AIArmada/commerce/actions/runs/49386214367) passed static analysis, Dune integration/standalone and independent affiliate consumer proof on `1a8051cf` at inspection; remaining jobs were not fully accepted.
+- [RIZQ CI 49386294610](https://github.com/AIArmada/rizq/actions/runs/49386294610) passed at `dc2a0aa3` against `1a8051cf`.
+- `67beeb9c76cffa658dafdc586cee961bb0327602` updates the routing map, installation migration inventory, managed enrollment and commission authority, remote replay, gross funding and verified cash/credit settlement documentation. This commit changes documentation only. It removes stale descriptions of implicit activation, mirrored reversals and duplicate calculation. RIZQ candidate `8c9c4ffbcfe8f6ccf261b7abfb7e0601b2402084` pins the exact new head.
+- Both Commerce pull requests have no inline review threads at inspection. Exact-head runtime and operator browser acceptance, real provider/notification bindings and Q09/Q10 external approval remain outstanding. No merge or live activation.
