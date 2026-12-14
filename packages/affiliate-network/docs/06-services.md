@@ -109,7 +109,7 @@ result is auto-approved.
 | `CheckOfferCaps` | `checkReason(string $offerId, ?string $affiliateId = null, int $proposedPayoutMinor = 0, ?CarbonImmutable $at = null): ?string`; `check(...): void` |
 | `GenerateMerchantStatement` | `execute(string $siteId, string $currency, CarbonImmutable $periodStart, CarbonImmutable $periodEnd): MerchantStatement` |
 | `IssueMerchantStatement` | `execute(string $statementId): MerchantStatement`; `assertIssuable(MerchantStatement $statement): void` |
-| `MarkMerchantStatementPaid` | `execute(string $statementId, string $paymentReference): MerchantStatement` |
+| `MarkMerchantStatementPaid` | `execute(string $statementId, string $paymentReference): MerchantStatement`; requires a bound `MerchantPaymentVerifier` returning independently verified evidence for the exact statement, site, currency and positive gross commission. |
 | `VoidMerchantStatement` | `execute(string $statementId): MerchantStatement` |
 | `ReconcileOfferLedger` | `execute(string $offerId, bool $repairCounters = false): array` |
 | `RecordOrderAttribution` | `writeTouch(Order $order, ?string $clickedAt): void`; `writeAttribution(Order $order, array $attribution): void`; `writeDecision(Order $order, array $metadata, string $winner, string $reason): void` |
@@ -282,3 +282,8 @@ There are no aliases or compatibility shims. Update imports directly.
 `UpsertOfferDeal` serializes concurrent submissions on the owning offer row, including when no active deal exists. The offer and deal must share the same database connection. Existing dated deal records are not collapsed or constrained by a new uniqueness policy.
 
 Payout operator is an explicit offer setting (`host-manual` or `affiliate-ledger`), copied onto each financial leg and inherited by adjustments and reversals. Changing an offer affects new obligations only. Local managed catalog sync selects `affiliate-ledger`; external catalog sync selects `host-manual`. Merely enabling the Affiliates integration does not change an existing obligation's operator. A selected but unavailable ledger fails closed. Fulfillment receipts record a handoff or operator evidence, not independent confirmation of cash payment.
+
+
+### Independent merchant payment confirmation
+
+The host binds `MerchantPaymentVerifier` to a trusted payment-provider or reconciliation implementation. A reference entered by an operator is only a lookup key, never proof of payment. The verifier must return a confirmed `VerifiedMerchantPayment` from an independent source; a missing verifier, unavailable evidence, mismatched amount, currency, merchant or statement, future confirmation, or reused provider transaction fails closed. The confirmation identity is unique across statements. A paid status alone does not unlock pay-when-paid creator fulfillment. The Filament verify-payment action is available only when the verifier is bound. No payment provider is enabled by default. Zero/negative net statements require a separate credit/noncash reconciliation policy; they are not cash payments.
