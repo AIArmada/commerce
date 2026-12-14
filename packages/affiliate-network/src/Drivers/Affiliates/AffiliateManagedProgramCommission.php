@@ -27,19 +27,24 @@ final readonly class AffiliateManagedProgramCommission implements ManagedProgram
         }
     }
 
-    /** @return array{commission: int, schedule: array<string, mixed>} */
-    public function resolve(string $programId, ?string $ownerType, string | int | null $ownerId, ?string $subjectType, ?string $subjectKey, string $affiliateId, int $revenueMinor, string $currency, string $eventType, CarbonImmutable $occurredAt, bool $commit, int $connectionIdentity): array
+    public function assertEligible(string $programId, ?string $ownerType, string | int | null $ownerId, string $affiliateId, ?string $currency, CarbonImmutable $occurredAt, int $connectionIdentity): void
     {
         $this->assertProgram($programId, $ownerType, $ownerId, $connectionIdentity);
 
         $terms = $this->programs->commissionTerms($programId, $connectionIdentity, $occurredAt);
         $membership = $this->memberships->find($affiliateId, $programId);
 
-        if (! $terms->active || $terms->currency !== mb_strtoupper($currency)
+        if (! $terms->active || ($currency !== null && $terms->currency !== mb_strtoupper($currency))
             || $membership === null || ! $membership->active || $membership->approvedAt === null
             || CarbonImmutable::parse($membership->approvedAt)->greaterThan($occurredAt)) {
-            throw new InvalidArgumentException('Managed conversion requires an active program, matching currency and approved membership.');
+            throw new InvalidArgumentException('Managed promotion requires an active program, matching currency and approved membership.');
         }
+    }
+
+    /** @return array{commission: int, schedule: array<string, mixed>} */
+    public function resolve(string $programId, ?string $ownerType, string | int | null $ownerId, ?string $subjectType, ?string $subjectKey, string $affiliateId, int $revenueMinor, string $currency, string $eventType, CarbonImmutable $occurredAt, bool $commit, int $connectionIdentity): array
+    {
+        $this->assertEligible($programId, $ownerType, $ownerId, $affiliateId, $currency, $occurredAt, $connectionIdentity);
 
         $context = [
             'program_id' => $programId,

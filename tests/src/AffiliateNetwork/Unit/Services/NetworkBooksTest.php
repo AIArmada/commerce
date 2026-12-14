@@ -566,3 +566,18 @@ it('commits canonical managed commission and reserves funding atomically only on
         ->and($site->fresh()->prepaid_balance_minor)->toBe(3300)
         ->and($promotion->fresh()->current_uses)->toBe(1);
 });
+
+it('requires canonical program membership before issuing a managed promotion link or coupon', function (): void {
+    $affiliate = createTestAffiliate();
+    $site = AffiliateSite::factory()->verified()->create();
+    $offer = AffiliateOffer::factory()->published()->forSite($site)->create([
+        'requires_approval' => false,
+        'currency' => 'MYR',
+    ]);
+    manageNetworkOffer($offer, $affiliate);
+
+    AffiliateProgramMembership::query()->where('program_id', $offer->managed_program_id)->delete();
+
+    expect(fn () => app(\AIArmada\AffiliateNetwork\Features\Attribution\Actions\CreateOfferLink::class)->execute((string) $offer->getKey(), (string) $affiliate->getKey()))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => app(\AIArmada\AffiliateNetwork\Features\Attribution\Actions\AssignOfferCoupon::class)->execute((string) $offer->getKey(), (string) $affiliate->getKey(), 'UNAPPROVED'))->toThrow(InvalidArgumentException::class);
+});

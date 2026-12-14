@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace AIArmada\AffiliateNetwork\Features\Attribution\Actions;
 
 use AIArmada\AffiliateNetwork\Contracts\AffiliateIdentityResolver;
+use AIArmada\AffiliateNetwork\Contracts\ManagedProgramCommission;
+use AIArmada\AffiliateNetwork\Exceptions\AffiliatesNotInstalled;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Catalog\Api\CatalogApi;
 use AIArmada\AffiliateNetwork\Features\Catalog\Api\OfferRecord;
@@ -70,6 +72,23 @@ final class CreateOfferLink
 
         return $connection->transaction(function () use ($offer, $affiliateId, $options, $targetUrl, $connection): AffiliateOfferLink {
             $this->affiliateProfileGuard->lockForWrite($affiliateId, spl_object_id($connection));
+
+            if ($offer->managedProgramId !== null) {
+                if (! app()->bound(ManagedProgramCommission::class)) {
+                    throw AffiliatesNotInstalled::forFeature('managed promotion');
+                }
+
+                $lockedOffer = $this->catalog->lockOfferUnscoped($offer->id, spl_object_id($connection));
+                $lockedSite = $this->sites->lockSiteUnscoped($offer->siteId, spl_object_id($connection));
+
+                if ($lockedOffer === null || $lockedSite === null || ! $lockedSite->isVerified()
+                    || $lockedOffer->siteId !== $lockedSite->id || $lockedOffer->managedProgramId !== $offer->managedProgramId
+                    || ! $lockedOffer->isActiveAt(CarbonImmutable::now())) {
+                    throw new RuntimeException('Managed promotion offer or site changed during issuance.');
+                }
+
+                app(ManagedProgramCommission::class)->assertEligible($offer->managedProgramId, $lockedSite->ownerType, $lockedSite->ownerId, $affiliateId, $lockedOffer->currency, CarbonImmutable::now(), spl_object_id($connection));
+            }
 
             $offerLink = AffiliateOfferLink::create([
                 'offer_id' => $offer->id,
