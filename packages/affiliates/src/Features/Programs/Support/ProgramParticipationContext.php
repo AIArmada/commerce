@@ -15,7 +15,8 @@ final class ProgramParticipationContext
 
     /**
      * @template TResult
-     * @param Closure(): TResult $operation
+     *
+     * @param  Closure(): TResult  $operation
      * @return TResult
      */
     public function within(AffiliateProgramParticipationGrant $grant, Closure $operation): mixed

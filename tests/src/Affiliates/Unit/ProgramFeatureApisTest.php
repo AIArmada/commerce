@@ -23,6 +23,7 @@ use AIArmada\Affiliates\States\Active;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Event;
 
 beforeEach(function (): void {
@@ -453,7 +454,7 @@ test('cross-owner participation requires an exact merchant grant and preserves b
         ->and($join($scope)->id)->toBe($membership->id)
         ->and(OwnerContext::withOwner($creator, fn (): bool => AffiliateProgram::query()->whereKey($program->id)->exists()))->toBeFalse()
         ->and(fn () => OwnerContext::withOwner($creator, fn (): bool => AffiliateProgramMembership::query()->findOrFail($membership->id)->update(['status' => MembershipStatus::Approved])))->toThrow(AuthorizationException::class)
-        ->and(fn () => OwnerContext::withOwner($foreign, fn (): bool => $grants->review($grant, true)))->toThrow(\Illuminate\Database\Eloquent\ModelNotFoundException::class);
+        ->and(fn () => OwnerContext::withOwner($foreign, fn (): bool => $grants->review($grant, true)))->toThrow(ModelNotFoundException::class);
 
     expect(OwnerContext::withOwner($merchant, fn (): bool => $grants->review($grant, true)))->toBeTrue()
         ->and($join($scope)->active)->toBeTrue()

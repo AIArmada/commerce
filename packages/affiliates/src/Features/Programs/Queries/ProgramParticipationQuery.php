@@ -10,6 +10,7 @@ use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramParticipationGrant;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Str;
 use LogicException;
 
 final readonly class ProgramParticipationQuery
@@ -23,7 +24,7 @@ final readonly class ProgramParticipationQuery
             throw new LogicException('Program participation requires a shared active transaction.');
         }
 
-        if ($affiliate->ownerType === null || $affiliate->ownerId === null) {
+        if (! Str::isUuid($programId) || $affiliate->ownerType === null || $affiliate->ownerId === null) {
             throw new AuthorizationException('Delegated participation requires an owned affiliate.');
         }
 

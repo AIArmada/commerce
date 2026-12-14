@@ -74,7 +74,7 @@ final readonly class AdministerProgramParticipation implements ProgramParticipat
 
             if ($existing !== null) {
                 if ($existing->affiliate_owner_type !== $identity->ownerType || $existing->affiliate_owner_id !== $identity->ownerId
-                    || $existing->expires_at?->toIso8601String() !== $expiresAt?->toIso8601String()) {
+                    || $existing->expires_at?->utc()->toIso8601String() !== $expiresAt?->utc()->toIso8601String()) {
                     throw new InvalidArgumentException('An existing grant has different immutable terms.');
                 }
 
