@@ -38,7 +38,7 @@ final readonly class AffiliateAcceptedExternalConversionAuthorization implements
             throw new InvalidArgumentException('External posting does not match its accepted commercial obligation.');
         }
 
-        if ($draft->participationGrantId !== null && $leg->participationAcceptedAt !== null) {
+        if ($draft->participationGrantId !== null) {
             $this->participation->assertAccepted($draft->participationGrantId, $affiliate, $draft->programId, new ProgramParticipationScope($draft->sourceScope, $leg->offerId, $leg->payoutOperator->value), $leg->occurredAt, $leg->participationAcceptedAt, $connectionIdentity);
         }
     }
