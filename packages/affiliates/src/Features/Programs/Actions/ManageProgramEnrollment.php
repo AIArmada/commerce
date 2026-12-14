@@ -60,14 +60,14 @@ final readonly class ManageProgramEnrollment implements ProgramEnrollment
             $existing = (clone $query)->first();
 
             if ($existing !== null) {
-                return $this->memberships->project($existing);
+                return $this->projectExisting($existing, $grant);
             }
 
             if ($this->eligibility->eligibleIds($affiliate, [$program], $grant !== null) === []) {
                 $existing = $query->first();
 
                 if ($existing !== null) {
-                    return $this->memberships->project($existing);
+                    return $this->projectExisting($existing, $grant);
                 }
 
                 throw new ProgramEnrollmentDenied('Affiliate cannot join this program.');
@@ -96,7 +96,11 @@ final readonly class ManageProgramEnrollment implements ProgramEnrollment
                 $connection->afterCommit(fn () => $this->events->dispatch(new AffiliateProgramJoined($joined)));
             }
 
-            return $this->memberships->project($membership, $membership->wasRecentlyCreated);
+            if (! $membership->wasRecentlyCreated) {
+                return $this->projectExisting($membership, $grant);
+            }
+
+            return $this->memberships->project($membership, true);
         }, attempts: 3);
     }
 
@@ -129,6 +133,15 @@ final readonly class ManageProgramEnrollment implements ProgramEnrollment
 
             return true;
         }, attempts: 3);
+    }
+
+    private function projectExisting(AffiliateProgramMembership $membership, ?AffiliateProgramParticipationGrant $grant): MembershipRecord
+    {
+        if ($membership->participation_grant_id !== $grant?->id) {
+            throw new AuthorizationException('Program membership belongs to a different participation grant.');
+        }
+
+        return $this->memberships->project($membership);
     }
 
     private function resolveProgram(string $programId): AffiliateProgram
