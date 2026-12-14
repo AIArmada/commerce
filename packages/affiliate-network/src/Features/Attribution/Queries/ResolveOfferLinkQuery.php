@@ -6,13 +6,19 @@ namespace AIArmada\AffiliateNetwork\Features\Attribution\Queries;
 
 use AIArmada\AffiliateNetwork\Contracts\ManagedPromotionLinks;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
+use AIArmada\AffiliateNetwork\Features\Catalog\Api\CatalogApi;
+use AIArmada\AffiliateNetwork\Features\Enrollment\Api\EnrollmentApi;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScope;
 use Illuminate\Database\Eloquent\Builder;
 
 final class ResolveOfferLinkQuery
 {
-    public function __construct(private readonly ManagedPromotionEligibility $managedEligibility) {}
+    public function __construct(
+        private readonly ManagedPromotionEligibility $managedEligibility,
+        private readonly CatalogApi $catalog,
+        private readonly EnrollmentApi $enrollments,
+    ) {}
 
     public function byIdUnscoped(string $linkId): ?AffiliateOfferLink
     {
@@ -43,8 +49,13 @@ final class ResolveOfferLinkQuery
             $link->is_active = false;
         }
 
-        if ($requireActive && $link !== null && (! $link->is_active || ! $this->managedEligibility->allows($link->offer_id, $link->affiliate_id))) {
-            return null;
+        if ($requireActive && $link !== null) {
+            $offer = $this->catalog->findOfferUnscoped($link->offer_id);
+
+            if (! $link->is_active || $offer === null || ! $this->enrollments->allowsPromotionUnscoped($offer, $link->affiliate_id)
+                || ! $this->managedEligibility->allows($link->offer_id, $link->affiliate_id)) {
+                return null;
+            }
         }
 
         return $link;

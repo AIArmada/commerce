@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace AIArmada\AffiliateNetwork\Features\Enrollment\Queries;
 
 use AIArmada\AffiliateNetwork\Data\ApplicationStatus;
+use AIArmada\AffiliateNetwork\Data\OfferVisibility;
+use AIArmada\AffiliateNetwork\Features\Catalog\Api\OfferRecord;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Api\DealRateOverride;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferApplication;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferDeal;
 use Carbon\CarbonImmutable;
+use LogicException;
 
 final class ApplicationStatusQuery
 {
@@ -29,6 +32,30 @@ final class ApplicationStatusQuery
             ->where('affiliate_id', $affiliateId)
             ->where('status', ApplicationStatus::Approved)
             ->exists();
+    }
+
+    public function allowsPromotionUnscoped(OfferRecord $offer, string $affiliateId, ?int $connectionIdentity = null): bool
+    {
+        $query = AffiliateOfferApplication::query()
+            ->withoutGlobalScopes()
+            ->where('offer_id', $offer->id)
+            ->where('affiliate_id', $affiliateId);
+
+        if ($connectionIdentity !== null) {
+            $connection = $query->getModel()->getConnection();
+
+            if (spl_object_id($connection) !== $connectionIdentity || $connection->transactionLevel() === 0) {
+                throw new LogicException('Promotion permission requires a shared active transaction.');
+            }
+
+            $query->sharedLock();
+        }
+
+        $application = $query->first(['status']);
+
+        return $application === null
+            ? ! $offer->requiresApproval && $offer->visibility === OfferVisibility::Public
+            : $application->isApproved();
     }
 
     public function hasAppliedForOffer(string $offerId, string $affiliateId): bool

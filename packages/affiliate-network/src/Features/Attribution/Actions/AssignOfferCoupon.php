@@ -52,7 +52,7 @@ final class AssignOfferCoupon
             throw new RuntimeException('Coupons can only be assigned for verified sites.');
         }
 
-        if ($offer->requiresApproval && ! $this->enrollments->isApprovedForOfferUnscoped($offer->id, $affiliateId)) {
+        if (! $this->enrollments->allowsPromotionUnscoped($offer, $affiliateId)) {
             throw new RuntimeException('Affiliate is not approved for this offer.');
         }
 
@@ -61,6 +61,20 @@ final class AssignOfferCoupon
         return $connection->transaction(function () use ($offer, $affiliateId, $normalized, $startsAt, $endsAt, $metadata, $connection): AffiliateOfferCoupon {
             $this->affiliateProfileGuard->lockForWrite($affiliateId, spl_object_id($connection));
 
+            $lockedOffer = $this->catalog->lockOfferUnscoped($offer->id, spl_object_id($connection));
+            $lockedSite = $this->sites->lockSiteUnscoped($offer->siteId, spl_object_id($connection));
+
+            if ($lockedOffer === null || $lockedSite === null || ! $lockedSite->isVerified()
+                || $lockedOffer->siteId !== $lockedSite->id || $lockedOffer->managedProgramId !== $offer->managedProgramId
+                || ! $lockedOffer->isActiveAt(CarbonImmutable::now())) {
+                throw new RuntimeException('Promotion offer or site changed during issuance.');
+            }
+
+            if (! $this->enrollments->allowsPromotionUnscoped($lockedOffer, $affiliateId, spl_object_id($connection))) {
+                throw new RuntimeException('Affiliate is not approved for this offer.');
+            }
+
+            $offer = $lockedOffer;
             $canonicalPromotionCodeId = null;
             $canonicalProgramId = null;
 
@@ -69,16 +83,7 @@ final class AssignOfferCoupon
                     throw AffiliatesNotInstalled::forFeature('managed promotion');
                 }
 
-                $lockedOffer = $this->catalog->lockOfferUnscoped($offer->id, spl_object_id($connection));
-                $lockedSite = $this->sites->lockSiteUnscoped($offer->siteId, spl_object_id($connection));
-
-                if ($lockedOffer === null || $lockedSite === null || ! $lockedSite->isVerified()
-                    || $lockedOffer->siteId !== $lockedSite->id || $lockedOffer->managedProgramId !== $offer->managedProgramId
-                    || ! $lockedOffer->isActiveAt(CarbonImmutable::now())) {
-                    throw new RuntimeException('Managed promotion offer or site changed during issuance.');
-                }
-
-                app(ManagedProgramCommission::class)->assertEligible($offer->managedProgramId, $lockedSite->ownerType, $lockedSite->ownerId, $affiliateId, $lockedOffer->currency, CarbonImmutable::now(), spl_object_id($connection));
+                app(ManagedProgramCommission::class)->assertEligible($offer->managedProgramId, $lockedSite->ownerType, $lockedSite->ownerId, $affiliateId, $offer->currency, CarbonImmutable::now(), spl_object_id($connection));
                 $canonicalProgramId = $offer->managedProgramId;
                 $canonicalPromotionCodeId = app(ManagedPromotionCodes::class)->issue($affiliateId, $canonicalProgramId, $offer->siteId, $normalized, $startsAt, $endsAt, spl_object_id($connection));
             }

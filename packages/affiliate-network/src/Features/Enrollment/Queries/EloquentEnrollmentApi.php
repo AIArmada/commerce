@@ -7,6 +7,7 @@ namespace AIArmada\AffiliateNetwork\Features\Enrollment\Queries;
 use AIArmada\AffiliateNetwork\Contracts\AffiliateIdentityResolver;
 use AIArmada\AffiliateNetwork\Data\ApplicationStatus;
 use AIArmada\AffiliateNetwork\Features\Catalog\Api\CatalogApi;
+use AIArmada\AffiliateNetwork\Features\Catalog\Api\OfferRecord;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\DeleteOfferEnrollments;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Api\ApplicationSignalReader;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Api\DealRateOverride;
@@ -33,6 +34,11 @@ final class EloquentEnrollmentApi implements ApplicationSignalReader, Enrollment
     public function isApprovedForOfferUnscoped(string $offerId, string $affiliateId): bool
     {
         return $this->query->isApprovedForOfferUnscoped($offerId, $affiliateId);
+    }
+
+    public function allowsPromotionUnscoped(OfferRecord $offer, string $affiliateId, ?int $connectionIdentity = null): bool
+    {
+        return $this->query->allowsPromotionUnscoped($offer, $affiliateId, $connectionIdentity);
     }
 
     public function hasAppliedForOffer(string $offerId, string $affiliateId): bool

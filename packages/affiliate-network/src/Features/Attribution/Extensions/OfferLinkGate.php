@@ -63,7 +63,7 @@ final class OfferLinkGate implements FallbackRedirectGateInterface, LinkGateInte
             return 'site_unverified';
         }
 
-        if ($offer->requiresApproval && ! $this->enrollments->isApprovedForOfferUnscoped($offer->id, $offerLink->affiliateId)) {
+        if (! $this->enrollments->allowsPromotionUnscoped($offer, $offerLink->affiliateId)) {
             return 'not_approved';
         }
 

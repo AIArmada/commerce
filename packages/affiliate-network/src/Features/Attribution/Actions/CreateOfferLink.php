@@ -53,7 +53,7 @@ final class CreateOfferLink
             throw new RuntimeException('Links can only be created for verified sites.');
         }
 
-        if ($offer->requiresApproval && ! $this->enrollments->isApprovedForOfferUnscoped($offer->id, $affiliateId)) {
+        if (! $this->enrollments->allowsPromotionUnscoped($offer, $affiliateId)) {
             throw new RuntimeException('Affiliate is not approved for this offer.');
         }
 
@@ -63,43 +63,38 @@ final class CreateOfferLink
             throw new RuntimeException('Offer site not found.');
         }
 
-        $targetUrl = $this->resolveTargetUrl($offer, $site->domain, $options);
-
         $connection = (new AffiliateOfferLink)->getConnection();
 
         if ($connection !== (new Link)->getConnection()) {
             throw new RuntimeException('Offer tracking links require a shared database connection.');
         }
 
-        return $connection->transaction(function () use ($offer, $affiliateId, $options, $targetUrl, $connection): AffiliateOfferLink {
+        return $connection->transaction(function () use ($offer, $affiliateId, $options, $connection): AffiliateOfferLink {
             $this->affiliateProfileGuard->lockForWrite($affiliateId, spl_object_id($connection));
 
-            $verifiedHost = null;
+            $lockedOffer = $this->catalog->lockOfferUnscoped($offer->id, spl_object_id($connection));
+            $lockedSite = $this->sites->lockSiteUnscoped($offer->siteId, spl_object_id($connection));
+
+            if ($lockedOffer === null || $lockedSite === null || ! $lockedSite->isVerified()
+                || $lockedOffer->siteId !== $lockedSite->id || $lockedOffer->managedProgramId !== $offer->managedProgramId
+                || ! $lockedOffer->isActiveAt(CarbonImmutable::now())) {
+                throw new RuntimeException('Promotion offer or site changed during issuance.');
+            }
+
+            if (! $this->enrollments->allowsPromotionUnscoped($lockedOffer, $affiliateId, spl_object_id($connection))) {
+                throw new RuntimeException('Affiliate is not approved for this offer.');
+            }
+
+            $offer = $lockedOffer;
+            $verifiedHost = $lockedSite->domain;
+            $targetUrl = $this->resolveTargetUrl($offer, $verifiedHost, $options);
 
             if ($offer->managedProgramId !== null) {
                 if (! app()->bound(ManagedProgramCommission::class) || ! app()->bound(ManagedPromotionLinks::class)) {
                     throw AffiliatesNotInstalled::forFeature('managed promotion');
                 }
 
-                $lockedOffer = $this->catalog->lockOfferUnscoped($offer->id, spl_object_id($connection));
-                $lockedSite = $this->sites->lockSiteUnscoped($offer->siteId, spl_object_id($connection));
-
-                if ($lockedOffer === null || $lockedSite === null || ! $lockedSite->isVerified()
-                    || $lockedOffer->siteId !== $lockedSite->id || $lockedOffer->managedProgramId === null || $lockedOffer->managedProgramId !== $offer->managedProgramId
-                    || ! $lockedOffer->isActiveAt(CarbonImmutable::now())) {
-                    throw new RuntimeException('Managed promotion offer or site changed during issuance.');
-                }
-
-                if ($lockedOffer->requiresApproval && ! $this->enrollments->isApprovedForOfferUnscoped($lockedOffer->id, $affiliateId)) {
-                    throw new RuntimeException('Affiliate is not approved for this offer.');
-                }
-
-                $programId = $lockedOffer->managedProgramId;
-                $offer = $lockedOffer;
-                $verifiedHost = $lockedSite->domain;
-                $targetUrl = $this->resolveTargetUrl($offer, $verifiedHost, $options);
-
-                app(ManagedProgramCommission::class)->assertEligible($programId, $lockedSite->ownerType, $lockedSite->ownerId, $affiliateId, $lockedOffer->currency, CarbonImmutable::now(), spl_object_id($connection));
+                app(ManagedProgramCommission::class)->assertEligible($offer->managedProgramId, $lockedSite->ownerType, $lockedSite->ownerId, $affiliateId, $offer->currency, CarbonImmutable::now(), spl_object_id($connection));
             }
 
             $offerLink = AffiliateOfferLink::create([
@@ -155,7 +150,7 @@ final class CreateOfferLink
         string $affiliateId,
         string $targetUrl,
         array $options,
-        ?string $verifiedHost,
+        string $verifiedHost,
     ): Link {
         Validator::make($options, [
             'link_style' => ['sometimes', 'string', 'in:short,branded'],
@@ -173,10 +168,6 @@ final class CreateOfferLink
         );
 
         if ($offer->managedProgramId !== null) {
-            if ($verifiedHost === null) {
-                throw new RuntimeException('Managed promotion requires a verified destination.');
-            }
-
             $managed = app(ManagedPromotionLinks::class)->create(
                 $affiliateId,
                 $offer->managedProgramId,

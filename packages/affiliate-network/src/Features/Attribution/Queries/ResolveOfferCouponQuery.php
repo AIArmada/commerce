@@ -7,11 +7,16 @@ namespace AIArmada\AffiliateNetwork\Features\Attribution\Queries;
 use AIArmada\AffiliateNetwork\Contracts\ManagedPromotionCodes;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferCoupon;
 use AIArmada\AffiliateNetwork\Features\Catalog\Api\CatalogApi;
+use AIArmada\AffiliateNetwork\Features\Enrollment\Api\EnrollmentApi;
 use Carbon\CarbonImmutable;
 
 final class ResolveOfferCouponQuery
 {
-    public function __construct(private readonly ManagedPromotionEligibility $managedEligibility, private readonly CatalogApi $catalog) {}
+    public function __construct(
+        private readonly ManagedPromotionEligibility $managedEligibility,
+        private readonly CatalogApi $catalog,
+        private readonly EnrollmentApi $enrollments,
+    ) {}
 
     public function forSite(string $siteId, string $code, ?CarbonImmutable $at = null): ?AffiliateOfferCoupon
     {
@@ -25,7 +30,8 @@ final class ResolveOfferCouponQuery
 
         $offer = $this->catalog->findOfferUnscoped($coupon->offer_id);
 
-        if ($offer === null || $offer->managedProgramId !== $coupon->canonical_program_id || ($offer->managedProgramId !== null && ($coupon->canonical_promotion_code_id === null
+        if ($offer === null || ! $this->enrollments->allowsPromotionUnscoped($offer, $coupon->affiliate_id)
+            || $offer->managedProgramId !== $coupon->canonical_program_id || ($offer->managedProgramId !== null && ($coupon->canonical_promotion_code_id === null
             || ! app()->bound(ManagedPromotionCodes::class)
             || ! app(ManagedPromotionCodes::class)->isActive($coupon->canonical_promotion_code_id, $coupon->affiliate_id, $offer->managedProgramId, $coupon->site_id, $coupon->code, $at)))) {
             return null;

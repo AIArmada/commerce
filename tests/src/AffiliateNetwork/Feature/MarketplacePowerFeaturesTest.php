@@ -8,9 +8,11 @@ use AIArmada\AffiliateNetwork\Data\OfferVisibility;
 use AIArmada\AffiliateNetwork\Events\OfferInvitationCreated;
 use AIArmada\AffiliateNetwork\Exceptions\ApplicationAlreadySubmittedException;
 use AIArmada\AffiliateNetwork\Features\Attribution\Actions\AssignOfferCoupon;
+use AIArmada\AffiliateNetwork\Features\Attribution\Actions\CreateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Attribution\Actions\RevokeOfferCoupon;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferCoupon;
 use AIArmada\AffiliateNetwork\Features\Attribution\Queries\ResolveOfferCouponQuery;
+use AIArmada\AffiliateNetwork\Features\Attribution\Queries\ResolveOfferLinkQuery;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\AcceptOfferInvitation;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\ApplyToOffer;
@@ -74,6 +76,52 @@ describe('power feature: private offers and invitations', function (): void {
         expect($application->status)->toBe(ApplicationStatus::Approved)
             ->and($invitation->fresh()->accepted_at)->not->toBeNull();
     });
+
+    test('private offers cannot issue promotions before commercial invitation acceptance', function (bool $managed): void {
+        $offer = marketplaceOffer(['visibility' => OfferVisibility::Private, 'requires_approval' => false]);
+        $affiliate = marketplaceAffiliate();
+
+        if ($managed) {
+            manageNetworkOffer($offer, $affiliate);
+        }
+
+        expect(fn () => app(CreateOfferLink::class)->execute($offer->id, $affiliate->id))
+            ->toThrow(RuntimeException::class, 'not approved')
+            ->and(fn () => app(AssignOfferCoupon::class)->execute($offer->id, $affiliate->id, 'PRIVATE10'))
+            ->toThrow(RuntimeException::class, 'not approved');
+
+        $invitation = app(InviteAffiliateToOffer::class)->execute($offer->id, $affiliate->id, null, null, true);
+        app(AcceptOfferInvitation::class)->execute($invitation->token, $affiliate->id);
+
+        expect(app(CreateOfferLink::class)->execute($offer->id, $affiliate->id)->link_id)->not->toBeNull()
+            ->and(app(AssignOfferCoupon::class)->execute($offer->id, $affiliate->id, 'PRIVATE10')->is_active)->toBeTrue();
+    })->with([false, true]);
+
+    test('revoked commercial access disables existing promotions even for automatically approved offers', function (bool $managed): void {
+        $offer = marketplaceOffer(['requires_approval' => false]);
+        $affiliate = marketplaceAffiliate();
+
+        if ($managed) {
+            manageNetworkOffer($offer, $affiliate);
+        }
+
+        $application = app(ApplyToOffer::class)->execute($offer->id, $affiliate->id);
+        $link = app(CreateOfferLink::class)->execute($offer->id, $affiliate->id);
+        $coupon = app(AssignOfferCoupon::class)->execute($offer->id, $affiliate->id, 'REVOKE10');
+        $slug = $link->trackedSlug() ?? throw new RuntimeException('Missing tracked link.');
+
+        expect(app(ResolveOfferLinkQuery::class)->bySlug($slug)?->id)->toBe($link->id)
+            ->and(app(ResolveOfferCouponQuery::class)->forSite($offer->site_id, $coupon->code)?->id)->toBe($coupon->id);
+
+        app(RevokeApplication::class)->execute($application, 'commercial access withdrawn');
+
+        expect(app(ResolveOfferLinkQuery::class)->bySlug($slug))->toBeNull()
+            ->and(app(ResolveOfferCouponQuery::class)->forSite($offer->site_id, $coupon->code))->toBeNull()
+            ->and(fn () => app(CreateOfferLink::class)->execute($offer->id, $affiliate->id))
+            ->toThrow(RuntimeException::class, 'not approved')
+            ->and(fn () => app(AssignOfferCoupon::class)->execute($offer->id, $affiliate->id, 'REVOKE20'))
+            ->toThrow(RuntimeException::class, 'not approved');
+    })->with([false, true]);
 
     test('a targeted invitation cannot be applied or accepted by another affiliate for public or private offers', function (OfferVisibility $visibility): void {
         $offer = marketplaceOffer(['visibility' => $visibility]);

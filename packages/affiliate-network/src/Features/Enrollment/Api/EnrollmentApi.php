@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\AffiliateNetwork\Features\Enrollment\Api;
 
 use AIArmada\AffiliateNetwork\Data\ApplicationStatus;
+use AIArmada\AffiliateNetwork\Features\Catalog\Api\OfferRecord;
 use Carbon\CarbonImmutable;
 
 interface EnrollmentApi
@@ -12,6 +13,8 @@ interface EnrollmentApi
     public function isApprovedForOffer(string $offerId, string $affiliateId): bool;
 
     public function isApprovedForOfferUnscoped(string $offerId, string $affiliateId): bool;
+
+    public function allowsPromotionUnscoped(OfferRecord $offer, string $affiliateId, ?int $connectionIdentity = null): bool;
 
     public function hasAppliedForOffer(string $offerId, string $affiliateId): bool;
 
