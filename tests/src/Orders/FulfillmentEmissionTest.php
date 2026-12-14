@@ -142,6 +142,7 @@ it('does not complete commission attribution when its listener throws', function
     Event::forget(CommissionAttributionRequired::class);
     Event::listen(CommissionAttributionRequired::class, function (CommissionAttributionRequired $event): void {
         $event->order->forceFill(['metadata' => ['partial' => true]])->save();
+
         throw new RuntimeException('Attribution failed.');
     });
 
