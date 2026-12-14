@@ -185,6 +185,7 @@ describe('bug fix regressions', function (): void {
                 revenueMinor: 10000,
                 currency: 'MYR',
                 externalReference: 'RECON-MIXED-' . $reference,
+                externalCommission: externalNetworkCommission((string) $offer->getKey(), 'RECON-MIXED-' . $reference, 1000, 'MYR'),
                 linkId: (string) $link->getKey(),
             );
         }

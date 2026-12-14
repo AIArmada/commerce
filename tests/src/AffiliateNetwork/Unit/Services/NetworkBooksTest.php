@@ -8,6 +8,8 @@ use AIArmada\AffiliateNetwork\Data\NetworkConversionDraft;
 use AIArmada\AffiliateNetwork\Data\NetworkPostedConversion;
 use AIArmada\AffiliateNetwork\Events\NetworkConversionRecorded;
 use AIArmada\AffiliateNetwork\Exceptions\CapExceededException;
+use AIArmada\AffiliateNetwork\Features\Attribution\Actions\AssignOfferCoupon;
+use AIArmada\AffiliateNetwork\Features\Attribution\Actions\CreateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\AdjustConversionLeg;
@@ -578,6 +580,6 @@ it('requires canonical program membership before issuing a managed promotion lin
 
     AffiliateProgramMembership::query()->where('program_id', $offer->managed_program_id)->delete();
 
-    expect(fn () => app(\AIArmada\AffiliateNetwork\Features\Attribution\Actions\CreateOfferLink::class)->execute((string) $offer->getKey(), (string) $affiliate->getKey()))->toThrow(InvalidArgumentException::class)
-        ->and(fn () => app(\AIArmada\AffiliateNetwork\Features\Attribution\Actions\AssignOfferCoupon::class)->execute((string) $offer->getKey(), (string) $affiliate->getKey(), 'UNAPPROVED'))->toThrow(InvalidArgumentException::class);
+    expect(fn () => app(CreateOfferLink::class)->execute((string) $offer->getKey(), (string) $affiliate->getKey()))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => app(AssignOfferCoupon::class)->execute((string) $offer->getKey(), (string) $affiliate->getKey(), 'UNAPPROVED'))->toThrow(InvalidArgumentException::class);
 });

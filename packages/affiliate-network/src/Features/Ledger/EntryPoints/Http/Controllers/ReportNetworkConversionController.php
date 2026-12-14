@@ -170,7 +170,7 @@ final class ReportNetworkConversionController extends Controller
                 || $existing->revenueMinor !== (int) $validated['revenue_minor']
                 || ! $existing->occurredAt?->equalTo($occurredAt)
                 || $existing->revenueCurrency !== $currency
-                || ($existing->status !== LegStatus::Superseded && ($existing->metadata['external_commission_outcome'] ?? null) != $externalCommission?->toArray())) {
+                || ($existing->status !== LegStatus::Superseded && ! ExternalCommissionOutcome::matchesRecorded($existing->metadata['external_commission_outcome'] ?? null, $externalCommission))) {
                 return response()->json(['message' => 'Commercial event already has different recorded terms.'], 409);
             }
 

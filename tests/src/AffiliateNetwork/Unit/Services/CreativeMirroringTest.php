@@ -16,6 +16,7 @@ use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOfferCreative;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\Affiliates\Enums\CommissionRuleType;
+use AIArmada\Affiliates\Enums\MembershipStatus;
 use AIArmada\Affiliates\Enums\ProgramStatus;
 use AIArmada\Affiliates\Enums\ProgramVisibility;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
@@ -24,6 +25,7 @@ use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Programs\Api\MerchantCatalog;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramCreative;
+use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\PublicHttpUrlGuard;
@@ -49,6 +51,13 @@ beforeEach(function (): void {
         'status' => ProgramStatus::Active, 'visibility' => ProgramVisibility::Public,
         'requires_approval' => false, 'commission_type' => 'percentage',
         'default_commission_rate_basis_points' => 1000,
+    ]);
+    AffiliateProgramMembership::create([
+        'program_id' => $this->program->getKey(),
+        'affiliate_id' => $this->affiliate->getKey(),
+        'status' => MembershipStatus::Approved,
+        'applied_at' => now()->subMinutes(2),
+        'approved_at' => now()->subMinute(),
     ]);
     AffiliateCommissionRule::create([
         'program_id' => $this->program->id, 'name' => 'Products',

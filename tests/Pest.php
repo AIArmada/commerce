@@ -8,7 +8,14 @@ if (! class_exists('Facades\\Livewire\\Features\\SupportFileUploads\\GenerateSig
     require_once __DIR__ . '/Support/Shims/Facades/Livewire/Features/SupportFileUploads/GenerateSignedUploadUrl.php';
 }
 
+use AIArmada\AffiliateNetwork\Data\ExternalCommissionOutcome;
+use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
+use AIArmada\Affiliates\Enums\CommissionType;
+use AIArmada\Affiliates\Enums\MembershipStatus;
+use AIArmada\Affiliates\Enums\ProgramStatus;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
+use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
 use AIArmada\Authz\Features\Authorization\Models\Role;
 use AIArmada\Cart\Conditions\ConditionTarget;
 use AIArmada\Cart\Tests\CartEngineTestCase;
@@ -289,10 +296,10 @@ pest()->extend(CartEngineTestCase::class)->in('src/Cart/Feature/Engine');
 
 pest()->extend(CommunicationsEngineTestCase::class)->in('src/Communications/Engine');
 
-pest()->extend(AffiliateNetworkTestCase::class)->in(...commerceDatabaseHarnessPaths(__DIR__ . '/src/AffiliateNetwork', [__DIR__ . '/src/AffiliateNetwork/OfferDealTransactionTest.php', __DIR__ . '/src/AffiliateNetwork/IntegrationSelectionTest.php']));
+pest()->extend(AffiliateNetworkTestCase::class)->in(...commerceDatabaseHarnessPaths(__DIR__ . '/src/AffiliateNetwork', [__DIR__ . '/src/AffiliateNetwork/OfferDealTransactionTest.php', __DIR__ . '/src/AffiliateNetwork/IntegrationSelectionTest.php', __DIR__ . '/src/AffiliateNetwork/Unit/NotificationsTest.php']));
 
 pest()->extend(OfferDealTransactionTestCase::class)->in('src/AffiliateNetwork/OfferDealTransactionTest.php');
-pest()->extend(IntegrationDisabledTestCase::class)->in('src/AffiliateNetwork/IntegrationSelectionTest.php');
+pest()->extend(IntegrationDisabledTestCase::class)->in('src/AffiliateNetwork/IntegrationSelectionTest.php', 'src/AffiliateNetwork/Unit/NotificationsTest.php');
 
 pest()->extend(AffiliatesTestCase::class)->in(
     'src/Affiliates/Feature',
@@ -582,28 +589,28 @@ function forget_filament_notifications(): void
     $mailbox->pull();
 }
 
-function externalNetworkCommission(string $offerId, string $reference, int $commissionMinor, string $currency, string $eventType = 'purchase'): \AIArmada\AffiliateNetwork\Data\ExternalCommissionOutcome
+function externalNetworkCommission(string $offerId, string $reference, int $commissionMinor, string $currency, string $eventType = 'purchase'): ExternalCommissionOutcome
 {
-    $offer = \AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer::query()->withoutGlobalScopes()->findOrFail($offerId);
+    $offer = AffiliateOffer::query()->withoutGlobalScopes()->findOrFail($offerId);
 
-    return new \AIArmada\AffiliateNetwork\Data\ExternalCommissionOutcome((string) $offer->site_id, $reference, $eventType, $commissionMinor, $currency, 'EVID-' . substr(hash('sha256', $reference . ':' . $eventType), 0, 32));
+    return new ExternalCommissionOutcome((string) $offer->site_id, $reference, $eventType, $commissionMinor, $currency, 'EVID-' . mb_substr(hash('sha256', $reference . ':' . $eventType), 0, 32));
 }
 
-function manageNetworkOffer(\AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer $offer, Affiliate $affiliate): void
+function manageNetworkOffer(AffiliateOffer $offer, Affiliate $affiliate): void
 {
-    $program = \AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram::create([
-        'name' => 'Managed test program',
-        'status' => \AIArmada\Affiliates\Enums\ProgramStatus::Active,
-        'commission_type' => \AIArmada\Affiliates\Enums\CommissionType::Percentage,
+    $program = AffiliateProgram::create([
+        'name' => 'Managed test program ' . $offer->getKey(),
+        'status' => ProgramStatus::Active,
+        'commission_type' => CommissionType::Percentage,
         'default_commission_rate_basis_points' => 1000,
         'currency' => 'MYR',
         'requires_approval' => false,
     ]);
 
-    \AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership::create([
+    AffiliateProgramMembership::create([
         'program_id' => $program->getKey(),
         'affiliate_id' => $affiliate->getKey(),
-        'status' => \AIArmada\Affiliates\Enums\MembershipStatus::Approved,
+        'status' => MembershipStatus::Approved,
         'applied_at' => now()->subMinutes(2),
         'approved_at' => now()->subMinute(),
     ]);

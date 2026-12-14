@@ -2,9 +2,7 @@
 
 declare(strict_types=1);
 
-use AIArmada\AffiliateNetwork\Contracts\AffiliateIdentityResolver;
 use AIArmada\AffiliateNetwork\Data\NotificationPayload;
-use AIArmada\AffiliateNetwork\Drivers\UserKeyIdentityDriver;
 use AIArmada\AffiliateNetwork\Features\Attribution\Actions\RecordLinkCounters;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
@@ -14,6 +12,7 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Actions\RecordNetworkConversion;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\AffiliateNetwork\Notifications\NetworkConversionNotification;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Communications\CommunicationsServiceProvider;
 use AIArmada\Communications\Models\Communication;
 use Illuminate\Support\Facades\Queue;
@@ -45,7 +44,6 @@ describe('network notifications', function (): void {
         $this->artisan('migrate', ['--database' => 'testing']);
 
         config(['communications.owner.enabled' => false]);
-        app()->instance(AffiliateIdentityResolver::class, new UserKeyIdentityDriver);
     });
 
     test('applying notifies the site owner', function (): void {
@@ -54,7 +52,7 @@ describe('network notifications', function (): void {
         $offer->site->forceFill(['owner_type' => $owner->getMorphClass(), 'owner_id' => $owner->getKey()])->save();
         $user = User::factory()->create();
 
-        app(ApplyToOffer::class)->execute((string) $offer->getKey(), (string) $user->getKey());
+        OwnerContext::withOwner($user, fn () => app(ApplyToOffer::class)->execute((string) $offer->getKey(), (string) $user->getKey()));
 
         expect(Communication::query()->where('purpose', 'affiliate-network.application_submitted')->exists())->toBeTrue();
     });
@@ -63,7 +61,7 @@ describe('network notifications', function (): void {
         $offer = notificationOffer('notify-approve.example');
         $user = User::factory()->create();
 
-        $application = app(ApplyToOffer::class)->execute((string) $offer->getKey(), (string) $user->getKey());
+        $application = OwnerContext::withOwner($user, fn () => app(ApplyToOffer::class)->execute((string) $offer->getKey(), (string) $user->getKey()));
         app(ApproveApplication::class)->execute($application);
 
         $communication = Communication::query()->where('purpose', 'affiliate-network.application_approved')->firstOrFail();
@@ -105,7 +103,7 @@ describe('network notifications', function (): void {
         $offer = notificationOffer('notify-off.example');
         $user = User::factory()->create();
 
-        app(ApplyToOffer::class)->execute((string) $offer->getKey(), (string) $user->getKey());
+        OwnerContext::withOwner($user, fn () => app(ApplyToOffer::class)->execute((string) $offer->getKey(), (string) $user->getKey()));
 
         expect(Communication::query()->exists())->toBeFalse();
     });

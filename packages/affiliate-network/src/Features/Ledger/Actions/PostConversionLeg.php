@@ -150,7 +150,7 @@ final class PostConversionLeg
                         $metadata['external_commission_outcome'] = $externalCommission->toArray();
                     }
 
-                    $commission = $externalCommission?->commissionMinor ?? 0;
+                    $commission = $externalCommission->commissionMinor ?? 0;
                     $deal = $this->enrollments->activeDealFor($offerId, $affiliateId, $occurredAt);
                     $feeBp = max(0, min(10000, $deal->networkFeeBp ?? $offer->networkFeeBp ?? (int) config('affiliate-network.fees.default_bp', 0)));
                     $fee = min($commission, (int) round($commission * $feeBp / 10000));
@@ -227,7 +227,7 @@ final class PostConversionLeg
             || $existing->link_id !== $linkId
             || ($reportedOccurrence !== null && ! $existing->occurred_at->equalTo($reportedOccurrence))
             || $existing->coupon_code !== $couponCode
-            || ($existing->status !== LegStatus::Superseded && ($existing->metadata['external_commission_outcome'] ?? null) != $externalCommission?->toArray())
+            || ($existing->status !== LegStatus::Superseded && ! ExternalCommissionOutcome::matchesRecorded($existing->metadata['external_commission_outcome'] ?? null, $externalCommission))
             || $existing->revenue_minor !== max(0, $revenueMinor)
             || $existing->revenue_currency !== ($currency === null ? null : mb_strtoupper($currency))) {
             throw new InvalidArgumentException('Conversion idempotency key is already bound to different terms.');

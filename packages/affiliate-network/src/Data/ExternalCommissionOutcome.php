@@ -50,6 +50,19 @@ final readonly class ExternalCommissionOutcome
         ];
     }
 
+    public static function matchesRecorded(mixed $recorded, ?self $outcome): bool
+    {
+        if ($outcome === null || ! is_array($recorded)) {
+            return $recorded === null && $outcome === null;
+        }
+
+        $expected = $outcome->toArray();
+        ksort($recorded);
+        ksort($expected);
+
+        return $recorded === $expected;
+    }
+
     /** @param  array<string, mixed>  $value */
     public static function fromArray(array $value): self
     {
