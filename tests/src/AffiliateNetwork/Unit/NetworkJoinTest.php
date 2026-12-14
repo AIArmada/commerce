@@ -2,10 +2,13 @@
 
 declare(strict_types=1);
 
+use AIArmada\AffiliateNetwork\Contracts\AffiliateIdentityResolver;
 use AIArmada\AffiliateNetwork\Contracts\NetworkLedger;
 use AIArmada\AffiliateNetwork\Data\ApplicationStatus;
 use AIArmada\AffiliateNetwork\Data\NetworkConversionDraft;
 use AIArmada\AffiliateNetwork\Data\OfferVisibility;
+use AIArmada\AffiliateNetwork\Drivers\UserKeyIdentityDriver;
+use AIArmada\AffiliateNetwork\Exceptions\AffiliateProfileRequired;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\ApplyToOffer;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\ApproveApplication;
@@ -18,7 +21,6 @@ use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Contacting\Data\ContactMethodData;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Str;
 
 /**
@@ -39,7 +41,8 @@ function networkJoinFixtures(string $domain): array
 }
 
 describe('network identity join', function (): void {
-    test('network user without a merchant affiliate applies to a mirrored offer', function (): void {
+    test('standalone network user without a merchant affiliate applies to a mirrored offer', function (): void {
+        app()->instance(AffiliateIdentityResolver::class, new UserKeyIdentityDriver);
         [$offer, $user] = networkJoinFixtures('join-apply.example');
 
         $application = OwnerContext::withOwner($user, fn () => app(ApplyToOffer::class)
@@ -52,11 +55,10 @@ describe('network identity join', function (): void {
     });
 
     test('approving the network application grants promotion rights', function (): void {
-        [$offer, $user] = networkJoinFixtures('join-approve.example');
-        $userKey = (string) $user->getKey();
+        [$offer] = networkJoinFixtures('join-approve.example');
+        $userKey = (string) createTestAffiliate()->getKey();
 
-        $application = OwnerContext::withOwner($user, fn () => app(ApplyToOffer::class)
-            ->execute($offer->id, $userKey));
+        $application = app(ApplyToOffer::class)->execute($offer->id, $userKey);
 
         app(ApproveApplication::class)->execute($application);
 
@@ -71,7 +73,14 @@ describe('network identity join', function (): void {
         [$offer] = networkJoinFixtures('join-ghost.example');
 
         expect(fn () => app(ApplyToOffer::class)->execute($offer->id, (string) Str::uuid()))
-            ->toThrow(ModelNotFoundException::class);
+            ->toThrow(AffiliateProfileRequired::class);
+    });
+
+    test('integrated identity rejects an unregistered host user', function (): void {
+        [$offer, $user] = networkJoinFixtures('join-unregistered.example');
+
+        expect(fn () => app(ApplyToOffer::class)->execute($offer->id, (string) $user->getKey()))
+            ->toThrow(AffiliateProfileRequired::class);
     });
 
     test('ledger does not infer a payee from the network account email', function (): void {

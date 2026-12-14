@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use AIArmada\AffiliateNetwork\Contracts\AffiliateIdentityResolver;
 use AIArmada\AffiliateNetwork\Data\NotificationPayload;
+use AIArmada\AffiliateNetwork\Drivers\UserKeyIdentityDriver;
 use AIArmada\AffiliateNetwork\Features\Attribution\Actions\RecordLinkCounters;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
@@ -36,6 +38,7 @@ function notificationOffer(string $domain): AffiliateOffer
 describe('network notifications', function (): void {
     beforeEach(function (): void {
         Queue::fake();
+        app()->instance(AffiliateIdentityResolver::class, new UserKeyIdentityDriver);
 
         $this->app->register(LivewireServiceProvider::class);
         $this->app->register(CommunicationsServiceProvider::class);

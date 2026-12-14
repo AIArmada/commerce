@@ -10,6 +10,7 @@ use AIArmada\AffiliateNetwork\Events\NetworkConversionRecorded;
 use AIArmada\AffiliateNetwork\Exceptions\CapExceededException;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\AdjustConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\ConfirmConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\FulfillConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\PostConversionLeg;
@@ -44,7 +45,7 @@ function booksFixtures(array $offerAttributes = []): AffiliateOfferLink
         'currency' => 'MYR',
     ], $offerAttributes));
 
-    return AffiliateOfferLink::factory()->forOffer($offer)->forAffiliateId('books-aff-1')->create();
+    return AffiliateOfferLink::factory()->forOffer($offer)->forAffiliateId((string) createTestAffiliate()->getKey())->create();
 }
 
 function postBooksLeg(AffiliateOfferLink $link, int $revenueMinor, string $currency, string $reference, LegStatus $status = LegStatus::Posted): NetworkConversionLeg
@@ -198,7 +199,7 @@ describe('ledger leg actions', function (): void {
 
         $other = AffiliateOfferLink::factory()
             ->forOffer($link->offer)
-            ->forAffiliateId('books-aff-2')
+            ->forAffiliateId((string) createTestAffiliate()->getKey())
             ->create();
 
         postBooksLeg($other, 500000, 'MYR', 'BOOKS-TX');
@@ -551,4 +552,15 @@ it('commits canonical managed commission and reserves funding atomically only on
         ->and($conversion->commission_minor)->toBe(2160)
         ->and($promotion->fresh()->current_uses)->toBe(1)
         ->and($site->fresh()->prepaid_balance_minor)->toBe(2300);
+
+    $program->update(['default_commission_rate_basis_points' => 9000]);
+    $promotion->update(['bonus_value' => 999]);
+
+    $adjustment = app(AdjustConversionLeg::class)->execute((string) $leg->getKey(), 'MANAGED-CORRECTION', null, 'partial refund', 6000);
+
+    expect($adjustment->commission_minor)->toBe(-1000)
+        ->and($adjustment->fee_minor)->toBe(-200)
+        ->and($adjustment->payout_minor)->toBe(-800)
+        ->and($site->fresh()->prepaid_balance_minor)->toBe(3300)
+        ->and($promotion->fresh()->current_uses)->toBe(1);
 });

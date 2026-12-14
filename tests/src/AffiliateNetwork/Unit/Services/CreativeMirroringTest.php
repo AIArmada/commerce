@@ -42,6 +42,7 @@ beforeEach(function (): void {
         (require base_path('vendor/spatie/laravel-medialibrary/database/migrations/create_media_table.php.stub'))->up();
     }
     Storage::fake('public');
+    $this->affiliate = createTestAffiliate();
     $this->site = AffiliateSite::factory()->verified()->create(['domain' => 'merchant.example']);
     $this->program = AffiliateProgram::create([
         'name' => 'Creative program', 'slug' => 'creative-program',
@@ -121,7 +122,7 @@ test('creative links use the network tracker and the creative destination', func
     $offer->update(['requires_approval' => false]);
     $offer = app(PublishOffer::class)->execute($offer);
     $creative = $offer->creatives()->firstOrFail();
-    $link = app(CreateCreativeLink::class)->execute((string) $creative->getKey(), 'affiliate-one');
+    $link = app(CreateCreativeLink::class)->execute((string) $creative->getKey(), (string) $this->affiliate->getKey());
     $url = GenerateLinkUrl::run($link->link);
     expect($url)->toContain('/go/')
         ->and($url)->not->toContain('signature=')
@@ -130,7 +131,7 @@ test('creative links use the network tracker and the creative destination', func
         ->and(app(CreativePayloadQuery::class)->execute((string) $creative->getKey(), (string) $link->getKey())['tracking_url'])->toBe($url)
         ->and(app(CreativePayloadQuery::class)->execute((string) $creative->getKey(), (string) $link->getKey())['embed_code'])->toContain(htmlspecialchars($url, ENT_QUOTES, 'UTF-8'));
     $creative->update(['is_active' => false]);
-    expect(fn () => app(CreateCreativeLink::class)->execute((string) $creative->getKey(), 'affiliate-one'))->toThrow(RuntimeException::class);
+    expect(fn () => app(CreateCreativeLink::class)->execute((string) $creative->getKey(), (string) $this->affiliate->getKey()))->toThrow(RuntimeException::class);
 });
 
 test('a creative write failure rolls back offer rates and sync markers', function (): void {
@@ -229,7 +230,7 @@ test('local creative payloads use the stored media URL and the default destinati
     $media = $creative->addMedia(UploadedFile::fake()->image('local.png'))->toMediaCollection('creative_asset');
     $assetUrl = $media->getFullUrl();
 
-    $link = app(CreateCreativeLink::class)->execute((string) $creative->getKey(), 'affiliate-one');
+    $link = app(CreateCreativeLink::class)->execute((string) $creative->getKey(), (string) $this->affiliate->getKey());
     $payload = app(CreativePayloadQuery::class)->execute((string) $creative->getKey(), (string) $link->getKey());
 
     expect($link->link->destination_url)->toBe('https://merchant.example/default')
@@ -238,16 +239,16 @@ test('local creative payloads use the stored media URL and the default destinati
         ->and($payload['embed_code'])->toContain(htmlspecialchars($payload['tracking_url'], ENT_QUOTES, 'UTF-8'));
 
     $creative->update(['destination_url' => $offer->landing_url]);
-    expect(app(CreateCreativeLink::class)->execute((string) $creative->getKey(), 'affiliate-one')->link->destination_url)->toBe($offer->landing_url);
+    expect(app(CreateCreativeLink::class)->execute((string) $creative->getKey(), (string) $this->affiliate->getKey())->link->destination_url)->toBe($offer->landing_url);
 
     $creative->update(['destination_url' => 'https://merchant.example/custom']);
-    expect(fn () => app(CreateCreativeLink::class)->execute((string) $creative->getKey(), 'affiliate-one'))->toThrow(RuntimeException::class, 'Deep linking is disabled');
+    expect(fn () => app(CreateCreativeLink::class)->execute((string) $creative->getKey(), (string) $this->affiliate->getKey()))->toThrow(RuntimeException::class, 'Deep linking is disabled');
 
     $offer->update(['allow_deep_linking' => true]);
-    expect(app(CreateCreativeLink::class)->execute((string) $creative->getKey(), 'affiliate-one')->link->destination_url)->toBe('https://merchant.example/custom');
+    expect(app(CreateCreativeLink::class)->execute((string) $creative->getKey(), (string) $this->affiliate->getKey())->link->destination_url)->toBe('https://merchant.example/custom');
 
     $creative->update(['destination_url' => 'https://unverified.example/custom']);
-    expect(fn () => app(CreateCreativeLink::class)->execute((string) $creative->getKey(), 'affiliate-one'))->toThrow(RuntimeException::class, 'verified site domain');
+    expect(fn () => app(CreateCreativeLink::class)->execute((string) $creative->getKey(), (string) $this->affiliate->getKey()))->toThrow(RuntimeException::class, 'verified site domain');
 
     $creative->update(['is_active' => false]);
     expect(fn () => app(CreativePayloadQuery::class)->execute((string) $creative->getKey(), (string) $link->getKey()))->toThrow(RuntimeException::class, 'not active');

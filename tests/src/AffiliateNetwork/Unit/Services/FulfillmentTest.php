@@ -2,12 +2,15 @@
 
 declare(strict_types=1);
 
+use AIArmada\AffiliateNetwork\Contracts\AffiliateIdentityResolver;
 use AIArmada\AffiliateNetwork\Contracts\Fulfillment;
 use AIArmada\AffiliateNetwork\Contracts\NetworkLedger;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Data\NetworkPostedConversion;
 use AIArmada\AffiliateNetwork\Drivers\Affiliates\AffiliateLedgerFulfillmentDriver;
 use AIArmada\AffiliateNetwork\Drivers\HostManualFulfillmentDriver;
+use AIArmada\AffiliateNetwork\Drivers\UserKeyIdentityDriver;
+use AIArmada\AffiliateNetwork\Exceptions\AffiliateProfileRequired;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\FulfillConversionLeg;
@@ -18,6 +21,8 @@ use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\States\Active;
+use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use Illuminate\Support\Str;
 
 function fulfillmentLink(string $affiliateId, array $offerAttributes = []): AffiliateOfferLink
 {
@@ -69,7 +74,8 @@ describe('fulfillment', function (): void {
     });
 
     test('standalone recording leaves a posted leg unfulfilled until the host records a run', function (): void {
-        $affiliateId = 'ful-host-' . uniqid();
+        app()->instance(AffiliateIdentityResolver::class, new UserKeyIdentityDriver);
+        $affiliateId = (string) User::factory()->create()->getKey();
         $link = fulfillmentLink($affiliateId);
 
         app()->instance(Fulfillment::class, new HostManualFulfillmentDriver);
@@ -91,7 +97,7 @@ describe('fulfillment', function (): void {
     });
 
     test('host fulfillment requires a posted leg and a non-empty reference', function (): void {
-        $affiliateId = 'ful-host-guard-' . uniqid();
+        $affiliateId = (string) makeAffiliate('FULGUARD')->getKey();
         $link = fulfillmentLink($affiliateId);
         $host = new HostManualFulfillmentDriver;
 
@@ -142,30 +148,19 @@ describe('fulfillment', function (): void {
             ->and($conversion->metadata['network_fee_minor'])->toBe(200);
     });
 
-    test('engine fulfillment retries after unfulfillable legs link up', function (): void {
-        $ghostId = 'ful-ghost-' . uniqid();
+    test('integrated posting rejects an unknown affiliate before creating a financial obligation', function (): void {
+        $ghostId = (string) Str::uuid();
         $link = fulfillmentLink($ghostId);
 
-        $leg = app(PostConversionLeg::class)->execute(
+        expect(fn () => app(PostConversionLeg::class)->execute(
             offerId: (string) $link->offer_id,
             affiliateId: $ghostId,
             revenueMinor: 10000,
             currency: 'MYR',
             externalReference: 'FUL-3',
-        );
-
-        app(FulfillConversionLeg::class)->execute((string) $leg->getKey());
-
-        expect($leg->fresh()->metadata['unfulfillable'])->toBe('merchant_not_found')
+        ))->toThrow(AffiliateProfileRequired::class)
+            ->and(NetworkConversionLeg::query()->exists())->toBeFalse()
             ->and(AffiliateConversion::query()->exists())->toBeFalse();
-
-        $affiliate = makeAffiliate('FUL2');
-        $leg->forceFill(['affiliate_id' => (string) $affiliate->getKey()])->save();
-
-        $fulfilled = app(FulfillConversionLeg::class)->execute((string) $leg->getKey());
-
-        expect($fulfilled->metadata['fulfilled']['reference'])->not->toBeNull()
-            ->and(AffiliateConversion::query()->count())->toBe(1);
     });
 
     test('engine fulfillment rejects missing, rejected, and altered merchant postings', function (): void {
