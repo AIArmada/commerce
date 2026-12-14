@@ -150,6 +150,10 @@ echo 'PASS: '.$mode.' integration '.($enabled ? 'enabled' : 'disabled').PHP_EOL;
 PHP
     php affiliate-proof.php
 
+    if [[ "$mode" == network ]]; then
+      bash "$GITHUB_WORKSPACE/.github/scripts/verify-affiliate-network-runtime.sh"
+    fi
+
     if [[ "$mode" == network || "$mode" == both ]]; then
       mkdir -p config
       printf '%s\n' '<?php return ["integrations" => ["affiliates" => ["enabled" => true]]];' > config/affiliate-network.php
