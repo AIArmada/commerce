@@ -12,6 +12,8 @@ interface AttributionApi
 
     public function findManagedLinkByPublicIdUnscoped(string $publicLinkId): ?OfferLinkRecord;
 
+    public function verifiedManagedLinkTouch(OfferLinkRecord $link, string $clickId): ?CarbonImmutable;
+
     public function resolveLinkBySlug(string $slug): ?OfferLinkRecord;
 
     public function findLinkBySlugUnscoped(string $slug, bool $requireActive = false): ?OfferLinkRecord;

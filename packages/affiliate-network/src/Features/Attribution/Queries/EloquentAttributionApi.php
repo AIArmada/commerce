@@ -12,7 +12,9 @@ use AIArmada\AffiliateNetwork\Features\Attribution\Api\OfferCouponRecord;
 use AIArmada\AffiliateNetwork\Features\Attribution\Api\OfferLinkRecord;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
 use AIArmada\AffiliateNetwork\Platform\ScopesByBelongsToOwner;
+use AIArmada\Links\Models\LinkClick;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Str;
 
 final class EloquentAttributionApi implements AttributionApi
 {
@@ -35,6 +37,20 @@ final class EloquentAttributionApi implements AttributionApi
         return AffiliateOfferLink::query()->withoutGlobalScopes()
             ->where('link_id', $publicLinkId)->whereNotNull('canonical_tracking_link_id')
             ->first()?->toRecord();
+    }
+
+    public function verifiedManagedLinkTouch(OfferLinkRecord $link, string $clickId): ?CarbonImmutable
+    {
+        if ($link->linkId === null || $link->canonicalTrackingLinkId === null || ! Str::isUuid($clickId)) {
+            return null;
+        }
+
+        return LinkClick::query()->withoutOwnerScope()
+            ->whereKey($clickId)
+            ->where('link_id', $link->linkId)
+            ->where('subject_id', $link->canonicalTrackingLinkId)
+            ->where('is_bot', false)
+            ->first()?->occurred_at;
     }
 
     public function resolveLinkBySlug(string $slug): ?OfferLinkRecord

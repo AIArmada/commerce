@@ -13,5 +13,6 @@ final readonly class MerchantReferralContext
         public string $linkCode,
         public CarbonImmutable $clickedAt,
         public array $subIds,
+        public ?string $clickId = null,
     ) {}
 }

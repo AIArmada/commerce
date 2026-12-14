@@ -69,6 +69,7 @@ final class ReportNetworkConversionController extends Controller
             'engine_touch_at' => ['present', 'nullable', 'date'],
             'occurred_at' => ['required', 'date'],
             'network_clicked_at' => ['required', 'date'],
+            'network_click_id' => ['nullable', 'uuid'],
             'attribution_winner' => ['nullable', 'string', 'in:engine,network'],
             'attribution_decision_reason' => ['nullable', 'string', 'max:64'],
         ]);
@@ -138,10 +139,6 @@ final class ReportNetworkConversionController extends Controller
             return response()->json(['message' => 'Offer not found.'], 404);
         }
 
-        if (! $catalog->wasOfferActiveAt($offerId, $networkClickedAt)) {
-            return response()->json(['message' => 'Offer was not active at the click time.'], 410);
-        }
-
         $idempotencyKey = CommercialEventIdentity::key($site->id, $validated['external_reference'], $eventType);
         $currency = isset($validated['currency']) ? mb_strtoupper($validated['currency']) : null;
         $externalCommission = null;
@@ -188,6 +185,37 @@ final class ReportNetworkConversionController extends Controller
             ]);
         }
 
+        $verifiedClickId = null;
+
+        if ($offer->managedProgramId !== null) {
+            $clickId = $validated['network_click_id'] ?? null;
+            $verifiedTouch = $link instanceof OfferLinkRecord && is_string($clickId)
+                ? $attribution->verifiedManagedLinkTouch($link, $clickId)
+                : null;
+
+            if ($verifiedTouch === null || $verifiedTouch->startOfSecond()->greaterThan($occurredAt)) {
+                return response()->json(['message' => 'Managed conversion requires a verified human click on its canonical promotion.'], 422);
+            }
+
+            $ttlMinutes = $offer->cookieDays !== null
+                ? $offer->cookieDays * 1440
+                : (int) config('affiliate-network.cookies.ttl_minutes', 43200);
+            if ($ttlMinutes > 0 && $verifiedTouch->addMinutes($ttlMinutes)->lessThan($occurredAt)) {
+                return response()->json(['message' => 'Managed promotion click is outside the attribution window.'], 422);
+            }
+
+            $networkClickedAt = $verifiedTouch;
+            $verifiedClickId = $clickId;
+
+            if ($couponCode !== null && $attribution->resolveCouponForSite($site->id, $couponCode, $networkClickedAt) === null) {
+                return response()->json(['message' => 'Coupon was not valid at the verified click time.'], 422);
+            }
+        }
+
+        if (! $catalog->wasOfferActiveAt($offerId, $networkClickedAt)) {
+            return response()->json(['message' => 'Offer was not active at the click time.'], 410);
+        }
+
         if ($link instanceof OfferLinkRecord && (! $link->isActive || $link->isExpired)) {
             return response()->json(['message' => 'Link is no longer active.'], 410);
         }
@@ -225,7 +253,7 @@ final class ReportNetworkConversionController extends Controller
                 subId: $validated['sub_id'] ?? null,
                 subId2: $validated['sub_id_2'] ?? null,
                 subId3: $validated['sub_id_3'] ?? null,
-                metadata: $decision,
+                metadata: $verifiedClickId === null ? $decision : [...$decision, 'verified_network_click_id' => $verifiedClickId, 'verified_network_clicked_at' => $networkClickedAt->toIso8601String()],
                 country: $validated['country'] ?? null,
                 channel: $validated['channel'] ?? null,
                 device: $validated['device'] ?? null,

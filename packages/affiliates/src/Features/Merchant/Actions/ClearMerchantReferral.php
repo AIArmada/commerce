@@ -12,6 +12,6 @@ final class ClearMerchantReferral
     {
         $key = (string) config('affiliates.merchant.session_key', 'affiliate_network.link_code');
 
-        $session->forget([$key, $key . '_clicked_at', $key . '_sub_ids']);
+        $session->forget([$key, $key . '_clicked_at', $key . '_sub_ids', $key . '_click_id']);
     }
 }
