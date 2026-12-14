@@ -7,6 +7,7 @@ namespace AIArmada\Orders\Features\Lifecycle\Actions;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleParser;
 use AIArmada\Orders\Contracts\OrderCommissionAttributionExecutor;
+use AIArmada\Orders\Events\CommissionAttributionRequired;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Orders\States\Canceled;
 use AIArmada\Orders\States\Fraud;
@@ -19,8 +20,9 @@ use RuntimeException;
 
 final class ExecuteOrderCommissionAttribution implements OrderCommissionAttributionExecutor
 {
-    public function execute(Order $order, ?string $ownerType, ?string $ownerId, Closure $attribution): void
+    public function execute(CommissionAttributionRequired $event, ?string $ownerType, ?string $ownerId, Closure $attribution): void
     {
+        $order = $event->order;
         $connection = (new Order)->getConnection();
         if ($order->getConnection() !== $connection) {
             throw new LogicException('Order commission attribution requires the canonical order connection.');
@@ -54,7 +56,7 @@ final class ExecuteOrderCommissionAttribution implements OrderCommissionAttribut
                     return;
                 }
 
-                $attribution($locked);
+                $attribution(new CommissionAttributionRequired($locked));
                 $locked->refresh();
 
                 if ($locked->commission_attributed_at === null

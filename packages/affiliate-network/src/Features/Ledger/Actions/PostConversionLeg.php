@@ -394,7 +394,7 @@ final class PostConversionLeg
             || $existing->verified_click_id !== $verifiedClickId
             || $existing->local_order_id !== $localOrderId
             || $existing->source_event_key !== $sourceEvidence?->key()
-            || ($sourceEvidence !== null && ($existing->metadata['source_event_evidence'] ?? null) != $sourceEvidence->toArray())
+            || ($sourceEvidence !== null && ! $sourceEvidence->matchesRecorded($existing->metadata['source_event_evidence'] ?? null))
             || ($reportedOccurrence !== null && ! $existing->occurred_at->equalTo($reportedOccurrence))
             || $existing->coupon_code !== $couponCode
             || $existing->redemption_evidence_key !== $redemption?->key()

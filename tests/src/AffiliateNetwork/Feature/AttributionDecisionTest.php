@@ -16,7 +16,9 @@ use AIArmada\Affiliates\AffiliatesServiceProvider;
 use AIArmada\Affiliates\Features\Attribution\Api\CartAttribution;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use AIArmada\Affiliates\Features\Conversions\Actions\RecordAffiliateConversion;
-use AIArmada\Affiliates\Features\Conversions\Api\OrderCommissionRegistration;
+use AIArmada\AffiliateNetwork\Drivers\Affiliates\NetworkOrderCommissionPipeline;
+use AIArmada\Affiliates\Features\Conversions\Api\OrderCommissionPipeline;
+use AIArmada\Affiliates\Features\Conversions\EntryPoints\Listeners\RunOrderCommissionPipeline;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Cart\Cart;
@@ -573,15 +575,8 @@ describe('attribution decision', function (): void {
             ->and(NetworkConversionLeg::query()->sole()->status)->toBe(LegStatus::Posted);
     });
 
-    test('order listeners register in decision order', function (): void {
-        Event::forget(CommissionAttributionRequired::class);
-
-        app(OrderCommissionRegistration::class)->register();
-
-        expect(Event::getRawListeners()[CommissionAttributionRequired::class])->toBe([
-            RecordProvisionalNetworkConversion::class,
-            'AIArmada\Affiliates\Features\Conversions\EntryPoints\Listeners\RecordCommissionForOrder',
-            FinalizeNetworkAttribution::class,
-        ]);
+    test('the integrated order pipeline is decorated once', function (): void {
+        expect(app(OrderCommissionPipeline::class))->toBeInstanceOf(NetworkOrderCommissionPipeline::class)
+            ->and(Event::getRawListeners()[CommissionAttributionRequired::class])->toBe([RunOrderCommissionPipeline::class]);
     });
 });

@@ -26,7 +26,8 @@ final class VerifyPayoutSettlement
         if (! PayoutOperationQuery::matchesPayout($payout, $operation)
             || ($payout->external_reference !== null && $operation?->provider_reference !== null && $payout->external_reference !== $operation->provider_reference)
             || ! $payout->status->canTransitionTo(PayoutStatus::resolveStateClassFor($outcome, $payout))
-            || $operation?->lease_expires_at?->isFuture()) {
+            || ($operation !== null && in_array($operation->status, ['submitting', 'submitted', 'unknown', 'reversing'], true)
+                && $operation->lease_expires_at?->isFuture())) {
             return null;
         }
 

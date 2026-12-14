@@ -45,6 +45,19 @@ final readonly class VerifiedManagedEvent
         }
     }
 
+    public function matchesRecorded(mixed $recorded): bool
+    {
+        if (! is_array($recorded)) {
+            return false;
+        }
+
+        $expected = $this->toArray();
+        ksort($expected);
+        ksort($recorded);
+
+        return $recorded === $expected;
+    }
+
     /** @return array{provider: string, provider_event_id: string, engine_touch_at: string|null} */
     public function toArray(): array
     {

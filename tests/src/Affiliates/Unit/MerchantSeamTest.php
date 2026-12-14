@@ -38,6 +38,8 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\Contacting\Data\ContactMethodData;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
 
@@ -336,8 +338,8 @@ describe('merchant seam', function (): void {
             'password' => 'secret',
         ]);
         $affiliate = OwnerContext::withOwner($owner, fn (): Affiliate => merchantSeamVerifiedAffiliate($email));
-        $automatic = \Illuminate\Database\Eloquent\Model::isAutomaticallyEagerLoadingRelationships();
-        \Illuminate\Database\Eloquent\Model::automaticallyEagerLoadRelationships();
+        $automatic = Model::isAutomaticallyEagerLoadingRelationships();
+        Model::automaticallyEagerLoadRelationships();
 
         try {
             $identity = app(MerchantIdentity::class)->find($affiliate->id);
@@ -345,7 +347,7 @@ describe('merchant seam', function (): void {
                 ->and($identity?->email)->toBe($email)
                 ->and((string) $identity?->ownerId)->toBe((string) $owner->getKey());
         } finally {
-            \Illuminate\Database\Eloquent\Model::automaticallyEagerLoadRelationships($automatic);
+            Model::automaticallyEagerLoadRelationships($automatic);
         }
     });
 
@@ -539,7 +541,7 @@ describe('merchant seam', function (): void {
         expect(fn () => OwnerContext::withOwner(null, fn () => match ($correction) {
             'void' => $ledger->voidPosted($draft->source, $draft->sourceScope, $draft->externalReference, 'refund'),
             'adjust' => $ledger->adjustPosted($draft->source, $draft->sourceScope, $draft->externalReference, 'adjustment-1', -100, -10, 'refund'),
-        }))->toThrow(\Illuminate\Database\Eloquent\ModelNotFoundException::class);
+        }))->toThrow(ModelNotFoundException::class);
 
         expect(AffiliateConversion::query()->withoutOwnerScope()->findOrFail($posted->id)->status->getMorphClass())->toBe($originalStatus)
             ->and(AffiliateConversion::query()->withoutOwnerScope()->where('parent_conversion_id', $posted->id)->count())->toBe(0);

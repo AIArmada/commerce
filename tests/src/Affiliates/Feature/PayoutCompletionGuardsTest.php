@@ -807,7 +807,6 @@ test('a cancelled payout completion write preserves the reservation for retry', 
         ->and($conversion->fresh()->status->equals(PaidConversion::class))->toBeTrue();
 })->with([false, true])->with(['status', 'operation', 'event']);
 
-
 test('an operator assertion cannot settle a native payout without independent evidence', function (): void {
     app()->forgetInstance(PayoutSettlementVerifier::class);
 

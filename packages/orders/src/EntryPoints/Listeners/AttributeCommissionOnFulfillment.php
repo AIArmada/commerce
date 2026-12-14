@@ -7,7 +7,6 @@ namespace AIArmada\Orders\EntryPoints\Listeners;
 use AIArmada\Orders\Contracts\OrderCommissionAttributionExecutor;
 use AIArmada\Orders\Events\CommissionAttributionRequired;
 use AIArmada\Orders\Events\OrderFulfillmentRequired;
-use AIArmada\Orders\Models\Order;
 
 final class AttributeCommissionOnFulfillment
 {
@@ -17,8 +16,8 @@ final class AttributeCommissionOnFulfillment
             return;
         }
 
-        app(OrderCommissionAttributionExecutor::class)->execute($event->order, $event->owner_type, $event->owner_id, static function (Order $order): void {
-            event(new CommissionAttributionRequired($order));
+        app(OrderCommissionAttributionExecutor::class)->execute(new CommissionAttributionRequired($event->order), $event->owner_type, $event->owner_id, static function (CommissionAttributionRequired $attribution): void {
+            event($attribution);
         });
     }
 }

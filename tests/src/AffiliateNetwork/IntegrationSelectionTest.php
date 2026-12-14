@@ -13,8 +13,8 @@ use AIArmada\AffiliateNetwork\Drivers\ExternalProgramAttributionAuthority;
 use AIArmada\AffiliateNetwork\Drivers\PayoutFulfillmentRouter;
 use AIArmada\AffiliateNetwork\Drivers\UserKeyIdentityDriver;
 use AIArmada\AffiliateNetwork\Exceptions\AffiliatesNotInstalled;
-use AIArmada\Affiliates\Features\Conversions\Api\OrderCommissionRegistration;
-use AIArmada\Affiliates\Features\Conversions\EntryPoints\Listeners\RegisterOrderCommissionListener;
+use AIArmada\Affiliates\Features\Conversions\Api\OrderCommissionPipeline;
+use AIArmada\Affiliates\Features\Conversions\EntryPoints\Listeners\RecordCommissionForOrder;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Foundation\Application;
 
@@ -25,7 +25,7 @@ test('installing affiliates does not enable the network integration', function (
         ->and(app(ProgramAttributionAuthority::class))->toBeInstanceOf(ExternalProgramAttributionAuthority::class)
         ->and(app()->bound(NetworkLedger::class))->toBeFalse()
         ->and(app()->bound(AffiliateNetworkServiceProvider::LOCAL_READER_KEY))->toBeFalse()
-        ->and(app(OrderCommissionRegistration::class))->toBeInstanceOf(RegisterOrderCommissionListener::class);
+        ->and(app(OrderCommissionPipeline::class))->toBeInstanceOf(RecordCommissionForOrder::class);
 });
 
 test('explicit integration fails closed without the engine contracts', function (): void {
