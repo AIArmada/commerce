@@ -91,6 +91,10 @@ final readonly class ManageProgramEnrollment implements ProgramEnrollment
                 ? app(ProgramParticipationContext::class)->within($grant, $create)
                 : $create();
 
+            if (! $membership->exists) {
+                throw new RuntimeException('Program enrollment was cancelled.');
+            }
+
             if ($membership->wasRecentlyCreated && $status === MembershipStatus::Approved) {
                 $joined = $membership->joinReference($affiliate->reference, $program);
                 $connection->afterCommit(fn () => $this->events->dispatch(new AffiliateProgramJoined($joined)));
@@ -126,7 +130,10 @@ final readonly class ManageProgramEnrollment implements ProgramEnrollment
                 $this->assertSharedConnection($program);
             }
 
-            $membership->delete();
+            if (! $membership->delete()) {
+                throw new RuntimeException('Program relinquishment was cancelled.');
+            }
+
             $affiliateReferenceId = $affiliate->reference->id;
             $membershipId = (string) $membership->getKey();
             $connection->afterCommit(fn () => $this->events->dispatch(new AffiliateProgramLeft($affiliateReferenceId, $programId, $membershipId)));
