@@ -209,12 +209,12 @@ describe('CaptureNetworkReferral sub id capture', function (): void {
     });
 });
 
-    test('queued managed reports retain the recorded click identifier', function (): void {
-        configureMerchant();
-        Http::fake(['*' => Http::response(['ok' => true], 200)]);
-        $clickId = (string) Str::uuid();
-        $job = new ReportNetworkConversionJob('link123', 'CLICK-EVIDENCE', 1000, CarbonImmutable::now(), CarbonImmutable::now(), networkClickId: $clickId);
-        $job->handle(app(NetworkPostbackGateway::class));
+test('queued managed reports retain the recorded click identifier', function (): void {
+    configureMerchant();
+    Http::fake(['*' => Http::response(['ok' => true], 200)]);
+    $clickId = (string) Str::uuid();
+    $job = new ReportNetworkConversionJob('link123', 'CLICK-EVIDENCE', 1000, CarbonImmutable::now(), CarbonImmutable::now(), networkClickId: $clickId);
+    $job->handle(app(NetworkPostbackGateway::class));
 
-        Http::assertSent(static fn ($request): bool => $request['network_click_id'] === $clickId);
-    });
+    Http::assertSent(static fn ($request): bool => $request['network_click_id'] === $clickId);
+});

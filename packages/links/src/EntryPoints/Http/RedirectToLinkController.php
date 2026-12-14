@@ -50,6 +50,7 @@ final class RedirectToLinkController
         }
 
         $click = null;
+
         try {
             $click = app(RecordLinkClick::class)->handle($link);
         } catch (LinkUnavailableException $exception) {
