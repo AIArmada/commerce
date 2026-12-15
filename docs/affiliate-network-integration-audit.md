@@ -4,15 +4,15 @@ Date: 2026-12-14. Reviewed Commerce main at [f2859f025b9e19bf7e388f5249caab116c7
 
 ## Current acceptance status — 2026-12-15
 
-**Audit remediation implemented; new exact-head verification pending. Production activation not approved.** The ten follow-up findings supersede the previous technical acceptance. Historical implementation checkpoints below remain evidence, not current outstanding-work lists.
+**All ten follow-up findings remediated and exact-head CI passed. Production activation not approved.** The ten follow-up findings supersede the previous technical acceptance. Historical implementation checkpoints below remain evidence, not current outstanding-work lists.
 
 | Evidence | Current result |
 |---|---|
-| Commerce #130 current `15bc8f3a3bd8d21688f63ad20337e372ddda7ff0` | [Exact candidate CI 49459755626](https://github.com/AIArmada/commerce/actions/runs/49459755626): 17 successful jobs, 0 failures, 5 pending jobs at inspection. |
+| Commerce #130 current `15bc8f3a3bd8d21688f63ad20337e372ddda7ff0` | [Exact candidate CI 49459755626](https://github.com/AIArmada/commerce/actions/runs/49459755626): 23 successful jobs, zero failures, two optional skips; all eight Pest shards passed 20,253 tests / 119,687 assertions. |
 | RIZQ #9 current `a28f045f257eda0520237efea087d4c9f27e21ef` | [Exact candidate integration 49459789871](https://github.com/AIArmada/rizq/actions/runs/49459789871): passed 141 tests / 770 assertions at the exact Commerce candidate. |
 | Commerce #130 previous baseline `75ae818a342b0684e361d5e951aa8cc747addaf7` | [Exact CI 49451798986](https://github.com/AIArmada/commerce/actions/runs/49451798986): 23 passed, two optional skips, zero failures; eight Pest shards, 20,246 tests and 119,626 assertions. Static analysis, Dune, independent consumer, PostgreSQL and both Signals capacity checks passed. |
 | Authenticated affiliate evidence review | [Chromium job](https://github.com/AIArmada/commerce/actions/runs/49451798986/job/152226941523) passed desktop/mobile review, persistent rejection/history, same-scope different-owner isolation and unauthorized page access. [Screenshot artifact](https://github.com/AIArmada/commerce/actions/runs/49451798986/artifacts/16838605676). |
-| Signals 10 million resident events | Latest p95 acceptance 13.815 ms (1M/day) and 11.302 ms (10M/day), arrival/drain targets met. Previous 104.27 ms failure and 13.338 ms retry are recorded below; threshold unchanged. |
+| Signals 10 million resident events | Exact-head p95 acceptance 16.298 ms (1M/day) and 48.797 ms (10M/day), arrival/drain targets met. Prior baseline 13.815 ms and 11.302 ms. Previous 104.27 ms failure and 13.338 ms retry are recorded below; threshold unchanged. |
 | RIZQ #9 previous baseline `01ad724a38622792bd9bb4b128f05ccb647f1a61` | [Exact candidate integration 49452054722](https://github.com/AIArmada/rizq/actions/runs/49452054722): 141 tests / 770 assertions passed. CI checkout pin is not the final released dependency lock. |
 
 Remaining external gates (not inferred from fixture evidence):
@@ -25,7 +25,7 @@ Remaining external gates (not inferred from fixture evidence):
 | Q10 deployment/data and field acceptance | Confirm actual historical obligations, identity mappings, approved data-preserving cutover and retention; perform real deployed merchant/POS/customer/operator checks and backup/recovery. No destructive rollout or backfill authorized by fixture CI. |
 | Release pin | After upstream acceptance, resolve Composer against the actual merged/released Commerce revision and verify RIZQ locked install, schema and runtime again. |
 
-Both implementation PRs remain draft; no merge or live activation. The follow-up audit found additional concrete defects; the remediation matrix below records their implementations and requires exact-head verification. Do not create speculative provider approvals or broaden the PR to unrelated functionality merely to eliminate external gates.
+Both implementation PRs remain draft; no merge or live activation. The follow-up audit found additional concrete defects; the remediation matrix below records their implementations and completed exact-head verification. Do not create speculative provider approvals or broaden the PR to unrelated functionality merely to eliminate external gates.
 
 ## 1. Decision record — final direction
 
@@ -888,3 +888,8 @@ Verification follow-up: [CI 49458854803](https://github.com/AIArmada/commerce/ac
 
 
 Exact-head checkpoint: [RIZQ integration 49459789871](https://github.com/AIArmada/rizq/actions/runs/49459789871) passed 141 tests / 770 assertions at `a28f045f`, pinned to Commerce `15bc8f3a`. [Audit CI 49459964349](https://github.com/AIArmada/commerce/actions/runs/49459964349) passed. Commerce shard 4 passed 2,612 tests / 11,013 assertions, including the corrected relation fixture. Static analysis, architecture, integration, standalone and independent consumer proofs, authenticated browser review, geography, Signals panel and PDF checks passed. Exact-head aggregate acceptance remains pending until the remaining jobs finish. No source changes or live activation.
+
+
+### 2026-12-15: follow-up audit remediation exact-head acceptance
+
+[Commerce CI 49459755626](https://github.com/AIArmada/commerce/actions/runs/49459755626) passed at `15bc8f3a3bd8d21688f63ad20337e372ddda7ff0`: 23 successful jobs, two optional skips, zero failures. Eight Pest shards total 20,253 tests / 119,687 assertions, including corrected bulk payout and Filament offer relation fixtures. PostgreSQL spatial and concurrency, PHPStan/Rector/Pint, Dune architecture/integration/standalone, independent affiliate consumer, authenticated browser evidence, geography, PDF and Signals reporting all passed. Both capacity profiles ran with ten million resident events and met arrival/drain targets: 1M/day acceptance p95 16.298 ms, steady acceptance 12.185/s, effective processing 12.207/s; 10M/day acceptance p95 48.797 ms, steady acceptance 121.178/s, effective processing 119.477/s. Thresholds unchanged. [RIZQ exact integration 49459789871](https://github.com/AIArmada/rizq/actions/runs/49459789871) passed 141 tests / 770 assertions. [Prior audit checkpoint CI 49460558801](https://github.com/AIArmada/commerce/actions/runs/49460558801) passed. All ten follow-up findings have implementation and fixture-backed verification; actual provider/host evidence and bindings, approved legal/industry/funding/payer/custody/privacy/retention and incentive policies, Q09/Q10, deployed field/data acceptance and final released dependency lock remain external gates. Draft implementation PRs remain unmerged; no live activation, compatibility, legacy, backfill or relaxed owner authorization.
