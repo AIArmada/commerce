@@ -6,6 +6,7 @@ use AIArmada\AffiliateNetwork\Contracts\ExternalServiceEvidenceVerifier;
 use AIArmada\AffiliateNetwork\Contracts\ProgramAttributionAuthority;
 use AIArmada\AffiliateNetwork\Data\ExternalServiceSubject;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
+use AIArmada\AffiliateNetwork\Data\PayoutOperator;
 use AIArmada\AffiliateNetwork\Data\VerifiedExternalServiceEvidence;
 use AIArmada\AffiliateNetwork\Data\VerifiedManagedCorrection;
 use AIArmada\AffiliateNetwork\Data\VerifiedManagedEvent;
@@ -1235,7 +1236,8 @@ test('mixed service evidence requires the independently resolved canonical winni
 })->with([true, false]);
 
 test('external paid service requires independent network owned verification and preserves the evidence identity', function (): void {
-    [$site, , , $link] = postbackFixtures('external-service.example');
+    [$site, $offer, , $link] = postbackFixtures('external-service.example');
+    $offer->update(['payout_operator' => PayoutOperator::HostManual]);
     $payload = [
         'site' => $site->domain,
         'link_code' => $link->link->slug,
@@ -1247,7 +1249,7 @@ test('external paid service requires independent network owned verification and 
         'network_clicked_at' => CarbonImmutable::now()->subMinutes(2)->toIso8601String(),
     ];
 
-    expect(reportConversion($payload, 'site-secret')->getStatusCode())->toBe(422)
+    expect(reportConversion($payload, 'site-secret')->getStatusCode())->toBe(409)
         ->and(NetworkConversionLeg::query()->exists())->toBeFalse();
 
     $verifier = Mockery::mock(ExternalServiceEvidenceVerifier::class);
@@ -1256,6 +1258,32 @@ test('external paid service requires independent network owned verification and 
     expect(reportConversion($payload, 'site-secret')->getStatusCode())->toBe(200)
         ->and(reportConversion($payload, 'site-secret')->getData(true)['duplicate'])->toBeTrue()
         ->and(NetworkConversionLeg::query()->sole()->external_service_evidence_key)->toBeString()
-        ->and(reportConversion(array_replace($payload, ['external_reference' => 'EXTERNAL-SERVICE-ALIAS']), 'site-secret')->getStatusCode())->toBe(422)
+        ->and(reportConversion(array_replace($payload, ['external_reference' => 'EXTERNAL-SERVICE-ALIAS']), 'site-secret')->getStatusCode())->toBe(409)
+        ->and(NetworkConversionLeg::query()->count())->toBe(1)
+        ->and(AffiliateConversion::query()->count())->toBe(0);
+
+    $leg = NetworkConversionLeg::query()->sole();
+    app()->forgetInstance(ExternalServiceEvidenceVerifier::class);
+    $adjust = fn () => app(AdjustConversionLeg::class)->execute($leg->id, 'refund-1', -2000, 'Verified refund', newCommissionMinor: 1200, commissionEvidenceReference: 'refund-evidence');
+    $reverse = fn () => app(ReverseConversionLeg::class)->execute($leg->id, 'Verified cancellation');
+    expect($adjust)->toThrow(InvalidArgumentException::class)
+        ->and($reverse)->toThrow(InvalidArgumentException::class)
         ->and(NetworkConversionLeg::query()->count())->toBe(1);
+
+    $correctionVerifier = Mockery::mock(ExternalServiceEvidenceVerifier::class);
+    $correctionVerifier->shouldReceive('verify')->twice()->andReturnUsing(function (ExternalServiceSubject $subject) use ($leg): VerifiedExternalServiceEvidence {
+        expect($subject->originalEvidenceKey)->toBe($leg->external_service_evidence_key);
+
+        return new VerifiedExternalServiceEvidence($subject, 'verified-pos', 'correction-' . $subject->operationReference, 'approved-correction-terms', CarbonImmutable::now());
+    });
+    app()->instance(ExternalServiceEvidenceVerifier::class, $correctionVerifier);
+    $adjustment = $adjust();
+    expect($adjustment->revenue_minor)->toBe(-2000)
+        ->and($adjustment->external_service_evidence_key)->toBeString()
+        ->and($adjust()->id)->toBe($adjustment->id);
+    $reversal = $reverse();
+    expect($reversal->external_service_evidence_key)->toBeString()
+        ->and($reverse()->id)->toBe($reversal->id)
+        ->and($leg->fresh()->status)->toBe(LegStatus::Reversed)
+        ->and(NetworkConversionLeg::query()->count())->toBe(3);
 });
