@@ -12,6 +12,7 @@ use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayout;
 use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayoutOperation;
 use AIArmada\Affiliates\Features\Payouts\Queries\PayoutOperationQuery;
 use AIArmada\Affiliates\Features\Payouts\States\PayoutStatus;
+use Throwable;
 
 final class VerifyPayoutSettlement
 {
@@ -34,7 +35,11 @@ final class VerifyPayoutSettlement
 
         $subject = $this->subject($payout, $operation);
 
-        return app(PayoutSettlementVerifier::class)->verify($subject, $outcome, $reference ?? $subject->externalReference);
+        try {
+            return app(PayoutSettlementVerifier::class)->verify($subject, $outcome, $reference ?? $subject->externalReference);
+        } catch (Throwable $exception) {
+            throw new PayoutCompletionBlockedException('Independent payout settlement verification did not complete.', previous: $exception);
+        }
     }
 
     public function record(AffiliatePayout $payout, ?AffiliatePayoutOperation $operation, ?VerifiedPayoutSettlement $proof, string $outcome, ?string $reference): void

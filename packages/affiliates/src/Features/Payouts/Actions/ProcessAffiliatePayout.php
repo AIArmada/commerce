@@ -340,7 +340,26 @@ final readonly class ProcessAffiliatePayout
         }
 
         $connection = $payout->getConnection();
-        $recorded = $connection->transaction(function () use ($payout, $result, $notes, $leaseExpiresAt, $knownReference): ?PayoutResult {
+        $transition = null;
+        if ($leaseExpiresAt !== null && in_array($result->getStatus(), ['completed', 'failed'], true)) {
+            $reference = $knownReference ?? $result->externalReference;
+            $metadata = array_filter([
+                'provider' => $result->metadata['provider'] ?? null,
+                'provider_status' => $result->getStatus(),
+            ], static fn (mixed $value): bool => $value !== null && $value !== '');
+            $transition = $this->updatePayoutStatus->prepare(
+                $payout,
+                $result->getStatus() === 'completed' ? CompletedPayout::value() : FailedPayout::value(),
+                $result->getStatus() === 'completed'
+                    ? 'Provider outcome: completed'
+                    : 'Provider outcome: failed' . ($result->failureCode !== null ? ' (' . $result->failureCode . ')' : ''),
+                $metadata,
+                providerLease: $leaseExpiresAt,
+                providerReference: $reference,
+            );
+        }
+
+        $recorded = $connection->transaction(function () use ($payout, $result, $notes, $leaseExpiresAt, $knownReference, $transition): ?PayoutResult {
             $lockedQuery = AffiliatePayout::query();
 
             if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
@@ -353,7 +372,7 @@ final readonly class ProcessAffiliatePayout
                 return null;
             }
 
-            return OwnerContext::withOwner($this->ownerContext($locked), function () use ($locked, $result, $notes, $leaseExpiresAt, $knownReference): ?PayoutResult {
+            return OwnerContext::withOwner($this->ownerContext($locked), function () use ($locked, $result, $notes, $leaseExpiresAt, $knownReference, $transition): ?PayoutResult {
                 $operation = PayoutOperationQuery::forPayout($locked, $locked->owner)->lockForUpdate()->first();
 
                 if (! $operation instanceof AffiliatePayoutOperation) {
@@ -400,14 +419,9 @@ final readonly class ProcessAffiliatePayout
                 $eventRecorded = false;
 
                 if ($result->getStatus() === 'completed') {
-                    $locked = $this->updatePayoutStatus->handle(
-                        $locked,
-                        CompletedPayout::value(),
-                        'Provider outcome: completed',
-                        $metadata,
-                        providerLease: $leaseExpiresAt,
-                        providerReference: $reference,
-                    );
+                    $locked = $transition === null
+                        ? throw new PayoutCompletionBlockedException('Prepared payout settlement is missing.')
+                        : $transition();
                     $reference = $locked->external_reference ?? $reference;
                     $operation->refresh();
                     if (! $locked->forceFill([
@@ -459,14 +473,9 @@ final readonly class ProcessAffiliatePayout
                         throw new LogicException('Payout provider state write was cancelled.');
                     }
                 } else {
-                    $locked = $this->updatePayoutStatus->handle(
-                        $locked,
-                        FailedPayout::value(),
-                        'Provider outcome: failed' . ($result->failureCode !== null ? ' (' . $result->failureCode . ')' : ''),
-                        $metadata,
-                        providerLease: $leaseExpiresAt,
-                        providerReference: $reference,
-                    );
+                    $locked = $transition === null
+                        ? throw new PayoutCompletionBlockedException('Prepared payout settlement is missing.')
+                        : $transition();
                     $reference = $locked->external_reference ?? $reference;
                     $operation->refresh();
                     if (! $locked->forceFill(['external_reference' => $reference])->save()) {

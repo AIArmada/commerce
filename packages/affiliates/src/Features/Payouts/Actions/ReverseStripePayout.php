@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Affiliates\Features\Payouts\Actions;
 
 use AIArmada\Affiliates\Contracts\PayoutProcessorRegistry;
+use AIArmada\Affiliates\Exceptions\PayoutCompletionBlockedException;
 use AIArmada\Affiliates\Features\Payouts\Api\PayoutReversal;
 use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayout;
 use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayoutEvent;
@@ -106,11 +107,27 @@ final readonly class ReverseStripePayout implements PayoutReversal
         }
 
         $cancelled = PayoutRouting::processor($claim['request'], $this->processors)->cancel($claim['request']);
+        $transition = null;
+        if ($cancelled) {
+            $preview = AffiliatePayout::query()->withoutOwnerScope()->findOrFail($payoutId);
+            try {
+                $transition = OwnerContext::withOwner($this->ownerContext($preview), fn () => $this->updatePayoutStatus->prepare(
+                    $preview,
+                    FailedPayout::value(),
+                    'Provider transfer reversed.',
+                    ['provider' => 'stripe', 'provider_status' => 'reversed'],
+                    providerLease: $claim['lease'],
+                    providerReference: $claim['request']->externalReference,
+                ));
+            } catch (PayoutCompletionBlockedException) {
+                $cancelled = false;
+            }
+        }
 
-        return $connection->transaction(function () use ($payoutId, $claim, $cancelled): bool {
+        return $connection->transaction(function () use ($payoutId, $claim, $cancelled, $transition): bool {
             $payout = AffiliatePayout::query()->withoutOwnerScope()->lockForUpdate()->findOrFail($payoutId);
 
-            return OwnerContext::withOwner($this->ownerContext($payout), function () use ($payout, $claim, $cancelled): bool {
+            return OwnerContext::withOwner($this->ownerContext($payout), function () use ($payout, $claim, $cancelled, $transition): bool {
                 $operation = PayoutOperationQuery::forPayout($payout, $payout->owner)->lockForUpdate()->first();
 
                 if (! $operation instanceof AffiliatePayoutOperation) {
@@ -151,14 +168,11 @@ final readonly class ReverseStripePayout implements PayoutReversal
                     return false;
                 }
 
-                $this->updatePayoutStatus->handle(
-                    $payout,
-                    FailedPayout::value(),
-                    'Provider transfer reversed.',
-                    ['provider' => 'stripe', 'provider_status' => 'reversed'],
-                    providerLease: $claim['lease'],
-                    providerReference: $reference,
-                );
+                if ($transition === null) {
+                    throw new PayoutCompletionBlockedException('Prepared payout reversal evidence is missing.');
+                }
+
+                $transition();
 
                 if (! $operation->refresh()->forceFill([
                     'status' => 'reversed',

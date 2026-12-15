@@ -18,6 +18,7 @@ use AIArmada\Affiliates\Features\Payouts\States\PayoutStatus;
 use AIArmada\Affiliates\Features\Webhooks\Api\WebhookApi;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
+use Closure;
 use LogicException;
 
 /**
@@ -52,6 +53,22 @@ final readonly class UpdatePayoutStatus
         ?string $providerLease = null,
         ?string $providerReference = null,
     ): AffiliatePayout {
+        return ($this->prepare($payout, $status, $notes, $metadata, $retainNote, $providerLease, $providerReference))();
+    }
+
+    /**
+     * @param array<string, mixed> $metadata
+     * @return Closure(): AffiliatePayout
+     */
+    public function prepare(
+        AffiliatePayout $payout,
+        string $status,
+        ?string $notes = null,
+        array $metadata = [],
+        bool $retainNote = false,
+        ?string $providerLease = null,
+        ?string $providerReference = null,
+    ): Closure {
         if ((new AffiliatePayoutEvent)->getConnection() !== $payout->getConnection()
             || (new AffiliatePayoutOperation)->getConnection() !== $payout->getConnection()) {
             throw new LogicException('Payout status updates require a shared database connection.');
@@ -66,7 +83,7 @@ final readonly class UpdatePayoutStatus
             $proof = $this->verification->preview($preview, $outcome, $providerReference ?? $preview->external_reference, $providerLease);
         }
 
-        return $connection->transaction(function () use ($payout, $status, $notes, $metadata, $retainNote, $connection, $providerLease, $providerReference, $proof): AffiliatePayout {
+        return fn (): AffiliatePayout => $connection->transaction(function () use ($payout, $status, $notes, $metadata, $retainNote, $connection, $providerLease, $providerReference, $proof): AffiliatePayout {
             $locked = AffiliatePayout::query()->lockForUpdate()->whereKey($payout->getKey())->firstOrFail();
             $owner = OwnerContext::fromTypeAndIdOrFail($locked->owner_type, $locked->owner_id);
 
