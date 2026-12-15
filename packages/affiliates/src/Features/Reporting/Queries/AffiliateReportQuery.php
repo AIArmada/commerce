@@ -11,6 +11,7 @@ use AIArmada\Affiliates\Features\Conversions\Api\ConversionReportRow;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateDirectory;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateReportingReader;
 use AIArmada\Affiliates\Features\Reporting\Api\ReportingApi;
+use AIArmada\CommerceSupport\Support\MoneyNormalizer;
 use AIArmada\CommerceSupport\Support\CurrencyConverter;
 use DateTimeInterface;
 use Illuminate\Support\Collection;
@@ -279,8 +280,8 @@ final readonly class AffiliateReportQuery implements ReportingApi
 
             $byCurrency[$currency] ??= ['conversions' => 0, 'revenue_minor' => 0, 'commission_minor' => 0];
             $byCurrency[$currency]['conversions'] += (int) $row->conversions;
-            $byCurrency[$currency]['revenue_minor'] += (int) $row->revenueMinor;
-            $byCurrency[$currency]['commission_minor'] += (int) $row->commissionMinor;
+            $byCurrency[$currency]['revenue_minor'] = MoneyNormalizer::addMinor($byCurrency[$currency]['revenue_minor'], $row->revenueMinor);
+            $byCurrency[$currency]['commission_minor'] = MoneyNormalizer::addMinor($byCurrency[$currency]['commission_minor'], $row->commissionMinor);
             $conversions += (int) $row->conversions;
         }
 
