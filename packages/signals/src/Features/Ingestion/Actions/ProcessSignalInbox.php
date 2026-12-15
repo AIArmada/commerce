@@ -296,6 +296,7 @@ final readonly class ProcessSignalInbox
 
                 if ($eligibleIds !== []) {
                     $rows = SignalInbox::query()->forOwner()->where('tracked_property_id', $propertyId)->where('status', 'pending')
+                        ->where('available_at', '<=', CarbonImmutable::now())
                         ->whereIn('id', $eligibleIds)
                         ->orderBy('available_at')->orderBy('id')->limit($limit)->lock('FOR UPDATE SKIP LOCKED')->get();
                 }

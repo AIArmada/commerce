@@ -26,7 +26,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property CarbonImmutable|null $processed_at
  * @property string|null $event_id
  * @property string|null $failure_code
- * @property CarbonImmutable|null $occurred_at
+ * @property CarbonImmutable $occurred_at
  */
 final class SignalInbox extends Model
 {

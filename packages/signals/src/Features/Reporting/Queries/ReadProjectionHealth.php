@@ -38,4 +38,14 @@ final readonly class ReadProjectionHealth implements ProjectionHealth
             'last_hourly_refresh_at' => $lastHourly === null ? null : CarbonImmutable::parse((string) $lastHourly)->toIso8601String(),
         ];
     }
+
+    public function hasPendingDailyWorkInRange(string $propertyId, CarbonImmutable $fromUtc, CarbonImmutable $untilUtc): bool
+    {
+        return SignalProjectionWork::query()->forOwner()
+            ->where('tracked_property_id', $propertyId)
+            ->where('daily_pending', true)
+            ->where('occurred_at', '>=', $fromUtc->toIso8601String())
+            ->where('occurred_at', '<', $untilUtc->toIso8601String())
+            ->exists();
+    }
 }

@@ -12,8 +12,9 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalConsent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Reporting\Api\ProjectionHealth;
 use AIArmada\Signals\Features\Reporting\Models\SignalDailyMetric;
-use AIArmada\Signals\Features\Reporting\Models\SignalProjectionWork;
+use AIArmada\Signals\Support\ReportStatementTimeout;
 use AIArmada\Signals\Support\SignalCondition;
 use AIArmada\Signals\Support\SignalCurrency;
 use Carbon\CarbonImmutable;
@@ -24,7 +25,7 @@ use InvalidArgumentException;
 
 final readonly class ReadAnalytics implements AnalyticsRead
 {
-    public function __construct(private SignalSegmentReportFilter $segments) {}
+    public function __construct(private SignalSegmentReportFilter $segments, private ProjectionHealth $projections) {}
 
     public function query(AnalyticsQuery $specification): array
     {
@@ -35,13 +36,13 @@ final readonly class ReadAnalytics implements AnalyticsRead
     {
         $specification->assertExportable();
 
-        return $this->read($specification, 10000);
+        return $this->read($specification, 10000, 30_000);
     }
 
     /** @return array{rows: list<array{dimensions: array<string, string|null>, value: string|null}>, truncated: bool, currency: string|null} */
-    private function read(AnalyticsQuery $specification, int $limit): array
+    private function read(AnalyticsQuery $specification, int $limit, ?int $timeoutMs = null): array
     {
-        return ReportStatementTimeout::run((new SignalEvent)->getConnection(), fn (): array => $this->executeRead($specification, $limit));
+        return ReportStatementTimeout::run((new SignalEvent)->getConnection(), fn (): array => $this->executeRead($specification, $limit), $timeoutMs);
     }
 
     /** @return array{rows: list<array{dimensions: array<string, string|null>, value: string|null}>, truncated: bool, currency: string|null} */
@@ -216,14 +217,7 @@ final readonly class ReadAnalytics implements AnalyticsRead
             }
         }
 
-        $pending = SignalProjectionWork::query()->forOwner()
-            ->where('tracked_property_id', $property->id)
-            ->where('daily_pending', true)
-            ->where('occurred_at', '>=', $fromUtc->toIso8601String())
-            ->where('occurred_at', '<', $untilUtc->toIso8601String())
-            ->exists();
-
-        if ($pending) {
+        if ($this->projections->hasPendingDailyWorkInRange($property->id, $fromUtc, $untilUtc)) {
             return null;
         }
 

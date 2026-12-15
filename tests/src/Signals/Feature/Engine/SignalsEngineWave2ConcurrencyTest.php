@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Signals\SignalsEngineTestCase;
+use AIArmada\CommerceSupport\Persistence\OwnerFilesystem;
 use AIArmada\Signals\Contracts\ReverseGeocoderContract;
 use AIArmada\Signals\Contracts\SignalLocationResolverContract;
 use AIArmada\Signals\Data\GeocodingResult;
@@ -11,23 +12,58 @@ use AIArmada\Signals\Features\Ingestion\Actions\AcceptSignalInbox;
 use AIArmada\Signals\Features\Ingestion\Actions\IdentifySignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Actions\IngestSignalEvent;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
+use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalSubject;
 use AIArmada\Signals\Features\Ingestion\Actions\ProcessSignalInbox;
+use AIArmada\Signals\Features\Ingestion\Actions\PruneSignalTelemetry;
 use AIArmada\Signals\Features\Ingestion\Actions\SignalLocationResolverPipeline;
+use AIArmada\Signals\Features\Ingestion\Api\AnalyticsQuery;
 use AIArmada\Signals\Features\Ingestion\Models\SignalConsent;
+use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
+use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Reporting\Actions\AggregateDailyMetrics;
 use AIArmada\Signals\Features\Reporting\Actions\AppendProjectionWork;
+use AIArmada\Signals\Features\Reporting\Actions\ProcessReportExports;
 use AIArmada\Signals\Features\Reporting\Actions\ProcessSignalProjections;
+use AIArmada\Signals\Features\Reporting\Actions\RequestReportExport;
 use AIArmada\Signals\Features\Reporting\Models\SignalDailyMetric;
 use AIArmada\Signals\Features\Reporting\Models\SignalProjectionWork;
+use AIArmada\Signals\Features\Reporting\Models\SignalReportExport;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Tests\Support\EngineRace;
 
 uses(SignalsEngineTestCase::class);
+
+function wave2PolishSeedEvents(string $propertyId): void
+{
+    foreach (range(1, 3) as $index) {
+        SignalEvent::query()->create([
+            'tracked_property_id' => $propertyId,
+            'event_name' => 'custom.wave2export',
+            'event_category' => 'engagement',
+            'occurred_at' => '2026-10-01T12:00:00Z',
+            'path' => '/catalog/' . $index,
+        ]);
+    }
+}
+
+function wave2PolishRequestExport(Model $requester, string $propertyId): string
+{
+    Gate::define('signal-report.view', static fn (): bool => true);
+    Gate::define('signal-report.export', static fn (): bool => true);
+
+    return app(RequestReportExport::class)->run(
+        new AnalyticsQuery('2026-10-01', '2026-10-01', propertyId: $propertyId, eventNames: ['custom.wave2export'], dimensions: ['path']),
+        'json',
+        $requester,
+    );
+}
 
 it('defers receipts whose consent is temporarily locked while processing another visitor', function (): void {
     $this->useEngine();
@@ -552,4 +588,344 @@ it('keeps canonical tier four lock order between inbox processing and identity i
             ->and($identity->anonymous_id)->toBe($anonymousId)
             ->and(SignalInbox::query()->forOwner()->where('consent_id', $consentRow->id)->where('status', 'pending')->count())->toBe(0);
     }
+});
+
+it('prunes expired telemetry concurrently with consent withdrawal without deadlock', function (): void {
+    $this->useEngine();
+    $property = $this->engineProperty('Wave2 prune race');
+    $propertyId = (string) $property->id;
+    $consent = app(ManageSignalConsent::class);
+    $requester = $this->engineOwner;
+    expect($requester)->not->toBeNull();
+    Gate::define('signal-report.view', static fn (): bool => true);
+    Gate::define('signal-report.export', static fn (): bool => true);
+
+    foreach (range(1, 2) as $round) {
+        $expiredSubject = 'prune-expired-' . $round;
+        $activeSubject = 'prune-active-' . $round;
+        $expiredToken = $consent->grant($propertyId, $expiredSubject, ['analytics', 'precise_location'], CarbonImmutable::now()->addDay());
+        app(AcceptSignalInbox::class)->accept($property, ['event_name' => 'custom.wave2prune', 'idempotency_key' => 'prune-stale-' . $round, 'consent_token' => $expiredToken], false);
+        $expiredConsentId = (string) SignalInbox::query()->forOwner()->where('tracked_property_id', $propertyId)->where('idempotency_key', 'prune-stale-' . $round)->value('consent_id');
+        SignalConsent::query()->forOwner()->whereKey($expiredConsentId)->update(['expires_at' => CarbonImmutable::now()->subMinute()]);
+        DB::table('signal_inbox')->where('idempotency_key', 'prune-stale-' . $round)->update(['created_at' => CarbonImmutable::now()->subDays(400)]);
+        $expiredIdentity = SignalIdentity::query()->create([
+            'tracked_property_id' => $propertyId, 'consent_id' => $expiredConsentId,
+            'anonymous_id' => 'prune-expired-' . $round,
+            'first_seen_at' => CarbonImmutable::now()->subDays(400), 'last_seen_at' => CarbonImmutable::now()->subDays(400),
+        ]);
+        $geoSession = SignalSession::query()->create([
+            'tracked_property_id' => $propertyId, 'consent_id' => $expiredConsentId,
+            'session_identifier' => 'prune-geo-' . $round,
+            'started_at' => CarbonImmutable::now()->subDays(40),
+            'latitude' => 3.139, 'longitude' => 101.6869,
+            'geolocation_captured_at' => CarbonImmutable::now()->subDays(90),
+        ]);
+        $activeToken = $consent->grant($propertyId, $activeSubject, ['analytics'], CarbonImmutable::now()->addDay());
+        app(AcceptSignalInbox::class)->accept($property, ['event_name' => 'custom.wave2prune', 'idempotency_key' => 'prune-active-' . $round, 'consent_token' => $activeToken, 'anonymous_id' => 'prune-active-anon-' . $round], false);
+        app(ProcessSignalInbox::class)->run();
+        $today = CarbonImmutable::now()->toDateString();
+        $exportId = app(RequestReportExport::class)->run(new AnalyticsQuery($today, $today, propertyId: $propertyId, eventNames: ['custom.wave2prune'], dimensions: ['path']), 'json', $requester);
+        expect(app(ProcessReportExports::class)->run()['ready'])->toBe(1)
+            ->and(SignalReportExport::query()->forOwner()->whereKey($exportId)->value('status'))->toBe('ready');
+
+        $results = EngineRace::run([
+            'prune' => static fn (): int => app(PruneSignalTelemetry::class)->run(),
+            'withdraw' => static function () use ($propertyId, $activeSubject): bool {
+                app(ManageSignalConsent::class)->withdraw($propertyId, $activeSubject);
+
+                return true;
+            },
+        ]);
+
+        $expiredConsent = SignalConsent::query()->forOwner()->whereKey($expiredConsentId)->firstOrFail();
+        $activeConsent = SignalConsent::query()->forOwner()->where('subject_hash', $consent->subjectHash($propertyId, $activeSubject))->firstOrFail();
+
+        expect($results['withdraw'])->toBeTrue()
+            ->and($expiredConsent->status)->toBe('expired')
+            ->and($activeConsent->status)->toBe('withdrawn')
+            ->and(SignalIdentity::query()->forOwner()->whereKey($expiredIdentity->id)->exists())->toBeFalse()
+            ->and(SignalSession::query()->forOwner()->whereKey($geoSession->id)->value('latitude'))->toBeNull()
+            ->and(SignalReportExport::query()->forOwner()->where('tracked_property_id', $propertyId)->count())->toBe(0);
+    }
+});
+
+it('never processes a receipt pushed into retry backoff during claim', function (): void {
+    $this->useEngine();
+    $property = $this->engineProperty('Wave2 backoff');
+    $propertyId = (string) $property->id;
+    $token = app(ManageSignalConsent::class)->grant($propertyId, 'backoff-subject', ['analytics'], CarbonImmutable::now()->addDay());
+    $accepted = app(AcceptSignalInbox::class)->accept($property, ['event_name' => 'custom.wave2backoff', 'idempotency_key' => 'backoff-event', 'consent_token' => $token], false);
+    $receiptId = (string) $accepted['receipt_id'];
+    $await = static function (string $path): void {
+        $deadline = microtime(true) + 30;
+
+        while (! is_file($path)) {
+            if (microtime(true) > $deadline) {
+                throw new RuntimeException('Wave2 backoff barrier timed out.');
+            }
+
+            usleep(1000);
+        }
+    };
+
+    $results = EngineRace::run([
+        'holder' => static function (string $dir) use ($receiptId, $await): bool {
+            return DB::transaction(static function () use ($dir, $receiptId, $await): bool {
+                SignalInbox::query()->forOwner()->whereKey($receiptId)->lockForUpdate()->firstOrFail();
+                file_put_contents($dir . '/receipt-locked', '1');
+                $await($dir . '/inbox-done');
+                SignalInbox::query()->forOwner()->whereKey($receiptId)->update(['available_at' => CarbonImmutable::now()->addHour()]);
+
+                return true;
+            });
+        },
+        'worker' => static function (string $dir) use ($await): array {
+            $await($dir . '/receipt-locked');
+            $result = app(ProcessSignalInbox::class)->run();
+            file_put_contents($dir . '/inbox-done', '1');
+
+            return $result;
+        },
+    ]);
+
+    $receipt = SignalInbox::query()->forOwner()->findOrFail($receiptId);
+
+    expect($results['worker']['processed'])->toBe(0)
+        ->and($receipt->status)->toBe('pending')
+        ->and($receipt->available_at->isFuture())->toBeTrue()
+        ->and($property->events()->count())->toBe(0);
+
+    expect(app(ProcessSignalInbox::class)->run()['processed'])->toBe(0)
+        ->and($property->events()->count())->toBe(0);
+
+    $receipt->update(['available_at' => CarbonImmutable::now()]);
+
+    expect(app(ProcessSignalInbox::class)->run()['processed'])->toBe(1)
+        ->and($property->events()->count())->toBe(1);
+});
+
+it('blocks external geocoder disclosure while withdrawal is in flight and discards mid-flight results', function (): void {
+    $this->useEngine();
+    $property = $this->engineProperty('Wave2 geo fence');
+    $propertyId = (string) $property->id;
+    $token = app(ManageSignalConsent::class)->grant($propertyId, 'geo-fence-subject', ['analytics', 'precise_location'], CarbonImmutable::now()->addDay());
+    $consentRow = SignalConsent::query()->forOwner()->where('token_hash', hash('sha256', $token))->firstOrFail();
+    $consentId = (string) $consentRow->id;
+    $session = SignalSession::query()->create([
+        'tracked_property_id' => $property->id,
+        'consent_id' => $consentRow->id,
+        'session_identifier' => 'wave2-geo-fence-session',
+        'started_at' => CarbonImmutable::now(),
+        'latitude' => 3.139,
+        'longitude' => 101.6869,
+        'geolocation_captured_at' => CarbonImmutable::now(),
+    ]);
+    $sessionId = (string) $session->id;
+
+    $results = EngineRace::run([
+        'withdrawer' => static function (string $dir) use ($consentId): bool {
+            return DB::transaction(static function () use ($dir, $consentId): bool {
+                SignalConsent::query()->forOwner()->whereKey($consentId)->lockForUpdate()->firstOrFail();
+                SignalConsent::query()->forOwner()->whereKey($consentId)->update(['status' => 'withdrawn']);
+                EngineRace::publishDatabasePid($dir . '/withdrawer.pid');
+                file_put_contents($dir . '/consent-locked', '1');
+                EngineRace::awaitBlockedPeer($dir . '/geocoder.pid');
+
+                return true;
+            });
+        },
+        'geocode' => static function (string $dir) use ($sessionId): array {
+            config()->set('signals.features.geolocation.enabled', true);
+            config()->set('signals.features.geolocation.reverse_geocode.enabled', true);
+            $geocoder = new class implements ReverseGeocoderContract
+            {
+                public int $calls = 0;
+
+                public function reverseGeocode(float $latitude, float $longitude): ?GeocodingResult
+                {
+                    $this->calls++;
+
+                    return new GeocodingResult('MY', 'Malaysia', 'Kuala Lumpur', 'Kuala Lumpur', '50000', 'Malaysia');
+                }
+
+                public function getProviderName(): string
+                {
+                    return 'wave2-fence';
+                }
+            };
+            EngineRace::awaitMarker($dir . '/consent-locked');
+            EngineRace::publishDatabasePid($dir . '/geocoder.pid');
+            $pipeline = new SignalLocationResolverPipeline;
+            $pipeline->registerGeocoder($geocoder);
+            $pipeline->run(SignalSession::query()->forOwner()->findOrFail($sessionId));
+
+            return ['calls' => $geocoder->calls];
+        },
+    ]);
+
+    expect($results['geocode']['calls'])->toBe(0)
+        ->and(SignalSession::query()->forOwner()->findOrFail($sessionId)->reverse_geocoded_at)->toBeNull();
+
+    config()->set('signals.features.geolocation.enabled', true);
+    config()->set('signals.features.geolocation.reverse_geocode.enabled', true);
+    $tokenB = app(ManageSignalConsent::class)->grant($propertyId, 'geo-midflight-subject', ['analytics', 'precise_location'], CarbonImmutable::now()->addDay());
+    $consentB = SignalConsent::query()->forOwner()->where('token_hash', hash('sha256', $tokenB))->firstOrFail();
+    $sessionB = SignalSession::query()->create([
+        'tracked_property_id' => $property->id,
+        'consent_id' => $consentB->id,
+        'session_identifier' => 'wave2-geo-midflight-session',
+        'started_at' => CarbonImmutable::now(),
+        'latitude' => 3.139,
+        'longitude' => 101.6869,
+        'geolocation_captured_at' => CarbonImmutable::now(),
+    ]);
+    $midflightGeocoder = new class($propertyId) implements ReverseGeocoderContract
+    {
+        public int $calls = 0;
+
+        public function __construct(private string $propertyId) {}
+
+        public function reverseGeocode(float $latitude, float $longitude): ?GeocodingResult
+        {
+            $this->calls++;
+            app(ManageSignalConsent::class)->withdraw($this->propertyId, 'geo-midflight-subject');
+
+            return new GeocodingResult('MY', 'Malaysia', 'Kuala Lumpur', 'Kuala Lumpur', '50000', 'Malaysia');
+        }
+
+        public function getProviderName(): string
+        {
+            return 'wave2-midflight';
+        }
+    };
+    $pipelineB = new SignalLocationResolverPipeline;
+    $pipelineB->registerGeocoder($midflightGeocoder);
+    $pipelineB->run(SignalSession::query()->forOwner()->findOrFail($sessionB->id));
+
+    expect($midflightGeocoder->calls)->toBe(1)
+        ->and(SignalSession::query()->forOwner()->findOrFail($sessionB->id)->reverse_geocoded_at)->toBeNull();
+});
+
+it('keeps export rows and encrypted files when subject erasure rolls back', function (): void {
+    $this->useEngine();
+    $property = $this->engineProperty('Wave2 export rollback');
+    $owner = $this->engineOwner;
+    expect($owner)->not->toBeNull();
+    app(ManageSignalConsent::class)->grant($property->id, 'wave2-export-rollback-subject', ['analytics'], CarbonImmutable::now()->addDay());
+    wave2PolishSeedEvents($property->id);
+    $exportId = wave2PolishRequestExport($owner, $property->id);
+    expect(app(ProcessReportExports::class)->run()['ready'])->toBe(1);
+
+    $record = SignalReportExport::query()->forOwner()->findOrFail($exportId);
+    $storagePath = (string) $record->storage_path;
+    expect(OwnerFilesystem::exists($owner, $storagePath))->toBeTrue();
+
+    expect(static fn () => DB::transaction(static function () use ($property): void {
+        app(ManageSignalSubject::class)->delete($property->id, 'wave2-export-rollback-subject');
+
+        throw new RuntimeException('rollback probe');
+    }))->toThrow(RuntimeException::class, 'rollback probe');
+
+    expect(SignalReportExport::query()->forOwner()->whereKey($exportId)->exists())->toBeTrue()
+        ->and(OwnerFilesystem::exists($owner, $storagePath))->toBeTrue();
+});
+
+it('deletes export rows and encrypted files after committed subject erasure and sweeps leftovers', function (): void {
+    $this->useEngine();
+    $property = $this->engineProperty('Wave2 export commit');
+    $owner = $this->engineOwner;
+    expect($owner)->not->toBeNull();
+    app(ManageSignalConsent::class)->grant($property->id, 'wave2-export-commit-subject', ['analytics'], CarbonImmutable::now()->addDay());
+    wave2PolishSeedEvents($property->id);
+    $exportId = wave2PolishRequestExport($owner, $property->id);
+    expect(app(ProcessReportExports::class)->run()['ready'])->toBe(1);
+
+    $record = SignalReportExport::query()->forOwner()->findOrFail($exportId);
+    $storagePath = (string) $record->storage_path;
+    expect(OwnerFilesystem::exists($owner, $storagePath))->toBeTrue();
+
+    app(ManageSignalSubject::class)->delete($property->id, 'wave2-export-commit-subject');
+
+    expect(SignalReportExport::query()->forOwner()->whereKey($exportId)->exists())->toBeFalse()
+        ->and(OwnerFilesystem::exists($owner, $storagePath))->toBeFalse();
+
+    OwnerFilesystem::put($owner, $storagePath, 'leftover-after-failed-post-commit-delete');
+    expect(OwnerFilesystem::exists($owner, $storagePath))->toBeTrue();
+
+    app(ProcessReportExports::class)->run();
+
+    expect(OwnerFilesystem::exists($owner, $storagePath))->toBeFalse();
+});
+
+it('sweeps orphan export files without touching the ready export file', function (): void {
+    $this->useEngine();
+    $property = $this->engineProperty('Wave2 sweep');
+    $owner = $this->engineOwner;
+    expect($owner)->not->toBeNull();
+    wave2PolishSeedEvents($property->id);
+    $exportId = wave2PolishRequestExport($owner, $property->id);
+    expect(app(ProcessReportExports::class)->run()['ready'])->toBe(1);
+
+    $record = SignalReportExport::query()->forOwner()->findOrFail($exportId);
+    $orphanSameExport = 'signals/exports/' . $exportId . '/' . Str::uuid7() . '.enc';
+    $orphanMissingExport = 'signals/exports/' . Str::uuid7() . '/' . Str::uuid7() . '.enc';
+    OwnerFilesystem::put($owner, $orphanSameExport, 'crashed-worker');
+    OwnerFilesystem::put($owner, $orphanMissingExport, 'crashed-worker');
+
+    app(ProcessReportExports::class)->run();
+
+    expect(OwnerFilesystem::exists($owner, $orphanSameExport))->toBeFalse()
+        ->and(OwnerFilesystem::exists($owner, $orphanMissingExport))->toBeFalse()
+        ->and(OwnerFilesystem::exists($owner, (string) $record->storage_path))->toBeTrue();
+});
+
+it('keeps active in-flight export files and deletes stale and malformed files during orphan sweep', function (): void {
+    $this->useEngine();
+    $property = $this->engineProperty('Wave2 inflight');
+    $owner = $this->engineOwner;
+    expect($owner)->not->toBeNull();
+    wave2PolishSeedEvents($property->id);
+    $activeId = wave2PolishRequestExport($owner, $property->id);
+    $staleId = wave2PolishRequestExport($owner, $property->id);
+    $activeToken = (string) Str::uuid7();
+    $staleToken = (string) Str::uuid7();
+    $now = CarbonImmutable::now();
+
+    SignalReportExport::query()->forOwner()->whereKey($activeId)->update([
+        'status' => 'processing', 'claim_token' => $activeToken, 'lease_until' => $now->addMinutes(5), 'storage_path' => null,
+    ]);
+    SignalReportExport::query()->forOwner()->whereKey($staleId)->update([
+        'status' => 'processing', 'claim_token' => $staleToken, 'lease_until' => $now->subMinute(), 'storage_path' => null, 'attempts' => 3,
+    ]);
+
+    $activeRelative = 'signals/exports/' . $activeId . '/' . $activeToken . '.enc';
+    $staleRelative = 'signals/exports/' . $staleId . '/' . $staleToken . '.enc';
+    $strayRelative = 'signals/exports/stray.enc';
+    OwnerFilesystem::put($owner, $activeRelative, 'active-worker');
+    OwnerFilesystem::put($owner, $staleRelative, 'stale-worker');
+    OwnerFilesystem::put($owner, $strayRelative, 'stray-worker');
+
+    app(ProcessReportExports::class)->run();
+
+    expect(OwnerFilesystem::exists($owner, $activeRelative))->toBeTrue()
+        ->and(OwnerFilesystem::exists($owner, $staleRelative))->toBeFalse()
+        ->and(OwnerFilesystem::exists($owner, $strayRelative))->toBeFalse();
+});
+
+it('defers orphan export sweeping while an outer transaction is open', function (): void {
+    $this->useEngine();
+    $owner = $this->engineOwner;
+    expect($owner)->not->toBeNull();
+    $orphan = 'signals/exports/' . Str::uuid7() . '/' . Str::uuid7() . '.enc';
+    OwnerFilesystem::put($owner, $orphan, 'crashed-worker');
+
+    DB::transaction(static function () use ($owner, $orphan): void {
+        app(ProcessReportExports::class)->run();
+
+        expect(OwnerFilesystem::exists($owner, $orphan))->toBeTrue();
+    });
+
+    app(ProcessReportExports::class)->run();
+
+    expect(OwnerFilesystem::exists($owner, $orphan))->toBeFalse();
 });

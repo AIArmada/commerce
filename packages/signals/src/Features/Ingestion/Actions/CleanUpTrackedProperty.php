@@ -64,10 +64,10 @@ final readonly class CleanUpTrackedProperty
             $this->reports->detach($id);
             $this->alerts->detach($id);
             SignalInbox::query()->forOwner()->where('tracked_property_id', $id)->delete();
+            $property->identities()->delete();
+            $property->sessions()->delete();
             $property->events()->delete();
             $property->interactionRules()->delete();
-            $property->sessions()->delete();
-            $property->identities()->delete();
             SignalConsent::query()->where('tracked_property_id', $id)->delete();
         });
     }

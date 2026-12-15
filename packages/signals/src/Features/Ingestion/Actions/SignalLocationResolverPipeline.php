@@ -6,7 +6,6 @@ namespace AIArmada\Signals\Features\Ingestion\Actions;
 
 use AIArmada\Signals\Contracts\ReverseGeocoderContract;
 use AIArmada\Signals\Contracts\SignalLocationResolverContract;
-use AIArmada\Signals\Data\GeocodingResult;
 use AIArmada\Signals\Data\SessionLocation;
 use AIArmada\Signals\Exceptions\SignalConsentDenied;
 use AIArmada\Signals\Features\Ingestion\Models\SignalConsent;
@@ -51,56 +50,46 @@ final class SignalLocationResolverPipeline
         $consentId = $session->consent_id;
         $propertyId = $session->tracked_property_id;
         $sessionId = (string) $session->getKey();
+        $connectionName = $session->getConnectionName();
 
-        $property = TrackedProperty::query()->forOwner()->whereKey($propertyId)->first();
+        $geocoderResult = null;
+        $authorized = null;
 
-        if ($property === null || ! $property->is_active) {
-            return;
+        foreach ($this->geocoders as $geocoder) {
+            $authorized = $this->authorizeDispatch($session, $propertyId, $consentId, $sessionId);
+
+            if ($authorized === null) {
+                return;
+            }
+
+            $geocoded = $geocoder->reverseGeocode($authorized['latitude'], $authorized['longitude']);
+
+            if ($geocoded !== null) {
+                $geocoderResult = [$geocoded, $geocoder->getProviderName()];
+
+                break;
+            }
         }
-
-        $snapshotGrant = SignalConsent::query()->forOwner()
-            ->where('tracked_property_id', $propertyId)->whereKey($consentId)->first();
-
-        if ($snapshotGrant === null || ! $snapshotGrant->allows('precise_location', CarbonImmutable::now())) {
-            return;
-        }
-
-        $consentRevision = $snapshotGrant->revision();
-
-        if ($consentRevision === null) {
-            return;
-        }
-
-        $snapshot = SignalSession::query()->forOwner()->whereKey($sessionId)->first();
-
-        if ($snapshot === null || $snapshot->consent_id !== $consentId
-            || $snapshot->reverse_geocoded_at !== null
-            || $snapshot->latitude === null || $snapshot->longitude === null
-            || $snapshot->geolocation_captured_at === null
-            || $snapshot->geolocation_captured_at->lessThan($snapshotGrant->decided_at)) {
-            return;
-        }
-
-        $latitude = (float) $snapshot->latitude;
-        $longitude = (float) $snapshot->longitude;
-        $geolocationCapturedAt = $snapshot->geolocation_captured_at;
-
-        $geocoderResult = $this->runGeocoders($latitude, $longitude);
 
         if ($geocoderResult === null) {
             return;
         }
 
         [$result, $providerName] = $geocoderResult;
+        $property = $authorized['property'];
+        $consentRevision = $authorized['consentRevision'];
+        $latitude = $authorized['latitude'];
+        $longitude = $authorized['longitude'];
+        $geolocationCapturedAt = $authorized['geolocationCapturedAt'];
 
-        $session->getConnection()->transaction(function () use ($property, $sessionId, $consentId, $consentRevision, $latitude, $longitude, $geolocationCapturedAt, $result, $providerName): void {
+        $session->getConnection()->transaction(function () use ($connectionName, $property, $sessionId, $consentId, $consentRevision, $latitude, $longitude, $geolocationCapturedAt, $result, $providerName): void {
             try {
                 LockedSignalContext::run(
                     app(ReadSignalConsent::class),
                     $property,
                     [],
                     new ConsentProof($consentId, $consentRevision),
-                    function (LockedSignalContext $context) use ($sessionId, $consentId, $consentRevision, $latitude, $longitude, $geolocationCapturedAt, $result, $providerName): void {
+                    function (LockedSignalContext $context) use ($connectionName, $sessionId, $consentId, $consentRevision, $latitude, $longitude, $geolocationCapturedAt, $result, $providerName): void {
                         $lockedProperty = $context->property();
                         $grant = $context->grantFor($lockedProperty);
 
@@ -108,7 +97,7 @@ final class SignalLocationResolverPipeline
                             return;
                         }
 
-                        $locked = SignalSession::query()->forOwner()->whereKey($sessionId)->lockForUpdate()->first();
+                        $locked = SignalSession::on($connectionName)->forOwner()->whereKey($sessionId)->lockForUpdate()->first();
                         $grantRevision = $grant->revision();
 
                         if ($locked === null || $locked->reverse_geocoded_at !== null
@@ -159,17 +148,48 @@ final class SignalLocationResolverPipeline
     }
 
     /**
-     * @return array{GeocodingResult, string}|null [result, providerName] or null if all geocoders fail
+     * @return array{property: TrackedProperty, consentRevision: string, latitude: float, longitude: float, geolocationCapturedAt: CarbonImmutable}|null
      */
-    private function runGeocoders(float $latitude, float $longitude): ?array
+    private function authorizeDispatch(SignalSession $session, string $propertyId, string $consentId, string $sessionId): ?array
     {
-        foreach ($this->geocoders as $geocoder) {
-            $result = $geocoder->reverseGeocode($latitude, $longitude);
-            if ($result !== null) {
-                return [$result, $geocoder->getProviderName()];
-            }
-        }
+        $connectionName = $session->getConnectionName();
 
-        return null;
+        return $session->getConnection()->transaction(function () use ($connectionName, $propertyId, $consentId, $sessionId): ?array {
+            $lockedProperty = TrackedProperty::on($connectionName)->forOwner()->whereKey($propertyId)->where('is_active', true)->sharedLock()->first();
+
+            if ($lockedProperty === null) {
+                return null;
+            }
+
+            $grant = SignalConsent::on($connectionName)->forOwner()->where('tracked_property_id', $propertyId)->whereKey($consentId)->sharedLock()->first();
+
+            if ($grant === null || ! $grant->allows('precise_location', CarbonImmutable::now())) {
+                return null;
+            }
+
+            $revision = $grant->revision();
+
+            if ($revision === null) {
+                return null;
+            }
+
+            $locked = SignalSession::on($connectionName)->forOwner()->whereKey($sessionId)->sharedLock()->first();
+
+            if ($locked === null || $locked->consent_id !== $consentId
+                || $locked->reverse_geocoded_at !== null
+                || $locked->latitude === null || $locked->longitude === null
+                || $locked->geolocation_captured_at === null
+                || $locked->geolocation_captured_at->lessThan($grant->decided_at)) {
+                return null;
+            }
+
+            return [
+                'property' => $lockedProperty,
+                'consentRevision' => $revision,
+                'latitude' => (float) $locked->latitude,
+                'longitude' => (float) $locked->longitude,
+                'geolocationCapturedAt' => $locked->geolocation_captured_at,
+            ];
+        });
     }
 }

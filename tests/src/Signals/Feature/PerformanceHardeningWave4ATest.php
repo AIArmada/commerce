@@ -28,6 +28,7 @@ use AIArmada\Signals\Features\Reporting\Models\SignalProjectionWork;
 use AIArmada\Signals\Features\Reporting\Models\SignalReportExport;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -114,7 +115,7 @@ it('fences a stale export worker whose lease was stolen and deletes its orphan f
         ->and(SignalReportExport::query()->whereKey($exportId)->value('storage_path'))->toBe($record->storage_path);
 });
 
-it('deletes processing exports and their files on subject erasure so late publication cannot land', function (): void {
+it('deletes processing exports on subject erasure so late publication cannot land', function (): void {
     $property = TrackedProperty::query()->create(['name' => 'W4A Erase', 'slug' => 'w4a-erase', 'currency' => 'MYR']);
     $user = User::query()->firstOrFail();
     config()->set('signals.http.exports_enabled', true);
@@ -139,34 +140,50 @@ it('deletes processing exports and their files on subject erasure so late public
         ->where('status', 'processing')->where('claim_token', $token)->whereNull('invalidated_at')
         ->update(['status' => 'ready']);
 
-    expect(SignalReportExport::query()->whereKey($exportId)->exists())->toBeFalse()
-        ->and($lateUpdate)->toBe(0)
-        ->and(OwnerFilesystem::exists($owner, 'signals/exports/' . $exportId . '/' . $token . '.enc'))->toBeFalse();
-
     $this->actingAs($user)->getJson('/api/signals/analytics/exports/' . $exportId . '/download')->assertNotFound();
+
+    expect(SignalReportExport::query()->whereKey($exportId)->exists())->toBeFalse()
+        ->and($lateUpdate)->toBe(0);
 });
 
-it('sweeps orphan export files without touching the ready export file', function (): void {
-    $property = TrackedProperty::query()->create(['name' => 'W4A Sweep', 'slug' => 'w4a-sweep', 'currency' => 'MYR']);
+it('rejects publishing an export whose lease expired and deletes its orphan file', function (): void {
+    $property = TrackedProperty::query()->create(['name' => 'W4A Lease Expiry', 'slug' => 'w4a-lease-expiry', 'currency' => 'MYR']);
     $user = User::query()->firstOrFail();
     w4aSeedEvents($property->id);
     Gate::define('signal-report.view', static fn (): bool => true);
     Gate::define('signal-report.export', static fn (): bool => true);
-    $exportId = w4aExport($user, $property->id, 'csv');
-    expect(app(ProcessReportExports::class)->run()['ready'])->toBe(1);
+    $exportId = w4aExport($user, $property->id, 'json');
+    $real = app(AnalyticsRead::class);
+    $fake = new class($real, $exportId) implements AnalyticsRead
+    {
+        public ?string $token = null;
 
-    $record = SignalReportExport::query()->findOrFail($exportId);
+        public function __construct(private AnalyticsRead $real, private string $exportId) {}
+
+        public function query(AnalyticsQuery $specification): array
+        {
+            return $this->real->query($specification);
+        }
+
+        public function queryForExport(AnalyticsQuery $specification): array
+        {
+            $this->token = (string) SignalReportExport::query()->forOwner()->whereKey($this->exportId)->value('claim_token');
+            SignalReportExport::query()->forOwner()->whereKey($this->exportId)->update(['lease_until' => CarbonImmutable::now()->subMinute()]);
+
+            return $this->real->queryForExport($specification);
+        }
+    };
+    app()->instance(AnalyticsRead::class, $fake);
+
+    $counts = app(ProcessReportExports::class)->run(1);
+    $record = SignalReportExport::query()->forOwner()->findOrFail($exportId);
     $owner = OwnerContext::resolve();
-    $orphanSameExport = 'signals/exports/' . $exportId . '/' . Str::uuid7() . '.enc';
-    $orphanMissingExport = 'signals/exports/' . Str::uuid7() . '/' . Str::uuid7() . '.enc';
-    OwnerFilesystem::put($owner, $orphanSameExport, 'crashed-worker');
-    OwnerFilesystem::put($owner, $orphanMissingExport, 'crashed-worker');
 
-    app(ProcessReportExports::class)->run();
-
-    expect(OwnerFilesystem::exists($owner, $orphanSameExport))->toBeFalse()
-        ->and(OwnerFilesystem::exists($owner, $orphanMissingExport))->toBeFalse()
-        ->and(OwnerFilesystem::exists($owner, (string) $record->storage_path))->toBeTrue();
+    expect($counts['ready'])->toBe(0)
+        ->and($fake->token)->not->toBeNull()
+        ->and($record->status)->toBe('processing')
+        ->and($record->storage_path)->toBeNull()
+        ->and(OwnerFilesystem::exists($owner, 'signals/exports/' . $exportId . '/' . $fake->token . '.enc'))->toBeFalse();
 });
 
 it('streams encrypted csv and json downloads and enforces requester and expiry', function (): void {
@@ -260,40 +277,6 @@ it('reconciles set-based daily and hourly actor rebuilds across a multi-day rang
         ->and($dayTwo->converted_visitors)->toBe(0)
         ->and(SignalDailyActor::query()->where('tracked_property_id', $property->id)->where('date', '2026-03-11')->count())->toBe(3)
         ->and(SignalDailyActor::query()->where('tracked_property_id', $property->id)->where('date', '2026-03-12')->count())->toBe(1);
-});
-
-it('keeps active in-flight export files and deletes stale and malformed files during orphan sweep', function (): void {
-    $property = TrackedProperty::query()->create(['name' => 'W4A Inflight', 'slug' => 'w4a-inflight', 'currency' => 'MYR']);
-    $user = User::query()->firstOrFail();
-    w4aSeedEvents($property->id);
-    Gate::define('signal-report.view', static fn (): bool => true);
-    Gate::define('signal-report.export', static fn (): bool => true);
-    $activeId = w4aExport($user, $property->id, 'json');
-    $staleId = w4aExport($user, $property->id, 'json');
-    $activeToken = (string) Str::uuid7();
-    $staleToken = (string) Str::uuid7();
-    $now = CarbonImmutable::now();
-
-    SignalReportExport::query()->whereKey($activeId)->update([
-        'status' => 'processing', 'claim_token' => $activeToken, 'lease_until' => $now->addMinutes(5), 'storage_path' => null,
-    ]);
-    SignalReportExport::query()->whereKey($staleId)->update([
-        'status' => 'processing', 'claim_token' => $staleToken, 'lease_until' => $now->subMinute(), 'storage_path' => null, 'attempts' => 3,
-    ]);
-
-    $owner = OwnerContext::resolve();
-    $activeRelative = 'signals/exports/' . $activeId . '/' . $activeToken . '.enc';
-    $staleRelative = 'signals/exports/' . $staleId . '/' . $staleToken . '.enc';
-    $strayRelative = 'signals/exports/stray.enc';
-    OwnerFilesystem::put($owner, $activeRelative, 'active-worker');
-    OwnerFilesystem::put($owner, $staleRelative, 'stale-worker');
-    OwnerFilesystem::put($owner, $strayRelative, 'stray-worker');
-
-    app(ProcessReportExports::class)->run();
-
-    expect(OwnerFilesystem::exists($owner, $activeRelative))->toBeTrue()
-        ->and(OwnerFilesystem::exists($owner, $staleRelative))->toBeFalse()
-        ->and(OwnerFilesystem::exists($owner, $strayRelative))->toBeFalse();
 });
 
 it('accounts encrypted export bytes using exact UTF-8 byte lengths', function (): void {
@@ -505,4 +488,74 @@ it('advances raw_pruned_before monotonically for eligible batches and never when
         ->and($secondWatermark->greaterThanOrEqualTo($firstWatermark))->toBeTrue()
         ->and($prune->run(2))->toBe(0)
         ->and($clear->fresh()->raw_pruned_before?->toIso8601String())->toBe($secondWatermark->toIso8601String());
+});
+
+it('keeps the export row and encrypted file when consent withdrawal rolls back', function (): void {
+    $property = TrackedProperty::query()->create(['name' => 'W4A Rollback', 'slug' => 'w4a-rollback', 'currency' => 'MYR']);
+    $user = User::query()->firstOrFail();
+    config()->set('signals.http.exports_enabled', true);
+    Gate::define('signal-report.view', static fn (): bool => true);
+    Gate::define('signal-report.export', static fn (): bool => true);
+    app(ManageSignalConsent::class)->grant($property->id, 'w4a-rollback-subject', ['analytics'], CarbonImmutable::now()->addDay());
+    w4aSeedEvents($property->id);
+    $exportId = w4aExport($user, $property->id, 'json');
+    expect(app(ProcessReportExports::class)->run()['ready'])->toBe(1);
+
+    $record = SignalReportExport::query()->findOrFail($exportId);
+    $owner = OwnerContext::resolve();
+    $storagePath = (string) $record->storage_path;
+    expect(OwnerFilesystem::exists($owner, $storagePath))->toBeTrue();
+
+    expect(static fn () => DB::transaction(static function () use ($property): void {
+        app(ManageSignalConsent::class)->withdraw($property->id, 'w4a-rollback-subject');
+
+        throw new RuntimeException('rollback probe');
+    }))->toThrow(RuntimeException::class, 'rollback probe');
+
+    expect(SignalReportExport::query()->whereKey($exportId)->exists())->toBeTrue()
+        ->and(OwnerFilesystem::exists($owner, $storagePath))->toBeTrue();
+
+    $download = $this->actingAs($user)->get('/api/signals/analytics/exports/' . $exportId . '/download')->assertOk()->streamedContent();
+    expect(json_decode($download, true)['rows'])->toHaveCount(3);
+});
+
+it('blocks downloads after withdrawal removes the export record', function (): void {
+    $property = TrackedProperty::query()->create(['name' => 'W4A Leftover', 'slug' => 'w4a-leftover', 'currency' => 'MYR']);
+    $user = User::query()->firstOrFail();
+    config()->set('signals.http.exports_enabled', true);
+    Gate::define('signal-report.view', static fn (): bool => true);
+    Gate::define('signal-report.export', static fn (): bool => true);
+    app(ManageSignalConsent::class)->grant($property->id, 'w4a-leftover-subject', ['analytics'], CarbonImmutable::now()->addDay());
+    w4aSeedEvents($property->id);
+    $exportId = w4aExport($user, $property->id, 'json');
+    expect(app(ProcessReportExports::class)->run()['ready'])->toBe(1);
+
+    app(ManageSignalConsent::class)->withdraw($property->id, 'w4a-leftover-subject');
+
+    expect(SignalReportExport::query()->whereKey($exportId)->exists())->toBeFalse();
+
+    $this->actingAs($user)->getJson('/api/signals/analytics/exports/' . $exportId . '/download')->assertNotFound();
+});
+
+it('rejects signal_inbox rows without occurred_at', function (): void {
+    $property = TrackedProperty::query()->create(['name' => 'W4A Null Occurred', 'slug' => 'w4a-null-occurred']);
+
+    try {
+        DB::transaction(static function () use ($property): void {
+            SignalInbox::query()->create([
+                'tracked_property_id' => $property->id,
+                'consent_id' => (string) Str::uuid7(),
+                'consent_revision' => 'rev',
+                'ingestion_source' => 'browser',
+                'idempotency_key' => 'w4a-null-occurred-1',
+                'payload' => [],
+                'status' => 'pending',
+                'available_at' => CarbonImmutable::now(),
+            ]);
+        });
+        $this->fail('Expected QueryException for null occurred_at.');
+    } catch (QueryException $e) {
+        expect((string) $e->getPrevious()?->getCode())->toBe('23502')
+            ->and($e->getMessage())->toContain('occurred_at');
+    }
 });

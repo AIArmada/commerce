@@ -27,9 +27,12 @@ use AIArmada\Signals\Features\Reporting\Api\DashboardRead;
 use AIArmada\Signals\Features\Reporting\Api\ReportConfiguration;
 use AIArmada\Signals\Features\Reporting\Models\SavedSignalReport;
 use AIArmada\Signals\Features\Reporting\Models\SignalSegment;
+use AIArmada\Signals\Support\ReportStatementTimeout;
 use AIArmada\Signals\Support\SavedSignalReportDefinition;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\Events\RetrievingKey;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Carbon as IlluminateCarbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
@@ -219,9 +222,16 @@ it('dispatches a trailing alert evaluation when an increment arrives during gate
     AlertEvaluationGate::increment($ownerType, $ownerId, $property->id);
     expect(AlertEvaluationGate::tryAcquire($ownerType, $ownerId, $property->id, $token))->toBeTrue();
 
+    $generationReads = 0;
     $incremented = false;
-    Event::listen(RetrievingKey::class, static function (RetrievingKey $event) use (&$incremented, $ownerType, $ownerId, $property): void {
-        if ($incremented || ! str_contains($event->key, 'signals.alerts.pending.') || ! str_contains($event->key, $property->id)) {
+    Event::listen(RetrievingKey::class, static function (RetrievingKey $event) use (&$generationReads, &$incremented, $ownerType, $ownerId, $property): void {
+        if ($incremented || ! str_contains($event->key, 'signals.alerts.gen.') || ! str_contains($event->key, $property->id)) {
+            return;
+        }
+
+        $generationReads++;
+
+        if ($generationReads !== 3) {
             return;
         }
 
@@ -248,6 +258,93 @@ it('dispatches a trailing alert evaluation when an increment arrives during gate
         ->and(AlertEvaluationGate::tryAcquire($ownerType, $ownerId, $property->id, 'probe'))->toBeFalse();
 
     AlertEvaluationGate::release($ownerType, $ownerId, $property->id, $trailing?->dispatchToken);
+});
+
+it('only releases the alert evaluation lease owned by the finishing worker', function (): void {
+    $property = w4bProperty('w4b-alert-lease-ownership');
+    $owner = OwnerContext::resolve();
+    $ownerType = $owner?->getMorphClass();
+    $ownerId = $owner !== null ? (string) $owner->getKey() : null;
+
+    expect(AlertEvaluationGate::tryAcquire($ownerType, $ownerId, $property->id, 'token-1'))->toBeTrue();
+
+    IlluminateCarbon::setTestNow(IlluminateCarbon::now()->addSeconds(301));
+
+    try {
+        expect(AlertEvaluationGate::tryAcquire($ownerType, $ownerId, $property->id, 'token-2'))->toBeTrue();
+
+        AlertEvaluationGate::release($ownerType, $ownerId, $property->id, 'token-1');
+
+        expect(AlertEvaluationGate::tryAcquire($ownerType, $ownerId, $property->id, 'token-3'))->toBeFalse();
+
+        AlertEvaluationGate::release($ownerType, $ownerId, $property->id, 'token-2');
+
+        expect(AlertEvaluationGate::tryAcquire($ownerType, $ownerId, $property->id, 'token-3'))->toBeTrue();
+    } finally {
+        IlluminateCarbon::setTestNow();
+    }
+
+    AlertEvaluationGate::release($ownerType, $ownerId, $property->id, 'token-3');
+});
+
+it('enforces report statement timeouts inside an existing transaction without aborting it', function (): void {
+    config()->set('signals.reporting.statement_timeout_ms', 50);
+    $connection = DB::connection();
+
+    DB::transaction(static function () use ($connection): void {
+        $original = (string) $connection->selectOne("SELECT current_setting('statement_timeout') AS value")->value;
+        $exception = null;
+
+        try {
+            ReportStatementTimeout::run($connection, static fn () => $connection->select('SELECT pg_sleep(0.25)'));
+        } catch (QueryException $caught) {
+            $exception = $caught;
+        }
+
+        expect($exception)->toBeInstanceOf(QueryException::class)
+            ->and($exception?->getCode())->toBe('57014')
+            ->and((int) $connection->selectOne('SELECT 1 AS value')->value)->toBe(1)
+            ->and((string) $connection->selectOne("SELECT current_setting('statement_timeout') AS value")->value)->toBe($original);
+    });
+});
+
+it('does not weaken a stricter caller report statement timeout', function (): void {
+    config()->set('signals.reporting.statement_timeout_ms', 15000);
+    $connection = DB::connection();
+
+    DB::transaction(static function () use ($connection): void {
+        $connection->statement('SET LOCAL statement_timeout = 40');
+        $observed = ReportStatementTimeout::run($connection, static fn (): string => (string) $connection->selectOne("SELECT current_setting('statement_timeout') AS value")->value);
+
+        expect($observed)->toBe('40ms')
+            ->and((string) $connection->selectOne("SELECT current_setting('statement_timeout') AS value")->value)->toBe('40ms');
+    });
+});
+
+it('scopes a looser report statement timeout to the callback and restores the caller timeout', function (): void {
+    config()->set('signals.reporting.statement_timeout_ms', 15000);
+    $connection = DB::connection();
+
+    DB::transaction(static function () use ($connection): void {
+        $connection->statement('SET LOCAL statement_timeout = 30000');
+        $observed = ReportStatementTimeout::run($connection, static fn (): string => (string) $connection->selectOne("SELECT current_setting('statement_timeout') AS value")->value);
+
+        expect($observed)->toBe('15s')
+            ->and((string) $connection->selectOne("SELECT current_setting('statement_timeout') AS value")->value)->toBe('30s');
+    });
+});
+
+it('preserves the background export statement timeout budget when explicitly requested', function (): void {
+    config()->set('signals.reporting.statement_timeout_ms', 15000);
+    $connection = DB::connection();
+
+    DB::transaction(static function () use ($connection): void {
+        $connection->statement("SET LOCAL statement_timeout = '30s'");
+        $observed = ReportStatementTimeout::run($connection, static fn (): string => (string) $connection->selectOne("SELECT current_setting('statement_timeout') AS value")->value, 30_000);
+
+        expect($observed)->toBe('30s')
+            ->and((string) $connection->selectOne("SELECT current_setting('statement_timeout') AS value")->value)->toBe('30s');
+    });
 });
 
 it('assigns exact forward metric bucket boundaries without epsilon', function (): void {

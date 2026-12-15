@@ -48,42 +48,45 @@ final readonly class PruneSignalTelemetry
 
         $count = $property->getConnection()->transaction(function () use ($property, $cutoff, $limit, $now): int {
             $locked = TrackedProperty::query()->forOwner()->whereKey($property->id)->sharedLock()->firstOrFail();
-            $sessions = SignalSession::query()->forOwner()->where('tracked_property_id', $property->id);
-            $identities = SignalIdentity::query()->forOwner()->where('tracked_property_id', $property->id);
             $consents = SignalConsent::query()->forOwner()->where('tracked_property_id', $property->id)
                 ->where('status', 'granted')->where('expires_at', '<=', $now);
-            $ids = (clone $consents)->orderBy('expires_at')->orderBy('id')->limit($limit)->lockForUpdate()->pluck('id');
+            $expiredConsentIds = (clone $consents)->orderBy('expires_at')->orderBy('id')->limit($limit)->lock('FOR UPDATE SKIP LOCKED')->pluck('id');
 
-            if ($ids->isNotEmpty()) {
-                SignalInbox::query()->forOwner()->where('tracked_property_id', $property->id)->whereIn('consent_id', $ids)->whereIn('status', ['pending', 'quarantined'])->update([
+            $expiredConsentsCount = $expiredConsentIds->isNotEmpty()
+                ? $consents->whereIn('id', $expiredConsentIds)->update(['status' => 'expired', 'token_hash' => null, 'purposes' => '[]', 'decided_at' => $now])
+                : 0;
+
+            if ($expiredConsentIds->isNotEmpty()) {
+                SignalInbox::query()->forOwner()->where('tracked_property_id', $property->id)->whereIn('consent_id', $expiredConsentIds)->whereIn('status', ['pending', 'quarantined'])->update([
                     'status' => 'discarded', 'payload' => null, 'failure_code' => 'consent_expired', 'processed_at' => $now,
                 ]);
             }
 
-            $count = $ids->isNotEmpty() ? $consents->whereIn('id', $ids)->update(['status' => 'expired', 'token_hash' => null, 'purposes' => '[]', 'decided_at' => $now]) : 0;
-
-            if ($count > 0) {
-                $this->exports->invalidate($locked->id);
-            }
-
             $stale = SignalInbox::query()->forOwner()->where('tracked_property_id', $property->id)->where('status', 'pending')->where('created_at', '<', $cutoff('events'));
-            $staleIds = (clone $stale)->orderBy('created_at')->orderBy('id')->limit($limit)->lockForUpdate()->pluck('id');
+            $staleIds = (clone $stale)->orderBy('created_at')->orderBy('id')->limit($limit)->lock('FOR UPDATE SKIP LOCKED')->pluck('id');
 
             if ($staleIds->isNotEmpty()) {
                 $stale->whereIn('id', $staleIds)->update(['status' => 'discarded', 'payload' => null, 'processed_at' => $now, 'failure_code' => 'retention_expired']);
             }
 
             $receipts = SignalInbox::query()->forOwner()->where('tracked_property_id', $property->id)->where('status', '!=', 'pending')->where('processed_at', '<', $cutoff('events'));
-            $receiptIds = (clone $receipts)->orderBy('processed_at')->orderBy('id')->limit($limit)->lockForUpdate()->pluck('id');
+            $receiptIds = (clone $receipts)->orderBy('processed_at')->orderBy('id')->limit($limit)->lock('FOR UPDATE SKIP LOCKED')->pluck('id');
 
             if ($receiptIds->isNotEmpty()) {
                 $receipts->whereIn('id', $receiptIds)->delete();
             }
 
+            $identities = SignalIdentity::query()->forOwner()->where('tracked_property_id', $property->id);
+            $expiredIdentities = (clone $identities)->where('last_seen_at', '<', $cutoff('identities'))
+                ->whereDoesntHave('events')->whereDoesntHave('sessions');
+            $identityIds = (clone $expiredIdentities)->orderBy('last_seen_at')->orderBy('id')->limit($limit)->lock('FOR UPDATE SKIP LOCKED')->pluck('id');
+            $count = $identityIds->isNotEmpty() ? $expiredIdentities->whereIn('id', $identityIds)->delete() : 0;
+
+            $sessions = SignalSession::query()->forOwner()->where('tracked_property_id', $property->id);
             $geo = (clone $sessions)->whereNotNull('geolocation_captured_at')
                 ->where('geolocation_captured_at', '<', $cutoff('geo'));
-            $ids = (clone $geo)->orderBy('geolocation_captured_at')->orderBy('id')->limit($limit)->lockForUpdate()->pluck('id');
-            $count += $ids->isNotEmpty() ? $geo->whereIn('id', $ids)->update([
+            $sessionIds = (clone $geo)->orderBy('geolocation_captured_at')->orderBy('id')->limit($limit)->lock('FOR UPDATE SKIP LOCKED')->pluck('id');
+            $count += $sessionIds->isNotEmpty() ? $geo->whereIn('id', $sessionIds)->update([
                 'latitude' => null, 'longitude' => null, 'accuracy_meters' => null,
                 'geolocation_source' => null, 'geolocation_captured_at' => null,
                 'resolved_country_code' => null, 'resolved_country_name' => null,
@@ -91,11 +94,11 @@ final readonly class PruneSignalTelemetry
                 'resolved_formatted_address' => null, 'reverse_geocode_provider' => null, 'reverse_geocoded_at' => null,
             ]) : 0;
 
-            $expiredIdentities = (clone $identities)->where('last_seen_at', '<', $cutoff('identities'))
-                ->whereDoesntHave('events')->whereDoesntHave('sessions');
-            $ids = (clone $expiredIdentities)->orderBy('last_seen_at')->orderBy('id')->limit($limit)->lockForUpdate()->pluck('id');
+            if ($expiredConsentsCount > 0) {
+                $this->exports->invalidate($locked->id);
+            }
 
-            return $count + ($ids->isNotEmpty() ? $expiredIdentities->whereIn('id', $ids)->delete() : 0);
+            return $count + $expiredConsentsCount;
         });
 
         $count += $this->pruneExpiredRaw($property, $cutoff, $limit);
@@ -204,8 +207,8 @@ final readonly class PruneSignalTelemetry
     {
         $pendingInbox = SignalInbox::query()->forOwner()->where('tracked_property_id', $propertyId)
             ->where('status', 'pending')
-            ->where(fn ($query) => $query->where('occurred_at', '<', $boundary)
-                ->orWhere(fn ($legacy) => $legacy->whereNull('occurred_at')->where('created_at', '<', $boundary)))->exists();
+            ->where('occurred_at', '<', $boundary)
+            ->exists();
 
         return $pendingInbox || $this->rollups->hasPendingBefore($propertyId, $boundary);
     }

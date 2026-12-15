@@ -5,6 +5,7 @@ declare(strict_types=1);
 use AIArmada\Commerce\Tests\Signals\SignalsTestCase;
 use AIArmada\Signals\Features\Browser\EntryPoints\Http\TrackerScriptController;
 use AIArmada\Signals\Features\Browser\EntryPoints\Listeners\InjectSignalsTrackerIntoHtmlResponse;
+use AIArmada\Signals\Features\Browser\Support\TrackerBundleCache;
 use AIArmada\Signals\Features\Ingestion\Actions\AdministerInteractionRule;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalSubject;
@@ -193,6 +194,65 @@ it('serves the tracker script with immutable caching, etags and not modified res
     $conditional->assertStatus(304);
     expect($conditional->getContent())->toBe('')
         ->and($conditional->headers->get('ETag'))->toBe($etag);
+});
+
+it('keeps the tracker manifest aligned with live javascript assets', function (): void {
+    $directory = dirname(__DIR__, 4) . '/packages/signals/resources/js';
+    $manifest = require $directory . '/tracker-manifest.php';
+    $expected = TrackerBundleCache::computeManifest($directory);
+
+    expect($manifest)->toBeArray()
+        ->and($manifest['files'] ?? null)->toBe($expected['files'])
+        ->and($manifest['fingerprint'] ?? null)->toBe($expected['fingerprint']);
+});
+
+it('invalidates tracker bundles when same-size same-mtime assets change content', function (): void {
+    $directory = sys_get_temp_dir() . '/signals-tracker-' . bin2hex(random_bytes(8));
+    $mtime = 1_700_000_000;
+    $firstMarker = bin2hex(random_bytes(4));
+    $secondMarker = bin2hex(random_bytes(4));
+    $files = [
+        'tracker.js' => 'const marker = "' . $firstMarker . '";' . "\n",
+        'transport.js' => "export function createSignalsTransport() { return {}; }\n",
+        'performance.js' => "export function createSignalsPerformance() { return {}; }\n",
+        'engagement.js' => "export function createSignalsEngagement() { return {}; }\n",
+    ];
+
+    try {
+        mkdir($directory, 0777, true);
+
+        foreach ($files as $file => $contents) {
+            $path = $directory . '/' . $file;
+            file_put_contents($path, $contents);
+            touch($path, $mtime);
+        }
+
+        $cache = app(TrackerBundleCache::class);
+        $cache->flush();
+        $first = $cache->resolve($directory);
+
+        $trackerPath = $directory . '/tracker.js';
+        $originalSize = filesize($trackerPath);
+        file_put_contents($trackerPath, 'const marker = "' . $secondMarker . '";' . "\n");
+        touch($trackerPath, $mtime);
+        clearstatcache(true, $trackerPath);
+
+        $second = $cache->resolve($directory);
+
+        expect(filesize($trackerPath))->toBe($originalSize)
+            ->and(filemtime($trackerPath))->toBe($mtime)
+            ->and($second['script'])->not->toBe($first['script'])
+            ->and($second['version'])->not->toBe($first['version'])
+            ->and($second['etag'])->not->toBe($first['etag']);
+    } finally {
+        if (is_dir($directory)) {
+            foreach (glob($directory . '/*') ?: [] as $path) {
+                unlink($path);
+            }
+
+            rmdir($directory);
+        }
+    }
 });
 
 it('caches active interaction rules and invalidates them on administration changes', function (): void {

@@ -25,7 +25,7 @@ final class AlertEvaluationGate
 
     public static function tryAcquire(?string $ownerType, string | int | null $ownerId, string $trackedPropertyId, string $token): bool
     {
-        return Cache::add(self::pendingKey($ownerType, $ownerId, $trackedPropertyId), $token, 300);
+        return (bool) Cache::lock(self::pendingKey($ownerType, $ownerId, $trackedPropertyId), 300, $token)->get();
     }
 
     public static function release(?string $ownerType, string | int | null $ownerId, string $trackedPropertyId, ?string $token): void
@@ -34,11 +34,7 @@ final class AlertEvaluationGate
             return;
         }
 
-        $key = self::pendingKey($ownerType, $ownerId, $trackedPropertyId);
-
-        if ((string) Cache::get($key, '') === $token) {
-            Cache::forget($key);
-        }
+        Cache::restoreLock(self::pendingKey($ownerType, $ownerId, $trackedPropertyId), $token)->release();
     }
 
     private static function generationKey(?string $ownerType, string | int | null $ownerId, string $trackedPropertyId): string

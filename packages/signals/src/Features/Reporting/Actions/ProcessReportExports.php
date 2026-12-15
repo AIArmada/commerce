@@ -37,7 +37,10 @@ final readonly class ProcessReportExports
         $connection = (new SignalReportExport)->getConnection();
         $counts = ['ready' => 0, 'retry' => 0, 'failed' => 0, 'expired' => 0];
         $counts['expired'] = $this->cleanupExpired($owner);
-        $this->sweepOrphanFiles($owner);
+
+        if ($connection->transactionLevel() === 0 && ! $connection->getPdo()->inTransaction()) {
+            $this->sweepOrphanFiles($owner);
+        }
 
         for ($i = 0; $i < $limit; $i++) {
             $claim = $connection->transaction(fn (): ?array => $this->claim(), attempts: 3);
@@ -81,6 +84,7 @@ final readonly class ProcessReportExports
                 $now = CarbonImmutable::now();
                 $updated = SignalReportExport::query()->forOwner()->whereKey($recordId)
                     ->where('status', 'processing')->where('claim_token', $claimToken)->whereNull('invalidated_at')->where('expires_at', '>', $now)
+                    ->where('lease_until', '>', $now)
                     ->update(['status' => 'ready', 'storage_path' => $relativePath, 'row_count' => $rowCount, 'content_bytes' => $bytes, 'failure_code' => null, 'lease_until' => null, 'updated_at' => $now]);
 
                 if ($updated === 0) {
@@ -217,7 +221,7 @@ final readonly class ProcessReportExports
     {
         $connection = (new SignalReportExport)->getConnection();
 
-        return $connection->transaction(function () use ($owner): int {
+        return $connection->transaction(function () use ($owner, $connection): int {
             $rows = SignalReportExport::query()->forOwner()
                 ->where('expires_at', '<=', CarbonImmutable::now())
                 ->orderBy('expires_at')->orderBy('id')->limit(100)->lock('FOR UPDATE SKIP LOCKED')
@@ -228,15 +232,28 @@ final readonly class ProcessReportExports
             }
 
             $ids = $rows->pluck('id')->all();
+            $paths = $rows->pluck('storage_path')->all();
             $deleted = SignalReportExport::query()->forOwner()->whereKey($ids)->delete();
 
-            foreach ($rows as $row) {
-                if (is_string($row->storage_path) && $row->storage_path !== '') {
-                    OwnerFilesystem::delete($owner, $row->storage_path);
+            $connection->afterCommit(function () use ($owner, $ids, $paths): void {
+                foreach ($paths as $path) {
+                    if (is_string($path) && $path !== '') {
+                        try {
+                            OwnerFilesystem::delete($owner, $path);
+                        } catch (Throwable $e) {
+                            report($e);
+                        }
+                    }
                 }
 
-                $this->deleteExportDirectory($owner, $row->id);
-            }
+                foreach ($ids as $id) {
+                    try {
+                        $this->deleteExportDirectory($owner, $id);
+                    } catch (Throwable $e) {
+                        report($e);
+                    }
+                }
+            });
 
             return $deleted;
         });

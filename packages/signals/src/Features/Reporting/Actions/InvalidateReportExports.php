@@ -10,6 +10,7 @@ use AIArmada\Signals\Features\Reporting\Api\InvalidatePropertyExports;
 use AIArmada\Signals\Features\Reporting\Models\SignalReportExport;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
+use Throwable;
 
 final class InvalidateReportExports implements InvalidatePropertyExports
 {
@@ -17,7 +18,7 @@ final class InvalidateReportExports implements InvalidatePropertyExports
     {
         $owner = OwnerContext::resolve();
         $rows = SignalReportExport::query()->forOwner()->where('tracked_property_id', $propertyId)
-            ->get(['id', 'storage_path']);
+            ->orderBy('id')->lockForUpdate()->get(['id', 'storage_path']);
 
         if ($rows->isEmpty()) {
             return;
@@ -32,29 +33,46 @@ final class InvalidateReportExports implements InvalidatePropertyExports
         }
 
         SignalReportExport::query()->forOwner()->whereKey($ids)->delete();
-        $this->deleteExportFiles($owner, $ids, $paths);
+
+        $connection = (new SignalReportExport)->getConnection();
+
+        $connection->afterCommit(function () use ($owner, $ids, $paths): void {
+            $this->deleteExportFilesSafely($owner, $ids, $paths);
+        });
     }
 
     /**
      * @param  list<string>  $ids
      * @param  list<string|null>  $paths
      */
-    private function deleteExportFiles(?Model $owner, array $ids, array $paths): void
+    private function deleteExportFilesSafely(?Model $owner, array $ids, array $paths): void
     {
         foreach ($paths as $path) {
             if (is_string($path) && $path !== '') {
-                OwnerFilesystem::delete($owner, $path);
+                try {
+                    OwnerFilesystem::delete($owner, $path);
+                } catch (Throwable $e) {
+                    report($e);
+                }
             }
         }
 
-        $disk = Storage::disk(config('commerce-support.filesystem.disk'));
+        try {
+            $disk = Storage::disk(config('commerce-support.filesystem.disk'));
 
-        foreach ($ids as $id) {
-            $directory = OwnerFilesystem::path($owner, 'signals/exports/' . $id);
+            foreach ($ids as $id) {
+                $directory = OwnerFilesystem::path($owner, 'signals/exports/' . $id);
 
-            foreach ($disk->files($directory) as $file) {
-                $disk->delete($file);
+                try {
+                    foreach ($disk->files($directory) as $file) {
+                        $disk->delete($file);
+                    }
+                } catch (Throwable $e) {
+                    report($e);
+                }
             }
+        } catch (Throwable $e) {
+            report($e);
         }
     }
 }

@@ -28,7 +28,7 @@ return new class extends Migration
             $table->timestampTz('processed_at')->nullable();
             $table->uuid('event_id')->nullable();
             $table->string('failure_code', 64)->nullable();
-            $table->timestampTz('occurred_at')->nullable();
+            $table->timestampTz('occurred_at');
             $table->timestampsTz();
             $table->unique(['tracked_property_id', 'ingestion_source', 'idempotency_key'], 'signal_inbox_idem_unique');
         });
