@@ -15,6 +15,7 @@ use AIArmada\AffiliateNetwork\Data\ExternalServiceSubject;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Data\PayoutOperator;
 use AIArmada\AffiliateNetwork\Data\RestrictionContext;
+use AIArmada\AffiliateNetwork\Data\VerifiedExternalServiceEvidence;
 use AIArmada\AffiliateNetwork\Data\VerifiedManagedEvent;
 use AIArmada\AffiliateNetwork\Data\VerifiedManagedRedemption;
 use AIArmada\AffiliateNetwork\Exceptions\AffiliatesNotInstalled;
@@ -29,6 +30,7 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Queries\ResolveLocalOrderLeg;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
 use AIArmada\AffiliateNetwork\Platform\AffiliateProfileGuard;
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Database\QueryException;
 use InvalidArgumentException;
 use RuntimeException;
@@ -49,6 +51,142 @@ final class PostConversionLeg
      * @param  array<string, mixed>  $metadata
      */
     public function execute(
+        string $offerId,
+        string $affiliateId,
+        int $revenueMinor,
+        ?string $currency,
+        string $externalReference,
+        string $eventType = 'purchase',
+        LegStatus $status = LegStatus::Posted,
+        ?string $linkId = null,
+        ?string $couponCode = null,
+        ?string $siteId = null,
+        ?string $linkCode = null,
+        ?string $subId = null,
+        ?string $subId2 = null,
+        ?string $subId3 = null,
+        array $metadata = [],
+        ?CarbonImmutable $occurredAt = null,
+        ?string $country = null,
+        ?string $channel = null,
+        ?string $device = null,
+        ?ExternalCommissionOutcome $externalCommission = null,
+        ?VerifiedManagedRedemption $redemption = null,
+        ?string $verifiedClickId = null,
+        ?string $localOrderId = null,
+        ?VerifiedManagedEvent $sourceEvidence = null,
+    ): NetworkConversionLeg {
+        return ($this->prepare(
+            $offerId,
+            $affiliateId,
+            $revenueMinor,
+            $currency,
+            $externalReference,
+            $eventType,
+            $status,
+            $linkId,
+            $couponCode,
+            $siteId,
+            $linkCode,
+            $subId,
+            $subId2,
+            $subId3,
+            $metadata,
+            $occurredAt,
+            $country,
+            $channel,
+            $device,
+            $externalCommission,
+            $redemption,
+            $verifiedClickId,
+            $localOrderId,
+            $sourceEvidence,
+        ))();
+    }
+
+    /**
+     * @param  array<string, mixed>  $metadata
+     * @return Closure(): NetworkConversionLeg
+     */
+    public function prepare(
+        string $offerId,
+        string $affiliateId,
+        int $revenueMinor,
+        ?string $currency,
+        string $externalReference,
+        string $eventType = 'purchase',
+        LegStatus $status = LegStatus::Posted,
+        ?string $linkId = null,
+        ?string $couponCode = null,
+        ?string $siteId = null,
+        ?string $linkCode = null,
+        ?string $subId = null,
+        ?string $subId2 = null,
+        ?string $subId3 = null,
+        array $metadata = [],
+        ?CarbonImmutable $occurredAt = null,
+        ?string $country = null,
+        ?string $channel = null,
+        ?string $device = null,
+        ?ExternalCommissionOutcome $externalCommission = null,
+        ?VerifiedManagedRedemption $redemption = null,
+        ?string $verifiedClickId = null,
+        ?string $localOrderId = null,
+        ?VerifiedManagedEvent $sourceEvidence = null,
+    ): Closure {
+        $proof = null;
+
+        if (ExternalServiceSubject::applies($eventType) && $status !== LegStatus::Superseded) {
+            $offer = $this->catalog->findOfferUnscoped($offerId);
+            if ($offer !== null && $offer->managedProgramId === null) {
+                $siteId ??= $offer->siteId;
+
+                if ($siteId === null || $offer->siteId !== $siteId) {
+                    throw new InvalidArgumentException('Conversion site does not match the offer site.');
+                }
+
+                $this->affiliateProfileGuard->assertCanWriteFor($affiliateId);
+                $externalCommission?->assertEvent($siteId, $externalReference, $eventType);
+
+                if ($this->findByIdempotencyKey(CommercialEventIdentity::key($siteId, $externalReference, $eventType)) === null) {
+                    $verification = app(VerifyExternalServiceOutcome::class);
+                    $proof = $verification->acquire($verification->postSubject($siteId, $offerId, $affiliateId, $externalReference, $eventType, $revenueMinor, $currency, $externalCommission, $linkId, $couponCode, $occurredAt?->startOfSecond()));
+                }
+            }
+        }
+
+        return fn (): NetworkConversionLeg => $this->post(
+            $proof,
+            $offerId,
+            $affiliateId,
+            $revenueMinor,
+            $currency,
+            $externalReference,
+            $eventType,
+            $status,
+            $linkId,
+            $couponCode,
+            $siteId,
+            $linkCode,
+            $subId,
+            $subId2,
+            $subId3,
+            $metadata,
+            $occurredAt,
+            $country,
+            $channel,
+            $device,
+            $externalCommission,
+            $redemption,
+            $verifiedClickId,
+            $localOrderId,
+            $sourceEvidence,
+        );
+    }
+
+    /** @param array<string, mixed> $metadata */
+    private function post(
+        ?VerifiedExternalServiceEvidence $proof,
         string $offerId,
         string $affiliateId,
         int $revenueMinor,
@@ -111,7 +249,7 @@ final class PostConversionLeg
         $connection = (new NetworkConversionLeg)->getConnection();
 
         try {
-            $leg = $connection->transaction(function () use ($affiliateId, $connection, $offerId, $idempotencyKey, $siteId, $revenueMinor, $currency, $externalReference, $eventType, $status, $linkId, $couponCode, $linkCode, $subId, $subId2, $subId3, $metadata, $occurredAt, $reportedOccurrence, $country, $channel, $device, $externalCommission, $redemption, $verifiedClickId, $localOrderId, $sourceEvidence): NetworkConversionLeg {
+            $leg = $connection->transaction(function () use ($affiliateId, $connection, $offerId, $idempotencyKey, $siteId, $revenueMinor, $currency, $externalReference, $eventType, $status, $linkId, $couponCode, $linkCode, $subId, $subId2, $subId3, $metadata, $occurredAt, $reportedOccurrence, $country, $channel, $device, $externalCommission, $redemption, $verifiedClickId, $localOrderId, $sourceEvidence, $proof): NetworkConversionLeg {
                 $localOrder = $localOrderId === null ? null : app(ResolveLocalOrderLeg::class)->lockOrder($localOrderId, spl_object_id($connection));
                 $this->affiliateProfileGuard->lockForWrite($affiliateId, spl_object_id($connection));
                 $offer = $this->catalog->lockOfferUnscoped($offerId, spl_object_id($connection));
@@ -270,30 +408,11 @@ final class PostConversionLeg
 
                 $externalService = null;
                 if ($offer->managedProgramId === null && ExternalServiceSubject::applies($eventType) && $status !== LegStatus::Superseded) {
-                    if ($externalCommission === null || $reportedOccurrence === null || $revenueMinor <= 0 || $currency === null
-                        || preg_match('/^[A-Z]{3}$/D', mb_strtoupper($currency)) !== 1 || $occurredAt->isFuture()) {
-                        throw new InvalidArgumentException('External paid service requires independently verified paid revenue and commission terms.');
-                    }
-
-                    $externalService = app(VerifyExternalServiceOutcome::class)->execute(new ExternalServiceSubject(
-                        'post',
-                        $siteId,
-                        $offerId,
-                        $affiliateId,
-                        $externalReference,
-                        $eventType,
-                        $externalReference,
-                        0,
-                        $revenueMinor,
-                        mb_strtoupper($currency),
-                        0,
-                        $externalCommission->commissionMinor,
-                        $externalCommission->currency,
-                        $externalCommission->evidenceReference,
-                        $linkId,
-                        $couponCode,
-                        $occurredAt,
-                    ));
+                    $verification = app(VerifyExternalServiceOutcome::class);
+                    $externalService = $verification->accept(
+                        $verification->postSubject($siteId, $offerId, $affiliateId, $externalReference, $eventType, $revenueMinor, $currency, $externalCommission, $linkId, $couponCode, $reportedOccurrence),
+                        $proof,
+                    );
                     $metadata['external_service_evidence'] = $externalService->audit();
                 }
 

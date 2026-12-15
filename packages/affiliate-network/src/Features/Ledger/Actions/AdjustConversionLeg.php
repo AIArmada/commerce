@@ -6,6 +6,7 @@ namespace AIArmada\AffiliateNetwork\Features\Ledger\Actions;
 
 use AIArmada\AffiliateNetwork\Contracts\ManagedProgramCommission;
 use AIArmada\AffiliateNetwork\Contracts\ProgramAttributionAuthority;
+use AIArmada\AffiliateNetwork\Data\ExternalServiceSubject;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Data\VerifiedManagedCorrection;
 use AIArmada\AffiliateNetwork\Events\ConversionAdjusted;
@@ -57,6 +58,7 @@ final class AdjustConversionLeg
         $owner = $this->owners->forLeg($preview);
 
         return OwnerContext::withOwner($owner, fn (): NetworkConversionLeg => $this->adjust(
+            $preview,
             $legId,
             $adjustmentReference,
             $deltaRevenueMinor,
@@ -71,6 +73,7 @@ final class AdjustConversionLeg
     }
 
     private function adjust(
+        NetworkConversionLeg $preview,
         string $legId,
         string $adjustmentReference,
         ?int $deltaRevenueMinor,
@@ -82,8 +85,36 @@ final class AdjustConversionLeg
         bool $remote,
         ?string $authorizedSiteId,
     ): NetworkConversionLeg {
+        $verification = app(VerifyExternalServiceOutcome::class);
+        $proof = null;
+        if ($preview->managed_program_id === null && ExternalServiceSubject::applies($preview->event_type)) {
+            if ($authorizedSiteId !== null && $preview->site_id !== $authorizedSiteId) {
+                throw new InvalidArgumentException('Adjustment is outside the authorized merchant site.');
+            }
+
+            if (! NetworkConversionLeg::query()->withoutGlobalScopes()->where('idempotency_key', 'adj:' . $preview->getKey() . ':' . $adjustmentReference)->exists()
+                && $preview->parent_leg_id === null && in_array($preview->status, [LegStatus::Pending, LegStatus::Posted], true)) {
+                if ($newCommissionMinor === null || $newCommissionMinor < 0 || $commissionEvidenceReference === null || $commissionEvidenceReference === '' || mb_strlen($commissionEvidenceReference) > 120) {
+                    throw new InvalidArgumentException('External commission corrections require a non-negative new commission total and a merchant evidence reference.');
+                }
+
+                $companions = NetworkConversionLeg::query()->withoutGlobalScopes()->where('parent_leg_id', $preview->getKey())
+                    ->whereIn('status', [LegStatus::Pending, LegStatus::Posted])->get();
+                $currentRevenue = (int) $preview->revenue_minor + (int) $companions->sum('revenue_minor');
+                $targetRevenue = $newRevenueMinor ?? $currentRevenue + (int) $deltaRevenueMinor;
+                $currentCommission = (int) $preview->commission_minor + (int) $companions->sum('commission_minor');
+
+                if ($targetRevenue < 0 || $targetRevenue === $currentRevenue) {
+                    throw new InvalidArgumentException('Adjustment must change revenue and cannot reduce it below zero.');
+                }
+
+                $subject = $verification->correctionSubject($preview, 'adjust', $adjustmentReference, $currentRevenue, $targetRevenue, $currentCommission, $newCommissionMinor, $commissionEvidenceReference);
+                $proof = $subject === null ? null : $verification->acquire($subject);
+            }
+        }
+
         $connection = (new NetworkConversionLeg)->getConnection();
-        [$adjustment, $original] = $connection->transaction(function () use ($legId, $adjustmentReference, $deltaRevenueMinor, $reason, $newRevenueMinor, $newCommissionMinor, $commissionEvidenceReference, $sourceCorrection, $remote, $connection, $authorizedSiteId): array {
+        [$adjustment, $original] = $connection->transaction(function () use ($legId, $adjustmentReference, $deltaRevenueMinor, $reason, $newRevenueMinor, $newCommissionMinor, $commissionEvidenceReference, $sourceCorrection, $remote, $connection, $authorizedSiteId, $proof, $verification): array {
             $original = NetworkConversionLeg::query()
                 ->withoutGlobalScopes()
                 ->whereKey($legId)
@@ -183,7 +214,8 @@ final class AdjustConversionLeg
                 $targetCommission = $newCommissionMinor;
             }
 
-            $externalService = app(VerifyExternalServiceOutcome::class)->correction($original, 'adjust', $adjustmentReference, $currentRevenue, $targetRevenue, $currentCommission, $targetCommission, $commissionEvidenceReference);
+            $subject = $verification->correctionSubject($original, 'adjust', $adjustmentReference, $currentRevenue, $targetRevenue, $currentCommission, $targetCommission, $commissionEvidenceReference);
+            $externalService = $subject === null ? null : $verification->accept($subject, $proof);
 
             $targetFee = min($targetCommission, (int) round($targetCommission * $original->fee_bp / 10000));
             $deltaCommission = $targetCommission - $currentCommission;

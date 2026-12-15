@@ -6,6 +6,7 @@ namespace AIArmada\AffiliateNetwork\Features\Ledger\Actions;
 
 use AIArmada\AffiliateNetwork\Contracts\NetworkLedger;
 use AIArmada\AffiliateNetwork\Contracts\ProgramAttributionAuthority;
+use AIArmada\AffiliateNetwork\Data\ExternalServiceSubject;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Data\PayoutOperator;
 use AIArmada\AffiliateNetwork\Data\VerifiedManagedCorrection;
@@ -38,12 +39,30 @@ final class ReverseConversionLeg
 
         $owner = $this->owners->forLeg($preview);
 
-        return OwnerContext::withOwner($owner, fn (): NetworkConversionLeg => $this->reverse($legId, $reason, $sourceCorrection, $remote, $authorizedSiteId));
+        return OwnerContext::withOwner($owner, fn (): NetworkConversionLeg => $this->reverse($preview, $legId, $reason, $sourceCorrection, $remote, $authorizedSiteId));
     }
 
-    private function reverse(string $legId, string $reason, ?VerifiedManagedCorrection $sourceCorrection, bool $remote, ?string $authorizedSiteId): NetworkConversionLeg
+    private function reverse(NetworkConversionLeg $preview, string $legId, string $reason, ?VerifiedManagedCorrection $sourceCorrection, bool $remote, ?string $authorizedSiteId): NetworkConversionLeg
     {
-        [$reversal, $original] = (new NetworkConversionLeg)->getConnection()->transaction(function () use ($legId, $reason, $sourceCorrection, $remote, $authorizedSiteId): array {
+        $verification = app(VerifyExternalServiceOutcome::class);
+        $proof = null;
+
+        if ($preview->managed_program_id === null && ExternalServiceSubject::applies($preview->event_type)) {
+            if ($authorizedSiteId !== null && $preview->site_id !== $authorizedSiteId) {
+                throw new InvalidArgumentException('Reversal is outside the authorized merchant site.');
+            }
+
+            if ($preview->parent_leg_id === null && in_array($preview->status, [LegStatus::Pending, LegStatus::Posted], true)) {
+                $adjustments = NetworkConversionLeg::query()->withoutGlobalScopes()->where('parent_leg_id', $preview->getKey())
+                    ->whereIn('status', [LegStatus::Pending, LegStatus::Posted])->get();
+                $netRevenue = (int) $preview->revenue_minor + (int) $adjustments->sum('revenue_minor');
+                $netCommission = (int) $preview->commission_minor + (int) $adjustments->sum('commission_minor');
+                $subject = $verification->correctionSubject($preview, 'reverse', 'void', $netRevenue, 0, $netCommission, 0, null);
+                $proof = $subject === null ? null : $verification->acquire($subject);
+            }
+        }
+
+        [$reversal, $original] = (new NetworkConversionLeg)->getConnection()->transaction(function () use ($legId, $reason, $sourceCorrection, $remote, $authorizedSiteId, $verification, $proof): array {
             $locked = NetworkConversionLeg::query()
                 ->withoutGlobalScopes()
                 ->whereKey($legId)
@@ -102,7 +121,8 @@ final class ReverseConversionLeg
                 }
             }
 
-            $externalService = app(VerifyExternalServiceOutcome::class)->correction($locked, 'reverse', 'void', $netRevenue, 0, $netCommission, 0, null);
+            $subject = $verification->correctionSubject($locked, 'reverse', 'void', $netRevenue, 0, $netCommission, 0, null);
+            $externalService = $subject === null ? null : $verification->accept($subject, $proof);
             $statementCredit = null;
 
             foreach ([$locked, ...$adjustments] as $source) {
