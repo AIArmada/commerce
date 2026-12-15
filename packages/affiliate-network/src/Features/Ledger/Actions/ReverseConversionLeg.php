@@ -29,7 +29,7 @@ final class ReverseConversionLeg
         private readonly ?NetworkLedger $ledger = null,
     ) {}
 
-    public function execute(string $legId, string $reason, ?VerifiedManagedCorrection $sourceCorrection = null, bool $remote = false): NetworkConversionLeg
+    public function execute(string $legId, string $reason, ?VerifiedManagedCorrection $sourceCorrection = null, bool $remote = false, ?string $authorizedSiteId = null): NetworkConversionLeg
     {
         $preview = NetworkConversionLeg::query()
             ->withoutGlobalScopes()
@@ -38,17 +38,21 @@ final class ReverseConversionLeg
 
         $owner = $this->owners->forLeg($preview);
 
-        return OwnerContext::withOwner($owner, fn (): NetworkConversionLeg => $this->reverse($legId, $reason, $sourceCorrection, $remote));
+        return OwnerContext::withOwner($owner, fn (): NetworkConversionLeg => $this->reverse($legId, $reason, $sourceCorrection, $remote, $authorizedSiteId));
     }
 
-    private function reverse(string $legId, string $reason, ?VerifiedManagedCorrection $sourceCorrection, bool $remote): NetworkConversionLeg
+    private function reverse(string $legId, string $reason, ?VerifiedManagedCorrection $sourceCorrection, bool $remote, ?string $authorizedSiteId): NetworkConversionLeg
     {
-        [$reversal, $original] = (new NetworkConversionLeg)->getConnection()->transaction(function () use ($legId, $reason, $sourceCorrection, $remote): array {
+        [$reversal, $original] = (new NetworkConversionLeg)->getConnection()->transaction(function () use ($legId, $reason, $sourceCorrection, $remote, $authorizedSiteId): array {
             $locked = NetworkConversionLeg::query()
                 ->withoutGlobalScopes()
                 ->whereKey($legId)
                 ->lockForUpdate()
                 ->firstOrFail();
+
+            if ($authorizedSiteId !== null && $locked->site_id !== $authorizedSiteId) {
+                throw new InvalidArgumentException('Reversal is outside the authorized merchant site.');
+            }
 
             if ($locked->parent_leg_id !== null && $locked->status === LegStatus::Reversed) {
                 return [$locked, $locked];

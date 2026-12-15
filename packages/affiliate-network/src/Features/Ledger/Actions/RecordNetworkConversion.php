@@ -56,6 +56,7 @@ final class RecordNetworkConversion
         ?string $verifiedClickId = null,
         ?string $localOrderId = null,
         ?VerifiedManagedEvent $sourceEvidence = null,
+        ?string $authenticatedSiteId = null,
     ): NetworkConversionLeg {
         if (mb_trim($externalReference) === '') {
             throw new InvalidArgumentException('Network conversions require a non-empty external reference.');
@@ -90,6 +91,7 @@ final class RecordNetworkConversion
             verifiedClickId: $verifiedClickId,
             localOrderId: $localOrderId,
             sourceEvidence: $sourceEvidence,
+            authenticatedSiteId: $authenticatedSiteId,
         ));
     }
 
@@ -120,6 +122,7 @@ final class RecordNetworkConversion
         ?string $verifiedClickId,
         ?string $localOrderId,
         ?VerifiedManagedEvent $sourceEvidence,
+        ?string $authenticatedSiteId,
     ): NetworkConversionLeg {
         $leg = (new NetworkConversionLeg)->getConnection()->transaction(function () use (
             $offerId,
@@ -145,6 +148,7 @@ final class RecordNetworkConversion
             $verifiedClickId,
             $localOrderId,
             $sourceEvidence,
+            $authenticatedSiteId,
         ): NetworkConversionLeg {
             $leg = $this->postConversionLeg->execute(
                 offerId: $offerId,
@@ -154,6 +158,7 @@ final class RecordNetworkConversion
                 externalReference: $externalReference,
                 eventType: $eventType,
                 status: $status,
+                siteId: $authenticatedSiteId,
                 linkId: $linkId,
                 country: $country,
                 channel: $channel,

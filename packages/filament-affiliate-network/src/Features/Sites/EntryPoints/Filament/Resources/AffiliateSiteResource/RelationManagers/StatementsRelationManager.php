@@ -12,9 +12,11 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Actions\IssueMerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\RecordMerchantPayment;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\VoidMerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\MerchantStatement;
+use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Support\OwnerScope;
 use AIArmada\FilamentAffiliateNetwork\Features\Ledger\Api\StatementLinks;
+use AIArmada\FilamentAffiliateNetwork\Platform\NetworkAdminAccess;
 use Filament\Actions\Action;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
@@ -26,6 +28,8 @@ use Illuminate\Database\Eloquent\Builder;
 
 final class StatementsRelationManager extends RelationManager
 {
+    use VerifiesRelationManagerOwnerContext;
+
     protected static string $relationship = 'statements';
 
     public function form(Schema $schema): Schema
@@ -111,6 +115,7 @@ final class StatementsRelationManager extends RelationManager
                     ->url(fn (MerchantStatement $record): string => app(StatementLinks::class)->view((string) $record->getKey())),
 
                 Action::make('issue')
+                    ->authorize(fn (): bool => NetworkAdminAccess::allows())
                     ->label('Issue')
                     ->icon('heroicon-o-paper-airplane')
                     ->color('info')
@@ -126,6 +131,7 @@ final class StatementsRelationManager extends RelationManager
                     }),
 
                 Action::make('record_payment')
+                    ->authorize(fn (): bool => NetworkAdminAccess::allows())
                     ->label('Record Verified Payment')
                     ->icon('heroicon-o-banknotes')
                     ->color('success')
@@ -150,6 +156,7 @@ final class StatementsRelationManager extends RelationManager
                     }),
 
                 Action::make('allocate_credit')
+                    ->authorize(fn (): bool => NetworkAdminAccess::allows())
                     ->label('Allocate authorized credit')
                     ->icon('heroicon-o-document-minus')
                     ->visible(fn (MerchantStatement $record): bool => $record->status === SettlementStatus::Issued && $record->outstandingMinor() > 0 && app()->bound(MerchantCreditAuthorization::class))
@@ -172,6 +179,7 @@ final class StatementsRelationManager extends RelationManager
                             ->send();
                     }),
                 Action::make('void')
+                    ->authorize(fn (): bool => NetworkAdminAccess::allows())
                     ->label('Void')
                     ->icon('heroicon-o-x-circle')
                     ->color('danger')

@@ -357,6 +357,7 @@ final class ReportNetworkConversionController extends Controller
                 redemption: $redemption,
                 verifiedClickId: $verifiedClickId,
                 sourceEvidence: $sourceEvidence,
+                authenticatedSiteId: $site->id,
             );
         } catch (AffiliateProfileRequired $exception) {
             return response()->json([

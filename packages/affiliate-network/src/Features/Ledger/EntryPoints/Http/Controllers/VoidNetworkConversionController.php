@@ -99,7 +99,7 @@ final class VoidNetworkConversionController extends Controller
                 $reversal = $leg;
             } else {
                 $sourceCorrection = $leg->managedProgramId === null || $duplicate ? null : $authority->verifyManagedCorrection($site->id, $leg->externalReference, $leg->eventType, 'void', 'reverse');
-                $companion = $reverseConversionLeg->execute($leg->id, $reason, $sourceCorrection, remote: true);
+                $companion = $reverseConversionLeg->execute($leg->id, $reason, $sourceCorrection, remote: true, authorizedSiteId: $site->id);
                 $duplicate = ! $companion->wasRecentlyCreated;
                 $reversal = $companion->toSnapshot();
             }

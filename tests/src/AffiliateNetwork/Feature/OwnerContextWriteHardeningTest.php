@@ -6,6 +6,7 @@ use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\AdjustConversionLeg;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\AuthorizeMerchantLedgerAccess;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\ConfirmConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\FulfillConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\LockMaturedLegs;
@@ -166,4 +167,24 @@ test('rejects fulfillment for a leg whose creator owner was deleted', function (
     expect(fn () => app(FulfillConversionLeg::class)->execute((string) $leg->getKey(), 'REF-ORPHAN'))
         ->toThrow(ModelNotFoundException::class)
         ->and($leg->fresh()->fulfilled_at)->toBeNull();
+});
+
+test('merchant maturity entry point is restricted to the exact authorized offer and owner', function (): void {
+    [$merchant, $creator, $site, $affiliate] = writeOwnerFixtures('merchant-scope-a');
+    [$otherMerchant, $otherCreator, $otherSite, $otherAffiliate] = writeOwnerFixtures('merchant-scope-b');
+    $offer = writeOwnerOffer($merchant, $site, ['locking_days' => 2]);
+    $otherOffer = writeOwnerOffer($otherMerchant, $otherSite, ['locking_days' => 2]);
+    $leg = OwnerContext::withOwner($creator, fn () => writeOwnerLeg($offer, $affiliate, 'SCOPE-A'));
+    $other = OwnerContext::withOwner($otherCreator, fn () => writeOwnerLeg($otherOffer, $otherAffiliate, 'SCOPE-B'));
+    OwnerContext::withOwner($creator, fn () => $leg->forceFill(['status' => LegStatus::Pending, 'locks_at' => CarbonImmutable::now()->subDay()])->save());
+    OwnerContext::withOwner($otherCreator, fn () => $other->forceFill(['status' => LegStatus::Pending, 'locks_at' => CarbonImmutable::now()->subDay()])->save());
+
+    OwnerContext::withOwner($merchant, function () use ($offer, $otherOffer, $other, $leg): void {
+        expect(fn () => app(AuthorizeMerchantLedgerAccess::class)->leg($other))->toThrow(\Illuminate\Auth\Access\AuthorizationException::class)
+            ->and(fn () => app(LockMaturedLegs::class)->forMerchantOffer((string) $otherOffer->getKey()))->toThrow(\Illuminate\Auth\Access\AuthorizationException::class)
+            ->and(app(LockMaturedLegs::class)->forMerchantOffer((string) $offer->getKey()))->toBe([$leg->id]);
+    });
+
+    expect($leg->fresh()->status)->toBe(LegStatus::Posted)
+        ->and($other->fresh()->status)->toBe(LegStatus::Pending);
 });

@@ -37,6 +37,7 @@ final class AdjustConversionLeg
         ?string $commissionEvidenceReference = null,
         ?VerifiedManagedCorrection $sourceCorrection = null,
         bool $remote = false,
+        ?string $authorizedSiteId = null,
     ): NetworkConversionLeg {
         if (mb_trim($adjustmentReference) === '') {
             throw new InvalidArgumentException('Adjustments require a non-empty adjustment reference.');
@@ -65,6 +66,7 @@ final class AdjustConversionLeg
             $commissionEvidenceReference,
             $sourceCorrection,
             $remote,
+            $authorizedSiteId,
         ));
     }
 
@@ -78,14 +80,19 @@ final class AdjustConversionLeg
         ?string $commissionEvidenceReference,
         ?VerifiedManagedCorrection $sourceCorrection,
         bool $remote,
+        ?string $authorizedSiteId,
     ): NetworkConversionLeg {
         $connection = (new NetworkConversionLeg)->getConnection();
-        [$adjustment, $original] = $connection->transaction(function () use ($legId, $adjustmentReference, $deltaRevenueMinor, $reason, $newRevenueMinor, $newCommissionMinor, $commissionEvidenceReference, $sourceCorrection, $remote, $connection): array {
+        [$adjustment, $original] = $connection->transaction(function () use ($legId, $adjustmentReference, $deltaRevenueMinor, $reason, $newRevenueMinor, $newCommissionMinor, $commissionEvidenceReference, $sourceCorrection, $remote, $connection, $authorizedSiteId): array {
             $original = NetworkConversionLeg::query()
                 ->withoutGlobalScopes()
                 ->whereKey($legId)
                 ->lockForUpdate()
                 ->firstOrFail();
+
+            if ($authorizedSiteId !== null && $original->site_id !== $authorizedSiteId) {
+                throw new InvalidArgumentException('Adjustment is outside the authorized merchant site.');
+            }
 
             if ($original->parent_leg_id !== null) {
                 throw new InvalidArgumentException('Companion legs cannot be adjusted.');

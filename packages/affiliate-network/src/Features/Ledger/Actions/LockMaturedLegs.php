@@ -30,6 +30,20 @@ final class LockMaturedLegs
      */
     public function execute(?CarbonImmutable $asOf = null): array
     {
+        return $this->lockMatured($asOf, null, null);
+    }
+
+    /** @return list<string> */
+    public function forMerchantOffer(string $offerId, ?CarbonImmutable $asOf = null): array
+    {
+        $siteId = app(AuthorizeMerchantLedgerAccess::class)->offer($offerId);
+
+        return $this->lockMatured($asOf, $offerId, $siteId);
+    }
+
+    /** @return list<string> */
+    private function lockMatured(?CarbonImmutable $asOf, ?string $offerId, ?string $siteId): array
+    {
         $asOf ??= CarbonImmutable::now();
 
         if ($asOf->isFuture()) {
@@ -38,6 +52,7 @@ final class LockMaturedLegs
 
         $ids = NetworkConversionLeg::query()
             ->withoutGlobalScopes()
+            ->when($offerId !== null, fn ($query) => $query->where('offer_id', $offerId)->where('site_id', $siteId))
             ->where('status', LegStatus::Pending)
             ->whereNull('parent_leg_id')
             ->whereNotNull('locks_at')
@@ -49,7 +64,7 @@ final class LockMaturedLegs
         $locked = [];
 
         foreach ($ids as $id) {
-            $result = $this->lockOne($id, $asOf);
+            $result = $this->lockOne($id, $asOf, $offerId, $siteId);
 
             if ($result !== null) {
                 $locked[] = $result;
@@ -59,7 +74,7 @@ final class LockMaturedLegs
         return $locked;
     }
 
-    private function lockOne(string $legId, CarbonImmutable $asOf): ?string
+    private function lockOne(string $legId, CarbonImmutable $asOf, ?string $offerId, ?string $siteId): ?string
     {
         $preview = NetworkConversionLeg::query()
             ->withoutGlobalScopes()
@@ -70,17 +85,22 @@ final class LockMaturedLegs
             return null;
         }
 
+        if ($offerId !== null && ($preview->offer_id !== $offerId || $preview->site_id !== $siteId || app(AuthorizeMerchantLedgerAccess::class)->leg($preview) !== $siteId)) {
+            throw new InvalidArgumentException('Maturity operation is outside the authorized merchant offer.');
+        }
+
         $owner = $this->owners->forLeg($preview);
 
-        return OwnerContext::withOwner($owner, fn (): ?string => $this->lockInOwnerContext($legId, $asOf));
+        return OwnerContext::withOwner($owner, fn (): ?string => $this->lockInOwnerContext($legId, $asOf, $offerId, $siteId));
     }
 
-    private function lockInOwnerContext(string $legId, CarbonImmutable $asOf): ?string
+    private function lockInOwnerContext(string $legId, CarbonImmutable $asOf, ?string $offerId, ?string $siteId): ?string
     {
-        $snapshot = (new NetworkConversionLeg)->getConnection()->transaction(function () use ($legId, $asOf): ?NetworkLegSnapshot {
+        $snapshot = (new NetworkConversionLeg)->getConnection()->transaction(function () use ($legId, $asOf, $offerId, $siteId): ?NetworkLegSnapshot {
             $leg = NetworkConversionLeg::query()
                 ->withoutGlobalScopes()
                 ->whereKey($legId)
+                ->when($offerId !== null, fn ($query) => $query->where('offer_id', $offerId)->where('site_id', $siteId))
                 ->where('status', LegStatus::Pending)
                 ->whereNull('parent_leg_id')
                 ->whereNotNull('locks_at')

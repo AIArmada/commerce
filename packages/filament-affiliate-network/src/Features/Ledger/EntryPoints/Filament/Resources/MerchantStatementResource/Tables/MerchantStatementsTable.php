@@ -13,6 +13,7 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Actions\RecordMerchantPayment;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\VoidMerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\MerchantStatement;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
+use AIArmada\FilamentAffiliateNetwork\Platform\NetworkAdminAccess;
 use Filament\Actions;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
@@ -112,6 +113,7 @@ final class MerchantStatementsTable
             ->actions([
                 Actions\ViewAction::make(),
                 Actions\Action::make('issue')
+                    ->authorize(fn (): bool => NetworkAdminAccess::allows())
                     ->label('Issue')
                     ->icon('heroicon-o-paper-airplane')
                     ->color('info')
@@ -126,6 +128,7 @@ final class MerchantStatementsTable
                             ->send();
                     }),
                 Actions\Action::make('record_payment')
+                    ->authorize(fn (): bool => NetworkAdminAccess::allows())
                     ->label('Record Verified Payment')
                     ->icon('heroicon-o-banknotes')
                     ->color('success')
@@ -149,6 +152,7 @@ final class MerchantStatementsTable
                             ->send();
                     }),
                 Actions\Action::make('allocate_credit')
+                    ->authorize(fn (): bool => NetworkAdminAccess::allows())
                     ->label('Allocate authorized credit')
                     ->icon('heroicon-o-document-minus')
                     ->visible(fn (MerchantStatement $record): bool => $record->status === SettlementStatus::Issued && $record->outstandingMinor() > 0 && app()->bound(MerchantCreditAuthorization::class))
@@ -171,6 +175,7 @@ final class MerchantStatementsTable
                             ->send();
                     }),
                 Actions\Action::make('void')
+                    ->authorize(fn (): bool => NetworkAdminAccess::allows())
                     ->label('Void')
                     ->icon('heroicon-o-x-circle')
                     ->color('danger')

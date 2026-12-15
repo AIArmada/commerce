@@ -10,6 +10,7 @@ use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Data\PayoutOperator;
 use AIArmada\AffiliateNetwork\Exceptions\CapExceededException;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\AdjustConversionLeg;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\AuthorizeMerchantLedgerAccess;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\LockMaturedLegs;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\RecordCreatorPayment;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\ReverseConversionLeg;
@@ -160,7 +161,7 @@ final class LegsRelationManager extends RelationManager
                     ->color('info')
                     ->requiresConfirmation()
                     ->action(function (): void {
-                        app(LockMaturedLegs::class)->execute();
+                        app(LockMaturedLegs::class)->forMerchantOffer((string) $this->getOwnerRecord()->getKey());
                     }),
             ])
             ->actions([
@@ -177,6 +178,7 @@ final class LegsRelationManager extends RelationManager
                     ])
                     ->action(function (NetworkConversionLeg $record, array $data): void {
                         try {
+                            app(AuthorizeMerchantLedgerAccess::class)->leg($record);
                             app(RecordCreatorPayment::class)->execute($record->id, (string) $data['reference']);
                         } catch (InvalidArgumentException $exception) {
                             throw ValidationException::withMessages(['reference' => $exception->getMessage()]);
@@ -198,10 +200,11 @@ final class LegsRelationManager extends RelationManager
                     ])
                     ->action(function (NetworkConversionLeg $record, array $data): void {
                         try {
+                            $authorizedSiteId = app(AuthorizeMerchantLedgerAccess::class)->leg($record);
                             $correction = $record->managed_program_id !== null && $record->source_event_key !== null
                                 ? app(ProgramAttributionAuthority::class)->verifyManagedCorrection($record->site_id ?? throw new InvalidArgumentException('Missing merchant site.'), $record->external_reference, $record->event_type, 'void', 'reverse')
                                 : null;
-                            app(ReverseConversionLeg::class)->execute((string) $record->getKey(), (string) $data['reason'], $correction);
+                            app(ReverseConversionLeg::class)->execute((string) $record->getKey(), (string) $data['reason'], $correction, authorizedSiteId: $authorizedSiteId);
                         } catch (InvalidArgumentException $exception) {
                             throw ValidationException::withMessages(['reason' => $exception->getMessage()]);
                         }
@@ -240,6 +243,7 @@ final class LegsRelationManager extends RelationManager
                     ])
                     ->action(function (NetworkConversionLeg $record, array $data): void {
                         try {
+                            $authorizedSiteId = app(AuthorizeMerchantLedgerAccess::class)->leg($record);
                             $correction = $record->managed_program_id !== null && $record->source_event_key !== null
                                 ? app(ProgramAttributionAuthority::class)->verifyManagedCorrection($record->site_id ?? throw new InvalidArgumentException('Missing merchant site.'), $record->external_reference, $record->event_type, (string) $data['adjustment_reference'], 'adjust')
                                 : null;
@@ -251,6 +255,7 @@ final class LegsRelationManager extends RelationManager
                                 newCommissionMinor: isset($data['new_commission_minor']) ? (int) $data['new_commission_minor'] : null,
                                 commissionEvidenceReference: $data['commission_evidence_reference'] ?? null,
                                 sourceCorrection: $correction,
+                                authorizedSiteId: $authorizedSiteId,
                             );
                         } catch (CapExceededException | InvalidArgumentException $exception) {
                             throw ValidationException::withMessages(['delta_revenue_minor' => $exception->getMessage()]);
