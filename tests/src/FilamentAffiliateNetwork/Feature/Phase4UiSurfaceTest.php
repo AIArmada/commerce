@@ -343,7 +343,9 @@ describe('legs relation manager settlement actions', function (): void {
         ]);
 
         $host = new PhasefourHostComponent;
-        $action = (new LegsRelationManager)->table(Table::make($host))->getHeaderActions()[0];
+        $manager = new LegsRelationManager;
+        $manager->ownerRecord = $offer;
+        $action = $manager->table(Table::make($host))->getHeaderActions()[0];
 
         expect($action->getName())->toBe('lock_matured');
 
