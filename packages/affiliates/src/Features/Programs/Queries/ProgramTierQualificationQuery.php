@@ -40,17 +40,18 @@ final readonly class ProgramTierQualificationQuery implements TierQualificationR
             return null;
         }
 
+        $asOf = CarbonImmutable::now();
         $totals = app(TrackingLinkReader::class)->programVolume(
             $affiliate->reference->id,
             (string) $program->getKey(),
             $affiliate->currency !== null && mb_trim($affiliate->currency) !== '' ? mb_strtoupper(mb_trim($affiliate->currency)) : RevenueVolume::default(),
             approvedOnly: true,
+            until: $asOf,
         );
 
         $count = $totals->count;
         $volume = $totals->byCurrency;
         $revenue = [];
-        $asOf = CarbonImmutable::now();
 
         foreach ($tiers->sortByDesc('level') as $tier) {
             if ($count < $tier->min_conversions) {

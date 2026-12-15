@@ -377,7 +377,7 @@ class AffiliateConversion extends Model
         }
 
         $provider = app(ExchangeRateProvider::class);
-        $provider = $provider instanceof ExchangeRateTableProvider ? $provider->snapshot() : $provider;
+        $provider = self::snapshotProvider($provider);
         $base = $provider->baseCurrency();
 
         if ($currency === $base) {
@@ -492,7 +492,7 @@ class AffiliateConversion extends Model
         }
 
         $provider = app(ExchangeRateProvider::class);
-        $provider = $provider instanceof ExchangeRateTableProvider ? $provider->snapshot() : $provider;
+        $provider = self::snapshotProvider($provider);
         $base = $provider->baseCurrency();
 
         if ($currency === $base) {
@@ -522,6 +522,11 @@ class AffiliateConversion extends Model
 
         $conversion->commission_rate_to_base = (string) $stored;
         $conversion->commission_rate_base = $base;
+    }
+
+    private static function snapshotProvider(ExchangeRateProvider $provider): ExchangeRateProvider
+    {
+        return $provider instanceof ExchangeRateTableProvider ? $provider->snapshot() : $provider;
     }
 
     private function occurredAt(): ?CarbonInterface

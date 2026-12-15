@@ -73,7 +73,7 @@ final readonly class ProgramEligibilityQuery implements ProgramEligibilityReader
             }
 
             if (isset($rules['min_conversions'])) {
-                $count ??= $this->statistics->count([$affiliateId], $connectionIdentity);
+                $count ??= $this->statistics->count([$affiliateId], $connectionIdentity, until: $asOf, inclusiveUntil: true);
 
                 if ($count < $rules['min_conversions']) {
                     continue;
@@ -81,18 +81,21 @@ final readonly class ProgramEligibilityQuery implements ProgramEligibilityReader
             }
 
             if (isset($rules['min_revenue'])) {
-                if ($byCurrency === null) {
-                    $byCurrency = [];
-
-                    foreach ($this->statistics->totals($affiliateId, $affiliate->currency !== null && mb_trim($affiliate->currency) !== '' ? mb_strtoupper(mb_trim($affiliate->currency)) : RevenueVolume::default(), $connectionIdentity) as $row) {
-                        $byCurrency[$row->currency] = $row->revenueMinor;
-                    }
-                }
-
-                $currency = is_string($rules['min_revenue_currency'] ?? null) && mb_trim($rules['min_revenue_currency']) !== ''
-                    ? mb_strtoupper(mb_trim($rules['min_revenue_currency']))
-                    : RevenueVolume::default();
                 try {
+                    if ($byCurrency === null) {
+                        $totals = [];
+
+                        foreach ($this->statistics->totals($affiliateId, $affiliate->currency !== null && mb_trim($affiliate->currency) !== '' ? mb_strtoupper(mb_trim($affiliate->currency)) : RevenueVolume::default(), $connectionIdentity, until: $asOf, inclusiveUntil: true) as $row) {
+                            $totals[$row->currency] = $row->revenueMinor;
+                        }
+
+                        $byCurrency = $totals;
+                    }
+
+                    $currency = is_string($rules['min_revenue_currency'] ?? null) && mb_trim($rules['min_revenue_currency']) !== ''
+                        ? mb_strtoupper(mb_trim($rules['min_revenue_currency']))
+                        : RevenueVolume::default();
+
                     $revenue = $measured[$currency] ??= RevenueVolume::measurableIn($byCurrency, $currency, $asOf);
                 } catch (FinancialValuationUnavailable) {
                     continue;

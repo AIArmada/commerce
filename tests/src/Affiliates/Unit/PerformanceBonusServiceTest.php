@@ -392,6 +392,7 @@ describe('PerformanceBonusQueries', function (): void {
                 'growthBonusAmount' => 7500,
                 'growthMinGrowthPercent' => 200,
                 'growthMinPreviousRevenue' => 1000,
+                'growthMinPreviousRevenueCurrency' => 'USD',
             ]);
 
             AffiliateConversion::create([

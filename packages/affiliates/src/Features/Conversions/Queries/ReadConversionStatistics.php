@@ -12,6 +12,7 @@ use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
 use AIArmada\Affiliates\Features\Conversions\States\PaidConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ReversedConversion;
+use AIArmada\Affiliates\Support\RevenueVolume;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -100,8 +101,8 @@ final readonly class ReadConversionStatistics implements ConversionStatisticsRea
                 $totals[$row->currency] = new ConversionCurrencyTotals(
                     $row->currency,
                     ($previous->count ?? 0) + $row->count,
-                    ($previous->revenueMinor ?? 0) + $row->revenueMinor,
-                    ($previous->commissionMinor ?? 0) + $row->commissionMinor,
+                    RevenueVolume::addMinor($previous->revenueMinor ?? 0, $row->revenueMinor),
+                    RevenueVolume::addMinor($previous->commissionMinor ?? 0, $row->commissionMinor),
                 );
             }
         }
@@ -127,8 +128,8 @@ final readonly class ReadConversionStatistics implements ConversionStatisticsRea
             $totals[$currency] = new ConversionCurrencyTotals(
                 $currency,
                 ($previous->count ?? 0) + (int) $row->conversion_count,
-                ($previous->revenueMinor ?? 0) + (int) $row->revenue_minor,
-                ($previous->commissionMinor ?? 0) + (int) $row->commission_minor,
+                RevenueVolume::addMinor($previous->revenueMinor ?? 0, $row->revenue_minor),
+                RevenueVolume::addMinor($previous->commissionMinor ?? 0, $row->commission_minor),
             );
         }
 
@@ -137,9 +138,9 @@ final readonly class ReadConversionStatistics implements ConversionStatisticsRea
         return array_values($totals);
     }
 
-    public function revenueWindow(string $affiliateId, string $fallbackCurrency, int $connectionIdentity, DateTimeInterface $from): ConversionRevenueWindow
+    public function revenueWindow(string $affiliateId, string $fallbackCurrency, int $connectionIdentity, DateTimeInterface $from, DateTimeInterface $until): ConversionRevenueWindow
     {
-        $rows = $this->query($connectionIdentity, null, null, null, true, false)
+        $rows = $this->query($connectionIdentity, null, $until, null, true, true)
             ->where('affiliate_id', $affiliateId)
             ->toBase()
             ->selectRaw('commission_currency AS currency, COALESCE(SUM(value_minor), 0) AS lifetime, COALESCE(SUM(CASE WHEN occurred_at >= ? THEN COALESCE(value_minor, 0) ELSE 0 END), 0) AS personal', [$from])
@@ -152,8 +153,8 @@ final readonly class ReadConversionStatistics implements ConversionStatisticsRea
         foreach ($rows as $row) {
             $currency = mb_strtoupper(mb_trim((string) $row->currency));
             $currency = $currency === '' ? $fallbackCurrency : $currency;
-            $personal[$currency] = ($personal[$currency] ?? 0) + (int) $row->personal;
-            $lifetime[$currency] = ($lifetime[$currency] ?? 0) + (int) $row->lifetime;
+            $personal[$currency] = RevenueVolume::addMinor($personal[$currency] ?? 0, $row->personal);
+            $lifetime[$currency] = RevenueVolume::addMinor($lifetime[$currency] ?? 0, $row->lifetime);
         }
 
         return new ConversionRevenueWindow($personal, $lifetime);

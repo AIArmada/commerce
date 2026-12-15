@@ -9,6 +9,7 @@ use AIArmada\Affiliates\Exceptions\FinancialValuationUnavailable;
 use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Support\CurrencyMinorMath;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
+use AIArmada\CommerceSupport\Support\MoneyNormalizer;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Brick\Math\BigInteger;
@@ -16,6 +17,7 @@ use Brick\Math\Exception\IntegerOverflowException;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Support\Collection;
+use InvalidArgumentException;
 use stdClass;
 
 final class RevenueVolume
@@ -40,7 +42,7 @@ final class RevenueVolume
                 $code = mb_strtoupper(mb_trim($code));
             }
 
-            $byCurrency[$code] = ($byCurrency[$code] ?? 0) + (int) $amount;
+            $byCurrency[$code] = self::addMinor($byCurrency[$code] ?? 0, $amount);
         }
 
         return $byCurrency;
@@ -60,6 +62,15 @@ final class RevenueVolume
             return $total->toInt();
         } catch (IntegerOverflowException) {
             throw new FinancialValuationUnavailable('Financial revenue total exceeds the supported integer range.');
+        }
+    }
+
+    public static function addMinor(mixed $left, mixed $right): int
+    {
+        try {
+            return MoneyNormalizer::addMinor($left, $right);
+        } catch (IntegerOverflowException | InvalidArgumentException $exception) {
+            throw new FinancialValuationUnavailable('Financial revenue aggregate is not representable.', previous: $exception);
         }
     }
 

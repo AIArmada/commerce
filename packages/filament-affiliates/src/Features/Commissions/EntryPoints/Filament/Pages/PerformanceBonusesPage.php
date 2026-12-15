@@ -208,6 +208,7 @@ final class PerformanceBonusesPage extends Page implements HasForms, HasTable
         }
 
         [$from, $to] = $range;
+
         try {
             $bonuses = $this->calculate($from, $to);
         } catch (FinancialValuationUnavailable) {

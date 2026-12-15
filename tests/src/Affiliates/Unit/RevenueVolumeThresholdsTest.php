@@ -318,3 +318,9 @@ test('financial rates are exact dated evidence and never read reporting settings
     expect(fn (): int => RevenueVolume::measurableIn(['JPY' => 1500], 'USD', $date->addDay()))->toThrow(FinancialValuationUnavailable::class);
     expect(fn (): int => RevenueVolume::measurableIn(['USD' => PHP_INT_MAX, 'JPY' => 100], 'USD', $date))->toThrow(FinancialValuationUnavailable::class);
 });
+
+it('rejects an oversized grouped financial revenue before qualification', function (): void {
+    expect(fn (): int => RevenueVolume::addMinor(0, '9223372036854775808'))->toThrow(FinancialValuationUnavailable::class);
+    expect(fn (): int => RevenueVolume::addMinor(PHP_INT_MAX, 1))->toThrow(FinancialValuationUnavailable::class);
+    expect(RevenueVolume::addMinor('9007199254740993', '-1'))->toBe(9007199254740992);
+});

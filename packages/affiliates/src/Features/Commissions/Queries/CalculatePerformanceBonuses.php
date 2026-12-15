@@ -327,7 +327,7 @@ final readonly class CalculatePerformanceBonuses implements PerformanceBonusCalc
                 ? mb_strtoupper(mb_trim($row->currency))
                 : $default;
 
-            $entries[$id]['by_currency'][$currency] = ($entries[$id]['by_currency'][$currency] ?? 0) + (int) $row->revenueMinor;
+            $entries[$id]['by_currency'][$currency] = RevenueVolume::addMinor($entries[$id]['by_currency'][$currency] ?? 0, $row->revenueMinor);
         }
 
         $networkCurrencies = [];
