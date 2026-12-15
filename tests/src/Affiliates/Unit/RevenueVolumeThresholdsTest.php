@@ -125,6 +125,50 @@ describe('multicurrency threshold comparisons', function (): void {
         expect($result->volumeBonusMinor)->toBe(1000);
     });
 
+    test('historical volume pricing uses the occurrence date instead of current rates', function (): void {
+        config(['affiliates.currency.default' => 'USD']);
+        $affiliate = makeThresholdAffiliate('HIST');
+        $date = CarbonImmutable::parse('2025-06-20 12:00:00');
+
+        AffiliateVolumeTier::create([
+            'program_id' => null,
+            'name' => 'Historical tier',
+            'min_volume_minor' => 150000,
+            'max_volume_minor' => null,
+            'commission_rate_basis_points' => 2000,
+            'currency' => 'USD',
+        ]);
+
+        recordThresholdConversion($affiliate, 60000, 'USD', 'HIST-USD', $date->subDay());
+        recordThresholdConversion($affiliate, 470000, 'MYR', 'HIST-MYR', $date->subDay());
+
+        app()->instance(FinancialRevenueRateProvider::class, new class implements FinancialRevenueRateProvider
+        {
+            public function rate(string $from, string $to, DateTimeInterface $asOf): ?string
+            {
+                if ($from !== 'MYR' || $to !== 'USD') {
+                    return null;
+                }
+
+                return match ($asOf->format('Y-m-d')) {
+                    '2025-06-20' => '0.2127659574468085106382978723404255',
+                    '2025-06-21' => '0.05',
+                    default => null,
+                };
+            }
+        });
+
+        $calculator = app(CommissionRuleCalculation::class);
+        expect($calculator->calculate((string) $affiliate->getKey(), 10000, occurredAt: $date)->volumeBonusMinor)->toBe(1000);
+
+        (new ExchangeRateSettings(['base' => 'USD', 'rates' => ['MYR' => 20], 'history' => []]))->save();
+
+        expect($calculator->calculate((string) $affiliate->getKey(), 10000, occurredAt: $date)->volumeBonusMinor)->toBe(1000)
+            ->and($calculator->calculate((string) $affiliate->getKey(), 10000, occurredAt: $date->addDay())->volumeBonusMinor)->toBe(0);
+        expect(fn () => $calculator->calculate((string) $affiliate->getKey(), 10000, occurredAt: $date->addDays(2)))
+            ->toThrow(FinancialValuationUnavailable::class);
+    });
+
     test('volume tiers defer pricing without complete approved rates', function (): void {
         config(['affiliates.currency.default' => 'USD']);
         config(['commerce-support.currency.exchange_rates' => ['base' => 'USD', 'rates' => []]]);

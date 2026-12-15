@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentAffiliates\Features\Commissions\EntryPoints\Filament\Pages;
 
 use AIArmada\Affiliates\Enums\CommissionRuleType;
+use AIArmada\Affiliates\Exceptions\FinancialValuationUnavailable;
 use AIArmada\Affiliates\Features\Commissions\Api\PerformanceBonusCalculation;
 use AIArmada\Affiliates\Features\Conversions\Api\PerformanceBonusPosting;
 use AIArmada\Affiliates\Features\Conversions\Api\PerformanceBonusQueries;
@@ -128,9 +129,15 @@ final class PerformanceBonusesPage extends Page implements HasForms, HasTable
 
                     [$from, $to] = $range;
 
-                    $awarded = app(PerformanceBonusPosting::class)->award(
-                        $this->calculate($from, $to)
-                    );
+                    try {
+                        $bonuses = $this->calculate($from, $to);
+                    } catch (FinancialValuationUnavailable) {
+                        $this->valuationUnavailableNotification();
+
+                        return;
+                    }
+
+                    $awarded = app(PerformanceBonusPosting::class)->award($bonuses);
 
                     $this->refreshPreview();
 
@@ -201,7 +208,13 @@ final class PerformanceBonusesPage extends Page implements HasForms, HasTable
         }
 
         [$from, $to] = $range;
-        $bonuses = $this->calculate($from, $to);
+        try {
+            $bonuses = $this->calculate($from, $to);
+        } catch (FinancialValuationUnavailable) {
+            $this->valuationUnavailableNotification();
+
+            return null;
+        }
 
         $currencies = app(AffiliateBonusReader::class)->currencies(array_values(array_unique(array_column($bonuses, 'affiliate_id'))));
 
@@ -253,6 +266,18 @@ final class PerformanceBonusesPage extends Page implements HasForms, HasTable
         $state = $this->getSchema('form')?->getState() ?? $this->data ?? [];
 
         return BonusMonth::parse($state['month'] ?? null);
+    }
+
+    private function valuationUnavailableNotification(): void
+    {
+        $this->preview = [];
+        $this->previewMonth = null;
+
+        Notification::make()
+            ->title('Financial valuation unavailable')
+            ->body('Approved rates are required for all relevant currencies before calculating bonuses.')
+            ->warning()
+            ->send();
     }
 
     private function invalidMonthNotification(): void

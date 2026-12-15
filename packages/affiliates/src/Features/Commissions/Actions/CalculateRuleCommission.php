@@ -229,10 +229,10 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
             $thresholds[(string) $candidate->getKey()] = $this->withProgramConfiguration($authorization, fn (): int => RevenueVolume::convert($candidate->min_volume_minor, $candidate->currencyCode(), $comparisonCurrency, $occurredAt));
         }
 
-        $tier = $eligible->sort(static fn (AffiliateVolumeTier $left, AffiliateVolumeTier $right): int =>
-            [$thresholds[(string) $right->getKey()], (string) $left->getKey()]
-            <=> [$thresholds[(string) $left->getKey()], (string) $right->getKey()]
-        )->first();
+        $tier = $eligible->sort(static function (AffiliateVolumeTier $left, AffiliateVolumeTier $right) use ($thresholds): int {
+            return [$thresholds[(string) $right->getKey()], (string) $left->getKey()]
+                <=> [$thresholds[(string) $left->getKey()], (string) $right->getKey()];
+        })->first();
 
         return $tier?->commission_rate_basis_points;
     }

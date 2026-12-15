@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Affiliates\Features\Commissions\EntryPoints\Console;
 
 use AIArmada\Affiliates\Enums\CommissionRuleType;
+use AIArmada\Affiliates\Exceptions\FinancialValuationUnavailable;
 use AIArmada\Affiliates\Features\Commissions\Api\PerformanceBonusCalculation;
 use AIArmada\Affiliates\Features\Conversions\Api\PerformanceBonusPosting;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateReportingReader;
@@ -96,6 +97,11 @@ final class AwardPerformanceBonusesCommand extends Command
         foreach ($types as $bonusType) {
             try {
                 $bonuses = $this->engine->calculatePerformanceBonuses($bonusType->value, $from, $to);
+            } catch (FinancialValuationUnavailable) {
+                $summary['errors']++;
+                $this->warn("{$bonusType->value} deferred: approved financial valuation unavailable.");
+
+                continue;
             } catch (Throwable) {
                 $summary['errors']++;
 

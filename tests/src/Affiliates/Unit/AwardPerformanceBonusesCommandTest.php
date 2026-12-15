@@ -2,12 +2,14 @@
 
 declare(strict_types=1);
 
+use AIArmada\Affiliates\Contracts\FinancialRevenueRateProvider;
 use AIArmada\Affiliates\Enums\CommissionType;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Settings\AffiliateBonusSettings;
 use AIArmada\Affiliates\States\Active;
+use AIArmada\CommerceSupport\Settings\ExchangeRateSettings;
 use Illuminate\Support\Facades\Artisan;
 
 beforeEach(function (): void {
@@ -68,6 +70,52 @@ describe('AwardPerformanceBonusesCommand', function (): void {
         expect(Artisan::call('affiliates:award-bonuses'))->toBe(0)
             ->and(bonusAwardCount())->toBe(1)
             ->and(Artisan::output())->toContain('Awarded: 0');
+    });
+
+    test('defers the entire mixed-currency ranking until approved rates are available', function (): void {
+        config(['affiliates.currency.default' => 'USD']);
+        (new ExchangeRateSettings(['base' => 'USD', 'rates' => ['MYR' => 4.7], 'history' => [now()->startOfMonth()->toDateString() => ['MYR' => 4.7]]]))->save();
+
+        $other = Affiliate::create([
+            'code' => 'BONUSCMD-MYR-' . uniqid(),
+            'name' => 'Mixed Currency Affiliate',
+            'status' => Active::class,
+            'commission_type' => CommissionType::Percentage,
+            'commission_rate' => 1000,
+            'currency' => 'MYR',
+        ]);
+
+        AffiliateConversion::create([
+            'affiliate_id' => $other->id,
+            'affiliate_code' => $other->code,
+            'order_reference' => 'BONUSCMD-MYR-ORDER-' . uniqid(),
+            'subtotal_minor' => 470000,
+            'total_minor' => 470000,
+            'value_minor' => 470000,
+            'commission_minor' => 1000,
+            'commission_currency' => 'MYR',
+            'status' => ApprovedConversion::class,
+            'occurred_at' => now()->startOfMonth()->addDay(),
+        ]);
+
+        expect(Artisan::call('affiliates:award-bonuses', ['--type' => 'top_performer']))->toBe(1)
+            ->and(bonusAwardCount())->toBe(0)
+            ->and(Artisan::output())->toContain('approved financial valuation unavailable');
+
+        app()->instance(FinancialRevenueRateProvider::class, new class implements FinancialRevenueRateProvider
+        {
+            public function rate(string $from, string $to, DateTimeInterface $asOf): ?string
+            {
+                return $from === 'MYR' && $to === 'USD' ? '0.2127659574468085106382978723404255' : null;
+            }
+        });
+
+        expect(Artisan::call('affiliates:award-bonuses', ['--type' => 'top_performer']))->toBe(0)
+            ->and(bonusAwardCount())->toBe(1)
+            ->and(AffiliateConversion::query()->whereNotNull('performance_bonus_key')->firstOrFail()->affiliate_id)->toBe($other->id);
+
+        expect(Artisan::call('affiliates:award-bonuses', ['--type' => 'top_performer']))->toBe(0)
+            ->and(bonusAwardCount())->toBe(1);
     });
 
     test('type filter restricts calculation', function (): void {

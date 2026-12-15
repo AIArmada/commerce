@@ -180,7 +180,7 @@ $downlines = $service->descendants((string) $affiliate->getKey());
 $teamSales = $service->teamSales((string) $affiliate->getKey(), $from, $to);
 ```
 
-Revenue thresholds (team sales, rank metrics, volume tiers, program eligibility) measure volume in the affiliate's currency via `RevenueVolume`: legs convert when exchange rates exist, otherwise only the affiliate-currency leg counts. The top-performer leaderboard ranks raw sums when every affiliate earns one currency, and converts to `affiliates.currency.default` when currencies mix — entries without a rate sink below ranked ones and never earn the bonus.
+Revenue thresholds (team sales, rank metrics, volume tiers, program eligibility) use `RevenueVolume` with complete approved financial valuation at the relevant occurrence or period-end date. The host must bind `FinancialRevenueRateProvider` for cross-currency decisions; reporting rates never authorize financial thresholds. Missing evidence defers the affected calculation or denies eligibility, rather than counting a partial total. The top-performer leaderboard requires a comparable complete valuation for mixed currencies; missing evidence defers the ranking and prevents an incorrect award. See [Configuration](03-configuration.md).
 
 ## RankQualificationApi
 
