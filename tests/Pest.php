@@ -321,6 +321,7 @@ pest()->in(
     'src/Affiliates/Unit/PayoutStatusGateTest.php',
     'src/Affiliates/Unit/RegressionTest.php',
     'src/FilamentAffiliates/Unit/AffiliatePayoutsTableTest.php',
+    'src/FilamentAffiliates/Unit/BulkPayoutActionTest.php',
     'src/FilamentAffiliates/Unit/CreateAffiliatePayoutPageTest.php',
     'src/FilamentAffiliates/Unit/ProcessAffiliatePayoutTest.php',
 )->beforeEach(function (): void {
