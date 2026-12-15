@@ -15,6 +15,7 @@ use AIArmada\Affiliates\Features\Payouts\Queries\PayoutRequestQuery;
 use AIArmada\Affiliates\Features\Payouts\States\FailedPayout;
 use AIArmada\Affiliates\Features\Payouts\States\ProcessingPayout;
 use AIArmada\Affiliates\Support\PayoutRouting;
+use AIArmada\CommerceSupport\Support\ExternalCallBoundary;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
@@ -32,6 +33,10 @@ final readonly class ReverseStripePayout implements PayoutReversal
     public function reverse(string $payoutId): bool
     {
         $connection = (new AffiliatePayout)->getConnection();
+
+        if (! ExternalCallBoundary::isOpen($connection)) {
+            throw new PayoutCompletionBlockedException('Payout reversal requires an outermost committed transaction boundary.');
+        }
 
         if ($connection !== (new AffiliatePayoutOperation)->getConnection()
             || $connection !== (new AffiliatePayoutEvent)->getConnection()) {

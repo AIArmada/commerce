@@ -1261,6 +1261,8 @@ test('external paid service requires independent network owned verification and 
         return new VerifiedExternalServiceEvidence($subject, 'verified-pos', 'external-service-event', 'approved-service-terms', $subject->originalOccurredAt);
     });
     app()->instance(ExternalServiceEvidenceVerifier::class, $verifier);
+    expect(DB::transaction(fn () => reportConversion($payload, 'site-secret'))->getStatusCode())->toBe(409)
+        ->and(NetworkConversionLeg::query()->exists())->toBeFalse();
     expect(reportConversion($payload, 'site-secret')->getStatusCode())->toBe(200)
         ->and(reportConversion($payload, 'site-secret')->getData(true)['duplicate'])->toBeTrue()
         ->and(NetworkConversionLeg::query()->sole()->external_service_evidence_key)->toBeString()
@@ -1284,6 +1286,8 @@ test('external paid service requires independent network owned verification and 
         return new VerifiedExternalServiceEvidence($subject, 'verified-pos', 'correction-' . $subject->operationReference, 'approved-correction-terms', CarbonImmutable::now());
     });
     app()->instance(ExternalServiceEvidenceVerifier::class, $correctionVerifier);
+    expect(fn () => DB::transaction($adjust))->toThrow(InvalidArgumentException::class, 'transaction boundary')
+        ->and(fn () => DB::transaction($reverse))->toThrow(InvalidArgumentException::class, 'transaction boundary');
     $adjustment = $adjust();
     expect($adjustment->revenue_minor)->toBe(-2000)
         ->and($adjustment->external_service_evidence_key)->toBeString()

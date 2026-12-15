@@ -21,6 +21,7 @@ use AIArmada\Affiliates\Features\Payouts\States\FailedPayout;
 use AIArmada\Affiliates\Features\Payouts\States\PendingPayout;
 use AIArmada\Affiliates\Features\Payouts\States\ProcessingPayout;
 use AIArmada\Affiliates\Support\PayoutRouting;
+use AIArmada\CommerceSupport\Support\ExternalCallBoundary;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
@@ -43,6 +44,10 @@ final readonly class ProcessAffiliatePayout
 
     public function handle(AffiliatePayout $payout): PayoutResult
     {
+        if (! ExternalCallBoundary::isOpen($payout->getConnection())) {
+            throw new PayoutCompletionBlockedException('Payout processing requires an outermost committed transaction boundary.');
+        }
+
         $this->accessGuard->assertConnection(spl_object_id($payout->getConnection()));
 
         if ((new AffiliatePayoutEvent)->getConnection() !== $payout->getConnection()

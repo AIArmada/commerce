@@ -594,3 +594,17 @@ test('a verifier exception preserves the observed provider reference and reserva
         ->and($operation->funds_released_at)->toBeNull()
         ->and($operation->status)->toBe('unknown');
 });
+
+test('payout processing refuses a surrounding financial transaction before provider submission', function (): void {
+    $affiliate = createProcessPayoutAffiliate();
+    $payout = createProcessPayout($affiliate);
+    useFakeSuccessProcessor();
+    $processor = Mockery::mock(ProcessAffiliatePayoutFakeSuccessProcessor::class)->makePartial();
+    $processor->shouldNotReceive('process');
+    $processor->shouldNotReceive('getStatus');
+    app()->instance(ProcessAffiliatePayoutFakeSuccessProcessor::class, $processor);
+
+    expect(fn () => DB::transaction(fn () => app(ProcessAffiliatePayout::class)->handle($payout)))
+        ->toThrow(PayoutCompletionBlockedException::class, 'transaction boundary')
+        ->and(AffiliatePayoutOperation::query()->findOrFail($payout->affiliate_payout_operation_id)->provider_route_reference)->toBeNull();
+});

@@ -12,6 +12,7 @@ use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayout;
 use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayoutOperation;
 use AIArmada\Affiliates\Features\Payouts\Queries\PayoutOperationQuery;
 use AIArmada\Affiliates\Features\Payouts\States\PayoutStatus;
+use AIArmada\CommerceSupport\Support\ExternalCallBoundary;
 use Throwable;
 
 final class VerifyPayoutSettlement
@@ -31,6 +32,10 @@ final class VerifyPayoutSettlement
                 && $operation->lease_expires_at?->isFuture() && $operation->lease_expires_at->toISOString() !== $providerLease)
             || ($providerLease !== null && $operation?->lease_expires_at?->toISOString() !== $providerLease)) {
             return null;
+        }
+
+        if (! ExternalCallBoundary::isOpen($payout->getConnection())) {
+            throw new PayoutCompletionBlockedException('Independent payout settlement verification requires an outermost committed transaction boundary.');
         }
 
         $subject = $this->subject($payout, $operation);

@@ -13,6 +13,7 @@ use AIArmada\Affiliates\Data\VerifiedPayoutSettlement;
 use AIArmada\Affiliates\Drivers\Payouts\PayoutProcessorFactory;
 use AIArmada\Affiliates\Enums\CommissionType;
 use AIArmada\Affiliates\Enums\PayoutMethodType;
+use AIArmada\Affiliates\Exceptions\PayoutCompletionBlockedException;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Payouts\Api\PayoutReversal;
 use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayout;
@@ -227,3 +228,14 @@ test('cancelled reversal writes cannot report success or release the payout', fu
         ->and($operation->fresh()->status)->toBe('reversed')
         ->and($payout->fresh()->status->equals(FailedPayout::class))->toBeTrue();
 })->with(['claim', 'unknown', 'terminal']);
+
+test('reversal refuses a surrounding financial transaction before provider cancellation', function (): void {
+    $payout = createReversalLeasePayout();
+    $probe = new ReversalLeaseProbeProcessor;
+    useReversalProbe($probe);
+
+    expect(fn () => DB::transaction(fn () => app(PayoutReversal::class)->reverse($payout->id)))
+        ->toThrow(PayoutCompletionBlockedException::class, 'transaction boundary')
+        ->and($probe->cancellations)->toBe(0)
+        ->and($payout->fresh()->status->equals(ProcessingPayout::class))->toBeTrue();
+});

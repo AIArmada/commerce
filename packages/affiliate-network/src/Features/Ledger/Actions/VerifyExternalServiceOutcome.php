@@ -9,6 +9,7 @@ use AIArmada\AffiliateNetwork\Data\ExternalCommissionOutcome;
 use AIArmada\AffiliateNetwork\Data\ExternalServiceSubject;
 use AIArmada\AffiliateNetwork\Data\VerifiedExternalServiceEvidence;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
+use AIArmada\CommerceSupport\Support\ExternalCallBoundary;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
 
@@ -16,6 +17,10 @@ final class VerifyExternalServiceOutcome
 {
     public function acquire(ExternalServiceSubject $subject): VerifiedExternalServiceEvidence
     {
+        if (! ExternalCallBoundary::isOpen((new NetworkConversionLeg)->getConnection())) {
+            throw new InvalidArgumentException('External service evidence verification requires an outermost committed transaction boundary.');
+        }
+
         $proof = app()->bound(ExternalServiceEvidenceVerifier::class)
             ? app(ExternalServiceEvidenceVerifier::class)->verify($subject)
             : null;
