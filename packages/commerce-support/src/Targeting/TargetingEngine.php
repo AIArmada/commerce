@@ -187,6 +187,10 @@ class TargetingEngine implements TargetingEngineInterface
             return false;
         }
 
+        if ($depth === 0 && $this->validateExpression($expression) !== []) {
+            return false;
+        }
+
         $result = $this->evaluateExpressionNode($expression, $context, $depth, $truncated, $nodes);
 
         if ($depth === 0 && $truncated === true) {
@@ -250,10 +254,20 @@ class TargetingEngine implements TargetingEngineInterface
                 return false;
             }
 
-            return ! $this->evaluateExpression($subExpr, $context, $depth + 1, $truncated, $nodes);
+            $result = $this->evaluateExpression($subExpr, $context, $depth + 1, $truncated, $nodes);
+
+            return $truncated !== true && ! $result;
         }
 
-        return $this->evaluateRule($expression, $context);
+        $result = $this->evaluateRuleResult($expression, $context);
+
+        if ($result === null) {
+            $truncated = true;
+
+            return false;
+        }
+
+        return $result;
     }
 
     /**
@@ -263,20 +277,25 @@ class TargetingEngine implements TargetingEngineInterface
      */
     public function evaluateRule(array $rule, TargetingContextInterface $context): bool
     {
+        return $this->evaluateRuleResult($rule, $context) ?? false;
+    }
+
+    private function evaluateRuleResult(array $rule, TargetingContextInterface $context): ?bool
+    {
         $type = $rule['type'] ?? '';
 
         if (! is_string($type) || $type === '') {
-            return false;
+            return null;
         }
 
         $evaluator = $this->getEvaluator($type);
 
         if ($evaluator === null) {
-            return false;
+            return null;
         }
 
-        if ($evaluator->validate($rule) !== []) {
-            return false;
+        if ($this->validateRule($rule) !== []) {
+            return null;
         }
 
         try {
@@ -287,7 +306,7 @@ class TargetingEngine implements TargetingEngineInterface
                 'message' => $exception->getMessage(),
             ]);
 
-            return false;
+            return null;
         }
     }
 

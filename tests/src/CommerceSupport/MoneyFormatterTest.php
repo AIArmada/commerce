@@ -69,3 +69,12 @@ describe('MoneyFormatter major-unit APIs', function (): void {
             ->and(MoneyFormatter::decimalFromMinor(-1999, 'USD', 0))->toBe('-20');
     });
 });
+
+it('formats signed integer boundaries without floating point arithmetic', function (): void {
+    expect(MoneyFormatter::decimalFromMinor(PHP_INT_MIN, 'USD'))->toBe('-92,233,720,368,547,758.08')
+        ->and(MoneyFormatter::decimalFromMinor(PHP_INT_MAX, 'USD', 3))->toBe('92,233,720,368,547,758.070')
+        ->and(MoneyFormatter::decimalFromMinor(PHP_INT_MAX, 'USD', 0))->toBe('92,233,720,368,547,758')
+        ->and(MoneyFormatter::decimalFromMajor(PHP_INT_MAX, 'USD'))->toBe('9,223,372,036,854,775,807.00')
+        ->and(MoneyFormatter::formatMajor(-1, 'USD', 3))->toBe('-$1.000');
+    expect(fn (): int => MoneyFormatter::majorToMinor(PHP_INT_MAX, 'USD'))->toThrow(Brick\Math\Exception\IntegerOverflowException::class);
+});

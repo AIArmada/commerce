@@ -24,10 +24,9 @@ class DateRangeEvaluator implements TargetingRuleEvaluator
     public function evaluate(array $rule, TargetingContextInterface $context): bool
     {
         $operator = $rule['operator'] ?? 'between';
-        $timezone = $rule['timezone'] ?? $context->getTimezone();
-        $now = $context->getCurrentTime($timezone);
-
         try {
+            $timezone = $rule['timezone'] ?? $context->getTimezone();
+            $now = $context->getCurrentTime($timezone);
             return match ($operator) {
                 'between' => $this->evaluateBetween($rule, $now),
                 'before' => $this->evaluateBefore($rule, $now),

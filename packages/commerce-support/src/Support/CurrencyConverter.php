@@ -5,6 +5,10 @@ declare(strict_types=1);
 namespace AIArmada\CommerceSupport\Support;
 
 use AIArmada\CommerceSupport\Contracts\ExchangeRateProvider;
+use Brick\Math\BigDecimal;
+use Brick\Math\BigInteger;
+use Brick\Math\Exception\IntegerOverflowException;
+use Brick\Math\RoundingMode;
 use DateTimeImmutable;
 use DateTimeInterface;
 
@@ -27,13 +31,43 @@ final class CurrencyConverter
 
     public function convertMinor(int $amountMinor, string $from, string $to, ?DateTimeInterface $asOf = null): ?int
     {
+        $from = MoneyFormatter::normalizeCurrency($from);
+        $to = MoneyFormatter::normalizeCurrency($to);
+
+        if ($from === $to) {
+            return $amountMinor;
+        }
+
         $rate = $this->rates->rate($from, $to, $asOf);
 
-        if ($rate === null) {
+        return $rate === null ? null : self::convertAtRate($amountMinor, $from, $to, $rate);
+    }
+
+    public static function convertAtRate(int $amountMinor, string $from, string $to, float $rate): ?int
+    {
+        if (! is_finite($rate) || $rate <= 0) {
             return null;
         }
 
-        return (int) round($amountMinor * $rate);
+        $from = MoneyFormatter::normalizeCurrency($from);
+        $to = MoneyFormatter::normalizeCurrency($to);
+
+        if ($from === $to) {
+            return $amountMinor;
+        }
+
+        $sourcePrecision = MoneyFormatter::precisionFor($from);
+        $targetPrecision = MoneyFormatter::precisionFor($to);
+        $amount = BigDecimal::ofUnscaledValue($amountMinor, $sourcePrecision);
+
+        try {
+            return $amount->multipliedBy((string) $rate)
+                ->toScale($targetPrecision, RoundingMode::HalfUp)
+                ->getUnscaledValue()
+                ->toInt();
+        } catch (IntegerOverflowException) {
+            return null;
+        }
     }
 
     /**
@@ -57,7 +91,7 @@ final class CurrencyConverter
     public function totalMinor(array $amountsByCurrency, ?string $to = null, ?DateTimeInterface $asOf = null): ?int
     {
         $to ??= $this->baseCurrency();
-        $total = 0;
+        $total = BigInteger::zero();
 
         foreach ($amountsByCurrency as $currency => $amountMinor) {
             $converted = $this->convertMinor((int) $amountMinor, (string) $currency, $to, $asOf);
@@ -66,9 +100,13 @@ final class CurrencyConverter
                 return null;
             }
 
-            $total += $converted;
+            $total = $total->plus($converted);
         }
 
-        return $total;
+        try {
+            return $total->toInt();
+        } catch (IntegerOverflowException) {
+            return null;
+        }
     }
 }

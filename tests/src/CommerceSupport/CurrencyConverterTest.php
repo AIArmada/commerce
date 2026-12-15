@@ -52,3 +52,17 @@ describe('CurrencyConverter', function (): void {
             ->and($converter->totalMinor(['MYR' => 400], 'USD', $asOf))->toBe(100);
     });
 });
+
+it('converts different minor unit precisions and preserves exact identity', function (): void {
+    $converter = currencyConverter(['JPY' => 150.0, 'KWD' => 0.3]);
+
+    expect($converter->convertMinor(100, 'USD', 'JPY'))->toBe(150)
+        ->and($converter->convertMinor(150, 'JPY', 'USD'))->toBe(100)
+        ->and($converter->convertMinor(100, 'USD', 'KWD'))->toBe(300)
+        ->and($converter->convertMinor(300, 'KWD', 'USD'))->toBe(100)
+        ->and($converter->convertMinor(-150, 'JPY', 'KWD'))->toBe(-300)
+        ->and($converter->convertMinor(PHP_INT_MIN, 'USD', 'usd'))->toBe(PHP_INT_MIN)
+        ->and($converter->convertMinor(PHP_INT_MAX, 'USD', 'usd'))->toBe(PHP_INT_MAX)
+        ->and($converter->convertMinor(PHP_INT_MAX, 'USD', 'JPY'))->toBeNull()
+        ->and($converter->totalMinor(['USD' => PHP_INT_MAX, 'JPY' => 150], 'USD'))->toBeNull();
+});

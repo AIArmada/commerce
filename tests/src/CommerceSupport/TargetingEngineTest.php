@@ -160,3 +160,15 @@ it('fails validation when non-custom mode provides empty rules', function (): vo
     expect($engine->validate($targeting))->toContain('Non-custom targeting requires at least one rule')
         ->and($engine->evaluate($targeting, new TargetingContext(null)))->toBeFalse();
 });
+
+it('does not negate invalid rule evaluations into eligibility', function (): void {
+    $engine = new TargetingEngine;
+    $context = new TargetingContext(null);
+    $invalid = ['type' => 'date_range', 'operator' => 'between', 'start' => 'not-a-date', 'end' => 'also-not-a-date'];
+    $valid = ['type' => 'cart_value', 'operator' => '>=', 'value' => 5000];
+
+    expect($engine->evaluate(['mode' => 'custom', 'expression' => ['not' => $invalid]], $context))->toBeFalse()
+        ->and($engine->evaluateExpression(['not' => ['and' => [$invalid, $valid]]], $context))->toBeFalse()
+        ->and($engine->evaluateExpression(['not' => ['type' => 'unknown']], $context))->toBeFalse()
+        ->and($engine->evaluateExpression(['not' => $valid], $context))->toBeTrue();
+});
