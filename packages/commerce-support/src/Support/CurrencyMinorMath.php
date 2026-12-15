@@ -13,7 +13,7 @@ final class CurrencyMinorMath
 {
     public static function convert(int $amountMinor, string $from, string $to, string $rate): ?int
     {
-        if (mb_strlen($rate) > 128 || ! is_numeric($rate)) {
+        if (mb_strlen($rate) > 128 || ! preg_match('/^\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d{1,3})?$/D', $rate)) {
             return null;
         }
 

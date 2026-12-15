@@ -20,6 +20,7 @@ use AIArmada\Affiliates\Features\Payouts\States\FailedPayout;
 use AIArmada\Affiliates\Features\Payouts\States\PendingPayout;
 use AIArmada\Affiliates\Features\Payouts\States\ProcessingPayout;
 use AIArmada\CommerceSupport\Support\CurrencyConverter;
+use AIArmada\CommerceSupport\Support\MoneyNormalizer;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
@@ -173,7 +174,7 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
             ->groupBy(fn (AffiliatePayout $item): string => mb_strtoupper((string) $item->currency))
             ->map(fn (Collection $group): array => [
                 'count' => $group->count(),
-                'total_minor' => (int) $group->sum('total_minor'),
+                'total_minor' => MoneyNormalizer::sumMinor($group->pluck('total_minor')),
             ])
             ->all();
 
@@ -229,15 +230,15 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
             ->values();
 
         if ($currencies->count() <= 1) {
-            $total = (int) $payouts->sum('total_minor');
-            $completedAmount = (int) $completed->sum('total_minor');
-            $failedAmount = (int) $failed->sum('total_minor');
+            $total = MoneyNormalizer::sumMinor($payouts->pluck('total_minor'));
+            $completedAmount = MoneyNormalizer::sumMinor($completed->pluck('total_minor'));
+            $failedAmount = MoneyNormalizer::sumMinor($failed->pluck('total_minor'));
 
             return [
                 'total' => $total,
                 'completed' => $completedAmount,
                 'failed' => $failedAmount,
-                'pending' => $total - $completedAmount - $failedAmount,
+                'pending' => MoneyNormalizer::subtractMinor($total, $completedAmount, $failedAmount),
                 'currency' => $currencies->first() ?? $default,
                 'converted' => false,
                 'conversion' => null,
@@ -256,7 +257,7 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
             'completed' => $completedAmount,
             'failed' => $failedAmount,
             'pending' => $total !== null && $completedAmount !== null && $failedAmount !== null
-                ? $total - $completedAmount - $failedAmount
+                ? MoneyNormalizer::subtractMinor($total, $completedAmount, $failedAmount)
                 : null,
             'currency' => $default,
             'converted' => $converted,
@@ -275,7 +276,7 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
         foreach ($payouts as $payout) {
             $currency = mb_strtoupper((string) $payout->currency);
 
-            $byCurrency[$currency] = ($byCurrency[$currency] ?? 0) + (int) $payout->total_minor;
+            $byCurrency[$currency] = MoneyNormalizer::addMinor($byCurrency[$currency] ?? 0, $payout->total_minor);
         }
 
         return $byCurrency;
