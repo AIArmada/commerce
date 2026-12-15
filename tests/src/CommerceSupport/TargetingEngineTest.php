@@ -256,10 +256,24 @@ it('rejects explicit empty operators and malformed integer operands under negati
 it('compares integer item constraints exactly and fails closed on overflow', function (): void {
     $cart = new class
     {
-        /** @return Collection<int, stdClass> */
+        /** @return Collection<int, object> */
         public function getItems(): Collection
         {
-            return collect([(object) ['quantity' => 3, 'price' => 9007199254740993], (object) ['quantity' => 3, 'price' => PHP_INT_MAX]]);
+            $item = new class
+            {
+                public int $quantity = 3;
+
+                public int $price = 9007199254740993;
+
+                public function getAttribute(string $key): ?string
+                {
+                    return null;
+                }
+            };
+            $overflow = clone $item;
+            $overflow->price = PHP_INT_MAX;
+
+            return collect([$item, $overflow]);
         }
     };
     $engine = new TargetingEngine;
