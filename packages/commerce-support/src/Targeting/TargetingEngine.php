@@ -428,7 +428,7 @@ class TargetingEngine implements TargetingEngineInterface
         $operator = $rule['operator'] ?? '';
         $validOperators = $ruleType?->getOperators() ?? [];
 
-        if (array_key_exists('operator', $rule) && (! is_string($rule['operator']) || $operator === '' || ($validOperators !== [] && ! isset($validOperators[$operator])))) {
+        if (array_key_exists('operator', $rule) && (! is_string($rule['operator']) || $operator === '' || ($ruleType !== null && ! isset($validOperators[$operator])))) {
             $errors[] = sprintf(
                 "Invalid operator '%s' for rule type '%s'",
                 is_scalar($operator) ? (string) $operator : get_debug_type($operator),

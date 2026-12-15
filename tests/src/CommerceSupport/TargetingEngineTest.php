@@ -243,6 +243,10 @@ it('rejects explicit empty operators and malformed integer operands under negati
         ['type' => 'cart_quantity', 'value' => '1.5'],
         ['type' => 'item_constraint', 'constraint' => 'invalid', 'value' => 1],
         ['type' => 'item_attribute', 'attribute' => 'sku', 'match' => 'invalid', 'value' => 'A'],
+        ['type' => 'first_purchase', 'value' => 'false'],
+        ['type' => 'coupon_usage_limit', 'operator' => 'invalid', 'max_uses' => 1],
+        ['type' => 'product_in_cart', 'value' => [['invalid']]],
+        ['type' => 'geographic', 'countries' => false],
     ] as $rule) {
         expect($engine->evaluateExpression(['not' => $rule], $context))->toBeFalse();
     }

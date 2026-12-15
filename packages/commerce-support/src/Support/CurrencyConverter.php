@@ -11,6 +11,7 @@ use Brick\Math\BigInteger;
 use Brick\Math\Exception\IntegerOverflowException;
 use Brick\Math\RoundingMode;
 use DateTimeInterface;
+use InvalidArgumentException;
 
 /**
  * Reporting-only currency conversion in integer minor units.
@@ -105,19 +106,19 @@ final class CurrencyConverter
         $to ??= $converter->baseCurrency();
         $total = BigInteger::zero();
 
-        foreach ($amountsByCurrency as $currency => $amountMinor) {
-            $converted = $converter->convertMinor((int) $amountMinor, (string) $currency, $to, $asOf);
+        try {
+            foreach ($amountsByCurrency as $currency => $amountMinor) {
+                $converted = $converter->convertMinor(MoneyNormalizer::checkedMinor($amountMinor), (string) $currency, $to, $asOf);
 
-            if ($converted === null) {
-                return null;
+                if ($converted === null) {
+                    return null;
+                }
+
+                $total = $total->plus($converted);
             }
 
-            $total = $total->plus($converted);
-        }
-
-        try {
             return $total->toInt();
-        } catch (IntegerOverflowException) {
+        } catch (IntegerOverflowException | InvalidArgumentException) {
             return null;
         }
     }

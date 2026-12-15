@@ -37,6 +37,10 @@ final class RuleOperandValidation
             }
         }
 
+        if ($type === TargetingRuleType::FirstPurchase && array_key_exists('value', $rule) && ! is_bool($rule['value'])) {
+            return ['First purchase requires a boolean'];
+        }
+
         if ($type === TargetingRuleType::CouponUsageLimit) {
             try {
                 if (MoneyNormalizer::checkedMinor($rule['max_uses'] ?? null) < 0) {
@@ -63,6 +67,30 @@ final class RuleOperandValidation
 
         if (in_array($type, [TargetingRuleType::UserAttribute, TargetingRuleType::ItemAttribute], true) && in_array($operator, ['contains', 'starts_with', 'ends_with'], true) && ! is_string($rule['value'] ?? null)) {
             return ['String operand required'];
+        }
+
+        $identifiers = match ($type) {
+            TargetingRuleType::UserSegment, TargetingRuleType::CategoryInCart, TargetingRuleType::ProductInCart => [$rule['values'] ?? $rule['value'] ?? null],
+            TargetingRuleType::ProductQuantity => [$rule['products'] ?? $rule['product'] ?? null],
+            TargetingRuleType::Geographic => [$rule['values'] ?? $rule['countries'] ?? null],
+            TargetingRuleType::Channel, TargetingRuleType::Device, TargetingRuleType::Currency, TargetingRuleType::Referrer => [in_array($operator, ['in', 'not_in'], true) ? ($rule['values'] ?? null) : ($rule['value'] ?? null)],
+            TargetingRuleType::PaymentMethod => array_intersect_key($rule, array_flip(['methods', 'exclude'])),
+            TargetingRuleType::ReferralSource => array_intersect_key($rule, array_flip(['utm_source', 'utm_medium', 'utm_campaign', 'referrer_domain', 'sources', 'exclude_sources'])),
+            default => [],
+        };
+
+        foreach ($identifiers as $identifier) {
+            $values = is_array($identifier) ? $identifier : [$identifier];
+
+            if ($values === []) {
+                return ['Identifier list cannot be empty'];
+            }
+
+            foreach ($values as $value) {
+                if ((! is_string($value) && ! is_int($value)) || mb_trim((string) $value) === '') {
+                    return ['Invalid targeting identifier'];
+                }
+            }
         }
 
         foreach (['values', 'countries', 'products', 'methods', 'exclude', 'sources', 'exclude_sources'] as $key) {

@@ -38,6 +38,29 @@ final class MoneyNormalizer
         return BigInteger::of(self::checkedMinor($left))->plus(self::checkedMinor($right))->toInt();
     }
 
+    /** @param  iterable<mixed>  $values */
+    public static function sumMinor(iterable $values): int
+    {
+        $total = BigInteger::zero();
+
+        foreach ($values as $value) {
+            $total = $total->plus(self::checkedMinor($value));
+        }
+
+        return $total->toInt();
+    }
+
+    public static function subtractMinor(int $amount, int ...$deductions): int
+    {
+        $total = BigInteger::of($amount);
+
+        foreach ($deductions as $deduction) {
+            $total = $total->minus($deduction);
+        }
+
+        return $total->toInt();
+    }
+
     public static function toCents(int $price): int
     {
         return $price;
