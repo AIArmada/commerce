@@ -177,7 +177,7 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
             ])
             ->all();
 
-        $asOf = $endDate !== null ? CarbonImmutable::parse($endDate) : CarbonImmutable::now();
+        $asOf = $endDate !== null ? CarbonImmutable::parse($endDate) : null;
         $summary = $this->summarizeAmounts($payouts, $completed, $failed, $asOf);
 
         $payoutOwners = [];
@@ -218,7 +218,7 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
      * @return array{total: int|null, completed: int|null, failed: int|null, pending: int|null, currency: string, converted: bool}
      */
     /**
-     * @return array{total: int|null, completed: int|null, failed: int|null, pending: int|null, currency: string, converted: bool, conversion: array{currency: string, as_of: string, source: string}|null}
+     * @return array{total: int|null, completed: int|null, failed: int|null, pending: int|null, currency: string, converted: bool, conversion: array{currency: string, as_of: string|null, source: string|null, rate_dates: array<string, string|null>|null}|null}
      */
     private function summarizeAmounts(Collection $payouts, Collection $completed, Collection $failed, ?DateTimeInterface $asOf = null): array
     {
@@ -244,9 +244,11 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
             ];
         }
 
-        $total = $this->converter->totalMinor($this->amountsByCurrency($payouts), $default, $asOf);
-        $completedAmount = $this->converter->totalMinor($this->amountsByCurrency($completed), $default, $asOf);
-        $failedAmount = $this->converter->totalMinor($this->amountsByCurrency($failed), $default, $asOf);
+        $converter = $this->converter->forReport();
+        $amounts = $this->amountsByCurrency($payouts);
+        $total = $converter->totalMinor($amounts, $default, $asOf);
+        $completedAmount = $converter->totalMinor($this->amountsByCurrency($completed), $default, $asOf);
+        $failedAmount = $converter->totalMinor($this->amountsByCurrency($failed), $default, $asOf);
         $converted = $total !== null && $completedAmount !== null && $failedAmount !== null;
 
         return [
@@ -258,7 +260,7 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
                 : null,
             'currency' => $default,
             'converted' => $converted,
-            'conversion' => $converted ? $this->converter->conversionDisclosure($default, $asOf) : null,
+            'conversion' => $converted ? $converter->conversionDisclosure($default, array_keys($amounts), $asOf) : null,
         ];
     }
 

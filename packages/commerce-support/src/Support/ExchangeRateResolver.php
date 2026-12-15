@@ -39,7 +39,7 @@ final class ExchangeRateResolver
             return 1.0;
         }
 
-        $effective = self::ratesEffectiveAt($rates, $history, $asOf);
+        $effective = self::effectiveRates($rates, $history, $asOf)['rates'];
 
         $fromRate = self::unitsPerBase($effective, $base, $from);
         $toRate = self::unitsPerBase($effective, $base, $to);
@@ -58,12 +58,14 @@ final class ExchangeRateResolver
      *
      * @param  array<string, mixed>  $rates
      * @param  array<string, mixed>  $history
-     * @return array<string, mixed>
+     * @return array{rates: array<string, mixed>, dates: array<string, string|null>}
      */
-    private static function ratesEffectiveAt(array $rates, array $history, ?DateTimeInterface $asOf): array
+    public static function effectiveRates(array $rates, array $history, ?DateTimeInterface $asOf): array
     {
         if ($asOf === null) {
-            return self::normalizeRates($rates);
+            $rates = self::normalizeRates($rates);
+
+            return ['rates' => $rates, 'dates' => array_fill_keys(array_keys($rates), null)];
         }
 
         $asOfDate = $asOf->format('Y-m-d');
@@ -85,13 +87,15 @@ final class ExchangeRateResolver
 
         ksort($snapshots);
 
-        foreach ($snapshots as $snapshot) {
+        $dates = [];
+        foreach ($snapshots as $date => $snapshot) {
             foreach ($snapshot as $code => $value) {
-                $rates[(string) $code] = $value;
+                $rates[$code] = $value;
+                $dates[$code] = $date;
             }
         }
 
-        return $rates;
+        return ['rates' => $rates, 'dates' => $dates];
     }
 
     /**
@@ -108,12 +112,20 @@ final class ExchangeRateResolver
         return is_numeric($value) && is_finite((float) $value) && (float) $value > 0 ? (float) $value : null;
     }
 
+    /**
+     * @param array<string, mixed> $rates
+     * @return array<string, mixed>
+     */
     private static function normalizeRates(array $rates): array
     {
         $normalized = [];
 
         foreach ($rates as $code => $value) {
-            $key = mb_strtoupper(mb_trim((string) $code));
+            $key = mb_strtoupper(mb_trim($code));
+            if (! preg_match('/^[A-Z]{3}$/D', $key)) {
+                continue;
+            }
+
             if (array_key_exists($key, $normalized) && $normalized[$key] !== $value) {
                 $normalized[$key] = null;
 

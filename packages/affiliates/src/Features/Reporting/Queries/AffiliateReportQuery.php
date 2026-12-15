@@ -307,8 +307,9 @@ final readonly class AffiliateReportQuery implements ReportingApi
             $commissionByCurrency[$currency] = $money['commission_minor'];
         }
 
-        $revenue = $this->converter->totalMinor($revenueByCurrency, $default, $asOf);
-        $commission = $this->converter->totalMinor($commissionByCurrency, $default, $asOf);
+        $converter = $this->converter->forReport();
+        $revenue = $converter->totalMinor($revenueByCurrency, $default, $asOf);
+        $commission = $converter->totalMinor($commissionByCurrency, $default, $asOf);
         $converted = $revenue !== null && $commission !== null && $byCurrency !== [];
 
         return [
@@ -317,7 +318,7 @@ final readonly class AffiliateReportQuery implements ReportingApi
             'commission_minor' => $commission,
             'currency' => $default,
             'converted' => $converted,
-            'conversion' => $converted ? $this->converter->conversionDisclosure($default, $asOf) : null,
+            'conversion' => $converted ? $converter->conversionDisclosure($default, array_keys($byCurrency), $asOf) : null,
             'by_currency' => $byCurrency,
         ];
     }

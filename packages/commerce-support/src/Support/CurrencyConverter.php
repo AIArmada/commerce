@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace AIArmada\CommerceSupport\Support;
 
 use AIArmada\CommerceSupport\Contracts\ExchangeRateProvider;
+use AIArmada\CommerceSupport\Contracts\ExchangeRateTableProvider;
 use Brick\Math\BigDecimal;
 use Brick\Math\BigInteger;
 use Brick\Math\Exception\IntegerOverflowException;
 use Brick\Math\RoundingMode;
-use DateTimeImmutable;
 use DateTimeInterface;
 
 /**
@@ -23,6 +23,11 @@ use DateTimeInterface;
 final class CurrencyConverter
 {
     public function __construct(private readonly ExchangeRateProvider $rates) {}
+
+    public function forReport(): self
+    {
+        return $this->rates instanceof ExchangeRateTableProvider ? new self($this->rates->snapshot()) : $this;
+    }
 
     public function baseCurrency(): string
     {
@@ -74,14 +79,20 @@ final class CurrencyConverter
      * Provenance label for a converted total: which currency, which rate
      * date, and which provider produced the rates.
      *
-     * @return array{currency: string, as_of: string, source: string}
+     * @param list<string> $sourceCurrencies
+     * @return array{currency: string, as_of: string|null, source: string|null, rate_dates: array<string, string|null>|null}
      */
-    public function conversionDisclosure(string $currency, ?DateTimeInterface $asOf = null): array
+    public function conversionDisclosure(string $currency, array $sourceCurrencies, ?DateTimeInterface $asOf = null): array
     {
         return [
-            'currency' => mb_strtoupper($currency),
-            'as_of' => ($asOf ?? new DateTimeImmutable)->format('Y-m-d'),
-            'source' => class_basename($this->rates),
+            'currency' => MoneyFormatter::normalizeCurrency($currency),
+            'as_of' => $asOf?->format('Y-m-d'),
+            'source' => $this->rates instanceof ExchangeRateTable
+                ? $this->rates->source
+                : ($this->rates instanceof ExchangeRateTableProvider ? null : class_basename($this->rates)),
+            'rate_dates' => $this->rates instanceof ExchangeRateTable
+                ? $this->rates->rateDates($sourceCurrencies, $currency, $asOf)
+                : null,
         ];
     }
 
@@ -90,11 +101,12 @@ final class CurrencyConverter
      */
     public function totalMinor(array $amountsByCurrency, ?string $to = null, ?DateTimeInterface $asOf = null): ?int
     {
-        $to ??= $this->baseCurrency();
+        $converter = $this->forReport();
+        $to ??= $converter->baseCurrency();
         $total = BigInteger::zero();
 
         foreach ($amountsByCurrency as $currency => $amountMinor) {
-            $converted = $this->convertMinor((int) $amountMinor, (string) $currency, $to, $asOf);
+            $converted = $converter->convertMinor((int) $amountMinor, (string) $currency, $to, $asOf);
 
             if ($converted === null) {
                 return null;

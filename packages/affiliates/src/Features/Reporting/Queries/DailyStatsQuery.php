@@ -104,8 +104,9 @@ final readonly class DailyStatsQuery implements DailyStatsReader
             $commissionByCurrency[$currency] = $money['commission_cents'];
         }
 
-        $revenue = $this->converter->totalMinor($revenueByCurrency, $reference, $to);
-        $commission = $this->converter->totalMinor($commissionByCurrency, $reference, $to);
+        $converter = $this->converter->forReport();
+        $revenue = $converter->totalMinor($revenueByCurrency, $reference, $to);
+        $commission = $converter->totalMinor($commissionByCurrency, $reference, $to);
 
         return [
             'clicks' => $clicks,
