@@ -31,7 +31,7 @@ final readonly class ExchangeRateTable implements ExchangeRateProvider
     }
 
     /**
-     * @param list<string> $currencies
+     * @param  list<string>  $currencies
      * @return array<string, string|null>
      */
     public function rateDates(array $currencies, string $to, ?DateTimeInterface $asOf): array

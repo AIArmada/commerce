@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
+use Brick\Math\Exception\IntegerOverflowException;
 
 describe('MoneyFormatter minor-unit APIs', function (): void {
     it('formats currency symbols and case-insensitive currency codes', function (): void {
@@ -76,5 +77,5 @@ it('formats signed integer boundaries without floating point arithmetic', functi
         ->and(MoneyFormatter::decimalFromMinor(PHP_INT_MAX, 'USD', 0))->toBe('92,233,720,368,547,758')
         ->and(MoneyFormatter::decimalFromMajor(PHP_INT_MAX, 'USD'))->toBe('9,223,372,036,854,775,807.00')
         ->and(MoneyFormatter::formatMajor(-1, 'USD', 3))->toBe('-$1.000');
-    expect(fn (): int => MoneyFormatter::majorToMinor(PHP_INT_MAX, 'USD'))->toThrow(Brick\Math\Exception\IntegerOverflowException::class);
+    expect(fn (): int => MoneyFormatter::majorToMinor(PHP_INT_MAX, 'USD'))->toThrow(IntegerOverflowException::class);
 });

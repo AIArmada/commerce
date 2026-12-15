@@ -20,7 +20,7 @@ final class RevenueVolume
     /**
      * Fold grouped aggregate rows into per-currency minor-unit totals.
      *
-     * @param  Collection<int, stdClass>  $rows
+     * @param   Collection<int, stdClass>   $rows
      * @return array<string, int>
      */
     public static function foldRows(Collection $rows, string $fallback, string $currencyKey = 'currency', string $amountKey = 'total'): array
@@ -43,7 +43,7 @@ final class RevenueVolume
         return $byCurrency;
     }
 
-    /** @param array<string, int> $byCurrency */
+    /** @param  array<string, int>  $byCurrency */
     public static function measurableIn(array $byCurrency, string $reference, ?DateTimeInterface $asOf = null): int
     {
         $asOf ??= CarbonImmutable::now();

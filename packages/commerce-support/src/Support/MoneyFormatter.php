@@ -190,7 +190,7 @@ final class MoneyFormatter
 
         $decimal = BigDecimal::ofUnscaledValue($minor, $fromPrecision)->toScale($displayPrecision, RoundingMode::HalfUp);
         $parts = explode('.', (string) $decimal->abs(), 2);
-        $whole = strrev(implode(',', str_split(strrev($parts[0]), 3)));
+        $whole = strrev(implode(',', mb_str_split(strrev($parts[0]), 3)));
 
         return ($minor < 0 ? '-' : '') . $whole . (isset($parts[1]) ? '.' . $parts[1] : '');
     }
