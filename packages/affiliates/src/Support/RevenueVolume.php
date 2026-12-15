@@ -6,8 +6,11 @@ namespace AIArmada\Affiliates\Support;
 
 use AIArmada\Affiliates\Contracts\FinancialRevenueRateProvider;
 use AIArmada\Affiliates\Exceptions\FinancialValuationUnavailable;
+use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Support\CurrencyMinorMath;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
+use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Brick\Math\BigInteger;
 use Brick\Math\Exception\IntegerOverflowException;
 use Carbon\CarbonImmutable;
@@ -25,19 +28,19 @@ final class RevenueVolume
      */
     public static function foldRows(Collection $rows, string $fallback, string $currencyKey = 'currency', string $amountKey = 'total'): array
     {
-       $byCurrency = [];
+        $byCurrency = [];
 
         foreach ($rows as $row) {
-           $code = $row->{$currencyKey} ?? null;
-           $amount = $row->{$amountKey} ?? 0;
+            $code = $row->{$currencyKey} ?? null;
+            $amount = $row->{$amountKey} ?? 0;
 
             if (! is_string($code) || mb_trim($code) === '') {
-               $code = $fallback;
+                $code = $fallback;
             } else {
-               $code = mb_strtoupper(mb_trim($code));
+                $code = mb_strtoupper(mb_trim($code));
             }
 
-           $byCurrency[$code] = ($byCurrency[$code] ?? 0) + (int) $amount;
+            $byCurrency[$code] = ($byCurrency[$code] ?? 0) + (int) $amount;
         }
 
         return $byCurrency;
@@ -46,11 +49,11 @@ final class RevenueVolume
     /** @param  array<string, int>  $byCurrency */
     public static function measurableIn(array $byCurrency, string $reference, ?DateTimeInterface $asOf = null): int
     {
-       $asOf ??= CarbonImmutable::now();
-       $total = BigInteger::zero();
+        $asOf ??= CarbonImmutable::now();
+        $total = BigInteger::zero();
 
         foreach ($byCurrency as $currency => $amount) {
-           $total = $total->plus(self::convert($amount, $currency, $reference, $asOf));
+            $total = $total->plus(self::convert($amount, $currency, $reference, $asOf));
         }
 
         try {
@@ -62,8 +65,8 @@ final class RevenueVolume
 
     public static function convert(int $amount, string $from, string $to, DateTimeInterface $asOf): int
     {
-       $from = MoneyFormatter::normalizeCurrency($from);
-       $to = MoneyFormatter::normalizeCurrency($to);
+        $from = MoneyFormatter::normalizeCurrency($from);
+        $to = MoneyFormatter::normalizeCurrency($to);
 
         if ($from === $to) {
             return $amount;
@@ -73,8 +76,8 @@ final class RevenueVolume
             throw new FinancialValuationUnavailable('Cross-currency financial revenue requires an approved rate provider.');
         }
 
-       $rate = app(FinancialRevenueRateProvider::class)->rate($from, $to, $asOf);
-       $converted = $rate === null || ! preg_match('/^[0-9]+(?:\\.[0-9]+)?$/D', $rate)
+        $rate = app(FinancialRevenueRateProvider::class)->rate($from, $to, $asOf, self::financialOwner());
+        $converted = $rate === null || ! preg_match('/^[0-9]+(?:\\.[0-9]+)?$/D', $rate)
             ? null
             : CurrencyMinorMath::convert($amount, $from, $to, $rate);
 
@@ -83,6 +86,33 @@ final class RevenueVolume
         }
 
         return $converted;
+    }
+
+    private static function financialOwner(): ?RecordReference
+    {
+        $config = OwnerScopeConfigFactory::fromConfig('affiliates.owner');
+
+        if (! $config->enabled) {
+            return null;
+        }
+
+        $owner = OwnerContext::resolveConfigured($config);
+
+        if ($owner === null) {
+            if (! OwnerContext::isExplicitGlobal()) {
+                throw new FinancialValuationUnavailable('Financial valuation requires an explicit owner scope.');
+            }
+
+            return null;
+        }
+
+        $id = $owner->getKey();
+
+        if ((! is_string($id) && ! is_int($id)) || (string) $id === '') {
+            throw new FinancialValuationUnavailable('Financial valuation requires a valid owner identity.');
+        }
+
+        return new RecordReference($owner->getMorphClass(), (string) $id);
     }
 
     public static function default(): string

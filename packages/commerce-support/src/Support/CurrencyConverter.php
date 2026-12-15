@@ -34,14 +34,14 @@ final class CurrencyConverter
 
     public function convertMinor(int $amountMinor, string $from, string $to, ?DateTimeInterface $asOf = null): ?int
     {
-       $from = MoneyFormatter::normalizeCurrency($from);
-       $to = MoneyFormatter::normalizeCurrency($to);
+        $from = MoneyFormatter::normalizeCurrency($from);
+        $to = MoneyFormatter::normalizeCurrency($to);
 
         if ($from === $to) {
             return $amountMinor;
         }
 
-       $rate = $this->rates->rate($from, $to, $asOf);
+        $rate = $this->rates->rate($from, $to, $asOf);
 
         return $rate === null ? null : self::convertAtRate($amountMinor, $from, $to, $rate);
     }
@@ -52,8 +52,8 @@ final class CurrencyConverter
             return null;
         }
 
-       $from = MoneyFormatter::normalizeCurrency($from);
-       $to = MoneyFormatter::normalizeCurrency($to);
+        $from = MoneyFormatter::normalizeCurrency($from);
+        $to = MoneyFormatter::normalizeCurrency($to);
 
         if ($from === $to) {
             return $amountMinor;
@@ -88,18 +88,18 @@ final class CurrencyConverter
      */
     public function totalMinor(array $amountsByCurrency, ?string $to = null, ?DateTimeInterface $asOf = null): ?int
     {
-       $converter = $this->forReport();
-       $to ??= $converter->baseCurrency();
-       $total = BigInteger::zero();
+        $converter = $this->forReport();
+        $to ??= $converter->baseCurrency();
+        $total = BigInteger::zero();
 
         foreach ($amountsByCurrency as $currency => $amountMinor) {
-           $converted = $converter->convertMinor((int) $amountMinor, (string) $currency, $to, $asOf);
+            $converted = $converter->convertMinor((int) $amountMinor, (string) $currency, $to, $asOf);
 
             if ($converted === null) {
                 return null;
             }
 
-           $total = $total->plus($converted);
+            $total = $total->plus($converted);
         }
 
         try {

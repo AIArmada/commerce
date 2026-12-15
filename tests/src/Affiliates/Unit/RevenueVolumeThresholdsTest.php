@@ -21,6 +21,7 @@ use AIArmada\Affiliates\Features\Upline\Api\RankQualificationApi;
 use AIArmada\Affiliates\Settings\AffiliateBonusSettings;
 use AIArmada\Affiliates\States\Active;
 use AIArmada\Affiliates\Support\RevenueVolume;
+use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Settings\ExchangeRateSettings;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Artisan;
@@ -65,7 +66,7 @@ function withThresholdRates(): void
     config(['affiliates.currency.default' => 'USD']);
     app()->instance(FinancialRevenueRateProvider::class, new class implements FinancialRevenueRateProvider
     {
-        public function rate(string $from, string $to, DateTimeInterface $asOf): ?string
+        public function rate(string $from, string $to, DateTimeInterface $asOf, ?RecordReference $owner): ?string
         {
             return match ([$from, $to]) {
                 ['USD', 'MYR'] => '4.7',
@@ -144,7 +145,7 @@ describe('multicurrency threshold comparisons', function (): void {
 
         app()->instance(FinancialRevenueRateProvider::class, new class implements FinancialRevenueRateProvider
         {
-            public function rate(string $from, string $to, DateTimeInterface $asOf): ?string
+            public function rate(string $from, string $to, DateTimeInterface $asOf, ?RecordReference $owner): ?string
             {
                 if ($from !== 'MYR' || $to !== 'USD') {
                     return null;
@@ -301,7 +302,7 @@ describe('multicurrency threshold comparisons', function (): void {
 test('financial rates are exact dated evidence and never read reporting settings', function (): void {
     app()->instance(FinancialRevenueRateProvider::class, new class implements FinancialRevenueRateProvider
     {
-        public function rate(string $from, string $to, DateTimeInterface $asOf): ?string
+        public function rate(string $from, string $to, DateTimeInterface $asOf, ?RecordReference $owner): ?string
         {
             return match ([$from, $to, $asOf->format('Y-m-d')]) {
                 ['JPY', 'USD', '2026-01-01'] => '0.01',

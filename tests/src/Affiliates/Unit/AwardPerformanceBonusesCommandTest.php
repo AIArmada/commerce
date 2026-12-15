@@ -9,6 +9,7 @@ use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Settings\AffiliateBonusSettings;
 use AIArmada\Affiliates\States\Active;
+use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Settings\ExchangeRateSettings;
 use Illuminate\Support\Facades\Artisan;
 
@@ -104,7 +105,7 @@ describe('AwardPerformanceBonusesCommand', function (): void {
 
         app()->instance(FinancialRevenueRateProvider::class, new class implements FinancialRevenueRateProvider
         {
-            public function rate(string $from, string $to, DateTimeInterface $asOf): ?string
+            public function rate(string $from, string $to, DateTimeInterface $asOf, ?RecordReference $owner): ?string
             {
                 return $from === 'MYR' && $to === 'USD' ? '0.2127659574468085106382978723404255' : null;
             }

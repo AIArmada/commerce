@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Affiliates\Contracts\FinancialRevenueRateProvider;
+use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\Affiliates\Enums\CommissionRuleType;
 use AIArmada\Affiliates\Enums\ProgramStatus;
 use AIArmada\Affiliates\Enums\ProgramVisibility;
@@ -62,7 +63,7 @@ function denominationsRates(): void
 {
     app()->instance(FinancialRevenueRateProvider::class, new class implements FinancialRevenueRateProvider
     {
-        public function rate(string $from, string $to, DateTimeInterface $asOf): ?string
+        public function rate(string $from, string $to, DateTimeInterface $asOf, ?RecordReference $owner): ?string
         {
             return match ([$from, $to]) {
                 ['USD', 'MYR'] => '4.7',
