@@ -354,3 +354,31 @@ test('traffic reporting excludes attribution references belonging to another aff
     expect($report->affiliateSummary($this->affiliate->id)['utm'])->toBe(['sources' => [], 'campaigns' => []])
         ->and($report->getTrafficSources(now()->subDay(), now()->addDay()))->toBe(['sources' => [], 'campaigns' => []]);
 });
+
+test('affiliate report never displays an unlabelled partial converted valuation', function (): void {
+    $occurredAt = now()->subDay()->startOfHour();
+    config(['affiliates.currency.default' => 'USD']);
+    (new ExchangeRateSettings(['base' => 'USD', 'rates' => ['MYR' => 1], 'history' => [$occurredAt->toDateString() => ['MYR' => 1]]]))->save();
+
+    foreach (['USD', 'MYR'] as $currency) {
+        AffiliateConversion::create([
+            'affiliate_id' => $this->affiliate->getKey(),
+            'affiliate_code' => $this->affiliate->code,
+            'external_reference' => 'PARTIAL-' . $currency,
+            'value_minor' => 1,
+            'commission_minor' => PHP_INT_MAX,
+            'commission_currency' => $currency,
+            'status' => ApprovedConversion::class,
+            'occurred_at' => $occurredAt,
+        ]);
+    }
+
+    $summary = app(ReportingApi::class)->getSummary($occurredAt->copy()->subHour(), $occurredAt->copy()->addHour());
+
+    expect($summary['revenue_minor'])->toBeNull()
+        ->and($summary['commission_minor'])->toBeNull()
+        ->and($summary['converted'])->toBeFalse()
+        ->and($summary['conversion'])->toBeNull()
+        ->and($summary['by_currency']['USD']['commission_minor'])->toBe(PHP_INT_MAX)
+        ->and($summary['by_currency']['MYR']['commission_minor'])->toBe(PHP_INT_MAX);
+});

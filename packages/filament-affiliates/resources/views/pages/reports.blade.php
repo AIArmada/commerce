@@ -12,7 +12,7 @@
                 <div class="text-sm text-gray-500">Total Revenue</div>
                 @if(($reportData['summary']['revenue_minor'] ?? null) === null)
                     <div class="text-2xl font-bold">—</div>
-                    <div class="text-xs text-gray-400">Missing exchange rate; see breakdown</div>
+                    <div class="text-xs text-gray-400">Combined valuation unavailable (missing rate or numeric limit); see breakdown</div>
                 @else
                     <div class="text-2xl font-bold">{{ \AIArmada\CommerceSupport\Support\MoneyFormatter::formatMinor($reportData['summary']['revenue_minor'], $reportData['summary']['currency'] ?? config('affiliates.currency.default', 'MYR')) }}</div>
                     @if(! empty($reportData['summary']['converted']))
@@ -25,7 +25,7 @@
                 <div class="text-sm text-gray-500">Total Commission</div>
                 @if(($reportData['summary']['commission_minor'] ?? null) === null)
                     <div class="text-2xl font-bold">—</div>
-                    <div class="text-xs text-gray-400">Missing exchange rate; see breakdown</div>
+                    <div class="text-xs text-gray-400">Combined valuation unavailable (missing rate or numeric limit); see breakdown</div>
                 @else
                     <div class="text-2xl font-bold">{{ \AIArmada\CommerceSupport\Support\MoneyFormatter::formatMinor($reportData['summary']['commission_minor'], $reportData['summary']['currency'] ?? config('affiliates.currency.default', 'MYR')) }}</div>
                     @if(! empty($reportData['summary']['converted']))
