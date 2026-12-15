@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
+use AIArmada\Affiliates\Contracts\FinancialRevenueRateProvider;
 use AIArmada\Affiliates\Contracts\MerchantLedger;
 use AIArmada\Affiliates\Contracts\PayoutSettlementVerifier;
 use AIArmada\Affiliates\Data\ExternalConversion;
+use AIArmada\Affiliates\Exceptions\FinancialValuationUnavailable;
 use AIArmada\Affiliates\Exceptions\PayoutCompletionBlockedException;
 use AIArmada\Affiliates\Features\Attribution\Api\ConversionEvidenceClaimAccess;
 use AIArmada\Affiliates\Features\Attribution\Api\ConversionEvidenceClaimAction;
@@ -19,6 +21,7 @@ use AIArmada\Affiliates\Features\Attribution\Api\VerifiedMerchantEvent;
 use AIArmada\Affiliates\Features\Attribution\Api\VerifiedServiceAuthorization;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use AIArmada\Affiliates\Features\Attribution\Models\MerchantEventPosting;
+use AIArmada\Affiliates\Features\Commissions\Models\AffiliateVolumeTier;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionMaturity;
 use AIArmada\Affiliates\Features\Conversions\Api\VerifiedServicePosting;
 use AIArmada\Affiliates\Features\Conversions\EntryPoints\Jobs\ReconcileVerifiedServicePayment;
@@ -215,3 +218,114 @@ test('standalone verified service posting calculates native program commission a
         }
     });
 })->with(['refund before settlement' => [false], 'refund after verified settlement' => [true]]);
+
+test('verified service posting defers without financial evidence and replays the accepted dated tier after rates change', function (): void {
+    OwnerContext::withOwner(null, function (): void {
+        $affiliate = createTestAffiliate(['code' => 'VERIFIED-FX-TIER', 'currency' => 'MYR']);
+        $program = AffiliateProgram::query()->create([
+            'name' => 'Financial service tier',
+            'slug' => 'financial-service-' . Str::uuid(),
+            'status' => 'active',
+            'commission_type' => 'percentage',
+            'default_commission_rate_basis_points' => 1500,
+            'currency' => 'MYR',
+            'cookie_lifetime_days' => 30,
+        ]);
+        $at = CarbonImmutable::now()->subMinute()->startOfSecond();
+        $touch = $at->subMinutes(5);
+
+        AffiliateProgramMembership::query()->create([
+            'affiliate_id' => $affiliate->id,
+            'program_id' => $program->id,
+            'status' => 'approved',
+            'applied_at' => $touch,
+            'approved_at' => $touch,
+        ]);
+
+        $attribution = AffiliateAttribution::query()->create([
+            'affiliate_id' => $affiliate->id,
+            'affiliate_code' => $affiliate->code,
+            'affiliate_program_id' => $program->id,
+            'subject_type' => 'service',
+            'subject_key' => 'financial-service',
+            'cookie_value' => 'financial-service-' . Str::uuid(),
+            'cart_instance' => 'default',
+            'last_referred_at' => $touch,
+        ]);
+
+        AffiliateVolumeTier::query()->create([
+            'program_id' => $program->id,
+            'name' => 'Approved cross-currency tier',
+            'min_volume_minor' => 30000,
+            'commission_rate_basis_points' => 2500,
+            'currency' => 'MYR',
+            'period' => 'monthly',
+        ]);
+
+        AffiliateConversion::query()->create([
+            'affiliate_id' => $affiliate->id,
+            'affiliate_code' => $affiliate->code,
+            'affiliate_program_id' => $program->id,
+            'external_reference' => 'prior-usd-volume',
+            'value_minor' => 10000,
+            'subtotal_minor' => 10000,
+            'commission_minor' => 0,
+            'commission_currency' => 'USD',
+            'status' => ApprovedConversion::class,
+            'occurred_at' => $at,
+        ]);
+
+        $event = new VerifiedMerchantEvent(
+            'pos',
+            'financial-event-1',
+            'financial-merchant',
+            'financial-payment',
+            'installment_paid',
+            4000,
+            'MYR',
+            $at,
+            $touch,
+            invoiceAllocation: new VerifiedInvoiceAllocation('financial-invoice', 'financial-line', 'financial-payment', 4000, 4000, 10000),
+            engineAttributionId: $attribution->id,
+        );
+        $verifier = Mockery::mock(MerchantEventEvidenceVerifier::class);
+        $verifier->shouldReceive('verify')->with('financial-merchant', 'financial-payment', 'installment_paid')->times(3)->andReturn($event);
+        app()->instance(MerchantEventEvidenceVerifier::class, $verifier);
+        $approval = Mockery::mock(VerifiedServiceAuthorization::class);
+        $approval->shouldReceive('approvalReference')->with($event, 'engine')->andReturn('approved-financial-service-policy');
+        app()->instance(VerifiedServiceAuthorization::class, $approval);
+
+        $posting = app(VerifiedServicePosting::class);
+
+        expect(fn () => $posting->postVerifiedService('financial-merchant', 'financial-payment', 'installment_paid'))->toThrow(FinancialValuationUnavailable::class)
+            ->and(AffiliateConversion::query()->count())->toBe(1)
+            ->and(MerchantEventPosting::query()->count())->toBe(0)
+            ->and(AffiliateBalance::query()->count())->toBe(0);
+
+        $rates = Mockery::mock(FinancialRevenueRateProvider::class);
+        $rates->shouldReceive('rate')->with('USD', 'MYR', $at, null)->once()->andReturn('4');
+        app()->instance(FinancialRevenueRateProvider::class, $rates);
+
+        $first = $posting->postVerifiedService('financial-merchant', 'financial-payment', 'installment_paid');
+
+        expect($first->commissionMinor)->toBe(1000)
+            ->and(AffiliateConversion::query()->count())->toBe(2)
+            ->and(MerchantEventPosting::query()->count())->toBe(1);
+
+        $changedRates = Mockery::mock(FinancialRevenueRateProvider::class);
+        $changedRates->shouldNotReceive('rate');
+        app()->instance(FinancialRevenueRateProvider::class, $changedRates);
+        $program->update(['default_commission_rate_basis_points' => 9000]);
+
+        expect($posting->postVerifiedService('financial-merchant', 'financial-payment', 'installment_paid')->id)->toBe($first->id);
+
+        $refund = new VerifiedMerchantCorrection('pos', 'financial-refund-event', 'pos', 'financial-event-1', 'financial-merchant', 'financial-payment', 'installment_paid', 'financial-refund', 'adjust', 4000, 3000, 'MYR', CarbonImmutable::now()->startOfSecond());
+        $corrections = Mockery::mock(MerchantCorrectionEvidenceVerifier::class);
+        $corrections->shouldReceive('verify')->with('financial-merchant', 'financial-payment', 'installment_paid', 'financial-refund', 'adjust')->once()->andReturn($refund);
+        app()->instance(MerchantCorrectionEvidenceVerifier::class, $corrections);
+
+        expect($posting->correctVerifiedService('financial-merchant', 'financial-payment', 'installment_paid', 'financial-refund')->commissionMinor)->toBe(-250)
+            ->and(AffiliateConversion::query()->count())->toBe(3)
+            ->and((int) AffiliateConversion::query()->sum('commission_minor'))->toBe(750);
+    });
+});
