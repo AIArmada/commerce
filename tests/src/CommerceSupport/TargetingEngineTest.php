@@ -230,3 +230,20 @@ it('rejects malformed time rules and ambiguous expression structures', function 
 
     expect($engine->evaluateExpression(['not' => ['and' => [], 'or' => []]], $context))->toBeFalse();
 });
+
+it('rejects explicit empty operators and malformed integer operands under negation', function (): void {
+    $engine = new TargetingEngine;
+    $context = new TargetingContext(null);
+
+    foreach ([
+        ['type' => 'cart_value', 'operator' => '', 'value' => 10000],
+        ['type' => 'cart_quantity', 'operator' => null, 'value' => 1],
+        ['type' => 'cart_value', 'operator' => 'between', 'min' => 200, 'max' => 100],
+        ['type' => 'clv', 'value' => '9223372036854775808'],
+        ['type' => 'cart_quantity', 'value' => '1.5'],
+        ['type' => 'item_constraint', 'constraint' => 'invalid', 'value' => 1],
+        ['type' => 'item_attribute', 'attribute' => 'sku', 'match' => 'invalid', 'value' => 'A'],
+    ] as $rule) {
+        expect($engine->evaluateExpression(['not' => $rule], $context))->toBeFalse();
+    }
+});

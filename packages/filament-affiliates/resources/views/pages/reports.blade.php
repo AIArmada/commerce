@@ -41,6 +41,19 @@
         @endif
     </div>
 
+    @if(! empty($reportData['summary']['conversion']))
+        <x-filament::section class="mt-6">
+            <x-slot name="heading">Exchange-rate evidence</x-slot>
+            <div class="text-sm">Source: {{ $reportData['summary']['conversion']['source'] ?? 'Unavailable' }}</div>
+            <div class="text-sm">Valuation date: {{ $reportData['summary']['conversion']['as_of'] ?? 'Current' }}</div>
+            @forelse(($reportData['summary']['conversion']['rate_dates'] ?? []) as $currency => $quoteDate)
+                <div class="text-sm">{{ $currency }}: {{ $quoteDate ?? 'Undated current quote' }}</div>
+            @empty
+                <div class="text-sm">No per-currency quote dates supplied.</div>
+            @endforelse
+        </x-filament::section>
+    @endif
+
     @if(! empty($reportData['summary']['by_currency'] ?? []) && count($reportData['summary']['by_currency']) > 1)
         <x-filament::section class="mt-6">
             <x-slot name="heading">Totals by Currency</x-slot>

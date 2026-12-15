@@ -9,6 +9,7 @@ use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\States\Active;
 use AIArmada\Affiliates\States\AffiliateStatus;
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
+use AIArmada\CommerceSupport\Support\MoneyNormalizer;
 use AIArmada\CommerceSupport\Support\CurrencyConverter;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Support\OwnerContext;
@@ -163,8 +164,8 @@ final class PerformanceOverviewWidget extends StatsOverviewWidget
                 : $this->displayCurrency();
 
             $byCurrency[$currency] ??= ['revenue' => 0, 'commission' => 0];
-            $byCurrency[$currency]['revenue'] += (int) $row->revenue;
-            $byCurrency[$currency]['commission'] += (int) ($row->commission ?? 0);
+            $byCurrency[$currency]['revenue'] = MoneyNormalizer::addMinor($byCurrency[$currency]['revenue'], $row->revenue);
+            $byCurrency[$currency]['commission'] = MoneyNormalizer::addMinor($byCurrency[$currency]['commission'], ($row->commission ?? 0));
             $conversions += (int) $row->conversions;
         }
 

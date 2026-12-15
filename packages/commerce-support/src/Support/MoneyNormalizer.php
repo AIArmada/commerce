@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace AIArmada\CommerceSupport\Support;
 
 use Brick\Math\BigDecimal;
+use Brick\Math\BigInteger;
 use Brick\Math\RoundingMode;
+use InvalidArgumentException;
 use NumberFormatter;
 use RuntimeException;
 
@@ -18,9 +20,24 @@ use RuntimeException;
  */
 final class MoneyNormalizer
 {
-    /**
-     * Assert that a value is already represented as integer minor units.
-     */
+    public static function checkedMinor(mixed $value): int
+    {
+        if (is_int($value)) {
+            return $value;
+        }
+
+        if (! is_string($value) || ! preg_match('/^[+-]?\d+$/D', $value)) {
+            throw new InvalidArgumentException('Minor-unit amount must be an exact integer.');
+        }
+
+        return BigInteger::of($value)->toInt();
+    }
+
+    public static function addMinor(mixed $left, mixed $right): int
+    {
+        return BigInteger::of(self::checkedMinor($left))->plus(self::checkedMinor($right))->toInt();
+    }
+
     public static function toCents(int $price): int
     {
         return $price;
