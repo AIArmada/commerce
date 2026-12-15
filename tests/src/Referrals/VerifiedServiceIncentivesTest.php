@@ -116,6 +116,13 @@ it('grants independently approved service vouchers and native points once and co
             ->and(Voucher::query()->count())->toBe(1)
             ->and(AffiliateConversion::query()->count())->toBe(0);
 
+        foreach ($first->rewards as $reward) {
+            expect(fn () => ReverseReferralReward::run($reward->id, 'unverified'))->toThrow(AuthorizationException::class)
+                ->and(fn () => $reward->delete())->toThrow(LogicException::class);
+        }
+        expect(fn () => $first->invite->delete())->toThrow(LogicException::class)
+            ->and(fn () => $first->invite->program->delete())->toThrow(LogicException::class);
+
         $award = RewardAward::query()->sole();
         TransitionRewardAwardAction::run($award, RewardAwardStatus::Approved, 'user', (string) $staff->getKey(), 'staff', 'approve', null, null, $at);
         TransitionRewardAwardAction::run($award, RewardAwardStatus::Fulfilled, 'user', (string) $staff->getKey(), 'staff', 'fulfil', null, null, $at);

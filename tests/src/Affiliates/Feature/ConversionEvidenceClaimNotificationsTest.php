@@ -9,10 +9,14 @@ use AIArmada\Affiliates\Features\Attribution\Api\ConversionEvidenceClaimNotifica
 use AIArmada\Affiliates\Features\Attribution\Api\ConversionEvidenceClaimNotificationTransport;
 use AIArmada\Affiliates\Features\Attribution\Api\ConversionEvidenceClaims;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\Commerce\Tests\Support\FreshPostgresSchema;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Facades\DB;
+
+uses(FreshPostgresSchema::class);
 
 it('persists retryable notification handoff exactly once per claim history event and isolates owners', function (): void {
     config()->set('affiliates.owner.enabled', true);
@@ -111,10 +115,22 @@ it('delivers only through an authorized host transport and retries unacknowledge
             ->and($attempts)->toBe([]);
 
         $actor = 'worker';
-        expect($notifications->deliverPending('merchant-1'))->toBe(1)
-            ->and($notifications->pending('merchant-1'))->toEqual([$pending[0]])
-            ->and($notifications->deliverPending('merchant-1'))->toBe(1)
-            ->and($notifications->deliverPending('merchant-1'))->toBe(0)
-            ->and($attempts)->toBe([$pending[0]->eventId, $pending[1]->eventId, $pending[0]->eventId]);
+        expect(fn () => $notifications->deliverPending('merchant-1'))->toThrow(RuntimeException::class, 'committed records')
+            ->and($attempts)->toBe([]);
+
+        DB::commit();
+        try {
+            expect($notifications->deliverPending('merchant-1'))->toBe(1)
+                ->and($notifications->pending('merchant-1'))->toEqual([$pending[0]])
+                ->and($notifications->deliverPending('merchant-1'))->toBe(0);
+
+            CarbonImmutable::setTestNow(CarbonImmutable::now()->addMinute());
+            expect($notifications->deliverPending('merchant-1'))->toBe(1)
+                ->and($notifications->deliverPending('merchant-1'))->toBe(0)
+                ->and($attempts)->toBe([$pending[0]->eventId, $pending[1]->eventId, $pending[0]->eventId]);
+        } finally {
+            CarbonImmutable::setTestNow();
+            DB::beginTransaction();
+        }
     });
 });

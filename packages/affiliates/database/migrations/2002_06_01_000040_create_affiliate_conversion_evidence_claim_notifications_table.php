@@ -20,9 +20,13 @@ return new class extends Migration
             $table->string('action', 32);
             $table->string('status', 32);
             $table->timestampTz('acknowledged_at')->nullable();
+            $table->uuid('delivery_token')->nullable();
+            $table->timestampTz('delivery_available_at')->nullable();
+            $table->unsignedInteger('delivery_attempts')->default(0);
             $table->timestampsTz();
 
-            $table->index(['owner_type', 'owner_id', 'scope_reference', 'acknowledged_at', 'id'], 'affiliate_cecn_pending_idx');
+            $table->index(['owner_type', 'owner_id', 'scope_reference', 'acknowledged_at', 'delivery_available_at', 'id'], 'affiliate_cecn_pending_idx');
+            $table->unique(['claim_id', 'version'], 'affiliate_cecn_claim_version_idx');
         });
     }
 };

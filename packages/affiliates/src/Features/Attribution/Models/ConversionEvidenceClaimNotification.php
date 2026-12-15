@@ -22,6 +22,9 @@ use LogicException;
  * @property string $action
  * @property string $status
  * @property CarbonImmutable|null $acknowledged_at
+ * @property string|null $delivery_token
+ * @property CarbonImmutable|null $delivery_available_at
+ * @property int $delivery_attempts
  */
 final class ConversionEvidenceClaimNotification extends Model
 {
@@ -52,6 +55,8 @@ final class ConversionEvidenceClaimNotification extends Model
         return [
             'version' => 'integer',
             'acknowledged_at' => 'immutable_datetime',
+            'delivery_available_at' => 'immutable_datetime',
+            'delivery_attempts' => 'integer',
         ];
     }
 
