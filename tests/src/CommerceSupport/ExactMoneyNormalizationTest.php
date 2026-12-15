@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\CommerceSupport\Support\MoneyNormalizer;
+use Brick\Math\Exception\IntegerOverflowException;
 
 it('normalizes decimal money without binary floating point multiplication', function (): void {
     expect(MoneyNormalizer::fromDecimal('1.005'))->toBe(101)
@@ -19,6 +20,6 @@ it('rejects oversized database minor-unit aggregates without truncation', functi
     expect(MoneyNormalizer::checkedMinor('9223372036854775807'))->toBe(PHP_INT_MAX)
         ->and(MoneyNormalizer::checkedMinor('-9223372036854775808'))->toBe(PHP_INT_MIN)
         ->and(MoneyNormalizer::addMinor('9007199254740993', '-1'))->toBe(9007199254740992);
-    expect(fn (): int => MoneyNormalizer::checkedMinor('9223372036854775808'))->toThrow(Brick\Math\Exception\IntegerOverflowException::class);
-    expect(fn (): int => MoneyNormalizer::addMinor(PHP_INT_MAX, 1))->toThrow(Brick\Math\Exception\IntegerOverflowException::class);
+    expect(fn (): int => MoneyNormalizer::checkedMinor('9223372036854775808'))->toThrow(IntegerOverflowException::class);
+    expect(fn (): int => MoneyNormalizer::addMinor(PHP_INT_MAX, 1))->toThrow(IntegerOverflowException::class);
 });
