@@ -10,8 +10,9 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Actions\ReverseConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\EntryPoints\Http\Controllers\ReportNetworkConversionController;
 use AIArmada\AffiliateNetwork\Features\Ledger\EntryPoints\Http\Controllers\VoidNetworkConversionController;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
-use AIArmada\AffiliateNetwork\Features\Ledger\Queries\CreatorBalancesQuery;
+use AIArmada\AffiliateNetwork\Features\Ledger\Queries\CreatorCommercialSummaryQuery;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
+use AIArmada\Affiliates\Features\Attribution\Api\AttributionDecision;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
@@ -54,14 +55,22 @@ function voidFixtures(string $domain, int $rateBp = 1500): array
 
 function reportForVoid(AffiliateOfferLink $link, string $reference, ?CarbonImmutable $engineTouchAt = null): void
 {
+    $clickedAt = CarbonImmutable::now()->subMinutes(10);
+    $decision = AttributionDecision::resolve($engineTouchAt, $clickedAt, true);
     $request = Request::create('/api/affiliate-network/conversions', 'POST', [
         'site' => $link->site->domain,
         'link_code' => $link->link->slug,
         'external_reference' => $reference,
         'revenue_minor' => 89900,
+        'commission_minor' => 13485,
+        'commission_currency' => 'MYR',
+        'commission_evidence_reference' => 'EVID-' . $reference,
         'currency' => 'MYR',
         'engine_touch_at' => $engineTouchAt?->toIso8601String(),
-        'network_clicked_at' => CarbonImmutable::now()->subMinutes(10)->toIso8601String(),
+        'network_clicked_at' => $clickedAt->toIso8601String(),
+        'occurred_at' => CarbonImmutable::now()->toIso8601String(),
+        'attribution_winner' => $decision->winner,
+        'attribution_decision_reason' => $decision->reason,
     ], [], [], ['HTTP_AUTHORIZATION' => 'Bearer site-secret']);
 
     $response = app()->call(ReportNetworkConversionController::class, ['request' => $request]);
@@ -134,6 +143,7 @@ function postVoidOwnedLeg(AffiliateOfferLink $link, User $creatorOwner, string $
         revenueMinor: 89900,
         currency: 'MYR',
         externalReference: $reference,
+        externalCommission: externalNetworkCommission((string) $link->offer_id, $reference, 13485, 'MYR'),
         linkId: (string) $link->getKey(),
     ));
 }
@@ -155,7 +165,7 @@ describe('VoidNetworkConversionController', function (): void {
 
         reportForVoid($link, 'ORDER-VOID-1');
 
-        expect(app(CreatorBalancesQuery::class)->for((string) $affiliate->getKey())['MYR']->paidMinor)->toBe(13485);
+        expect(app(CreatorCommercialSummaryQuery::class)->for((string) $affiliate->getKey())['MYR']->recordedFulfillmentMinor)->toBe(13485);
 
         $response = voidConversion([
             'site' => 'void-posted.example',
@@ -167,15 +177,15 @@ describe('VoidNetworkConversionController', function (): void {
 
         $payload = $response->getData(true);
         $legs = NetworkConversionLeg::query()->where('link_id', $link->getKey())->get();
-        $balance = app(CreatorBalancesQuery::class)->for((string) $affiliate->getKey())['MYR'];
+        $balance = app(CreatorCommercialSummaryQuery::class)->for((string) $affiliate->getKey())['MYR'];
 
         expect($payload['ok'])->toBeTrue()
             ->and($payload['duplicate'])->toBeFalse()
             ->and($payload['conversion']['status'])->toBe(LegStatus::Reversed->value)
             ->and($legs)->toHaveCount(2)
             ->and($legs->where('status', LegStatus::Reversed))->toHaveCount(2)
-            ->and($balance->payableMinor)->toBe(0)
-            ->and($balance->netPayableMinor)->toBe(-13485);
+            ->and($balance->unfulfilledMinor)->toBe(0)
+            ->and($balance->postFulfillmentReversalMinor)->toBe(-13485);
 
         $merchantConversion = AffiliateConversion::where('external_reference', 'ORDER-VOID-1')->firstOrFail();
         $merchantStatus = mb_strtolower(class_basename($merchantConversion->status->getMorphClass()));
@@ -242,6 +252,7 @@ describe('VoidNetworkConversionController', function (): void {
             revenueMinor: 89900,
             currency: 'MYR',
             externalReference: 'ORDER-PROVISIONAL',
+            externalCommission: externalNetworkCommission((string) $offer->getKey(), 'ORDER-PROVISIONAL', 13485, 'MYR'),
             status: LegStatus::Provisional,
             linkId: (string) $link->getKey(),
         );
@@ -293,7 +304,7 @@ describe('VoidNetworkConversionController', function (): void {
         [$siteA] = voidOwnedSiteLink($ownerA, $ownerA, 'void-site-a.example', 'tenant-a');
         [, , $affiliateB, $linkB] = voidOwnedSiteLink($ownerB, $ownerB, 'void-site-b.example', 'tenant-b');
         $legB = postVoidOwnedLeg($linkB, $ownerB, 'ORDER-TENANT-B');
-        $balanceBefore = OwnerContext::withOwner($ownerB, fn (): array => app(CreatorBalancesQuery::class)
+        $balanceBefore = OwnerContext::withOwner($ownerB, fn (): array => app(CreatorCommercialSummaryQuery::class)
             ->for((string) $affiliateB->getKey()));
 
         registerVoidPostbackRoute();
@@ -306,7 +317,7 @@ describe('VoidNetworkConversionController', function (): void {
                 'reason' => 'refund',
             ]));
 
-        $balanceAfter = OwnerContext::withOwner($ownerB, fn (): array => app(CreatorBalancesQuery::class)
+        $balanceAfter = OwnerContext::withOwner($ownerB, fn (): array => app(CreatorCommercialSummaryQuery::class)
             ->for((string) $affiliateB->getKey()));
         $legCount = OwnerContext::withOwner($ownerB, fn (): int => NetworkConversionLeg::query()
             ->where('link_id', $linkB->getKey())
@@ -316,7 +327,7 @@ describe('VoidNetworkConversionController', function (): void {
 
         $response->assertNotFound();
         expect($freshLeg->status)->toBe(LegStatus::Posted)
-            ->and($balanceAfter['MYR']->payableMinor)->toBe($balanceBefore['MYR']->payableMinor)
+            ->and($balanceAfter['MYR']->unfulfilledMinor)->toBe($balanceBefore['MYR']->unfulfilledMinor)
             ->and($legCount)->toBe(1);
     });
 
@@ -352,7 +363,7 @@ describe('VoidNetworkConversionController', function (): void {
         $legCount = OwnerContext::withOwner($creatorOwner, fn (): int => NetworkConversionLeg::query()
             ->where('link_id', $link->getKey())
             ->count());
-        $balance = OwnerContext::withOwner($creatorOwner, fn (): array => app(CreatorBalancesQuery::class)
+        $balance = OwnerContext::withOwner($creatorOwner, fn (): array => app(CreatorCommercialSummaryQuery::class)
             ->for((string) $affiliate->getKey()));
 
         $response->assertSuccessful()
@@ -361,7 +372,7 @@ describe('VoidNetworkConversionController', function (): void {
 
         expect($freshLeg->status)->toBe(LegStatus::Reversed)
             ->and($legCount)->toBe(2)
-            ->and($balance['MYR']->netPayableMinor ?? 0)->toBe(0);
+            ->and($balance['MYR']->postFulfillmentReversalMinor ?? 0)->toBe(0);
     });
 
     test('reports a concurrent reversal as duplicate after the original was read stale', function (): void {

@@ -28,6 +28,7 @@ use Illuminate\Support\Str;
 uses(SignalsTestCase::class);
 
 beforeEach(function (): void {
+    config(['affiliates.accounting.single_payer_reference' => 'test-payer']);
     (new FeatureServiceProvider(app()))->register();
     (new AIArmada\Affiliates\Features\Identity\FeatureServiceProvider(app()))->register();
     (new AIArmada\Affiliates\Features\Conversions\FeatureServiceProvider(app()))->register();
@@ -78,6 +79,7 @@ beforeEach(function (): void {
 
     Schema::create('affiliate_conversions', function (Blueprint $table): void {
         $table->uuid('id')->primary();
+        $table->string('payer_reference');
         $table->foreignUuid('affiliate_id');
         $table->foreignUuid('affiliate_attribution_id')->nullable();
         $table->string('affiliate_code');

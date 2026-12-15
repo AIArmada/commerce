@@ -5,6 +5,7 @@ declare(strict_types=1);
 use AIArmada\AffiliateNetwork\Data\ApplicationStatus;
 use AIArmada\AffiliateNetwork\Events\ApplicationApproved;
 use AIArmada\AffiliateNetwork\Events\ApplicationSubmitted;
+use AIArmada\AffiliateNetwork\Exceptions\AffiliateProfileRequired;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\ApplyToOffer;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferApplication;
@@ -232,9 +233,9 @@ test('missing offers preserve Eloquent model and id metadata', function (): void
     $this->fail('Expected a missing offer exception.');
 });
 
-test('missing affiliate identities retain the not-found exception', function (): void {
+test('missing affiliate identities require canonical registration', function (): void {
     $affiliateId = (string) Str::uuid();
 
     expect(fn () => app(ApplyToOffer::class)->execute((string) Str::uuid(), $affiliateId))
-        ->toThrow(ModelNotFoundException::class, sprintf('Affiliate [%s] not found.', $affiliateId));
+        ->toThrow(AffiliateProfileRequired::class);
 });

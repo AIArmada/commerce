@@ -115,20 +115,24 @@ final readonly class ReadPayoutConversionIntegrity implements PayoutConversionIn
     public function summary(string $payoutId, ?string $ownerType, ?string $ownerId, int $connectionIdentity): PayoutConversionSummary
     {
         $groups = $this->linked($payoutId, $connectionIdentity)
-            ->select(['affiliate_id', 'owner_type', 'owner_id'])
+            ->select(['affiliate_id', 'owner_type', 'owner_id', 'payer_reference', 'commission_currency'])
             ->selectRaw('COUNT(*) AS conversion_count, COALESCE(SUM(commission_minor), 0) AS total_minor')
             ->selectRaw('COUNT(CASE WHEN status = ? THEN 1 END) AS approved_count', [ApprovedConversion::value()])
             ->selectRaw('COUNT(CASE WHEN conversion_type = ? THEN 1 END) AS reward_award_count', ['reward_award'])
-            ->groupBy('affiliate_id', 'owner_type', 'owner_id')
+            ->groupBy('affiliate_id', 'owner_type', 'owner_id', 'payer_reference', 'commission_currency')
             ->toBase()
             ->get();
 
         $affiliateIds = [];
+        $payerReferences = [];
+        $currencies = [];
         $count = $totalMinor = $approvedCount = $rewardAwardCount = $foreignOwnerCount = 0;
         $ownerEnabled = OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled;
 
         foreach ($groups as $group) {
             $affiliateIds[] = (string) $group->affiliate_id;
+            $payerReferences[] = (string) $group->payer_reference;
+            $currencies[] = mb_strtoupper((string) $group->commission_currency);
             $groupCount = (int) $group->conversion_count;
             $count += $groupCount;
             $totalMinor += (int) $group->total_minor;
@@ -147,6 +151,8 @@ final readonly class ReadPayoutConversionIntegrity implements PayoutConversionIn
             $approvedCount,
             $rewardAwardCount,
             $foreignOwnerCount,
+            array_values(array_unique($payerReferences)),
+            array_values(array_unique($currencies)),
         );
     }
 

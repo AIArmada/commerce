@@ -15,6 +15,7 @@ return new class extends Migration
             $table->uuid('id')->primary();
             $table->foreignUuid('affiliate_id');
             $table->foreignUuid('program_id')->nullable()->index();
+            $table->uuid('participation_grant_id')->nullable()->index();
             $table->string('destination_url');
             $table->string('tracking_url');
             $table->string('short_url')->nullable();
@@ -30,6 +31,7 @@ return new class extends Migration
             $table->string('subject_title_snapshot', 200)->nullable();
             $table->jsonb('subject_metadata')->nullable();
             $table->string('origin', 32)->nullable()->index();
+            $table->string('external_referral_parameter', 64)->nullable();
             $table->unsignedBigInteger('clicks')->default(0);
             $table->unsignedBigInteger('conversions')->default(0);
             $table->timestampTz('deactivated_at')->nullable();

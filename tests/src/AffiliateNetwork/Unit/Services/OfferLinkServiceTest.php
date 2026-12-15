@@ -243,7 +243,7 @@ describe('offer link actions', function (): void {
                 'domain' => 'owned-link.example',
             ]));
 
-            $offer = OwnerContext::withOwner($owner, fn () => AffiliateOffer::factory()->published()->forSite($site)->create([
+            $offer = OwnerContext::withOwner($owner, fn () => AffiliateOffer::factory()->published()->autoApprove()->forSite($site)->create([
                 'landing_url' => 'https://owned-link.example/offers/tenant',
             ]));
 

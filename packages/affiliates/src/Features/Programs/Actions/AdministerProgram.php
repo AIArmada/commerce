@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace AIArmada\Affiliates\Features\Programs\Actions;
 
 use AIArmada\Affiliates\Contracts\CreativeAssetRemoval;
+use AIArmada\Affiliates\Features\Attribution\Api\PromotionCodeAdministration;
 use AIArmada\Affiliates\Features\Commissions\Api\ProgramCommissionCleanup;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramAdministration;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramCreative;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
+use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramParticipationGrant;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramTier;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
@@ -57,11 +59,17 @@ final readonly class AdministerProgram implements ProgramAdministration
             $program = $this->lockProgram($programId);
             $connection = $program->getConnection();
 
-            foreach ([new AffiliateProgramMembership, new AffiliateProgramTier, new AffiliateProgramCreative] as $model) {
+            foreach ([new AffiliateProgramMembership, new AffiliateProgramTier, new AffiliateProgramCreative, new AffiliateProgramParticipationGrant] as $model) {
                 if ($model->getConnection() !== $connection) {
                     throw new RuntimeException('Program deletion requires a shared database connection.');
                 }
             }
+
+            if (AffiliateProgramParticipationGrant::query()->where('program_id', $programId)->exists()) {
+                throw new RuntimeException('A program with participation grant history cannot be deleted.');
+            }
+
+            app(PromotionCodeAdministration::class)->assertProgramCanBeRemoved($programId, spl_object_id($connection));
 
             AffiliateProgramMembership::query()->withoutGlobalScope('affiliate_owner')->where('program_id', $programId)->delete();
             AffiliateProgramTier::query()->withoutGlobalScope('program_owner')->where('program_id', $programId)->delete();

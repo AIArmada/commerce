@@ -73,7 +73,7 @@ class ReferralRewardActions
                         ->minLength(3)
                         ->maxLength(1000),
                 ])
-                ->visible(fn (ReferralReward $record): bool => $record->status === ReferralRewardStatus::Fulfilled)
+                ->visible(fn (ReferralReward $record): bool => $record->status === ReferralRewardStatus::Fulfilled && $record->invite->verified_service_identity === null)
                 ->authorize(fn (ReferralReward $record): bool => ReferralRewardResource::canEdit($record))
                 ->action(function (ReferralReward $record, array $data): void {
                     try {

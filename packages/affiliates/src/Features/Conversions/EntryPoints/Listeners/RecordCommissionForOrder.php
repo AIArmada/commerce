@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace AIArmada\Affiliates\Features\Conversions\EntryPoints\Listeners;
 
+use AIArmada\Affiliates\Features\Attribution\Api\AttributionDecision;
 use AIArmada\Affiliates\Features\Conversions\Api\CartConversionRecording;
+use AIArmada\Affiliates\Features\Conversions\Api\OrderCommissionPipeline;
+use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Cart\Runtime\CartManagerInterface;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleParser;
@@ -13,6 +16,7 @@ use AIArmada\Orders\Events\CommissionAttributionRequired;
 use AIArmada\Orders\Models\Order;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
+use LogicException;
 use Throwable;
 
 /**
@@ -37,7 +41,7 @@ use Throwable;
  * The loser records nothing — the winner's row plus these markers are the
  * complete audit trail. Alone (no network key), the engine trivially wins.
  */
-final readonly class RecordCommissionForOrder
+final readonly class RecordCommissionForOrder implements OrderCommissionPipeline
 {
     public function __construct(
         private CartConversionRecording $recordAffiliateConversion,
@@ -48,6 +52,10 @@ final readonly class RecordCommissionForOrder
     public function handle(CommissionAttributionRequired $event): void
     {
         $order = $event->order;
+        if ((new AffiliateConversion)->getConnection() !== $order->getConnection()) {
+            throw new LogicException('Order and affiliate commission attribution require a shared database connection.');
+        }
+
         $metadata = $order->getAttribute('metadata');
         $metadata = is_array($metadata) ? $metadata : [];
         $reference = $order->order_number ?? $order->id;
@@ -59,6 +67,7 @@ final readonly class RecordCommissionForOrder
         }
 
         $networkPresent = array_key_exists('network_touch_at', $metadata);
+        $networkTouch = self::parseTouch($metadata['network_touch_at'] ?? null);
 
         $cartId = $metadata['cart_id'] ?? null;
 
@@ -77,9 +86,9 @@ final readonly class RecordCommissionForOrder
             return;
         }
 
-        OwnerContext::withOwner($owner, function () use ($cartId, $order, $reference, $metadata, $networkPresent): void {
+        OwnerContext::withOwner($owner, function () use ($cartId, $order, $reference, $networkPresent, $networkTouch): void {
             if (! is_string($cartId) || $cartId === '') {
-                $this->writeAbstention($order, $networkPresent);
+                $this->writeAbstention($order, $networkPresent, $networkTouch);
 
                 return;
             }
@@ -87,36 +96,19 @@ final readonly class RecordCommissionForOrder
             $cart = $this->cartManager->getById($cartId);
 
             if ($cart === null || ! $cart->exists()) {
-                $this->writeAbstention($order, $networkPresent);
+                $this->writeAbstention($order, $networkPresent, $networkTouch);
 
                 return;
             }
 
-            $engineTouch = $this->recordAffiliateConversion->attributionTouchFor($cart);
+            $engineTouch = $this->recordAffiliateConversion->attributionTouchFor($cart)?->startOfSecond();
 
-            if ($engineTouch === null) {
-                $this->writeDecision($order, null, $networkPresent ? 'network' : null, 'engine_unattributed');
+            $decision = AttributionDecision::resolve($engineTouch, $networkTouch, $networkPresent);
+            $this->writeDecision($order, $engineTouch, $decision->winner, $decision->reason);
 
-                return;
-            }
-
-            $networkTouch = self::parseTouch($metadata['network_touch_at'] ?? null);
-
-            if ($networkTouch === null) {
-                $this->writeDecision($order, $engineTouch, 'engine', $networkPresent ? 'network_abstained' : 'engine_alone');
+            if ($decision->winner === 'engine') {
                 $this->record($order, $cart, $reference);
-
-                return;
             }
-
-            if ($engineTouch->greaterThanOrEqualTo($networkTouch)) {
-                $this->writeDecision($order, $engineTouch, 'engine', 'last_touch');
-                $this->record($order, $cart, $reference);
-
-                return;
-            }
-
-            $this->writeDecision($order, $engineTouch, 'network', 'last_touch');
         });
     }
 
@@ -149,13 +141,14 @@ final readonly class RecordCommissionForOrder
         }
     }
 
-    private function writeAbstention(Order $order, bool $networkPresent): void
+    private function writeAbstention(Order $order, bool $networkPresent, ?CarbonImmutable $networkTouch): void
     {
         if (! $networkPresent) {
             return;
         }
 
-        $this->writeDecision($order, null, 'network', 'engine_unattributed');
+        $decision = AttributionDecision::resolve(null, $networkTouch, $networkPresent);
+        $this->writeDecision($order, null, $decision->winner, $decision->reason);
     }
 
     private function writeDecision(Order $order, ?CarbonImmutable $engineTouch, ?string $winner, string $reason): void

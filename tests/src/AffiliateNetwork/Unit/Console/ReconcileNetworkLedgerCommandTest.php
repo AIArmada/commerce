@@ -30,6 +30,7 @@ function reconcileFixtures(string $domain, bool $clean): AffiliateOffer
             revenueMinor: 10000,
             currency: 'MYR',
             externalReference: 'RECON-' . $domain,
+            externalCommission: externalNetworkCommission((string) $offer->getKey(), 'RECON-' . $domain, 1000, 'MYR'),
             linkId: (string) $link->getKey(),
         );
     } else {

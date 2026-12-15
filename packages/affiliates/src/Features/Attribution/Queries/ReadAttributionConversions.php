@@ -119,6 +119,7 @@ final readonly class ReadAttributionConversions implements AttributionConversion
             $row->owner_type,
             $row->owner_id === null ? null : (string) $row->owner_id,
             $row->last_referred_at === null ? null : CarbonImmutable::instance($row->last_referred_at),
+            $row->expires_at === null ? null : CarbonImmutable::instance($row->expires_at),
         );
     }
 }

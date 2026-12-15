@@ -1,0 +1,193 @@
+<?php
+
+declare(strict_types=1);
+
+use AIArmada\AffiliateNetwork\Contracts\CreatorPaymentVerifier;
+use AIArmada\AffiliateNetwork\Data\LegStatus;
+use AIArmada\AffiliateNetwork\Data\NetworkLegSnapshot;
+use AIArmada\AffiliateNetwork\Data\PayoutOperator;
+use AIArmada\AffiliateNetwork\Data\VerifiedCreatorPayment;
+use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\RecordCreatorPayment;
+use AIArmada\AffiliateNetwork\Features\Ledger\Models\CreatorPayment;
+use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
+use AIArmada\AffiliateNetwork\Features\Ledger\Queries\CreatorCommercialSummaryQuery;
+use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
+
+describe('CreatorCommercialSummaryQuery', function (): void {
+    test('commercial outcomes sum unfulfilled legs per currency', function (): void {
+        NetworkConversionLeg::factory()->create([
+            'affiliate_id' => 'bal-aff-1',
+            'status' => LegStatus::Posted,
+            'commission_currency' => 'MYR',
+            'payout_minor' => 1000,
+        ]);
+        NetworkConversionLeg::factory()->create([
+            'affiliate_id' => 'bal-aff-1',
+            'status' => LegStatus::Posted,
+            'commission_currency' => 'MYR',
+            'payout_minor' => 2000,
+        ]);
+        NetworkConversionLeg::factory()->create([
+            'affiliate_id' => 'bal-aff-1',
+            'status' => LegStatus::Posted,
+            'commission_currency' => 'USD',
+            'payout_minor' => 5000,
+        ]);
+
+        $balances = app(CreatorCommercialSummaryQuery::class)->for('bal-aff-1');
+
+        expect($balances)->toHaveKey('MYR')
+            ->and($balances['MYR']->unfulfilledMinor)->toBe(3000)
+            ->and($balances)->toHaveKey('USD')
+            ->and($balances['USD']->unfulfilledMinor)->toBe(5000)
+            ->and(app(CreatorCommercialSummaryQuery::class)->for('bal-nobody'))->toBe([]);
+    });
+
+    test('provisional and superseded legs do not contribute to outstanding outcomes', function (): void {
+        NetworkConversionLeg::factory()->create([
+            'affiliate_id' => 'bal-aff-2',
+            'status' => LegStatus::Pending,
+            'commission_currency' => 'MYR',
+            'payout_minor' => 700,
+        ]);
+        NetworkConversionLeg::factory()->create([
+            'affiliate_id' => 'bal-aff-2',
+            'status' => LegStatus::Provisional,
+            'commission_currency' => 'MYR',
+            'payout_minor' => 900,
+        ]);
+        NetworkConversionLeg::factory()->create([
+            'affiliate_id' => 'bal-aff-2',
+            'status' => LegStatus::Superseded,
+            'commission_currency' => 'MYR',
+            'payout_minor' => 900,
+        ]);
+        NetworkConversionLeg::factory()->create([
+            'affiliate_id' => 'bal-aff-2',
+            'status' => LegStatus::Posted,
+            'commission_currency' => 'MYR',
+            'payout_minor' => 1000,
+        ]);
+
+        $balance = app(CreatorCommercialSummaryQuery::class)->for('bal-aff-2')['MYR'];
+
+        expect($balance->pendingMinor)->toBe(700)
+            ->and($balance->unfulfilledMinor)->toBe(1000)
+            ->and($balance->recordedFulfillmentMinor)->toBe(0)
+            ->and($balance->reversedMinor)->toBe(0);
+    });
+    test('recorded fulfillment is not a creator payout balance', function (): void {
+        NetworkConversionLeg::factory()->create([
+            'affiliate_id' => 'commercial-handoff',
+            'status' => LegStatus::Posted,
+            'commission_currency' => 'MYR',
+            'payout_minor' => 1200,
+            'fulfilled_at' => now(),
+        ]);
+
+        $summary = app(CreatorCommercialSummaryQuery::class)->for('commercial-handoff')['MYR'];
+
+        expect($summary->recordedFulfillmentMinor)->toBe(1200)
+            ->and($summary->unfulfilledMinor)->toBe(0);
+    });
+});
+
+test('verified host creator cash is separate from handoff and bounded by the obligation', function (): void {
+    $site = AffiliateSite::factory()->verified()->create(['require_settled_for_payout' => false]);
+    $offer = AffiliateOffer::factory()->published()->forSite($site)->create();
+    $leg = NetworkConversionLeg::factory()->forOffer($offer)->create([
+        'payout_operator' => PayoutOperator::HostManual,
+        'payout_minor' => 1000,
+    ]);
+    $other = NetworkConversionLeg::factory()->forOffer($offer)->create([
+        'payout_operator' => PayoutOperator::HostManual,
+        'payout_minor' => 1000,
+    ]);
+    $integrated = NetworkConversionLeg::factory()->forOffer($offer)->create(['payout_operator' => PayoutOperator::AffiliateLedger]);
+
+    expect(fn () => app(RecordCreatorPayment::class)->execute($leg->id, 'FIRST'))
+        ->toThrow(InvalidArgumentException::class, 'Independent creator payment')
+        ->and(fn () => app(RecordCreatorPayment::class)->execute($integrated->id, 'FIRST'))->toThrow(InvalidArgumentException::class, 'host-manual');
+
+    $baseline = DB::transactionLevel();
+    app()->instance(CreatorPaymentVerifier::class, new class($baseline) implements CreatorPaymentVerifier
+    {
+        public function __construct(private readonly int $baseline) {}
+
+        public function verify(NetworkLegSnapshot $leg, string $reference): ?VerifiedCreatorPayment
+        {
+            expect(DB::transactionLevel())->toBe($this->baseline);
+
+            return new VerifiedCreatorPayment(
+                $leg->id,
+                (string) $leg->siteId,
+                $reference === 'WRONG-RECIPIENT' ? 'other' : $leg->affiliateId,
+                $reference === 'WRONG-PAYER' ? 'other-payer' : 'authorized-payer',
+                'provider',
+                $reference,
+                $reference,
+                $reference === 'SECOND' ? 600 : 400,
+                $leg->commissionCurrency,
+                CarbonImmutable::now(),
+            );
+        }
+    });
+
+    $action = app(RecordCreatorPayment::class);
+    $first = $action->execute($leg->id, 'FIRST');
+
+    expect($first->amount_minor)->toBe(400)
+        ->and($action->execute($leg->id, 'FIRST')->id)->toBe($first->id)
+        ->and($leg->fresh()->fulfilled_at)->toBeNull()
+        ->and(fn () => $action->execute($other->id, 'FIRST'))->toThrow(InvalidArgumentException::class, 'already allocated')
+        ->and(fn () => $action->execute($leg->id, 'WRONG-RECIPIENT'))->toThrow(InvalidArgumentException::class, 'Independent creator payment')
+        ->and(fn () => $action->execute($leg->id, 'WRONG-PAYER'))->toThrow(InvalidArgumentException::class, 'same verified payer');
+
+    $action->execute($leg->id, 'SECOND');
+
+    expect(fn () => $action->execute($leg->id, 'EXCESS'))->toThrow(InvalidArgumentException::class, 'exceeds')
+        ->and(CreatorPayment::query()->count())->toBe(2)
+        ->and(fn () => $first->forceFill(['amount_minor' => 1])->save())->toThrow(LogicException::class, 'immutable')
+        ->and(app(CreatorCommercialSummaryQuery::class)->for($leg->affiliate_id)[$leg->commission_currency]->verifiedHostPaidMinor)->toBe(1000);
+
+    $leg->update(['status' => LegStatus::Reversed]);
+
+    expect($action->execute($leg->id, 'FIRST')->id)->toBe($first->id)
+        ->and(fn () => $action->execute($leg->id, 'LATE'))->toThrow(InvalidArgumentException::class, 'posted obligation')
+        ->and(app(CreatorCommercialSummaryQuery::class)->for($leg->affiliate_id)[$leg->commission_currency]->verifiedHostPaidMinor)->toBe(1000);
+});
+
+test('host creator payment cannot bypass merchant cash settlement or a cancelled receipt write', function (): void {
+    $site = AffiliateSite::factory()->verified()->create(['require_settled_for_payout' => true]);
+    $offer = AffiliateOffer::factory()->published()->forSite($site)->create();
+    $leg = NetworkConversionLeg::factory()->forOffer($offer)->create([
+        'payout_operator' => PayoutOperator::HostManual,
+        'payout_minor' => 1000,
+    ]);
+
+    app()->instance(CreatorPaymentVerifier::class, new class implements CreatorPaymentVerifier
+    {
+        public function verify(NetworkLegSnapshot $leg, string $reference): ?VerifiedCreatorPayment
+        {
+            return new VerifiedCreatorPayment($leg->id, (string) $leg->siteId, $leg->affiliateId, 'payer', 'provider', $reference, $reference, 1000, $leg->commissionCurrency, CarbonImmutable::now());
+        }
+    });
+
+    $action = app(RecordCreatorPayment::class);
+    expect(fn () => $action->execute($leg->id, 'CASH'))->toThrow(InvalidArgumentException::class, 'verified merchant cash settlement');
+
+    $site->update(['require_settled_for_payout' => false]);
+    $veto = true;
+    CreatorPayment::creating(static function () use (&$veto): bool {
+        return ! $veto;
+    });
+
+    expect(fn () => $action->execute($leg->id, 'CASH'))->toThrow(LogicException::class, 'cancelled')
+        ->and(CreatorPayment::query()->count())->toBe(0);
+
+    $veto = false;
+    expect($action->execute($leg->id, 'CASH')->amount_minor)->toBe(1000);
+});

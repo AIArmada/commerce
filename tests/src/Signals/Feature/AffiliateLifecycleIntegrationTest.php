@@ -106,6 +106,7 @@ beforeEach(function (): void {
         $table->uuid('id')->primary();
         $table->foreignUuid('affiliate_id');
         $table->foreignUuid('program_id');
+        $table->foreignUuid('participation_grant_id')->nullable();
         $table->foreignUuid('tier_id')->nullable();
         $table->string('status')->default('pending');
         $table->timestamp('applied_at');

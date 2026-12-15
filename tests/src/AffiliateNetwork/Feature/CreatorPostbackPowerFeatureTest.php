@@ -101,6 +101,7 @@ describe('power feature: creator S2S postbacks', function (): void {
             revenueMinor: 10000,
             currency: 'MYR',
             externalReference: 'ORDER & CO',
+            externalCommission: externalNetworkCommission((string) $offer->getKey(), 'ORDER & CO', 1000, 'MYR'),
             subId: 'bio link',
         );
 
@@ -133,6 +134,7 @@ describe('power feature: creator S2S postbacks', function (): void {
             revenueMinor: 10000,
             currency: 'MYR',
             externalReference: 'IDEMPOTENT-1',
+            externalCommission: externalNetworkCommission((string) $offer->getKey(), 'IDEMPOTENT-1', 1000, 'MYR'),
         );
 
         $snapshot = $leg->toSnapshot();
@@ -159,6 +161,7 @@ describe('power feature: creator S2S postbacks', function (): void {
             revenueMinor: 10000,
             currency: 'MYR',
             externalReference: 'SIGN-1',
+            externalCommission: externalNetworkCommission((string) $offer->getKey(), 'SIGN-1', 1000, 'MYR'),
         );
 
         Queue::fake();
@@ -236,6 +239,7 @@ describe('power feature: creator S2S postbacks', function (): void {
             revenueMinor: 10000,
             currency: 'MYR',
             externalReference: 'FAIL-1',
+            externalCommission: externalNetworkCommission((string) $offer->getKey(), 'FAIL-1', 1000, 'MYR'),
         );
 
         Queue::fake();
@@ -285,6 +289,7 @@ describe('power feature: creator S2S postbacks', function (): void {
             revenueMinor: 10000,
             currency: 'MYR',
             externalReference: 'SSRF-1',
+            externalCommission: externalNetworkCommission((string) $offer->getKey(), 'SSRF-1', 1000, 'MYR'),
         );
 
         Queue::fake();
@@ -324,6 +329,7 @@ describe('power feature: dynamic sub id passthrough', function (): void {
             revenueMinor: 10000,
             currency: 'MYR',
             externalReference: 'SUBS-1',
+            externalCommission: externalNetworkCommission((string) $offer->getKey(), 'SUBS-1', 1000, 'MYR'),
             linkId: (string) $link->getKey(),
             linkCode: $link->link->slug,
             subId: 'creator-a',
@@ -352,6 +358,7 @@ describe('power feature: dynamic sub id passthrough', function (): void {
             revenueMinor: 10000,
             currency: 'MYR',
             externalReference: 'STATUS-1',
+            externalCommission: externalNetworkCommission((string) $offer->getKey(), 'STATUS-1', 1000, 'MYR'),
         );
 
         expect($leg->status)->toBe(LegStatus::Posted)

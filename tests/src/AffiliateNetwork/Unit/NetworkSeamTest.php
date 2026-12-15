@@ -13,11 +13,12 @@ use AIArmada\AffiliateNetwork\Data\NetworkAffiliate;
 use AIArmada\AffiliateNetwork\Data\NetworkConversionDraft;
 use AIArmada\AffiliateNetwork\Data\NetworkPostedConversion;
 use AIArmada\AffiliateNetwork\Data\OfferVisibility;
+use AIArmada\AffiliateNetwork\Data\PayoutOperator;
 use AIArmada\AffiliateNetwork\Data\SiteCatalogEndpoint;
 use AIArmada\AffiliateNetwork\Drivers\Affiliates\AffiliatesCatalogDriver;
 use AIArmada\AffiliateNetwork\Drivers\Affiliates\AffiliatesIdentityDriver;
 use AIArmada\AffiliateNetwork\Drivers\Affiliates\AffiliatesLedgerDriver;
-use AIArmada\AffiliateNetwork\Drivers\Affiliates\EnginePayoutFulfillmentDriver;
+use AIArmada\AffiliateNetwork\Drivers\PayoutFulfillmentRouter;
 use AIArmada\AffiliateNetwork\Drivers\RemoteCatalogHttpDriver;
 use AIArmada\AffiliateNetwork\Drivers\UserKeyIdentityDriver;
 use AIArmada\AffiliateNetwork\Exceptions\AffiliatesNotInstalled;
@@ -111,17 +112,6 @@ final class FakeAffiliateIdentities implements AffiliateIdentityResolver
 
     public function lockForWrite(string $affiliateId, int $connectionIdentity): void {}
 
-    public function findIdForVerifiedEmail(string $email): ?string
-    {
-        foreach ($this->affiliates as $affiliate) {
-            if ($affiliate->email === $email) {
-                return $affiliate->id;
-            }
-        }
-
-        return null;
-    }
-
     public function requiresMerchantProfile(): bool
     {
         return false;
@@ -151,10 +141,10 @@ final class FakeNetworkLedger implements NetworkLedger
         );
     }
 
-    public function findPosted(string $linkId, string $externalReference, string $eventType = 'purchase'): ?NetworkPostedConversion
+    public function findPosted(string $siteId, string $externalReference, string $eventType = 'purchase'): ?NetworkPostedConversion
     {
         foreach ($this->posted as $draft) {
-            if ($draft->linkId === $linkId && $draft->externalReference === $externalReference && $draft->eventType === $eventType) {
+            if ($draft->siteId === $siteId && $draft->externalReference === $externalReference && $draft->eventType === $eventType) {
                 return new NetworkPostedConversion(
                     id: 'posted-' . $draft->externalReference,
                     affiliateCode: 'FAKE',
@@ -168,9 +158,9 @@ final class FakeNetworkLedger implements NetworkLedger
         return null;
     }
 
-    public function voidPosting(string $linkId, string $externalReference, string $reason, string $eventType = 'purchase'): ?NetworkPostedConversion
+    public function voidPosting(string $siteId, string $externalReference, string $reason, string $eventType = 'purchase'): ?NetworkPostedConversion
     {
-        $found = $this->findPosted($linkId, $externalReference, $eventType);
+        $found = $this->findPosted($siteId, $externalReference, $eventType);
 
         if ($found === null) {
             return null;
@@ -186,7 +176,7 @@ final class FakeNetworkLedger implements NetworkLedger
     }
 
     public function adjustPosting(
-        string $sourceRef,
+        string $siteId,
         string $externalReference,
         string $adjustmentReference,
         int $deltaRevenueMinor,
@@ -202,7 +192,7 @@ final class FakeNetworkLedger implements NetworkLedger
         $rows = [];
 
         foreach ($this->posted as $draft) {
-            if ($draft->linkId === $linkId) {
+            if ($draft->trackingRef === $linkId) {
                 $rows[] = [
                     'commission_currency' => $draft->currency,
                     'value_minor' => $draft->revenueMinor,
@@ -224,7 +214,8 @@ final class FakeNetworkLedger implements NetworkLedger
             if ($draft->externalReference === $externalReference) {
                 $rows[] = [
                     'origin' => 'marketplace',
-                    'source_ref' => $draft->linkId,
+                    'source_scope' => $draft->siteId,
+                    'source_ref' => $draft->trackingRef,
                     'commission_currency' => $draft->currency,
                     'commission_minor' => $draft->commissionMinor,
                     'event_type' => $draft->eventType,
@@ -273,14 +264,8 @@ describe('Network seam', function (): void {
             fn (string $path): bool => ! str_contains($path, '/src/Drivers/'),
         ));
 
-        $allowed = [
-            $root . '/affiliate-network/src/AffiliateNetworkServiceProvider.php',
-            $root . '/affiliate-network/src/Features/Ledger/FeatureServiceProvider.php',
-        ];
-        sort($allowed);
-
         expect($adapterHits)->not->toBe([])
-            ->and($otherSrcHits)->toBe($allowed)
+            ->and($otherSrcHits)->toBe([])
             ->and(phpFilesWithNeedle($root . '/affiliate-network/database', 'AIArmada\\Affiliates'))->toBe([])
             ->and(phpFilesWithNeedle($root . '/affiliate-network/config', 'AIArmada\\Affiliates'))->toBe([])
             ->and(phpFilesWithNeedle($root . '/filament-affiliate-network/src', 'AIArmada\\Affiliates'))->toBe([]);
@@ -313,6 +298,10 @@ describe('Network seam', function (): void {
     test('commission math stays in the network ledger', function (): void {
         [, $offer] = seamFixtures('seam-math.example');
 
+        app()->instance(AffiliateIdentityResolver::class, new FakeAffiliateIdentities([
+            'aff-1' => new NetworkAffiliate(id: 'aff-1', code: 'SEAM1', handle: 'seam-one'),
+        ]));
+
         $link = AffiliateOfferLink::factory()
             ->forOffer($offer)
             ->forAffiliateId('aff-1')
@@ -324,6 +313,7 @@ describe('Network seam', function (): void {
             revenueMinor: 89900,
             currency: 'MYR',
             externalReference: 'ORDER-1',
+            externalCommission: externalNetworkCommission((string) $offer->id, 'ORDER-1', 13485, 'MYR'),
             linkId: (string) $link->id,
         );
 
@@ -337,6 +327,10 @@ describe('Network seam', function (): void {
 
     test('fixed-rate offers post the fixed commission', function (): void {
         [$site] = seamFixtures('seam-fixed.example');
+
+        app()->instance(AffiliateIdentityResolver::class, new FakeAffiliateIdentities([
+            'aff-1' => new NetworkAffiliate(id: 'aff-1', code: 'SEAM1', handle: 'seam-one'),
+        ]));
         $offer = AffiliateOffer::factory()->published()->forSite($site)->create([
             'landing_url' => 'https://seam-fixed.example/landing',
             'requires_approval' => false,
@@ -352,6 +346,7 @@ describe('Network seam', function (): void {
             revenueMinor: 99999,
             currency: null,
             externalReference: 'ORDER-2',
+            externalCommission: externalNetworkCommission((string) $offer->id, 'ORDER-2', 2500, 'MYR'),
             linkId: (string) $link->id,
         );
 
@@ -371,6 +366,11 @@ describe('Network seam', function (): void {
 
     test('reconciliation runs standalone on legs', function (): void {
         [, $offer] = seamFixtures('seam-reconcile.example');
+        $offer->update(['payout_operator' => PayoutOperator::HostManual]);
+
+        app()->instance(AffiliateIdentityResolver::class, new FakeAffiliateIdentities([
+            'aff-1' => new NetworkAffiliate(id: 'aff-1', code: 'SEAM1', handle: 'seam-one'),
+        ]));
         $link = AffiliateOfferLink::factory()->forOffer($offer)->forAffiliateId('aff-1')->create();
 
         app(RecordNetworkConversion::class)->execute(
@@ -379,6 +379,7 @@ describe('Network seam', function (): void {
             revenueMinor: 5000,
             currency: 'MYR',
             externalReference: 'ORDER-3',
+            externalCommission: externalNetworkCommission((string) $offer->id, 'ORDER-3', 750, 'MYR'),
             linkId: (string) $link->getKey(),
         );
 
@@ -391,6 +392,10 @@ describe('Network seam', function (): void {
 
     test('reconciliation runs against a fake ledger', function (): void {
         [, $offer] = seamFixtures('seam-reconcile-fake.example');
+
+        app()->instance(AffiliateIdentityResolver::class, new FakeAffiliateIdentities([
+            'aff-1' => new NetworkAffiliate(id: 'aff-1', code: 'SEAM1', handle: 'seam-one'),
+        ]));
         $link = AffiliateOfferLink::factory()->forOffer($offer)->forAffiliateId('aff-1')->create(['currency' => 'MYR']);
 
         app(RecordNetworkConversion::class)->execute(
@@ -399,21 +404,23 @@ describe('Network seam', function (): void {
             revenueMinor: 5000,
             currency: 'MYR',
             externalReference: 'ORDER-4',
+            externalCommission: externalNetworkCommission((string) $offer->id, 'ORDER-4', 750, 'MYR'),
             linkId: (string) $link->getKey(),
         );
 
         $leg = NetworkConversionLeg::query()->where('external_reference', 'ORDER-4')->firstOrFail();
         $ledger = new FakeNetworkLedger;
         $ledger->post(new NetworkConversionDraft(
-            linkId: (string) $link->getKey(),
+            trackingRef: (string) $link->getKey(),
             offerId: (string) $offer->getKey(),
-            siteId: null,
+            siteId: (string) $offer->site_id,
             affiliateId: 'aff-1',
             linkCode: 'X',
             revenueMinor: 5000,
             currency: 'MYR',
             externalReference: 'ORDER-4',
             commissionMinor: $leg->payout_minor,
+            occurredAt: $leg->occurred_at,
         ));
 
         $report = (new LedgerReconciliationQuery(app(AttributionApi::class), $ledger))
@@ -522,11 +529,11 @@ describe('Network seam', function (): void {
             ->and(method_exists(AffiliateOfferApplication::class, 'affiliate'))->toBeFalse();
     });
 
-    test('network binds the engine adapters when the engine is installed', function (): void {
+    test('network binds engine adapters when integration is explicitly enabled', function (): void {
         expect(app()->bound(AffiliateIdentityResolver::class))->toBeTrue()
             ->and(app(AffiliateIdentityResolver::class))->toBeInstanceOf(AffiliatesIdentityDriver::class)
             ->and(app(NetworkLedger::class))->toBeInstanceOf(AffiliatesLedgerDriver::class)
-            ->and(app(Fulfillment::class))->toBeInstanceOf(EnginePayoutFulfillmentDriver::class)
+            ->and(app(Fulfillment::class))->toBeInstanceOf(PayoutFulfillmentRouter::class)
             ->and(app()->bound(AffiliateNetworkServiceProvider::LOCAL_READER_KEY))->toBeTrue()
             ->and(app(AffiliateNetworkServiceProvider::LOCAL_READER_KEY))->toBeInstanceOf(AffiliatesCatalogDriver::class)
             ->and(app(AffiliateIdentityResolver::class)->ownerTable()?->table)->toBe((new Affiliate)->getTable());

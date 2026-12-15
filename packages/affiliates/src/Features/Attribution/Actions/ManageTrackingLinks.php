@@ -11,6 +11,7 @@ use AIArmada\Affiliates\Features\Conversions\Api\LinkConversionReader;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateAccessGuard;
 use AIArmada\Links\Actions\DeleteLink;
 use AIArmada\Links\Actions\DetachLinkSubject;
+use AIArmada\Links\Actions\ReadHumanClickCount;
 use AIArmada\Links\LinksServiceProvider;
 use AIArmada\Links\Models\Link;
 use Carbon\CarbonImmutable;
@@ -28,6 +29,11 @@ final readonly class ManageTrackingLinks implements TrackingLinkAdministration
     public function create(string $affiliateId, string $destinationUrl, array $attributes = []): TrackingLinkData
     {
         return $this->data($this->creator->handle($affiliateId, $destinationUrl, $attributes));
+    }
+
+    public function createForExternalReferral(string $affiliateId, string $destinationUrl, string $verifiedHost, string $parameter, array $attributes = [], ?string $grantId = null): TrackingLinkData
+    {
+        return $this->data($this->creator->handle($affiliateId, $destinationUrl, $attributes, $verifiedHost, $parameter, $grantId));
     }
 
     public function update(string $linkId, array $attributes): TrackingLinkData
@@ -119,9 +125,20 @@ final readonly class ManageTrackingLinks implements TrackingLinkAdministration
         }, attempts: 3);
     }
 
-    public function recordClick(string $linkId): void
+    public function synchronizeClicks(string $linkId, string $publicLinkId, string $clickId): void
     {
-        AffiliateLink::query()->whereKey($linkId)->increment('clicks');
+        $link = AffiliateLink::query()->find($linkId);
+
+        if ($link === null) {
+            return;
+        }
+
+        $this->assertSharedConnection($link);
+        $count = app(ReadHumanClickCount::class)->handle($publicLinkId, $link->getMorphClass(), $linkId, $clickId);
+
+        if ($count !== null) {
+            AffiliateLink::query()->whereKey($linkId)->where('clicks', '<', $count)->update(['clicks' => $count]);
+        }
     }
 
     public function recordConversion(string $linkId): void
@@ -131,6 +148,8 @@ final readonly class ManageTrackingLinks implements TrackingLinkAdministration
 
     private function data(AffiliateLink $link): TrackingLinkData
     {
-        return new TrackingLinkData((string) $link->getKey(), $link->tracking_url, $link->subject_type, $link->subject_key);
+        $tracked = $link->trackedLink()->first();
+
+        return new TrackingLinkData((string) $link->getKey(), $link->tracking_url, $link->subject_type, $link->subject_key, $tracked === null ? null : (string) $tracked->getKey());
     }
 }

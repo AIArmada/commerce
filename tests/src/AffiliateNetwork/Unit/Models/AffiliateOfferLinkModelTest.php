@@ -4,14 +4,16 @@ declare(strict_types=1);
 
 use AIArmada\AffiliateNetwork\Contracts\AffiliateIdentityResolver;
 use AIArmada\AffiliateNetwork\Data\NetworkAffiliate;
-use AIArmada\AffiliateNetwork\Features\Attribution\Actions\IncrementLinkClicks;
 use AIArmada\AffiliateNetwork\Features\Attribution\Actions\RecordLinkCounters;
+use AIArmada\AffiliateNetwork\Features\Attribution\Actions\SynchronizeLinkClicks;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\Links\Actions\RecordLinkClick;
 use AIArmada\Links\Models\Link;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Str;
 
 describe('AffiliateOfferLink Model', function (): void {
     beforeEach(function (): void {
@@ -69,27 +71,25 @@ describe('AffiliateOfferLink Model', function (): void {
     });
 
     describe('click tracking', function (): void {
-        test('incrementClicks increases click count', function (): void {
-            $link = AffiliateOfferLink::factory()
-                ->forOffer($this->offer)
-                ->forAffiliateId((string) $this->affiliate->getKey())
-                ->withStats(10, 0, 0)
-                ->create();
-
-            app(IncrementLinkClicks::class)->execute((string) $link->getKey());
-
-            expect($link->fresh()->clicks)->toBe(11);
-        });
-
-        test('incrementClicks works from zero', function (): void {
+        test('persisted human clicks project once despite duplicate delivery', function (): void {
             $link = AffiliateOfferLink::factory()
                 ->forOffer($this->offer)
                 ->forAffiliateId((string) $this->affiliate->getKey())
                 ->create();
+            $tracked = $link->link;
+            $project = app(SynchronizeLinkClicks::class);
 
-            app(IncrementLinkClicks::class)->execute((string) $link->getKey());
+            $project->execute($tracked->id, $link->getMorphClass(), $link->id, (string) Str::uuid());
+            expect($link->fresh()->clicks)->toBe(0);
 
+            $click = RecordLinkClick::run($tracked, ['user_agent' => 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36']);
+            $project->execute($tracked->id, $link->getMorphClass(), $link->id, $click->id);
+            $project->execute($tracked->id, $link->getMorphClass(), $link->id, $click->id);
             expect($link->fresh()->clicks)->toBe(1);
+
+            RecordLinkClick::run($tracked, ['user_agent' => 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36']);
+            $project->execute($tracked->id, $link->getMorphClass(), $link->id, $click->id);
+            expect($link->fresh()->clicks)->toBe(2);
         });
     });
 

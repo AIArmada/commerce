@@ -19,7 +19,7 @@ final class AffiliateConversionInfolist
     public static function configure(Schema $schema): Schema
     {
         return $schema->components([
-            Section::make('Cart Integration')
+            Section::make('Source reference')
                 ->schema([
                     Grid::make(3)->schema([
                         TextEntry::make('external_reference')
@@ -79,6 +79,18 @@ final class AffiliateConversionInfolist
                         TextEntry::make('conversion_type')->label('Type')->badge()->placeholder('—'),
                         TextEntry::make('event_type')->label('Event')->badge(),
                         TextEntry::make('parent_conversion_id')->label('Original Conversion')->copyable()->placeholder('—'),
+                        TextEntry::make('origin')->label('Source')->placeholder('—'),
+                        TextEntry::make('source_scope')->label('Source scope')->copyable()->placeholder('—'),
+                        TextEntry::make('payer_reference')->label('Payer')->copyable()->placeholder('—'),
+                    ]),
+                ]),
+
+            Section::make('Commercial obligation')
+                ->visible(fn (AffiliateConversion $record): bool => $record->accepted_external_leg_id !== null || $record->participation_grant_id !== null)
+                ->schema([
+                    Grid::make(2)->schema([
+                        TextEntry::make('participation_grant_id')->label('Participation Grant')->copyable()->placeholder('—'),
+                        TextEntry::make('accepted_external_leg_id')->label('Accepted Commercial Leg')->copyable(),
                     ]),
                 ]),
 

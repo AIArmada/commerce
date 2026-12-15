@@ -63,6 +63,10 @@ final readonly class AssertPayoutCompletable
             throw new PayoutCompletionBlockedException('Payout links conversions outside its owner scope.');
         }
 
+        if (array_diff($summary->payerReferences, [$payout->payer_reference]) !== [] || array_diff($summary->currencies, [mb_strtoupper($payout->currency)]) !== []) {
+            throw new PayoutCompletionBlockedException('Payout links conversions outside its legal payer or currency.');
+        }
+
         if (count($summary->affiliateIds) > 1) {
             throw new PayoutCompletionBlockedException('Payout links conversions across multiple affiliates.');
         }
@@ -108,6 +112,10 @@ final readonly class AssertPayoutCompletable
 
         $operation = PayoutOperationQuery::forPayout($payout, $owner)->first();
 
+        if ($operation !== null && $operation->payer_reference !== $payout->payer_reference) {
+            throw new PayoutCompletionBlockedException('Payout operation legal payer does not match its payout.');
+        }
+
         if ($operation?->payout_sequence !== null
             && ($operation->affiliate_payout_id !== (string) $payout->getKey()
                 || $operation->funds_released_at !== null
@@ -139,7 +147,9 @@ final readonly class AssertPayoutCompletable
         if ($recordCompletion) {
             $metadata = $payout->metadata ?? [];
             $metadata['payout_override']['override_completed_at'] = CarbonImmutable::now()->toIso8601String();
-            $payout->forceFill(['metadata' => $metadata])->save();
+            if (! $payout->forceFill(['metadata' => $metadata])->save()) {
+                throw new LogicException('Payout override completion write was cancelled.');
+            }
         }
 
         return mb_trim($reason);

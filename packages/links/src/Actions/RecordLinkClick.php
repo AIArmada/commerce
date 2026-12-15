@@ -89,6 +89,7 @@ final class RecordLinkClick
                 if ($locked->slug !== $link->slug
                     || $locked->slug_prefix !== $link->slug_prefix
                     || $locked->require_signature !== $link->require_signature
+                    || $locked->click_reference_parameter !== $link->click_reference_parameter
                     || ! $this->sameIdentity($locked->subject_type, $link->subject_type)
                     || ! $this->sameIdentity($locked->subject_id, $link->subject_id)) {
                     throw new LinkUnavailableException('link_changed');
@@ -120,8 +121,12 @@ final class RecordLinkClick
 
                 $locked->total_clicks++;
 
-                if (! $isBot || (bool) config('links.features.tracking.bots.count', false)) {
+                if (! $isBot) {
                     $locked->human_clicks++;
+                }
+
+                if (! $isBot || (bool) config('links.features.tracking.bots.count', false)) {
+                    $locked->counted_clicks++;
                 }
 
                 if ($locked->first_clicked_at === null || $locked->first_clicked_at->greaterThan($click->occurred_at)) {

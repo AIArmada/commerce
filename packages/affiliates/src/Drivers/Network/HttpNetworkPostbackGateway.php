@@ -6,6 +6,7 @@ namespace AIArmada\Affiliates\Drivers\Network;
 
 use AIArmada\Affiliates\Contracts\NetworkPostbackGateway;
 use AIArmada\Affiliates\Data\NetworkPostbackResult;
+use AIArmada\Affiliates\Features\Attribution\Api\AttributionDecision;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Http;
 use Throwable;
@@ -28,6 +29,7 @@ final class HttpNetworkPostbackGateway implements NetworkPostbackGateway
         string $externalReference,
         int $revenueMinor,
         CarbonImmutable $networkClickedAt,
+        CarbonImmutable $occurredAt,
         ?CarbonImmutable $engineTouchAt = null,
         ?string $currency = null,
         ?string $couponCode = null,
@@ -36,6 +38,11 @@ final class HttpNetworkPostbackGateway implements NetworkPostbackGateway
         ?string $country = null,
         ?string $channel = null,
         ?string $device = null,
+        ?int $commissionMinor = null,
+        ?string $commissionCurrency = null,
+        ?string $commissionEvidenceReference = null,
+        ?string $networkClickId = null,
+        ?string $redemptionReference = null,
     ): NetworkPostbackResult {
         if (! $this->hasAttribution($linkCode, $couponCode)) {
             return new NetworkPostbackResult(false, error: 'no network attribution');
@@ -51,6 +58,8 @@ final class HttpNetworkPostbackGateway implements NetworkPostbackGateway
 
         $prefix = mb_trim((string) config('affiliates.merchant.prefix', 'api/affiliate-network'), '/');
 
+        $attribution = AttributionDecision::resolve($engineTouchAt, $networkClickedAt, true);
+
         $payload = [
             'site' => $site,
             'link_code' => $linkCode !== '' ? $linkCode : null,
@@ -61,7 +70,24 @@ final class HttpNetworkPostbackGateway implements NetworkPostbackGateway
             'currency' => $currency,
             'engine_touch_at' => $engineTouchAt?->toIso8601String(),
             'network_clicked_at' => $networkClickedAt->toIso8601String(),
+            'occurred_at' => $occurredAt->toIso8601String(),
+            'attribution_winner' => $attribution->winner,
+            'attribution_decision_reason' => $attribution->reason,
         ];
+
+        if ($networkClickId !== null) {
+            $payload['network_click_id'] = $networkClickId;
+        }
+
+        if ($redemptionReference !== null) {
+            $payload['redemption_reference'] = $redemptionReference;
+        }
+
+        if ($commissionMinor !== null || $commissionCurrency !== null || $commissionEvidenceReference !== null) {
+            $payload['commission_minor'] = $commissionMinor;
+            $payload['commission_currency'] = $commissionCurrency;
+            $payload['commission_evidence_reference'] = $commissionEvidenceReference;
+        }
 
         foreach (['country' => $country, 'channel' => $channel, 'device' => $device] as $key => $value) {
             if ($value !== null && $value !== '') {
@@ -113,6 +139,8 @@ final class HttpNetworkPostbackGateway implements NetworkPostbackGateway
         ?string $reason = null,
         ?string $couponCode = null,
         string $eventType = 'purchase',
+        ?int $newCommissionMinor = null,
+        ?string $commissionEvidenceReference = null,
     ): NetworkPostbackResult {
         if (! $this->hasAttribution($linkCode, $couponCode)) {
             return new NetworkPostbackResult(false, error: 'no network attribution');
@@ -143,6 +171,8 @@ final class HttpNetworkPostbackGateway implements NetworkPostbackGateway
                     'adjustment_reference' => $adjustmentReference,
                     'delta_revenue_minor' => $deltaRevenueMinor,
                     'new_revenue_minor' => $newRevenueMinor,
+                    'new_commission_minor' => $newCommissionMinor,
+                    'commission_evidence_reference' => $commissionEvidenceReference,
                     'reason' => $reason,
                 ], static fn (mixed $value): bool => $value !== null));
 

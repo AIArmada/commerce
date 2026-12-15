@@ -5,7 +5,11 @@ declare(strict_types=1);
 namespace AIArmada\Affiliates\Features\Conversions;
 
 use AIArmada\Affiliates\Contracts\MerchantLedger;
+use AIArmada\Affiliates\Features\Conversions\EntryPoints\Listeners\RunOrderCommissionPipeline;
+use AIArmada\Cart\Runtime\CartManagerInterface;
+use AIArmada\Orders\Events\CommissionAttributionRequired;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 
 final class FeatureServiceProvider extends ServiceProvider
@@ -25,7 +29,7 @@ final class FeatureServiceProvider extends ServiceProvider
         $app->bind(Api\UnusedAffiliateBalanceRemoval::class, Actions\RemoveUnusedAffiliateBalances::class);
         $app->bind(Api\ConversionAttributionMaintenance::class, Actions\DetachConversionAttribution::class);
         $app->bind(Api\CartConversionRecording::class, Actions\RecordAffiliateConversion::class);
-        $app->bind(Api\OrderCommissionRegistration::class, EntryPoints\Listeners\RegisterOrderCommissionListener::class);
+        $app->bind(Api\OrderCommissionPipeline::class, EntryPoints\Listeners\RecordCommissionForOrder::class);
         $app->bind(Api\AwardPosting::class, Actions\RecordAffiliateAward::class);
         $app->bind(Api\OutcomePosting::class, Actions\RecordAffiliateOutcome::class);
         $app->bind(Api\PerformanceBonusPosting::class, Actions\AwardPerformanceBonuses::class);
@@ -36,10 +40,19 @@ final class FeatureServiceProvider extends ServiceProvider
         $app->bind(Api\PayoutReservation::class, Actions\ReservePayoutFunds::class);
         $app->bind(Api\PayoutConversionSettlement::class, Actions\SettlePayoutConversions::class);
         $app->scoped(MerchantLedger::class, Actions\ExternalConversionLedger::class);
+        $app->bind(Api\VerifiedServicePosting::class, Actions\ExternalConversionLedger::class);
     }
 
     public function boot(): void
     {
+        if (
+            config('affiliates.features.commission_tracking.enabled', true)
+            && \class_exists(CommissionAttributionRequired::class)
+            && \interface_exists(CartManagerInterface::class)
+        ) {
+            Event::listen(CommissionAttributionRequired::class, RunOrderCommissionPipeline::class);
+        }
+
         Relation::morphMap([
             'affiliate_balance' => Models\AffiliateBalance::class,
             'affiliate_conversion' => Models\AffiliateConversion::class,

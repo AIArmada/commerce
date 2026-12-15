@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Affiliates\Features\Payouts\Actions;
 
 use AIArmada\Affiliates\Contracts\PayoutProcessorRegistry;
+use AIArmada\Affiliates\Exceptions\PayoutCompletionBlockedException;
 use AIArmada\Affiliates\Features\Payouts\Api\PayoutReversal;
 use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayout;
 use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayoutEvent;
@@ -13,6 +14,8 @@ use AIArmada\Affiliates\Features\Payouts\Queries\PayoutOperationQuery;
 use AIArmada\Affiliates\Features\Payouts\Queries\PayoutRequestQuery;
 use AIArmada\Affiliates\Features\Payouts\States\FailedPayout;
 use AIArmada\Affiliates\Features\Payouts\States\ProcessingPayout;
+use AIArmada\Affiliates\Support\PayoutRouting;
+use AIArmada\CommerceSupport\Support\ExternalCallBoundary;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
@@ -30,6 +33,10 @@ final readonly class ReverseStripePayout implements PayoutReversal
     public function reverse(string $payoutId): bool
     {
         $connection = (new AffiliatePayout)->getConnection();
+
+        if (! ExternalCallBoundary::isOpen($connection)) {
+            throw new PayoutCompletionBlockedException('Payout reversal requires an outermost committed transaction boundary.');
+        }
 
         if ($connection !== (new AffiliatePayoutOperation)->getConnection()
             || $connection !== (new AffiliatePayoutEvent)->getConnection()) {
@@ -49,6 +56,10 @@ final readonly class ReverseStripePayout implements PayoutReversal
                     return ['result' => false];
                 }
 
+                if (! PayoutOperationQuery::matchesPayout($payout, $operation) || $operation->provider_method_type !== 'stripe_connect' || $operation->provider_route_reference === null) {
+                    return ['result' => false];
+                }
+
                 if ($operation->status === 'reversed') {
                     return ['result' => true];
                 }
@@ -65,18 +76,25 @@ final readonly class ReverseStripePayout implements PayoutReversal
                     return ['result' => false];
                 }
 
-                if ($payout->external_reference === null && $operation->provider_reference === null) {
+                $reference = $payout->external_reference ?? $operation->provider_reference;
+                if ($reference === null || mb_trim($reference) === ''
+                    || ($payout->external_reference !== null && $operation->provider_reference !== null
+                        && $payout->external_reference !== $operation->provider_reference)) {
                     return ['result' => false];
                 }
 
-                $operation->forceFill([
+                $operation->frozenMethodDetails();
+
+                if (! $operation->forceFill([
                     'status' => 'reversing',
                     'last_error_code' => null,
                     'lease_expires_at' => CarbonImmutable::now()->addMinutes(5),
-                ])->save();
+                ])->save()) {
+                    throw new LogicException('Payout reversal claim write was cancelled.');
+                }
 
                 return [
-                    'request' => PayoutRequestQuery::fromPayout($payout, []),
+                    'request' => PayoutRequestQuery::fromPayout($payout),
                     'lease' => $operation->fresh()?->lease_expires_at?->toISOString(),
                 ];
             });
@@ -86,15 +104,36 @@ final readonly class ReverseStripePayout implements PayoutReversal
             return $claim['result'];
         }
 
-        $cancelled = $this->processors->make('stripe_connect')->cancel($claim['request']);
+        $cancelled = PayoutRouting::processor($claim['request'], $this->processors)->cancel($claim['request']);
+        $transition = null;
+        if ($cancelled) {
+            $preview = AffiliatePayout::query()->withoutOwnerScope()->findOrFail($payoutId);
 
-        return $connection->transaction(function () use ($payoutId, $claim, $cancelled): bool {
+            try {
+                $transition = OwnerContext::withOwner($this->ownerContext($preview), fn () => $this->updatePayoutStatus->prepare(
+                    $preview,
+                    FailedPayout::value(),
+                    'Provider transfer reversed.',
+                    ['provider' => 'stripe', 'provider_status' => 'reversed'],
+                    providerLease: $claim['lease'],
+                    providerReference: $claim['request']->externalReference,
+                ));
+            } catch (PayoutCompletionBlockedException) {
+                $cancelled = false;
+            }
+        }
+
+        return $connection->transaction(function () use ($payoutId, $claim, $cancelled, $transition): bool {
             $payout = AffiliatePayout::query()->withoutOwnerScope()->lockForUpdate()->findOrFail($payoutId);
 
-            return OwnerContext::withOwner($this->ownerContext($payout), function () use ($payout, $claim, $cancelled): bool {
+            return OwnerContext::withOwner($this->ownerContext($payout), function () use ($payout, $claim, $cancelled, $transition): bool {
                 $operation = PayoutOperationQuery::forPayout($payout, $payout->owner)->lockForUpdate()->first();
 
                 if (! $operation instanceof AffiliatePayoutOperation) {
+                    return false;
+                }
+
+                if (! PayoutOperationQuery::matchesPayout($payout, $operation) || $operation->provider_method_type !== 'stripe_connect' || $operation->provider_route_reference === null) {
                     return false;
                 }
 
@@ -102,31 +141,45 @@ final readonly class ReverseStripePayout implements PayoutReversal
                     return true;
                 }
 
+                if ($operation->payer_reference !== $claim['request']->payerReference || $operation->provider_route_reference !== $claim['request']->providerRouteReference) {
+                    return false;
+                }
+
                 if ($operation->status !== 'reversing' || $operation->lease_expires_at?->toISOString() !== $claim['lease']) {
                     return false;
                 }
 
+                $reference = $payout->external_reference ?? $operation->provider_reference;
+                if ($reference !== $claim['request']->externalReference
+                    || ($payout->external_reference !== null && $operation->provider_reference !== null
+                        && $payout->external_reference !== $operation->provider_reference)) {
+                    return false;
+                }
+
                 if (! $cancelled) {
-                    $operation->forceFill([
+                    if (! $operation->forceFill([
                         'last_error_code' => 'REVERSAL_OUTCOME_UNKNOWN',
                         'lease_expires_at' => null,
-                    ])->save();
+                    ])->save()) {
+                        throw new LogicException('Payout reversal outcome write was cancelled.');
+                    }
 
                     return false;
                 }
 
-                $this->updatePayoutStatus->handle(
-                    $payout,
-                    FailedPayout::value(),
-                    'Provider transfer reversed.',
-                    ['provider' => 'stripe', 'provider_status' => 'reversed'],
-                );
+                if ($transition === null) {
+                    throw new PayoutCompletionBlockedException('Prepared payout reversal evidence is missing.');
+                }
 
-                $operation->refresh()->forceFill([
+                $transition();
+
+                if (! $operation->refresh()->forceFill([
                     'status' => 'reversed',
                     'last_error_code' => null,
                     'lease_expires_at' => null,
-                ])->save();
+                ])->save()) {
+                    throw new LogicException('Payout reversal completion write was cancelled.');
+                }
 
                 return true;
             });

@@ -184,7 +184,7 @@ coupon**; row action **Revoke**.
 ### Site statements tab
 
 `AffiliateSiteResource` registers `StatementsRelationManager`, listing the
-site's merchant statements with View, Issue, Mark Paid, and Void actions that
+site's merchant statements with View, Issue, Record Verified Payment, and Void actions that
 match `MerchantStatementResource`.
 
 ```php
@@ -296,7 +296,7 @@ payout, period start/end, issued/due/paid.
 | **Generate** (header) | always | `GenerateMerchantStatement` for a chosen site/currency/period, inside the site's owner context |
 | View | always | Infolist |
 | **Issue** | `draft` | `IssueMerchantStatement` (`issued_at`/`due_at`) |
-| **Mark Paid** | `draft` or `issued` | `MarkMerchantStatementPaid` with optional payment reference (fulfils attached legs when the site requires settlement) |
+| **Record Verified Payment** | `issued` | `RecordMerchantPayment` with required payment reference (fulfils attached legs when the site requires settlement) |
 | **Void** | `draft` or `issued` | `VoidMerchantStatement` (detaches legs) |
 
 ### Infolist
@@ -308,7 +308,7 @@ reference).
 ```php
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\GenerateMerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\IssueMerchantStatement;
-use AIArmada\AffiliateNetwork\Features\Ledger\Actions\MarkMerchantStatementPaid;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\RecordMerchantPayment;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\VoidMerchantStatement;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 
@@ -320,7 +320,7 @@ $statement = OwnerContext::withOwner($owner, fn () => app(GenerateMerchantStatem
 ));
 
 app(IssueMerchantStatement::class)->execute((string) $statement->getKey());
-app(MarkMerchantStatementPaid::class)->execute((string) $statement->getKey(), 'BANK-REF');
+app(RecordMerchantPayment::class)->execute((string) $statement->getKey(), 'BANK-REF');
 app(VoidMerchantStatement::class)->execute((string) $statement->getKey());
 ```
 

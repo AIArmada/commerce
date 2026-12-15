@@ -11,5 +11,6 @@ final readonly class TrackingLinkData
         public string $trackingUrl,
         public ?string $subjectType,
         public ?string $subjectKey,
+        public ?string $publicLinkId,
     ) {}
 }

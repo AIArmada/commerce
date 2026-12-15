@@ -14,5 +14,6 @@ final readonly class PayoutSelectionRecord
         public int $totalMinor,
         public int $count,
         public bool $onlyRewardAwards,
+        public string $payerReference,
     ) {}
 }

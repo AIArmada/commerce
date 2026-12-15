@@ -13,6 +13,7 @@ use AIArmada\Affiliates\Features\Attribution\Api\AttributionConversionRecord;
 use AIArmada\Affiliates\Features\Attribution\Api\TrackingLinkReader;
 use AIArmada\Affiliates\Features\Commissions\Api\CommissionPricing;
 use AIArmada\Affiliates\Features\Conversions\Api\OutcomePosting;
+use AIArmada\Affiliates\Features\Conversions\Api\VerifiedServicePosting;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateBalance;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\RejectedConversion;
@@ -106,6 +107,10 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
 
         $subjectKey = $this->mergedValue($provenance, $payload, $attribution, 'subject_key');
         $origin = $this->mergedValue($provenance, $payload, $attribution, 'origin');
+
+        if ($origin === VerifiedServicePosting::SOURCE) {
+            throw new InvalidArgumentException('Verified service events require the independent posting API.');
+        }
 
         if ($attribution === null && ($subjectKey === null || $subjectKey === '')) {
             throw new InvalidArgumentException('Attribution-free outcomes require an explicit subject_key.');

@@ -25,6 +25,7 @@ final readonly class EvaluateRewardSourceAction
         private ?string $onlyRecipientType = null,
         private ?string $onlyFamilyKey = null,
         private bool $systemEnumeration = false,
+        private ?RewardComponent $onlyComponent = null,
     ) {}
 
     public function handle(RewardSourceFactReader $reader, EvaluateRewardEntitlementAction $evaluate): void
@@ -48,6 +49,10 @@ final readonly class EvaluateRewardSourceAction
             try {
                 app(RewardProgramLockApi::class)->withProgramOwner($candidate['program']->id, function () use ($evaluate, $fact, $candidate, $now, $recipientType, $reader): void {
                     foreach ($candidate['components'] as $component) {
+                        if ($this->onlyComponent !== null && $component !== $this->onlyComponent) {
+                            continue;
+                        }
+
                         try {
                             $evaluate->handle(
                                 $candidate['program']->id,
@@ -68,7 +73,9 @@ final readonly class EvaluateRewardSourceAction
                         }
                     }
 
-                    $this->recordMilestones($fact, $candidate['milestones'], $candidate['recipient_id'], $candidate['role']->value, $candidate['program']->id, $candidate['program']->familyKey, $recipientType, $reader);
+                    if ($this->onlyComponent === null) {
+                        $this->recordMilestones($fact, $candidate['milestones'], $candidate['recipient_id'], $candidate['role']->value, $candidate['program']->id, $candidate['program']->familyKey, $recipientType, $reader);
+                    }
                 });
             } catch (InvalidArgumentException $exception) {
                 if (str_starts_with($exception->getMessage(), 'Refused:')) {

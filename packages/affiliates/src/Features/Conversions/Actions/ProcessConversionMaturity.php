@@ -13,6 +13,7 @@ use AIArmada\Affiliates\Features\Identity\Api\AffiliateAccessGuard;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
+use LogicException;
 
 final readonly class ProcessConversionMaturity implements ConversionMaturity
 {
@@ -43,12 +44,15 @@ final readonly class ProcessConversionMaturity implements ConversionMaturity
             }
 
             $previous = $conversion->status;
-            $conversion->update([
+            if (! $conversion->update([
                 'status' => ApprovedConversion::class,
                 'metadata' => array_merge($conversion->metadata ?? [], [
                     'matured_at' => CarbonImmutable::now()->toIso8601String(),
                 ]),
-            ]);
+            ])) {
+                throw new LogicException('Conversion maturity transition was cancelled.');
+            }
+
             $this->accounting->handle($conversion, $previous);
 
             return true;

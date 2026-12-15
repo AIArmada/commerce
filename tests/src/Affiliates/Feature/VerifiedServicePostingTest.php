@@ -1,0 +1,217 @@
+<?php
+
+declare(strict_types=1);
+
+use AIArmada\Affiliates\Contracts\MerchantLedger;
+use AIArmada\Affiliates\Contracts\PayoutSettlementVerifier;
+use AIArmada\Affiliates\Data\ExternalConversion;
+use AIArmada\Affiliates\Exceptions\PayoutCompletionBlockedException;
+use AIArmada\Affiliates\Features\Attribution\Api\ConversionEvidenceClaimAccess;
+use AIArmada\Affiliates\Features\Attribution\Api\ConversionEvidenceClaimAction;
+use AIArmada\Affiliates\Features\Attribution\Api\ConversionEvidenceClaims;
+use AIArmada\Affiliates\Features\Attribution\Api\MerchantCorrectionEvidenceVerifier;
+use AIArmada\Affiliates\Features\Attribution\Api\MerchantEventEvidenceVerifier;
+use AIArmada\Affiliates\Features\Attribution\Api\MerchantEventIdentityClaims;
+use AIArmada\Affiliates\Features\Attribution\Api\MerchantEventIdentityConflict;
+use AIArmada\Affiliates\Features\Attribution\Api\VerifiedInvoiceAllocation;
+use AIArmada\Affiliates\Features\Attribution\Api\VerifiedMerchantCorrection;
+use AIArmada\Affiliates\Features\Attribution\Api\VerifiedMerchantEvent;
+use AIArmada\Affiliates\Features\Attribution\Api\VerifiedServiceAuthorization;
+use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
+use AIArmada\Affiliates\Features\Attribution\Models\MerchantEventPosting;
+use AIArmada\Affiliates\Features\Conversions\Api\ConversionMaturity;
+use AIArmada\Affiliates\Features\Conversions\Api\VerifiedServicePosting;
+use AIArmada\Affiliates\Features\Conversions\EntryPoints\Jobs\ReconcileVerifiedServicePayment;
+use AIArmada\Affiliates\Features\Conversions\Models\AffiliateBalance;
+use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
+use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
+use AIArmada\Affiliates\Features\Conversions\States\PaidConversion;
+use AIArmada\Affiliates\Features\Conversions\States\QualifiedConversion;
+use AIArmada\Affiliates\Features\Payouts\Actions\CreatePayout;
+use AIArmada\Affiliates\Features\Payouts\Actions\UpdatePayoutStatus;
+use AIArmada\Affiliates\Features\Payouts\States\CompletedPayout;
+use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
+use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
+use AIArmada\Commerce\Tests\Support\FixturePayoutSettlementVerifier;
+use AIArmada\CommerceSupport\Support\OwnerContext;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Str;
+
+test('standalone verified service posting calculates native program commission and binds a single financial route', function (bool $settleBeforeRefund): void {
+    OwnerContext::withOwner(null, function () use ($settleBeforeRefund): void {
+        if ($settleBeforeRefund) {
+            config()->set('affiliates.commissions.auto_approve', false);
+            config()->set('affiliates.commissions.default_status', 'qualified');
+            config()->set('affiliates.payouts.maturity_days', 30);
+        }
+
+        $affiliate = createTestAffiliate(['code' => 'VERIFIED-SERVICE', 'currency' => 'MYR']);
+        $program = AffiliateProgram::query()->create([
+            'name' => 'Service program',
+            'slug' => 'service-' . Str::uuid(),
+            'status' => 'active',
+            'commission_type' => 'percentage',
+            'default_commission_rate_basis_points' => 1500,
+            'currency' => 'MYR',
+            'cookie_lifetime_days' => 30,
+        ]);
+        $touch = CarbonImmutable::now()->subMinutes(5)->startOfSecond();
+        $at = CarbonImmutable::now()->subMinute()->startOfSecond();
+        AffiliateProgramMembership::query()->create([
+            'affiliate_id' => $affiliate->id,
+            'program_id' => $program->id,
+            'status' => 'approved',
+            'applied_at' => $touch,
+            'approved_at' => $touch,
+        ]);
+        $attribution = AffiliateAttribution::query()->create([
+            'affiliate_id' => $affiliate->id,
+            'affiliate_code' => $affiliate->code,
+            'affiliate_program_id' => $program->id,
+            'subject_type' => 'service',
+            'subject_key' => 'service-1',
+            'cookie_value' => 'service-' . Str::uuid(),
+            'cart_instance' => 'default',
+            'last_referred_at' => $touch,
+        ]);
+
+        foreach (['service_paid', 'invoice_line_paid', 'deposit_paid', 'installment_paid', 'milestone_paid'] as $eventType) {
+            $draft = new ExternalConversion('arbitrary-source', 'merchant-1', 'forged', $affiliate->id, 4000, 'MYR', 'forged-payment', 9000, $at, eventType: $eventType, programId: $program->id);
+
+            expect(fn () => app(MerchantLedger::class)->postExternalConversion($draft))->toThrow(InvalidArgumentException::class);
+        }
+        expect(AffiliateConversion::query()->count())->toBe(0);
+
+        $posting = app(VerifiedServicePosting::class);
+        expect(fn () => $posting->postVerifiedService('merchant-1', 'payment-1', 'installment_paid'))->toThrow(InvalidArgumentException::class);
+
+        $event = new VerifiedMerchantEvent(
+            'pos',
+            'event-1',
+            'merchant-1',
+            'payment-1',
+            'installment_paid',
+            4000,
+            'MYR',
+            $at,
+            $touch,
+            invoiceAllocation: new VerifiedInvoiceAllocation('invoice-1', 'line-1', 'payment-1', 4000, 4000, 10000),
+            engineAttributionId: $attribution->id,
+        );
+        $verifier = Mockery::mock(MerchantEventEvidenceVerifier::class);
+        $verifier->shouldReceive('verify')->with('merchant-1', 'payment-1', 'installment_paid')->times(7)->andReturn($event, $event, $event, $event, null, $event, $event);
+        app()->instance(MerchantEventEvidenceVerifier::class, $verifier);
+
+        $attribution->update(['expires_at' => $at]);
+        expect(fn () => $posting->postVerifiedService('merchant-1', 'payment-1', 'installment_paid'))->toThrow(InvalidArgumentException::class, 'outside the attribution window')
+            ->and(AffiliateConversion::query()->count())->toBe(0);
+        $attribution->update(['expires_at' => $at->addSecond()]);
+
+        $actor = 'customer';
+        $access = Mockery::mock(ConversionEvidenceClaimAccess::class);
+        $access->shouldReceive('actorReference')->andReturnUsing(function () use (&$actor): string {
+            return $actor;
+        });
+        app()->instance(ConversionEvidenceClaimAccess::class, $access);
+        $evidenceClaims = app(ConversionEvidenceClaims::class);
+        $deadline = CarbonImmutable::now()->addDay();
+        $claim = $evidenceClaims->submit('merchant-1', 'payment-1', 'installment_paid', 6000, 'MYR', 'receipt-1', 'claim-1', $deadline);
+        $actor = 'reviewer';
+        $resolved = $evidenceClaims->transition('merchant-1', $claim->id, ConversionEvidenceClaimAction::Corroborate, 'review-1', 1, reasonCode: 'verified', appealDeadline: $deadline);
+
+        expect($resolved->reportedMinor)->toBe(6000)
+            ->and($resolved->verifiedRevenueMinor)->toBe(4000)
+            ->and(AffiliateConversion::query()->count())->toBe(0)
+            ->and(fn () => $posting->postVerifiedService('merchant-1', 'payment-1', 'installment_paid'))->toThrow(MerchantEventIdentityConflict::class)
+            ->and(MerchantEventPosting::query()->count())->toBe(0);
+
+        $approval = Mockery::mock(VerifiedServiceAuthorization::class);
+        $approval->shouldReceive('approvalReference')->with($event, 'engine')->once()->andReturnNull();
+        app()->instance(VerifiedServiceAuthorization::class, $approval);
+        expect(fn () => $posting->postVerifiedService('merchant-1', 'payment-1', 'installment_paid'))->toThrow(MerchantEventIdentityConflict::class)
+            ->and(AffiliateConversion::query()->count())->toBe(0);
+
+        $approved = Mockery::mock(VerifiedServiceAuthorization::class);
+        $approved->shouldReceive('approvalReference')->with($event, 'engine')->once()->andReturn('approved-service-policy-1');
+        app()->instance(VerifiedServiceAuthorization::class, $approved);
+
+        $job = ReconcileVerifiedServicePayment::forCurrentOwner('merchant-1', 'payment-1', 'installment_paid');
+        expect(fn () => $job->handle($posting))->toThrow(InvalidArgumentException::class)
+            ->and(AffiliateConversion::query()->count())->toBe(0);
+        $job->handle($posting);
+
+        $first = app(MerchantLedger::class)->findPosting(VerifiedServicePosting::SOURCE, 'merchant-1', 'payment-1', 'installment_paid') ?? throw new RuntimeException('Reconciled service posting missing.');
+        $program->update(['default_commission_rate_basis_points' => 9000]);
+        $second = $posting->postVerifiedService('merchant-1', 'payment-1', 'installment_paid');
+
+        expect($first->commissionMinor)->toBe(600)
+            ->and($second->id)->toBe($first->id)
+            ->and($second->commissionMinor)->toBe(600)
+            ->and(AffiliateConversion::query()->count())->toBe(1)
+            ->and(MerchantEventPosting::query()->sole()->route)->toBe('engine')
+            ->and(MerchantEventPosting::query()->sole()->service_approval_hash)->toBeString();
+
+        $connection = (new AffiliateConversion)->getConnection();
+        expect(fn () => $connection->transaction(fn () => app(MerchantEventIdentityClaims::class)->bindPosting($event, 'network', spl_object_id($connection))))->toThrow(MerchantEventIdentityConflict::class)
+            ->and(fn () => app(MerchantLedger::class)->postExternalConversion(new ExternalConversion(VerifiedServicePosting::SOURCE, 'merchant-1', 'forged', $affiliate->id, 4000, 'MYR', 'payment-2', 9000, $at)))->toThrow(InvalidArgumentException::class)
+            ->and(fn () => AffiliateConversion::query()->sole()->update(['commission_minor' => 9999]))->toThrow(LogicException::class);
+
+        expect(fn () => app(MerchantLedger::class)->adjustPosted(VerifiedServicePosting::SOURCE, 'merchant-1', 'payment-1', 'forged', -1000, -900, 'unverified', 'installment_paid'))->toThrow(InvalidArgumentException::class)
+            ->and(fn () => $posting->correctVerifiedService('merchant-1', 'payment-1', 'installment_paid', 'refund-1'))->toThrow(InvalidArgumentException::class);
+
+        $payout = null;
+
+        if ($settleBeforeRefund) {
+            $conversion = AffiliateConversion::query()->findOrFail($first->id);
+            $balance = AffiliateBalance::query()->where('affiliate_id', $affiliate->id)->where('currency', 'MYR')->where('payer_reference', $conversion->payer_reference)->sole();
+            expect($conversion->status->equals(QualifiedConversion::class))->toBeTrue()
+                ->and($balance->holding_minor)->toBe(600)
+                ->and($balance->available_minor)->toBe(0)
+                ->and(app(ConversionMaturity::class)->mature($first->id))->toBeFalse()
+                ->and(fn () => app(CreatePayout::class)->handle([$first->id]))->toThrow(InvalidArgumentException::class);
+
+            config()->set('affiliates.payouts.maturity_days', 0);
+            expect(app(ConversionMaturity::class)->mature($first->id))->toBeTrue()
+                ->and(app(ConversionMaturity::class)->mature($first->id))->toBeFalse()
+                ->and($conversion->refresh()->status->equals(ApprovedConversion::class))->toBeTrue()
+                ->and($balance->refresh()->holding_minor)->toBe(0)
+                ->and($balance->available_minor)->toBe(600);
+
+            $payout = app(CreatePayout::class)->handle([$first->id]);
+            expect($payout->total_minor)->toBe(600)
+                ->and($payout->payer_reference)->toBe($conversion->payer_reference)
+                ->and($balance->refresh()->available_minor)->toBe(0)
+                ->and(fn () => app(UpdatePayoutStatus::class)->handle($payout, 'completed'))->toThrow(PayoutCompletionBlockedException::class);
+
+            app()->instance(PayoutSettlementVerifier::class, new FixturePayoutSettlementVerifier);
+            $payout = app(UpdatePayoutStatus::class)->handle($payout->refresh(), 'completed');
+            expect($payout->status->equals(CompletedPayout::class))->toBeTrue()
+                ->and($payout->settlement_confirmation_key)->not->toBeNull()
+                ->and($conversion->refresh()->status->equals(PaidConversion::class))->toBeTrue()
+                ->and($conversion->affiliate_payout_id)->toBe($payout->id);
+        }
+
+        $correctionAt = CarbonImmutable::now()->startOfSecond();
+        $refund = new VerifiedMerchantCorrection('pos', 'refund-event-1', 'pos', 'event-1', 'merchant-1', 'payment-1', 'installment_paid', 'refund-1', 'adjust', 4000, 3000, 'MYR', $correctionAt);
+        $full = new VerifiedMerchantCorrection('pos', 'refund-event-2', 'pos', 'event-1', 'merchant-1', 'payment-1', 'installment_paid', 'refund-2', 'adjust', 3000, 0, 'MYR', $correctionAt);
+        $corrections = Mockery::mock(MerchantCorrectionEvidenceVerifier::class);
+        $corrections->shouldReceive('verify')->with('merchant-1', 'payment-1', 'installment_paid', 'refund-1', 'adjust')->twice()->andReturn($refund);
+        $corrections->shouldReceive('verify')->with('merchant-1', 'payment-1', 'installment_paid', 'refund-2', 'adjust')->once()->andReturn($full);
+        app()->instance(MerchantCorrectionEvidenceVerifier::class, $corrections);
+
+        $adjustment = $posting->correctVerifiedService('merchant-1', 'payment-1', 'installment_paid', 'refund-1');
+        expect($adjustment->commissionMinor)->toBe(-150)
+            ->and($posting->correctVerifiedService('merchant-1', 'payment-1', 'installment_paid', 'refund-1')->id)->toBe($adjustment->id)
+            ->and($posting->correctVerifiedService('merchant-1', 'payment-1', 'installment_paid', 'refund-2')->commissionMinor)->toBe(-450)
+            ->and(AffiliateConversion::query()->count())->toBe(3)
+            ->and((int) AffiliateConversion::query()->sum('commission_minor'))->toBe(0)
+            ->and((int) AffiliateConversion::query()->sum('value_minor'))->toBe(0);
+
+        if ($payout !== null) {
+            expect($payout->refresh()->total_minor)->toBe(600)
+                ->and($payout->status->equals(CompletedPayout::class))->toBeTrue()
+                ->and(AffiliateConversion::query()->findOrFail($first->id)->status->equals(PaidConversion::class))->toBeTrue()
+                ->and(AffiliateBalance::query()->where('affiliate_id', $affiliate->id)->where('currency', 'MYR')->where('payer_reference', $payout->payer_reference)->sole()->available_minor)->toBe(-600);
+        }
+    });
+})->with(['refund before settlement' => [false], 'refund after verified settlement' => [true]]);

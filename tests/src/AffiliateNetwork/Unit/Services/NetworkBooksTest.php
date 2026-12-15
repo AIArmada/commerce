@@ -8,22 +8,37 @@ use AIArmada\AffiliateNetwork\Data\NetworkConversionDraft;
 use AIArmada\AffiliateNetwork\Data\NetworkPostedConversion;
 use AIArmada\AffiliateNetwork\Events\NetworkConversionRecorded;
 use AIArmada\AffiliateNetwork\Exceptions\CapExceededException;
+use AIArmada\AffiliateNetwork\Features\Attribution\Actions\AssignOfferCoupon;
+use AIArmada\AffiliateNetwork\Features\Attribution\Actions\CreateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\AdjustConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\ConfirmConversionLeg;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\FulfillConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\PostConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\RecordNetworkConversion;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\ReverseConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\SupersedeConversionLeg;
+use AIArmada\AffiliateNetwork\Features\Ledger\EntryPoints\Listeners\RecordProvisionalNetworkConversion;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Queries\LedgerReconciliationQuery;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
+use AIArmada\AffiliateNetwork\Platform\AttributionCookie;
 use AIArmada\Affiliates\Enums\CommissionType;
+use AIArmada\Affiliates\Enums\MembershipStatus;
+use AIArmada\Affiliates\Enums\ProgramStatus;
+use AIArmada\Affiliates\Features\Commissions\Models\AffiliateCommissionPromotion;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateBalance;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\RejectedConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
+use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
 use AIArmada\Affiliates\States\Active as AffiliateActive;
+use AIArmada\Links\Models\LinkClick;
+use AIArmada\Orders\Events\CommissionAttributionRequired;
+use AIArmada\Orders\Models\Order;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Event;
 
 function booksFixtures(array $offerAttributes = []): AffiliateOfferLink
@@ -38,10 +53,10 @@ function booksFixtures(array $offerAttributes = []): AffiliateOfferLink
         'currency' => 'MYR',
     ], $offerAttributes));
 
-    return AffiliateOfferLink::factory()->forOffer($offer)->forAffiliateId('books-aff-1')->create();
+    return AffiliateOfferLink::factory()->forOffer($offer)->forAffiliateId((string) createTestAffiliate()->getKey())->create();
 }
 
-function postBooksLeg(AffiliateOfferLink $link, int $revenueMinor, string $currency, string $reference, LegStatus $status = LegStatus::Posted): NetworkConversionLeg
+function postBooksLeg(AffiliateOfferLink $link, int $revenueMinor, string $currency, string $reference, LegStatus $status = LegStatus::Posted, ?int $commissionMinor = null): NetworkConversionLeg
 {
     return app(PostConversionLeg::class)->execute(
         offerId: (string) $link->offer_id,
@@ -49,6 +64,7 @@ function postBooksLeg(AffiliateOfferLink $link, int $revenueMinor, string $curre
         revenueMinor: $revenueMinor,
         currency: $currency,
         externalReference: $reference,
+        externalCommission: $link->offer->managed_program_id === null ? externalNetworkCommission((string) $link->offer_id, $reference, $commissionMinor ?? (int) round($revenueMinor / 10), (string) $link->offer->currency) : null,
         status: $status,
         linkId: (string) $link->getKey(),
     );
@@ -64,20 +80,20 @@ final class RecordingNetworkLedgerFake implements NetworkLedger
         return null;
     }
 
-    public function findPosted(string $linkId, string $externalReference, string $eventType = 'purchase'): ?NetworkPostedConversion
+    public function findPosted(string $siteId, string $externalReference, string $eventType = 'purchase'): ?NetworkPostedConversion
     {
         return null;
     }
 
-    public function voidPosting(string $linkId, string $externalReference, string $reason, string $eventType = 'purchase'): ?NetworkPostedConversion
+    public function voidPosting(string $siteId, string $externalReference, string $reason, string $eventType = 'purchase'): ?NetworkPostedConversion
     {
-        $this->voided[] = [$linkId, $externalReference, $reason, $eventType];
+        $this->voided[] = [$siteId, $externalReference, $reason, $eventType];
 
         return null;
     }
 
     public function adjustPosting(
-        string $sourceRef,
+        string $siteId,
         string $externalReference,
         string $adjustmentReference,
         int $deltaRevenueMinor,
@@ -140,21 +156,18 @@ describe('ledger leg actions', function (): void {
             ->and(NetworkConversionLeg::query()->count())->toBe(1);
     });
 
-    test('a missing offer yields zero commission in the requested currency', function (): void {
+    test('a missing offer cannot create a commercial obligation', function (): void {
         $link = booksFixtures();
-        $leg = postBooksLeg($link, 10000, 'MYR', 'BOOKS-MISSING-OFFER');
 
-        $leg = app(PostConversionLeg::class)->execute(
+        expect(fn () => app(PostConversionLeg::class)->execute(
             offerId: (string) Str::uuid(),
             affiliateId: (string) $link->affiliate_id,
             revenueMinor: 10000,
             currency: 'MYR',
-            externalReference: 'BOOKS-MISSING-OFFER-2',
+            externalReference: 'BOOKS-MISSING-OFFER',
             linkId: (string) $link->getKey(),
-        );
-
-        expect($leg->commission_minor)->toBe(0)
-            ->and($leg->commission_currency)->toBe('MYR');
+        ))->toThrow(InvalidArgumentException::class)
+            ->and(NetworkConversionLeg::query()->count())->toBe(0);
     });
 
     test('fixed rate wins over tiers and base', function (): void {
@@ -163,7 +176,7 @@ describe('ledger leg actions', function (): void {
             'volume_tiers' => [['min_volume_minor' => 0, 'rate_bp' => 5000, 'currency' => 'MYR']],
         ]);
 
-        $leg = postBooksLeg($link, 99999, 'MYR', 'BOOKS-FIXED');
+        $leg = postBooksLeg($link, 99999, 'MYR', 'BOOKS-FIXED', commissionMinor: 2500);
 
         expect($leg->commission_minor)->toBe(2500)
             ->and($leg->tier_rate_bp)->toBeNull();
@@ -178,14 +191,14 @@ describe('ledger leg actions', function (): void {
             ],
         ]);
 
-        $first = postBooksLeg($link, 60000, 'MYR', 'BOOKS-T1');
-        $second = postBooksLeg($link, 60000, 'MYR', 'BOOKS-T2');
+        $first = postBooksLeg($link, 60000, 'MYR', 'BOOKS-T1', commissionMinor: 6000);
+        $second = postBooksLeg($link, 60000, 'MYR', 'BOOKS-T2', commissionMinor: 12000);
 
         expect($first->commission_minor)->toBe(6000)
-            ->and($first->tier_rate_bp)->toBe(1000)
+            ->and($first->tier_rate_bp)->toBeNull()
             ->and($second->commission_minor)->toBe(12000)
-            ->and($second->tier_rate_bp)->toBe(2000)
-            ->and($second->tier_min_volume_minor)->toBe(100000);
+            ->and($second->tier_rate_bp)->toBeNull()
+            ->and($second->tier_min_volume_minor)->toBeNull();
     });
 
     test('currency mismatch does not earn a commission or inherit a tier', function (): void {
@@ -195,12 +208,12 @@ describe('ledger leg actions', function (): void {
 
         $other = AffiliateOfferLink::factory()
             ->forOffer($link->offer)
-            ->forAffiliateId('books-aff-2')
+            ->forAffiliateId((string) createTestAffiliate()->getKey())
             ->create();
 
         postBooksLeg($other, 500000, 'MYR', 'BOOKS-TX');
 
-        $leg = postBooksLeg($link, 60000, 'USD', 'BOOKS-T3');
+        $leg = postBooksLeg($link, 60000, 'USD', 'BOOKS-T3', commissionMinor: 0);
 
         expect($leg->commission_minor)->toBe(0)
             ->and($leg->tier_rate_bp)->toBeNull();
@@ -231,7 +244,7 @@ describe('ledger leg actions', function (): void {
         $link = booksFixtures();
         $link->offer->update(['currency' => 'USD']);
 
-        $leg = postBooksLeg($link, 12345, 'MYR', 'BOOKS-FX');
+        $leg = postBooksLeg($link, 12345, 'MYR', 'BOOKS-FX', commissionMinor: 0);
 
         expect($leg->revenue_minor)->toBe(12345)
             ->and($leg->revenue_currency)->toBe('MYR')
@@ -255,6 +268,39 @@ describe('ledger leg actions', function (): void {
 
         expect($superseded->status)->toBe(LegStatus::Superseded)
             ->and($superseded->metadata['superseded_reason'])->toBe('engine_won');
+    });
+
+    test('confirming a provisional leg reserves merchant funds exactly once', function (): void {
+        $link = booksFixtures();
+        $site = AffiliateSite::query()->findOrFail($link->site_id);
+        $site->update(['prepaid_balance_minor' => 1500, 'budget_currency' => 'MYR']);
+
+        $leg = postBooksLeg($link, 10000, 'MYR', 'BOOKS-FUND-CONFIRM', LegStatus::Provisional);
+
+        expect($site->fresh()->prepaid_balance_minor)->toBe(1500);
+
+        $confirm = app(ConfirmConversionLeg::class);
+        $confirm->execute($leg);
+        $confirm->execute($leg);
+
+        expect($site->fresh()->prepaid_balance_minor)->toBe(500)
+            ->and($leg->fresh()->status)->toBe(LegStatus::Posted);
+
+        app(ReverseConversionLeg::class)->execute((string) $leg->getKey(), 'refund');
+
+        expect($site->fresh()->prepaid_balance_minor)->toBe(1500);
+    });
+
+    test('insufficient funds prevent provisional confirmation without creating a payable leg', function (): void {
+        $link = booksFixtures();
+        $site = AffiliateSite::query()->findOrFail($link->site_id);
+        $site->update(['prepaid_balance_minor' => 500, 'budget_currency' => 'MYR']);
+
+        $leg = postBooksLeg($link, 10000, 'MYR', 'BOOKS-FUND-DENIED', LegStatus::Provisional);
+
+        expect(fn () => app(ConfirmConversionLeg::class)->execute($leg))->toThrow(CapExceededException::class)
+            ->and($leg->fresh()->status)->toBe(LegStatus::Provisional)
+            ->and($site->fresh()->prepaid_balance_minor)->toBe(500);
     });
 
     test('reverse marks the leg and posts a negated companion', function (): void {
@@ -318,7 +364,7 @@ describe('ledger leg actions', function (): void {
         $second = app(ReverseConversionLeg::class)->execute((string) $leg->getKey(), 'chargeback');
 
         expect($second->getKey())->toBe($first->getKey())
-            ->and($fake->voided)->toBe([[(string) $link->getKey(), 'BOOKS-REVOID', 'chargeback', 'purchase']]);
+            ->and($fake->voided)->toBe([[(string) $link->site_id, 'BOOKS-REVOID', 'chargeback', 'purchase']]);
     });
 
     test('reversing a companion is an idempotent no-op', function (): void {
@@ -380,6 +426,7 @@ test('reversing a leg voids the merchant posting with balanced money', function 
         revenueMinor: 89900,
         currency: 'MYR',
         externalReference: 'VOID-E2E-1',
+        externalCommission: externalNetworkCommission((string) $offer->getKey(), 'VOID-E2E-1', 8990, 'MYR'),
         linkId: (string) $link->getKey(),
     );
 
@@ -431,4 +478,142 @@ it('binds a conversion replay to its original revenue currency', function (): vo
         ->toThrow(InvalidArgumentException::class, 'Conversion idempotency key is already bound to different terms.');
 
     expect($first->fresh()->revenue_currency)->toBe('MYR');
+});
+
+it('commits canonical managed commission and reserves funding atomically only once', function (): void {
+    $affiliate = Affiliate::create([
+        'code' => 'MANAGED-' . uniqid(),
+        'name' => 'Managed Creator',
+        'status' => AffiliateActive::class,
+        'commission_type' => CommissionType::Percentage,
+        'commission_rate' => 1000,
+        'currency' => 'MYR',
+    ]);
+    $program = AffiliateProgram::create([
+        'name' => 'Managed Program',
+        'status' => ProgramStatus::Active,
+        'commission_type' => CommissionType::Percentage,
+        'default_commission_rate_basis_points' => 2500,
+        'currency' => 'MYR',
+        'requires_approval' => false,
+    ]);
+    AffiliateProgramMembership::create([
+        'program_id' => $program->getKey(),
+        'affiliate_id' => $affiliate->getKey(),
+        'status' => MembershipStatus::Approved,
+        'applied_at' => now()->subMinutes(2),
+        'approved_at' => now()->subMinute(),
+    ]);
+    $promotion = AffiliateCommissionPromotion::create([
+        'program_id' => $program->getKey(),
+        'name' => 'Single-use commission',
+        'bonus_type' => 'flat',
+        'bonus_value' => 200,
+        'starts_at' => now()->subDay(),
+        'ends_at' => now()->addDay(),
+        'max_uses' => 1,
+        'current_uses' => 0,
+    ]);
+    $site = AffiliateSite::factory()->verified()->create([
+        'prepaid_balance_minor' => 1000,
+        'budget_currency' => 'MYR',
+    ]);
+    $offer = AffiliateOffer::factory()->published()->forSite($site)->create([
+        'managed_program_id' => $program->getKey(),
+        'requires_approval' => false,
+        'rate_base_bp' => 1000,
+        'rate_fixed_minor' => null,
+        'currency' => 'MYR',
+        'network_fee_bp' => 2000,
+    ]);
+    $link = app(CreateOfferLink::class)->execute((string) $offer->getKey(), (string) $affiliate->getKey());
+
+    config(['affiliate-network.checkout.enabled' => true]);
+    $clickedAt = CarbonImmutable::now()->subSeconds(30);
+    $click = LinkClick::create([
+        'link_id' => $link->link_id,
+        'subject_type' => $link->link->subject_type,
+        'subject_id' => $link->canonical_tracking_link_id,
+        'occurred_at' => $clickedAt,
+        'is_bot' => false,
+    ]);
+    $order = Order::factory()->paid()->create([
+        'order_number' => 'MANAGED-ATOMIC',
+        'grand_total' => 10000,
+        'currency' => 'MYR',
+        'metadata' => ['network_attribution' => AttributionCookie::sign([
+            'link_code' => (string) $link->trackedSlug(),
+            'affiliate_id' => $affiliate->id,
+            'offer_id' => $offer->id,
+            'site_id' => $site->id,
+            'click_id' => $click->id,
+            'clicked_at' => $clickedAt->toIso8601String(),
+        ])],
+    ]);
+    app(RecordProvisionalNetworkConversion::class)->handle(new CommissionAttributionRequired($order));
+    $leg = NetworkConversionLeg::query()->sole();
+    $metadata = $order->fresh()->metadata;
+    $metadata['engine_touch_at'] = null;
+    $metadata['attribution_winner'] = 'network';
+    $metadata['attribution_decision_reason'] = 'engine_unattributed';
+    $order->update(['metadata' => $metadata]);
+
+    expect($leg->commission_minor)->toBe(2700)
+        ->and($promotion->fresh()->current_uses)->toBe(0)
+        ->and($site->fresh()->prepaid_balance_minor)->toBe(1000);
+
+    $confirm = app(ConfirmConversionLeg::class);
+
+    expect(fn () => $confirm->execute($leg))->toThrow(CapExceededException::class)
+        ->and($leg->fresh()->status)->toBe(LegStatus::Provisional)
+        ->and($promotion->fresh()->current_uses)->toBe(0)
+        ->and($site->fresh()->prepaid_balance_minor)->toBe(1000);
+
+    $site->update(['prepaid_balance_minor' => 5000]);
+    $confirmed = $confirm->execute($leg);
+    $confirm->execute($leg);
+
+    expect($confirmed->status)->toBe(LegStatus::Posted)
+        ->and($confirmed->commission_minor)->toBe(2700)
+        ->and($confirmed->fee_minor)->toBe(540)
+        ->and($confirmed->payout_minor)->toBe(2160)
+        ->and($promotion->fresh()->current_uses)->toBe(1)
+        ->and($site->fresh()->prepaid_balance_minor)->toBe(2300);
+
+    $fulfill = app(FulfillConversionLeg::class);
+    $fulfill->execute((string) $leg->getKey());
+    $fulfill->execute((string) $leg->getKey());
+
+    $conversion = AffiliateConversion::query()->where('external_reference', 'MANAGED-ATOMIC')->sole();
+
+    expect($conversion->affiliate_program_id)->toBe($program->getKey())
+        ->and($conversion->commission_minor)->toBe(2160)
+        ->and($promotion->fresh()->current_uses)->toBe(1)
+        ->and($site->fresh()->prepaid_balance_minor)->toBe(2300);
+
+    $program->update(['default_commission_rate_basis_points' => 9000]);
+    $promotion->update(['bonus_value' => 999]);
+
+    $adjustment = app(AdjustConversionLeg::class)->execute((string) $leg->getKey(), 'MANAGED-CORRECTION', null, 'partial refund', 6000);
+
+    expect($adjustment->commission_minor)->toBe(-1000)
+        ->and($adjustment->fee_minor)->toBe(-200)
+        ->and($adjustment->payout_minor)->toBe(-800)
+        ->and($site->fresh()->prepaid_balance_minor)->toBe(3300)
+        ->and($promotion->fresh()->current_uses)->toBe(1);
+});
+
+it('requires canonical program membership before issuing a managed promotion link or coupon', function (): void {
+    $affiliate = createTestAffiliate();
+    $site = AffiliateSite::factory()->verified()->create();
+    $offer = AffiliateOffer::factory()->published()->forSite($site)->create([
+        'requires_approval' => false,
+        'currency' => 'MYR',
+    ]);
+    manageNetworkOffer($offer, $affiliate);
+
+    AffiliateProgramMembership::query()->where('program_id', $offer->managed_program_id)->delete();
+
+    expect(fn () => app(CreateOfferLink::class)->execute((string) $offer->getKey(), (string) $affiliate->getKey()))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => app(AssignOfferCoupon::class)->execute((string) $offer->getKey(), (string) $affiliate->getKey(), 'UNAPPROVED'))->toThrow(InvalidArgumentException::class);
 });

@@ -21,15 +21,16 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Actions\FulfillConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\GenerateMerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\IssueMerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\LockMaturedLegs;
-use AIArmada\AffiliateNetwork\Features\Ledger\Actions\MarkMerchantStatementPaid;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\PostConversionLeg;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\RecordMerchantPayment;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\ReverseConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\VoidMerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
-use AIArmada\AffiliateNetwork\Features\Ledger\Queries\CreatorBalancesQuery;
+use AIArmada\AffiliateNetwork\Features\Ledger\Queries\CreatorCommercialSummaryQuery;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\Event;
 
 function powerAffiliate(): Affiliate
@@ -66,10 +67,10 @@ function powerPost(AffiliateOffer $offer, Affiliate $affiliate, string $referenc
         revenueMinor: $revenue,
         currency: 'MYR',
         externalReference: $reference,
+        externalCommission: externalNetworkCommission((string) $offer->getKey(), $reference, $extra['commission_minor'] ?? (int) round($revenue / 10), 'MYR', $extra['event_type'] ?? 'purchase'),
         linkId: $extra['link_id'] ?? null,
         linkCode: $extra['link_code'] ?? null,
         couponCode: $extra['coupon_code'] ?? null,
-        couponId: $extra['coupon_id'] ?? null,
         eventType: $extra['event_type'] ?? 'purchase',
         status: $extra['status'] ?? LegStatus::Posted,
     );
@@ -86,7 +87,7 @@ describe('power feature: validation and locking window', function (): void {
         expect($leg->status)->toBe(LegStatus::Pending)
             ->and($leg->locks_at)->not->toBeNull();
 
-        $locked = app(LockMaturedLegs::class)->execute(CarbonImmutable::now()->addDays(8));
+        $locked = CarbonImmutable::withTestNow(CarbonImmutable::now()->addDays(8), fn (): array => app(LockMaturedLegs::class)->execute());
 
         $fresh = $leg->fresh();
 
@@ -97,18 +98,50 @@ describe('power feature: validation and locking window', function (): void {
         Event::assertDispatched(ConversionLocked::class);
     });
 
+    test('future maturity cutoffs cannot post or fulfill pending legs', function (): void {
+        $leg = powerPost(powerOffer(['locking_days' => 7]), powerAffiliate(), 'LOCK-FUTURE');
+
+        expect(fn () => app(LockMaturedLegs::class)->execute(CarbonImmutable::now()->addDays(8)))
+            ->toThrow(InvalidArgumentException::class, 'Maturity cutoff cannot be in the future.')
+            ->and($leg->fresh()->status)->toBe(LegStatus::Pending)
+            ->and($leg->fresh()->fulfilled_at)->toBeNull();
+    });
+
+    test('maturity is rechecked after selecting candidate legs', function (): void {
+        $leg = powerPost(powerOffer(['locking_days' => 7]), powerAffiliate(), 'LOCK-RECHECK');
+        $asOf = CarbonImmutable::now()->addDays(8);
+        $rescheduled = false;
+
+        Event::listen(QueryExecuted::class, function (QueryExecuted $event) use ($leg, $asOf, &$rescheduled): void {
+            if ($rescheduled || ! str_starts_with($event->sql, 'select') || ! str_contains($event->sql, $leg->getTable()) || ! str_contains($event->sql, 'locks_at')) {
+                return;
+            }
+
+            $rescheduled = true;
+
+            NetworkConversionLeg::query()->whereKey($leg->getKey())->update(['locks_at' => $asOf->addDay()]);
+        });
+
+        expect(CarbonImmutable::withTestNow($asOf, fn (): array => app(LockMaturedLegs::class)->execute($asOf)))->not->toContain((string) $leg->getKey())
+            ->and($rescheduled)->toBeTrue()
+            ->and($leg->fresh()->status)->toBe(LegStatus::Pending)
+            ->and($leg->fresh()->fulfilled_at)->toBeNull();
+    });
+
     test('the lock-matured-legs command locks matured legs', function (): void {
         $offer = powerOffer(['locking_days' => 3]);
         $leg = powerPost($offer, powerAffiliate(), 'LOCK-CMD', 20000);
 
-        $this->artisan('affiliate-network:lock-matured', [
-            '--as-of' => CarbonImmutable::now()->addDays(5)->toIso8601String(),
-        ])->assertSuccessful();
+        CarbonImmutable::withTestNow(CarbonImmutable::now()->addDays(5), function (): void {
+            $this->artisan('affiliate-network:lock-matured', [
+                '--as-of' => CarbonImmutable::now()->toIso8601String(),
+            ])->assertSuccessful();
+        });
 
         expect($leg->fresh()->status)->toBe(LegStatus::Posted);
     });
 
-    test('creator balances expose pending, payable, paid and clawback buckets', function (): void {
+    test('creator commercial outcomes distinguish pending, unfulfilled, recorded fulfillment and reversals', function (): void {
         $affiliate = powerAffiliate();
 
         $pendingOffer = powerOffer(['locking_days' => 5]);
@@ -121,13 +154,13 @@ describe('power feature: validation and locking window', function (): void {
         app(FulfillConversionLeg::class)->execute((string) $reverseTarget->getKey());
         app(ReverseConversionLeg::class)->execute((string) $reverseTarget->getKey(), 'refund');
 
-        $balances = app(CreatorBalancesQuery::class)->for((string) $affiliate->getKey())['MYR'];
+        $balances = app(CreatorCommercialSummaryQuery::class)->for((string) $affiliate->getKey())['MYR'];
 
         expect($pending->fresh()->status)->toBe(LegStatus::Pending)
             ->and($balances->pendingMinor)->toBe($pending->payout_minor)
-            ->and($balances->paidMinor)->toBe($posted->payout_minor)
+            ->and($balances->recordedFulfillmentMinor)->toBe($posted->payout_minor)
             ->and($balances->reversedMinor)->toBe(0)
-            ->and($balances->netPayableMinor)->toBe($balances->payableMinor - $reverseTarget->payout_minor);
+            ->and($balances->postFulfillmentReversalMinor)->toBe(-$reverseTarget->payout_minor);
     });
 });
 
@@ -148,13 +181,23 @@ describe('power feature: merchant billing and statements', function (): void {
             ->and($statement->leg_count)->toBe(1)
             ->and($leg->fresh()->statement_id)->toBe($statement->getKey());
 
+        expect(fn () => app(RecordMerchantPayment::class)->execute((string) $statement->getKey(), 'WIRE-1'))
+            ->toThrow(InvalidArgumentException::class, 'Only issued statements');
+
         $issued = app(IssueMerchantStatement::class)->execute((string) $statement->getKey());
         expect($issued->status)->toBe(SettlementStatus::Issued)
             ->and($issued->due_at)->not->toBeNull();
 
-        $paid = app(MarkMerchantStatementPaid::class)->execute((string) $statement->getKey(), 'WIRE-1');
+        expect(fn () => app(RecordMerchantPayment::class)->execute((string) $statement->getKey(), '  '))
+            ->toThrow(InvalidArgumentException::class, 'nonempty payment reference');
+
+        $paid = app(RecordMerchantPayment::class)->execute((string) $statement->getKey(), 'WIRE-1');
         expect($paid->status)->toBe(SettlementStatus::Paid)
-            ->and($paid->payment_reference)->toBe('WIRE-1');
+            ->and($paid->payments()->sole()->reference)->toBe('WIRE-1');
+
+        expect(app(RecordMerchantPayment::class)->execute((string) $statement->getKey(), 'WIRE-1')->paid_at->equalTo($paid->paid_at))->toBeTrue()
+            ->and(fn () => app(RecordMerchantPayment::class)->execute((string) $statement->getKey(), 'WIRE-2'))
+            ->toThrow(InvalidArgumentException::class, 'conflicts');
 
         $second = powerPost($offer, powerAffiliate(), 'STMT-2', 10000);
         $voidable = app(GenerateMerchantStatement::class)->execute(
@@ -186,7 +229,8 @@ describe('power feature: merchant billing and statements', function (): void {
         expect(fn () => app(FulfillConversionLeg::class)->execute((string) $leg->getKey()))
             ->toThrow(RuntimeException::class, 'Pay-when-paid');
 
-        app(MarkMerchantStatementPaid::class)->execute((string) $statement->getKey());
+        app(IssueMerchantStatement::class)->execute((string) $statement->getKey());
+        app(RecordMerchantPayment::class)->execute((string) $statement->getKey(), 'WIRE-HOLD');
 
         $fulfilled = app(FulfillConversionLeg::class)->execute((string) $leg->getKey());
 
@@ -262,16 +306,45 @@ describe('power feature: partial refund and multi-event CPA', function (): void 
         $link = AffiliateOfferLink::factory()->forOffer($offer)->forAffiliateId((string) $affiliate->getKey())->create();
         $leg = powerPost($offer, $affiliate, 'ADJ-1', 100000, ['link_id' => (string) $link->getKey(), 'link_code' => $link->link->slug]);
 
-        $adjustment = app(AdjustConversionLeg::class)->execute((string) $leg->getKey(), 'ADJ-REF-1', -50000, 'partial refund');
+        expect(fn () => app(AdjustConversionLeg::class)->execute((string) $leg->getKey(), 'NO-EVIDENCE', -50000, 'partial refund'))->toThrow(InvalidArgumentException::class);
+
+        $adjustment = app(AdjustConversionLeg::class)->execute((string) $leg->getKey(), 'ADJ-REF-1', -50000, 'partial refund', newCommissionMinor: 5000, commissionEvidenceReference: 'EVID-ADJ-REF-1');
 
         expect($adjustment->revenue_minor)->toBe(-50000)
             ->and($adjustment->commission_minor)->toBe(-5000)
             ->and($adjustment->parent_leg_id)->toBe((string) $leg->getKey());
 
-        $again = app(AdjustConversionLeg::class)->execute((string) $leg->getKey(), 'ADJ-REF-1', -50000, 'retry');
+        $again = app(AdjustConversionLeg::class)->execute((string) $leg->getKey(), 'ADJ-REF-1', -50000, 'retry', newCommissionMinor: 5000, commissionEvidenceReference: 'EVID-ADJ-REF-1');
 
         expect($again->getKey())->toBe($adjustment->getKey())
             ->and(NetworkConversionLeg::query()->where('parent_leg_id', $leg->getKey())->count())->toBe(1);
+    });
+
+    test('adjustments reserve additional funding without consuming a second conversion slot', function (): void {
+        $offer = powerOffer(['total_conversion_cap' => 1, 'total_payout_cap_minor' => 2000, 'network_fee_bp' => 0]);
+        $site = $offer->site;
+        $site->update(['prepaid_balance_minor' => 1800]);
+        $leg = powerPost($offer, powerAffiliate(), 'FUNDED-ADJ', 10000);
+        $action = app(AdjustConversionLeg::class);
+
+        $first = $action->execute((string) $leg->getKey(), 'UP-1', 5000, 'price correction', newCommissionMinor: 1500, commissionEvidenceReference: 'EVID-UP-1');
+        expect($first->commission_minor)->toBe(500)
+            ->and($site->fresh()->prepaid_balance_minor)->toBe(300);
+
+        expect(fn () => $action->execute((string) $leg->getKey(), 'UP-2', 4000, 'price correction', newCommissionMinor: 1900, commissionEvidenceReference: 'EVID-UP-2'))
+            ->toThrow(CapExceededException::class)
+            ->and($site->fresh()->prepaid_balance_minor)->toBe(300)
+            ->and(NetworkConversionLeg::query()->where('parent_leg_id', $leg->getKey())->count())->toBe(1);
+
+        $site->update(['prepaid_balance_minor' => 1000]);
+        expect(fn () => $action->execute((string) $leg->getKey(), 'UP-3', 6000, 'price correction', newCommissionMinor: 2100, commissionEvidenceReference: 'EVID-UP-3'))
+            ->toThrow(CapExceededException::class)
+            ->and($site->fresh()->prepaid_balance_minor)->toBe(1000)
+            ->and(NetworkConversionLeg::query()->where('parent_leg_id', $leg->getKey())->count())->toBe(1);
+
+        $refund = $action->execute((string) $leg->getKey(), 'DOWN-1', -5000, 'refund', newCommissionMinor: 1000, commissionEvidenceReference: 'EVID-DOWN-1');
+        expect($refund->commission_minor)->toBe(-500)
+            ->and($site->fresh()->prepaid_balance_minor)->toBe(1500);
     });
 
     test('distinct events on one reference earn separate multi-event CPA', function (): void {
@@ -284,8 +357,8 @@ describe('power feature: partial refund and multi-event CPA', function (): void 
         ]);
         $affiliate = powerAffiliate();
 
-        $purchase = powerPost($offer, $affiliate, 'MULTI-1', 0, ['event_type' => 'purchase']);
-        $subscription = powerPost($offer, $affiliate, 'MULTI-1', 0, ['event_type' => 'subscription']);
+        $purchase = powerPost($offer, $affiliate, 'MULTI-1', 0, ['event_type' => 'purchase', 'commission_minor' => 1000]);
+        $subscription = powerPost($offer, $affiliate, 'MULTI-1', 0, ['event_type' => 'subscription', 'commission_minor' => 250]);
 
         expect($purchase->getKey())->not->toBe($subscription->getKey())
             ->and($purchase->commission_minor)->toBe(1000)
@@ -353,6 +426,7 @@ describe('power feature: restrictions and promotions enforcement', function (): 
             revenueMinor: 10000,
             currency: 'MYR',
             externalReference: 'RESTRICT-1',
+            externalCommission: externalNetworkCommission((string) $offer->getKey(), 'RESTRICT-1', 1000, 'MYR'),
         ))->not->toThrow(RestrictionViolatedException::class);
     });
 
@@ -367,10 +441,10 @@ describe('power feature: restrictions and promotions enforcement', function (): 
             ]],
         ]);
 
-        $leg = powerPost($offer, powerAffiliate(), 'PROMO-1', 10000);
+        $leg = powerPost($offer, powerAffiliate(), 'PROMO-1', 10000, ['commission_minor' => 1300]);
 
-        expect($leg->commission_minor)->toBe(1500)
-            ->and($leg->metadata['applied_promotion_id'])->toBe('bonus-1');
+        expect($leg->commission_minor)->toBe(1300)
+            ->and($leg->metadata)->not->toHaveKey('applied_promotion_id');
     });
 
     test('the catalog restriction evaluator flags a channel violation', function (): void {

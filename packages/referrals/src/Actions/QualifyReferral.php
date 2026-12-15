@@ -4,7 +4,14 @@ declare(strict_types=1);
 
 namespace AIArmada\Referrals\Actions;
 
+use AIArmada\Affiliates\Features\Attribution\Api\MerchantEventEvidenceVerifier;
+use AIArmada\Affiliates\Features\Attribution\Api\MerchantEventIdentityClaims;
+use AIArmada\Affiliates\Features\Attribution\Api\VerifiedMerchantEvent;
+use AIArmada\Affiliates\Features\Attribution\Api\VerifiedServiceAuthorization;
+use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Referrals\Actions\Results\ReferralQualificationResult;
+use AIArmada\Referrals\Contracts\VerifiedServiceIncentiveAuthorization;
 use AIArmada\Referrals\Enums\ReferralInviteStatus;
 use AIArmada\Referrals\Enums\ReferralRewardSide;
 use AIArmada\Referrals\Enums\ReferralRewardStatus;
@@ -16,6 +23,7 @@ use AIArmada\Referrals\Support\ReferralDatabase;
 use AIArmada\Referrals\Support\ReferralProgramGuard;
 use AIArmada\Referrals\Support\ReferralRewardSpecValidator;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use LogicException;
@@ -30,6 +38,43 @@ final class QualifyReferral
         string $businessKey,
         ?CarbonImmutable $occurredAt = null,
     ): ReferralQualificationResult {
+        return $this->qualify($inviteOrToken, $businessKey, $occurredAt, null);
+    }
+
+    public function verifiedService(string $inviteId, string $scopeReference, string $externalReference, string $eventType): ReferralQualificationResult
+    {
+        foreach ([$scopeReference, $externalReference] as $reference) {
+            if ($reference === '' || $reference !== mb_trim($reference) || mb_strlen($reference) > 120 || preg_match('/[\x00-\x1F\x7F]/', $reference) === 1) {
+                throw new InvalidArgumentException('Verified service incentive requires bounded commercial references.');
+            }
+        }
+
+        if (! interface_exists(MerchantEventEvidenceVerifier::class) || ! app()->bound(MerchantEventEvidenceVerifier::class)) {
+            throw new AuthorizationException('Verified service incentives require an independent payment verifier.');
+        }
+
+        $event = app(MerchantEventEvidenceVerifier::class)->verify($scopeReference, $externalReference, $eventType);
+
+        if ($event === null || ! VerifiedMerchantEvent::isPaidServiceType($eventType)
+            || $event->scopeReference !== $scopeReference || $event->externalReference !== $externalReference || $event->eventType !== $eventType
+            || $event->localOrderId !== null || $event->revenueMinor <= 0 || $event->occurredAt > CarbonImmutable::now()
+            || mb_trim($event->provider) === '' || mb_trim($event->providerEventId) === ''
+            || preg_match('/^[A-Z]{3}$/D', $event->currency) !== 1) {
+            throw new AuthorizationException('Verified service incentive evidence does not match the paid event.');
+        }
+
+        $event->assertAllocation();
+
+        return $this->qualify($inviteId, self::serviceBusinessKey($scopeReference, $externalReference, $eventType), $event->occurredAt, $event);
+    }
+
+    public static function serviceBusinessKey(string $scopeReference, string $externalReference, string $eventType): string
+    {
+        return 'verified-service-incentive:' . hash('sha256', json_encode([$scopeReference, $externalReference, $eventType], JSON_THROW_ON_ERROR));
+    }
+
+    private function qualify(ReferralInvite | string $inviteOrToken, string $businessKey, ?CarbonImmutable $occurredAt, ?VerifiedMerchantEvent $service): ReferralQualificationResult
+    {
         $businessKey = mb_trim($businessKey);
 
         if ($businessKey === '' || mb_strlen($businessKey) > 191) {
@@ -42,7 +87,7 @@ final class QualifyReferral
             ? (string) $inviteOrToken->getKey()
             : null;
 
-        $result = ReferralDatabase::connection()->transaction(function () use ($inviteOrToken, $businessKey, $at, $guard, $inviteId): array {
+        $result = ReferralDatabase::connection()->transaction(function () use ($inviteOrToken, $businessKey, $at, $guard, $inviteId, $service): array {
             $resolvedInvite = $inviteId !== null
                 ? $guard->invite($inviteId)
                 : $guard->inviteFromIdOrToken((string) $inviteOrToken);
@@ -53,7 +98,25 @@ final class QualifyReferral
                 ->lockForUpdate()
                 ->firstOrFail();
 
+            if ($service !== null) {
+                $owner = OwnerContext::resolveConfigured(OwnerScopeConfigFactory::fromConfig('referrals.owner'));
+                OwnerContext::assertResolvedOrExplicitGlobal($owner);
+                if ($program->getAttribute('owner_type') !== $owner?->getMorphClass() || $program->getAttribute('owner_id') !== ($owner === null ? null : (string) $owner->getKey())) {
+                    throw new AuthorizationException('Verified service incentives require the exact program owner.');
+                }
+            }
+
+            if ($service === null && ($program->qualifier_outcome === 'verified_service_paid'
+                || $invite->verified_service_identity !== null || str_starts_with($businessKey, 'verified-service-incentive:'))) {
+                throw new AuthorizationException('Paid service qualification requires the verified incentive entry point.');
+            }
+
             if (in_array($invite->status, [ReferralInviteStatus::Qualified, ReferralInviteStatus::Rewarded], true)) {
+                if ($service !== null && ($invite->qualification_business_key !== $businessKey
+                    || $invite->verified_service_identity !== $service->identityKey() || $invite->verified_service_terms !== $service->identityTermsHash())) {
+                    throw new LogicException('Referral qualification is already bound to a different verified event.');
+                }
+
                 return [
                     'result' => $this->storedResult($invite),
                     'qualified' => false,
@@ -110,6 +173,51 @@ final class QualifyReferral
                 ->validate($program->referrer_reward, $program->currency);
             $refereeSpec = app(ReferralRewardSpecValidator::class)
                 ->validate($program->referee_reward, $program->currency);
+
+            if ($service !== null) {
+                if ($program->qualifier_outcome !== 'verified_service_paid' || ! $program->isActiveAt($at) || $program->currency !== $service->currency
+                    || ($referrerSpec === null && $refereeSpec === null)
+                    || ($referrerSpec !== null && ! in_array($referrerSpec['driver'], ['reward_points', 'voucher'], true))
+                    || ($refereeSpec !== null && ! in_array($refereeSpec['driver'], ['reward_points', 'voucher'], true))
+                    || ($invite->referrer_type === $invite->accepted_by_type && $invite->referrer_id === $invite->accepted_by_id)) {
+                    throw new AuthorizationException('Verified service incentives require an active noncash program and distinct participants.');
+                }
+
+                foreach ([$referrerSpec, $refereeSpec] as $spec) {
+                    if (($spec['driver'] ?? null) === 'reward_points' && (! is_string($spec['family_key'] ?? null) || mb_trim($spec['family_key']) === '')) {
+                        throw new AuthorizationException('Verified service points require an explicit Rewards family.');
+                    }
+                }
+
+                $terms = hash('sha256', json_encode([
+                    $program->id, $invite->id, $invite->referrer_type, $invite->referrer_id,
+                    $invite->accepted_by_type, $invite->accepted_by_id, $program->currency, $referrerSpec, $refereeSpec,
+                ], JSON_THROW_ON_ERROR));
+                $eligibility = app()->bound(VerifiedServiceAuthorization::class)
+                    ? app(VerifiedServiceAuthorization::class)->approvalReference($service, 'incentive')
+                    : null;
+                $grant = app()->bound(VerifiedServiceIncentiveAuthorization::class)
+                    ? app(VerifiedServiceIncentiveAuthorization::class)->approvalReference($service, $invite->id, $program->id, $terms)
+                    : null;
+
+                foreach ([$eligibility, $grant] as $approval) {
+                    if ($approval === null || $approval === '' || $approval !== mb_trim($approval) || mb_strlen($approval) > 191
+                        || preg_match('/[\x00-\x1F\x7F]/', $approval) === 1) {
+                        throw new AuthorizationException('Verified service incentives require separate eligibility and frozen grant approval.');
+                    }
+                }
+
+                $claims = app(MerchantEventIdentityClaims::class);
+                $claims->assertSharedTransaction(spl_object_id(ReferralDatabase::connection()));
+                $claims->assertOrClaim($service);
+                $invite->forceFill([
+                    'verified_service_identity' => $service->identityKey(),
+                    'verified_service_terms' => $service->identityTermsHash(),
+                    'verified_service_revenue_minor' => $service->revenueMinor,
+                    'verified_service_currency' => $service->currency,
+                    'verified_service_approval_hash' => hash('sha256', json_encode([$eligibility, $grant, $terms, $service->identityTermsHash()], JSON_THROW_ON_ERROR)),
+                ]);
+            }
 
             if ($referrerSpec !== null) {
                 $rewards[] = $this->createReward(

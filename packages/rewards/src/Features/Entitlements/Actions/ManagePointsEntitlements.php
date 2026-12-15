@@ -34,7 +34,7 @@ final readonly class ManagePointsEntitlements implements RewardPointsEntitlement
         $beneficiaryRole = RewardBeneficiaryRole::from($role);
 
         (new RewardAward)->getConnection()->transaction(function () use ($businessKey, $recipientType, $recipientId, $beneficiaryRole, $familyKey, $expectedPoints): void {
-            (new EvaluateRewardSourceAction($businessKey, $recipientId, $beneficiaryRole, $recipientType, $familyKey))->handle($this->reader, $this->evaluate);
+            (new EvaluateRewardSourceAction($businessKey, $recipientId, $beneficiaryRole, $recipientType, $familyKey, onlyComponent: RewardComponent::Points))->handle($this->reader, $this->evaluate);
 
             $awards = $this->livePoints($businessKey, $recipientType, $recipientId, $beneficiaryRole)
                 ->when($familyKey !== null, static fn (Builder $query): Builder => $query->where('family_key', $familyKey))

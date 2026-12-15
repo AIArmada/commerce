@@ -472,7 +472,7 @@ class Affiliate extends Model implements Auditable
             return $this->pendingContactEmail;
         }
 
-        return OwnerContext::withOwner($this->owner, function (): ?string {
+        return OwnerContext::withOwner(OwnerContext::fromTypeAndIdOrFail($this->owner_type, $this->owner_id), function (): ?string {
             $contactMethod = $this->contactMethods()
                 ->where('type', 'email')
                 ->where('purpose', 'general')
@@ -490,7 +490,7 @@ class Affiliate extends Model implements Auditable
             return $this->pendingWebsiteUrl;
         }
 
-        return OwnerContext::withOwner($this->owner, function (): ?string {
+        return OwnerContext::withOwner(OwnerContext::fromTypeAndIdOrFail($this->owner_type, $this->owner_id), function (): ?string {
             $contactMethod = $this->contactMethods()
                 ->where('type', 'website')
                 ->where('purpose', 'general')
@@ -518,7 +518,7 @@ class Affiliate extends Model implements Auditable
             return;
         }
 
-        OwnerContext::withOwner($this->owner, fn () => app(ReplaceGeneralContactMethods::class)->execute($this, $changes));
+        OwnerContext::withOwner(OwnerContext::fromTypeAndIdOrFail($this->owner_type, $this->owner_id), fn () => app(ReplaceGeneralContactMethods::class)->execute($this, $changes));
 
         $this->pendingContactEmail = null;
         $this->contactEmailDirty = false;

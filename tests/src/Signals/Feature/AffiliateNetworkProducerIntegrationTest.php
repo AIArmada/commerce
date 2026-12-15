@@ -97,10 +97,9 @@ it('records real merchant network producers with canonical source ownership and 
             'owner_type' => $merchant->getMorphClass(), 'owner_id' => $merchant->getKey(),
         ]);
         $application = app(ApplyToOffer::class)->execute($offer->id, $affiliate->id);
-        $leg = app(RecordNetworkConversion::class)->execute($offer->id, $affiliate->id, 10000, 'MYR', 'signals-network-conversion');
-        app(RecordNetworkConversion::class)->execute($offer->id, $affiliate->id, 10000, 'MYR', 'signals-network-conversion');
+        $leg = app(RecordNetworkConversion::class)->execute($offer->id, $affiliate->id, 10000, 'MYR', 'signals-network-conversion', externalCommission: externalNetworkCommission($offer->id, 'signals-network-conversion', 1000, 'MYR'));
+        app(RecordNetworkConversion::class)->execute($offer->id, $affiliate->id, 10000, 'MYR', 'signals-network-conversion', externalCommission: externalNetworkCommission($offer->id, 'signals-network-conversion', 1000, 'MYR'));
         app(ProcessSignalInbox::class)->run();
-
         expect($property->events()->where('event_name', 'application.submitted')->count())->toBe(1)
             ->and($property->events()->where('event_name', 'application.approved')->count())->toBe(1)
             ->and($property->events()->where('event_name', 'network.conversion.recorded')->count())->toBe(1);

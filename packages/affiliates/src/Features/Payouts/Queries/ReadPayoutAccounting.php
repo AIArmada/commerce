@@ -59,6 +59,7 @@ final readonly class ReadPayoutAccounting implements PayoutAccountingReader
         ?string $existingConversionId,
         string $affiliateId,
         string $currency,
+        string $payerReference,
         int $connectionIdentity,
     ): void {
         $this->assertConnection($connectionIdentity);
@@ -74,6 +75,10 @@ final readonly class ReadPayoutAccounting implements PayoutAccountingReader
         }
 
         $payout->assertSingleAffiliateConversions($affiliateId, $existingConversionId);
+
+        if ($payerReference !== $payout->payer_reference) {
+            throw new InvalidArgumentException('Conversions must use the same legal payer as their payout.');
+        }
 
         $conversionCurrency = mb_strtoupper($currency);
         $payoutCurrency = mb_strtoupper($payout->currency);
@@ -106,6 +111,8 @@ final readonly class ReadPayoutAccounting implements PayoutAccountingReader
             $payout->owner_id,
             $payout->affiliate_payout_operation_id,
             (int) $payout->conversion_count,
+            $payout->payer_reference,
+            $payout->currency,
         );
     }
 

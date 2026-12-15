@@ -13,5 +13,6 @@ final readonly class PayoutReservationRecord
         public string $currency,
         public ?int $sequence,
         public bool $fundsReleased,
+        public string $payerReference,
     ) {}
 }

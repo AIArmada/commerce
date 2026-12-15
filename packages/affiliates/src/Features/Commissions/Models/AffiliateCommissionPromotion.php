@@ -68,13 +68,15 @@ class AffiliateCommissionPromotion extends Model implements Auditable
         return config('affiliates.database.tables.commission_promotions', 'affiliate_commission_promotions');
     }
 
-    public function isActive(): bool
+    public function isActive(?CarbonImmutable $at = null): bool
     {
-        if ($this->starts_at->isFuture()) {
+        $at ??= CarbonImmutable::now();
+
+        if ($this->starts_at->greaterThan($at)) {
             return false;
         }
 
-        if ($this->ends_at->isPast()) {
+        if ($this->ends_at->lessThan($at)) {
             return false;
         }
 
@@ -85,9 +87,9 @@ class AffiliateCommissionPromotion extends Model implements Auditable
         return true;
     }
 
-    public function appliesToAffiliate(string $affiliateId): bool
+    public function appliesToAffiliate(string $affiliateId, ?CarbonImmutable $at = null): bool
     {
-        if (! $this->isActive()) {
+        if (! $this->isActive($at)) {
             return false;
         }
 
@@ -98,10 +100,12 @@ class AffiliateCommissionPromotion extends Model implements Auditable
         return in_array($affiliateId, $this->affiliate_ids, true);
     }
 
-    public function scopeActive(Builder $query): Builder
+    public function scopeActive(Builder $query, ?CarbonImmutable $at = null): Builder
     {
-        return $query->where('starts_at', '<=', CarbonImmutable::now())
-            ->where('ends_at', '>=', CarbonImmutable::now())
+        $at ??= CarbonImmutable::now();
+
+        return $query->where('starts_at', '<=', $at)
+            ->where('ends_at', '>=', $at)
             ->where(function ($q): void {
                 $q->whereNull('max_uses')
                     ->orWhereColumn('current_uses', '<', 'max_uses');

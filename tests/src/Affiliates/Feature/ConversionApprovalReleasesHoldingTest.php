@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Affiliates\Features\Conversions\Actions\ApplyConversionAccounting;
 use AIArmada\Affiliates\Features\Conversions\Actions\ReverseAffiliateConversion;
+use AIArmada\Affiliates\Features\Conversions\Api\ConversionAdministration;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateBalance;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
@@ -184,3 +185,36 @@ test('approving a held conversion voids stale hold left by a downward adjustment
         ->and($balance->available_minor)->toBe(3000)
         ->and($balance->lifetime_earnings_minor)->toBe(3000);
 });
+
+test('cancelled conversion accounting writes roll back approval and can be retried', function (string $stage): void {
+    $conversion = createHeldConversion('HOLD-VETO-' . $stage);
+    $balance = AffiliateBalance::query()->where('affiliate_id', $conversion->affiliate_id)->firstOrFail();
+    $veto = true;
+
+    AffiliateBalance::updating(static function (AffiliateBalance $candidate) use ($stage, &$veto): bool {
+        return ! ($veto && $candidate->isDirty($stage === 'holding' ? 'holding_minor' : 'available_minor') && in_array($stage, ['holding', 'available'], true));
+    });
+    AffiliateConversion::saving(static function (AffiliateConversion $candidate) use ($stage, &$veto): bool {
+        return ! ($veto && match ($stage) {
+            'status' => $candidate->isDirty('status'),
+            'marker' => $candidate->isDirty('held_minor'),
+            default => false,
+        });
+    });
+
+    $admin = app(ConversionAdministration::class);
+    expect(fn (): bool => $admin->transition($conversion->id, ApprovedConversion::value()))
+        ->toThrow(LogicException::class, 'cancelled')
+        ->and($conversion->fresh()->status->equals(PendingConversion::class))->toBeTrue()
+        ->and($conversion->fresh()->held_minor)->toBe(5000)
+        ->and($balance->fresh()->holding_minor)->toBe(5000)
+        ->and($balance->fresh()->available_minor)->toBe(0)
+        ->and($balance->fresh()->lifetime_earnings_minor)->toBe(5000);
+
+    $veto = false;
+
+    expect($admin->transition($conversion->id, ApprovedConversion::value()))->toBeTrue()
+        ->and($conversion->fresh()->held_minor)->toBe(0)
+        ->and($balance->fresh()->holding_minor)->toBe(0)
+        ->and($balance->fresh()->available_minor)->toBe(5000);
+})->with(['status', 'holding', 'available', 'marker']);

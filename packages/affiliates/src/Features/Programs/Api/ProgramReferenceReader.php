@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 namespace AIArmada\Affiliates\Features\Programs\Api;
 
+use Carbon\CarbonImmutable;
+
 interface ProgramReferenceReader
 {
     public function exists(string $id): bool;
 
     public function existsForOwner(string $id, ?string $ownerType, string | int | null $ownerId, int $connectionIdentity, bool $includeGlobal = false): bool;
+
+    public function commissionTerms(string $id, int $connectionIdentity, ?CarbonImmutable $at = null): ProgramCommissionTerms;
 
     public function assertReadable(string $id): void;
 

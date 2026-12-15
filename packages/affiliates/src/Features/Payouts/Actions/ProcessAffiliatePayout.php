@@ -20,6 +20,8 @@ use AIArmada\Affiliates\Features\Payouts\States\CompletedPayout;
 use AIArmada\Affiliates\Features\Payouts\States\FailedPayout;
 use AIArmada\Affiliates\Features\Payouts\States\PendingPayout;
 use AIArmada\Affiliates\Features\Payouts\States\ProcessingPayout;
+use AIArmada\Affiliates\Support\PayoutRouting;
+use AIArmada\CommerceSupport\Support\ExternalCallBoundary;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
@@ -42,6 +44,10 @@ final readonly class ProcessAffiliatePayout
 
     public function handle(AffiliatePayout $payout): PayoutResult
     {
+        if (! ExternalCallBoundary::isOpen($payout->getConnection())) {
+            throw new PayoutCompletionBlockedException('Payout processing requires an outermost committed transaction boundary.');
+        }
+
         $this->accessGuard->assertConnection(spl_object_id($payout->getConnection()));
 
         if ((new AffiliatePayoutEvent)->getConnection() !== $payout->getConnection()
@@ -80,8 +86,25 @@ final readonly class ProcessAffiliatePayout
                         return ['error' => PayoutResult::failure('The payout operation is missing.', 'MISSING_PAYOUT_OPERATION')];
                     }
 
+                    if ($operation->payer_reference !== $locked->payer_reference) {
+                        return ['error' => PayoutResult::unknown('PAYOUT_PAYER_MISMATCH')];
+                    }
+
+                    if (! PayoutOperationQuery::matchesPayout($locked, $operation)) {
+                        return ['error' => PayoutResult::unknown('PAYOUT_RESERVATION_MISMATCH')];
+                    }
+
+                    if ($locked->external_reference !== null && $operation->provider_reference !== null
+                        && $locked->external_reference !== $operation->provider_reference) {
+                        return ['error' => PayoutResult::unknown('PAYOUT_PROVIDER_REFERENCE_CONFLICT')];
+                    }
+
                     if ($locked->status->equals(CompletedPayout::class)) {
-                        return ['error' => PayoutResult::success((string) ($locked->external_reference ?? $operation->provider_reference ?? $locked->id))];
+                        $reference = $locked->external_reference ?? $operation->provider_reference;
+
+                        return ['error' => $reference !== null && mb_trim($reference) !== ''
+                            ? PayoutResult::success($reference)
+                            : PayoutResult::unknown('MISSING_PROVIDER_REFERENCE')];
                     }
 
                     if ($locked->status->equals(FailedPayout::class)) {
@@ -112,27 +135,35 @@ final readonly class ProcessAffiliatePayout
                         return ['error' => PayoutResult::unknown('PAYOUT_LEASE_ACTIVE')];
                     }
 
-                    $method = AffiliatePayoutMethod::query()->where('affiliate_id', $affiliate->reference->id)
-                        ->where('is_default', true)->orderBy('id')->lockForUpdate()->first();
+                    $method = $operation->provider_route_reference === null
+                        ? AffiliatePayoutMethod::query()->where('affiliate_id', $affiliate->reference->id)
+                            ->where('is_default', true)->orderBy('id')->lockForUpdate()->first()
+                        : null;
 
-                    if ($method === null) {
+                    if ($operation->provider_route_reference === null && $method === null) {
                         if ($needsReconciliation) {
                             $operation->refresh();
                             $wasUnknown = $operation->status === 'unknown'
                                 && $operation->last_error_code === 'NO_DEFAULT_PAYOUT_METHOD';
-                            $operation->forceFill([
+                            if (! $operation->forceFill([
                                 'status' => 'unknown',
                                 'last_error_code' => 'NO_DEFAULT_PAYOUT_METHOD',
                                 'lease_expires_at' => null,
-                            ])->save();
+                            ])->save()) {
+                                throw new LogicException('Payout provider state write was cancelled.');
+                            }
 
                             if (! $wasUnknown) {
-                                AffiliatePayoutEvent::query()->create([
+                                $event = AffiliatePayoutEvent::query()->create([
                                     'affiliate_payout_id' => $locked->getKey(),
                                     'from_status' => $locked->status->getValue(),
                                     'to_status' => $locked->status->getValue(),
                                     'notes' => 'Provider reconciliation required, but no default payout method is configured.',
                                 ]);
+
+                                if (! $event->exists) {
+                                    throw new LogicException('Payout provider event write was cancelled.');
+                                }
                             }
 
                             return ['error' => PayoutResult::unknown('NO_DEFAULT_PAYOUT_METHOD')];
@@ -144,7 +175,9 @@ final readonly class ProcessAffiliatePayout
                             'No default payout method is configured.',
                         );
                         $operation->refresh();
-                        $operation->forceFill(['status' => 'failed', 'last_error_code' => 'NO_DEFAULT_PAYOUT_METHOD'])->save();
+                        if (! $operation->forceFill(['status' => 'failed', 'last_error_code' => 'NO_DEFAULT_PAYOUT_METHOD'])->save()) {
+                            throw new LogicException('Payout provider state write was cancelled.');
+                        }
 
                         return ['error' => PayoutResult::failure('No default payout method is configured.', 'NO_DEFAULT_PAYOUT_METHOD')];
                     }
@@ -153,22 +186,45 @@ final readonly class ProcessAffiliatePayout
                         return ['error' => PayoutResult::failure('The payout is not processable.', 'PAYOUT_NOT_PROCESSABLE')];
                     }
 
+                    $routeFields = [];
+                    if ($operation->provider_route_reference !== null) {
+                        if ($operation->provider_method_type === null
+                            || $operation->provider_route_reference !== PayoutRouting::route($locked->payer_reference, $operation->provider_method_type)) {
+                            return ['error' => PayoutResult::unknown('PAYOUT_PROVIDER_ROUTE_CONFLICT')];
+                        }
+
+                        $operation->frozenMethodDetails();
+                    } else {
+                        if (in_array($operation->status, ['submitting', 'submitted', 'unknown'], true) || $operation->provider_reference !== null || $locked->external_reference !== null) {
+                            return ['error' => PayoutResult::unknown('PAYOUT_PROVIDER_ROUTE_MISSING')];
+                        }
+
+                        $routeFields = [
+                            'provider_method_type' => $method->type->value,
+                            'provider_route_reference' => PayoutRouting::route($locked->payer_reference, $method->type->value),
+                            'provider_method_fingerprint' => hash('sha256', json_encode([$method->getKey(), $method->details], JSON_THROW_ON_ERROR)),
+                            'provider_method_snapshot' => ['id' => $method->getKey(), 'details' => $method->details],
+                        ];
+                    }
+
                     $locked = $this->updatePayoutStatus->handle(
                         $locked,
                         ProcessingPayout::value(),
                         'Payout claimed for processing.',
                     );
                     $operation->refresh();
-                    $operation->forceFill([
+                    if (! $operation->forceFill([
+                        ...$routeFields,
                         'status' => in_array($operation->status, ['submitting', 'unknown', 'submitted'], true) ? $operation->status : 'submitting',
                         'lease_expires_at' => CarbonImmutable::now()->addMinutes(5),
-                    ])->save();
+                    ])->save()) {
+                        throw new LogicException('Payout provider state write was cancelled.');
+                    }
                     $leaseExpiresAt = $operation->fresh()?->lease_expires_at?->toISOString();
 
                     return [
                         'payout' => $locked->fresh(),
-                        'processor_type' => $method->type->value,
-                        'request' => PayoutRequestQuery::fromPayout($locked, $method->details),
+                        'request' => PayoutRequestQuery::fromPayout($locked),
                         'reconcile' => $needsReconciliation,
                         'lease_expires_at' => $leaseExpiresAt,
                     ];
@@ -181,7 +237,7 @@ final readonly class ProcessAffiliatePayout
 
             /** @var AffiliatePayout $claimedPayout */
             $claimedPayout = $claim['payout'];
-            $processor = $this->factory->make($claim['processor_type']);
+            $processor = PayoutRouting::processor($claim['request'], $this->factory);
             $knownReference = $claim['request']->externalReference;
 
             if ($claim['reconcile']) {
@@ -191,7 +247,9 @@ final readonly class ProcessAffiliatePayout
                 if ($status === 'completed') {
                     return $this->recordResult(
                         $claimedPayout,
-                        PayoutResult::success((string) ($providerStatus->externalReference ?? $knownReference ?? $claimedPayout->id)),
+                        $providerStatus->externalReference !== null && mb_trim($providerStatus->externalReference) !== ''
+                            ? PayoutResult::success($providerStatus->externalReference)
+                            : PayoutResult::unknown('MISSING_PROVIDER_REFERENCE', $knownReference),
                         leaseExpiresAt: $claim['lease_expires_at'],
                         knownReference: $knownReference,
                     );
@@ -225,6 +283,15 @@ final readonly class ProcessAffiliatePayout
                 $this->completionGate->handle($claimedPayout, false);
             } catch (InvalidArgumentException $exception) {
                 throw new PayoutCompletionBlockedException($exception->getMessage(), previous: $exception);
+            }
+
+            if ($claim['reconcile'] && $knownReference !== null && mb_trim($knownReference) !== '') {
+                return $this->recordResult(
+                    $claimedPayout,
+                    PayoutResult::unknown('PROVIDER_REFERENCE_NOT_FOUND', $knownReference),
+                    leaseExpiresAt: $claim['lease_expires_at'],
+                    knownReference: $knownReference,
+                );
             }
 
             return $this->recordResult(
@@ -262,8 +329,51 @@ final readonly class ProcessAffiliatePayout
         ?string $leaseExpiresAt = null,
         ?string $knownReference = null,
     ): PayoutResult {
+        try {
+            return $this->persistResult($payout, $result, $notes, $leaseExpiresAt, $knownReference);
+        } catch (PayoutCompletionBlockedException $exception) {
+            return $this->persistResult(
+                $payout,
+                PayoutResult::unknown('PAYOUT_COMPLETION_BLOCKED', $result->externalReference ?? $knownReference),
+                'Completion blocked: ' . $exception->getMessage(),
+                $leaseExpiresAt,
+                $knownReference,
+            );
+        }
+    }
+
+    private function persistResult(
+        AffiliatePayout $payout,
+        PayoutResult $result,
+        ?string $notes,
+        ?string $leaseExpiresAt,
+        ?string $knownReference,
+    ): PayoutResult {
+        if ($result->getStatus() === 'completed' && mb_trim((string) $result->externalReference) === '') {
+            $result = PayoutResult::unknown('MISSING_PROVIDER_REFERENCE', $knownReference);
+        }
+
         $connection = $payout->getConnection();
-        $connection->transaction(function () use ($payout, $result, $notes, $leaseExpiresAt, $knownReference): bool {
+        $transition = null;
+        if ($leaseExpiresAt !== null && in_array($result->getStatus(), ['completed', 'failed'], true)) {
+            $reference = $knownReference ?? $result->externalReference;
+            $metadata = array_filter([
+                'provider' => $result->metadata['provider'] ?? null,
+                'provider_status' => $result->getStatus(),
+            ], static fn (mixed $value): bool => $value !== null && $value !== '');
+            $transition = $this->updatePayoutStatus->prepare(
+                $payout,
+                $result->getStatus() === 'completed' ? CompletedPayout::value() : FailedPayout::value(),
+                $result->getStatus() === 'completed'
+                    ? 'Provider outcome: completed'
+                    : 'Provider outcome: failed' . ($result->failureCode !== null ? ' (' . $result->failureCode . ')' : ''),
+                $metadata,
+                providerLease: $leaseExpiresAt,
+                providerReference: $reference,
+            );
+        }
+
+        $recorded = $connection->transaction(function () use ($payout, $result, $notes, $leaseExpiresAt, $knownReference, $transition): ?PayoutResult {
             $lockedQuery = AffiliatePayout::query();
 
             if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
@@ -273,26 +383,48 @@ final readonly class ProcessAffiliatePayout
             $locked = $lockedQuery->lockForUpdate()->find($payout->getKey());
 
             if (! $locked instanceof AffiliatePayout) {
-                return false;
+                return null;
             }
 
-            return OwnerContext::withOwner($this->ownerContext($locked), function () use ($locked, $result, $notes, $leaseExpiresAt, $knownReference): bool {
+            return OwnerContext::withOwner($this->ownerContext($locked), function () use ($locked, $result, $notes, $leaseExpiresAt, $knownReference, $transition): ?PayoutResult {
                 $operation = PayoutOperationQuery::forPayout($locked, $locked->owner)->lockForUpdate()->first();
 
                 if (! $operation instanceof AffiliatePayoutOperation) {
-                    return false;
+                    return null;
+                }
+
+                if (! PayoutOperationQuery::matchesPayout($locked, $operation)) {
+                    return null;
                 }
 
                 if ($locked->status->equals(CompletedPayout::class) || $locked->status->equals(FailedPayout::class)) {
-                    return false;
+                    return null;
                 }
 
                 if ($leaseExpiresAt === null || $operation->lease_expires_at?->toISOString() !== $leaseExpiresAt) {
-                    return false;
+                    return null;
+                }
+
+                $storedReference = $operation->provider_reference ?? $locked->external_reference;
+                if (($locked->external_reference !== null && $operation->provider_reference !== null
+                        && $locked->external_reference !== $operation->provider_reference)
+                    || ($knownReference !== null && $storedReference !== null && $knownReference !== $storedReference)) {
+                    return null;
+                }
+
+                $canonicalReference = $storedReference ?? $knownReference;
+                $reportedReference = $result->externalReference;
+                if ($reportedReference !== null && mb_trim($reportedReference) === '') {
+                    $reportedReference = null;
+                }
+
+                if ($canonicalReference !== null && $reportedReference !== null && $canonicalReference !== $reportedReference) {
+                    $result = PayoutResult::unknown('PAYOUT_PROVIDER_REFERENCE_CONFLICT', $canonicalReference);
+                    $reportedReference = null;
                 }
 
                 $fromStatus = $locked->status->getValue();
-                $reference = $result->externalReference ?? $knownReference ?? $locked->external_reference ?? $operation->provider_reference;
+                $reference = $canonicalReference ?? $reportedReference;
                 $metadata = array_filter([
                     'provider' => $result->metadata['provider'] ?? null,
                     'provider_status' => $result->getStatus(),
@@ -301,83 +433,99 @@ final readonly class ProcessAffiliatePayout
                 $eventRecorded = false;
 
                 if ($result->getStatus() === 'completed') {
-                    $locked = $this->updatePayoutStatus->handle(
-                        $locked,
-                        CompletedPayout::value(),
-                        'Provider outcome: completed',
-                        $metadata,
-                    );
+                    $locked = $transition === null
+                        ? throw new PayoutCompletionBlockedException('Prepared payout settlement is missing.')
+                        : $transition();
+                    $reference = $locked->external_reference ?? $reference;
                     $operation->refresh();
-                    $locked->forceFill([
+                    if (! $locked->forceFill([
                         'external_reference' => $reference,
                         'metadata' => array_merge($locked->metadata ?? [], $metadata),
-                    ])->save();
-                    $operation->forceFill([
+                    ])->save()) {
+                        throw new LogicException('Payout provider state write was cancelled.');
+                    }
+                    if (! $operation->forceFill([
                         'status' => 'completed',
                         'provider_reference' => $reference,
                         'last_error_code' => null,
                         'completed_at' => CarbonImmutable::now(),
                         'lease_expires_at' => null,
-                    ])->save();
+                    ])->save()) {
+                        throw new LogicException('Payout provider state write was cancelled.');
+                    }
                     $eventRecorded = true;
                 } elseif ($result->isPending()) {
-                    $locked->forceFill([
+                    if (! $locked->forceFill([
                         'status' => ProcessingPayout::class,
                         'external_reference' => $reference,
                         'metadata' => array_merge($locked->metadata ?? [], $metadata),
-                    ])->save();
-                    $operation->forceFill([
+                    ])->save()) {
+                        throw new LogicException('Payout provider state write was cancelled.');
+                    }
+                    if (! $operation->forceFill([
                         'status' => 'submitted',
                         'provider_reference' => $reference,
                         'last_error_code' => null,
                         'lease_expires_at' => null,
-                    ])->save();
+                    ])->save()) {
+                        throw new LogicException('Payout provider state write was cancelled.');
+                    }
                 } elseif ($result->isUnknown()) {
-                    $locked->forceFill([
+                    if (! $locked->forceFill([
                         'status' => ProcessingPayout::class,
                         'external_reference' => $reference,
                         'metadata' => array_merge($locked->metadata ?? [], ['provider_status' => 'unknown']),
-                    ])->save();
-                    $operation->forceFill([
+                    ])->save()) {
+                        throw new LogicException('Payout provider state write was cancelled.');
+                    }
+                    if (! $operation->forceFill([
                         'status' => 'unknown',
                         'provider_reference' => $reference,
                         'last_error_code' => $result->failureCode,
                         'lease_expires_at' => null,
-                    ])->save();
+                    ])->save()) {
+                        throw new LogicException('Payout provider state write was cancelled.');
+                    }
                 } else {
-                    $locked = $this->updatePayoutStatus->handle(
-                        $locked,
-                        FailedPayout::value(),
-                        'Provider outcome: failed' . ($result->failureCode !== null ? ' (' . $result->failureCode . ')' : ''),
-                        $metadata,
-                    );
+                    $locked = $transition === null
+                        ? throw new PayoutCompletionBlockedException('Prepared payout settlement is missing.')
+                        : $transition();
+                    $reference = $locked->external_reference ?? $reference;
                     $operation->refresh();
-                    $locked->forceFill(['external_reference' => $reference])->save();
-                    $operation->forceFill([
+                    if (! $locked->forceFill(['external_reference' => $reference])->save()) {
+                        throw new LogicException('Payout provider state write was cancelled.');
+                    }
+                    if (! $operation->forceFill([
                         'status' => 'failed',
                         'provider_reference' => $reference,
                         'last_error_code' => $result->failureCode,
                         'lease_expires_at' => null,
                         'completed_at' => CarbonImmutable::now(),
-                    ])->save();
+                    ])->save()) {
+                        throw new LogicException('Payout provider state write was cancelled.');
+                    }
                     $eventRecorded = true;
                 }
 
                 if (! $eventRecorded) {
                     $toStatus = $locked->refresh()->status->getValue();
-                    AffiliatePayoutEvent::query()->create([
+                    $event = AffiliatePayoutEvent::query()->create([
                         'affiliate_payout_id' => $locked->getKey(),
                         'from_status' => $fromStatus,
                         'to_status' => $toStatus,
                         'notes' => $notes ?? 'Provider outcome: ' . $result->getStatus() . ($result->failureCode !== null ? ' (' . $result->failureCode . ')' : ''),
                     ]);
+
+                    if (! $event->exists) {
+                        throw new LogicException('Payout provider event write was cancelled.');
+                    }
                 }
 
-                return true;
+                return $result;
             });
         }, attempts: 3);
 
-        return $result;
+        return $recorded ?? PayoutResult::unknown('PAYOUT_RESULT_NOT_RECORDED');
     }
 
     private function ownerContext(AffiliatePayout $payout): ?Model

@@ -209,19 +209,21 @@ describe('structured offer editors', function (): void {
             'event_rates' => $dehydrated,
         ]);
 
-        $link = AffiliateOfferLink::factory()->forOffer($offer)->forAffiliateId('power-aff-' . uniqid())->create();
+        $link = AffiliateOfferLink::factory()->forOffer($offer)->forAffiliateId((string) powerFeatureAffiliate()->getKey())->create();
 
+        $reference = 'POWER-EVENT-' . uniqid();
         $leg = app(PostConversionLeg::class)->execute(
             offerId: (string) $offer->getKey(),
             affiliateId: (string) $link->affiliate_id,
             revenueMinor: 10000,
             currency: 'MYR',
-            externalReference: 'POWER-EVENT-' . uniqid(),
+            externalReference: $reference,
+            externalCommission: externalNetworkCommission((string) $offer->getKey(), $reference, 1000, 'MYR'),
             eventType: 'purchase',
             linkId: (string) $link->getKey(),
         );
 
-        expect($leg->commission_minor)->toBe(1500);
+        expect($leg->commission_minor)->toBe(1000);
     });
 
     test('dehydrated promotions feed the active promotion evaluator', function (): void {
@@ -264,6 +266,35 @@ describe('structured offer editors', function (): void {
 });
 
 describe('offer form livewire saves', function (): void {
+    test('managed offer edit preserves canonical terms while updating commercial allocation', function (): void {
+        $site = powerFeatureSite();
+        $offer = AffiliateOffer::factory()->forSite($site)->create([
+            'rate_base_bp' => 1200,
+            'cookie_days' => 30,
+            'network_fee_bp' => 100,
+        ]);
+        manageNetworkOffer($offer, powerFeatureAffiliate());
+        $offer->refresh();
+        $original = $offer->only(['managed_program_id', 'site_id', 'source', ...AffiliateOffer::rateBlockColumns(), 'event_rates']);
+
+        Livewire::test(EditAffiliateOffer::class, ['record' => $offer->getRouteKey()])
+            ->assertFormFieldIsDisabled('rate_base_bp')
+            ->assertFormFieldIsDisabled('event_rates')
+            ->assertFormFieldIsDisabled('site_id')
+            ->fillForm([
+                'name' => 'Updated managed offer',
+                'network_fee_bp' => 350,
+            ])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $offer->refresh();
+
+        expect($offer->only(array_keys($original)))->toEqual($original)
+            ->and($offer->name)->toBe('Updated managed offer')
+            ->and($offer->network_fee_bp)->toBe(350);
+    });
+
     test('create page preserves event rate keys and defaults a blank locking period', function (): void {
         $site = powerFeatureSite();
 
@@ -359,8 +390,9 @@ describe('creator postback resource', function (): void {
         $method = new ReflectionMethod(CreateCreatorPostback::class, 'handleRecordCreation');
         $method->setAccessible(true);
 
+        $affiliateId = (string) powerFeatureAffiliate()->getKey();
         $endpoint = $method->invoke($page, [
-            'affiliate_id' => 'aff-power-1',
+            'affiliate_id' => $affiliateId,
             'offer_id' => null,
             'url_template' => 'https://example.com/postbacks?leg={leg_id}&event={event_type}',
             'http_method' => 'POST',
@@ -370,7 +402,7 @@ describe('creator postback resource', function (): void {
         ]);
 
         expect($endpoint)->toBeInstanceOf(CreatorPostbackEndpoint::class)
-            ->and($endpoint->affiliate_id)->toBe('aff-power-1')
+            ->and($endpoint->affiliate_id)->toBe($affiliateId)
             ->and($endpoint->events)->toBe(['conversion.recorded'])
             ->and(decrypt($endpoint->signing_secret_encrypted))->toBe('secret-123');
     });
@@ -562,7 +594,7 @@ describe('affiliate site power actions', function (): void {
     test('statements relation manager lists and drives the lifecycle', function (): void {
         $site = powerFeatureSite();
         $draft = MerchantStatement::factory()->forSite($site)->draft()->create();
-        $issued = MerchantStatement::factory()->forSite($site)->issued()->create();
+        $issued = MerchantStatement::factory()->forSite($site)->issued()->create(['commission_minor' => 1000]);
 
         $manager = new StatementsRelationManager;
         $manager->ownerRecord = $site;
@@ -573,7 +605,9 @@ describe('affiliate site power actions', function (): void {
             ->and($table->getColumn('status'))->not->toBeNull()
             ->and($table->getAction('view'))->not->toBeNull()
             ->and($table->getAction('issue'))->not->toBeNull()
-            ->and($table->getAction('mark_paid'))->not->toBeNull()
+            ->and($table->getAction('record_payment'))->not->toBeNull()
+            ->and($table->getAction('allocate_credit'))->not->toBeNull()
+            ->and($table->getColumn('credit_applied_minor'))->not->toBeNull()
             ->and($table->getAction('void'))->not->toBeNull();
 
         $host = new PowerFeatureHostComponent;
@@ -583,7 +617,7 @@ describe('affiliate site power actions', function (): void {
         $issue->record($draft);
         $issue->call();
 
-        $markPaid = $table->getAction('mark_paid');
+        $markPaid = $table->getAction('record_payment');
         $markPaid->livewire($host);
         $markPaid->record($issued);
         $markPaid->call(['data' => ['payment_reference' => 'POWER-REF']]);
@@ -596,7 +630,7 @@ describe('affiliate site power actions', function (): void {
 
         expect($draft->fresh()->status)->toBe(SettlementStatus::Issued)
             ->and($issued->fresh()->status)->toBe(SettlementStatus::Paid)
-            ->and($issued->fresh()->payment_reference)->toBe('POWER-REF')
+            ->and($issued->fresh()->payments()->sole()->reference)->toBe('POWER-REF')
             ->and($toVoid->fresh()->status)->toBe(SettlementStatus::Void);
     });
 });

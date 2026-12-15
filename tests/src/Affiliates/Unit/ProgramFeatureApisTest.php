@@ -7,12 +7,15 @@ use AIArmada\Affiliates\Enums\MembershipStatus;
 use AIArmada\Affiliates\Enums\ProgramStatus;
 use AIArmada\Affiliates\Enums\ProgramVisibility;
 use AIArmada\Affiliates\Events\AffiliateProgramJoined;
+use AIArmada\Affiliates\Events\AffiliateProgramLeft;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Programs\Api\MembershipRecord;
 use AIArmada\Affiliates\Features\Programs\Api\MembershipReviewApi;
 use AIArmada\Affiliates\Features\Programs\Api\MerchantCatalog;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramEnrollment;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramMembershipReader;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramParticipationAdministration;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramParticipationScope;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramTierManagement;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
@@ -21,6 +24,7 @@ use AIArmada\Affiliates\States\Active;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Event;
 
 beforeEach(function (): void {
@@ -407,3 +411,102 @@ test('automatic tier processing promotes to the highest eligible level without d
         ->and($tiers->processUpgrades($this->program->id))->toBe(0)
         ->and(app(ProgramMembershipReader::class)->find($this->affiliate->id, $this->program->id)->tierId)->toBe($silver->id);
 });
+
+test('cross-owner participation requires an exact merchant grant and preserves both owner boundaries', function (): void {
+    config()->set('affiliates.owner.enabled', true);
+    config()->set('affiliates.owner.include_global', false);
+    config()->set('affiliates.owner.auto_assign_on_create', true);
+
+    $creator = User::factory()->create();
+    $merchant = User::factory()->create();
+    $foreign = User::factory()->create();
+    $affiliate = OwnerContext::withOwner($creator, fn (): Affiliate => Affiliate::create([
+        'code' => 'GRANT-' . uniqid(),
+        'name' => 'Granted Creator',
+        'status' => Active::class,
+        'commission_type' => CommissionType::Percentage,
+        'commission_rate' => 1000,
+        'currency' => 'USD',
+    ]));
+    $program = OwnerContext::withOwner($merchant, fn (): AffiliateProgram => AffiliateProgram::create([
+        'name' => 'Delegated Merchant Program',
+        'status' => ProgramStatus::Active,
+        'visibility' => ProgramVisibility::Private,
+        'requires_approval' => true,
+        'commission_type' => CommissionType::Percentage,
+    ]));
+    $scope = new ProgramParticipationScope('merchant-site', 'commercial-offer', 'affiliate-ledger');
+    $grants = app(ProgramParticipationAdministration::class);
+    $enrollment = app(ProgramEnrollment::class);
+    $join = fn (ProgramParticipationScope $participation): MembershipRecord => OwnerContext::withOwner($creator, fn (): MembershipRecord => $enrollment->join($affiliate->id, $program->id, $participation));
+
+    expect(fn () => $join($scope))->toThrow(AuthorizationException::class)
+        ->and(fn () => OwnerContext::withOwner($foreign, fn (): string => $grants->issue($program->id, $affiliate->id, $scope)))->toThrow(AuthorizationException::class);
+
+    $grant = OwnerContext::withOwner($merchant, fn (): string => $grants->issue($program->id, $affiliate->id, $scope));
+
+    expect(OwnerContext::withOwner($merchant, fn (): string => $grants->issue($program->id, $affiliate->id, $scope)))->toBe($grant)
+        ->and(fn () => $join(new ProgramParticipationScope('foreign-site', 'commercial-offer', 'affiliate-ledger')))->toThrow(AuthorizationException::class)
+        ->and(fn () => $join(new ProgramParticipationScope('merchant-site', 'foreign-offer', 'affiliate-ledger')))->toThrow(AuthorizationException::class)
+        ->and(fn () => $join(new ProgramParticipationScope('merchant-site', 'commercial-offer', 'host-manual')))->toThrow(AuthorizationException::class);
+
+    $membership = $join($scope);
+    $otherScope = new ProgramParticipationScope('merchant-site', 'second-offer', 'affiliate-ledger');
+    $otherGrant = OwnerContext::withOwner($merchant, fn (): string => $grants->issue($program->id, $affiliate->id, $otherScope));
+
+    expect($membership->isPending())->toBeTrue()
+        ->and($join($scope)->id)->toBe($membership->id)
+        ->and($join($otherScope)->id)->toBe($membership->id)
+        ->and(OwnerContext::withOwner($creator, fn (): bool => AffiliateProgram::query()->whereKey($program->id)->exists()))->toBeFalse()
+        ->and(fn () => OwnerContext::withOwner($creator, fn (): bool => AffiliateProgramMembership::query()->findOrFail($membership->id)->update(['status' => MembershipStatus::Approved])))->toThrow(AuthorizationException::class)
+        ->and(fn () => OwnerContext::withOwner($foreign, fn (): bool => $grants->review($grant, true)))->toThrow(ModelNotFoundException::class);
+
+    expect(OwnerContext::withOwner($merchant, fn (): bool => $grants->review($otherGrant, true)))->toBeTrue()
+        ->and(OwnerContext::withOwner($merchant, fn (): bool => $grants->review($grant, false)))->toBeFalse()
+        ->and($join($scope)->active)->toBeTrue()
+        ->and(OwnerContext::withOwner($merchant, fn (): bool => $grants->revoke($grant)))->toBeTrue()
+        ->and(OwnerContext::withOwner($merchant, fn (): bool => $grants->revoke($grant)))->toBeFalse()
+        ->and(fn () => $join($scope))->toThrow(AuthorizationException::class)
+        ->and($join($otherScope)->id)->toBe($membership->id)
+        ->and($join($otherScope)->active)->toBeTrue()
+        ->and(OwnerContext::withOwner($creator, fn (): bool => $enrollment->leave($affiliate->id, $program->id)))->toBeTrue();
+
+    $replacement = $join($otherScope);
+    expect($replacement->id)->not->toBe($membership->id)
+        ->and($replacement->isPending())->toBeTrue()
+        ->and(OwnerContext::withOwner($merchant, fn (): bool => $grants->revoke($otherGrant)))->toBeTrue()
+        ->and(fn () => $join($otherScope))->toThrow(AuthorizationException::class);
+});
+
+test('cancelled program enrollment cannot report a membership', function (): void {
+    Event::fake([AffiliateProgramJoined::class]);
+    $affiliateId = $this->affiliate->id;
+    AffiliateProgramMembership::creating(fn (AffiliateProgramMembership $membership): bool => $membership->affiliate_id !== $affiliateId);
+
+    expect(fn () => app(ProgramEnrollment::class)->join($affiliateId, $this->program->id))->toThrow(RuntimeException::class, 'Program enrollment was cancelled.')
+        ->and(app(ProgramMembershipReader::class)->find($affiliateId, $this->program->id))->toBeNull();
+    Event::assertNotDispatched(AffiliateProgramJoined::class);
+});
+
+test('cancelled program relinquishment preserves membership', function (): void {
+    $enrollment = app(ProgramEnrollment::class);
+    $membership = $enrollment->join($this->affiliate->id, $this->program->id);
+    Event::fake([AffiliateProgramLeft::class]);
+    AffiliateProgramMembership::deleting(fn (AffiliateProgramMembership $model): bool => $model->id !== $membership->id);
+
+    expect(fn () => $enrollment->leave($this->affiliate->id, $this->program->id))->toThrow(RuntimeException::class, 'Program relinquishment was cancelled.')
+        ->and(app(ProgramMembershipReader::class)->find($this->affiliate->id, $this->program->id)?->id)->toBe($membership->id);
+    Event::assertNotDispatched(AffiliateProgramLeft::class);
+});
+
+test('cancelled native membership review preserves the pending decision', function (bool $approve): void {
+    $this->program->update(['requires_approval' => true]);
+    $membership = app(ProgramEnrollment::class)->join($this->affiliate->id, $this->program->id);
+    Event::fake([AffiliateProgramJoined::class]);
+    AffiliateProgramMembership::updating(fn (AffiliateProgramMembership $model): bool => $model->id !== $membership->id);
+    $review = app(MembershipReviewApi::class);
+
+    expect(fn () => $approve ? $review->approve($membership->id) : $review->reject($membership->id))->toThrow(RuntimeException::class, 'was cancelled')
+        ->and(app(ProgramMembershipReader::class)->find($this->affiliate->id, $this->program->id)?->status)->toBe(MembershipStatus::Pending->value);
+    Event::assertNotDispatched(AffiliateProgramJoined::class);
+})->with([true, false]);

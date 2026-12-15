@@ -11,9 +11,12 @@ use AIArmada\Affiliates\Data\ExternalConversion;
 use AIArmada\Affiliates\Data\FraudFinding;
 use AIArmada\Affiliates\Data\PostedConversion;
 use AIArmada\Affiliates\Enums\CommissionType;
+use AIArmada\Affiliates\Enums\MembershipStatus;
 use AIArmada\Affiliates\Enums\ProgramStatus;
 use AIArmada\Affiliates\Enums\ProgramVisibility;
 use AIArmada\Affiliates\Events\AffiliateConversionRecorded;
+use AIArmada\Affiliates\Features\Attribution\Api\PromotionCodeAdministration;
+use AIArmada\Affiliates\Features\Attribution\Api\VerifiedPromotionRedemption;
 use AIArmada\Affiliates\Features\Conversions\Actions\ApplyConversionAccounting;
 use AIArmada\Affiliates\Features\Conversions\Actions\ExternalConversionLedger;
 use AIArmada\Affiliates\Features\Conversions\Actions\VoidAffiliateConversion;
@@ -29,11 +32,14 @@ use AIArmada\Affiliates\Features\Identity\Api\AffiliateReferenceReader;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Programs\Api\MerchantCatalog;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
+use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\Contacting\Data\ContactMethodData;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
 
@@ -53,12 +59,14 @@ function merchantSeamDraft(string $affiliateId, array $overrides = []): External
 {
     return new ExternalConversion(...array_merge([
         'source' => 'marketplace',
+        'sourceScope' => (string) Str::uuid(),
         'sourceRef' => (string) Str::uuid(),
         'affiliateId' => $affiliateId,
         'revenueMinor' => 89900,
         'currency' => 'MYR',
         'externalReference' => 'ORDER-SEAM-' . uniqid(),
         'commissionMinor' => 13485,
+        'occurredAt' => CarbonImmutable::now()->subDay()->startOfSecond(),
     ], $overrides));
 }
 
@@ -97,19 +105,120 @@ describe('merchant seam', function (): void {
             ->and($ledger->postingsForSourceRef('marketplace', $draft->sourceRef))->toHaveCount(1);
     });
 
-    test('ledger rejects an idempotency collision rather than returning a different posting', function (): void {
+    test('standalone promotion passes bind a verified event to one canonical posting and immutable transaction terms', function (): void {
+        $affiliate = createTestAffiliate();
+        $program = merchantSeamProgram(['currency' => 'MYR']);
+        AffiliateProgramMembership::create([
+            'affiliate_id' => $affiliate->id,
+            'program_id' => $program->id,
+            'status' => MembershipStatus::Approved,
+            'applied_at' => now()->subMinutes(2),
+            'approved_at' => now()->subMinute(),
+        ]);
+
+        $codes = app(PromotionCodeAdministration::class);
+        $pass = $codes->issuePass($affiliate->id, $program->id, 'standalone-merchant', CarbonImmutable::now()->addHour());
+        $at = CarbonImmutable::now()->startOfSecond();
+        $draft = merchantSeamDraft($affiliate->id, [
+            'source' => 'physical-store',
+            'sourceScope' => 'standalone-merchant',
+            'externalReference' => 'paid-invoice',
+            'programId' => $program->id,
+            'affiliatePromotionCodeId' => $pass->id,
+            'occurredAt' => $at,
+        ]);
+        $ledger = app(MerchantLedger::class);
+
+        expect($codes->resolvePass($program->id, 'standalone-merchant', $pass->token, $at)?->id)->toBe($pass->id)
+            ->and(AffiliateConversion::query()->count())->toBe(0)
+            ->and(fn () => $ledger->postExternalConversion($draft))->toThrow(InvalidArgumentException::class);
+
+        $evidence = new VerifiedPromotionRedemption(
+            provider: 'fixture-pos',
+            providerRedemptionId: 'redemption-standalone',
+            evidenceReference: 'proof-standalone',
+            promotionCodeId: $pass->id,
+            scopeReference: $draft->sourceScope,
+            programId: $program->id,
+            affiliateId: $affiliate->id,
+            externalReference: $draft->externalReference,
+            eventType: $draft->eventType,
+            revenueMinor: $draft->revenueMinor,
+            currency: $draft->currency,
+            occurredAt: $at,
+            redeemedAt: $at,
+        );
+        $connection = $affiliate->getConnection();
+        $connection->transaction(fn () => $codes->claimVerifiedRedemption($evidence, spl_object_id($connection)));
+
+        $changed = merchantSeamDraft($affiliate->id, [
+            'source' => $draft->source,
+            'sourceScope' => $draft->sourceScope,
+            'sourceRef' => $draft->sourceRef,
+            'externalReference' => $draft->externalReference,
+            'programId' => $program->id,
+            'affiliatePromotionCodeId' => $pass->id,
+            'occurredAt' => $at,
+            'revenueMinor' => $draft->revenueMinor + 1,
+        ]);
+
+        expect(fn () => $ledger->postExternalConversion($changed))->toThrow(InvalidArgumentException::class);
+
+        $posting = $ledger->postExternalConversion($draft);
+        $differentOrigin = merchantSeamDraft($affiliate->id, [
+            'source' => 'another-ingress',
+            'sourceScope' => $draft->sourceScope,
+            'sourceRef' => $draft->sourceRef,
+            'externalReference' => $draft->externalReference,
+            'programId' => $program->id,
+            'affiliatePromotionCodeId' => $pass->id,
+            'occurredAt' => $at,
+        ]);
+
+        expect($posting)->not->toBeNull()
+            ->and($ledger->postExternalConversion($draft)?->id)->toBe($posting->id)
+            ->and(fn () => $ledger->postExternalConversion($differentOrigin))->toThrow(InvalidArgumentException::class)
+            ->and($codes->resolvePass($program->id, 'standalone-merchant', $pass->token, $at))->toBeNull()
+            ->and(AffiliateConversion::query()->count())->toBe(1);
+    });
+
+    test('ledger rejects a changed tracking reference for the same merchant event', function (): void {
         $affiliate = createTestAffiliate();
         $ledger = app(MerchantLedger::class);
         $first = merchantSeamDraft((string) $affiliate->getKey(), [
-            'source' => 'a|b', 'sourceRef' => 'c', 'externalReference' => 'd',
+            'source' => 'marketplace', 'sourceScope' => 'site-a', 'sourceRef' => 'link-a', 'externalReference' => 'order-a',
         ]);
         $collision = merchantSeamDraft((string) $affiliate->getKey(), [
-            'source' => 'a', 'sourceRef' => 'b|c', 'externalReference' => 'd',
+            'source' => 'marketplace', 'sourceScope' => 'site-a', 'sourceRef' => 'link-b', 'externalReference' => 'order-a',
+            'occurredAt' => $first->occurredAt,
         ]);
 
         expect($ledger->postExternalConversion($first))->not->toBeNull();
         expect(fn () => $ledger->postExternalConversion($collision))->toThrow(InvalidArgumentException::class);
         expect(AffiliateConversion::query()->count())->toBe(1);
+    });
+
+    test('ledger isolates identical references and event types by merchant scope', function (): void {
+        $affiliate = createTestAffiliate();
+        $ledger = app(MerchantLedger::class);
+        $first = merchantSeamDraft((string) $affiliate->getKey(), [
+            'sourceScope' => 'site-a', 'sourceRef' => 'link-a', 'externalReference' => 'shared-order',
+        ]);
+        $second = merchantSeamDraft((string) $affiliate->getKey(), [
+            'sourceScope' => 'site-b', 'sourceRef' => 'link-b', 'externalReference' => 'shared-order',
+            'occurredAt' => $first->occurredAt,
+        ]);
+
+        $firstPosting = $ledger->postExternalConversion($first);
+        $secondPosting = $ledger->postExternalConversion($second);
+
+        expect($firstPosting)->not->toBeNull()
+            ->and($secondPosting)->not->toBeNull()
+            ->and($firstPosting->id)->not->toBe($secondPosting->id)
+            ->and($ledger->findPosting('marketplace', 'site-a', 'shared-order')?->id)->toBe($firstPosting->id)
+            ->and($ledger->findPosting('marketplace', 'site-b', 'shared-order')?->id)->toBe($secondPosting->id)
+            ->and(AffiliateConversion::query()->where('source_scope', 'site-a')->count())->toBe(1)
+            ->and(AffiliateConversion::query()->where('source_scope', 'site-b')->count())->toBe(1);
     });
 
     test('ledger rolls back the conversion when accounting fails', function (): void {
@@ -153,7 +262,6 @@ describe('merchant seam', function (): void {
             }
         }]);
         $ledger = new ExternalConversionLedger(
-            app(MerchantIdentity::class),
             app(ApplyConversionAccounting::class),
             $fraud,
             Event::getFacadeRoot(),
@@ -169,24 +277,36 @@ describe('merchant seam', function (): void {
         Event::assertNotDispatched(AffiliateConversionRecorded::class);
     });
 
-    test('ledger maps unknown ids to the email-linked affiliate', function (): void {
-        $email = 'seam-linked-' . uniqid() . '@example.com';
-        $affiliate = merchantSeamVerifiedAffiliate($email);
-        $draft = merchantSeamDraft((string) Str::uuid(), ['affiliateEmail' => $email]);
-
-        $posted = app(MerchantLedger::class)->postExternalConversion($draft);
-
-        expect($posted)->not->toBeNull()
-            ->and($posted->affiliateCode)->toBe($affiliate->code);
-    });
-
-    test('ledger handles malformed external affiliate identifiers without an invalid UUID query', function (): void {
-        $email = 'malformed-' . uniqid() . '@example.com';
-        $affiliate = merchantSeamVerifiedAffiliate($email);
+    test('ledger requires the canonical affiliate identifier and does not infer an email mapping', function (): void {
+        $affiliate = merchantSeamVerifiedAffiliate('seam-linked-' . uniqid() . '@example.com');
         $ledger = app(MerchantLedger::class);
 
-        expect($ledger->postExternalConversion(merchantSeamDraft('not-a-uuid')))->toBeNull()
-            ->and($ledger->postExternalConversion(merchantSeamDraft('not-a-uuid', ['affiliateEmail' => $email]))?->affiliateCode)->toBe($affiliate->code);
+        expect($ledger->postExternalConversion(merchantSeamDraft((string) Str::uuid())))->toBeNull()
+            ->and($ledger->postExternalConversion(merchantSeamDraft('not-a-uuid')))->toBeNull()
+            ->and($ledger->postExternalConversion(merchantSeamDraft((string) $affiliate->getKey()))?->affiliateCode)->toBe($affiliate->code);
+    });
+
+    test('external posting preserves occurrence time and rejects conflicting amounts', function (): void {
+        $affiliate = createTestAffiliate();
+        $draft = merchantSeamDraft((string) $affiliate->getKey());
+        $ledger = app(MerchantLedger::class);
+        $ledger->postExternalConversion($draft);
+
+        expect(AffiliateConversion::query()->sole()->occurred_at->equalTo($draft->occurredAt))->toBeTrue();
+
+        $conflict = new ExternalConversion(
+            source: $draft->source,
+            sourceScope: $draft->sourceScope,
+            sourceRef: $draft->sourceRef,
+            affiliateId: $draft->affiliateId,
+            revenueMinor: $draft->revenueMinor,
+            currency: $draft->currency,
+            externalReference: $draft->externalReference,
+            commissionMinor: $draft->commissionMinor + 1,
+            occurredAt: $draft->occurredAt,
+        );
+
+        expect(fn () => $ledger->postExternalConversion($conflict))->toThrow(InvalidArgumentException::class);
     });
 
     test('ledger posts nothing for unresolvable affiliates', function (): void {
@@ -205,6 +325,30 @@ describe('merchant seam', function (): void {
             ->and($identities->find((string) Str::uuid()))->toBeNull()
             ->and($identities->findIdForEmail($email))->toBe((string) $affiliate->getKey())
             ->and($identities->findIdForEmail('nobody-' . uniqid() . '@example.com'))->toBeNull();
+    });
+
+    test('merchant recognition resolves owned contact data without ambient owner under automatic eager loading', function (): void {
+        config()->set('affiliates.owner.enabled', true);
+        config()->set('affiliates.owner.include_global', false);
+
+        $email = 'recognition-' . uniqid() . '@example.com';
+        $owner = User::query()->create([
+            'name' => 'Recognition Owner',
+            'email' => 'owner-' . $email,
+            'password' => 'secret',
+        ]);
+        $affiliate = OwnerContext::withOwner($owner, fn (): Affiliate => merchantSeamVerifiedAffiliate($email));
+        $automatic = Model::isAutomaticallyEagerLoadingRelationships();
+        Model::automaticallyEagerLoadRelationships();
+
+        try {
+            $identity = app(MerchantIdentity::class)->find($affiliate->id);
+            expect($identity?->id)->toBe($affiliate->id)
+                ->and($identity?->email)->toBe($email)
+                ->and((string) $identity?->ownerId)->toBe((string) $owner->getKey());
+        } finally {
+            Model::automaticallyEagerLoadRelationships($automatic);
+        }
     });
 
     test('identity ignores unverified email and prefers the current owner', function (): void {
@@ -295,11 +439,7 @@ describe('merchant seam', function (): void {
         merchantSeamVerifiedAffiliate($email);
         merchantSeamVerifiedAffiliate($email);
 
-        expect(app(MerchantIdentity::class)->findIdForEmail($email))->toBeNull()
-            ->and(app(MerchantLedger::class)->postExternalConversion(merchantSeamDraft(
-                (string) Str::uuid(),
-                ['affiliateEmail' => $email],
-            )))->toBeNull();
+        expect(app(MerchantIdentity::class)->findIdForEmail($email))->toBeNull();
     });
 
     test('catalog snapshots programs for mirrors', function (): void {
@@ -324,7 +464,7 @@ describe('merchant seam', function (): void {
         expect($posted)->not->toBeNull()
             ->and(AffiliateBalance::query()->where('affiliate_id', $affiliate->getKey())->where('currency', 'MYR')->first()->holding_minor)->toBe(13485);
 
-        $voided = $ledger->voidPosted('marketplace', $draft->sourceRef, $draft->externalReference, 'merchant refund');
+        $voided = $ledger->voidPosted('marketplace', $draft->sourceScope, $draft->externalReference, 'merchant refund');
 
         expect($voided)->not->toBeNull()
             ->and($voided->id)->toBe($posted->id)
@@ -364,7 +504,7 @@ describe('merchant seam', function (): void {
 
         $voided = OwnerContext::withOwner(null, fn (): ?PostedConversion => $ledger->voidPosted(
             'marketplace',
-            $draft->sourceRef,
+            $draft->sourceScope,
             $draft->externalReference,
             'network reversal'
         ));
@@ -376,4 +516,34 @@ describe('merchant seam', function (): void {
 
         expect($conversion->status->equals(RejectedConversion::class))->toBeTrue();
     });
+
+    test('external ledger corrections refuse orphaned owner identities', function (string $correction): void {
+        config()->set('affiliates.owner.enabled', true);
+        config()->set('affiliates.owner.include_global', false);
+
+        $owner = User::query()->create([
+            'name' => 'Correction Owner',
+            'email' => 'correction-owner-' . uniqid() . '@example.com',
+            'password' => 'secret',
+        ]);
+        $affiliate = OwnerContext::withOwner($owner, fn (): Affiliate => createTestAffiliate());
+        $draft = merchantSeamDraft((string) $affiliate->getKey());
+        $ledger = app(MerchantLedger::class);
+        $posted = OwnerContext::withOwner(null, fn (): ?PostedConversion => $ledger->postExternalConversion($draft));
+
+        expect($posted)->not->toBeNull();
+        $conversion = AffiliateConversion::query()->withoutOwnerScope()->findOrFail($posted->id);
+        $originalStatus = $conversion->status->getMorphClass();
+        $conversion->getConnection()->table($conversion->getTable())->where('id', $posted->id)->update([
+            'owner_id' => (string) Str::uuid(),
+        ]);
+
+        expect(fn () => OwnerContext::withOwner(null, fn () => match ($correction) {
+            'void' => $ledger->voidPosted($draft->source, $draft->sourceScope, $draft->externalReference, 'refund'),
+            'adjust' => $ledger->adjustPosted($draft->source, $draft->sourceScope, $draft->externalReference, 'adjustment-1', -100, -10, 'refund'),
+        }))->toThrow(ModelNotFoundException::class);
+
+        expect(AffiliateConversion::query()->withoutOwnerScope()->findOrFail($posted->id)->status->getMorphClass())->toBe($originalStatus)
+            ->and(AffiliateConversion::query()->withoutOwnerScope()->where('parent_conversion_id', $posted->id)->count())->toBe(0);
+    })->with(['void', 'adjust']);
 });

@@ -46,6 +46,11 @@ final readonly class UpdateTrackingLink
             if (array_key_exists('affiliate_id', $attributes) && $attributes['affiliate_id'] !== $link->affiliate_id) {
                 throw ValidationException::withMessages(['affiliate_id' => 'An issued link cannot be reassigned.']);
             }
+            if ($link->external_referral_parameter !== null
+                && ((array_key_exists('program_id', $updates) && $updates['program_id'] !== $link->program_id)
+                    || (array_key_exists('destination_url', $updates) && $updates['destination_url'] !== $link->destination_url))) {
+                throw new InvalidArgumentException('An issued external referral cannot change its program or destination.');
+            }
             if (isset($updates['program_id'])) {
                 $this->programs->lockForTracking($updates['program_id'], spl_object_id($link->getConnection()));
             }

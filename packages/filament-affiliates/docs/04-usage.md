@@ -168,3 +168,20 @@ Asset links in admin tables, the creative portal, and joined program details com
 Affiliate forms and tables expose the public handle. Link creation offers Short
 and Branded styles and a campaign name; the issued tracking URL is read-only on
 edit. Core validation enforces handle policy and uniqueness beyond the UI.
+
+### Verify payout settlement
+
+The payout row action **Verify Settlement** invokes the native Affiliates settlement verifier. Supply an optional payment lookup reference for externally reported outcomes; a previously recorded provider reference is reused when present. The action does not mark a payout paid based on a reference or operator confirmation alone. An unresolved provider lease or missing independent evidence prevents completion. The payout detail page displays the legal payer, provider reference and independently recorded evidence when available.
+
+## Conversion evidence review
+
+The Conversion Evidence Review page is registered under the attribution feature.
+Access requires the host's affiliate.evidence.review permission and bindings
+for ConversionEvidenceClaimAccess and ConversionEvidenceClaimDeadlines. An
+operator supplies a merchant scope, pages through its claims, selects one to
+inspect immutable history, and submits a merchant response or independent
+review using the selected version. Domain operation authorization and exact
+owner scoping apply again to every read and transition. Appeal deadlines are
+resolved by the server policy, not by the form. The page never records a
+conversion or authorizes payment. Customer submission and appeal use the
+host's explicitly registered customer transport.

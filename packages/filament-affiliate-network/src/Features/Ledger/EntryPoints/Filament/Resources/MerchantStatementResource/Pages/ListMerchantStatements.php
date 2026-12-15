@@ -10,6 +10,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\FilamentAffiliateNetwork\Features\Ledger\EntryPoints\Filament\Resources\MerchantStatementResource;
+use AIArmada\FilamentAffiliateNetwork\Platform\NetworkAdminAccess;
 use Carbon\CarbonImmutable;
 use Filament\Actions;
 use Filament\Forms\Components\DatePicker;
@@ -26,6 +27,7 @@ final class ListMerchantStatements extends ListRecords
     {
         return [
             Actions\Action::make('generate')
+                ->authorize(fn (): bool => NetworkAdminAccess::allows())
                 ->label('Generate')
                 ->icon('heroicon-o-plus-circle')
                 ->color('primary')

@@ -16,6 +16,7 @@ interface PayoutAccountingReader
         ?string $existingConversionId,
         string $affiliateId,
         string $currency,
+        string $payerReference,
         int $connectionIdentity,
     ): void;
 

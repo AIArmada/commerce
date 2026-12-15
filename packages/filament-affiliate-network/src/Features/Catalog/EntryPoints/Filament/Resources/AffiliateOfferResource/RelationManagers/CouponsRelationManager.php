@@ -94,13 +94,20 @@ final class CouponsRelationManager extends RelationManager
                             ? CarbonImmutable::parse($data['ends_at'])
                             : null;
 
-                        app(AssignOfferCoupon::class)->execute(
-                            (string) $this->getOwnerRecord()->getKey(),
+                        $offer = $this->getOwnerRecord();
+                        abort_unless($offer instanceof AffiliateOffer, 403);
+
+                        $site = app(SitesApi::class)->findByIdUnscoped($offer->site_id);
+                        abort_unless($site !== null, 404);
+
+                        $owner = OwnerContext::fromTypeAndIdOrFail($site->ownerType, $site->ownerId);
+                        OwnerContext::withOwner($owner, fn () => app(AssignOfferCoupon::class)->execute(
+                            (string) $offer->getKey(),
                             (string) $data['affiliate_id'],
                             (string) $data['code'],
                             $startsAt,
                             $endsAt,
-                        );
+                        ));
                     }),
             ])
             ->actions([

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\FilamentAffiliates\Features\Identity\EntryPoints\Filament\Resources\AffiliateResource\Schemas;
 
 use AIArmada\Affiliates\Features\Conversions\Api\BalanceReader;
-use AIArmada\Affiliates\Features\Conversions\Api\BalanceSnapshot;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Payouts\Api\PayoutHoldReader;
 use AIArmada\Affiliates\States\AffiliateStatus;
@@ -16,13 +15,9 @@ use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
-use WeakMap;
 
 final class AffiliateInfolist
 {
-    /** @var WeakMap<Affiliate, BalanceSnapshot|null>|null */
-    private static ?WeakMap $balances = null;
-
     public static function configure(Schema $schema): Schema
     {
         return $schema->components([
@@ -72,31 +67,11 @@ final class AffiliateInfolist
 
             Section::make('Finance')
                 ->schema([
-                    Grid::make(3)->schema([
-                        TextEntry::make('balance_available_minor')
-                            ->state(fn (Affiliate $record): ?int => self::balance($record)?->availableMinor)
-                            ->label('Available')
-                            ->formatStateUsing(fn ($state, Affiliate $record): string => MoneyFormatter::formatMinor((int) $state, $record->currency))
-                            ->placeholder('—'),
+                    KeyValueEntry::make('payer_balances')
+                        ->label('Balances by legal payer and currency')
+                        ->state(fn (Affiliate $record): array => self::balances($record)),
 
-                        TextEntry::make('balance_holding_minor')
-                            ->state(fn (Affiliate $record): ?int => self::balance($record)?->holdingMinor)
-                            ->label('Holding')
-                            ->formatStateUsing(fn ($state, Affiliate $record): string => MoneyFormatter::formatMinor((int) $state, $record->currency))
-                            ->placeholder('—'),
-
-                        TextEntry::make('balance_minimum_payout_minor')
-                            ->state(fn (Affiliate $record): ?int => self::balance($record)?->minimumPayoutMinor)
-                            ->label('Minimum Payout')
-                            ->formatStateUsing(fn ($state, Affiliate $record): string => MoneyFormatter::formatMinor((int) $state, $record->currency))
-                            ->placeholder('—'),
-
-                        TextEntry::make('balance_lifetime_earnings_minor')
-                            ->state(fn (Affiliate $record): ?int => self::balance($record)?->lifetimeEarningsMinor)
-                            ->label('Lifetime Earnings')
-                            ->formatStateUsing(fn ($state, Affiliate $record): string => MoneyFormatter::formatMinor((int) $state, $record->currency))
-                            ->placeholder('—'),
-
+                    Grid::make(2)->schema([
                         TextEntry::make('payout_holds_count')
                             ->label('Payout Holds')
                             ->state(fn ($record): int => app(PayoutHoldReader::class)->count((string) $record->getKey()))
@@ -113,14 +88,21 @@ final class AffiliateInfolist
         ]);
     }
 
-    private static function balance(Affiliate $affiliate): ?BalanceSnapshot
+    /** @return array<string, string> */
+    private static function balances(Affiliate $affiliate): array
     {
-        self::$balances ??= new WeakMap;
+        $balances = [];
 
-        if (! self::$balances->offsetExists($affiliate)) {
-            self::$balances[$affiliate] = app(BalanceReader::class)->find((string) $affiliate->getKey(), $affiliate->currency);
+        foreach (app(BalanceReader::class)->forAffiliate((string) $affiliate->getKey()) as $balance) {
+            $balances[$balance->payerReference . ' | ' . $balance->currency] = sprintf(
+                'Available %s; holding %s; minimum %s; lifetime %s',
+                MoneyFormatter::formatMinor($balance->availableMinor, $balance->currency),
+                MoneyFormatter::formatMinor($balance->holdingMinor, $balance->currency),
+                MoneyFormatter::formatMinor($balance->minimumPayoutMinor, $balance->currency),
+                MoneyFormatter::formatMinor($balance->lifetimeEarningsMinor, $balance->currency),
+            );
         }
 
-        return self::$balances[$affiliate];
+        return $balances;
     }
 }

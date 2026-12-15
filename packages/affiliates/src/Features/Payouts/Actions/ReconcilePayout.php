@@ -27,6 +27,7 @@ final readonly class ReconcilePayout implements PayoutReconciliation
         private PayoutConversionSettlement $settlement,
         private PayoutRelease $release,
         private AssertPayoutCompletable $completionGate,
+        private VerifyPayoutSettlement $verification,
     ) {}
 
     /** @param array<string, mixed> $externalData */
@@ -44,7 +45,16 @@ final readonly class ReconcilePayout implements PayoutReconciliation
             throw new LogicException('Payout reconciliation requires a shared database connection.');
         }
 
-        $changed = $connection->transaction(function () use ($payoutId, $statusClass, $externalData, $externalStatus): bool {
+        $proof = null;
+        if (in_array($statusClass, [CompletedPayout::class, FailedPayout::class, CancelledPayout::class], true)) {
+            $preview = AffiliatePayout::query()->forOwner()->find($payoutId);
+            $reference = $externalData['reference'] ?? null;
+            if ($preview !== null && is_string($reference) && mb_trim($reference) !== '') {
+                $proof = $this->verification->preview($preview, $statusClass::value(), $reference);
+            }
+        }
+
+        $changed = $connection->transaction(function () use ($payoutId, $statusClass, $externalData, $externalStatus, $proof): bool {
             $locked = AffiliatePayout::query()->forOwner()->lockForUpdate()->find($payoutId);
 
             if (! $locked instanceof AffiliatePayout || $locked->status->equals($statusClass)) {
@@ -52,6 +62,10 @@ final readonly class ReconcilePayout implements PayoutReconciliation
             }
 
             $operation = PayoutOperationQuery::forPayout($locked, $locked->owner)->lockForUpdate()->first();
+
+            if (! PayoutOperationQuery::matchesPayout($locked, $operation)) {
+                return false;
+            }
 
             if ($operation instanceof AffiliatePayoutOperation) {
                 if (in_array($operation->status, ['submitting', 'submitted', 'unknown', 'reversing'], true)
@@ -62,11 +76,6 @@ final readonly class ReconcilePayout implements PayoutReconciliation
                 if (in_array($operation->status, ['reversing', 'reversed'], true)) {
                     return false;
                 }
-
-                if ($operation->affiliate_payout_id !== null
-                    && $operation->affiliate_payout_id !== (string) $locked->getKey()) {
-                    return false;
-                }
             }
 
             if (! $locked->status->canTransitionTo($statusClass)) {
@@ -75,8 +84,28 @@ final readonly class ReconcilePayout implements PayoutReconciliation
 
             $fromStatus = $locked->status->getValue();
             $reference = isset($externalData['reference']) && is_string($externalData['reference'])
-                ? mb_trim($externalData['reference'])
+                ? $externalData['reference']
                 : null;
+            if ($reference !== null && mb_trim($reference) === '') {
+                $reference = null;
+            }
+
+            $operationReference = $operation?->provider_reference;
+            $storedReference = $locked->external_reference ?? $operationReference;
+
+            if (($locked->external_reference !== null && $operationReference !== null
+                    && $locked->external_reference !== $operationReference)
+                || ($reference !== null && $storedReference !== null && $reference !== $storedReference)) {
+                return false;
+            }
+
+            if (in_array($statusClass, [CompletedPayout::class, FailedPayout::class, CancelledPayout::class], true)
+                && $reference === null) {
+                return false;
+            }
+
+            $reference = $storedReference ?? $reference;
+
             $providerStatus = isset($externalData['status']) && is_string($externalData['status'])
                 ? mb_substr($externalData['status'], 0, 64)
                 : mb_strtolower($externalStatus);
@@ -89,6 +118,10 @@ final readonly class ReconcilePayout implements PayoutReconciliation
                 $overrideReason = $this->completionGate->handle($locked);
             }
 
+            if (in_array($statusClass, [CompletedPayout::class, FailedPayout::class, CancelledPayout::class], true)) {
+                $this->verification->record($locked, $operation, $proof, $newStatus->getValue(), $reference);
+            }
+
             $metadata = array_merge($locked->metadata ?? [], array_filter([
                 'reconciled_at' => CarbonImmutable::now()->toIso8601String(),
                 'provider_status' => $providerStatus,
@@ -98,37 +131,50 @@ final readonly class ReconcilePayout implements PayoutReconciliation
 
             $locked->status->transitionTo($statusClass);
 
-            $locked->forceFill([
+            if (! $locked->refresh()->status->equals($statusClass)) {
+                throw new LogicException('Payout reconciliation transition was cancelled.');
+            }
+
+            if (! $locked->forceFill([
                 'paid_at' => $newStatus->equals(CompletedPayout::class) ? CarbonImmutable::now() : $locked->paid_at,
                 'failed_at' => $newStatus->equals(FailedPayout::class) ? CarbonImmutable::now() : $locked->failed_at,
                 'cancelled_at' => $newStatus->equals(CancelledPayout::class) ? CarbonImmutable::now() : $locked->cancelled_at,
+                'external_reference' => $reference,
                 'metadata' => $metadata,
-            ])->save();
+            ])->save()) {
+                throw new LogicException('Payout reconciliation write was cancelled.');
+            }
 
             if ($operation instanceof AffiliatePayoutOperation) {
-                $operation->forceFill([
+                if (! $operation->forceFill([
                     'status' => match (true) {
                         $newStatus->equals(CompletedPayout::class) => 'completed',
                         $newStatus->equals(FailedPayout::class) => 'failed',
                         $newStatus->equals(CancelledPayout::class) => 'cancelled',
                         default => 'submitted',
                     },
-                    'provider_reference' => $reference ?: $operation->provider_reference,
+                    'provider_reference' => $reference,
                     'last_error_code' => $newStatus->equals(FailedPayout::class) ? 'PROVIDER_RECONCILED_FAILURE' : null,
                     'completed_at' => $newStatus->equals(CompletedPayout::class) || $newStatus->equals(FailedPayout::class) || $newStatus->equals(CancelledPayout::class) ? CarbonImmutable::now() : null,
                     'lease_expires_at' => null,
-                ])->save();
+                ])->save()) {
+                    throw new LogicException('Payout reconciliation operation write was cancelled.');
+                }
             }
 
             $this->syncConversions($locked, $newStatus);
 
-            AffiliatePayoutEvent::query()->create([
+            $event = AffiliatePayoutEvent::query()->create([
                 'affiliate_payout_id' => $locked->getKey(),
                 'from_status' => $fromStatus,
                 'to_status' => $newStatus->getValue(),
                 'notes' => 'Provider status reconciled to ' . $newStatus->getValue() . ($overrideReason !== null ? ' under payout override: ' . $overrideReason : ''),
                 'metadata' => ['provider_status' => $providerStatus],
             ]);
+
+            if (! $event->exists) {
+                throw new LogicException('Payout reconciliation event write was cancelled.');
+            }
 
             return true;
         }, attempts: 3);

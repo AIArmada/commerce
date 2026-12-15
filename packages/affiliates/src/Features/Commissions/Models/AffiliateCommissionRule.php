@@ -70,31 +70,35 @@ class AffiliateCommissionRule extends Model implements Auditable
         return config('affiliates.database.tables.commission_rules', 'affiliate_commission_rules');
     }
 
-    public function isActive(): bool
+    public function isActive(?CarbonImmutable $at = null): bool
     {
+        $at ??= CarbonImmutable::now();
+
         if (! $this->is_active) {
             return false;
         }
 
-        if ($this->starts_at && $this->starts_at->isFuture()) {
+        if ($this->starts_at && $this->starts_at->greaterThan($at)) {
             return false;
         }
 
-        if ($this->ends_at && $this->ends_at->isPast()) {
+        if ($this->ends_at && $this->ends_at->lessThan($at)) {
             return false;
         }
 
         return true;
     }
 
-    public function scopeActive(Builder $query): Builder
+    public function scopeActive(Builder $query, ?CarbonImmutable $at = null): Builder
     {
+        $at ??= CarbonImmutable::now();
+
         return $query->where('is_active', true)
-            ->where(function ($q): void {
-                $q->whereNull('starts_at')->orWhere('starts_at', '<=', CarbonImmutable::now());
+            ->where(function ($q) use ($at): void {
+                $q->whereNull('starts_at')->orWhere('starts_at', '<=', $at);
             })
-            ->where(function ($q): void {
-                $q->whereNull('ends_at')->orWhere('ends_at', '>=', CarbonImmutable::now());
+            ->where(function ($q) use ($at): void {
+                $q->whereNull('ends_at')->orWhere('ends_at', '>=', $at);
             });
     }
 
@@ -106,9 +110,9 @@ class AffiliateCommissionRule extends Model implements Auditable
     /**
      * @param  array<string, mixed>  $context
      */
-    public function matches(array $context): bool
+    public function matches(array $context, ?CarbonImmutable $at = null): bool
     {
-        if (! $this->isActive()) {
+        if (! $this->isActive($at)) {
             return false;
         }
 

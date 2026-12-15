@@ -39,7 +39,7 @@ All settings live in `config/links.php`.
 | `features.tracking.user_agent.enabled` | `true` | Parse device/browser/OS from the user agent. |
 | `features.tracking.user_agent.store_raw` | `true` | Persist the raw user-agent string. |
 | `features.tracking.bots.record` | `true` | Persist bot clicks. When `false`, bot visits still redirect but leave no click row and no counts. |
-| `features.tracking.bots.count` | `false` | Include bot clicks in `human_clicks` and click limits. |
+| `features.tracking.bots.count` | `false` | Include recorded bot clicks in `counted_clicks` for click limits; `human_clicks` always excludes bots. |
 
 ## Security
 

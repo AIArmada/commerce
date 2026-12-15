@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+use AIArmada\Affiliates\Contracts\PayoutSettlementVerifier;
+use AIArmada\Affiliates\Data\PayoutSettlementSubject;
+use AIArmada\Affiliates\Data\VerifiedPayoutSettlement;
 use AIArmada\Affiliates\Enums\CommissionType;
 use AIArmada\Affiliates\Exceptions\PayoutCompletionBlockedException;
 use AIArmada\Affiliates\Features\Conversions\Actions\ApplyConversionAccounting;
@@ -30,6 +33,7 @@ use AIArmada\Affiliates\States\Active;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentAffiliates\Features\Conversions\EntryPoints\Filament\Resources\AffiliateConversionResource\Tables\AffiliateConversionsTable;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
@@ -410,7 +414,7 @@ test('completion refuses extra same-affiliate conversions that were never reserv
     $extra->update(['affiliate_payout_id' => $payout->id]);
 
     expect(fn (): mixed => $reconcile
-        ? app(PayoutReconciliation::class)->reconcile((string) $payout->getKey(), 'completed')
+        ? app(PayoutReconciliation::class)->reconcile((string) $payout->getKey(), 'completed', ['reference' => 'provider-reconciliation'])
         : app(UpdatePayoutStatus::class)->handle($payout, 'completed'))
         ->toThrow(PayoutCompletionBlockedException::class, 'reservation');
 
@@ -521,6 +525,47 @@ test('the gate fails legibly when the affiliate is missing', function (): void {
         ->toThrow(PayoutCompletionBlockedException::class, 'missing or outside the payout owner scope');
 });
 
+test('bound payout and reservation identities cannot be reassigned', function (): void {
+    $affiliate = createCompletionGuardAffiliate();
+    $conversion = recordCompletionGuardConversion($affiliate);
+    $payout = app(CreatePayout::class)->handle([$conversion->id]);
+    $operation = AffiliatePayoutOperation::query()->findOrFail($payout->affiliate_payout_operation_id);
+
+    expect(fn (): bool => $payout->update(['affiliate_payout_operation_id' => null]))
+        ->toThrow(LogicException::class, 'reservation identity is immutable')
+        ->and(fn (): bool => $payout->fresh()->update(['total_minor' => 1]))
+        ->toThrow(LogicException::class, 'reservation identity is immutable')
+        ->and(fn (): bool => $operation->update(['affiliate_payout_id' => null]))
+        ->toThrow(LogicException::class, 'operation identity is immutable')
+        ->and(fn (): bool => $operation->fresh()->update(['amount_minor' => 1]))
+        ->toThrow(LogicException::class, 'reservation terms are immutable');
+
+    expect($payout->fresh()->affiliate_payout_operation_id)->toBe($operation->id)
+        ->and($operation->fresh()->affiliate_payout_id)->toBe($payout->id)
+        ->and($operation->fresh()->amount_minor)->toBe(5000);
+});
+
+test('terminal payout transitions refuse a broken reservation binding', function (string $status, bool $detachPayout): void {
+    $affiliate = createCompletionGuardAffiliate();
+    $conversion = recordCompletionGuardConversion($affiliate);
+    $payout = app(CreatePayout::class)->handle([$conversion->id]);
+    $operation = AffiliatePayoutOperation::query()->findOrFail($payout->affiliate_payout_operation_id);
+
+    if ($detachPayout) {
+        DB::table($payout->getTable())->where('id', $payout->id)->update(['affiliate_payout_operation_id' => null]);
+    } else {
+        DB::table($operation->getTable())->where('id', $operation->id)->update(['affiliate_payout_id' => null]);
+    }
+
+    expect(fn (): object => app(UpdatePayoutStatus::class)->handle($payout, $status))
+        ->toThrow(PayoutCompletionBlockedException::class, 'reservation binding')
+        ->and(app(PayoutReconciliation::class)->reconcile($payout->id, $status, ['reference' => 'verified-reference']))->toBeFalse()
+        ->and($payout->fresh()->status->equals(PendingPayout::class))->toBeTrue()
+        ->and($conversion->fresh()->status->equals(ApprovedConversion::class))->toBeTrue()
+        ->and($conversion->fresh()->affiliate_payout_id)->toBe($payout->id)
+        ->and(AffiliateBalance::query()->where('affiliate_id', $affiliate->id)->where('currency', 'USD')->firstOrFail()->available_minor)->toBe(0);
+})->with(['completed', 'failed', 'cancelled'])->with([true, false]);
+
 test('a missing reserved balance rolls back payout failure without unlinking conversions', function (bool $reconcile): void {
     $affiliate = createCompletionGuardAffiliate();
     $conversion = recordCompletionGuardConversion($affiliate);
@@ -529,7 +574,7 @@ test('a missing reserved balance rolls back payout failure without unlinking con
     AffiliateBalance::query()->where('affiliate_id', $affiliate->getKey())->delete();
 
     expect(fn (): mixed => $reconcile
-        ? app(PayoutReconciliation::class)->reconcile((string) $payout->getKey(), 'failed')
+        ? app(PayoutReconciliation::class)->reconcile((string) $payout->getKey(), 'failed', ['reference' => 'provider-reconciliation'])
         : app(UpdatePayoutStatus::class)->handle($payout, 'failed'))
         ->toThrow(PayoutCompletionBlockedException::class, 'reserved balance is missing');
 
@@ -546,7 +591,7 @@ test('payout failure refuses to resurrect a conversion changed outside settlemen
     $conversion->newQuery()->whereKey($conversion->id)->update(['status' => 'rejected']);
 
     expect(fn (): mixed => $reconcile
-        ? app(PayoutReconciliation::class)->reconcile((string) $payout->getKey(), 'failed')
+        ? app(PayoutReconciliation::class)->reconcile((string) $payout->getKey(), 'failed', ['reference' => 'provider-reconciliation'])
         : app(UpdatePayoutStatus::class)->handle($payout, 'failed'))
         ->toThrow(PayoutCompletionBlockedException::class, 'no longer approved');
 
@@ -605,7 +650,7 @@ test('a hold placed after reservation blocks submission and completion until rel
         ->toThrow(PayoutCompletionBlockedException::class, 'active payout hold')
         ->and(fn (): object => app(UpdatePayoutStatus::class)->handle($payout, 'completed'))
         ->toThrow(PayoutCompletionBlockedException::class, 'active payout hold')
-        ->and(fn (): bool => app(PayoutReconciliation::class)->reconcile($payout->id, 'completed'))
+        ->and(fn (): bool => app(PayoutReconciliation::class)->reconcile($payout->id, 'completed', ['reference' => 'provider-reconciliation']))
         ->toThrow(PayoutCompletionBlockedException::class, 'active payout hold')
         ->and($payout->fresh()->status->equals(PendingPayout::class))->toBeTrue()
         ->and($conversion->fresh()->status->equals(ApprovedConversion::class))->toBeTrue();
@@ -694,3 +739,190 @@ test('completion refuses a reservation whose operation no longer points to its p
         ->and($payout->fresh()->status->equals(PendingPayout::class))->toBeTrue()
         ->and($conversion->fresh()->status->equals(ApprovedConversion::class))->toBeTrue();
 });
+
+test('a cancelled payout reservation write rolls back the operation and funds and can retry', function (string $stage): void {
+    $affiliate = createCompletionGuardAffiliate();
+    $conversion = recordCompletionGuardConversion($affiliate);
+    $balance = AffiliateBalance::query()->where('affiliate_id', $affiliate->id)->where('currency', 'USD')->firstOrFail();
+    $veto = true;
+
+    AffiliatePayoutOperation::saving(static function (AffiliatePayoutOperation $candidate) use ($stage, &$veto): bool {
+        return ! ($veto && (($stage === 'operation' && ! $candidate->exists)
+            || ($stage === 'reservation' && $candidate->exists && $candidate->isDirty('affiliate_payout_id'))));
+    });
+    AffiliatePayout::creating(static function () use ($stage, &$veto): bool {
+        return ! ($veto && $stage === 'payout');
+    });
+    AffiliateBalance::saving(static function (AffiliateBalance $candidate) use ($stage, &$veto): bool {
+        return ! ($veto && $stage === 'balance' && $candidate->isDirty('payout_sequence'));
+    });
+
+    expect(fn () => app(CreatePayout::class)->handle([$conversion->id]))
+        ->toThrow(LogicException::class, 'cancelled')
+        ->and(AffiliatePayout::query()->count())->toBe(0)
+        ->and(AffiliatePayoutOperation::query()->count())->toBe(0)
+        ->and($conversion->fresh()->affiliate_payout_id)->toBeNull()
+        ->and($balance->fresh()->available_minor)->toBe(5000)
+        ->and($balance->fresh()->payout_sequence)->toBe(0);
+
+    $veto = false;
+    $payout = app(CreatePayout::class)->handle([$conversion->id]);
+
+    expect($conversion->fresh()->affiliate_payout_id)->toBe($payout->id)
+        ->and($balance->fresh()->available_minor)->toBe(0)
+        ->and($balance->fresh()->payout_sequence)->toBe(1);
+})->with(['operation', 'payout', 'balance', 'reservation']);
+
+test('a cancelled payout completion write preserves the reservation for retry', function (bool $reconcile, string $stage): void {
+    $affiliate = createCompletionGuardAffiliate();
+    $conversion = recordCompletionGuardConversion($affiliate);
+    $payout = app(CreatePayout::class)->handle([$conversion->id]);
+    $veto = true;
+
+    AffiliatePayout::saving(static function (AffiliatePayout $candidate) use ($stage, &$veto): bool {
+        return ! ($veto && $stage === 'status' && $candidate->isDirty('status'));
+    });
+    AffiliatePayoutOperation::saving(static function (AffiliatePayoutOperation $candidate) use ($stage, &$veto): bool {
+        return ! ($veto && $stage === 'operation' && $candidate->isDirty('status'));
+    });
+    AffiliatePayoutEvent::creating(static function () use ($stage, &$veto): bool {
+        return ! ($veto && $stage === 'event');
+    });
+
+    $complete = fn () => $reconcile
+        ? app(PayoutReconciliation::class)->reconcile($payout->id, 'completed', ['reference' => 'confirmed'])
+        : app(UpdatePayoutStatus::class)->handle($payout, 'completed');
+
+    expect($complete)->toThrow(LogicException::class, 'cancelled')
+        ->and($payout->fresh()->status->equals(PendingPayout::class))->toBeTrue()
+        ->and($payout->fresh()->paid_at)->toBeNull()
+        ->and($conversion->fresh()->status->equals(ApprovedConversion::class))->toBeTrue()
+        ->and($conversion->fresh()->affiliate_payout_id)->toBe($payout->id)
+        ->and(AffiliatePayoutOperation::query()->findOrFail($payout->affiliate_payout_operation_id)->status)->toBe('reserved');
+
+    $veto = false;
+    $complete();
+
+    expect($payout->fresh()->status->equals(CompletedPayout::class))->toBeTrue()
+        ->and($conversion->fresh()->status->equals(PaidConversion::class))->toBeTrue();
+})->with([false, true])->with(['status', 'operation', 'event']);
+
+test('an operator assertion cannot settle a native payout without independent evidence', function (): void {
+    app()->forgetInstance(PayoutSettlementVerifier::class);
+
+    $affiliate = createCompletionGuardAffiliate();
+    $conversion = recordCompletionGuardConversion($affiliate);
+    $payout = app(CreatePayout::class)->handle([$conversion->id]);
+
+    expect(fn (): object => app(UpdatePayoutStatus::class)->handle($payout, 'completed'))
+        ->toThrow(PayoutCompletionBlockedException::class, 'Independent payout settlement evidence')
+        ->and(fn (): bool => app(PayoutReconciliation::class)->reconcile($payout->id, 'completed', ['reference' => 'unverified']))
+        ->toThrow(PayoutCompletionBlockedException::class, 'Independent payout settlement evidence')
+        ->and($payout->fresh()->status->equals(PendingPayout::class))->toBeTrue()
+        ->and($conversion->fresh()->status->equals(ApprovedConversion::class))->toBeTrue()
+        ->and($payout->fresh()->settlement_confirmation_key)->toBeNull();
+});
+
+test('verified native payout settlement records immutable evidence and rejects its reassignment', function (): void {
+    $affiliate = createCompletionGuardAffiliate();
+    $conversion = recordCompletionGuardConversion($affiliate);
+    $payout = app(CreatePayout::class)->handle([$conversion->id]);
+
+    $completed = app(UpdatePayoutStatus::class)->handle($payout, 'completed');
+
+    expect($completed->status->equals(CompletedPayout::class))->toBeTrue()
+        ->and($completed->settlement_confirmation_key)->not->toBeNull()
+        ->and($completed->settlement_evidence['outcome'])->toBe('completed')
+        ->and($completed->external_reference)->toBe('fixture-' . $payout->id)
+        ->and(AffiliatePayoutOperation::query()->findOrFail($payout->affiliate_payout_operation_id)->provider_reference)->toBe($completed->external_reference)
+        ->and($conversion->fresh()->status->equals(PaidConversion::class))->toBeTrue()
+        ->and(fn (): bool => $completed->forceFill(['settlement_confirmation_key' => null])->save())
+        ->toThrow(LogicException::class, 'settlement evidence is immutable');
+
+    expect(fn (): bool => $completed->fresh()->update(['external_reference' => 'reassigned-reference']))
+        ->toThrow(LogicException::class, 'settlement evidence is immutable');
+});
+
+test('native settlement rejects proof of a stale obligation snapshot', function (): void {
+    $affiliate = createCompletionGuardAffiliate();
+    $conversion = recordCompletionGuardConversion($affiliate);
+    $payout = app(CreatePayout::class)->handle([$conversion->id]);
+    $verifier = Mockery::mock(PayoutSettlementVerifier::class);
+    $verifier->shouldReceive('verify')->once()->andReturnUsing(function (PayoutSettlementSubject $subject, string $outcome, ?string $reference) use ($payout): VerifiedPayoutSettlement {
+        DB::table($payout->getTable())->where('id', $payout->id)->update(['external_reference' => 'changed-after-verification']);
+
+        return new VerifiedPayoutSettlement($subject, $outcome, 'fixture', 'verified-tx', $reference ?? 'verified-reference', CarbonImmutable::now());
+    });
+    app()->instance(PayoutSettlementVerifier::class, $verifier);
+
+    expect(fn (): object => app(UpdatePayoutStatus::class)->handle($payout, 'completed'))
+        ->toThrow(PayoutCompletionBlockedException::class, 'Independent payout settlement evidence')
+        ->and($payout->fresh()->status->equals(PendingPayout::class))->toBeTrue()
+        ->and($conversion->fresh()->status->equals(ApprovedConversion::class))->toBeTrue();
+});
+
+test('the same independent transaction cannot settle two payouts', function (): void {
+    $affiliate = createCompletionGuardAffiliate();
+    $first = recordCompletionGuardConversion($affiliate);
+    $second = recordCompletionGuardConversion($affiliate);
+    $payoutA = app(CreatePayout::class)->handle([$first->id]);
+    $payoutB = app(CreatePayout::class)->handle([$second->id]);
+    $verifier = Mockery::mock(PayoutSettlementVerifier::class);
+    $verifier->shouldReceive('verify')->twice()->andReturnUsing(fn (PayoutSettlementSubject $subject, string $outcome, ?string $reference): VerifiedPayoutSettlement => new VerifiedPayoutSettlement($subject, $outcome, 'fixture', 'same-transaction', $reference ?? 'verified-reference', CarbonImmutable::now()));
+    app()->instance(PayoutSettlementVerifier::class, $verifier);
+
+    app(UpdatePayoutStatus::class)->handle($payoutA, 'completed');
+
+    expect(fn (): object => app(UpdatePayoutStatus::class)->handle($payoutB, 'completed'))
+        ->toThrow(PayoutCompletionBlockedException::class, 'already allocated')
+        ->and($first->fresh()->status->equals(PaidConversion::class))->toBeTrue()
+        ->and($second->fresh()->status->equals(ApprovedConversion::class))->toBeTrue();
+});
+
+test('manual completion refuses settlement evidence contradicting the reserved provider reference', function (): void {
+    $affiliate = createCompletionGuardAffiliate();
+    $conversion = recordCompletionGuardConversion($affiliate);
+    $payout = app(CreatePayout::class)->handle([$conversion->id]);
+    $operation = AffiliatePayoutOperation::query()->findOrFail($payout->affiliate_payout_operation_id);
+    $operation->update(['provider_reference' => 'known-reference']);
+    $verifier = Mockery::mock(PayoutSettlementVerifier::class);
+    $verifier->shouldReceive('verify')->once()->withArgs(fn (PayoutSettlementSubject $subject, string $outcome, ?string $reference): bool => $reference === 'known-reference')
+        ->andReturnUsing(fn (PayoutSettlementSubject $subject, string $outcome): VerifiedPayoutSettlement => new VerifiedPayoutSettlement($subject, $outcome, 'fixture', 'conflicting-tx', 'different-reference', CarbonImmutable::now()));
+    app()->instance(PayoutSettlementVerifier::class, $verifier);
+
+    expect(fn (): object => app(UpdatePayoutStatus::class)->handle($payout, 'completed'))
+        ->toThrow(PayoutCompletionBlockedException::class, 'Independent payout settlement evidence')
+        ->and($payout->fresh()->status->equals(PendingPayout::class))->toBeTrue()
+        ->and($conversion->fresh()->status->equals(ApprovedConversion::class))->toBeTrue()
+        ->and($operation->fresh()->provider_reference)->toBe('known-reference');
+});
+
+test('terminal status changes refuse contradictory stored provider references', function (string $status): void {
+    $affiliate = createCompletionGuardAffiliate();
+    $conversion = recordCompletionGuardConversion($affiliate);
+    $payout = app(CreatePayout::class)->handle([$conversion->id]);
+    $payout->update(['external_reference' => 'payout-reference']);
+    $operation = AffiliatePayoutOperation::query()->findOrFail($payout->affiliate_payout_operation_id);
+    $operation->update(['provider_reference' => 'operation-reference']);
+
+    expect(fn (): object => app(UpdatePayoutStatus::class)->handle($payout, $status))
+        ->toThrow(PayoutCompletionBlockedException::class, 'provider references conflict')
+        ->and($payout->fresh()->status->equals(PendingPayout::class))->toBeTrue()
+        ->and($conversion->fresh()->status->equals(ApprovedConversion::class))->toBeTrue()
+        ->and($conversion->fresh()->affiliate_payout_id)->toBe($payout->id)
+        ->and($operation->fresh()->provider_reference)->toBe('operation-reference');
+})->with(['completed', 'failed', 'cancelled']);
+
+test('a reservation cannot discard or substitute its recorded provider identity', function (?string $replacement): void {
+    $affiliate = createCompletionGuardAffiliate();
+    $conversion = recordCompletionGuardConversion($affiliate);
+    $payout = app(CreatePayout::class)->handle([$conversion->id]);
+    $operation = AffiliatePayoutOperation::query()->findOrFail($payout->affiliate_payout_operation_id);
+    $operation->update(['provider_reference' => 'accepted-provider-reference']);
+
+    expect(fn (): bool => $operation->update(['provider_reference' => $replacement]))
+        ->toThrow(LogicException::class, 'provider reference is immutable')
+        ->and($operation->fresh()->provider_reference)->toBe('accepted-provider-reference')
+        ->and($payout->fresh()->status->equals(PendingPayout::class))->toBeTrue()
+        ->and($conversion->fresh()->affiliate_payout_id)->toBe($payout->id);
+})->with([null, 'different-provider-reference']);

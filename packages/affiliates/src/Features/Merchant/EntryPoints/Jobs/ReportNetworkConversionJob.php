@@ -26,6 +26,7 @@ final class ReportNetworkConversionJob implements ShouldQueue
         public readonly string $externalReference,
         public readonly int $revenueMinor,
         public readonly CarbonImmutable $networkClickedAt,
+        public readonly CarbonImmutable $occurredAt,
         public readonly ?CarbonImmutable $engineTouchAt = null,
         public readonly ?string $currency = null,
         public readonly ?string $couponCode = null,
@@ -34,6 +35,11 @@ final class ReportNetworkConversionJob implements ShouldQueue
         public readonly ?string $country = null,
         public readonly ?string $channel = null,
         public readonly ?string $device = null,
+        public readonly ?int $commissionMinor = null,
+        public readonly ?string $commissionCurrency = null,
+        public readonly ?string $commissionEvidenceReference = null,
+        public readonly ?string $networkClickId = null,
+        public readonly ?string $redemptionReference = null,
     ) {}
 
     /** @return list<int> */
@@ -49,6 +55,7 @@ final class ReportNetworkConversionJob implements ShouldQueue
             externalReference: $this->externalReference,
             revenueMinor: $this->revenueMinor,
             networkClickedAt: $this->networkClickedAt,
+            occurredAt: $this->occurredAt,
             engineTouchAt: $this->engineTouchAt,
             currency: $this->currency,
             couponCode: $this->couponCode,
@@ -57,6 +64,11 @@ final class ReportNetworkConversionJob implements ShouldQueue
             country: $this->country,
             channel: $this->channel,
             device: $this->device,
+            commissionMinor: $this->commissionMinor,
+            commissionCurrency: $this->commissionCurrency,
+            commissionEvidenceReference: $this->commissionEvidenceReference,
+            networkClickId: $this->networkClickId,
+            redemptionReference: $this->redemptionReference,
         );
 
         if ($result->ok) {
@@ -66,6 +78,7 @@ final class ReportNetworkConversionJob implements ShouldQueue
         $exception = new RuntimeException($result->error ?? 'Network postback failed.');
 
         if (($result->status !== null && $result->status >= 500 && $result->status < 600)
+            || in_array($result->status, [408, 425, 429], true)
             || ($result->status === null && $result->error === 'network transport failed')) {
             throw $exception;
         }

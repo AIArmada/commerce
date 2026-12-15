@@ -27,5 +27,5 @@ interface PayoutReconciliationQueries
     public function auditAllAffiliateBalances(string $affiliateId): array;
 
     /** @return array<string, int|string|bool> */
-    public function auditAffiliateBalance(string $affiliateId, string $currency): array;
+    public function auditAffiliateBalance(string $affiliateId, string $currency, string $payerReference): array;
 }

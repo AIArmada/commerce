@@ -9,6 +9,7 @@ use AIArmada\Affiliates\Features\Merchant\EntryPoints\Middleware\CaptureNetworkR
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 
 function merchantRequest(array $query): Request
 {
@@ -36,6 +37,7 @@ describe('NetworkPostbackGateway extended payloads', function (): void {
             externalReference: 'COUPON-ORDER-1',
             revenueMinor: 12500,
             networkClickedAt: CarbonImmutable::parse('2026-10-17T01:00:00+00:00'),
+            occurredAt: CarbonImmutable::parse('2026-10-17T01:01:00+00:00'),
             currency: 'MYR',
             couponCode: 'SPRING10',
             eventType: 'subscription',
@@ -122,6 +124,7 @@ describe('NetworkPostbackGateway extended payloads', function (): void {
             externalReference: 'NO-ATTRIBUTION',
             revenueMinor: 1000,
             networkClickedAt: CarbonImmutable::now(),
+            occurredAt: CarbonImmutable::now(),
         );
 
         expect($result->ok)->toBeFalse()
@@ -133,34 +136,52 @@ describe('Merchant SDK integration helpers', function (): void {
     test('registers the middleware alias and reads and clears typed referral context', function (): void {
         expect(app('router')->getMiddleware()['affiliates.network_referral'])->toBe(CaptureNetworkReferral::class);
 
-        $request = merchantRequest(['anl' => 'link123', 'sub1' => 'alpha', 'sub3' => 'gamma']);
+        $clickId = (string) Str::uuid();
+        $request = merchantRequest(['anl' => 'link123', 'an_click' => $clickId, 'sub1' => 'alpha', 'sub3' => 'gamma']);
         app(CaptureNetworkReferral::class)->handle($request, static fn ($req) => response('ok'));
         $reader = app(MerchantReferralReader::class);
         $context = $reader->read($request->session());
 
         expect($context?->linkCode)->toBe('link123')
             ->and($context?->clickedAt)->toBeInstanceOf(CarbonImmutable::class)
+            ->and($context?->clickId)->toBe($clickId)
             ->and($context?->subIds)->toBe(['sub1' => 'alpha', 'sub3' => 'gamma']);
 
         $reader->clear($request->session());
 
         expect($reader->read($request->session()))->toBeNull()
-            ->and($request->session()->has('affiliate_network.link_code_sub_ids'))->toBeFalse();
+            ->and($request->session()->has('affiliate_network.link_code_sub_ids'))->toBeFalse()
+            ->and($request->session()->has('affiliate_network.link_code_click_id'))->toBeFalse();
     });
 
     test('queued reports throw for transient server failures', function (): void {
         configureMerchant();
         Http::fake(['*' => Http::response(['message' => 'unavailable'], 503)]);
 
-        $job = new ReportNetworkConversionJob('link123', 'QUEUED-1', 1000, CarbonImmutable::now());
+        $job = new ReportNetworkConversionJob('link123', 'QUEUED-1', 1000, CarbonImmutable::now(), CarbonImmutable::now());
         expect(fn () => $job->handle(app(NetworkPostbackGateway::class)))->toThrow(RuntimeException::class);
     });
+
+    test('queued offline recovery retries the unchanged commercial reference on temporary rejection', function (int $status): void {
+        configureMerchant();
+        Http::fakeSequence()->push(['message' => 'retry later'], $status)->push(['ok' => true, 'duplicate' => true], 200);
+
+        $at = CarbonImmutable::parse('2026-10-17T01:00:00+00:00');
+        $job = new ReportNetworkConversionJob('link123', 'OFFLINE-REPLAY', 1000, $at, $at->addMinute(), eventType: 'service_paid', networkClickId: (string) Str::uuid());
+
+        expect(fn () => $job->handle(app(NetworkPostbackGateway::class)))->toThrow(RuntimeException::class);
+        $job->handle(app(NetworkPostbackGateway::class));
+
+        Http::assertSentCount(2);
+        $requests = Http::recorded();
+        expect($requests[0][0]->data())->toBe($requests[1][0]->data());
+    })->with([408, 425, 429, 503]);
 
     test('queued reports fail permanently for client validation failures', function (): void {
         configureMerchant();
         Http::fake(['*' => Http::response(['message' => 'invalid'], 422)]);
 
-        $job = (new ReportNetworkConversionJob('link123', 'QUEUED-2', 1000, CarbonImmutable::now()))->withFakeQueueInteractions();
+        $job = (new ReportNetworkConversionJob('link123', 'QUEUED-2', 1000, CarbonImmutable::now(), CarbonImmutable::now()))->withFakeQueueInteractions();
         $job->handle(app(NetworkPostbackGateway::class));
 
         $job->assertFailed();
@@ -201,4 +222,14 @@ describe('CaptureNetworkReferral sub id capture', function (): void {
         expect($fresh->session()->get('affiliate_network.link_code'))->toBe('link456')
             ->and($fresh->session()->get('affiliate_network.link_code_sub_ids'))->toBe([]);
     });
+});
+
+test('queued managed reports retain the recorded click identifier', function (): void {
+    configureMerchant();
+    Http::fake(['*' => Http::response(['ok' => true], 200)]);
+    $clickId = (string) Str::uuid();
+    $job = new ReportNetworkConversionJob('link123', 'CLICK-EVIDENCE', 1000, CarbonImmutable::now(), CarbonImmutable::now(), networkClickId: $clickId);
+    $job->handle(app(NetworkPostbackGateway::class));
+
+    Http::assertSent(static fn ($request): bool => $request['network_click_id'] === $clickId);
 });
