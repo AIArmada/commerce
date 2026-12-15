@@ -8,7 +8,7 @@ use Carbon\CarbonImmutable;
 
 interface PerformanceBonusCalculation
 {
-    /** @return list<array{bonus_type: string, affiliate_id: string, affiliate_name: string, amount_minor: int, reason: string, metrics: array<string, mixed>}> */
+    /** @return list<array{bonus_type: string, affiliate_id: string, affiliate_name: string, amount_minor: int, currency: string, reason: string, metrics: array<string, mixed>}> */
     public function calculatePerformanceBonuses(
         string $type,
         CarbonImmutable $from,

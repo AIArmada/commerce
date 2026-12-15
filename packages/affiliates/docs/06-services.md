@@ -329,7 +329,7 @@ $sources = $analyzer->analyzeBySource($from, $to);
 
 ## PerformanceBonusQueries
 
-Calculates performance bonuses and exposes owner-scoped leaderboards based on approved revenue. Posting is owned separately by `PerformanceBonusPosting`.
+Calculates performance bonuses and exposes owner-scoped leaderboards based on approved revenue. Posting is owned separately by `PerformanceBonusPosting`. Calculation captures each recipient's denomination explicitly (configured award amounts remain minor units of that recipient's currency). Posting requires currency and period and never substitutes the recipient's current currency. Ranked awards require a complete batch with unique positions and recipients. The first posted ranking for an exact owner and period freezes all subsequent ranked awards; corrections must be explicit financial adjustments, not another ranking run. An owner-period advisory lock and unique slot keys prevent concurrent or changed rankings from creating duplicate obligations.
 
 ```php
 use AIArmada\Affiliates\Features\Conversions\Api\PerformanceBonusQueries;

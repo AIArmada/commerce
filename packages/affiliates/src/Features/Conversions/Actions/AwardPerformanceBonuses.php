@@ -10,7 +10,10 @@ use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateAccessGuard;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
+use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Carbon\CarbonImmutable;
+use InvalidArgumentException;
 
 final readonly class AwardPerformanceBonuses implements PerformanceBonusPosting
 {
@@ -24,23 +27,75 @@ final readonly class AwardPerformanceBonuses implements PerformanceBonusPosting
 
         return $connection->transaction(function () use ($bonuses, $connection): int {
             $awarded = 0;
+            $config = OwnerScopeConfigFactory::fromConfig('affiliates.owner');
+            $owner = $config->enabled ? OwnerContext::resolveConfigured($config) : null;
+
+            if ($config->enabled) {
+                OwnerContext::assertResolvedOrExplicitGlobal($owner);
+            }
+
+            $scope = hash('sha256', json_encode([$owner?->getMorphClass(), $owner?->getKey()], JSON_THROW_ON_ERROR));
+            $rankedPeriods = [];
+            $rankedRecipients = [];
 
             foreach ($bonuses as $bonus) {
+                $period = $bonus['metrics']['period'] ?? null;
+                $currency = $bonus['currency'] ?? null;
+
+                if (! is_string($period) || ! preg_match('/^\\d{4}-(0[1-9]|1[0-2])$/D', $period) || ! is_string($currency) || ! preg_match('/^[A-Z]{3}$/D', $currency)) {
+                    throw new InvalidArgumentException('Bonus posting requires an explicit period and currency.');
+                }
+
+                if (! is_int($bonus['amount_minor'] ?? null) || $bonus['amount_minor'] < 0) {
+                    throw new InvalidArgumentException('Bonus amount must be a nonnegative integer.');
+                }
+
+                if ($bonus['bonus_type'] !== 'top_performer') {
+                    continue;
+                }
+
+                $position = $bonus['metrics']['position'] ?? null;
+
+                if (! is_int($position) || $position < 1 || $position > 3 || isset($rankedPeriods[$period][$position]) || isset($rankedRecipients[$period][$bonus['affiliate_id']])) {
+                    throw new InvalidArgumentException('Ranked bonus batch requires unique positions and recipients.');
+                }
+
+                $rankedPeriods[$period][$position] = true;
+                $rankedRecipients[$period][$bonus['affiliate_id']] = true;
+            }
+
+            ksort($rankedPeriods);
+            $frozen = [];
+
+            foreach (array_keys($rankedPeriods) as $period) {
+                $prefix = "performance-bonus:rank:{$scope}:{$period}:";
+                $connection->selectOne('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [$prefix]);
+                $frozen[$period] = AffiliateConversion::query()->forOwner()->where('performance_bonus_key', 'like', $prefix . '%')->exists();
+            }
+
+            foreach ($bonuses as $bonus) {
+                $period = $bonus['metrics']['period'];
+                $ranked = $bonus['bonus_type'] === 'top_performer';
+
+                if ($ranked && ($frozen[$period] ?? false)) {
+                    continue;
+                }
+
                 $affiliate = app(AffiliateProfileReader::class)->lock($bonus['affiliate_id'], spl_object_id($connection));
 
                 if (! $affiliate || ! $affiliate->active || ! $affiliate->commercial) {
                     continue;
                 }
 
-                $period = (string) ($bonus['metrics']['period'] ?? CarbonImmutable::now()->format('Y-m'));
-                $performanceBonusKey = implode(':', [
-                    'performance-bonus',
-                    $affiliate->reference->id,
-                    $bonus['bonus_type'],
-                    $period,
-                ]);
+                if ($config->enabled && ($affiliate->reference->ownerType !== $owner?->getMorphClass() || $affiliate->reference->ownerId !== ($owner === null ? null : (string) $owner->getKey()))) {
+                    throw new InvalidArgumentException('Bonus recipient is outside the exact award owner scope.');
+                }
 
-                $currency = mb_strtoupper((string) ($affiliate->currency ?? config('affiliates.currency.default', 'MYR')));
+                $performanceBonusKey = $ranked
+                    ? "performance-bonus:rank:{$scope}:{$period}:" . $bonus['metrics']['position']
+                    : implode(':', ['performance-bonus', $affiliate->reference->id, $bonus['bonus_type'], $period]);
+
+                $currency = $bonus['currency'];
 
                 $conversion = AffiliateConversion::firstOrCreate(
                     ['performance_bonus_key' => $performanceBonusKey],

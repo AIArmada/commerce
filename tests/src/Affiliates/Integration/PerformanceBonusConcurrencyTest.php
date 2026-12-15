@@ -45,8 +45,9 @@ test('concurrent bonus awards do not create duplicate conversions', function ():
             'affiliate_name' => $this->affiliate->name,
             'bonus_type' => 'top_performer',
             'amount_minor' => 5000,
+            'currency' => 'USD',
             'reason' => 'Test bonus',
-            'metrics' => ['period' => '2026-07'],
+            'metrics' => ['period' => '2026-07', 'position' => 1],
         ],
     ];
 
@@ -68,8 +69,9 @@ test('bonus awards are atomic under concurrent load', function (): void {
             'affiliate_name' => $this->affiliate->name,
             'bonus_type' => 'top_performer',
             'amount_minor' => 5000,
+            'currency' => 'USD',
             'reason' => 'Atomic test',
-            'metrics' => [],
+            'metrics' => ['period' => '2026-07', 'position' => 1],
         ],
     ];
 

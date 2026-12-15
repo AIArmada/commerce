@@ -10,10 +10,10 @@ use AIArmada\Affiliates\Features\Commissions\Api\PerformanceBonusCalculation;
 use AIArmada\Affiliates\Features\Conversions\Api\PerformanceBonusPosting;
 use AIArmada\Affiliates\Features\Conversions\Api\PerformanceBonusQueries;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
-use AIArmada\Affiliates\Features\Identity\Api\AffiliateBonusReader;
 use AIArmada\Affiliates\Support\BonusMonth;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
+use AIArmada\CommerceSupport\Support\MoneyNormalizer;
 use BackedEnum;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
@@ -217,22 +217,15 @@ final class PerformanceBonusesPage extends Page implements HasForms, HasTable
             return null;
         }
 
-        $currencies = app(AffiliateBonusReader::class)->currencies(array_values(array_unique(array_column($bonuses, 'affiliate_id'))));
-
-        $defaultCurrency = mb_strtoupper((string) config('affiliates.currency.default', 'MYR'));
         $preview = [];
 
         foreach ($bonuses as $bonus) {
-            $type = (string) $bonus['bonus_type'];
-            if (! array_key_exists($bonus['affiliate_id'], $currencies)) {
-                continue;
-            }
-
-            $currency = mb_strtoupper((string) ($currencies[$bonus['affiliate_id']] ?? $defaultCurrency));
+            $type = $bonus['bonus_type'];
+            $currency = $bonus['currency'];
 
             $preview[$type] ??= ['count' => 0, 'totals' => []];
             $preview[$type]['count']++;
-            $preview[$type]['totals'][$currency] = ($preview[$type]['totals'][$currency] ?? 0) + (int) $bonus['amount_minor'];
+            $preview[$type]['totals'][$currency] = MoneyNormalizer::addMinor($preview[$type]['totals'][$currency] ?? 0, $bonus['amount_minor']);
         }
 
         $this->preview = $preview;
@@ -242,7 +235,7 @@ final class PerformanceBonusesPage extends Page implements HasForms, HasTable
     }
 
     /**
-     * @return list<array{bonus_type: string, affiliate_id: string, affiliate_name: string, amount_minor: int, reason: string, metrics: array<string, mixed>}>
+     * @return list<array{bonus_type: string, affiliate_id: string, affiliate_name: string, amount_minor: int, currency: string, reason: string, metrics: array<string, mixed>}>
      */
     private function calculate(CarbonImmutable $from, CarbonImmutable $to): array
     {

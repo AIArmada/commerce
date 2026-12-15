@@ -7,6 +7,7 @@ namespace AIArmada\Affiliates\Features\Commissions\Queries;
 use AIArmada\Affiliates\Contracts\MerchantIdentity;
 use AIArmada\Affiliates\Enums\CommissionRuleType;
 use AIArmada\Affiliates\Enums\ConversionStatus;
+use AIArmada\Affiliates\Exceptions\FinancialValuationUnavailable;
 use AIArmada\Affiliates\Features\Commissions\Api\PerformanceBonusCalculation;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionReportingReader;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionStatisticsReader;
@@ -14,6 +15,7 @@ use AIArmada\Affiliates\Features\Identity\Api\AffiliateBonusCandidate;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateBonusReader;
 use AIArmada\Affiliates\Support\BonusConfig;
 use AIArmada\Affiliates\Support\RevenueVolume;
+use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
 
@@ -24,7 +26,7 @@ final readonly class CalculatePerformanceBonuses implements PerformanceBonusCalc
     /**
      * Calculate one configured performance bonus commission rule type.
      *
-     * @return list<array{bonus_type: string, affiliate_id: string, affiliate_name: string, amount_minor: int, reason: string, metrics: array<string, mixed>}>
+     * @return list<array{bonus_type: string, affiliate_id: string, affiliate_name: string, amount_minor: int, currency: string, reason: string, metrics: array<string, mixed>}>
      */
     public function calculatePerformanceBonuses(
         string $type,
@@ -45,13 +47,31 @@ final readonly class CalculatePerformanceBonuses implements PerformanceBonusCalc
             ));
         }
 
-        return match ($type) {
+        $bonuses = match ($type) {
             CommissionRuleType::TopPerformer => $this->calculateTopPerformerBonuses($from, $to, $includeGlobal),
             CommissionRuleType::Recruitment => $this->calculateRecruitmentBonuses($from, $to, $includeGlobal),
             CommissionRuleType::Consistency => $this->calculateConsistencyBonuses($from, $to, $includeGlobal),
             CommissionRuleType::Growth => $this->calculateGrowthBonuses($from, $to, $includeGlobal),
             default => [],
         };
+
+        if ($bonuses === []) {
+            return [];
+        }
+
+        $currencies = app(AffiliateBonusReader::class)->currencies(array_values(array_unique(array_column($bonuses, 'affiliate_id'))));
+
+        foreach ($bonuses as &$bonus) {
+            if (! array_key_exists($bonus['affiliate_id'], $currencies)) {
+                throw new FinancialValuationUnavailable('Bonus recipient currency is unavailable.');
+            }
+
+            $bonus['currency'] = MoneyFormatter::normalizeCurrency($currencies[$bonus['affiliate_id']] ?? RevenueVolume::default());
+        }
+
+        unset($bonus);
+
+        return $bonuses;
     }
 
     /**

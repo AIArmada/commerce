@@ -222,15 +222,17 @@ test('performance bonus awards skip purpose-tagged affiliates', function (): voi
             'affiliate_id' => (string) $commercial->getKey(),
             'bonus_type' => 'top_performer',
             'amount_minor' => 1000,
+            'currency' => 'USD',
             'reason' => 'purpose exclusion test',
-            'metrics' => ['period' => '2026-10'],
+            'metrics' => ['period' => '2026-10', 'position' => 1],
         ],
         [
             'affiliate_id' => (string) $tagged->getKey(),
             'bonus_type' => 'top_performer',
             'amount_minor' => 1000,
+            'currency' => 'USD',
             'reason' => 'purpose exclusion test',
-            'metrics' => ['period' => '2026-10'],
+            'metrics' => ['period' => '2026-10', 'position' => 2],
         ],
     ];
 

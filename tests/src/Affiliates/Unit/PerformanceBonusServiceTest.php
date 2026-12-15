@@ -43,8 +43,9 @@ describe('PerformanceBonusQueries', function (): void {
                     'affiliate_name' => $this->affiliate->name,
                     'bonus_type' => 'top_performer',
                     'amount_minor' => 5000,
+                    'currency' => 'USD',
                     'reason' => 'Test bonus',
-                    'metrics' => ['period' => '2026-07'],
+                    'metrics' => ['period' => '2026-07', 'position' => 1],
                 ],
             ];
 
@@ -69,8 +70,9 @@ describe('PerformanceBonusQueries', function (): void {
                     'affiliate_name' => $this->affiliate->name,
                     'bonus_type' => 'top_performer',
                     'amount_minor' => 5000,
+                    'currency' => 'USD',
                     'reason' => 'Performance bonus',
-                    'metrics' => ['position' => 1],
+                    'metrics' => ['period' => '2026-07', 'position' => 1],
                 ],
             ];
 
@@ -99,8 +101,9 @@ describe('PerformanceBonusQueries', function (): void {
                     'affiliate_name' => $this->affiliate->name,
                     'bonus_type' => 'test',
                     'amount_minor' => 5000,
+                    'currency' => 'USD',
                     'reason' => 'Test bonus',
-                    'metrics' => [],
+                    'metrics' => ['period' => '2026-07'],
                 ],
             ];
 
@@ -116,8 +119,9 @@ describe('PerformanceBonusQueries', function (): void {
                     'affiliate_name' => 'Fake',
                     'bonus_type' => 'test',
                     'amount_minor' => 5000,
+                    'currency' => 'USD',
                     'reason' => 'Test bonus',
-                    'metrics' => [],
+                    'metrics' => ['period' => '2026-07'],
                 ],
             ];
 
@@ -133,8 +137,9 @@ describe('PerformanceBonusQueries', function (): void {
                     'affiliate_name' => $this->affiliate->name,
                     'bonus_type' => 'test',
                     'amount_minor' => 5000,
+                    'currency' => 'USD',
                     'reason' => 'Test bonus',
-                    'metrics' => [],
+                    'metrics' => ['period' => '2026-07'],
                 ],
             ];
 
@@ -459,4 +464,19 @@ test('lists distinct awarded bonus types without including ordinary conversions'
         'recruitment' => CommissionRuleType::Recruitment->label(),
         'top_performer' => CommissionRuleType::TopPerformer->label(),
     ]);
+});
+
+it('preserves accepted denomination when the affiliate currency changes', function (): void {
+    $bonus = [
+        'affiliate_id' => $this->affiliate->id,
+        'bonus_type' => 'top_performer',
+        'amount_minor' => 5000,
+        'currency' => 'USD',
+        'reason' => 'Accepted denomination',
+        'metrics' => ['period' => '2026-07', 'position' => 1],
+    ];
+    $this->affiliate->update(['currency' => 'JPY']);
+
+    expect(app(PerformanceBonusPosting::class)->award([$bonus]))->toBe(1)
+        ->and(AffiliateConversion::query()->whereNotNull('performance_bonus_key')->sole()->commission_currency)->toBe('USD');
 });

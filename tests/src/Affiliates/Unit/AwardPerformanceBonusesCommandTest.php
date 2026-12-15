@@ -117,6 +117,12 @@ describe('AwardPerformanceBonusesCommand', function (): void {
 
         expect(Artisan::call('affiliates:award-bonuses', ['--type' => 'top_performer']))->toBe(0)
             ->and(bonusAwardCount())->toBe(1);
+
+        AffiliateConversion::query()->where('affiliate_id', $this->affiliate->id)->whereNull('performance_bonus_key')->update(['value_minor' => 200000]);
+
+        expect(Artisan::call('affiliates:award-bonuses', ['--type' => 'top_performer']))->toBe(0)
+            ->and(bonusAwardCount())->toBe(1)
+            ->and(AffiliateConversion::query()->whereNotNull('performance_bonus_key')->sole()->affiliate_id)->toBe($other->id);
     });
 
     test('type filter restricts calculation', function (): void {
