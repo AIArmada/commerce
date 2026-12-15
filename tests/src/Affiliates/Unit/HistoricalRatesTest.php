@@ -111,3 +111,36 @@ test('aggregated period stats use period-end rates, not current rates', function
         ->and($stats['revenue_cents'])->toBe(2000)
         ->and($stats['commission_cents'])->toBe(200);
 });
+
+test('stored commission valuation respects source and target minor-unit precision', function (): void {
+    $conversion = new AffiliateConversion([
+        'commission_minor' => 1500,
+        'commission_currency' => 'JPY',
+        'commission_rate_to_base' => 0.01,
+        'commission_rate_base' => 'USD',
+    ]);
+
+    expect($conversion->baseCommissionMinor())->toBe(1500);
+
+    $conversion->commission_currency = 'USD';
+    $conversion->commission_minor = 2500;
+    $conversion->commission_rate_to_base = 0.3;
+    $conversion->commission_rate_base = 'KWD';
+
+    expect($conversion->baseCommissionMinor())->toBe(7500);
+});
+
+test('unstamped commission valuation cannot substitute current rates for missing history', function (): void {
+    historicalRatesConfig();
+    $conversion = new AffiliateConversion([
+        'commission_minor' => 400,
+        'commission_currency' => 'MYR',
+        'occurred_at' => CarbonImmutable::parse('2025-01-01'),
+    ]);
+
+    expect($conversion->baseCommissionMinor())->toBeNull();
+
+    $conversion->occurred_at = CarbonImmutable::parse('2026-02-01');
+
+    expect($conversion->baseCommissionMinor())->toBe(100);
+});

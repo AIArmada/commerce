@@ -17,6 +17,8 @@ use AIArmada\Affiliates\Features\Conversions\States\ReversedConversion;
 use AIArmada\Affiliates\Features\Payouts\Api\PayoutAccountingReader;
 use AIArmada\Affiliates\Support\PayerReference;
 use AIArmada\CommerceSupport\Contracts\ExchangeRateProvider;
+use AIArmada\CommerceSupport\Contracts\ExchangeRateTableProvider;
+use AIArmada\CommerceSupport\Support\CurrencyConverter;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Traits\HasOwner;
@@ -357,18 +359,25 @@ class AffiliateConversion extends Model
         $currency = mb_strtoupper((string) ($this->commission_currency ?? ''));
 
         if ($this->commission_rate_to_base !== null && is_string($this->commission_rate_base)) {
-            return (int) round($minor * (float) $this->commission_rate_to_base);
+            return CurrencyConverter::convertAtRate($minor, $currency, $this->commission_rate_base, $this->commission_rate_to_base);
         }
 
-        $base = app(ExchangeRateProvider::class)->baseCurrency();
+        $provider = app(ExchangeRateProvider::class);
+        $provider = $provider instanceof ExchangeRateTableProvider ? $provider->snapshot() : $provider;
+        $base = $provider->baseCurrency();
 
         if ($currency === $base) {
             return $minor;
         }
 
-        $rate = app(ExchangeRateProvider::class)->rate($currency, $base, $this->occurredAt());
+        $occurredAt = $this->occurredAt();
+        if ($occurredAt === null) {
+            return null;
+        }
 
-        return $rate === null ? null : (int) round($minor * $rate);
+        $rate = $provider->rate($currency, $base, $occurredAt);
+
+        return $rate === null ? null : CurrencyConverter::convertAtRate($minor, $currency, $base, $rate);
     }
 
     public function isRejected(): bool
@@ -468,6 +477,7 @@ class AffiliateConversion extends Model
         }
 
         $provider = app(ExchangeRateProvider::class);
+        $provider = $provider instanceof ExchangeRateTableProvider ? $provider->snapshot() : $provider;
         $base = $provider->baseCurrency();
 
         if ($currency === $base) {
@@ -477,7 +487,12 @@ class AffiliateConversion extends Model
             return;
         }
 
-        $rate = $provider->rate($currency, $base, $conversion->occurredAt());
+        $occurredAt = $conversion->occurredAt();
+        if ($occurredAt === null) {
+            return;
+        }
+
+        $rate = $provider->rate($currency, $base, $occurredAt);
 
         if ($rate === null) {
             return;
