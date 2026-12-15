@@ -13,12 +13,12 @@ use LogicException;
 
 final readonly class ReadBalances implements BalanceReader
 {
-    public function find(string $affiliateId, string $currency): ?BalanceSnapshot
+    public function find(string $affiliateId, string $currency, string $payerReference): ?BalanceSnapshot
     {
-        return $this->forId($affiliateId)->where('currency', mb_strtoupper($currency))->first()?->toSnapshot();
+        return $this->forId($affiliateId)->where('currency', mb_strtoupper($currency))->where('payer_reference', $payerReference)->first()?->toSnapshot();
     }
 
-    public function lock(string $affiliateId, string $currency, int $connectionIdentity): ?BalanceSnapshot
+    public function lock(string $affiliateId, string $currency, string $payerReference, int $connectionIdentity): ?BalanceSnapshot
     {
         $connection = (new AffiliateBalance)->getConnection();
 
@@ -26,12 +26,12 @@ final readonly class ReadBalances implements BalanceReader
             throw new LogicException('Balance locking requires the shared active accounting transaction.');
         }
 
-        return $this->forId($affiliateId)->where('currency', mb_strtoupper($currency))->lockForUpdate()->first()?->toSnapshot();
+        return $this->forId($affiliateId)->where('currency', mb_strtoupper($currency))->where('payer_reference', $payerReference)->lockForUpdate()->first()?->toSnapshot();
     }
 
     public function forAffiliate(string $affiliateId): array
     {
-        return array_values($this->forId($affiliateId)->orderBy('currency')->get()->map(
+        return array_values($this->forId($affiliateId)->orderBy('currency')->orderBy('payer_reference')->get()->map(
             static fn (AffiliateBalance $balance): BalanceSnapshot => $balance->toSnapshot(),
         )->all());
     }

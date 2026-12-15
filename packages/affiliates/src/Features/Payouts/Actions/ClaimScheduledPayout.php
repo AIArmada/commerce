@@ -32,7 +32,7 @@ final class ClaimScheduledPayout
         private readonly PayoutConversionSelection $selection,
     ) {}
 
-    public function isEligibleSnapshot(string $affiliateId, int $minimumAmountMinor, ?string $currency = null): bool
+    public function isEligibleSnapshot(string $affiliateId, int $minimumAmountMinor, string $payerReference, ?string $currency = null): bool
     {
         $connectionIdentity = spl_object_id((new AffiliatePayout)->getConnection());
         $affiliate = app(AffiliateProfileReader::class)->find(
@@ -46,7 +46,7 @@ final class ClaimScheduledPayout
             return false;
         }
 
-        $balance = $this->balances->find($affiliateId, $currency);
+        $balance = $this->balances->find($affiliateId, $currency, $payerReference);
 
         if ($balance === null) {
             return false;
@@ -65,17 +65,18 @@ final class ClaimScheduledPayout
 
         if (AffiliatePayout::query()->forOwner()->where('payee_type', $affiliate->awardRecipient->morphType)->where('payee_id', $affiliateId)
             ->where('currency', $currency)
+            ->where('payer_reference', $payerReference)
             ->whereIn('status', [PendingPayout::value(), ProcessingPayout::value()])
             ->exists()) {
             return false;
         }
 
-        $allocation = $this->selection->scheduled($affiliateId, $balance->availableMinor, $currency, false, $connectionIdentity);
+        $allocation = $this->selection->scheduled($affiliateId, $balance->availableMinor, $currency, $payerReference, false, $connectionIdentity);
 
         return $allocation->conversionIds !== [] && $allocation->amountMinor >= $threshold;
     }
 
-    public function handle(string $affiliateId, int $minimumAmountMinor, ?string $currency = null): ?AffiliatePayoutOperation
+    public function handle(string $affiliateId, int $minimumAmountMinor, string $payerReference, ?string $currency = null): ?AffiliatePayoutOperation
     {
         $connection = (new AffiliatePayout)->getConnection();
         $connectionIdentity = spl_object_id($connection);
@@ -87,7 +88,7 @@ final class ClaimScheduledPayout
             }
         }
 
-        return $connection->transaction(function () use ($affiliateId, $minimumAmountMinor, $currency, $connectionIdentity): ?AffiliatePayoutOperation {
+        return $connection->transaction(function () use ($affiliateId, $minimumAmountMinor, $payerReference, $currency, $connectionIdentity): ?AffiliatePayoutOperation {
             $preview = app(AffiliateProfileReader::class)->find(
                 $affiliateId,
                 $connectionIdentity,
@@ -100,7 +101,7 @@ final class ClaimScheduledPayout
 
             $owner = OwnerContext::fromTypeAndId($preview->reference->ownerType, $preview->reference->ownerId);
 
-            return OwnerContext::withOwner($owner, function () use ($affiliateId, $minimumAmountMinor, $currency, $connectionIdentity, $owner): ?AffiliatePayoutOperation {
+            return OwnerContext::withOwner($owner, function () use ($affiliateId, $minimumAmountMinor, $payerReference, $currency, $connectionIdentity, $owner): ?AffiliatePayoutOperation {
                 $affiliate = app(AffiliateProfileReader::class)->lock($affiliateId, $connectionIdentity, includeGlobal: $owner === null);
                 $currency = mb_strtoupper($currency ?? $affiliate->currency ?? (string) config('affiliates.currency.default', 'MYR'));
 
@@ -108,7 +109,7 @@ final class ClaimScheduledPayout
                     return null;
                 }
 
-                $balance = $this->balances->lock($affiliateId, $currency, $connectionIdentity);
+                $balance = $this->balances->lock($affiliateId, $currency, $payerReference, $connectionIdentity);
 
                 if ($balance === null) {
                     return null;
@@ -129,7 +130,7 @@ final class ClaimScheduledPayout
                 }
 
                 $pending = AffiliatePayout::query()->forOwner()->where('payee_type', $affiliate->awardRecipient->morphType)->where('payee_id', $affiliateId)
-                    ->where('currency', $currency)
+                    ->where('currency', $currency)->where('payer_reference', $payerReference)
                     ->whereIn('status', [PendingPayout::value(), ProcessingPayout::value()])
                     ->lockForUpdate()
                     ->first();
@@ -142,6 +143,7 @@ final class ClaimScheduledPayout
                     affiliateId: $affiliateId,
                     availableMinor: $balance->availableMinor,
                     currency: $currency,
+                    payerReference: $payerReference,
                     lockForUpdate: true,
                     connectionIdentity: $connectionIdentity,
                 );
@@ -155,10 +157,11 @@ final class ClaimScheduledPayout
                 $sequence = $balance->payoutSequence + 1;
                 $operation = new AffiliatePayoutOperation([
                     'affiliate_id' => $affiliate->reference->id,
-                    'operation_key' => sprintf('scheduled:%s:%s:%d', $affiliate->reference->id, $currency, $sequence),
+                    'operation_key' => sprintf('scheduled:%s:%s:%s:%d', $affiliate->reference->id, $currency, hash('sha256', $payerReference), $sequence),
                     'status' => 'claimed',
                     'amount_minor' => $amountMinor,
                     'currency' => mb_strtoupper($balance->currency),
+                    'payer_reference' => $payerReference,
                     'payout_sequence' => $sequence,
                     'claimed_at' => CarbonImmutable::now(),
                     'lease_expires_at' => CarbonImmutable::now()->addMinutes(5),
@@ -167,7 +170,9 @@ final class ClaimScheduledPayout
                     'owner_type' => $affiliate->reference->ownerType,
                     'owner_id' => $affiliate->reference->ownerId,
                 ]);
-                $operation->save();
+                if (! $operation->save()) {
+                    throw new LogicException('Scheduled payout claim was not persisted.');
+                }
 
                 $payout = new AffiliatePayout([
                     'affiliate_payout_operation_id' => $operation->id,
@@ -177,6 +182,7 @@ final class ClaimScheduledPayout
                     'total_minor' => $amountMinor,
                     'conversion_count' => count($conversionIds),
                     'currency' => mb_strtoupper($balance->currency),
+                    'payer_reference' => $payerReference,
                     'status' => PendingPayout::value(),
                     'scheduled_at' => CarbonImmutable::now(),
                 ]);
@@ -184,28 +190,37 @@ final class ClaimScheduledPayout
                     'owner_type' => $affiliate->reference->ownerType,
                     'owner_id' => $affiliate->reference->ownerId,
                 ]);
-                $payout->save();
+                if (! $payout->save()) {
+                    throw new LogicException('Scheduled payout was not persisted.');
+                }
 
                 $this->reservation->reserve(
                     $balance->id,
                     $affiliate->reference->id,
                     (string) $payout->getKey(),
                     $currency,
+                    $payerReference,
                     $amountMinor,
                     $sequence,
                     $conversionIds,
                 );
 
-                AffiliatePayoutEvent::query()->create([
+                $event = AffiliatePayoutEvent::query()->create([
                     'affiliate_payout_id' => $payout->getKey(),
                     'to_status' => PendingPayout::value(),
                     'notes' => 'Payout reserved by atomic scheduled operation ' . $operation->id,
                 ]);
 
-                $operation->forceFill([
+                if (! $event->exists) {
+                    throw new LogicException('Scheduled payout event was not persisted.');
+                }
+
+                if (! $operation->forceFill([
                     'affiliate_payout_id' => $payout->id,
                     'status' => 'reserved',
-                ])->save();
+                ])->save()) {
+                    throw new LogicException('Scheduled payout reservation was not persisted.');
+                }
 
                 return $operation->refresh();
             });

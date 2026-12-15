@@ -2,23 +2,29 @@
 
 declare(strict_types=1);
 
+use AIArmada\AffiliateNetwork\Contracts\AffiliateIdentityResolver;
 use AIArmada\AffiliateNetwork\Contracts\NetworkLedger;
 use AIArmada\AffiliateNetwork\Data\ApplicationStatus;
 use AIArmada\AffiliateNetwork\Data\NetworkConversionDraft;
 use AIArmada\AffiliateNetwork\Data\OfferVisibility;
+use AIArmada\AffiliateNetwork\Drivers\UserKeyIdentityDriver;
+use AIArmada\AffiliateNetwork\Exceptions\AffiliateProfileRequired;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\ApplyToOffer;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\ApproveApplication;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Queries\ApplicationStatusQuery;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
+use AIArmada\Affiliates\Enums\MembershipStatus;
+use AIArmada\Affiliates\Enums\ProgramStatus;
+use AIArmada\Affiliates\Enums\ProgramVisibility;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Contacting\Data\ContactMethodData;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Str;
 
 /**
@@ -39,7 +45,8 @@ function networkJoinFixtures(string $domain): array
 }
 
 describe('network identity join', function (): void {
-    test('network user without a merchant affiliate applies to a mirrored offer', function (): void {
+    test('standalone network user without a merchant affiliate applies to a mirrored offer', function (): void {
+        app()->instance(AffiliateIdentityResolver::class, new UserKeyIdentityDriver);
         [$offer, $user] = networkJoinFixtures('join-apply.example');
 
         $application = OwnerContext::withOwner($user, fn () => app(ApplyToOffer::class)
@@ -52,11 +59,10 @@ describe('network identity join', function (): void {
     });
 
     test('approving the network application grants promotion rights', function (): void {
-        [$offer, $user] = networkJoinFixtures('join-approve.example');
-        $userKey = (string) $user->getKey();
+        [$offer] = networkJoinFixtures('join-approve.example');
+        $userKey = (string) createTestAffiliate()->getKey();
 
-        $application = OwnerContext::withOwner($user, fn () => app(ApplyToOffer::class)
-            ->execute($offer->id, $userKey));
+        $application = app(ApplyToOffer::class)->execute($offer->id, $userKey);
 
         app(ApproveApplication::class)->execute($application);
 
@@ -71,10 +77,17 @@ describe('network identity join', function (): void {
         [$offer] = networkJoinFixtures('join-ghost.example');
 
         expect(fn () => app(ApplyToOffer::class)->execute($offer->id, (string) Str::uuid()))
-            ->toThrow(ModelNotFoundException::class);
+            ->toThrow(AffiliateProfileRequired::class);
     });
 
-    test('ledger posts a network user conversion to the email-linked affiliate', function (): void {
+    test('integrated identity rejects an unregistered host user', function (): void {
+        [$offer, $user] = networkJoinFixtures('join-unregistered.example');
+
+        expect(fn () => app(ApplyToOffer::class)->execute($offer->id, (string) $user->getKey()))
+            ->toThrow(AffiliateProfileRequired::class);
+    });
+
+    test('ledger does not infer a payee from the network account email', function (): void {
         $user = User::factory()->create(['email' => 'linked-' . uniqid() . '@example.com']);
         $affiliate = createTestAffiliate();
         $affiliate->addContactMethod(new ContactMethodData(
@@ -87,39 +100,68 @@ describe('network identity join', function (): void {
         ));
 
         $posted = app(NetworkLedger::class)->post(new NetworkConversionDraft(
-            linkId: (string) Str::uuid(),
+            trackingRef: (string) Str::uuid(),
             offerId: (string) Str::uuid(),
-            siteId: null,
+            siteId: (string) Str::uuid(),
             affiliateId: (string) $user->getKey(),
             linkCode: 'JOIN1',
             revenueMinor: 89900,
             currency: 'MYR',
             externalReference: 'ORDER-JOIN-1',
             commissionMinor: 13485,
+            occurredAt: CarbonImmutable::now(),
         ));
 
-        expect($posted)->not->toBeNull()
-            ->and($posted->affiliateCode)->toBe($affiliate->code)
-            ->and(AffiliateConversion::query()->where('affiliate_id', $affiliate->getKey())->exists())->toBeTrue();
+        expect($posted)->toBeNull()
+            ->and(AffiliateConversion::query()->where('affiliate_id', $affiliate->getKey())->exists())->toBeFalse();
     });
 
     test('ledger posts nothing for users without a linked affiliate', function (): void {
         $user = User::factory()->create();
 
         $posted = app(NetworkLedger::class)->post(new NetworkConversionDraft(
-            linkId: (string) Str::uuid(),
+            trackingRef: (string) Str::uuid(),
             offerId: (string) Str::uuid(),
-            siteId: null,
+            siteId: (string) Str::uuid(),
             affiliateId: (string) $user->getKey(),
             linkCode: 'JOIN2',
             revenueMinor: 89900,
             currency: 'MYR',
             externalReference: 'ORDER-JOIN-2',
             commissionMinor: 13485,
+            occurredAt: CarbonImmutable::now(),
         ));
 
         expect($posted)->toBeNull()
             ->and(AffiliateConversion::query()->exists())->toBeFalse();
+    });
+
+    test('managed application enrolls in the canonical program without overriding its approval policy', function (): void {
+        [$offer] = networkJoinFixtures('join-managed.example');
+        $affiliate = createTestAffiliate();
+        $program = AffiliateProgram::create([
+            'name' => 'Managed enrollment',
+            'status' => ProgramStatus::Active,
+            'visibility' => ProgramVisibility::Public,
+            'requires_approval' => true,
+            'commission_type' => 'percentage',
+            'default_commission_rate_basis_points' => 1000,
+        ]);
+        $offer->update(['managed_program_id' => $program->getKey(), 'requires_approval' => false]);
+
+        $apply = app(ApplyToOffer::class);
+        $application = $apply->execute($offer->id, (string) $affiliate->getKey());
+        $membership = AffiliateProgramMembership::query()->sole();
+
+        expect($application->status)->toBe(ApplicationStatus::Approved)
+            ->and($membership->affiliate_id)->toBe($affiliate->getKey())
+            ->and($membership->program_id)->toBe($program->getKey())
+            ->and($membership->status)->toBe(MembershipStatus::Pending);
+
+        $membership->update(['status' => MembershipStatus::Suspended]);
+        expect($apply->execute($offer->id, (string) $affiliate->getKey())->getKey())->toBe($application->getKey())
+            ->and(AffiliateProgramMembership::query()->count())->toBe(1)
+            ->and($membership->fresh()->status)->toBe(MembershipStatus::Suspended);
     });
 
     test('existing merchant affiliates keep applying with their affiliate id', function (): void {

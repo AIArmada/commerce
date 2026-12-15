@@ -42,7 +42,7 @@ final readonly class ProgramEligibilityQuery implements ProgramEligibilityReader
      * @param  iterable<AffiliateProgram>  $programs
      * @return list<string>
      */
-    public function eligibleIds(AffiliateProfile $affiliate, iterable $programs): array
+    public function eligibleIds(AffiliateProfile $affiliate, iterable $programs, bool $invited = false): array
     {
         $connection = (new AffiliateProgramMembership)->getConnection();
         app(AffiliateAccessGuard::class)->assertConnection(spl_object_id($connection));
@@ -59,7 +59,7 @@ final readonly class ProgramEligibilityQuery implements ProgramEligibilityReader
         $eligible = [];
 
         foreach ($programs as $program) {
-            if (! $program->isOpen()) {
+            if ($invited ? ! $program->isActive() : ! $program->isOpen()) {
                 continue;
             }
 

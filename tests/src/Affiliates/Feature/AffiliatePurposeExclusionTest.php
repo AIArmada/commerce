@@ -113,8 +113,8 @@ test('scheduled payout claims refuse purpose-tagged affiliates', function (): vo
 
     $claim = app(ClaimScheduledPayout::class);
 
-    expect($claim->isEligibleSnapshot((string) $tagged->getKey(), 0, 'USD'))->toBeFalse()
-        ->and($claim->handle((string) $tagged->getKey(), 0, 'USD'))->toBeNull();
+    expect($claim->isEligibleSnapshot((string) $tagged->getKey(), 0, 'test-payer', 'USD'))->toBeFalse()
+        ->and($claim->handle((string) $tagged->getKey(), 0, 'test-payer', 'USD'))->toBeNull();
 });
 
 test('manual payout creation refuses approved conversions for purpose-tagged affiliates', function (): void {
@@ -300,8 +300,16 @@ test('upline allocation skips purpose-tagged earners and ancestors', function ()
 
     config(['affiliates.payouts.multi_level.levels' => [0.1, 0.05]]);
 
+    $posting = AffiliateConversion::create([
+        'affiliate_id' => $child->getKey(),
+        'affiliate_code' => $child->code,
+        'commission_minor' => 1000,
+        'commission_currency' => 'USD',
+        'status' => PendingConversion::class,
+        'occurred_at' => now(),
+    ]);
     $action->handle([new AffiliateConversionData(
-        id: (string) Str::uuid(),
+        id: (string) $posting->getKey(),
         affiliateId: (string) $child->getKey(),
         affiliateCode: $child->code,
         uplineLevels: [['level' => 1, 'share' => 0.05], ['level' => 2, 'share' => 0.05]],

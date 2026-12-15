@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\AffiliateNetwork\Features\Attribution\Actions\CreateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Attribution\EntryPoints\Http\Middleware\TrackNetworkLinkCookie;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
@@ -11,7 +12,9 @@ use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Cart\Cart;
 use AIArmada\Cart\Runtime\CartManagerInterface;
 use AIArmada\Cart\Testing\InMemoryStorage;
+use AIArmada\Links\Actions\RecordLinkClick;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 
 describe('TrackNetworkLinkCookie middleware', function (): void {
@@ -20,7 +23,7 @@ describe('TrackNetworkLinkCookie middleware', function (): void {
             'domain' => 'cookie.example',
         ]);
 
-        $this->offer = AffiliateOffer::factory()->published()->forSite($this->site)->create();
+        $this->offer = AffiliateOffer::factory()->published()->autoApprove()->forSite($this->site)->create();
 
         $this->affiliate = Affiliate::create([
             'code' => 'AFF' . uniqid(),
@@ -132,6 +135,36 @@ describe('TrackNetworkLinkCookie middleware', function (): void {
 
         expect($snapshot)->toBeArray()
             ->and($snapshot['link_code'])->toBe('cookie-only-page-view');
+    });
+
+    test('managed landing requires a recorded click and restores the original verified time', function (): void {
+        $this->offer->update(['requires_approval' => false]);
+        manageNetworkOffer($this->offer, $this->affiliate);
+        $link = app(CreateOfferLink::class)->execute((string) $this->offer->getKey(), (string) $this->affiliate->getKey());
+        $middleware = app(TrackNetworkLinkCookie::class);
+        $next = static fn (): Response => new Response('ok');
+        $cart = new Cart(new InMemoryStorage, 'managed-network-cookie', events: null, eventsEnabled: false);
+        $manager = mock(CartManagerInterface::class);
+        $manager->shouldReceive('getCurrentCart')->twice()->andReturn($cart);
+        app()->instance(CartManagerInterface::class, $manager);
+
+        expect($middleware->handle(Request::create('/landing', 'GET', ['anl' => $link->link->slug]), $next)->headers->getCookies())->toBe([])
+            ->and($middleware->handle(Request::create('/landing', 'GET', ['anl' => $link->link->slug, 'an_click' => (string) Str::uuid()]), $next)->headers->getCookies())->toBe([]);
+
+        $click = RecordLinkClick::run($link->link, ['user_agent' => 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36']);
+        $response = $middleware->handle(Request::create('/landing', 'GET', ['anl' => $link->link->slug, 'an_click' => $click->id]), $next);
+        $cookie = collect($response->headers->getCookies())->first();
+        $payload = AttributionCookie::parse(urldecode((string) $cookie->getValue()));
+        $snapshot = $cart->getMetadata('network_attribution');
+        $version = $cart->getVersion();
+
+        expect($payload['click_id'])->toBe($click->id)
+            ->and($payload['clicked_at'])->toBe($click->occurred_at->toIso8601String())
+            ->and($snapshot['click_id'])->toBe($click->id)
+            ->and(AttributionCookie::verify($snapshot))->toBeTrue();
+
+        $middleware->handle(Request::create('/page', 'GET', [], ['affiliate_network_link' => urldecode((string) $cookie->getValue())]), $next);
+        expect($cart->getVersion())->toBe($version);
     });
 
     test('rejects plaintext, tampered, and malformed cookie values', function (): void {

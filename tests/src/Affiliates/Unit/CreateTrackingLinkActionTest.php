@@ -10,7 +10,7 @@ use AIArmada\Affiliates\Features\Attribution\Actions\CreateTrackingLink;
 use AIArmada\Affiliates\Features\Attribution\Actions\UpdateTrackingLink;
 use AIArmada\Affiliates\Features\Attribution\Api\TrackingLinkAdministration;
 use AIArmada\Affiliates\Features\Attribution\Data\TrackingLinkSubjectData;
-use AIArmada\Affiliates\Features\Attribution\EntryPoints\Listeners\IncrementAffiliateLinkClicks;
+use AIArmada\Affiliates\Features\Attribution\EntryPoints\Listeners\SynchronizeAffiliateLinkClicks;
 use AIArmada\Affiliates\Features\Attribution\Extensions\AffiliateLinkGate;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
@@ -23,6 +23,7 @@ use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
+use AIArmada\Links\Actions\RecordLinkClick;
 use AIArmada\Links\Data\LinkGateContext;
 use AIArmada\Links\Events\LinkClicked;
 use AIArmada\Links\Models\LinkClick;
@@ -212,7 +213,7 @@ test('it counts only human clicks associated with the public tracking link', fun
     config(['affiliates.links.allowed_hosts' => ['example.test']]);
     $link = app(CreateTrackingLink::class)->handle((string) $this->affiliate->getKey(), 'https://example.test/event');
     $tracked = $link->trackedLink()->firstOrFail();
-    $listener = app(IncrementAffiliateLinkClicks::class);
+    $listener = app(SynchronizeAffiliateLinkClicks::class);
 
     $listener->handle(new LinkClicked($tracked, new LinkClick(['link_id' => (string) Str::uuid()])));
     $listener->handle(new LinkClicked($tracked, new LinkClick(['link_id' => $tracked->getKey(), 'is_bot' => true])));
@@ -227,6 +228,11 @@ test('it counts only human clicks associated with the public tracking link', fun
     expect($link->refresh()->clicks)->toBe(0);
 
     $listener->handle(new LinkClicked($tracked, new LinkClick(['link_id' => $tracked->getKey()])));
+    expect($link->refresh()->clicks)->toBe(0);
+
+    $click = RecordLinkClick::run($tracked, ['user_agent' => 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36']);
+    $listener->handle(new LinkClicked($tracked, $click));
+    $listener->handle(new LinkClicked($tracked, $click));
 
     expect($link->refresh()->clicks)->toBe(1);
 });

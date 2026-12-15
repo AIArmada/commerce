@@ -41,12 +41,14 @@ describe('UserKeyIdentityDriver', function (): void {
             ->and($foreign)->toBeNull();
     });
 
-    test('findIdForVerifiedEmail resolves by email', function (): void {
-        $user = User::factory()->create(['email' => 'creator@example.com']);
+    test('integrated identity does not resolve host users without a canonical affiliate', function (): void {
+        $user = User::factory()->create();
+        $driver = app(AffiliatesIdentityDriver::class);
+        $id = (string) $user->getKey();
 
-        expect((new UserKeyIdentityDriver)->findIdForVerifiedEmail('creator@example.com'))
-            ->toBe((string) $user->getKey())
-            ->and((new UserKeyIdentityDriver)->findIdForVerifiedEmail('ghost@example.com'))->toBeNull();
+        expect($driver->find($id))->toBeNull()
+            ->and($driver->findAccessible($id))->toBeNull()
+            ->and($driver->accessibleCodes([$id]))->toBe([]);
     });
 
     test('user-key identity does not require a merchant profile', function (): void {

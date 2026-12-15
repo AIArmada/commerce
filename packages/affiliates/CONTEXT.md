@@ -33,7 +33,7 @@ keywords:
 6. `docs/02-installation.md` when setup or publishing changes are involved
 
 ## Guardrails
-- Owns models, actions, services, events, calculations, and persistence rules.
+- Owns models, actions, services, events, calculations, and persistence rules. Order commission registration is an engine-owned public contract; an explicitly selected integration may decorate it without the engine detecting another package.
 - Global affiliates and global configuration are readable only when `affiliates.owner.include_global` is enabled or the caller enters explicit global context; conversion accounting and upline allocation re-enter the canonical owner (including explicit global) before writing.
 - Payout reconciliation and reversal honor active processing leases; provider I/O never runs inside the payout transaction.
 - PostgreSQL enforces affiliate-code uniqueness using a functional `LOWER(code)` index.

@@ -80,8 +80,16 @@ test('global upline allocation creates the upline leg in its own global context'
     $parent = globalAccountingAffiliate();
     $child = globalAccountingAffiliate((string) $parent->getKey());
 
+    $posting = OwnerContext::withOwner(null, fn (): AffiliateConversion => AffiliateConversion::create([
+        'affiliate_id' => $child->getKey(),
+        'affiliate_code' => $child->code,
+        'commission_minor' => 1000,
+        'commission_currency' => 'USD',
+        'status' => PendingConversion::class,
+        'occurred_at' => now(),
+    ]));
     $data = new AffiliateConversionData(
-        id: (string) Str::uuid(),
+        id: (string) $posting->getKey(),
         affiliateId: (string) $child->getKey(),
         affiliateCode: $child->code,
         commissionMinor: 1000,
@@ -196,7 +204,7 @@ test('scheduled payout claim for a global affiliate runs in explicit global cont
     ]));
     OwnerContext::withOwner(null, fn () => app(ApplyConversionAccounting::class)->handle($conversion));
 
-    $operation = OwnerContext::withOwner($owner, fn () => app(ClaimScheduledPayout::class)->handle((string) $affiliate->getKey(), 0, 'USD'));
+    $operation = OwnerContext::withOwner($owner, fn () => app(ClaimScheduledPayout::class)->handle((string) $affiliate->getKey(), 0, 'test-payer', 'USD'));
 
     expect($operation)->not->toBeNull()
         ->and($operation->owner_type)->toBeNull()

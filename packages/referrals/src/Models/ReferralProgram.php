@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use LogicException;
 
 /**
  * @property string $id
@@ -69,6 +70,20 @@ class ReferralProgram extends Model
 
         static::deleted(function (self $program): void {
             app(DeleteReferralDependents::class)->forProgram($program);
+        });
+    }
+
+    public function delete(): ?bool
+    {
+        return $this->getConnection()->transaction(function (): ?bool {
+            if ($this->exists) {
+                self::query()->whereKey($this->getKey())->lockForUpdate()->firstOrFail();
+                if (ReferralInvite::query()->where('program_id', $this->getKey())->whereNotNull('verified_service_identity')->exists()) {
+                    throw new LogicException('A program with verified service incentive history cannot be deleted.');
+                }
+            }
+
+            return parent::delete();
         });
     }
 

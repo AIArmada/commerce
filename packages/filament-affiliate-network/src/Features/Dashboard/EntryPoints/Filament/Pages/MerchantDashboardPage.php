@@ -13,9 +13,11 @@ use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Api\EnrollmentApi;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Api\RecentApplication;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferApplication;
+use AIArmada\AffiliateNetwork\Features\Ledger\Api\MerchantReceivables;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\MerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
+use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\FilamentAffiliateNetwork\Platform\NetworkAdminAccess;
 use BackedEnum;
 use Filament\Pages\Page;
@@ -130,6 +132,32 @@ final class MerchantDashboardPage extends Page
             ->get();
     }
 
+    /** @return array<string, array{unbilled_minor: int, outstanding_minor: int, available_credit_minor: int, issued_fee_minor: int, issued_creator_share_minor: int}> */
+    public function getReceivableTotals(): array
+    {
+        $receivables = app(MerchantReceivables::class)->execute();
+        $totals = [];
+
+        foreach ($receivables['unbilled'] as $row) {
+            $currency = $row['currency'];
+            $totals[$currency] ??= ['unbilled_minor' => 0, 'outstanding_minor' => 0, 'available_credit_minor' => 0, 'issued_fee_minor' => 0, 'issued_creator_share_minor' => 0];
+            $totals[$currency]['unbilled_minor'] += $row['commission_minor'];
+        }
+
+        foreach ($receivables['outstanding'] as $row) {
+            $currency = $row['currency'];
+            $totals[$currency] ??= ['unbilled_minor' => 0, 'outstanding_minor' => 0, 'available_credit_minor' => 0, 'issued_fee_minor' => 0, 'issued_creator_share_minor' => 0];
+            $totals[$currency]['outstanding_minor'] += $row['outstanding_minor'];
+            $totals[$currency]['available_credit_minor'] += $row['available_credit_minor'];
+            $totals[$currency]['issued_fee_minor'] += $row['fee_minor'];
+            $totals[$currency]['issued_creator_share_minor'] += $row['payout_minor'];
+        }
+
+        ksort($totals);
+
+        return $totals;
+    }
+
     public function getSitesCount(): int
     {
         return $this->memoizedCounts['sites'] ??= AffiliateSite::query()->count();
@@ -158,15 +186,17 @@ final class MerchantDashboardPage extends Page
 
     public function getPendingLegsCount(): int
     {
-        return $this->memoizedCounts['pending_legs'] ??= NetworkConversionLeg::query()
+        return $this->memoizedCounts['pending_legs'] ??= OwnerScopeOverride::withoutIncludeGlobal(fn (): int => NetworkConversionLeg::query()
+            ->withoutOwnerScope()
+            ->whereHas('site')
             ->where('status', LegStatus::Pending)
             ->whereNull('parent_leg_id')
-            ->count();
+            ->count());
     }
 
     public function getOpenStatementsCount(): int
     {
-        return $this->memoizedCounts['open_statements'] ??= MerchantStatement::query()
+        return $this->memoizedCounts['open_statements'] ??= MerchantStatement::query()->forOwner()
             ->where('status', SettlementStatus::Issued)
             ->count();
     }

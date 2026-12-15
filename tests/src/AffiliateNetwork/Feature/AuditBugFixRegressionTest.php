@@ -69,9 +69,15 @@ function auditReport(AffiliateOfferLink $link, array $overrides = []): JsonRespo
         'link_code' => $link->link->slug,
         'external_reference' => 'AUDIT-ORDER-1',
         'revenue_minor' => 10000,
+        'commission_minor' => 1500,
+        'commission_currency' => 'MYR',
+        'commission_evidence_reference' => 'EVID-AUDIT',
         'currency' => 'MYR',
+        'attribution_winner' => 'network',
+        'attribution_decision_reason' => 'engine_unattributed',
         'engine_touch_at' => null,
         'network_clicked_at' => CarbonImmutable::now()->subMinute()->toIso8601String(),
+        'occurred_at' => CarbonImmutable::now()->toIso8601String(),
     ], $overrides);
 
     return app()->call(ReportNetworkConversionController::class, [
@@ -183,9 +189,14 @@ it('de-duplicates postbacks by reference while owner scoping is enabled', functi
         return AffiliateOfferLink::factory()->forOffer($offer)->forAffiliateId((string) $affiliate->getKey())->create(['currency' => 'MYR']);
     });
 
+    $payload = [
+        'external_reference' => 'OWNED-DEDUPE',
+        'occurred_at' => CarbonImmutable::now()->toIso8601String(),
+    ];
+
     [$first, $second] = OwnerContext::withOwner($owner, fn (): array => [
-        auditReport($link, ['external_reference' => 'OWNED-DEDUPE']),
-        auditReport($link, ['external_reference' => 'OWNED-DEDUPE']),
+        auditReport($link, $payload),
+        auditReport($link, $payload),
     ]);
 
     expect($first->getData(true)['duplicate'])->toBeFalse()

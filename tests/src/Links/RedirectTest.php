@@ -230,3 +230,20 @@ test('rechecks public link eligibility after a tracking failure', function (arra
     'deactivated' => [['deactivated_at' => '2020-01-01 00:00:00'], 410],
     'expired' => [['expires_at' => '2020-01-01 00:00:00'], 410],
 ]);
+
+test('opted in links forward only the persisted human click reference', function (): void {
+    $link = CreateLink::run([
+        'name' => 'Click evidence',
+        'slug' => 'click-evidence',
+        'destination_url' => 'https://merchant.example/item?an_click=destination&item=123',
+        'parameters' => ['an_click' => 'baked'],
+        'click_reference_parameter' => 'an_click',
+    ]);
+
+    $response = $this->withHeaders(['User-Agent' => LINKS_CHROME_UA])->get('/go/click-evidence?an_click=forged');
+    $click = LinkClick::query()->where('link_id', $link->id)->sole();
+    $response->assertRedirect('https://merchant.example/item?item=123&an_click=' . $click->id);
+
+    $this->withHeaders(['User-Agent' => LINKS_BOT_UA])->get('/go/click-evidence?an_click=forged')
+        ->assertRedirect('https://merchant.example/item?item=123');
+});

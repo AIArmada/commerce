@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Affiliates\Features\Conversions\Actions;
 
 use AIArmada\Affiliates\Events\AffiliateConversionReversed;
+use AIArmada\Affiliates\Features\Conversions\Api\AcceptedExternalConversionAuthorization;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ReversedConversion;
 use Carbon\CarbonImmutable;
@@ -46,6 +47,14 @@ final readonly class ReverseAffiliateConversion
                 return $this->findCompanionLeg($locked) ?? $locked->refresh();
             }
 
+            if ($locked->accepted_external_leg_id !== null) {
+                if (! app()->bound(AcceptedExternalConversionAuthorization::class)) {
+                    throw new InvalidArgumentException('Accepted external correction authority is not configured.');
+                }
+
+                app(AcceptedExternalConversionAuthorization::class)->assertReversal($locked->accepted_external_leg_id, (string) $locked->affiliate_id, spl_object_id($locked->getConnection()));
+            }
+
             $previousStatus = $locked->status;
 
             $netCommission = (int) $locked->commission_minor + (int) AffiliateConversion::query()->where('parent_conversion_id', $locked->getKey())->where('conversion_type', 'adjustment')->sum('commission_minor');
@@ -62,7 +71,9 @@ final readonly class ReverseAffiliateConversion
 
             $reversal = $this->findOrCreateLeg($locked, $reason, $netCommission);
 
-            $locked->update(['status' => ReversedConversion::class]);
+            if (! $locked->update(['status' => ReversedConversion::class])) {
+                throw new RuntimeException('Conversion reversal was cancelled.');
+            }
 
             $this->accounting->handle($locked, $previousStatus);
             $this->dispatchReversed($locked, $reason);
@@ -86,10 +97,16 @@ final readonly class ReverseAffiliateConversion
         }
 
         $reversal = new AffiliateConversion;
-        $reversal->forceFill([
+        if (! $reversal->forceFill([
             'idempotency_key' => $idempotencyKey,
             'affiliate_id' => $conversion->affiliate_id,
             'affiliate_code' => $conversion->affiliate_code,
+            'affiliate_program_id' => $conversion->affiliate_program_id,
+            'participation_grant_id' => $conversion->participation_grant_id,
+            'accepted_external_leg_id' => $conversion->accepted_external_leg_id,
+            'affiliate_link_id' => $conversion->affiliate_link_id,
+            'affiliate_promotion_code_id' => $conversion->affiliate_promotion_code_id,
+            'source_scope' => $conversion->source_scope,
             'source_ref' => $conversion->source_ref,
             'external_reference' => $conversion->external_reference,
             'conversion_type' => 'reversal',
@@ -109,7 +126,9 @@ final readonly class ReverseAffiliateConversion
             'owner_type' => $conversion->owner_type,
             'owner_id' => $conversion->owner_id,
             'occurred_at' => CarbonImmutable::now(),
-        ])->save();
+        ])->save()) {
+            throw new RuntimeException('Conversion reversal companion creation was cancelled.');
+        }
 
         return $reversal;
     }
@@ -127,6 +146,7 @@ final readonly class ReverseAffiliateConversion
         $conversion->getConnection()->afterCommit(function () use ($conversion, $reason): void {
             event(new AffiliateConversionReversed(
                 origin: is_string($conversion->origin) ? $conversion->origin : null,
+                sourceScope: $conversion->source_scope,
                 sourceRef: is_string($conversion->source_ref) ? $conversion->source_ref : null,
                 externalReference: is_string($conversion->external_reference) ? $conversion->external_reference : null,
                 reason: $reason,

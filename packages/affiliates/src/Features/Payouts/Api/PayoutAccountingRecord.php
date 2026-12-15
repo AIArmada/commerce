@@ -13,5 +13,7 @@ final readonly class PayoutAccountingRecord
         public ?string $ownerId,
         public ?string $operationId,
         public int $conversionCount,
+        public string $payerReference,
+        public string $currency,
     ) {}
 }

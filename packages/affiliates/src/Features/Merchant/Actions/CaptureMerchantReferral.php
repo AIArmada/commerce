@@ -6,6 +6,7 @@ namespace AIArmada\Affiliates\Features\Merchant\Actions;
 
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Session\Session;
+use Illuminate\Support\Str;
 
 final class CaptureMerchantReferral
 {
@@ -29,10 +30,13 @@ final class CaptureMerchantReferral
             }
         }
 
+        $clickId = $query['an_click'] ?? null;
+
         $session->put([
             $sessionKey => $code,
             $sessionKey . '_clicked_at' => CarbonImmutable::now()->toIso8601String(),
             $sessionKey . '_sub_ids' => $subIds,
+            $sessionKey . '_click_id' => is_string($clickId) && Str::isUuid($clickId) ? $clickId : null,
         ]);
     }
 }

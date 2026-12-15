@@ -15,6 +15,7 @@ final readonly class BalanceSnapshot
         public int $lifetimeEarningsMinor,
         public int $minimumPayoutMinor,
         public int $payoutSequence,
+        public string $payerReference,
     ) {}
 
     public function canRequestPayout(): bool

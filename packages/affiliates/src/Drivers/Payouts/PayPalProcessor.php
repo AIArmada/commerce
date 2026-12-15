@@ -129,12 +129,54 @@ final class PayPalProcessor implements PayoutProcessorInterface
                 return new PayoutStatusResult('unknown');
             }
 
-            return new PayoutStatusResult(match ((string) $response->json('batch_header.batch_status')) {
-                'SUCCESS' => 'completed',
-                'PENDING', 'PROCESSING', 'NEW' => 'processing',
-                'DENIED', 'CANCELED' => 'failed',
-                default => 'unknown',
-            }, $payout->externalReference);
+            $operationId = $payout->operationId;
+            $destination = $payout->methodDetails['email'] ?? null;
+            $netAmount = $payout->totalMinor - $this->getFees($payout->totalMinor, $payout->currency);
+
+            if ($operationId === null || ! is_string($destination) || $netAmount <= 0
+                || $response->json('batch_header.payout_batch_id') !== $payout->externalReference) {
+                return new PayoutStatusResult('unknown');
+            }
+
+            $senderId = mb_substr(hash('sha256', $operationId), 0, 30);
+
+            if ($response->json('batch_header.sender_batch_header.sender_batch_id') !== $senderId) {
+                return new PayoutStatusResult('unknown');
+            }
+
+            $batchStatus = $response->json('batch_header.batch_status');
+
+            if (in_array($batchStatus, ['PENDING', 'PROCESSING', 'NEW'], true)) {
+                return new PayoutStatusResult('processing', $payout->externalReference);
+            }
+
+            $items = $response->json('items');
+            $expectedAmount = str_replace(',', '', MoneyFormatter::decimalFromMinor($netAmount, $payout->currency));
+
+            if (! is_array($items) || count($items) !== 1
+                || $response->json('total_items') !== 1
+                || $response->json('total_pages') !== 1
+                || $response->json('items.0.payout_batch_id') !== $payout->externalReference
+                || $response->json('items.0.payout_item.sender_item_id') !== $senderId
+                || $response->json('items.0.payout_item.recipient_type') !== 'EMAIL'
+                || $response->json('items.0.payout_item.receiver') !== $destination
+                || $response->json('items.0.payout_item.amount.value') !== $expectedAmount
+                || $response->json('items.0.payout_item.amount.currency') !== mb_strtoupper($payout->currency)) {
+                return new PayoutStatusResult('unknown');
+            }
+
+            $itemStatus = $response->json('items.0.transaction_status');
+
+            if ($batchStatus === 'SUCCESS' && $itemStatus === 'SUCCESS') {
+                return new PayoutStatusResult('completed', $payout->externalReference);
+            }
+
+            if (in_array($batchStatus, ['SUCCESS', 'DENIED', 'CANCELED'], true)
+                && in_array($itemStatus, ['FAILED', 'DENIED', 'RETURNED', 'REFUNDED'], true)) {
+                return new PayoutStatusResult('failed', $payout->externalReference);
+            }
+
+            return new PayoutStatusResult('unknown');
         } catch (Throwable $throwable) {
             Log::warning('PayPal payout reconciliation request failed.', [
                 'payout_id' => $payout->id,

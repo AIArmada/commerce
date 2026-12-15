@@ -20,6 +20,14 @@ return new class extends Migration
             $table->string('status', 16)->default('pending')->index();
             $table->nullableUuidMorphs('accepted_by');
             $table->string('qualification_business_key', 191)->nullable()->unique();
+            $table->char('verified_service_identity', 64)->nullable()->unique();
+            $table->char('verified_service_terms', 64)->nullable();
+            $table->unsignedBigInteger('verified_service_revenue_minor')->nullable();
+            $table->char('verified_service_currency', 3)->nullable();
+            $table->char('verified_service_approval_hash', 64)->nullable();
+            $table->char('verified_service_correction_identity', 64)->nullable()->unique();
+            $table->char('verified_service_correction_key', 64)->nullable();
+            $table->char('verified_service_correction_hash', 64)->nullable();
             $table->timestampTz('accepted_at')->nullable();
             $table->timestampTz('qualified_at')->nullable();
             $table->timestampTz('rewarded_at')->nullable();

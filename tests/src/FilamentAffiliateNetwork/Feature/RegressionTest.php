@@ -341,6 +341,7 @@ describe('offer form validation', function (): void {
             'rate_base_bp' => 1000,
             'currency' => 'USD',
             'cookie_days' => 30,
+            'payout_operator' => 'host-manual',
         ];
     });
 

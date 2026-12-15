@@ -43,7 +43,7 @@ final class TrackAffiliateCookie
         $cookieValue = is_string($cookieValue) ? $cookieValue : null;
         $linkId = $request->query('aff_link');
         $link = is_string($linkId) && Str::isUuid($linkId) ? AffiliateLink::query()->withoutGlobalScope('affiliate_owner')
-            ->whereKey($linkId)->whereNull('deactivated_at')->first() : null;
+            ->whereKey($linkId)->whereNull('deactivated_at')->whereNull('external_referral_parameter')->first() : null;
         $affiliate = null;
 
         if ($link !== null) {

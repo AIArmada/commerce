@@ -6,6 +6,7 @@ namespace AIArmada\Affiliates\Features\Programs\Actions;
 
 use AIArmada\Affiliates\Enums\MembershipStatus;
 use AIArmada\Affiliates\Events\AffiliateProgramJoined;
+use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfile;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
 use AIArmada\Affiliates\Features\Programs\Api\MembershipReviewApi;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
@@ -15,6 +16,8 @@ use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use LogicException;
+use RuntimeException;
 
 final readonly class ReviewProgramMembership implements MembershipReviewApi
 {
@@ -47,31 +50,46 @@ final readonly class ReviewProgramMembership implements MembershipReviewApi
                 throw new ModelNotFoundException('Program membership changed during review.');
             }
 
-            if ($membership->status !== MembershipStatus::Pending) {
-                return false;
+            return $this->transition($membership, $affiliate, $program, $status, $approvedBy);
+        }, attempts: 3);
+    }
+
+    public function transition(AffiliateProgramMembership $membership, AffiliateProfile $affiliate, AffiliateProgram $program, MembershipStatus $status, ?string $approvedBy): bool
+    {
+        $connection = $membership->getConnection();
+
+        if ($connection->transactionLevel() === 0 || $membership->affiliate_id !== $affiliate->reference->id || $membership->program_id !== (string) $program->getKey()) {
+            throw new LogicException('Membership review requires a locked matching program and affiliate.');
+        }
+
+        if ($membership->status !== MembershipStatus::Pending) {
+            return false;
+        }
+
+        if ($status === MembershipStatus::Rejected) {
+            if (! $membership->update([
+                'status' => MembershipStatus::Rejected,
+                'rejected_at' => CarbonImmutable::now(),
+            ])) {
+                throw new RuntimeException('Program membership rejection was cancelled.');
             }
-
-            if ($status === MembershipStatus::Rejected) {
-                $membership->update([
-                    'status' => MembershipStatus::Rejected,
-                    'rejected_at' => CarbonImmutable::now(),
-                ]);
-
-                return true;
-            }
-
-            $membership->update([
-                'status' => MembershipStatus::Approved,
-                'approved_at' => CarbonImmutable::now(),
-                'approved_by' => $approvedBy,
-                'rejected_at' => null,
-                'suspended_at' => null,
-            ]);
-
-            $joined = $membership->joinReference($affiliate->reference, $program);
-            $connection->afterCommit(fn () => $this->events->dispatch(new AffiliateProgramJoined($joined)));
 
             return true;
-        }, attempts: 3);
+        }
+
+        if (! $membership->update([
+            'status' => MembershipStatus::Approved,
+            'approved_at' => CarbonImmutable::now(),
+            'approved_by' => $approvedBy,
+            'rejected_at' => null,
+            'suspended_at' => null,
+        ])) {
+            throw new RuntimeException('Program membership approval was cancelled.');
+        }
+
+        $joined = $membership->joinReference($affiliate->reference, $program);
+        $connection->afterCommit(fn () => $this->events->dispatch(new AffiliateProgramJoined($joined)));
+
+        return true;
     }
 }

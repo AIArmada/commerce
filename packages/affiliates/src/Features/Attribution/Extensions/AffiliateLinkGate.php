@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Affiliates\Features\Attribution\Extensions;
 
+use AIArmada\Affiliates\Features\Attribution\Api\ExternalReferralAuthorization;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateAccessGuard;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateLifecycleReader;
@@ -39,6 +40,12 @@ final class AffiliateLinkGate implements LinkGateInterface
         $affiliate = app(AffiliateLifecycleReader::class)->findById($affiliateLink->affiliate_id);
 
         if ($affiliate === null) {
+            return 'link_unknown';
+        }
+
+        if ($affiliateLink->external_referral_parameter !== null
+            && (! app()->bound(ExternalReferralAuthorization::class)
+                || ! app(ExternalReferralAuthorization::class)->allows((string) $affiliateLink->getKey(), $link->id))) {
             return 'link_unknown';
         }
 

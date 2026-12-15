@@ -26,6 +26,7 @@ use AIArmada\Affiliates\Features\Webhooks\Api\WebhookApi;
 use AIArmada\Cart\Cart;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
+use DateTimeInterface;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Arr;
@@ -261,8 +262,9 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
                     return ['existing' => $conversion->toData()];
                 }
 
-                if (! $this->fraud->analyzeConversion((string) $conversion->getKey())->allowed) {
-                    $conversion->update(['status' => RejectedConversion::class]);
+                if (! $this->fraud->analyzeConversion((string) $conversion->getKey())->allowed
+                    && ! $conversion->update(['status' => RejectedConversion::class])) {
+                    throw new LogicException('Affiliate conversion fraud rejection was cancelled.');
                 }
 
                 $this->accounting->handle($conversion);
@@ -333,7 +335,9 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
             $conversion = (new AffiliateConversion)->getConnection()->transaction(function () use ($attributes): AffiliateConversion {
                 $model = new AffiliateConversion(Arr::except($attributes, ['owner_type', 'owner_id']));
                 $model->forceFill(Arr::only($attributes, ['owner_type', 'owner_id']));
-                $model->save();
+                if (! $model->save()) {
+                    throw new LogicException('Affiliate conversion creation was cancelled.');
+                }
 
                 return $model;
             }, attempts: 1);
@@ -384,9 +388,14 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
         $programId = $payload['affiliate_program_id'] ?? $attribution?->affiliateProgramId;
 
         if ($programId) {
+            $at = $payload['occurred_at'] ?? null;
+            $occurredAt = $at instanceof DateTimeInterface
+                ? CarbonImmutable::instance($at)
+                : (is_string($at) ? CarbonImmutable::parse($at) : CarbonImmutable::now());
+
             $result = $this->ruleEngine->calculate((string) $affiliate->reference->id, $baseAmount, [
                 'program_id' => $programId,
-            ]);
+            ], $occurredAt);
 
             return $result->finalCommissionMinor;
         }

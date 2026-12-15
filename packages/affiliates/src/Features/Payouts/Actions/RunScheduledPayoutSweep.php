@@ -42,8 +42,8 @@ final readonly class RunScheduledPayoutSweep implements ScheduledPayoutSweep
 
             try {
                 $eligible = $dryRun
-                    ? $this->claim->isEligibleSnapshot($id, $minimum, $currency)
-                    : $this->claim->handle($id, $minimum, $currency) !== null;
+                    ? $this->claim->isEligibleSnapshot($id, $minimum, $balance->payerReference, $currency)
+                    : $this->claim->handle($id, $minimum, $balance->payerReference, $currency) !== null;
                 $outcome = $eligible ? 'processed' : 'skipped';
             } catch (Throwable $exception) {
                 report($exception);

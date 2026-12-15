@@ -6,12 +6,12 @@ title: Troubleshooting
 
 ## Redirects return 410 for a link that exists
 
-Check, in order: `deactivated_at` is set, `expires_at` is past, `human_clicks` reached `max_clicks`, or the bound link gate blocks the slug. Any of these makes the slug unresolvable. The `slug` route pattern also only accepts `[A-Za-z0-9_-]+`. `404` means the slug itself is unknown; `403` means a required URL signature is missing or expired.
+Check, in order: `deactivated_at` is set, `expires_at` is past, `counted_clicks` reached `max_clicks`, or the bound link gate blocks the slug. Any of these makes the slug unresolvable. The `slug` route pattern also only accepts `[A-Za-z0-9_-]+`. `404` means the slug itself is unknown; `403` means a required URL signature is missing or expired.
 
 ## Click counts look low
 
 - Confirm the redirect status is `302`. A `301` is cached by browsers, so repeat visits never hit the route.
-- Bots are excluded from `human_clicks` by default; compare against `total_clicks`.
+- Bots are always excluded from `human_clicks`; compare against `total_clicks`.
 - When `features.tracking.bots.record` is `false`, bot visits leave no click row at all.
 
 ## Destination rejected as invalid

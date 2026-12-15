@@ -159,10 +159,11 @@ final readonly class ReadConversionStatistics implements ConversionStatisticsRea
         return new ConversionRevenueWindow($personal, $lifetime);
     }
 
-    public function balanceAudit(string $affiliateId, string $currency, int $connectionIdentity): ConversionBalanceAudit
+    public function balanceAudit(string $affiliateId, string $currency, string $payerReference, int $connectionIdentity): ConversionBalanceAudit
     {
         $rows = $this->query($connectionIdentity, null, null, null, true, false)
             ->where('affiliate_id', $affiliateId)
+            ->where('payer_reference', $payerReference)
             ->whereRaw('UPPER(commission_currency) = ?', [mb_strtoupper($currency)])
             ->where(static function (Builder $query): void {
                 $query->where('status', ApprovedConversion::value())

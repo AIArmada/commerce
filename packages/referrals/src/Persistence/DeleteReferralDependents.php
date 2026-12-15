@@ -15,6 +15,10 @@ final class DeleteReferralDependents
     {
         $this->assertSharedConnection($program);
 
+        if (ReferralInvite::query()->where('program_id', $program->getKey())->whereNotNull('verified_service_identity')->exists()) {
+            throw new LogicException('Verified service incentive history cannot be deleted.');
+        }
+
         ReferralReward::query()
             ->where('program_id', $program->getKey())
             ->delete();
@@ -27,6 +31,10 @@ final class DeleteReferralDependents
     public function forInvite(ReferralInvite $invite): void
     {
         $this->assertSharedConnection($invite);
+
+        if ($invite->verified_service_identity !== null || ReferralInvite::query()->whereKey($invite->getKey())->whereNotNull('verified_service_identity')->exists()) {
+            throw new LogicException('Verified service incentive history cannot be deleted.');
+        }
 
         ReferralReward::query()
             ->where('invite_id', $invite->getKey())

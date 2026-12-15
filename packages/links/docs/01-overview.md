@@ -14,7 +14,7 @@ The `aiarmada/links` package is generic tracked-link management for Laravel. It 
 - The cloaked redirect route (`/go/{slug}` by default) with parameter merging and optional per-link signed URLs
 - Click records: IP, user agent, device/browser/OS, bot flags, referrer, UTM values, ad click IDs, subject reference
 - Consumer seams: subject morphs, the link-gate policy contract, and signed-URL generation
-- Counter caches (`total_clicks`, `human_clicks`) and first/last click timestamps
+- Counter caches (`total_clicks`, `human_clicks`, `counted_clicks`) and first/last click timestamps
 - Click retention pruning via `links:prune-clicks`
 - Domain events for every lifecycle transition and click
 
@@ -52,7 +52,7 @@ The `aiarmada/links` package is generic tracked-link management for Laravel. It 
 
 - Auto-generated or custom slugs with reserved-word protection and global uniqueness
 - Click capture with device/browser/OS parsing and bot detection
-- Bots are recorded but flagged, and excluded from human counts and click limits by default
+- Bots are recorded but flagged, always excluded from human counts, and excluded from click limits by default
 - Expiry dates, maximum click counts, and activate/deactivate lifecycle
 - Per-link UTM defaults merged into the destination on redirect
 - Tracking failures never break the redirect; they are reported and the visitor still lands

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\AffiliateNetwork\Data\LegStatus;
+use AIArmada\AffiliateNetwork\Data\PayoutOperator;
 use AIArmada\AffiliateNetwork\Features\Attribution\Api\AttributionApi;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferCoupon;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
@@ -68,9 +69,18 @@ function bugFixOffer(AffiliateSite $site, array $attributes = []): AffiliateOffe
 function bugFixReport(array $payload): JsonResponse
 {
     $payload = array_merge([
+        'attribution_winner' => 'network',
+        'attribution_decision_reason' => 'engine_unattributed',
         'engine_touch_at' => null,
         'network_clicked_at' => CarbonImmutable::now()->subMinute()->toIso8601String(),
+        'occurred_at' => CarbonImmutable::now()->toIso8601String(),
     ], $payload);
+
+    $payload += [
+        'commission_minor' => (int) round($payload['revenue_minor'] / 10),
+        'commission_currency' => 'MYR',
+        'commission_evidence_reference' => 'EVID-' . $payload['external_reference'],
+    ];
 
     return app()->call(ReportNetworkConversionController::class, [
         'request' => Request::create('/api/affiliate-network/conversions', 'POST', $payload, [], [], [
@@ -119,6 +129,7 @@ describe('bug fix regressions', function (): void {
             'link_code' => $link->link->slug,
             'external_reference' => 'PENDING-LEG-1',
             'revenue_minor' => 89900,
+            'commission_minor' => 13485,
             'currency' => 'MYR',
         ]);
 
@@ -159,7 +170,7 @@ describe('bug fix regressions', function (): void {
 
     test('reconciliation counts primaries once and folds adjustments after a void', function (): void {
         $site = bugFixSite('reconcile-mixed.example');
-        $offer = bugFixOffer($site, ['rate_base_bp' => 1000, 'network_fee_bp' => 0]);
+        $offer = bugFixOffer($site, ['rate_base_bp' => 1000, 'network_fee_bp' => 0, 'payout_operator' => PayoutOperator::HostManual]);
         $affiliate = bugFixAffiliate();
         $link = AffiliateOfferLink::factory()
             ->forOffer($offer)
@@ -175,6 +186,7 @@ describe('bug fix regressions', function (): void {
                 revenueMinor: 10000,
                 currency: 'MYR',
                 externalReference: 'RECON-MIXED-' . $reference,
+                externalCommission: externalNetworkCommission((string) $offer->getKey(), 'RECON-MIXED-' . $reference, 1000, 'MYR'),
                 linkId: (string) $link->getKey(),
             );
         }
@@ -182,7 +194,7 @@ describe('bug fix regressions', function (): void {
         $legA = NetworkConversionLeg::query()->where('external_reference', 'RECON-MIXED-A')->firstOrFail();
         $legB = NetworkConversionLeg::query()->where('external_reference', 'RECON-MIXED-B')->firstOrFail();
 
-        app(AdjustConversionLeg::class)->execute((string) $legA->getKey(), 'ADJ-1', 5000, 'price correction');
+        app(AdjustConversionLeg::class)->execute((string) $legA->getKey(), 'ADJ-1', 5000, 'price correction', newCommissionMinor: 1500, commissionEvidenceReference: 'EVID-ADJ-1');
         app(ReverseConversionLeg::class)->execute((string) $legB->getKey(), 'refund');
 
         $query = new LedgerReconciliationQuery(app(AttributionApi::class), null);
@@ -197,17 +209,17 @@ describe('bug fix regressions', function (): void {
             ->toBe(['conversions' => 1, 'revenue_minor' => 15000]);
     });
 
-    test('distinct coupons on one site keep separate idempotency keys', function (): void {
+    test('distinct coupons cannot claim the same merchant commercial event', function (): void {
         $site = bugFixSite('coupon-key.example');
         $offer = bugFixOffer($site, ['rate_base_bp' => 1000]);
         $affiliate = bugFixAffiliate();
 
-        $couponA = AffiliateOfferCoupon::factory()
+        AffiliateOfferCoupon::factory()
             ->forOffer($offer)
             ->forAffiliateId((string) $affiliate->getKey())
             ->withCode('SAVE10A')
             ->create();
-        $couponB = AffiliateOfferCoupon::factory()
+        AffiliateOfferCoupon::factory()
             ->forOffer($offer)
             ->forAffiliateId((string) $affiliate->getKey())
             ->withCode('SAVE10B')
@@ -216,6 +228,8 @@ describe('bug fix regressions', function (): void {
         $base = [
             'site' => 'coupon-key.example',
             'external_reference' => 'COUPON-DUP-REF',
+            'occurred_at' => CarbonImmutable::now()->toIso8601String(),
+            'network_clicked_at' => CarbonImmutable::now()->subMinute()->toIso8601String(),
             'revenue_minor' => 10000,
             'currency' => 'MYR',
         ];
@@ -225,17 +239,14 @@ describe('bug fix regressions', function (): void {
 
         expect($first->getStatusCode())->toBe(200)
             ->and($first->getData(true)['duplicate'])->toBeFalse()
-            ->and($second->getStatusCode())->toBe(200)
-            ->and($second->getData(true)['duplicate'])->toBeFalse();
+            ->and($second->getStatusCode())->toBe(409);
 
-        $keys = NetworkConversionLeg::query()->pluck('idempotency_key')->all();
+        $replay = bugFixReport(array_merge($base, ['coupon_code' => 'SAVE10A']));
 
-        expect($keys)->toHaveCount(2)
-            ->and($keys)->toContain('leg:coupon:' . $couponA->id . ':COUPON-DUP-REF:purchase')
-            ->and($keys)->toContain('leg:coupon:' . $couponB->id . ':COUPON-DUP-REF:purchase');
-
-        expect(bugFixReport(array_merge($base, ['coupon_code' => 'SAVE10A']))->getData(true)['duplicate'])->toBeTrue()
-            ->and(bugFixReport(array_merge($base, ['coupon_code' => 'SAVE10B']))->getData(true)['duplicate'])->toBeTrue();
+        expect(NetworkConversionLeg::query()->count())->toBe(1)
+            ->and($replay->getStatusCode())->toBe(200)
+            ->and($replay->getData(true)['duplicate'])->toBeTrue()
+            ->and(bugFixReport(array_merge($base, ['coupon_code' => 'SAVE10B']))->getStatusCode())->toBe(409);
     });
 
     test('merchant SDK parses actual controller responses and enforces report restrictions', function (): void {
@@ -268,13 +279,13 @@ describe('bug fix regressions', function (): void {
         $clickedAt = CarbonImmutable::now()->subMinute();
         $code = $link->link->slug;
 
-        $blocked = $gateway->report($code, 'SDK-BLOCKED', 10000, $clickedAt, country: 'US', channel: 'social', device: 'mobile');
+        $blocked = $gateway->report($code, 'SDK-BLOCKED', 10000, $clickedAt, $clickedAt->addMinute(), country: 'US', channel: 'social', device: 'mobile', commissionMinor: 1000, commissionCurrency: 'MYR', commissionEvidenceReference: 'EVID-SDK-BLOCKED');
 
         expect($blocked->ok)->toBeFalse()
             ->and($blocked->status)->toBe(422)
             ->and(NetworkConversionLeg::query()->where('external_reference', 'SDK-BLOCKED')->exists())->toBeFalse();
 
-        $reported = $gateway->report($code, 'SDK-ORDER', 10000, $clickedAt, currency: 'MYR', country: 'MY', channel: 'social', device: 'mobile');
+        $reported = $gateway->report($code, 'SDK-ORDER', 10000, $clickedAt, $clickedAt->addMinute(), currency: 'MYR', country: 'MY', channel: 'social', device: 'mobile', commissionMinor: 1000, commissionCurrency: 'MYR', commissionEvidenceReference: 'EVID-SDK-ORDER');
 
         expect($reported->ok)->toBeTrue()
             ->and($reported->decision)->toBe(['winner' => 'network', 'reason' => 'engine_unattributed'])
@@ -282,7 +293,7 @@ describe('bug fix regressions', function (): void {
             ->and($reported->duplicate)->toBeFalse()
             ->and($reported->body)->not->toBeNull();
 
-        $adjusted = $gateway->adjustConversion($code, 'SDK-ORDER', 'SDK-ADJUST', deltaRevenueMinor: -2000);
+        $adjusted = $gateway->adjustConversion($code, 'SDK-ORDER', 'SDK-ADJUST', deltaRevenueMinor: -2000, newCommissionMinor: 800, commissionEvidenceReference: 'EVID-SDK-ADJUST');
 
         expect($adjusted->ok)->toBeTrue()
             ->and($adjusted->legStatus)->toBe('posted');

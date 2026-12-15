@@ -24,9 +24,18 @@ $tables = [
     'programs' => $tablePrefix . 'programs',
     'program_tiers' => $tablePrefix . 'program_tiers',
     'program_memberships' => $tablePrefix . 'program_memberships',
+    'program_participation_grants' => $tablePrefix . 'program_participation_grants',
     'program_creatives' => $tablePrefix . 'program_creatives',
     'creative_asset_cleanups' => $tablePrefix . 'creative_asset_cleanups',
     'links' => $tablePrefix . 'links',
+    'promotion_codes' => $tablePrefix . 'promotion_codes',
+    'merchant_event_identities' => $tablePrefix . 'merchant_event_identities',
+    'merchant_event_postings' => $tablePrefix . 'merchant_event_postings',
+    'merchant_event_corrections' => $tablePrefix . 'merchant_event_corrections',
+    'merchant_invoice_lines' => $tablePrefix . 'merchant_invoice_lines',
+    'conversion_evidence_claims' => $tablePrefix . 'conversion_evidence_claims',
+    'conversion_evidence_claim_events' => $tablePrefix . 'conversion_evidence_claim_events',
+    'conversion_evidence_claim_notifications' => $tablePrefix . 'conversion_evidence_claim_notifications',
     'commission_rules' => $tablePrefix . 'commission_rules',
     'volume_tiers' => $tablePrefix . 'volume_tiers',
     'commission_promotions' => $tablePrefix . 'commission_promotions',
@@ -40,6 +49,10 @@ return [
     'database' => [
         'table_prefix' => $tablePrefix,
         'tables' => $tables,
+    ],
+
+    'accounting' => [
+        'single_payer_reference' => env('AFFILIATES_SINGLE_PAYER_REFERENCE'),
     ],
 
     'currency' => [

@@ -8,7 +8,15 @@ if (! class_exists('Facades\\Livewire\\Features\\SupportFileUploads\\GenerateSig
     require_once __DIR__ . '/Support/Shims/Facades/Livewire/Features/SupportFileUploads/GenerateSignedUploadUrl.php';
 }
 
+use AIArmada\AffiliateNetwork\Data\ExternalCommissionOutcome;
+use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
+use AIArmada\Affiliates\Contracts\PayoutSettlementVerifier;
+use AIArmada\Affiliates\Enums\CommissionType;
+use AIArmada\Affiliates\Enums\MembershipStatus;
+use AIArmada\Affiliates\Enums\ProgramStatus;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
+use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
 use AIArmada\Authz\Features\Authorization\Models\Role;
 use AIArmada\Cart\Conditions\ConditionTarget;
 use AIArmada\Cart\Tests\CartEngineTestCase;
@@ -17,6 +25,7 @@ use AIArmada\Commerce\Tests\Addressing\AddressingGeographyDataTestCase;
 use AIArmada\Commerce\Tests\Addressing\AddressingGeographyTestCase;
 use AIArmada\Commerce\Tests\Addressing\ReferenceExportTestCase;
 use AIArmada\Commerce\Tests\AffiliateNetwork\AffiliateNetworkTestCase;
+use AIArmada\Commerce\Tests\AffiliateNetwork\IntegrationDisabledTestCase;
 use AIArmada\Commerce\Tests\AffiliateNetwork\OfferDealTransactionTestCase;
 use AIArmada\Commerce\Tests\Affiliates\AffiliatesTestCase;
 use AIArmada\Commerce\Tests\Affiliates\Engine\AffiliatesEngineTestCase;
@@ -55,6 +64,7 @@ use AIArmada\Commerce\Tests\Promotions\PromotionsTestCase;
 use AIArmada\Commerce\Tests\Rewards\RewardsTestCase;
 use AIArmada\Commerce\Tests\Seating\SeatingTestCase;
 use AIArmada\Commerce\Tests\Shipping\ShippingTestCase;
+use AIArmada\Commerce\Tests\Support\FixturePayoutSettlementVerifier;
 use AIArmada\Commerce\Tests\Support\LazyDefaultOwnerResolver;
 use AIArmada\Commerce\Tests\Tax\TaxContainerTestCase;
 use AIArmada\Commerce\Tests\Tax\TaxTestCase;
@@ -288,9 +298,10 @@ pest()->extend(CartEngineTestCase::class)->in('src/Cart/Feature/Engine');
 
 pest()->extend(CommunicationsEngineTestCase::class)->in('src/Communications/Engine');
 
-pest()->extend(AffiliateNetworkTestCase::class)->in(...commerceDatabaseHarnessPaths(__DIR__ . '/src/AffiliateNetwork', [__DIR__ . '/src/AffiliateNetwork/OfferDealTransactionTest.php']));
+pest()->extend(AffiliateNetworkTestCase::class)->in(...commerceDatabaseHarnessPaths(__DIR__ . '/src/AffiliateNetwork', [__DIR__ . '/src/AffiliateNetwork/OfferDealTransactionTest.php', __DIR__ . '/src/AffiliateNetwork/IntegrationSelectionTest.php', __DIR__ . '/src/AffiliateNetwork/Unit/NotificationsTest.php']));
 
 pest()->extend(OfferDealTransactionTestCase::class)->in('src/AffiliateNetwork/OfferDealTransactionTest.php');
+pest()->extend(IntegrationDisabledTestCase::class)->in('src/AffiliateNetwork/IntegrationSelectionTest.php', 'src/AffiliateNetwork/Unit/NotificationsTest.php');
 
 pest()->extend(AffiliatesTestCase::class)->in(
     'src/Affiliates/Feature',
@@ -299,6 +310,23 @@ pest()->extend(AffiliatesTestCase::class)->in(
 );
 
 pest()->extend(AffiliatesEngineTestCase::class)->in('src/Affiliates/Engine');
+
+pest()->in(
+    'src/Affiliates/Feature/PayoutCompletionGuardsTest.php',
+    'src/Affiliates/Feature/PayoutReconciliationLeaseTest.php',
+    'src/Affiliates/Unit/PayoutHomogeneityTest.php',
+    'src/Affiliates/Unit/PayoutProviderIdempotencyTest.php',
+    'src/Affiliates/Unit/PayoutReversalLeaseTest.php',
+    'src/Affiliates/Unit/PayoutReconciliationServiceTest.php',
+    'src/Affiliates/Unit/PayoutStatusGateTest.php',
+    'src/Affiliates/Unit/RegressionTest.php',
+    'src/FilamentAffiliates/Unit/AffiliatePayoutsTableTest.php',
+    'src/FilamentAffiliates/Unit/BulkPayoutActionTest.php',
+    'src/FilamentAffiliates/Unit/CreateAffiliatePayoutPageTest.php',
+    'src/FilamentAffiliates/Unit/ProcessAffiliatePayoutTest.php',
+)->beforeEach(function (): void {
+    app()->instance(PayoutSettlementVerifier::class, new FixturePayoutSettlementVerifier);
+});
 
 pest()->extend(FilamentAffiliateNetworkTestCase::class)->in('src/FilamentAffiliateNetwork');
 
@@ -578,4 +606,33 @@ function forget_filament_notifications(): void
     $mailbox = app(NotificationMailbox::class);
     $mailbox->flush();
     $mailbox->pull();
+}
+
+function externalNetworkCommission(string $offerId, string $reference, int $commissionMinor, string $currency, string $eventType = 'purchase'): ExternalCommissionOutcome
+{
+    $offer = AffiliateOffer::query()->withoutGlobalScopes()->findOrFail($offerId);
+
+    return new ExternalCommissionOutcome((string) $offer->site_id, $reference, $eventType, $commissionMinor, $currency, 'EVID-' . mb_substr(hash('sha256', $reference . ':' . $eventType), 0, 32));
+}
+
+function manageNetworkOffer(AffiliateOffer $offer, Affiliate $affiliate): void
+{
+    $program = AffiliateProgram::create([
+        'name' => 'Managed test program ' . $offer->getKey(),
+        'status' => ProgramStatus::Active,
+        'commission_type' => CommissionType::Percentage,
+        'default_commission_rate_basis_points' => 1000,
+        'currency' => 'MYR',
+        'requires_approval' => false,
+    ]);
+
+    AffiliateProgramMembership::create([
+        'program_id' => $program->getKey(),
+        'affiliate_id' => $affiliate->getKey(),
+        'status' => MembershipStatus::Approved,
+        'applied_at' => now()->subMinutes(2),
+        'approved_at' => now()->subMinute(),
+    ]);
+
+    $offer->update(['managed_program_id' => $program->getKey(), 'currency' => 'MYR']);
 }

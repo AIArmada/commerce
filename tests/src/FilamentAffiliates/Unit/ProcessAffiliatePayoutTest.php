@@ -4,12 +4,16 @@ declare(strict_types=1);
 
 use AIArmada\Affiliates\Contracts\PayoutProcessorInterface;
 use AIArmada\Affiliates\Contracts\PayoutProcessorRegistry;
+use AIArmada\Affiliates\Contracts\PayoutSettlementVerifier;
 use AIArmada\Affiliates\Data\PayoutRequest;
 use AIArmada\Affiliates\Data\PayoutResult;
+use AIArmada\Affiliates\Data\PayoutSettlementSubject;
 use AIArmada\Affiliates\Data\PayoutStatusResult;
+use AIArmada\Affiliates\Data\VerifiedPayoutSettlement;
 use AIArmada\Affiliates\Drivers\Payouts\PayoutProcessorFactory;
 use AIArmada\Affiliates\Enums\CommissionType;
 use AIArmada\Affiliates\Enums\PayoutMethodType;
+use AIArmada\Affiliates\Exceptions\PayoutCompletionBlockedException;
 use AIArmada\Affiliates\Features\Conversions\Actions\ApplyConversionAccounting;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateBalance;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
@@ -20,6 +24,7 @@ use AIArmada\Affiliates\Features\Identity\Api\AffiliateLifecycle;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Payouts\Actions\CreatePayout;
 use AIArmada\Affiliates\Features\Payouts\Actions\ProcessAffiliatePayout;
+use AIArmada\Affiliates\Features\Payouts\Api\PayoutAdministration;
 use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayout;
 use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayoutEvent;
 use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayoutMethod;
@@ -27,6 +32,7 @@ use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayoutOperation;
 use AIArmada\Affiliates\Features\Payouts\States\CompletedPayout;
 use AIArmada\Affiliates\Features\Payouts\States\ProcessingPayout;
 use AIArmada\Affiliates\States\Active;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 class ProcessAffiliatePayoutFakeSuccessProcessor implements PayoutProcessorInterface
@@ -105,6 +111,17 @@ function createProcessPayout(Affiliate $affiliate, array $attributes = []): Affi
     app(ApplyConversionAccounting::class)->handle($conversion);
 
     return app(CreatePayout::class)->handle([$conversion->id], $attributes);
+}
+
+function claimProcessPayoutRoute(AffiliatePayout $payout): void
+{
+    $method = AffiliatePayoutMethod::query()->where('affiliate_id', $payout->payee_id)->where('is_default', true)->firstOrFail();
+    AffiliatePayoutOperation::query()->findOrFail($payout->affiliate_payout_operation_id)->forceFill([
+        'provider_method_type' => $method->type->value,
+        'provider_route_reference' => 'single-payer',
+        'provider_method_fingerprint' => hash('sha256', json_encode([$method->getKey(), $method->details], JSON_THROW_ON_ERROR)),
+        'provider_method_snapshot' => ['id' => $method->getKey(), 'details' => $method->details],
+    ])->save();
 }
 
 function useFakeSuccessProcessor(): void
@@ -209,6 +226,7 @@ test('corrupt conversion links never reach a provider submission', function (boo
 
     if ($retry) {
         $payout->forceFill(['status' => ProcessingPayout::class])->save();
+        claimProcessPayoutRoute($payout);
         AffiliatePayoutOperation::query()->findOrFail($payout->affiliate_payout_operation_id)->update(['status' => 'unknown', 'lease_expires_at' => null]);
     }
 
@@ -252,7 +270,7 @@ test('provider submission refuses drift from the reserved conversions', function
     $conversion = AffiliateConversion::query()->forOwner()->where('affiliate_payout_id', $payout->id)->firstOrFail();
 
     match ($drift) {
-        'payout_amount' => $payout->update(['total_minor' => 10000]),
+        'payout_amount' => DB::table($payout->getTable())->where('id', $payout->id)->update(['total_minor' => 10000]),
         'conversion_amount' => DB::table($conversion->getTable())->where('id', $conversion->id)->update(['commission_minor' => 10000]),
         'detached' => DB::table($conversion->getTable())->where('id', $conversion->id)->update(['affiliate_payout_id' => null]),
         'status' => DB::table($conversion->getTable())->where('id', $conversion->id)->update(['status' => ReversedConversion::value()]),
@@ -358,34 +376,50 @@ test('a late provider response cannot revert a completed payout', function (): v
         ->and(AffiliatePayoutOperation::query()->findOrFail($payout->affiliate_payout_operation_id)->fresh()->status)->toBe('completed');
 });
 
-test('missing payout method does not release funds after provider submission', function (): void {
+test('payout recovery uses the frozen destination after the current method is deleted or changed', function (bool $delete): void {
     $affiliate = createProcessPayoutAffiliate();
     $payout = createProcessPayout($affiliate);
     $operation = AffiliatePayoutOperation::query()->findOrFail($payout->affiliate_payout_operation_id);
 
-    AffiliatePayoutMethod::query()->where('affiliate_id', $affiliate->getKey())->delete();
+    claimProcessPayoutRoute($payout);
+    $method = AffiliatePayoutMethod::query()->where('affiliate_id', $affiliate->getKey())->firstOrFail();
+    if ($delete) {
+        $method->delete();
+    } else {
+        $method->update(['details' => ['bank_name' => 'Other Bank', 'account_number' => '87654321']]);
+    }
     $payout->forceFill(['status' => ProcessingPayout::class])->save();
+    $operation->refresh();
     $operation->forceFill([
         'status' => 'submitted',
         'provider_reference' => 'provider-ref-submitted',
         'lease_expires_at' => null,
     ])->save();
 
+    useFakeSuccessProcessor();
+    $processor = Mockery::mock(ProcessAffiliatePayoutFakeSuccessProcessor::class)->makePartial();
+    $processor->shouldReceive('getStatus')->once()->withArgs(fn (PayoutRequest $request): bool => $request->methodDetails['account_number'] === '12345678'
+        && $request->externalReference === 'provider-ref-submitted')->andReturn(new PayoutStatusResult('completed', 'provider-ref-submitted'));
+    $processor->shouldNotReceive('process');
+    app()->instance(ProcessAffiliatePayoutFakeSuccessProcessor::class, $processor);
+
     $result = app(ProcessAffiliatePayout::class)->handle($payout);
     $operation->refresh();
 
-    expect($result->isUnknown())->toBeTrue()
-        ->and($payout->fresh()->status->equals(ProcessingPayout::class))->toBeTrue()
-        ->and($operation->status)->toBe('unknown')
-        ->and($operation->last_error_code)->toBe('NO_DEFAULT_PAYOUT_METHOD')
-        ->and($operation->funds_released_at)->toBeNull();
-});
+    expect($result->isSuccess())->toBeTrue()
+        ->and($payout->fresh()->status->equals(CompletedPayout::class))->toBeTrue()
+        ->and($operation->status)->toBe('completed')
+        ->and($operation->funds_released_at)->toBeNull()
+        ->and($operation->toArray())->not->toHaveKey('provider_method_snapshot');
+})->with([true, false]);
 
 test('status lookup failures persist the canonical provider reference', function (): void {
     $affiliate = createProcessPayoutAffiliate();
     $payout = createProcessPayout($affiliate);
     $operation = AffiliatePayoutOperation::query()->findOrFail($payout->affiliate_payout_operation_id);
     $payout->forceFill(['status' => ProcessingPayout::class])->save();
+    claimProcessPayoutRoute($payout);
+    $operation->refresh();
     $operation->forceFill([
         'status' => 'submitted',
         'provider_reference' => null,
@@ -410,6 +444,8 @@ test('completion-blocked reconciliation keeps the known provider reference', fun
     $payout = createProcessPayout($affiliate);
     $operation = AffiliatePayoutOperation::query()->findOrFail($payout->affiliate_payout_operation_id);
     $payout->forceFill(['status' => ProcessingPayout::class, 'external_reference' => null])->save();
+    claimProcessPayoutRoute($payout);
+    $operation->refresh();
     $operation->forceFill([
         'status' => 'submitted',
         'provider_reference' => 'provider-ref-known',
@@ -429,4 +465,146 @@ test('completion-blocked reconciliation keeps the known provider reference', fun
         ->and($result->failureCode)->toBe('PAYOUT_COMPLETION_BLOCKED')
         ->and($payout->fresh()->external_reference)->toBe('provider-ref-known')
         ->and(AffiliatePayoutOperation::query()->findOrFail($payout->affiliate_payout_operation_id)->fresh()->provider_reference)->toBe('provider-ref-known');
+});
+
+test('provider completion without a provider reference cannot mark conversions paid', function (bool $reconcile): void {
+    $affiliate = createProcessPayoutAffiliate();
+    $payout = createProcessPayout($affiliate);
+    $operation = AffiliatePayoutOperation::query()->findOrFail($payout->affiliate_payout_operation_id);
+    useFakeSuccessProcessor();
+    $processor = Mockery::mock(ProcessAffiliatePayoutFakeSuccessProcessor::class)->makePartial();
+
+    if ($reconcile) {
+        $payout->forceFill(['status' => ProcessingPayout::class])->save();
+        claimProcessPayoutRoute($payout);
+        $operation->refresh()->forceFill(['status' => 'unknown', 'lease_expires_at' => null])->save();
+        $processor->shouldReceive('getStatus')->once()->andReturn(new PayoutStatusResult('completed'));
+        $processor->shouldNotReceive('process');
+    } else {
+        $processor->shouldReceive('process')->once()->andReturn(PayoutResult::success('   '));
+    }
+
+    app()->instance(ProcessAffiliatePayoutFakeSuccessProcessor::class, $processor);
+    $result = app(ProcessAffiliatePayout::class)->handle($payout);
+
+    expect($result->isUnknown())->toBeTrue()
+        ->and($result->failureCode)->toBe('MISSING_PROVIDER_REFERENCE')
+        ->and($payout->fresh()->status->equals(ProcessingPayout::class))->toBeTrue()
+        ->and($operation->fresh()->status)->toBe('unknown')
+        ->and($operation->fresh()->funds_released_at)->toBeNull()
+        ->and(AffiliateConversion::query()->where('affiliate_payout_id', $payout->id)->firstOrFail()->status->equals(ApprovedConversion::class))->toBeTrue();
+})->with([false, true]);
+
+test('conflicting or missing provider lookup cannot settle or resubmit a known payout', function (string $status): void {
+    $affiliate = createProcessPayoutAffiliate();
+    $payout = createProcessPayout($affiliate);
+    $operation = AffiliatePayoutOperation::query()->findOrFail($payout->affiliate_payout_operation_id);
+    $payout->forceFill(['status' => ProcessingPayout::class, 'external_reference' => 'original-reference'])->save();
+    claimProcessPayoutRoute($payout);
+    $operation->refresh();
+    $operation->forceFill([
+        'status' => 'submitted',
+        'provider_reference' => 'original-reference',
+        'lease_expires_at' => null,
+    ])->save();
+
+    useFakeSuccessProcessor();
+    $processor = Mockery::mock(ProcessAffiliatePayoutFakeSuccessProcessor::class)->makePartial();
+    $processor->shouldReceive('getStatus')->once()->andReturn(new PayoutStatusResult(
+        $status,
+        $status === 'not_found' ? null : 'unrelated-reference',
+    ));
+    $processor->shouldNotReceive('process');
+    app()->instance(ProcessAffiliatePayoutFakeSuccessProcessor::class, $processor);
+
+    $result = app(ProcessAffiliatePayout::class)->handle($payout);
+    $operation->refresh();
+
+    expect($result->isUnknown())->toBeTrue()
+        ->and($result->failureCode)->toBe($status === 'not_found' ? 'PROVIDER_REFERENCE_NOT_FOUND' : 'PAYOUT_PROVIDER_REFERENCE_CONFLICT')
+        ->and($payout->fresh()->status->equals(ProcessingPayout::class))->toBeTrue()
+        ->and($payout->fresh()->external_reference)->toBe('original-reference')
+        ->and($operation->provider_reference)->toBe('original-reference')
+        ->and($operation->status)->toBe('unknown')
+        ->and($operation->funds_released_at)->toBeNull()
+        ->and(AffiliateConversion::query()->where('affiliate_payout_id', $payout->id)->firstOrFail()->status->equals(ApprovedConversion::class))->toBeTrue();
+})->with(['completed', 'failed', 'pending', 'not_found']);
+
+test('operator status changes cannot settle or release an unresolved provider operation', function (string $providerStatus, string $terminalStatus): void {
+    $affiliate = createProcessPayoutAffiliate();
+    $payout = createProcessPayout($affiliate);
+    $operation = AffiliatePayoutOperation::query()->findOrFail($payout->affiliate_payout_operation_id);
+    $payout->forceFill(['status' => ProcessingPayout::class])->save();
+    $operation->forceFill(['status' => $providerStatus, 'lease_expires_at' => null])->save();
+
+    expect(fn () => app(PayoutAdministration::class)->updateStatus($payout->id, $terminalStatus))
+        ->toThrow(PayoutCompletionBlockedException::class, 'unresolved provider operation')
+        ->and($payout->fresh()->status->equals(ProcessingPayout::class))->toBeTrue()
+        ->and($operation->fresh()->status)->toBe($providerStatus)
+        ->and($operation->fresh()->funds_released_at)->toBeNull()
+        ->and(AffiliateConversion::query()->where('affiliate_payout_id', $payout->id)->firstOrFail()->status->equals(ApprovedConversion::class))->toBeTrue();
+})->with(['submitting', 'submitted', 'unknown', 'reversing'])->with(['completed', 'failed', 'cancelled']);
+
+test('unverified provider completion preserves the reference and reserved funds', function (): void {
+    $affiliate = createProcessPayoutAffiliate();
+    $payout = createProcessPayout($affiliate);
+    useFakeSuccessProcessor();
+    app()->forgetInstance(PayoutSettlementVerifier::class);
+
+    $result = app(ProcessAffiliatePayout::class)->handle($payout);
+    $operation = AffiliatePayoutOperation::query()->findOrFail($payout->affiliate_payout_operation_id);
+
+    expect($result->failureCode)->toBe('PAYOUT_COMPLETION_BLOCKED')
+        ->and($payout->fresh()->status->equals(ProcessingPayout::class))->toBeTrue()
+        ->and($operation->provider_reference)->not->toBeNull()
+        ->and($operation->funds_released_at)->toBeNull();
+});
+
+test('independent payout verification runs outside the processing transaction', function (): void {
+    $affiliate = createProcessPayoutAffiliate();
+    $payout = createProcessPayout($affiliate);
+    $baseline = DB::transactionLevel();
+    useFakeSuccessProcessor();
+    $verifier = Mockery::mock(PayoutSettlementVerifier::class);
+    $verifier->shouldReceive('verify')->once()->andReturnUsing(function (PayoutSettlementSubject $subject, string $outcome, ?string $reference) use ($baseline): VerifiedPayoutSettlement {
+        expect(DB::transactionLevel())->toBe($baseline);
+
+        return new VerifiedPayoutSettlement($subject, $outcome, 'fixture', $subject->id, (string) $reference, CarbonImmutable::now());
+    });
+    app()->instance(PayoutSettlementVerifier::class, $verifier);
+
+    expect(app(ProcessAffiliatePayout::class)->handle($payout)->isSuccess())->toBeTrue();
+});
+
+test('a verifier exception preserves the observed provider reference and reservation', function (): void {
+    $affiliate = createProcessPayoutAffiliate();
+    $payout = createProcessPayout($affiliate);
+    useFakeSuccessProcessor();
+    $verifier = Mockery::mock(PayoutSettlementVerifier::class);
+    $verifier->shouldReceive('verify')->once()->andThrow(new RuntimeException('Verifier timed out'));
+    app()->instance(PayoutSettlementVerifier::class, $verifier);
+
+    $result = app(ProcessAffiliatePayout::class)->handle($payout);
+    $operation = AffiliatePayoutOperation::query()->findOrFail($payout->affiliate_payout_operation_id);
+
+    expect($result->isUnknown())->toBeTrue()
+        ->and($result->externalReference)->toBe('PROV-REF-' . $payout->id)
+        ->and($payout->fresh()->external_reference)->toBe($result->externalReference)
+        ->and($operation->provider_reference)->toBe($result->externalReference)
+        ->and($operation->funds_released_at)->toBeNull()
+        ->and($operation->status)->toBe('unknown');
+});
+
+test('payout processing refuses a surrounding financial transaction before provider submission', function (): void {
+    $affiliate = createProcessPayoutAffiliate();
+    $payout = createProcessPayout($affiliate);
+    useFakeSuccessProcessor();
+    $processor = Mockery::mock(ProcessAffiliatePayoutFakeSuccessProcessor::class)->makePartial();
+    $processor->shouldNotReceive('process');
+    $processor->shouldNotReceive('getStatus');
+    app()->instance(ProcessAffiliatePayoutFakeSuccessProcessor::class, $processor);
+
+    expect(fn () => DB::transaction(fn () => app(ProcessAffiliatePayout::class)->handle($payout)))
+        ->toThrow(PayoutCompletionBlockedException::class, 'transaction boundary')
+        ->and(AffiliatePayoutOperation::query()->findOrFail($payout->affiliate_payout_operation_id)->provider_route_reference)->toBeNull();
 });

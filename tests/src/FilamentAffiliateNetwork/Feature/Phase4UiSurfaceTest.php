@@ -2,8 +2,11 @@
 
 declare(strict_types=1);
 
+use AIArmada\AffiliateNetwork\Contracts\MerchantCreditAuthorization;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
+use AIArmada\AffiliateNetwork\Data\MerchantStatementSummary;
 use AIArmada\AffiliateNetwork\Data\SettlementStatus;
+use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferCoupon;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferDeal;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferInvitation;
@@ -11,7 +14,10 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Models\MerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
+use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\Affiliates\States\Active;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filament\Resources\AffiliateOfferResource\RelationManagers\CouponsRelationManager;
 use AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filament\Resources\AffiliateOfferResource\RelationManagers\DealsRelationManager;
 use AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filament\Resources\AffiliateOfferResource\RelationManagers\InvitationsRelationManager;
@@ -76,7 +82,9 @@ describe('MerchantStatementResource', function (): void {
             ->and($table->getColumn('payout_minor'))->not->toBeNull()
             ->and($table->getColumn('status'))->not->toBeNull()
             ->and($table->getAction('issue'))->not->toBeNull()
-            ->and($table->getAction('mark_paid'))->not->toBeNull()
+            ->and($table->getAction('record_payment'))->not->toBeNull()
+            ->and($table->getAction('allocate_credit'))->not->toBeNull()
+            ->and($table->getColumn('credit_applied_minor'))->not->toBeNull()
             ->and($table->getAction('void'))->not->toBeNull();
     });
 
@@ -103,16 +111,16 @@ describe('MerchantStatementResource', function (): void {
     });
 
     test('mark paid action records the payment reference', function (): void {
-        $statement = MerchantStatement::factory()->forSite(phasefourSite())->issued()->create();
+        $statement = MerchantStatement::factory()->forSite(phasefourSite())->issued()->create(['commission_minor' => 1000]);
 
         $host = new PhasefourHostComponent;
-        $action = MerchantStatementsTable::configure(Table::make($host))->getAction('mark_paid');
+        $action = MerchantStatementsTable::configure(Table::make($host))->getAction('record_payment');
         $action->livewire($host);
         $action->record($statement);
         $action->call(['data' => ['payment_reference' => 'WIRE-9001']]);
 
         expect($statement->fresh()->status)->toBe(SettlementStatus::Paid)
-            ->and($statement->fresh()->payment_reference)->toBe('WIRE-9001');
+            ->and($statement->fresh()->payments()->sole()->reference)->toBe('WIRE-9001');
     });
 
     test('void action retracts a draft statement', function (): void {
@@ -187,6 +195,74 @@ describe('offer marketplace relation managers', function (): void {
             ->and($deal->affiliate_id)->toBe('aff-deal-1');
     });
 
+    test('network administrator manages a merchant scoped deal without changing canonical commission terms', function (): void {
+        config(['affiliate-network.owner.enabled' => true]);
+        $merchant = User::factory()->create();
+        $site = OwnerContext::withOwner($merchant, fn (): AffiliateSite => AffiliateSite::factory()->verified()->forOwner($merchant)->create());
+        $offer = OwnerContext::withOwner($merchant, fn (): AffiliateOffer => AffiliateOffer::factory()->forSite($site)->create());
+        $manager = new DealsRelationManager;
+        $manager->ownerRecord = $offer;
+        $host = new PhasefourHostComponent;
+        $table = $manager->table(Table::make($host));
+        $action = $table->getHeaderActions()[0];
+        $action->livewire($host);
+        $action->record(null);
+        $action->call(['data' => ['affiliate_id' => 'merchant-scoped-deal', 'network_fee_bp' => 350]]);
+
+        $deal = OwnerContext::withOwner($merchant, fn (): AffiliateOfferDeal => AffiliateOfferDeal::query()->where('offer_id', $offer->id)->sole());
+
+        expect($deal->network_fee_bp)->toBe(350)
+            ->and($deal->rate_base_bp)->toBeNull();
+
+        $revoke = $table->getAction('revoke');
+        $revoke->livewire($host);
+        $revoke->record($deal);
+        $revoke->call();
+
+        expect(OwnerContext::withOwner($merchant, fn (): bool => (bool) $deal->fresh()->is_active))->toBeFalse();
+    });
+
+    test('network administrator assigns and revokes a coupon across merchant and creator ownership', function (): void {
+        config(['affiliate-network.owner.enabled' => true, 'affiliates.owner.enabled' => true]);
+        $merchant = User::factory()->create();
+        $creator = User::factory()->create();
+        $site = OwnerContext::withOwner($merchant, fn (): AffiliateSite => AffiliateSite::factory()->verified()->forOwner($merchant)->create());
+        $offer = OwnerContext::withOwner($merchant, fn (): AffiliateOffer => AffiliateOffer::factory()->published()->forSite($site)->create(['requires_approval' => false, 'visibility' => 'public']));
+        $affiliate = OwnerContext::withOwner($creator, fn (): Affiliate => Affiliate::create([
+            'code' => 'ADMIN-COUPON-CREATOR',
+            'name' => 'Coupon Creator',
+            'status' => Active::class,
+            'commission_type' => 'percentage',
+            'commission_rate' => 1000,
+            'currency' => 'USD',
+            'contact_email' => 'admin-coupon-creator@example.com',
+        ]));
+
+        $manager = new CouponsRelationManager;
+        $manager->ownerRecord = $offer;
+        $host = new PhasefourHostComponent;
+        $table = $manager->table(Table::make($host));
+        $assign = $table->getHeaderActions()[0];
+        $assign->livewire($host);
+        $assign->record(null);
+        $assign->call(['data' => ['affiliate_id' => $affiliate->id, 'code' => 'ADMIN-COUPON']]);
+
+        $coupon = OwnerContext::withOwner($merchant, fn (): AffiliateOfferCoupon => AffiliateOfferCoupon::query()->where('offer_id', $offer->id)->sole());
+
+        expect($coupon->site_id)->toBe($site->id)
+            ->and($coupon->affiliate_id)->toBe($affiliate->id)
+            ->and($coupon->code)->toBe('ADMIN-COUPON')
+            ->and($coupon->is_active)->toBeTrue()
+            ->and(OwnerContext::withOwner($creator, fn (): bool => AffiliateOfferCoupon::query()->whereKey($coupon->id)->exists()))->toBeFalse();
+
+        $revoke = $table->getAction('revoke');
+        $revoke->livewire($host);
+        $revoke->record($coupon);
+        $revoke->call();
+
+        expect(OwnerContext::withOwner($merchant, fn (): bool => $coupon->fresh()->is_active))->toBeFalse();
+    });
+
     test('coupons relation manager exposes assign and revoke', function (): void {
         $manager = new CouponsRelationManager;
         $table = $manager->table(Table::make(new PhasefourHostComponent));
@@ -245,6 +321,8 @@ describe('legs relation manager settlement actions', function (): void {
         $action->call(['data' => [
             'adjustment_reference' => 'ADJ-1',
             'delta_revenue_minor' => -2000,
+            'new_commission_minor' => 800,
+            'commission_evidence_reference' => 'MERCHANT-ADJ-1',
             'reason' => 'partial refund',
         ]]);
 
@@ -265,7 +343,9 @@ describe('legs relation manager settlement actions', function (): void {
         ]);
 
         $host = new PhasefourHostComponent;
-        $action = (new LegsRelationManager)->table(Table::make($host))->getHeaderActions()[0];
+        $manager = new LegsRelationManager;
+        $manager->ownerRecord = $offer;
+        $action = $manager->table(Table::make($host))->getHeaderActions()[0];
 
         expect($action->getName())->toBe('lock_matured');
 
@@ -291,4 +371,27 @@ describe('legs relation manager settlement actions', function (): void {
             ->and($record->monthlySpendCapMinor)->toBe(500000)
             ->and($record->prepaidBalanceMinor)->toBe(250000);
     });
+});
+
+test('statement table allocates authorized credit without marking cash paid', function (): void {
+    $site = phasefourSite();
+    $credit = MerchantStatement::factory()->forSite($site)->issued()->create(['commission_minor' => -1000]);
+    $statement = MerchantStatement::factory()->forSite($site)->issued()->create(['commission_minor' => 1000]);
+    app()->instance(MerchantCreditAuthorization::class, new class implements MerchantCreditAuthorization
+    {
+        public function authorize(MerchantStatementSummary $credit, MerchantStatementSummary $statement, int $amountMinor, string $reference): bool
+        {
+            return true;
+        }
+    });
+
+    $host = new PhasefourHostComponent;
+    $action = MerchantStatementsTable::configure(Table::make($host))->getAction('allocate_credit');
+    $action->livewire($host);
+    $action->record($statement);
+    $action->call(['data' => ['credit_statement_id' => $credit->id, 'amount_minor' => 1000, 'reference' => 'PANEL-CREDIT']]);
+
+    expect($statement->fresh()->status)->toBe(SettlementStatus::CreditSettled)
+        ->and($statement->fresh()->hasConfirmedPayment())->toBeFalse()
+        ->and($credit->fresh()->availableCreditMinor())->toBe(0);
 });

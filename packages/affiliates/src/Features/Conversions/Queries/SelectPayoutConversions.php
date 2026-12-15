@@ -36,7 +36,7 @@ final readonly class SelectPayoutConversions implements PayoutConversionSelectio
             ->where(static fn ($query) => $query->where('commission_minor', '>', 0)->orWhere(static fn ($adjustments) => $adjustments->where('conversion_type', 'adjustment')->where('commission_minor', '<', 0)))
             ->where('status', ApprovedConversion::value())
             ->whereNull('affiliate_payout_id')
-            ->select(['affiliate_id', 'owner_type', 'owner_id', 'commission_currency', 'commission_minor', 'conversion_type'])
+            ->select(['affiliate_id', 'owner_type', 'owner_id', 'commission_currency', 'payer_reference', 'commission_minor', 'conversion_type'])
             ->orderBy('id');
 
         if ($lockForUpdate) {
@@ -59,6 +59,7 @@ final readonly class SelectPayoutConversions implements PayoutConversionSelectio
         $ownerType = $first->owner_type === null ? null : (string) $first->owner_type;
         $ownerId = $first->owner_id === null ? null : (string) $first->owner_id;
         $currency = mb_strtoupper((string) $first->commission_currency);
+        $payerReference = (string) $first->payer_reference;
         $total = 0;
         $onlyRewardAwards = true;
 
@@ -75,6 +76,10 @@ final readonly class SelectPayoutConversions implements PayoutConversionSelectio
                 throw new InvalidArgumentException('A payout operation may contain conversions in only one currency.');
             }
 
+            if ($row->payer_reference !== $payerReference) {
+                throw new InvalidArgumentException('A payout operation may contain conversions for only one legal payer.');
+            }
+
             $total += (int) $row->commission_minor;
             $onlyRewardAwards = $onlyRewardAwards && $row->conversion_type === 'reward_award';
         }
@@ -83,10 +88,10 @@ final readonly class SelectPayoutConversions implements PayoutConversionSelectio
             throw new InvalidArgumentException('A payout requires a positive net commission.');
         }
 
-        return new PayoutSelectionRecord($affiliateId, $ownerType, $ownerId, $currency, $total, $rows->count(), $onlyRewardAwards);
+        return new PayoutSelectionRecord($affiliateId, $ownerType, $ownerId, $currency, $total, $rows->count(), $onlyRewardAwards, $payerReference);
     }
 
-    public function scheduled(string $affiliateId, int $availableMinor, string $currency, bool $lockForUpdate, int $connectionIdentity): PayoutAllocation
+    public function scheduled(string $affiliateId, int $availableMinor, string $currency, string $payerReference, bool $lockForUpdate, int $connectionIdentity): PayoutAllocation
     {
         $this->assertConnection($connectionIdentity, $lockForUpdate);
 
@@ -96,6 +101,7 @@ final readonly class SelectPayoutConversions implements PayoutConversionSelectio
 
         $query = AffiliateConversion::query()->forOwner(includeGlobal: ! OwnerScopeOverride::suppressIncludeGlobal() && OwnerScopeConfigFactory::fromConfig('affiliates.owner')->includeGlobal)
             ->where('affiliate_id', $affiliateId)
+            ->where('payer_reference', $payerReference)
             ->where('status', ApprovedConversion::value())
             ->whereNull('affiliate_payout_id')
             ->whereRaw('UPPER(commission_currency) = ?', [mb_strtoupper($currency)])

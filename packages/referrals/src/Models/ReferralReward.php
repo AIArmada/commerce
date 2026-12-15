@@ -83,8 +83,8 @@ class ReferralReward extends Model
                 $current = ReferralRewardStatus::from((string) $reward->getRawOriginal('status'));
                 $next = $reward->status;
                 $allowed = match ($current) {
-                    ReferralRewardStatus::Pending => [ReferralRewardStatus::Fulfilled, ReferralRewardStatus::Failed],
-                    ReferralRewardStatus::Failed => [ReferralRewardStatus::Fulfilled, ReferralRewardStatus::Failed],
+                    ReferralRewardStatus::Pending => [ReferralRewardStatus::Fulfilled, ReferralRewardStatus::Failed, ReferralRewardStatus::Reversed],
+                    ReferralRewardStatus::Failed => [ReferralRewardStatus::Fulfilled, ReferralRewardStatus::Failed, ReferralRewardStatus::Reversed],
                     ReferralRewardStatus::Fulfilled => [ReferralRewardStatus::Reversed],
                     ReferralRewardStatus::Reversed => [],
                 };
@@ -93,6 +93,17 @@ class ReferralReward extends Model
                     throw new LogicException(sprintf('Referral reward cannot transition from [%s] to [%s].', $current->value, $next->value));
                 }
             }
+        });
+    }
+
+    public function delete(): ?bool
+    {
+        return $this->getConnection()->transaction(function (): ?bool {
+            if ($this->exists && ReferralInvite::query()->whereKey($this->invite_id)->lockForUpdate()->firstOrFail()->verified_service_identity !== null) {
+                throw new LogicException('A verified service incentive reward cannot be deleted.');
+            }
+
+            return parent::delete();
         });
     }
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Affiliates\Features\Attribution\Models;
 
+use AIArmada\Affiliates\Features\Programs\Api\ProgramParticipationReader;
 use AIArmada\Affiliates\Features\Programs\Api\TrackingProgramGuard;
 use AIArmada\Affiliates\Models\Concerns\ScopesByAffiliateOwner;
 use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
@@ -15,6 +16,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
 use Illuminate\Support\Carbon;
+use InvalidArgumentException;
 use OwenIt\Auditing\Contracts\Auditable;
 
 /**
@@ -23,6 +25,7 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property string $id
  * @property string $affiliate_id
  * @property string|null $program_id
+ * @property string|null $participation_grant_id
  * @property string $destination_url
  * @property string $tracking_url
  * @property string|null $short_url
@@ -38,6 +41,7 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property string|null $subject_title_snapshot
  * @property array<string, mixed>|null $subject_metadata
  * @property string|null $origin
+ * @property string|null $external_referral_parameter
  * @property int $clicks
  * @property int $conversions
  * @property CarbonImmutable|null $deactivated_at
@@ -69,6 +73,7 @@ class AffiliateLink extends Model implements Auditable
         'subject_title_snapshot',
         'subject_metadata',
         'origin',
+        'external_referral_parameter',
         'clicks',
         'conversions',
         'deactivated_at',
@@ -79,6 +84,7 @@ class AffiliateLink extends Model implements Auditable
         return [
             'affiliate_id',
             'program_id',
+            'participation_grant_id',
             'destination_url',
             'tracking_url',
             'short_url',
@@ -146,11 +152,27 @@ class AffiliateLink extends Model implements Auditable
     protected static function booted(): void
     {
         static::creating(function (self $link): void {
+            if ($link->participation_grant_id !== null) {
+                if ($link->external_referral_parameter === null || $link->program_id === null) {
+                    throw new InvalidArgumentException('Delegated tracking requires an external program referral.');
+                }
+
+                app(ProgramParticipationReader::class)->lockIssued($link->participation_grant_id, $link->affiliate_id, $link->program_id, CarbonImmutable::now(), spl_object_id($link->getConnection()));
+
+                return;
+            }
+
             self::guardProgramReference($link);
         });
 
         static::updating(function (self $link): void {
-            self::guardProgramReference($link);
+            if ($link->isDirty(['external_referral_parameter', 'participation_grant_id']) || ($link->external_referral_parameter !== null && $link->isDirty(['affiliate_id', 'program_id', 'destination_url', 'origin', 'subject_type', 'subject_key', 'subject_id']))) {
+                throw new InvalidArgumentException('An issued external referral cannot change its authority or destination.');
+            }
+
+            if ($link->participation_grant_id === null) {
+                self::guardProgramReference($link);
+            }
         });
     }
 

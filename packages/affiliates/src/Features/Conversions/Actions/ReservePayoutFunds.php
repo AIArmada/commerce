@@ -13,7 +13,7 @@ use LogicException;
 
 final readonly class ReservePayoutFunds implements PayoutReservation
 {
-    public function reserve(string $balanceId, string $affiliateId, string $payoutId, string $currency, int $amountMinor, int $sequence, array $conversionIds): void
+    public function reserve(string $balanceId, string $affiliateId, string $payoutId, string $currency, string $payerReference, int $amountMinor, int $sequence, array $conversionIds): void
     {
         $connection = (new AffiliateConversion)->getConnection();
 
@@ -28,6 +28,7 @@ final readonly class ReservePayoutFunds implements PayoutReservation
         $balance = AffiliateBalance::query()->whereKey($balanceId)
             ->where('affiliate_id', $affiliateId)
             ->where('currency', $currency)
+            ->where('payer_reference', $payerReference)
             ->lockForUpdate()
             ->firstOrFail();
 
@@ -40,6 +41,7 @@ final readonly class ReservePayoutFunds implements PayoutReservation
         foreach (array_chunk($conversionIds, 500) as $ids) {
             $query = AffiliateConversion::query()->forOwner()
                 ->where('affiliate_id', $affiliateId)
+                ->where('payer_reference', $payerReference)
                 ->whereIn('id', $ids)
                 ->whereRaw('UPPER(commission_currency) = ?', [$currency])
                 ->where('status', ApprovedConversion::value())
@@ -58,9 +60,11 @@ final readonly class ReservePayoutFunds implements PayoutReservation
             throw new InvalidArgumentException('Payout reservation does not match the linked commission amount.');
         }
 
-        $balance->forceFill([
+        if (! $balance->forceFill([
             'available_minor' => $balance->available_minor - $amountMinor,
             'payout_sequence' => $sequence,
-        ])->save();
+        ])->save()) {
+            throw new LogicException('Payout balance reservation was cancelled.');
+        }
     }
 }

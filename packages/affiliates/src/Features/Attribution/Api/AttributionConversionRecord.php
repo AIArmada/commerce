@@ -32,6 +32,7 @@ final readonly class AttributionConversionRecord
         public ?string $ownerType,
         public ?string $ownerId,
         public ?CarbonImmutable $lastReferredAt,
+        public ?CarbonImmutable $expiresAt = null,
     ) {}
 
     public function provenance(string $key): ?string

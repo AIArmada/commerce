@@ -9,6 +9,8 @@ use AIArmada\Affiliates\Features\Commissions\Models\AffiliateCommissionPromotion
 use AIArmada\Affiliates\Features\Conversions\Actions\RecordAffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateBalance;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
+use AIArmada\Affiliates\Features\Fraud\Api\FraudApi;
+use AIArmada\Affiliates\Features\Fraud\Api\FraudAssessment;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\States\Active;
@@ -94,7 +96,7 @@ it('fails closed when an order carries a malformed owner tuple', function (): vo
 
     Log::shouldHaveReceived('warning')
         ->once()
-        ->with('affiliates.order_commission_skipped_malformed_owner_tuple', Mockery::on(function (array $context) use ($order, $bogusType): bool {
+        ->with('orders.commission_attribution_skipped_malformed_owner_tuple', Mockery::on(function (array $context) use ($order, $bogusType): bool {
             return ($context['order_id'] ?? null) === $order->id
                 && ($context['owner_type'] ?? null) === $bogusType
                 && array_key_exists('message', $context);
@@ -140,9 +142,16 @@ it('uses the explicit checkout idempotency key for frozen commercial conversions
         'currency' => 'MYR',
     ]);
 
+    $program = AffiliateProgram::create([
+        'name' => 'Frozen attribution program',
+        'status' => ProgramStatus::Active,
+        'commission_type' => 'percentage',
+        'default_commission_rate_basis_points' => 1000,
+        'currency' => 'MYR',
+    ]);
     $cart = app('cart')->getCurrentCart();
     app(CartAttribution::class)->attach((string) $affiliate->getKey(), $cart, [
-        'affiliate_program_id' => (string) Str::uuid(),
+        'affiliate_program_id' => $program->id,
     ]);
     $cart->add('frozen-item', 'Ticket registration', 100.00, 1);
     $attribution = AffiliateAttribution::query()
@@ -316,6 +325,7 @@ it('records zero-value conversions for free orders without phantom money', funct
     $order = Order::factory()->create([
         'order_number' => 'ORD-LISTENER-FREE-001',
         'status' => OrderProcessing::class,
+        'paid_at' => now(),
         'subtotal' => 0,
         'discount_total' => 0,
         'shipping_total' => 0,
@@ -407,4 +417,91 @@ it('does not duplicate a cart conversion after its commission rate changes', fun
     expect($first)->not->toBeNull()
         ->and($second->id)->toBe($first->id)
         ->and(AffiliateConversion::query()->where('affiliate_id', $affiliate->id)->count())->toBe(1);
+});
+
+it('freezes the commission decision when the raw attribution event is replayed with a different cart', function (): void {
+    $first = createTestAffiliate();
+    $second = createTestAffiliate();
+    $cart = app('cart')->getCurrentCart();
+    app(CartAttribution::class)->attach((string) $first->getKey(), $cart);
+    $cart->add('commission-replay-item', 'Order item', 100.00, 1);
+    $order = Order::factory()->paid()->create(['metadata' => ['cart_id' => $cart->getId()]]);
+
+    event(new CommissionAttributionRequired($order));
+
+    $completedAt = $order->fresh()->commission_attributed_at;
+    app(CartAttribution::class)->attach((string) $second->getKey(), $cart);
+    event(new CommissionAttributionRequired($order));
+
+    expect($completedAt)->not->toBeNull()
+        ->and($order->fresh()->commission_attributed_at->equalTo($completedAt))->toBeTrue()
+        ->and(AffiliateConversion::query()->count())->toBe(1)
+        ->and(AffiliateConversion::query()->sole()->affiliate_id)->toBe($first->id);
+});
+
+it('rolls back a cancelled conversion write without marking attribution complete', function (): void {
+    $affiliate = createTestAffiliate();
+    $cart = app('cart')->getCurrentCart();
+    app(CartAttribution::class)->attach((string) $affiliate->getKey(), $cart);
+    $cart->add('cancelled-conversion-item', 'Order item', 100.00, 1);
+    $order = Order::factory()->paid()->create(['metadata' => ['cart_id' => $cart->getId()]]);
+    $veto = true;
+    AffiliateConversion::creating(static function () use (&$veto): bool {
+        return ! $veto;
+    });
+
+    expect(fn () => event(new CommissionAttributionRequired($order)))
+        ->toThrow(LogicException::class, 'Affiliate conversion creation was cancelled.');
+
+    expect($order->fresh()->commission_attributed_at)->toBeNull()
+        ->and(AffiliateConversion::query()->count())->toBe(0)
+        ->and(AffiliateBalance::query()->where('affiliate_id', $affiliate->id)->sum('lifetime_earnings_minor'))->toBe(0);
+
+    $veto = false;
+    event(new CommissionAttributionRequired($order));
+    event(new CommissionAttributionRequired($order));
+
+    expect($order->fresh()->commission_attributed_at)->not->toBeNull()
+        ->and(AffiliateConversion::query()->count())->toBe(1);
+});
+
+it('rolls back conversion recording when fraud rejection cannot be persisted', function (): void {
+    $affiliate = createTestAffiliate();
+    $cart = app('cart')->getCurrentCart();
+    app(CartAttribution::class)->attach((string) $affiliate->getKey(), $cart);
+    $cart->add('fraud-veto-item', 'Order item', 100.00, 1);
+
+    $fraud = Mockery::mock(FraudApi::class);
+    $fraud->shouldReceive('analyzeConversion')->once()->andReturn(new FraudAssessment(false, 100, []));
+    app()->instance(FraudApi::class, $fraud);
+    AffiliateConversion::updating(static fn (): bool => false);
+
+    expect(fn () => app(RecordAffiliateConversion::class)->record($cart, [
+        'external_reference' => 'fraud-veto-order',
+        'subtotal' => 10000,
+        'total' => 10000,
+    ]))->toThrow(LogicException::class, 'Affiliate conversion fraud rejection was cancelled.');
+
+    expect(AffiliateConversion::query()->count())->toBe(0)
+        ->and(AffiliateBalance::query()->where('affiliate_id', $affiliate->id)->sum('lifetime_earnings_minor'))->toBe(0);
+});
+
+it('does not attribute an unpaid order even when a raw attribution event is dispatched', function (): void {
+    $affiliate = createTestAffiliate();
+    $cart = app('cart')->getCurrentCart();
+    app(CartAttribution::class)->attach((string) $affiliate->getKey(), $cart);
+    $cart->add('unpaid-attribution-item', 'Order item', 100.00, 1);
+    $order = Order::factory()->create(['metadata' => ['cart_id' => $cart->getId()]]);
+
+    event(new CommissionAttributionRequired($order));
+
+    expect($order->fresh()->commission_attributed_at)->toBeNull()
+        ->and(AffiliateConversion::query()->count())->toBe(0);
+
+    $order->forceFill(['status' => OrderProcessing::class, 'paid_at' => now()])->save();
+    event(new CommissionAttributionRequired($order));
+    event(new CommissionAttributionRequired($order));
+
+    expect($order->fresh()->commission_attributed_at)->not->toBeNull()
+        ->and(AffiliateConversion::query()->count())->toBe(1);
 });

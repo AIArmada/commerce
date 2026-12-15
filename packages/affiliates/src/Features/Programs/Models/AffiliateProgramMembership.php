@@ -7,6 +7,7 @@ namespace AIArmada\Affiliates\Features\Programs\Models;
 use AIArmada\Affiliates\Enums\MembershipStatus;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateLifecycleReference;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramJoinReference;
+use AIArmada\Affiliates\Features\Programs\Support\ProgramParticipationContext;
 use AIArmada\Affiliates\Models\Concerns\ScopesByAffiliateOwner;
 use AIArmada\CommerceSupport\Support\OwnerScope;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
@@ -21,6 +22,7 @@ use Illuminate\Support\Carbon;
  * @property string $id
  * @property string $affiliate_id
  * @property string $program_id
+ * @property string|null $participation_grant_id
  * @property string|null $tier_id
  * @property MembershipStatus $status
  * @property Carbon $applied_at
@@ -47,6 +49,7 @@ class AffiliateProgramMembership extends Pivot
     protected $fillable = [
         'affiliate_id',
         'program_id',
+        'participation_grant_id',
         'tier_id',
         'status',
         'applied_at',
@@ -133,14 +136,23 @@ class AffiliateProgramMembership extends Pivot
         });
 
         static::updating(function (self $membership): void {
+            if ($membership->isDirty(['affiliate_id', 'program_id', 'participation_grant_id'])) {
+                throw new AuthorizationException('Program membership identity is immutable.');
+            }
+
             self::guardProgramReferences($membership);
         });
     }
 
     private static function guardProgramReferences(self $membership): void
     {
+        if ($membership->participation_grant_id !== null && ! app(ProgramParticipationContext::class)->allows($membership)) {
+            throw new AuthorizationException('Delegated membership writes require an active program participation grant.');
+        }
+
         if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled
-            && ! self::programExistsInCurrentOrGlobalScope($membership->program_id)) {
+            && ! self::programExistsInCurrentOrGlobalScope($membership->program_id)
+            && ! app(ProgramParticipationContext::class)->allows($membership)) {
             throw new AuthorizationException('Cross-tenant program reference is not allowed.');
         }
 

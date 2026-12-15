@@ -10,6 +10,7 @@ use AIArmada\Affiliates\Features\Merchant\Api\MerchantReferralReader;
 use Carbon\CarbonImmutable;
 use Carbon\Exceptions\InvalidFormatException;
 use Illuminate\Contracts\Session\Session;
+use Illuminate\Support\Str;
 
 final readonly class SessionMerchantReferralReader implements MerchantReferralReader
 {
@@ -48,7 +49,9 @@ final readonly class SessionMerchantReferralReader implements MerchantReferralRe
             }
         }
 
-        return new MerchantReferralContext($code, $clickedAt, $subIds);
+        $clickId = $session->get($key . '_click_id');
+
+        return new MerchantReferralContext($code, $clickedAt, $subIds, is_string($clickId) && Str::isUuid($clickId) ? $clickId : null);
     }
 
     public function clear(Session $session): void

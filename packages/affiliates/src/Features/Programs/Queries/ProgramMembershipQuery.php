@@ -9,6 +9,7 @@ use AIArmada\Affiliates\Features\Programs\Api\ProgramMembershipReader;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
 use Illuminate\Support\Str;
+use LogicException;
 
 final readonly class ProgramMembershipQuery implements ProgramMembershipReader
 {
@@ -27,6 +28,27 @@ final readonly class ProgramMembershipQuery implements ProgramMembershipReader
             ->where('affiliate_id', $affiliateId)
             ->where('program_id', $programId)
             ->whereIn('program_id', AffiliateProgram::query()->select('id'))
+            ->first();
+
+        return $membership === null ? null : $this->project($membership);
+    }
+
+    public function lockForEligibility(string $affiliateId, string $programId, int $connectionIdentity): ?MembershipRecord
+    {
+        $connection = (new AffiliateProgramMembership)->getConnection();
+        if (spl_object_id($connection) !== $connectionIdentity || (new AffiliateProgram)->getConnection() !== $connection || $connection->transactionLevel() === 0) {
+            throw new LogicException('Program membership eligibility requires a shared active transaction.');
+        }
+
+        if (! Str::isUuid($affiliateId) || ! Str::isUuid($programId)) {
+            return null;
+        }
+
+        $membership = AffiliateProgramMembership::query()
+            ->where('affiliate_id', $affiliateId)
+            ->where('program_id', $programId)
+            ->whereIn('program_id', AffiliateProgram::query()->select('id'))
+            ->sharedLock()
             ->first();
 
         return $membership === null ? null : $this->project($membership);

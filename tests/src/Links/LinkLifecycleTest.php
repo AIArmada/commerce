@@ -129,3 +129,20 @@ test('rolls back clicks when their counters cannot be persisted', function (): v
         ->and($link->fresh()->total_clicks)->toBe(0)
         ->and(LinkClick::query()->where('link_id', $link->id)->count())->toBe(0);
 });
+
+test('bot-inclusive limits do not inflate the canonical human click total', function (): void {
+    config(['links.features.tracking.bots.record' => true, 'links.features.tracking.bots.count' => true]);
+    $link = CreateLink::run([
+        'name' => 'Bot-inclusive limit',
+        'destination_url' => 'https://merchant.example/limited',
+        'max_clicks' => 2,
+    ]);
+
+    RecordLinkClick::run($link, ['user_agent' => LINKS_LIFECYCLE_UA]);
+    RecordLinkClick::run($link, ['user_agent' => 'Googlebot/2.1 (+http://www.google.com/bot.html)']);
+
+    expect($link->fresh()->total_clicks)->toBe(2)
+        ->and($link->fresh()->human_clicks)->toBe(1)
+        ->and($link->fresh()->counted_clicks)->toBe(2)
+        ->and($link->fresh()->hasReachedClickLimit())->toBeTrue();
+});

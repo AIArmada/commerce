@@ -54,6 +54,7 @@ final class LinkAttributes
             'utm_defaults.*' => ['nullable', 'string', 'max:255'],
             'parameters' => ['nullable', 'array', 'max:50'],
             'parameters.*' => ['nullable', 'string', 'max:500'],
+            'click_reference_parameter' => ['nullable', 'string', 'max:64', 'regex:/\A[a-z][a-z0-9_]*\z/'],
             'require_signature' => ['sometimes', 'boolean'],
             'subject_type' => ['nullable', 'string', 'max:255'],
             'subject_id' => ['nullable', 'string', 'max:255'],

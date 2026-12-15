@@ -6,6 +6,7 @@ namespace AIArmada\FilamentAffiliates\Features\Payouts\EntryPoints\Filament\Reso
 
 use AIArmada\Affiliates\Exceptions\PayoutCompletionBlockedException;
 use AIArmada\Affiliates\Features\Payouts\Api\PayoutAdministration;
+use AIArmada\Affiliates\Features\Payouts\Api\PayoutReconciliation;
 use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayout;
 use AIArmada\Affiliates\Features\Payouts\States\CompletedPayout;
 use AIArmada\Affiliates\Features\Payouts\States\FailedPayout;
@@ -18,6 +19,7 @@ use AIArmada\FilamentAffiliates\Features\Payouts\EntryPoints\Filament\Resources\
 use AIArmada\FilamentAffiliates\Features\Payouts\Queries\PayoutExportService;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
@@ -65,14 +67,21 @@ final class AffiliatePayoutsTable
                     ->icon(Heroicon::OutlinedEye)
                     ->url(fn (AffiliatePayout $record): string => AffiliatePayoutResource::getUrl('view', ['record' => $record])),
                 Action::make('mark_paid')
-                    ->label('Mark Completed')
+                    ->label('Verify Settlement')
                     ->icon(Heroicon::OutlinedCheck)
                     ->color('success')
+                    ->schema([
+                        TextInput::make('reference')
+                            ->label('Payment lookup reference')
+                            ->maxLength(160)
+                            ->helperText('Optional for an unsubmitted payout. A reference alone is not payment confirmation.'),
+                    ])
                     ->requiresConfirmation()
                     ->authorize(fn (): bool => (Filament::auth()->user() ?? auth()->user())?->can('affiliates.payout.update') ?? false)
                     ->visible(fn (AffiliatePayout $record): bool => $record->status->canTransitionTo(CompletedPayout::class))
-                    ->action(function (AffiliatePayout $record): void {
-                        self::markCompleted($record);
+                    ->action(function (AffiliatePayout $record, array $data): void {
+                        $reference = $data['reference'] ?? null;
+                        self::markCompleted($record, is_string($reference) && mb_trim($reference) !== '' ? mb_trim($reference) : null);
                     }),
                 Action::make('queue')
                     ->label('Mark Processing')
@@ -130,7 +139,7 @@ final class AffiliatePayoutsTable
      * Completion-gate refusals surface as a danger notification
      * carrying the gate message instead of a raw exception.
      */
-    public static function markCompleted(AffiliatePayout $record): void
+    public static function markCompleted(AffiliatePayout $record, ?string $reference = null): void
     {
         Gate::authorize('update', $record);
 
@@ -139,7 +148,12 @@ final class AffiliatePayoutsTable
             : AffiliatePayout::query()->whereKey($record->getKey())->firstOrFail();
 
         try {
-            app(PayoutAdministration::class)->updateStatus((string) $payout->getKey(), CompletedPayout::value());
+            $reference ??= $payout->external_reference;
+            if ($reference === null) {
+                app(PayoutAdministration::class)->updateStatus((string) $payout->getKey(), CompletedPayout::value());
+            } elseif (! app(PayoutReconciliation::class)->reconcile((string) $payout->getKey(), CompletedPayout::value(), ['reference' => $reference])) {
+                throw new PayoutCompletionBlockedException('Settlement was not verified or the payout is not eligible for reconciliation.');
+            }
         } catch (PayoutCompletionBlockedException $exception) {
             Notification::make()
                 ->danger()

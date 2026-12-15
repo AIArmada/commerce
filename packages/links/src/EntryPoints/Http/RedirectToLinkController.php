@@ -49,8 +49,10 @@ final class RedirectToLinkController
             return $this->blockedResponse($link, $reason);
         }
 
+        $click = null;
+
         try {
-            app(RecordLinkClick::class)->handle($link);
+            $click = app(RecordLinkClick::class)->handle($link);
         } catch (LinkUnavailableException $exception) {
             return $this->blockedResponse($link, $exception->reason);
         } catch (Throwable $exception) {
@@ -58,7 +60,7 @@ final class RedirectToLinkController
 
             $fresh = $this->refreshAfterTrackingFailure($link);
 
-            if ($fresh->max_clicks !== null) {
+            if ($fresh->max_clicks !== null || $fresh->click_reference_parameter !== null) {
                 abort(503, 'Unable to verify link availability.');
             }
 
@@ -76,7 +78,7 @@ final class RedirectToLinkController
         }
 
         return redirect()->to(
-            app(BuildLinkDestination::class)->handle($link, $request->query()),
+            app(BuildLinkDestination::class)->handle($link, $request->query(), $click),
             (int) config('links.defaults.redirect_status', 302),
         );
     }
@@ -97,6 +99,7 @@ final class RedirectToLinkController
             || $fresh->slug !== $link->slug
             || $fresh->slug_prefix !== $link->slug_prefix
             || $fresh->require_signature !== $link->require_signature
+            || $fresh->click_reference_parameter !== $link->click_reference_parameter
             || $fresh->subject_type !== $link->subject_type
             || $fresh->subject_id !== $link->subject_id) {
             abort(410, 'Link is no longer available.');

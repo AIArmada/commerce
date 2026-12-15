@@ -9,6 +9,7 @@ use AIArmada\Affiliates\Features\Commissions\Api\CommissionRulePreview;
 use AIArmada\Affiliates\Features\Commissions\Api\CommissionRuleQuote;
 use AIArmada\Affiliates\Features\Commissions\Models\AffiliateCommissionRule;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramReferenceReader;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
@@ -20,10 +21,10 @@ final class FindCommissionRules implements CommissionRulePreview
      * @param  array<string, mixed>  $context
      * @return Collection<int, AffiliateCommissionRule>
      */
-    public function matchingRules(array $context): Collection
+    public function matchingRules(array $context, CarbonImmutable $occurredAt): Collection
     {
-        return $this->activeForProgram($context['program_id'] ?? null)
-            ->filter(static fn (AffiliateCommissionRule $rule): bool => $rule->matches($context));
+        return $this->activeForProgram($context['program_id'] ?? null, $occurredAt)
+            ->filter(static fn (AffiliateCommissionRule $rule): bool => $rule->matches($context, $occurredAt));
     }
 
     public function previewCatalogRules(string $programId, array $contexts): array
@@ -54,10 +55,10 @@ final class FindCommissionRules implements CommissionRulePreview
     }
 
     /** @return Collection<int, AffiliateCommissionRule> */
-    private function activeForProgram(mixed $programId): Collection
+    private function activeForProgram(mixed $programId, ?CarbonImmutable $occurredAt = null): Collection
     {
         return AffiliateCommissionRule::query()
-            ->active()
+            ->active($occurredAt)
             ->ordered()
             ->orderBy('id')
             ->when(

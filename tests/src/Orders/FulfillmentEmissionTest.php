@@ -72,6 +72,7 @@ it('attributes commission on fulfillment when the integration is enabled', funct
     $order->forceFill([
         'order_number' => 'ORD-FULFILL-003',
         'status' => Processing::class,
+        'paid_at' => now(),
         'currency' => 'USD',
         'subtotal' => 10000,
         'grand_total' => 10000,
@@ -117,4 +118,45 @@ it('registers commission attribution on the fulfillment event', function (): voi
 
     expect(Event::getRawListeners()[OrderFulfillmentRequired::class] ?? [])
         ->toContain(AttributeCommissionOnFulfillment::class);
+});
+
+it('dispatches commission attribution only once on fulfillment replay', function (): void {
+    config()->set('orders.integrations.affiliates.enabled', true);
+    $order = Order::factory()->paid()->create();
+    Event::fake([CommissionAttributionRequired::class]);
+
+    $listener = app(AttributeCommissionOnFulfillment::class);
+    $event = new OrderFulfillmentRequired($order, 'txn-commission-replay', 'stripe');
+    $listener->handle($event);
+    $completedAt = $order->fresh()->commission_attributed_at;
+
+    $listener->handle($event);
+
+    Event::assertDispatchedTimes(CommissionAttributionRequired::class, 1);
+    expect($completedAt)->not->toBeNull()
+        ->and($order->fresh()->commission_attributed_at->equalTo($completedAt))->toBeTrue();
+});
+
+it('does not complete commission attribution when its listener throws', function (): void {
+    config()->set('orders.integrations.affiliates.enabled', true);
+    $order = Order::factory()->paid()->create(['metadata' => ['original' => true]]);
+    Event::forget(CommissionAttributionRequired::class);
+    Event::listen(CommissionAttributionRequired::class, function (CommissionAttributionRequired $event): void {
+        $event->order->forceFill(['metadata' => ['partial' => true]])->save();
+
+        throw new RuntimeException('Attribution failed.');
+    });
+
+    $listener = app(AttributeCommissionOnFulfillment::class);
+    $event = new OrderFulfillmentRequired($order, 'txn-commission-retry', 'stripe');
+
+    expect(fn () => $listener->handle($event))->toThrow(RuntimeException::class, 'Attribution failed.')
+        ->and($order->fresh()->commission_attributed_at)->toBeNull()
+        ->and($order->fresh()->metadata)->toBe(['original' => true]);
+
+    Event::fake([CommissionAttributionRequired::class]);
+    $listener->handle($event);
+
+    Event::assertDispatchedTimes(CommissionAttributionRequired::class, 1);
+    expect($order->fresh()->commission_attributed_at)->not->toBeNull();
 });

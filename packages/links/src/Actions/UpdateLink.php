@@ -27,7 +27,7 @@ final class UpdateLink
             $link = app(LockOwnedLink::class)->handle($link);
             $validated = Validator::make($attributes, LinkAttributes::updateRules($link, $requireHttps, $allowedHosts))->validate();
 
-            foreach (['subject_type', 'subject_id'] as $identity) {
+            foreach (['subject_type', 'subject_id', 'click_reference_parameter'] as $identity) {
                 if (! array_key_exists($identity, $attributes)) {
                     continue;
                 }
@@ -37,12 +37,12 @@ final class UpdateLink
 
                 if ($requested !== $current) {
                     throw ValidationException::withMessages([
-                        $identity => 'The tracked-link subject identity cannot be changed after creation.',
+                        $identity => 'The tracked-link attribution identity cannot be changed after creation.',
                     ]);
                 }
             }
 
-            unset($validated['subject_type'], $validated['subject_id']);
+            unset($validated['subject_type'], $validated['subject_id'], $validated['click_reference_parameter']);
 
             if (! array_key_exists('slug', $validated) || ! is_string($validated['slug']) || $validated['slug'] === '') {
                 unset($validated['slug']);

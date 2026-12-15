@@ -5,12 +5,13 @@ declare(strict_types=1);
 namespace AIArmada\Links\Actions;
 
 use AIArmada\Links\Models\Link;
+use AIArmada\Links\Models\LinkClick;
 use AIArmada\Links\Support\LinkAttributes;
 
 final readonly class BuildLinkDestination
 {
     /** @param array<array-key, mixed> $incomingQuery */
-    public function handle(Link $link, array $incomingQuery): string
+    public function handle(Link $link, array $incomingQuery, ?LinkClick $click = null): string
     {
         $destinationParts = explode('#', $link->destination_url, 2);
         $fragment = $destinationParts[1] ?? null;
@@ -71,6 +72,20 @@ final readonly class BuildLinkDestination
         foreach ($parameters as $key => $value) {
             if (is_string($key) && $key !== '' && is_string($value) && $value !== '') {
                 $query[$key] = $value;
+            }
+        }
+
+        if ($link->click_reference_parameter !== null) {
+            $parameter = $link->click_reference_parameter;
+            unset($query[$parameter]);
+            $segments = array_values(array_filter($segments, static fn (string $segment): bool => explode('[', urldecode(explode('=', $segment, 2)[0]), 2)[0] !== $parameter));
+
+            if ($click !== null && ! $click->is_bot && $click->exists && $click->link_id === $link->id) {
+                $query[$parameter] = $click->id;
+            }
+
+            if ($query === []) {
+                return $base . ($segments === [] ? '' : '?' . implode('&', $segments)) . ($fragment === null ? '' : '#' . $fragment);
             }
         }
 

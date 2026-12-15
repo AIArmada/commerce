@@ -6,6 +6,7 @@ use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\AdjustConversionLeg;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\AuthorizeMerchantLedgerAccess;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\ConfirmConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\FulfillConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\LockMaturedLegs;
@@ -18,6 +19,7 @@ use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 
 /**
@@ -70,6 +72,7 @@ function writeOwnerLeg(AffiliateOffer $offer, Affiliate $affiliate, string $refe
         revenueMinor: 10000,
         currency: 'MYR',
         externalReference: $reference,
+        externalCommission: externalNetworkCommission((string) $offer->getKey(), $reference, 1000, 'MYR'),
         linkId: $extra['link_id'] ?? null,
         linkCode: $extra['link_code'] ?? null,
         status: $extra['status'] ?? LegStatus::Posted,
@@ -94,7 +97,7 @@ describe('owner-context write hardening', function (): void {
         $leg = OwnerContext::withOwner($creator, fn () => writeOwnerLeg($offer, $affiliate, 'WH-ADJ', ['link_id' => (string) $link->getKey(), 'link_code' => $link->link->slug]));
 
         $adjustment = OwnerContext::withOwner(User::factory()->create(), fn () => app(AdjustConversionLeg::class)
-            ->execute((string) $leg->getKey(), 'WH-ADJ-REF', -2000, 'refund'));
+            ->execute((string) $leg->getKey(), 'WH-ADJ-REF', -2000, 'refund', newCommissionMinor: 800, commissionEvidenceReference: 'EVID-WH-ADJ'));
 
         expect($adjustment->parent_leg_id)->toBe((string) $leg->getKey())
             ->and($adjustment->revenue_minor)->toBe(-2000);
@@ -165,4 +168,26 @@ test('rejects fulfillment for a leg whose creator owner was deleted', function (
     expect(fn () => app(FulfillConversionLeg::class)->execute((string) $leg->getKey(), 'REF-ORPHAN'))
         ->toThrow(ModelNotFoundException::class)
         ->and($leg->fresh()->fulfilled_at)->toBeNull();
+});
+
+test('merchant maturity entry point is restricted to the exact authorized offer and owner', function (): void {
+    config()->set('affiliate-network.owner.enabled', true);
+    config()->set('affiliate-network.owner.include_global', false);
+    [$merchant, $creator, $site, $affiliate] = writeOwnerFixtures('merchant-scope-a');
+    [$otherMerchant, $otherCreator, $otherSite, $otherAffiliate] = writeOwnerFixtures('merchant-scope-b');
+    $offer = writeOwnerOffer($merchant, $site, ['locking_days' => 2]);
+    $otherOffer = writeOwnerOffer($otherMerchant, $otherSite, ['locking_days' => 2]);
+    $leg = OwnerContext::withOwner($creator, fn () => writeOwnerLeg($offer, $affiliate, 'SCOPE-A'));
+    $other = OwnerContext::withOwner($otherCreator, fn () => writeOwnerLeg($otherOffer, $otherAffiliate, 'SCOPE-B'));
+    OwnerContext::withOwner($creator, fn () => $leg->forceFill(['status' => LegStatus::Pending, 'locks_at' => CarbonImmutable::now()->subDay()])->save());
+    OwnerContext::withOwner($otherCreator, fn () => $other->forceFill(['status' => LegStatus::Pending, 'locks_at' => CarbonImmutable::now()->subDay()])->save());
+
+    OwnerContext::withOwner($merchant, function () use ($offer, $otherOffer, $other, $leg): void {
+        expect(fn () => app(AuthorizeMerchantLedgerAccess::class)->leg($other))->toThrow(AuthorizationException::class)
+            ->and(fn () => app(LockMaturedLegs::class)->forMerchantOffer((string) $otherOffer->getKey()))->toThrow(AuthorizationException::class)
+            ->and(app(LockMaturedLegs::class)->forMerchantOffer((string) $offer->getKey()))->toBe([$leg->id]);
+    });
+
+    expect($leg->fresh()->status)->toBe(LegStatus::Posted)
+        ->and($other->fresh()->status)->toBe(LegStatus::Pending);
 });

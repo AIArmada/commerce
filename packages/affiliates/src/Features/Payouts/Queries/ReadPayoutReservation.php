@@ -63,6 +63,7 @@ final readonly class ReadPayoutReservation implements PayoutReservationReader
             currency: $operation->currency,
             sequence: $operation->payout_sequence,
             fundsReleased: $operation->funds_released_at !== null,
+            payerReference: $operation->payer_reference,
         );
     }
 }
