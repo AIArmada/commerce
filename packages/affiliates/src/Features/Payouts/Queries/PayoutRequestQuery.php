@@ -13,8 +13,7 @@ use LogicException;
 
 final class PayoutRequestQuery
 {
-    /** @param array<string, mixed>|null $methodDetails */
-    public static function fromPayout(AffiliatePayout $payout, ?array $methodDetails = null): PayoutRequest
+    public static function fromPayout(AffiliatePayout $payout): PayoutRequest
     {
         $operation = PayoutOperationQuery::forPayout($payout)->first();
         if ($operation !== null && $operation->payer_reference !== $payout->payer_reference) {
@@ -27,9 +26,9 @@ final class PayoutRequestQuery
             : null;
         $hasAffiliate = $affiliate !== null;
 
-        if ($methodDetails === null && $affiliate !== null) {
-            $methodDetails = AffiliatePayoutMethod::query()->where('affiliate_id', $affiliate->reference->id)->where('is_default', true)->orderBy('id')->first()?->details;
-        }
+        $methodDetails = $operation?->provider_route_reference !== null
+            ? $operation->frozenMethodDetails()
+            : ($affiliate === null ? null : AffiliatePayoutMethod::query()->where('affiliate_id', $affiliate->reference->id)->where('is_default', true)->orderBy('id')->first()?->details);
 
         return new PayoutRequest(
             id: (string) $payout->getKey(),

@@ -9,7 +9,6 @@ use AIArmada\Affiliates\Exceptions\PayoutCompletionBlockedException;
 use AIArmada\Affiliates\Features\Payouts\Api\PayoutReversal;
 use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayout;
 use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayoutEvent;
-use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayoutMethod;
 use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayoutOperation;
 use AIArmada\Affiliates\Features\Payouts\Queries\PayoutOperationQuery;
 use AIArmada\Affiliates\Features\Payouts\Queries\PayoutRequestQuery;
@@ -35,8 +34,7 @@ final readonly class ReverseStripePayout implements PayoutReversal
         $connection = (new AffiliatePayout)->getConnection();
 
         if ($connection !== (new AffiliatePayoutOperation)->getConnection()
-            || $connection !== (new AffiliatePayoutEvent)->getConnection()
-            || $connection !== (new AffiliatePayoutMethod)->getConnection()) {
+            || $connection !== (new AffiliatePayoutEvent)->getConnection()) {
             throw new LogicException('Payout reversal requires a shared database connection.');
         }
 
@@ -80,12 +78,7 @@ final readonly class ReverseStripePayout implements PayoutReversal
                     return ['result' => false];
                 }
 
-                $method = AffiliatePayoutMethod::query()->where('affiliate_id', $operation->affiliate_id)
-                    ->where('is_default', true)->orderBy('id')->lockForUpdate()->first();
-                if ($method === null || $method->type->value !== $operation->provider_method_type
-                    || hash('sha256', json_encode([$method->getKey(), $method->details], JSON_THROW_ON_ERROR)) !== $operation->provider_method_fingerprint) {
-                    return ['result' => false];
-                }
+                $operation->frozenMethodDetails();
 
                 if (! $operation->forceFill([
                     'status' => 'reversing',
@@ -96,7 +89,7 @@ final readonly class ReverseStripePayout implements PayoutReversal
                 }
 
                 return [
-                    'request' => PayoutRequestQuery::fromPayout($payout, $method->details),
+                    'request' => PayoutRequestQuery::fromPayout($payout),
                     'lease' => $operation->fresh()?->lease_expires_at?->toISOString(),
                 ];
             });

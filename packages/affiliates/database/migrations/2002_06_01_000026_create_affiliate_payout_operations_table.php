@@ -23,6 +23,7 @@ return new class extends Migration
             $table->string('provider_method_type', 64)->nullable();
             $table->string('provider_route_reference', 120)->nullable();
             $table->string('provider_method_fingerprint', 64)->nullable();
+            $table->text('provider_method_snapshot')->nullable();
             $table->string('provider_reference')->nullable()->index();
             $table->string('last_error_code', 64)->nullable();
             $table->timestampTz('claimed_at');

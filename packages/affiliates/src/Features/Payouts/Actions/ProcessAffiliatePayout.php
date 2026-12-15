@@ -130,10 +130,12 @@ final readonly class ProcessAffiliatePayout
                         return ['error' => PayoutResult::unknown('PAYOUT_LEASE_ACTIVE')];
                     }
 
-                    $method = AffiliatePayoutMethod::query()->where('affiliate_id', $affiliate->reference->id)
-                        ->where('is_default', true)->orderBy('id')->lockForUpdate()->first();
+                    $method = $operation->provider_route_reference === null
+                        ? AffiliatePayoutMethod::query()->where('affiliate_id', $affiliate->reference->id)
+                            ->where('is_default', true)->orderBy('id')->lockForUpdate()->first()
+                        : null;
 
-                    if ($method === null) {
+                    if ($operation->provider_route_reference === null && $method === null) {
                         if ($needsReconciliation) {
                             $operation->refresh();
                             $wasUnknown = $operation->status === 'unknown'
@@ -179,16 +181,25 @@ final readonly class ProcessAffiliatePayout
                         return ['error' => PayoutResult::failure('The payout is not processable.', 'PAYOUT_NOT_PROCESSABLE')];
                     }
 
-                    $methodType = $method->type->value;
-                    $fingerprint = hash('sha256', json_encode([$method->getKey(), $method->details], JSON_THROW_ON_ERROR));
-                    $route = PayoutRouting::route($locked->payer_reference, $methodType);
-
+                    $routeFields = [];
                     if ($operation->provider_route_reference !== null) {
-                        if ($operation->provider_route_reference !== $route || $operation->provider_method_type !== $methodType || $operation->provider_method_fingerprint !== $fingerprint) {
+                        if ($operation->provider_method_type === null
+                            || $operation->provider_route_reference !== PayoutRouting::route($locked->payer_reference, $operation->provider_method_type)) {
                             return ['error' => PayoutResult::unknown('PAYOUT_PROVIDER_ROUTE_CONFLICT')];
                         }
-                    } elseif (in_array($operation->status, ['submitting', 'submitted', 'unknown'], true) || $operation->provider_reference !== null || $locked->external_reference !== null) {
-                        return ['error' => PayoutResult::unknown('PAYOUT_PROVIDER_ROUTE_MISSING')];
+
+                        $operation->frozenMethodDetails();
+                    } else {
+                        if ($method === null || in_array($operation->status, ['submitting', 'submitted', 'unknown'], true) || $operation->provider_reference !== null || $locked->external_reference !== null) {
+                            return ['error' => PayoutResult::unknown('PAYOUT_PROVIDER_ROUTE_MISSING')];
+                        }
+
+                        $routeFields = [
+                            'provider_method_type' => $method->type->value,
+                            'provider_route_reference' => PayoutRouting::route($locked->payer_reference, $method->type->value),
+                            'provider_method_fingerprint' => hash('sha256', json_encode([$method->getKey(), $method->details], JSON_THROW_ON_ERROR)),
+                            'provider_method_snapshot' => ['id' => $method->getKey(), 'details' => $method->details],
+                        ];
                     }
 
                     $locked = $this->updatePayoutStatus->handle(
@@ -198,9 +209,7 @@ final readonly class ProcessAffiliatePayout
                     );
                     $operation->refresh();
                     if (! $operation->forceFill([
-                        'provider_method_type' => $methodType,
-                        'provider_route_reference' => $route,
-                        'provider_method_fingerprint' => $fingerprint,
+                        ...$routeFields,
                         'status' => in_array($operation->status, ['submitting', 'unknown', 'submitted'], true) ? $operation->status : 'submitting',
                         'lease_expires_at' => CarbonImmutable::now()->addMinutes(5),
                     ])->save()) {
@@ -210,7 +219,7 @@ final readonly class ProcessAffiliatePayout
 
                     return [
                         'payout' => $locked->fresh(),
-                        'request' => PayoutRequestQuery::fromPayout($locked, $method->details),
+                        'request' => PayoutRequestQuery::fromPayout($locked),
                         'reconcile' => $needsReconciliation,
                         'lease_expires_at' => $leaseExpiresAt,
                     ];

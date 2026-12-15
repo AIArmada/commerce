@@ -26,6 +26,7 @@ use LogicException;
  * @property string|null $provider_method_type
  * @property string|null $provider_route_reference
  * @property string|null $provider_method_fingerprint
+ * @property array{id: string, details: array<string, mixed>}|null $provider_method_snapshot
  * @property string|null $provider_reference
  * @property string|null $last_error_code
  * @property Carbon $claimed_at
@@ -58,6 +59,7 @@ final class AffiliatePayoutOperation extends Model
         'provider_method_type',
         'provider_route_reference',
         'provider_method_fingerprint',
+        'provider_method_snapshot',
         'provider_reference',
         'last_error_code',
         'claimed_at',
@@ -66,7 +68,7 @@ final class AffiliatePayoutOperation extends Model
         'funds_released_at',
     ];
 
-    protected $hidden = ['provider_reference'];
+    protected $hidden = ['provider_reference', 'provider_method_snapshot'];
 
     protected static function booted(): void
     {
@@ -75,7 +77,7 @@ final class AffiliatePayoutOperation extends Model
         });
 
         static::updating(function (self $operation): void {
-            foreach (['provider_method_type', 'provider_route_reference', 'provider_method_fingerprint'] as $field) {
+            foreach (['provider_method_type', 'provider_route_reference', 'provider_method_fingerprint', 'provider_method_snapshot'] as $field) {
                 if ($operation->getRawOriginal($field) !== null && $operation->isDirty($field)) {
                     throw new LogicException('Claimed payout provider routing is immutable.');
                 }
@@ -100,6 +102,19 @@ final class AffiliatePayoutOperation extends Model
         });
     }
 
+    /** @return array<string, mixed> */
+    public function frozenMethodDetails(): array
+    {
+        $snapshot = $this->provider_method_snapshot;
+
+        if ($snapshot === null || $this->provider_method_fingerprint === null
+            || ! hash_equals($this->provider_method_fingerprint, hash('sha256', json_encode([$snapshot['id'], $snapshot['details']], JSON_THROW_ON_ERROR)))) {
+            throw new LogicException('Claimed payout provider destination is missing or invalid.');
+        }
+
+        return $snapshot['details'];
+    }
+
     public function getTable(): string
     {
         return $this->table ?? config('affiliates.database.tables.payout_operations', 'affiliate_payout_operations');
@@ -116,6 +131,7 @@ final class AffiliatePayoutOperation extends Model
         return [
             'amount_minor' => 'integer',
             'payout_sequence' => 'integer',
+            'provider_method_snapshot' => 'encrypted:array',
             'claimed_at' => 'immutable_datetime',
             'lease_expires_at' => 'immutable_datetime',
             'completed_at' => 'immutable_datetime',
