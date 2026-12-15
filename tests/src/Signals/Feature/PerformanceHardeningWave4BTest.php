@@ -321,6 +321,27 @@ it('does not weaken a stricter caller report statement timeout', function (): vo
     });
 });
 
+it('keeps a stricter caller transaction usable when its report timeout fires', function (): void {
+    config()->set('signals.reporting.statement_timeout_ms', 15000);
+    $connection = DB::connection();
+
+    DB::transaction(static function () use ($connection): void {
+        $connection->statement('SET LOCAL statement_timeout = 40');
+        $exception = null;
+
+        try {
+            ReportStatementTimeout::run($connection, static fn () => $connection->select('SELECT pg_sleep(0.25)'));
+        } catch (QueryException $caught) {
+            $exception = $caught;
+        }
+
+        expect($exception)->toBeInstanceOf(QueryException::class)
+            ->and($exception?->getCode())->toBe('57014')
+            ->and((int) $connection->selectOne('SELECT 1 AS ok')->ok)->toBe(1)
+            ->and((string) $connection->selectOne("SELECT current_setting('statement_timeout') AS value")->value)->toBe('40ms');
+    });
+});
+
 it('scopes a looser report statement timeout to the callback and restores the caller timeout', function (): void {
     config()->set('signals.reporting.statement_timeout_ms', 15000);
     $connection = DB::connection();

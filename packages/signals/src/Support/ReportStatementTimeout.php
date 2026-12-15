@@ -28,14 +28,16 @@ final class ReportStatementTimeout
         $current = $connection->selectOne("SELECT current_setting('statement_timeout') AS value");
         $currentMs = self::milliseconds(is_object($current) ? (string) ($current->value ?? '0') : '0');
 
-        if ($currentMs > 0 && $currentMs <= $timeout) {
-            return $callback();
-        }
-
         $inTransaction = $connection->transactionLevel() > 0
             || ($connection instanceof Connection && $connection->getPdo()->inTransaction());
 
+        $shouldOverride = $currentMs === 0 || $currentMs > $timeout;
+
         if (! $inTransaction) {
+            if (! $shouldOverride) {
+                return $callback();
+            }
+
             return $connection->transaction(static function () use ($connection, $timeout, $callback): mixed {
                 $connection->statement('SET LOCAL statement_timeout = ' . $timeout);
 
@@ -47,9 +49,16 @@ final class ReportStatementTimeout
         $connection->statement('SAVEPOINT ' . $savepoint);
 
         try {
-            $connection->statement('SET LOCAL statement_timeout = ' . $timeout);
+            if ($shouldOverride) {
+                $connection->statement('SET LOCAL statement_timeout = ' . $timeout);
+            }
+
             $result = $callback();
-            $connection->statement('SET LOCAL statement_timeout = ' . $currentMs);
+
+            if ($shouldOverride) {
+                $connection->statement('SET LOCAL statement_timeout = ' . $currentMs);
+            }
+
             $connection->statement('RELEASE SAVEPOINT ' . $savepoint);
 
             return $result;

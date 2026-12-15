@@ -29,6 +29,7 @@ use AIArmada\Signals\Features\Reporting\Models\SignalReportExport;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -558,4 +559,20 @@ it('rejects signal_inbox rows without occurred_at', function (): void {
         expect((string) $e->getPrevious()?->getCode())->toBe('23502')
             ->and($e->getMessage())->toContain('occurred_at');
     }
+});
+
+it('defers orphan sweeping inside a transaction and separates it with a zero sweep limit', function (): void {
+    $owner = OwnerContext::resolve();
+    $orphan = 'signals/exports/' . Str::uuid7() . '/' . Str::uuid7() . '.enc';
+    OwnerFilesystem::put($owner, $orphan, 'crashed-worker');
+
+    app(ProcessReportExports::class)->run(1, 0);
+
+    expect(OwnerFilesystem::exists($owner, $orphan))->toBeTrue();
+
+    $exitCode = Artisan::call('signals:process-report-exports', ['--sweep-only' => true, '--sweep-limit' => 50]);
+
+    expect($exitCode)->toBe(0)
+        ->and(Artisan::output())->toContain('"orphans_swept":0')
+        ->and(OwnerFilesystem::exists($owner, $orphan))->toBeTrue();
 });

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Signals\Features\Reporting\Actions;
 
+use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Persistence\OwnerFilesystem;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Signals\Features\Ingestion\Api\AnalyticsQuery;
@@ -29,7 +30,7 @@ final readonly class ProcessReportExports
     public function __construct(private AnalyticsRead $analytics, private ReportConfiguration $configuration) {}
 
     /** @return array{ready: int, retry: int, failed: int, expired: int} */
-    public function run(int $limit = 10): array
+    public function run(int $limit = 10, int $sweepLimit = 50): array
     {
         OwnerContext::assertResolvedOrExplicitGlobal(OwnerContext::resolve(), 'Report export processing requires an owner context.');
         $owner = OwnerContext::resolve();
@@ -38,8 +39,8 @@ final readonly class ProcessReportExports
         $counts = ['ready' => 0, 'retry' => 0, 'failed' => 0, 'expired' => 0];
         $counts['expired'] = $this->cleanupExpired($owner);
 
-        if ($connection->transactionLevel() === 0 && ! $connection->getPdo()->inTransaction()) {
-            $this->sweepOrphanFiles($owner);
+        if ($sweepLimit > 0) {
+            $this->sweepOrphans($sweepLimit);
         }
 
         for ($i = 0; $i < $limit; $i++) {
@@ -259,48 +260,162 @@ final readonly class ProcessReportExports
         });
     }
 
-    private function sweepOrphanFiles(?Model $owner): void
+    public function sweepOrphans(int $limit = 100): int
     {
+        OwnerContext::assertResolvedOrExplicitGlobal(OwnerContext::resolve(), 'Report export orphan sweep requires an owner context.');
+        $owner = OwnerContext::resolve();
+        $connection = (new SignalReportExport)->getConnection();
+
+        if ($connection->transactionLevel() > 0 || $connection->getPdo()->inTransaction()) {
+            return 0;
+        }
+
+        $budget = max(1, min(100, $limit));
+        $deleted = 0;
         $base = OwnerFilesystem::path($owner, 'signals/exports');
         $disk = Storage::disk(config('commerce-support.filesystem.disk'));
-        $files = $disk->allFiles($base);
 
-        if ($files === []) {
-            return;
+        try {
+            $rootFiles = $disk->files($base);
+        } catch (Throwable $e) {
+            report($e);
+
+            return 0;
         }
 
-        $prefix = $base . '/';
-        $relativeByFile = [];
+        sort($rootFiles, SORT_STRING);
 
-        foreach ($files as $file) {
-            if (str_starts_with($file, $prefix) && str_ends_with($file, '.enc')) {
-                $relativeByFile[$file] = 'signals/exports/' . mb_substr($file, mb_strlen($prefix, '8bit'), null, '8bit');
+        foreach (array_slice($rootFiles, 0, $budget) as $file) {
+            if (! str_ends_with($file, '.enc')) {
+                continue;
+            }
+
+            try {
+                OwnerFilesystem::delete($owner, 'signals/exports/' . basename($file));
+            } catch (Throwable $e) {
+                report($e);
+
+                continue;
+            }
+
+            $deleted++;
+            $budget--;
+
+            if ($budget === 0) {
+                break;
             }
         }
 
-        if ($relativeByFile === []) {
-            return;
+        if ($budget === 0) {
+            return $deleted;
         }
 
-        $exportIds = [];
+        try {
+            $directories = $disk->directories($base);
+        } catch (Throwable $e) {
+            report($e);
 
-        foreach ($relativeByFile as $relative) {
-            $segments = explode('/', $relative);
+            return $deleted;
+        }
 
-            if (count($segments) === 4 && Str::isUuid($segments[2])) {
-                $exportIds[] = $segments[2];
+        sort($directories, SORT_STRING);
+
+        if ($directories === []) {
+            OwnerCache::forget($owner, 'signals.exports.orphan_sweep_cursor');
+
+            return $deleted;
+        }
+
+        $directoryByName = [];
+        $basenames = [];
+
+        foreach ($directories as $directory) {
+            $name = basename($directory);
+            $directoryByName[$name] = $directory;
+            $basenames[] = $name;
+        }
+
+        $cursor = OwnerCache::get($owner, 'signals.exports.orphan_sweep_cursor');
+        $cursorString = is_string($cursor) && $cursor !== '' ? $cursor : null;
+        $after = $cursorString === null
+            ? $basenames
+            : array_values(array_filter($basenames, static fn (string $name): bool => strcmp($name, $cursorString) > 0));
+        $selectedNames = array_slice($after, 0, $budget);
+
+        if (count($after) < $budget) {
+            $before = array_values(array_filter($basenames, static fn (string $name): bool => ! in_array($name, $selectedNames, true)));
+            $selectedNames = [...$selectedNames, ...array_slice($before, 0, $budget - count($selectedNames))];
+        }
+
+        $lastSelected = $selectedNames === [] ? null : $selectedNames[array_key_last($selectedNames)];
+
+        if ($selectedNames === [] || count($selectedNames) >= count($basenames) || $lastSelected === $basenames[array_key_last($basenames)]) {
+            OwnerCache::forget($owner, 'signals.exports.orphan_sweep_cursor');
+        } else {
+            OwnerCache::put($owner, 'signals.exports.orphan_sweep_cursor', $lastSelected);
+        }
+
+        $validIds = [];
+        $candidates = [];
+
+        foreach ($selectedNames as $name) {
+            try {
+                $files = $disk->files($directoryByName[$name]);
+            } catch (Throwable $e) {
+                report($e);
+
+                continue;
+            }
+
+            sort($files, SORT_STRING);
+
+            if ($files === []) {
+                if (! Str::isUuid($name) || ! SignalReportExport::query()->forOwner()->whereKey($name)->whereNull('invalidated_at')->exists()) {
+                    try {
+                        $disk->deleteDirectory($directoryByName[$name]);
+                    } catch (Throwable $e) {
+                        report($e);
+                    }
+                }
+
+                continue;
+            }
+
+            foreach ($files as $file) {
+                if (! str_ends_with($file, '.enc')) {
+                    continue;
+                }
+
+                $filename = basename($file);
+                $relative = 'signals/exports/' . $name . '/' . $filename;
+
+                if (! Str::isUuid($name)) {
+                    try {
+                        OwnerFilesystem::delete($owner, $relative);
+                        $deleted++;
+                    } catch (Throwable $e) {
+                        report($e);
+                    }
+
+                    continue;
+                }
+
+                $validIds[] = $name;
+                $candidates[] = [$name, $relative];
             }
         }
 
-        $validIds = array_values(array_unique($exportIds));
-        $exports = $validIds === []
-            ? collect()
-            : SignalReportExport::query()->forOwner()->whereIn('id', $validIds)
-                ->get(['id', 'status', 'claim_token', 'lease_until', 'storage_path', 'invalidated_at'])->keyBy('id');
+        if ($candidates === []) {
+            return $deleted;
+        }
 
-        foreach ($relativeByFile as $relative) {
-            $segments = explode('/', $relative);
-            $row = count($segments) === 4 && Str::isUuid($segments[2]) ? $exports->get($segments[2]) : null;
+        $validIds = array_values(array_unique($validIds));
+        $now = CarbonImmutable::now();
+        $exports = SignalReportExport::query()->forOwner()->whereIn('id', $validIds)
+            ->get(['id', 'status', 'claim_token', 'lease_until', 'storage_path', 'invalidated_at'])->keyBy('id');
+
+        foreach ($candidates as [$exportId, $relative]) {
+            $row = $exports->get($exportId);
 
             if ($row instanceof SignalReportExport && $row->invalidated_at === null && $row->storage_path === $relative) {
                 continue;
@@ -313,14 +428,84 @@ final readonly class ProcessReportExports
                 && is_string($row->claim_token)
                 && $row->claim_token !== ''
                 && $row->lease_until !== null
-                && $row->lease_until->isFuture()
+                && $row->lease_until->greaterThan($now)
                 && $relative === 'signals/exports/' . $row->id . '/' . $row->claim_token . '.enc'
             ) {
                 continue;
             }
 
-            OwnerFilesystem::delete($owner, $relative);
+            if ($this->reconcileExportFile($owner, $exportId, $relative)) {
+                $deleted++;
+            }
         }
+
+        return $deleted;
+    }
+
+    private function reconcileExportFile(?Model $owner, string $exportId, string $relative): bool
+    {
+        $connection = (new SignalReportExport)->getConnection();
+
+        return $connection->transaction(function () use ($owner, $connection, $exportId, $relative): bool {
+            $authoritative = SignalReportExport::query()->forOwner()->whereKey($exportId)
+                ->lockForUpdate()->first(['id', 'owner_type', 'owner_id', 'status', 'attempts', 'claim_token', 'lease_until', 'storage_path', 'invalidated_at']);
+            $now = CarbonImmutable::now();
+
+            if ($authoritative instanceof SignalReportExport && $authoritative->invalidated_at === null && $authoritative->storage_path === $relative) {
+                return false;
+            }
+
+            if (
+                $authoritative instanceof SignalReportExport
+                && $authoritative->status === 'processing'
+                && $authoritative->invalidated_at === null
+                && is_string($authoritative->claim_token)
+                && $authoritative->claim_token !== ''
+                && $authoritative->lease_until !== null
+                && $authoritative->lease_until->greaterThan($now)
+                && $relative === 'signals/exports/' . $authoritative->id . '/' . $authoritative->claim_token . '.enc'
+            ) {
+                return false;
+            }
+
+            if (
+                $authoritative instanceof SignalReportExport
+                && $authoritative->status === 'processing'
+                && $authoritative->invalidated_at === null
+                && is_string($authoritative->claim_token)
+                && $authoritative->claim_token !== ''
+                && $relative === 'signals/exports/' . $authoritative->id . '/' . $authoritative->claim_token . '.enc'
+            ) {
+                if ($authoritative->attempts >= 3) {
+                    $authoritative->fill(['status' => 'failed', 'failure_code' => 'lease_expired', 'claim_token' => null, 'lease_until' => null, 'updated_at' => $now])->save();
+                } else {
+                    $authoritative->fill(['status' => 'pending', 'claim_token' => null, 'lease_until' => null, 'available_at' => $now, 'updated_at' => $now])->save();
+                }
+            }
+
+            $removeEmptyDir = ! ($authoritative instanceof SignalReportExport) || $authoritative->invalidated_at !== null;
+
+            $connection->afterCommit(static function () use ($owner, $relative, $exportId, $removeEmptyDir): void {
+                try {
+                    OwnerFilesystem::delete($owner, $relative);
+
+                    if (! $removeEmptyDir) {
+                        return;
+                    }
+
+                    $disk = Storage::disk(config('commerce-support.filesystem.disk'));
+                    $directory = OwnerFilesystem::path($owner, 'signals/exports/' . $exportId);
+
+                    if ($disk->files($directory) === []) {
+                        $disk->deleteDirectory($directory);
+                    }
+                } catch (Throwable $e) {
+                    report($e);
+                }
+            });
+
+            return true;
+        });
     }
 
     private function deleteExportDirectory(?Model $owner, string $exportId): void
@@ -331,5 +516,7 @@ final readonly class ProcessReportExports
         foreach ($disk->files($directory) as $file) {
             $disk->delete($file);
         }
+
+        $disk->deleteDirectory($directory);
     }
 }

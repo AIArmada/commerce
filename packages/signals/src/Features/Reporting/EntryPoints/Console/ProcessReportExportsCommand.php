@@ -14,13 +14,20 @@ use Illuminate\Console\Command;
 
 final class ProcessReportExportsCommand extends Command
 {
-    protected $signature = 'signals:process-report-exports {--limit=10}';
+    protected $signature = 'signals:process-report-exports {--limit=10} {--sweep-limit=50} {--sweep-only}';
 
     protected $description = 'Generate bounded asynchronous analytics exports and remove expired artifacts';
 
     public function handle(ProcessReportExports $processor, ProcessReportSchedules $schedules, ProcessReportNotifications $notifications): int
     {
-        $counts = (new OwnerBatchRunner([SignalReportExport::class, SignalReportSchedule::class], 'signals.owner'))->run(fn (): array => [...$schedules->run((int) $this->option('limit')), ...$processor->run((int) $this->option('limit')), ...$notifications->run((int) $this->option('limit'))]);
+        $limit = (int) $this->option('limit');
+        $sweepLimit = (int) $this->option('sweep-limit');
+
+        $counts = (new OwnerBatchRunner([SignalReportExport::class, SignalReportSchedule::class], 'signals.owner'))->run(
+            $this->option('sweep-only')
+                ? fn (): array => ['orphans_swept' => $processor->sweepOrphans($sweepLimit)]
+                : fn (): array => [...$schedules->run($limit), ...$processor->run($limit, $sweepLimit), ...$notifications->run($limit)]
+        );
         $this->line(json_encode($counts, JSON_THROW_ON_ERROR));
 
         return self::SUCCESS;

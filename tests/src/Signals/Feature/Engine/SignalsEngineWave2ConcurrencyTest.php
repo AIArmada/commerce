@@ -31,8 +31,11 @@ use AIArmada\Signals\Features\Reporting\Actions\RequestReportExport;
 use AIArmada\Signals\Features\Reporting\Models\SignalDailyMetric;
 use AIArmada\Signals\Features\Reporting\Models\SignalProjectionWork;
 use AIArmada\Signals\Features\Reporting\Models\SignalReportExport;
+use AIArmada\Signals\Features\Reporting\Queries\ReadReportExport;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
@@ -928,4 +931,143 @@ it('defers orphan export sweeping while an outer transaction is open', function 
     app(ProcessReportExports::class)->run();
 
     expect(OwnerFilesystem::exists($owner, $orphan))->toBeFalse();
+});
+
+it('bounds orphan sweeping to paginated passes over many orphan directories', function (): void {
+    $this->useEngine();
+    $owner = $this->engineOwner;
+    expect($owner)->not->toBeNull();
+
+    $paths = [];
+
+    foreach (range(1, 125) as $index) {
+        $paths[] = 'signals/exports/' . Str::uuid7() . '/' . Str::uuid7() . '.enc';
+    }
+
+    $paths[] = 'signals/exports/stray-root.enc';
+
+    foreach ($paths as $path) {
+        OwnerFilesystem::put($owner, $path, 'crashed-worker');
+    }
+
+    $processor = app(ProcessReportExports::class);
+    $exitCode = Artisan::call('signals:process-report-exports', ['--sweep-only' => true, '--sweep-limit' => 50]);
+    $commandOutput = json_decode(Artisan::output(), true);
+    $first = is_array($commandOutput) ? (int) ($commandOutput['orphans_swept'] ?? 0) : 0;
+    $remainingAfterFirst = array_filter($paths, static fn (string $path): bool => OwnerFilesystem::exists($owner, $path));
+    $second = $processor->sweepOrphans(limit: 50);
+    $third = $processor->sweepOrphans(limit: 50);
+    $remaining = array_filter($paths, static fn (string $path): bool => OwnerFilesystem::exists($owner, $path));
+
+    expect($exitCode)->toBe(0)
+        ->and($first)->toBeLessThanOrEqual(50)
+        ->and($first)->toBeGreaterThan(0)
+        ->and($second)->toBeLessThanOrEqual(50)
+        ->and($third)->toBeLessThanOrEqual(50)
+        ->and($remainingAfterFirst)->not->toBeEmpty()
+        ->and($first + $second + $third)->toBe(126)
+        ->and($remaining)->toBeEmpty()
+        ->and($processor->sweepOrphans(limit: 50))->toBe(0);
+});
+
+it('does not delete a concurrently published export during locked orphan reconciliation', function (): void {
+    $this->useEngine();
+    $property = $this->engineProperty('Wave2 publish wins');
+    $owner = $this->engineOwner;
+    expect($owner)->not->toBeNull();
+    wave2PolishSeedEvents($property->id);
+    $exportId = wave2PolishRequestExport($owner, $property->id);
+    $token = (string) Str::uuid7();
+    $relative = 'signals/exports/' . $exportId . '/' . $token . '.enc';
+    $payload = '{"rows":[{"path":"/catalog/1"}]}';
+    OwnerFilesystem::put($owner, $relative, Crypt::encryptString($payload) . "\n");
+    SignalReportExport::query()->forOwner()->whereKey($exportId)->update([
+        'status' => 'processing', 'claim_token' => $token,
+        'lease_until' => CarbonImmutable::now()->subSecond(), 'storage_path' => null, 'attempts' => 1,
+    ]);
+
+    $results = EngineRace::run([
+        'publisher' => static function (string $dir) use ($exportId, $relative): bool {
+            return DB::transaction(static function () use ($dir, $exportId, $relative): bool {
+                SignalReportExport::query()->forOwner()->whereKey($exportId)->lockForUpdate()->firstOrFail(['id']);
+                EngineRace::publishDatabasePid($dir . '/publisher.pid');
+                file_put_contents($dir . '/publisher-locked', '1');
+                EngineRace::awaitBlockedPeer($dir . '/sweeper.pid');
+                SignalReportExport::query()->forOwner()->whereKey($exportId)->update([
+                    'status' => 'ready', 'storage_path' => $relative,
+                    'lease_until' => null, 'updated_at' => CarbonImmutable::now(),
+                ]);
+
+                return true;
+            });
+        },
+        'sweeper' => static function (string $dir): int {
+            EngineRace::awaitMarker($dir . '/publisher-locked');
+            EngineRace::publishDatabasePid($dir . '/sweeper.pid');
+
+            return app(ProcessReportExports::class)->sweepOrphans(limit: 50);
+        },
+    ]);
+
+    expect($results['publisher'])->toBeTrue()
+        ->and($results['sweeper'])->toBe(0)
+        ->and(OwnerFilesystem::exists($owner, $relative))->toBeTrue()
+        ->and(SignalReportExport::query()->forOwner()->whereKey($exportId)->value('status'))->toBe('ready');
+
+    $download = app(ReadReportExport::class)->download($exportId, $owner);
+    ob_start();
+    ($download['stream'])();
+    $streamed = (string) ob_get_clean();
+
+    expect($download['format'])->toBe('json')
+        ->and($streamed)->toBe($payload);
+});
+
+it('fences an expired lease claim during orphan sweep so the slow publisher cannot land', function (): void {
+    $this->useEngine();
+    $property = $this->engineProperty('Wave2 fence sweep');
+    $owner = $this->engineOwner;
+    expect($owner)->not->toBeNull();
+    wave2PolishSeedEvents($property->id);
+    $pendingId = wave2PolishRequestExport($owner, $property->id);
+    $failedId = wave2PolishRequestExport($owner, $property->id);
+    $pendingToken = (string) Str::uuid7();
+    $failedToken = (string) Str::uuid7();
+    $pendingRelative = 'signals/exports/' . $pendingId . '/' . $pendingToken . '.enc';
+    $failedRelative = 'signals/exports/' . $failedId . '/' . $failedToken . '.enc';
+    OwnerFilesystem::put($owner, $pendingRelative, 'slow-worker');
+    OwnerFilesystem::put($owner, $failedRelative, 'slow-worker');
+    SignalReportExport::query()->forOwner()->whereKey($pendingId)->update([
+        'status' => 'processing', 'claim_token' => $pendingToken,
+        'lease_until' => CarbonImmutable::now()->subSecond(), 'storage_path' => null, 'attempts' => 1,
+    ]);
+    SignalReportExport::query()->forOwner()->whereKey($failedId)->update([
+        'status' => 'processing', 'claim_token' => $failedToken,
+        'lease_until' => CarbonImmutable::now()->subSecond(), 'storage_path' => null, 'attempts' => 3,
+    ]);
+
+    $swept = app(ProcessReportExports::class)->sweepOrphans(limit: 50);
+
+    $pending = SignalReportExport::query()->forOwner()->whereKey($pendingId)->firstOrFail();
+    $failed = SignalReportExport::query()->forOwner()->whereKey($failedId)->firstOrFail();
+    $latePending = SignalReportExport::query()->forOwner()->whereKey($pendingId)
+        ->where('status', 'processing')->where('claim_token', $pendingToken)->whereNull('invalidated_at')
+        ->where('lease_until', '>', CarbonImmutable::now())
+        ->update(['status' => 'ready', 'storage_path' => $pendingRelative]);
+    $lateFailed = SignalReportExport::query()->forOwner()->whereKey($failedId)
+        ->where('status', 'processing')->where('claim_token', $failedToken)->whereNull('invalidated_at')
+        ->where('lease_until', '>', CarbonImmutable::now())
+        ->update(['status' => 'ready', 'storage_path' => $failedRelative]);
+
+    expect($swept)->toBeGreaterThanOrEqual(2)
+        ->and(OwnerFilesystem::exists($owner, $pendingRelative))->toBeFalse()
+        ->and(OwnerFilesystem::exists($owner, $failedRelative))->toBeFalse()
+        ->and($pending->status)->toBe('pending')
+        ->and($pending->claim_token)->toBeNull()
+        ->and($pending->lease_until)->toBeNull()
+        ->and($failed->status)->toBe('failed')
+        ->and($failed->failure_code)->toBe('lease_expired')
+        ->and($failed->claim_token)->toBeNull()
+        ->and($latePending)->toBe(0)
+        ->and($lateFailed)->toBe(0);
 });

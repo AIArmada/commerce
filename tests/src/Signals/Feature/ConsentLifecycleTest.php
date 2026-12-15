@@ -5,6 +5,8 @@ declare(strict_types=1);
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\Signals\SignalsTestCase;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Signals\Contracts\ReverseGeocoderContract;
+use AIArmada\Signals\Data\GeocodingResult;
 use AIArmada\Signals\Exceptions\SignalConsentDenied;
 use AIArmada\Signals\Features\Ingestion\Actions\AcceptSignalInbox;
 use AIArmada\Signals\Features\Ingestion\Actions\IdentifySignalIdentity;
@@ -13,6 +15,7 @@ use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalSubject;
 use AIArmada\Signals\Features\Ingestion\Actions\ProcessSignalInbox;
 use AIArmada\Signals\Features\Ingestion\Actions\PruneSignalTelemetry;
+use AIArmada\Signals\Features\Ingestion\Actions\SignalLocationResolverPipeline;
 use AIArmada\Signals\Features\Ingestion\Api\AnalyticsQuery;
 use AIArmada\Signals\Features\Ingestion\Api\AnalyticsRead;
 use AIArmada\Signals\Features\Ingestion\Api\ConsentAdministration;
@@ -20,6 +23,7 @@ use AIArmada\Signals\Features\Ingestion\Api\ConsentRead;
 use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
 use AIArmada\Signals\Features\Ingestion\Models\SignalConsent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
+use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Queries\ReadSignalConsent;
 use AIArmada\Signals\Features\Ingestion\Support\LockedSignalContext;
@@ -428,4 +432,71 @@ it('preserves explicit rejection and expiry during logout cleanup and validates 
     expect($admin->withdraw($property->id, 'rejected-device'))->toBeFalse()
         ->and($admin->withdrawSubject('expired-device'))->toBe(0)
         ->and(SignalConsent::query()->orderBy('id')->get()->map->getAttributes()->all())->toBe($before);
+});
+
+it('re-linearizes authorization before each fallback geocoder and stops after withdrawal', function (): void {
+    $property = consentProperty('consent-geocoder-relin');
+    $manage = app(ManageSignalConsent::class);
+    $token = $manage->grant($property->id, 'geo-subject', ['analytics', 'precise_location'], CarbonImmutable::now()->addDay());
+    $consent = SignalConsent::query()->forOwner()->where('token_hash', hash('sha256', $token))->firstOrFail();
+    $session = SignalSession::query()->create([
+        'tracked_property_id' => $property->id,
+        'consent_id' => $consent->id,
+        'session_identifier' => 'geocoder-relin-session',
+        'started_at' => CarbonImmutable::now(),
+        'latitude' => 3.139,
+        'longitude' => 101.6869,
+        'geolocation_captured_at' => CarbonImmutable::now(),
+    ]);
+    config()->set('signals.features.geolocation.enabled', true);
+    config()->set('signals.features.geolocation.reverse_geocode.enabled', true);
+
+    $first = new class($property->id) implements ReverseGeocoderContract
+    {
+        public int $calls = 0;
+
+        public function __construct(private string $propertyId) {}
+
+        public function reverseGeocode(float $latitude, float $longitude): ?GeocodingResult
+        {
+            $this->calls++;
+            app(ManageSignalConsent::class)->withdraw($this->propertyId, 'geo-subject');
+
+            return null;
+        }
+
+        public function getProviderName(): string
+        {
+            return 'primary';
+        }
+    };
+    $second = new class implements ReverseGeocoderContract
+    {
+        public int $calls = 0;
+
+        public function reverseGeocode(float $latitude, float $longitude): ?GeocodingResult
+        {
+            $this->calls++;
+
+            return new GeocodingResult('MY', 'Malaysia', 'Kuala Lumpur', 'Kuala Lumpur', '50000', 'Malaysia');
+        }
+
+        public function getProviderName(): string
+        {
+            return 'fallback';
+        }
+    };
+
+    $pipeline = new SignalLocationResolverPipeline;
+    $pipeline->registerGeocoder($first);
+    $pipeline->registerGeocoder($second);
+    $pipeline->run($session);
+
+    $session->refresh();
+    expect($first->calls)->toBe(1)
+        ->and($second->calls)->toBe(0)
+        ->and($session->reverse_geocoded_at)->toBeNull()
+        ->and($session->latitude)->toBeNull()
+        ->and($session->longitude)->toBeNull()
+        ->and($session->geolocation_captured_at)->toBeNull();
 });

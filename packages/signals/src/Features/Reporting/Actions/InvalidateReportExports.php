@@ -67,6 +67,8 @@ final class InvalidateReportExports implements InvalidatePropertyExports
                     foreach ($disk->files($directory) as $file) {
                         $disk->delete($file);
                     }
+
+                    $disk->deleteDirectory($directory);
                 } catch (Throwable $e) {
                     report($e);
                 }

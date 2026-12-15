@@ -39,11 +39,34 @@ final class SignalLocationResolverPipeline
         }
     }
 
+    /**
+     * Resolve reverse-geocoded address fields for a session.
+     *
+     * External coordinate disclosure uses a three-phase authorization boundary
+     * with no network I/O inside a database transaction. Phase 1
+     * (`authorizeDispatch()`) executes a brief locked transaction
+     * (`TrackedProperty FOR SHARE` → `SignalConsent FOR SHARE` →
+     * `SignalSession FOR SHARE`) immediately before each external geocoder
+     * dispatch. Its transaction commit is the exact authorization
+     * linearization point for outbound coordinate disclosure: a revocation
+     * committed or holding the consent lock before that point blocks the
+     * dispatch, while no database lock is held across network I/O. A
+     * revocation that commits after Phase 1 (immediately before or during
+     * the outbound HTTP request) cannot recall an already-dispatched network
+     * call; Phase 3 revalidates consent, revision, capture timestamp, and
+     * coordinates under lock (`TrackedProperty FOR SHARE` →
+     * `SignalConsent FOR SHARE` → `SignalSession FOR UPDATE`) and discards
+     * the result so zero unauthorized data is persisted.
+     */
     public function run(SignalSession $session): void
     {
         if (! config('signals.features.geolocation.enabled', false)
             || ! config('signals.features.geolocation.reverse_geocode.enabled', false)
             || $session->consent_id === null) {
+            return;
+        }
+
+        if ($this->geocoders === []) {
             return;
         }
 
@@ -183,11 +206,19 @@ final class SignalLocationResolverPipeline
                 return null;
             }
 
+            $latitude = (float) $locked->latitude;
+            $longitude = (float) $locked->longitude;
+
+            if (! is_finite($latitude) || ! is_finite($longitude)
+                || abs($latitude) > 90 || abs($longitude) > 180) {
+                return null;
+            }
+
             return [
                 'property' => $lockedProperty,
                 'consentRevision' => $revision,
-                'latitude' => (float) $locked->latitude,
-                'longitude' => (float) $locked->longitude,
+                'latitude' => $latitude,
+                'longitude' => $longitude,
                 'geolocationCapturedAt' => $locked->geolocation_captured_at,
             ];
         });
