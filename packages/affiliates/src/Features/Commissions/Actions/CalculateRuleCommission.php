@@ -22,7 +22,6 @@ use AIArmada\Affiliates\Features\Programs\Api\ProgramParticipationReader;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramParticipationScope;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramReferenceReader;
 use AIArmada\Affiliates\Support\RevenueVolume;
-use AIArmada\CommerceSupport\Support\CurrencyConverter;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
 use Closure;
@@ -215,32 +214,25 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
 
         $volumeIn = [];
 
-        $volumeFor = function (string $currency) use ($folded, &$volumeIn): int {
-            return $volumeIn[$currency] ??= RevenueVolume::measurableIn($folded, $currency);
+        $volumeFor = function (string $currency) use ($folded, &$volumeIn, $occurredAt, $authorization): int {
+            return $volumeIn[$currency] ??= $this->withProgramConfiguration($authorization, fn (): int => RevenueVolume::measurableIn($folded, $currency, $occurredAt));
         };
 
-        $tier = $this->withProgramConfiguration($authorization, fn () => $this->volumeTiersForProgram($programId))
-            ->filter(fn (AffiliateVolumeTier $candidate): bool => $candidate->containsVolume($volumeFor($candidate->currencyCode())))
-            ->sort(function (AffiliateVolumeTier $left, AffiliateVolumeTier $right) use ($reference): int {
-                $converter = app(CurrencyConverter::class);
-                $leftMin = $converter->convertMinor($left->min_volume_minor, $left->currencyCode(), $reference);
-                $rightMin = $converter->convertMinor($right->min_volume_minor, $right->currencyCode(), $reference);
+        $eligible = $this->withProgramConfiguration($authorization, fn () => $this->volumeTiersForProgram($programId))
+            ->filter(fn (AffiliateVolumeTier $candidate): bool => $candidate->containsVolume($volumeFor($candidate->currencyCode())));
+        $comparisonCurrency = $eligible->map(fn (AffiliateVolumeTier $candidate): string => $candidate->currencyCode())->unique()->count() === 1
+            ? $eligible->first()?->currencyCode() ?? $reference
+            : $reference;
+        $thresholds = [];
 
-                if ($leftMin === null && $rightMin === null) {
-                    return 0;
-                }
+        foreach ($eligible as $candidate) {
+            $thresholds[(string) $candidate->getKey()] = $this->withProgramConfiguration($authorization, fn (): int => RevenueVolume::convert($candidate->min_volume_minor, $candidate->currencyCode(), $comparisonCurrency, $occurredAt));
+        }
 
-                if ($leftMin === null) {
-                    return 1;
-                }
-
-                if ($rightMin === null) {
-                    return -1;
-                }
-
-                return $rightMin <=> $leftMin;
-            })
-            ->first();
+        $tier = $eligible->sort(static fn (AffiliateVolumeTier $left, AffiliateVolumeTier $right): int =>
+            [$thresholds[(string) $right->getKey()], (string) $left->getKey()]
+            <=> [$thresholds[(string) $left->getKey()], (string) $right->getKey()]
+        )->first();
 
         return $tier?->commission_rate_basis_points;
     }

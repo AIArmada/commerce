@@ -14,7 +14,6 @@ use AIArmada\Affiliates\Features\Identity\Api\AffiliateBonusCandidate;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateBonusReader;
 use AIArmada\Affiliates\Support\BonusConfig;
 use AIArmada\Affiliates\Support\RevenueVolume;
-use AIArmada\CommerceSupport\Support\CurrencyConverter;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
 
@@ -74,9 +73,9 @@ final readonly class CalculatePerformanceBonuses implements PerformanceBonusCalc
         $thresholdCurrency = mb_strtoupper((string) ($config['min_revenue_currency'] ?? config('affiliates.currency.default', 'MYR')));
 
         foreach ($this->performanceLeaderboard($from, $to, 3, $includeGlobal) as $entry) {
-            $revenue = app(CurrencyConverter::class)->totalMinor($entry['revenue_by_currency'], $thresholdCurrency, $to);
+            $revenue = RevenueVolume::measurableIn($entry['revenue_by_currency'], $thresholdCurrency, $to);
 
-            if ($revenue === null || $revenue < ($config['min_revenue'] ?? 100000)) {
+            if ($revenue < ($config['min_revenue'] ?? 100000)) {
                 continue;
             }
 
@@ -299,10 +298,9 @@ final readonly class CalculatePerformanceBonuses implements PerformanceBonusCalc
     }
 
     /**
-     * Homogeneous networks rank raw sums; mixed networks convert to the
-     * package default, and entries without a rate sink below ranked ones.
+     * Homogeneous networks rank raw sums; mixed networks require complete financial valuation.
      *
-     * @return list<array{rank: int, affiliate_id: string, affiliate_name: string, total_revenue: int|null, total_conversions: int, revenue_currency: string, revenue_converted: bool, revenue_by_currency: array<string, int>}>
+     * @return list<array{rank: int, affiliate_id: string, affiliate_name: string, total_revenue: int, total_conversions: int, revenue_currency: string, revenue_converted: bool, revenue_by_currency: array<string, int>}>
      */
     private function performanceLeaderboard(
         CarbonImmutable $from,
@@ -353,26 +351,14 @@ final readonly class CalculatePerformanceBonuses implements PerformanceBonusCalc
                 continue;
             }
 
-            $converted = app(CurrencyConverter::class)->totalMinor($entry['by_currency'], $default, $to);
+            $converted = RevenueVolume::measurableIn($entry['by_currency'], $default, $to);
 
             $entries[$id]['total_revenue'] = $converted;
             $entries[$id]['revenue_currency'] = $default;
-            $entries[$id]['revenue_converted'] = $converted !== null;
+            $entries[$id]['revenue_converted'] = true;
         }
 
         usort($entries, function (array $left, array $right): int {
-            if ($left['total_revenue'] === null && $right['total_revenue'] === null) {
-                return $left['affiliate_id'] <=> $right['affiliate_id'];
-            }
-
-            if ($left['total_revenue'] === null) {
-                return 1;
-            }
-
-            if ($right['total_revenue'] === null) {
-                return -1;
-            }
-
             return [$right['total_revenue'], $left['affiliate_id']] <=> [$left['total_revenue'], $right['affiliate_id']];
         });
 

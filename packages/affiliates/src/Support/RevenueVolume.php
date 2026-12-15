@@ -4,21 +4,17 @@ declare(strict_types=1);
 
 namespace AIArmada\Affiliates\Support;
 
-use AIArmada\CommerceSupport\Support\CurrencyConverter;
+use AIArmada\Affiliates\Contracts\FinancialRevenueRateProvider;
+use AIArmada\Affiliates\Exceptions\FinancialValuationUnavailable;
+use AIArmada\CommerceSupport\Support\CurrencyMinorMath;
+use AIArmada\CommerceSupport\Support\MoneyFormatter;
+use Brick\Math\BigInteger;
+use Brick\Math\Exception\IntegerOverflowException;
+use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Support\Collection;
 use stdClass;
 
-/**
- * Revenue volume measured in one reference currency for threshold decisions.
- *
- * Volume tiers, growth bonuses, rank metrics, and program eligibility all
- * compare earned revenue against configured thresholds. Measuring blends
- * minor units across currencies silently, so every comparison funnels
- * through here: legs convert to the reference currency when rates exist,
- * otherwise only the reference-currency leg counts. Money is never summed
- * across currencies and never invented from missing rates.
- */
 final class RevenueVolume
 {
     /**
@@ -47,25 +43,46 @@ final class RevenueVolume
         return $byCurrency;
     }
 
-    /**
-     * Volume measurable in the reference currency: the converted total when
-     * every leg has a rate, otherwise the reference-currency leg alone.
-     *
-     * @param  array<string, int>  $byCurrency
-     */
+    /** @param array<string, int> $byCurrency */
     public static function measurableIn(array $byCurrency, string $reference, ?DateTimeInterface $asOf = null): int
     {
-        if ($byCurrency === []) {
-            return 0;
+        $asOf ??= CarbonImmutable::now();
+        $total = BigInteger::zero();
+
+        foreach ($byCurrency as $currency => $amount) {
+            $total = $total->plus(self::convert($amount, $currency, $reference, $asOf));
         }
 
-        $converted = app(CurrencyConverter::class)->totalMinor($byCurrency, $reference, $asOf);
+        try {
+            return $total->toInt();
+        } catch (IntegerOverflowException) {
+            throw new FinancialValuationUnavailable('Financial revenue total exceeds the supported integer range.');
+        }
+    }
 
-        if ($converted !== null) {
-            return $converted;
+    public static function convert(int $amount, string $from, string $to, DateTimeInterface $asOf): int
+    {
+        $from = MoneyFormatter::normalizeCurrency($from);
+        $to = MoneyFormatter::normalizeCurrency($to);
+
+        if ($from === $to) {
+            return $amount;
         }
 
-        return $byCurrency[mb_strtoupper($reference)] ?? 0;
+        if (! app()->bound(FinancialRevenueRateProvider::class)) {
+            throw new FinancialValuationUnavailable('Cross-currency financial revenue requires an approved rate provider.');
+        }
+
+        $rate = app(FinancialRevenueRateProvider::class)->rate($from, $to, $asOf);
+        $converted = $rate === null || ! preg_match('/^[0-9]+(?:\\.[0-9]+)?$/D', $rate)
+            ? null
+            : CurrencyMinorMath::convert($amount, $from, $to, $rate);
+
+        if ($converted === null) {
+            throw new FinancialValuationUnavailable("Financial valuation is unavailable for {$from}/{$to} at " . $asOf->format('Y-m-d H:i:sP'));
+        }
+
+        return $converted;
     }
 
     public static function default(): string

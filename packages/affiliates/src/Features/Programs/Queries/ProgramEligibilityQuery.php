@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Affiliates\Features\Programs\Queries;
 
+use AIArmada\Affiliates\Exceptions\FinancialValuationUnavailable;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionStatisticsReader;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateAccessGuard;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfile;
@@ -12,6 +13,7 @@ use AIArmada\Affiliates\Features\Programs\Api\ProgramEligibilityReader;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
 use AIArmada\Affiliates\Support\RevenueVolume;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 use LogicException;
 
@@ -57,6 +59,7 @@ final readonly class ProgramEligibilityQuery implements ProgramEligibilityReader
         $byCurrency = null;
         $measured = [];
         $eligible = [];
+        $asOf = CarbonImmutable::now();
 
         foreach ($programs as $program) {
             if ($invited ? ! $program->isActive() : ! $program->isOpen()) {
@@ -89,7 +92,11 @@ final readonly class ProgramEligibilityQuery implements ProgramEligibilityReader
                 $currency = is_string($rules['min_revenue_currency'] ?? null) && mb_trim($rules['min_revenue_currency']) !== ''
                     ? mb_strtoupper(mb_trim($rules['min_revenue_currency']))
                     : RevenueVolume::default();
-                $revenue = $measured[$currency] ??= RevenueVolume::measurableIn($byCurrency, $currency);
+                try {
+                    $revenue = $measured[$currency] ??= RevenueVolume::measurableIn($byCurrency, $currency, $asOf);
+                } catch (FinancialValuationUnavailable) {
+                    continue;
+                }
 
                 if ($revenue < $rules['min_revenue']) {
                     continue;

@@ -57,17 +57,18 @@ final readonly class RankQualificationQuery
     /** @return array{personal_sales: int, team_sales: int, active_downlines: int, lifetime_value: int} */
     public function calculateMetrics(AffiliateProfile $affiliate, ?CarbonImmutable $from = null, ?string $currency = null): array
     {
-        $from ??= CarbonImmutable::now()->subDays(30);
+        $asOf = CarbonImmutable::now();
+        $from ??= $asOf->subDays(30);
         $reference = $affiliate->currency !== null && mb_trim($affiliate->currency) !== '' ? mb_strtoupper(mb_trim($affiliate->currency)) : RevenueVolume::default();
         $currency ??= $reference;
 
         $revenue = $this->conversions->revenueWindow($affiliate->reference->id, $reference, spl_object_id((new AffiliateRank)->getConnection()), $from);
 
         return [
-            'personal_sales' => RevenueVolume::measurableIn($revenue->personalByCurrency, $currency),
-            'team_sales' => $this->upline->teamSales($affiliate->reference->id, $from, null, $currency),
+            'personal_sales' => RevenueVolume::measurableIn($revenue->personalByCurrency, $currency, $asOf),
+            'team_sales' => $this->upline->teamSales($affiliate->reference->id, $from, $asOf, $currency),
             'active_downlines' => $this->upline->activeDownlineCount($affiliate->reference->id),
-            'lifetime_value' => RevenueVolume::measurableIn($revenue->lifetimeByCurrency, $currency),
+            'lifetime_value' => RevenueVolume::measurableIn($revenue->lifetimeByCurrency, $currency, $asOf),
         ];
     }
 }
