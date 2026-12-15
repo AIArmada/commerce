@@ -141,7 +141,7 @@ final class PostConversionLeg
             if ($offer !== null && $offer->managedProgramId === null) {
                 $siteId ??= $offer->siteId;
 
-                if ($siteId === null || $offer->siteId !== $siteId) {
+                if ($offer->siteId !== $siteId) {
                     throw new InvalidArgumentException('Conversion site does not match the offer site.');
                 }
 
