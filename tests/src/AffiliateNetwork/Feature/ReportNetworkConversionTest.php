@@ -2,8 +2,11 @@
 
 declare(strict_types=1);
 
+use AIArmada\AffiliateNetwork\Contracts\ExternalServiceEvidenceVerifier;
 use AIArmada\AffiliateNetwork\Contracts\ProgramAttributionAuthority;
+use AIArmada\AffiliateNetwork\Data\ExternalServiceSubject;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
+use AIArmada\AffiliateNetwork\Data\VerifiedExternalServiceEvidence;
 use AIArmada\AffiliateNetwork\Data\VerifiedManagedCorrection;
 use AIArmada\AffiliateNetwork\Data\VerifiedManagedEvent;
 use AIArmada\AffiliateNetwork\Features\Attribution\Actions\AssignOfferCoupon;
@@ -1230,3 +1233,29 @@ test('mixed service evidence requires the independently resolved canonical winni
         expect(AffiliateConversion::query()->count())->toBe(1);
     });
 })->with([true, false]);
+
+test('external paid service requires independent network owned verification and preserves the evidence identity', function (): void {
+    [$site, , , $link] = postbackFixtures('external-service.example');
+    $payload = [
+        'site' => $site->domain,
+        'link_code' => $link->link->slug,
+        'external_reference' => 'EXTERNAL-SERVICE-1',
+        'event_type' => 'service_paid',
+        'revenue_minor' => 10000,
+        'currency' => 'MYR',
+        'occurred_at' => CarbonImmutable::now()->subMinute()->toIso8601String(),
+        'network_clicked_at' => CarbonImmutable::now()->subMinutes(2)->toIso8601String(),
+    ];
+
+    expect(reportConversion($payload, 'site-secret')->getStatusCode())->toBe(422)
+        ->and(NetworkConversionLeg::query()->exists())->toBeFalse();
+
+    $verifier = Mockery::mock(ExternalServiceEvidenceVerifier::class);
+    $verifier->shouldReceive('verify')->andReturnUsing(fn (ExternalServiceSubject $subject): VerifiedExternalServiceEvidence => new VerifiedExternalServiceEvidence($subject, 'verified-pos', 'external-service-event', 'approved-service-terms', $subject->originalOccurredAt));
+    app()->instance(ExternalServiceEvidenceVerifier::class, $verifier);
+    expect(reportConversion($payload, 'site-secret')->getStatusCode())->toBe(200)
+        ->and(reportConversion($payload, 'site-secret')->getData(true)['duplicate'])->toBeTrue()
+        ->and(NetworkConversionLeg::query()->sole()->external_service_evidence_key)->toBeString()
+        ->and(reportConversion(array_replace($payload, ['external_reference' => 'EXTERNAL-SERVICE-ALIAS']), 'site-secret')->getStatusCode())->toBe(422)
+        ->and(NetworkConversionLeg::query()->count())->toBe(1);
+});

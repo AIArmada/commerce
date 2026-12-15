@@ -176,11 +176,13 @@ final class AdjustConversionLeg
                 $targetCommission = $newCommissionMinor;
             }
 
+            $externalService = app(VerifyExternalServiceOutcome::class)->correction($original, 'adjust', $adjustmentReference, $currentRevenue, $targetRevenue, $currentCommission, $targetCommission, $commissionEvidenceReference);
+
             $targetFee = min($targetCommission, (int) round($targetCommission * $original->fee_bp / 10000));
             $deltaCommission = $targetCommission - $currentCommission;
             $deltaFee = $targetFee - $currentFee;
             $deltaPayout = $deltaCommission - $deltaFee;
-            $occurredAt = $sourceCorrection?->occurredAt->startOfSecond() ?? CarbonImmutable::now();
+            $occurredAt = $sourceCorrection?->occurredAt->startOfSecond() ?? $externalService?->occurredAt->startOfSecond() ?? CarbonImmutable::now();
 
             $this->funding->adjust(
                 $original->offer_id,
@@ -209,6 +211,7 @@ final class AdjustConversionLeg
                 'idempotency_key' => $idempotencyKey,
                 'parent_leg_id' => $original->getKey(),
                 'source_event_key' => $sourceCorrection?->key(),
+                'external_service_evidence_key' => $externalService?->key(),
                 'adjustment_sequence' => (int) $companions->max('adjustment_sequence') + 1,
                 'revenue_minor' => $delta,
                 'revenue_currency' => $original->revenue_currency,
@@ -236,6 +239,7 @@ final class AdjustConversionLeg
                     'requested_new_commission_minor' => $newCommissionMinor,
                     'commission_evidence_reference' => $commissionEvidenceReference,
                     'source_correction_evidence' => $sourceCorrection?->toArray(),
+                    'external_service_evidence' => $externalService?->audit(),
                 ],
                 'occurred_at' => $occurredAt,
             ]);

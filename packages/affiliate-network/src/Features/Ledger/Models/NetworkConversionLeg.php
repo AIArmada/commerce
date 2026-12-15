@@ -29,6 +29,7 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property string|null $canonical_tracking_link_id
  * @property string|null $local_order_id
  * @property string|null $source_event_key
+ * @property string|null $external_service_evidence_key
  * @property string|null $verified_click_id
  * @property CarbonImmutable|null $verified_clicked_at
  * @property string|null $link_id
@@ -113,6 +114,7 @@ class NetworkConversionLeg extends Model implements Auditable
         'canonical_tracking_link_id',
         'local_order_id',
         'source_event_key',
+        'external_service_evidence_key',
         'verified_click_id',
         'verified_clicked_at',
         'canonical_promotion_code_id',
@@ -196,6 +198,11 @@ class NetworkConversionLeg extends Model implements Auditable
             }
 
             $originalMetadata = $leg->getOriginal('metadata');
+            if ($leg->isDirty('external_service_evidence_key')
+                || ($originalMetadata['external_service_evidence'] ?? null) !== ($leg->metadata['external_service_evidence'] ?? null)
+                || ($leg->external_service_evidence_key !== null && $leg->isDirty(['affiliate_id', 'site_id', 'offer_id', 'external_reference', 'event_type', 'revenue_minor', 'revenue_currency', 'commission_minor', 'commission_currency', 'fee_minor', 'payout_minor', 'occurred_at', 'link_id', 'coupon_code']))) {
+                throw new LogicException('Verified external service evidence and accepted terms are immutable.');
+            }
 
             if (($originalMetadata['source_event_evidence'] ?? null) !== ($leg->metadata['source_event_evidence'] ?? null)
                 || ($originalMetadata['source_correction_evidence'] ?? null) !== ($leg->metadata['source_correction_evidence'] ?? null)) {
@@ -228,7 +235,7 @@ class NetworkConversionLeg extends Model implements Auditable
         });
 
         static::deleting(function (self $leg): void {
-            if (CreatorPayment::query()->withoutOwnerScope()->where('leg_id', $leg->getKey())->exists()) {
+            if ($leg->external_service_evidence_key !== null || CreatorPayment::query()->withoutOwnerScope()->where('leg_id', $leg->getKey())->exists()) {
                 throw new LogicException('A conversion with verified creator payments cannot be deleted.');
             }
         });

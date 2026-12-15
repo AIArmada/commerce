@@ -19,6 +19,7 @@ return new class extends Migration
             $table->uuid('verified_click_id')->nullable()->index();
             $table->uuid('local_order_id')->nullable()->unique();
             $table->string('source_event_key', 64)->nullable()->unique();
+            $table->string('external_service_evidence_key', 64)->nullable()->unique();
             $table->timestampTz('verified_clicked_at')->nullable();
             $table->uuid('canonical_promotion_code_id')->nullable()->index();
             $table->string('redemption_evidence_key', 64)->nullable()->unique();

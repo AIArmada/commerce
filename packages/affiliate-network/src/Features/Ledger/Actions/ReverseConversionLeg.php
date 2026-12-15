@@ -98,6 +98,7 @@ final class ReverseConversionLeg
                 }
             }
 
+            $externalService = app(VerifyExternalServiceOutcome::class)->correction($locked, 'reverse', 'void', $netRevenue, 0, $netCommission, 0, null);
             $statementCredit = null;
 
             foreach ([$locked, ...$adjustments] as $source) {
@@ -140,6 +141,7 @@ final class ReverseConversionLeg
                 'idempotency_key' => 'rev:' . $locked->getKey(),
                 'parent_leg_id' => $locked->getKey(),
                 'source_event_key' => $sourceCorrection?->key(),
+                'external_service_evidence_key' => $externalService?->key(),
                 'revenue_minor' => 0,
                 'revenue_currency' => $locked->revenue_currency,
                 'commission_minor' => -$netCommission,
@@ -160,8 +162,8 @@ final class ReverseConversionLeg
                 'sub_id' => $locked->sub_id,
                 'sub_id_2' => $locked->sub_id_2,
                 'sub_id_3' => $locked->sub_id_3,
-                'metadata' => ['reverses_id' => (string) $locked->getKey(), 'reversal_reason' => $reason, 'source_correction_evidence' => $sourceCorrection?->toArray()],
-                'occurred_at' => $sourceCorrection?->occurredAt->startOfSecond() ?? CarbonImmutable::now(),
+                'metadata' => ['reverses_id' => (string) $locked->getKey(), 'reversal_reason' => $reason, 'source_correction_evidence' => $sourceCorrection?->toArray(), 'external_service_evidence' => $externalService?->audit()],
+                'occurred_at' => $sourceCorrection?->occurredAt->startOfSecond() ?? $externalService?->occurredAt->startOfSecond() ?? CarbonImmutable::now(),
             ]);
 
             if (! $companion->exists) {

@@ -11,6 +11,7 @@ use AIArmada\AffiliateNetwork\Contracts\NetworkLedger;
 use AIArmada\AffiliateNetwork\Contracts\ProgramAttributionAuthority;
 use AIArmada\AffiliateNetwork\Data\CommercialEventIdentity;
 use AIArmada\AffiliateNetwork\Data\ExternalCommissionOutcome;
+use AIArmada\AffiliateNetwork\Data\ExternalServiceSubject;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Data\PayoutOperator;
 use AIArmada\AffiliateNetwork\Data\RestrictionContext;
@@ -257,7 +258,7 @@ final class PostConversionLeg
                 $pricingCurrency = $this->pricingCurrency($offer, $site?->budgetCurrency);
                 $resolvedCurrency = mb_strtoupper((string) ($currency ?? $pricingCurrency ?? config('affiliate-network.currency.default', 'MYR')));
 
-                unset($metadata['local_attribution_evidence'], $metadata['source_event_evidence'], $metadata['source_correction_evidence'], $metadata['managed_commission_schedule'], $metadata['external_commission_outcome'], $metadata['fulfilled'], $metadata['unfulfillable'], $metadata['reconciliation_required'], $metadata['adjustment_reference'], $metadata['adjustment_reason'], $metadata['reverses_id'], $metadata['superseded_reason']);
+                unset($metadata['local_attribution_evidence'], $metadata['source_event_evidence'], $metadata['source_correction_evidence'], $metadata['managed_commission_schedule'], $metadata['external_commission_outcome'], $metadata['external_service_evidence'], $metadata['fulfilled'], $metadata['unfulfillable'], $metadata['reconciliation_required'], $metadata['adjustment_reference'], $metadata['adjustment_reason'], $metadata['reverses_id'], $metadata['superseded_reason']);
 
                 if ($sourceEvidence !== null) {
                     $metadata['source_event_evidence'] = $sourceEvidence->toArray();
@@ -265,6 +266,21 @@ final class PostConversionLeg
 
                 if ($offer->managedProgramId !== null && $externalCommission !== null) {
                     throw new InvalidArgumentException('Managed programs cannot accept externally supplied commission amounts.');
+                }
+
+                $externalService = null;
+                if ($offer->managedProgramId === null && ExternalServiceSubject::applies($eventType) && $status !== LegStatus::Superseded) {
+                    if ($externalCommission === null || $reportedOccurrence === null || $revenueMinor <= 0 || $currency === null
+                        || preg_match('/^[A-Z]{3}$/D', mb_strtoupper($currency)) !== 1 || $occurredAt->isFuture()) {
+                        throw new InvalidArgumentException('External paid service requires independently verified paid revenue and commission terms.');
+                    }
+
+                    $externalService = app(VerifyExternalServiceOutcome::class)->execute(new ExternalServiceSubject(
+                        'post', $siteId, $offerId, $affiliateId, $externalReference, $eventType, $externalReference,
+                        0, $revenueMinor, mb_strtoupper($currency), 0, $externalCommission->commissionMinor,
+                        $externalCommission->currency, $externalCommission->evidenceReference, $linkId, $couponCode, $occurredAt,
+                    ));
+                    $metadata['external_service_evidence'] = $externalService->audit();
                 }
 
                 $tierRateBp = $tierMinVolume = null;
@@ -331,6 +347,7 @@ final class PostConversionLeg
                     'verified_click_id' => $verifiedClickId,
                     'local_order_id' => $localOrderId,
                     'source_event_key' => $sourceEvidence?->key(),
+                    'external_service_evidence_key' => $externalService?->key(),
                     'verified_clicked_at' => $verifiedTouch,
                     'canonical_promotion_code_id' => $canonicalPromotionCodeId,
                     'redemption_evidence_key' => $redemption?->key(),
