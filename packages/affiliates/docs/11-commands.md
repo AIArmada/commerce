@@ -87,7 +87,7 @@ $schedule->command('affiliates:process-ranks')
 
 ### Award Performance Bonuses
 
-Calculates the monthly performance bonuses (top performer, recruitment, consistency, growth) and awards them as approved conversions. Awarding is idempotent per affiliate, bonus type, and month.
+Calculates the monthly performance bonuses (top performer, recruitment, consistency, growth) and awards them as approved conversions. Awarding defaults to the previous closed month. Open months permit dry-run previews only. Ranked awards are accepted atomically and frozen by owner and month; other awards are idempotent per affiliate, bonus type, and month.
 
 ```bash
 php artisan affiliates:award-bonuses

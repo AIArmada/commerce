@@ -66,7 +66,7 @@ selected conversions paid and cannot pay them again.
 
 ### Performance bonuses
 
-The Performance Bonuses page previews the calculated bonuses for a month (counts and minor-unit totals by currency) and awards them as approved conversions. The table below lists awarded bonus conversions as an audit trail. The same flow runs headless via `affiliates:award-bonuses --dry-run` / `affiliates:award-bonuses --month=YYYY-MM [--type=...]`.
+The Performance Bonuses page previews calculated bonuses for a month (counts and minor-unit totals by currency), defaulting to the previous closed month. Open-month previews are provisional; only complete closed-month batches can be awarded as approved conversions. The table below lists awarded bonus conversions as an audit trail. The same flow runs headless via `affiliates:award-bonuses --dry-run` / `affiliates:award-bonuses --month=YYYY-MM [--type=...]`.
 
 ### Bonus settings
 

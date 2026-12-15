@@ -36,7 +36,7 @@ beforeEach(function (): void {
         'commission_minor' => 1000,
         'commission_currency' => 'USD',
         'status' => ApprovedConversion::class,
-        'occurred_at' => now()->startOfMonth()->addDay(),
+        'occurred_at' => now()->startOfMonth()->subMonth()->addDay(),
     ]);
 
     AffiliateBonusSettings::fake([
@@ -75,7 +75,7 @@ describe('AwardPerformanceBonusesCommand', function (): void {
 
     test('defers the entire mixed-currency ranking until approved rates are available', function (): void {
         config(['affiliates.currency.default' => 'USD']);
-        (new ExchangeRateSettings(['base' => 'USD', 'rates' => ['MYR' => 4.7], 'history' => [now()->startOfMonth()->toDateString() => ['MYR' => 4.7]]]))->save();
+        (new ExchangeRateSettings(['base' => 'USD', 'rates' => ['MYR' => 4.7], 'history' => [now()->startOfMonth()->subMonth()->toDateString() => ['MYR' => 4.7]]]))->save();
 
         $other = Affiliate::create([
             'code' => 'BONUSCMD-MYR-' . uniqid(),
@@ -96,7 +96,7 @@ describe('AwardPerformanceBonusesCommand', function (): void {
             'commission_minor' => 1000,
             'commission_currency' => 'MYR',
             'status' => ApprovedConversion::class,
-            'occurred_at' => now()->startOfMonth()->addDay(),
+            'occurred_at' => now()->startOfMonth()->subMonth()->addDay(),
         ]);
 
         expect(Artisan::call('affiliates:award-bonuses', ['--type' => 'top_performer']))->toBe(1)
@@ -142,4 +142,16 @@ describe('AwardPerformanceBonusesCommand', function (): void {
             ->and(Artisan::call('affiliates:award-bonuses', ['--type' => 'nope']))->toBe(1)
             ->and(bonusAwardCount())->toBe(0);
     });
+});
+
+test('rejects posting open months while allowing a provisional preview', function (): void {
+    $month = now()->format('Y-m');
+
+    AffiliateConversion::query()->where('affiliate_id', $this->affiliate->id)->update(['occurred_at' => now()]);
+
+    expect(Artisan::call('affiliates:award-bonuses', ['--month' => $month]))->toBe(1)
+        ->and(bonusAwardCount())->toBe(0)
+        ->and(Artisan::output())->toContain('closed month')
+        ->and(Artisan::call('affiliates:award-bonuses', ['--month' => $month, '--dry-run' => true]))->toBe(0)
+        ->and(bonusAwardCount())->toBe(0);
 });
