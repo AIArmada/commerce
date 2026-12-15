@@ -4,14 +4,16 @@ Date: 2026-12-14. Reviewed Commerce main at [f2859f025b9e19bf7e388f5249caab116c7
 
 ## Current acceptance status — 2026-12-15
 
-**Technical candidate verified. Production activation not approved.** Historical implementation checkpoints below remain evidence, not current outstanding-work lists.
+**Audit remediation implemented; new exact-head verification pending. Production activation not approved.** The ten follow-up findings supersede the previous technical acceptance. Historical implementation checkpoints below remain evidence, not current outstanding-work lists.
 
 | Evidence | Current result |
 |---|---|
-| Commerce #130 `75ae818a342b0684e361d5e951aa8cc747addaf7` | [Exact CI 49451798986](https://github.com/AIArmada/commerce/actions/runs/49451798986): 23 passed, two optional skips, zero failures; eight Pest shards, 20,246 tests and 119,626 assertions. Static analysis, Dune, independent consumer, PostgreSQL and both Signals capacity checks passed. |
+| Commerce #130 current `fa77a8c18a83fc50cc0d434e6bae47f9b0f0787f` | [Exact candidate CI 49458854803](https://github.com/AIArmada/commerce/actions/runs/49458854803): pending final result. |
+| RIZQ #9 current `1499bd8a75649669c98e087ff43b3a413ea5f6e6` | [Exact candidate integration 49458904971](https://github.com/AIArmada/rizq/actions/runs/49458904971): pending final result. |
+| Commerce #130 previous baseline `75ae818a342b0684e361d5e951aa8cc747addaf7` | [Exact CI 49451798986](https://github.com/AIArmada/commerce/actions/runs/49451798986): 23 passed, two optional skips, zero failures; eight Pest shards, 20,246 tests and 119,626 assertions. Static analysis, Dune, independent consumer, PostgreSQL and both Signals capacity checks passed. |
 | Authenticated affiliate evidence review | [Chromium job](https://github.com/AIArmada/commerce/actions/runs/49451798986/job/152226941523) passed desktop/mobile review, persistent rejection/history, same-scope different-owner isolation and unauthorized page access. [Screenshot artifact](https://github.com/AIArmada/commerce/actions/runs/49451798986/artifacts/16838605676). |
 | Signals 10 million resident events | Latest p95 acceptance 13.815 ms (1M/day) and 11.302 ms (10M/day), arrival/drain targets met. Previous 104.27 ms failure and 13.338 ms retry are recorded below; threshold unchanged. |
-| RIZQ #9 `01ad724a38622792bd9bb4b128f05ccb647f1a61` | [Exact candidate integration 49452054722](https://github.com/AIArmada/rizq/actions/runs/49452054722): 141 tests / 770 assertions passed. CI checkout pin is not the final released dependency lock. |
+| RIZQ #9 previous baseline `01ad724a38622792bd9bb4b128f05ccb647f1a61` | [Exact candidate integration 49452054722](https://github.com/AIArmada/rizq/actions/runs/49452054722): 141 tests / 770 assertions passed. CI checkout pin is not the final released dependency lock. |
 
 Remaining external gates (not inferred from fixture evidence):
 
@@ -23,7 +25,7 @@ Remaining external gates (not inferred from fixture evidence):
 | Q10 deployment/data and field acceptance | Confirm actual historical obligations, identity mappings, approved data-preserving cutover and retention; perform real deployed merchant/POS/customer/operator checks and backup/recovery. No destructive rollout or backfill authorized by fixture CI. |
 | Release pin | After upstream acceptance, resolve Composer against the actual merged/released Commerce revision and verify RIZQ locked install, schema and runtime again. |
 
-Both implementation PRs remain draft; no merge or live activation. No additional concrete code defect was identified in the verified acceptance scope. Do not create speculative provider approvals or broaden the PR to unrelated functionality merely to eliminate external gates.
+Both implementation PRs remain draft; no merge or live activation. The follow-up audit found additional concrete defects; the remediation matrix below records their implementations and requires exact-head verification. Do not create speculative provider approvals or broaden the PR to unrelated functionality merely to eliminate external gates.
 
 ## 1. Decision record — final direction
 
@@ -860,3 +862,23 @@ External gates remain Q09/Q10, actual provider/host evidence, delivery and Rewar
 ### 2026-12-15: browser and complete exact-head acceptance
 
 [Commerce CI 49451798986](https://github.com/AIArmada/commerce/actions/runs/49451798986) succeeded at `75ae818a342b0684e361d5e951aa8cc747addaf7`: 23 successful jobs, two optional skips, zero failures. All eight Pest shards total 20,246 tests / 119,626 assertions; new authenticated browser job 152226941523 passed and produced artifact 16838605676. Both capacity profiles met throughput and drain targets, with acceptance p95 13.815 ms and 11.302 ms. [RIZQ CI 49452054722](https://github.com/AIArmada/rizq/actions/runs/49452054722) passed 141 tests / 770 assertions at `01ad724a38622792bd9bb4b128f05ccb647f1a61`, pinned to this exact Commerce head. [Audit CI 49451952263](https://github.com/AIArmada/commerce/actions/runs/49451952263) passed at `bd974591f57f35f782f330ccee7ea2a387263400`. No production source changes after the earlier green baseline; exact compare contains CI and five browser test/fixture files. Actual host/provider/field and legal/data gates remain external; final released pin remains dependent on upstream acceptance. No live activation or merge.
+
+
+### 2026-12-15: independent follow-up audit remediation
+
+| Finding | Remediation |
+|---|---|
+| P1-01 | Terminal provider payout transitions require independent settlement proof even when the worker owns a valid lease; missing proof preserves reservation and known provider reference. |
+| P1-02 | Stripe verifies exact transfer identity, amount, destination, currency and reversal completeness before accepting success; reversal uses the frozen payout method fingerprint. |
+| P1-03 | Standalone service attribution validates expiry at verified economic occurrence, before claiming new posting identity; exact prior replay is retained. |
+| P1-04 | Canonical verified-service correction owns incentive reversal; generic referral reversal refuses verified service rewards and the corresponding Filament action is unavailable. |
+| P1-05 | Program/invite/reward deletion and dependent cleanup refuse verified service history; ordinary non-service lifecycle remains native. |
+| P1-06 | Host notification transport runs only after commit; delivery refuses an enclosing transaction. |
+| P1-07 | Network owns its optional ExternalServiceEvidenceVerifier contract for independently verified external paid-service outcomes and corrections, exact subject and globally unique provider-event identity. No dependency on Affiliates is introduced and no commission engine is duplicated. |
+| P2-01 | Durable expiring delivery leases, skip-locked claim, per-claim order and retry backoff; acknowledgment is fenced by current lease token. Transport must deduplicate the stable event ID; delivery is at least once, not an exactly-once external side effect. |
+| P2-02 | Verified incentive qualification checks the shared active transaction before claiming merchant event identity. |
+| P2-03 | Merchant HTTP entry points bind authenticated site to locked ledger mutations; Filament maturity is restricted to an authorized merchant offer, and statement actions require admin authorization and owner rehydration. Trusted internal cross-owner execution is not a public authorization boundary. |
+
+Implementation commits: `da322a35`, `bb634f5d`, `6a3decad`, `b36244d7`, `a7d2b2be`, `60dcbe19`, `fa77a8c1`. CI 49457911723 identified five formatting issues, two PHPStan errors and four regression failures in completed shards; follow-up commits correct those diagnostics and explicitly exercise the intended fail-closed HTTP contract. Exact candidate CI and RIZQ integration are pending. Prior green baseline is not certification of this head.
+
+Host obligations remain independent settlement verification, external service payment and eligibility evidence, idempotent notification transport and scheduling, actual provider/payer/custody/privacy and incentive policy approvals, deployed acceptance, Q09/Q10 and final release pin. No live payment, backward compatibility, legacy, backfill or merge performed.
