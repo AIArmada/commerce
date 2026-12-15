@@ -14,11 +14,11 @@ describe('BonusMonth', function (): void {
             ->and($range[1]->format('Y-m-d'))->toBe('2026-02-28');
     });
 
-    it('defaults blank input to the current month', function (): void {
-        $now = CarbonImmutable::now();
+    it('defaults blank input to the previous closed month', function (): void {
+        $previous = CarbonImmutable::now()->startOfMonth()->subMonth();
 
-        expect(BonusMonth::parse(null)[0]->format('Y-m'))->toBe($now->format('Y-m'))
-            ->and(BonusMonth::parse('')[1]->format('Y-m'))->toBe($now->format('Y-m'));
+        expect(BonusMonth::parse(null)[0]->format('Y-m'))->toBe($previous->format('Y-m'))
+            ->and(BonusMonth::parse('')[1]->format('Y-m'))->toBe($previous->format('Y-m'));
     });
 
     it('rejects invalid months', function (): void {
