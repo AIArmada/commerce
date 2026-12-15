@@ -116,7 +116,7 @@ final readonly class AffiliateReportQuery implements ReportingApi
     }
 
     /**
-     * @return array<int, array{subject_type: string, subject_key: string, subject_title_snapshot: string|null, visits: int, attributions: int, conversions: int, revenue_minor: int|null, commission_minor: int|null, currency: string, converted: bool, by_currency: array<string, array{conversions: int, revenue_minor: int, commission_minor: int}>}>
+     * @return array<int, array{subject_type: string, subject_key: string, subject_title_snapshot: string|null, visits: int, attributions: int, conversions: int, revenue_minor: int|null, commission_minor: int|null, currency: string, converted: bool, conversion: array{currency: string, as_of: string|null, source: string|null, rate_dates: array<string, string|null>|null}|null, valuation_failures: array<string, 'rate_unavailable'|'numeric_limit'|'invalid_amount'>, by_currency: array<string, array{conversions: int, revenue_minor: int, commission_minor: int}>}>
      */
     public function getTopSubjects(DateTimeInterface $startDate, DateTimeInterface $endDate, int $limit = 10): array
     {
