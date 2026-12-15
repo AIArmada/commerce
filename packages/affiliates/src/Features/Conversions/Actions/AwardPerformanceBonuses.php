@@ -34,34 +34,28 @@ final readonly class AwardPerformanceBonuses implements PerformanceBonusPosting
                 OwnerContext::assertResolvedOrExplicitGlobal($owner);
             }
 
-            $scope = hash('sha256', json_encode([$owner?->getMorphClass(), $owner?->getKey()], JSON_THROW_ON_ERROR));
+            $scope = hash('sha256', json_encode([$owner?->getMorphClass(), $owner === null ? null : (string) $owner->getKey()], JSON_THROW_ON_ERROR));
             $rankedPeriods = [];
             $rankedRecipients = [];
+            $prepared = [];
 
             foreach ($bonuses as $bonus) {
-                $period = $bonus['metrics']['period'] ?? null;
-                $currency = $bonus['currency'] ?? null;
+                $entry = $this->validateBonus($bonus);
+                $prepared[] = $entry;
+                $period = $entry['period'];
 
-                if (! is_string($period) || ! preg_match('/^\\d{4}-(0[1-9]|1[0-2])$/D', $period) || ! is_string($currency) || ! preg_match('/^[A-Z]{3}$/D', $currency)) {
-                    throw new InvalidArgumentException('Bonus posting requires an explicit period and currency.');
-                }
-
-                if (! is_int($bonus['amount_minor'] ?? null) || $bonus['amount_minor'] < 0) {
-                    throw new InvalidArgumentException('Bonus amount must be a nonnegative integer.');
-                }
-
-                if ($bonus['bonus_type'] !== 'top_performer') {
+                if ($entry['position'] === null) {
                     continue;
                 }
 
-                $position = $bonus['metrics']['position'] ?? null;
+                $position = $entry['position'];
 
-                if (! is_int($position) || $position < 1 || $position > 3 || isset($rankedPeriods[$period][$position]) || isset($rankedRecipients[$period][$bonus['affiliate_id']])) {
+                if (isset($rankedPeriods[$period][$position]) || isset($rankedRecipients[$period][$entry['affiliate_id']])) {
                     throw new InvalidArgumentException('Ranked bonus batch requires unique positions and recipients.');
                 }
 
                 $rankedPeriods[$period][$position] = true;
-                $rankedRecipients[$period][$bonus['affiliate_id']] = true;
+                $rankedRecipients[$period][$entry['affiliate_id']] = true;
             }
 
             ksort($rankedPeriods);
@@ -70,12 +64,16 @@ final readonly class AwardPerformanceBonuses implements PerformanceBonusPosting
             foreach (array_keys($rankedPeriods) as $period) {
                 $prefix = "performance-bonus:rank:{$scope}:{$period}:";
                 $connection->selectOne('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [$prefix]);
-                $frozen[$period] = AffiliateConversion::query()->forOwner()->where('performance_bonus_key', 'like', $prefix . '%')->exists();
+                $frozen[$period] = AffiliateConversion::query()->forOwner($owner)
+                    ->whereNotNull('performance_bonus_key')
+                    ->where('metadata->bonus_type', 'top_performer')
+                    ->where('metadata->metrics->period', $period)
+                    ->exists();
             }
 
-            foreach ($bonuses as $bonus) {
-                $period = $bonus['metrics']['period'];
-                $ranked = $bonus['bonus_type'] === 'top_performer';
+            foreach ($prepared as $bonus) {
+                $period = $bonus['period'];
+                $ranked = $bonus['position'] !== null;
 
                 if ($ranked && ($frozen[$period] ?? false)) {
                     continue;
@@ -92,7 +90,7 @@ final readonly class AwardPerformanceBonuses implements PerformanceBonusPosting
                 }
 
                 $performanceBonusKey = $ranked
-                    ? "performance-bonus:rank:{$scope}:{$period}:" . $bonus['metrics']['position']
+                    ? "performance-bonus:rank:{$scope}:{$period}:" . $bonus['position']
                     : implode(':', ['performance-bonus', $affiliate->reference->id, $bonus['bonus_type'], $period]);
 
                 $currency = $bonus['currency'];
@@ -105,7 +103,7 @@ final readonly class AwardPerformanceBonuses implements PerformanceBonusPosting
                         'external_reference' => 'BONUS-' . $period . '-' . mb_strtoupper(mb_substr(md5($performanceBonusKey), 0, 8)),
                         'performance_bonus_key' => $performanceBonusKey,
                         'subtotal_minor' => 0,
-                        'commission_minor' => app(CommissionPricing::class)->clamp((int) $bonus['amount_minor']),
+                        'commission_minor' => app(CommissionPricing::class)->clamp($bonus['amount_minor']),
                         'commission_currency' => $currency,
                         'status' => ApprovedConversion::class,
                         'occurred_at' => CarbonImmutable::now(),
@@ -127,5 +125,54 @@ final readonly class AwardPerformanceBonuses implements PerformanceBonusPosting
 
             return $awarded;
         }, attempts: 3);
+    }
+
+    /**
+     * @param  array<string, mixed>  $bonus
+     * @return array{affiliate_id: string, bonus_type: string, currency: string, amount_minor: int, reason: string, metrics: array<string, mixed>, period: string, position: int|null}
+     */
+    private function validateBonus(array $bonus): array
+    {
+        $metrics = $bonus['metrics'] ?? null;
+        $affiliateId = $bonus['affiliate_id'] ?? null;
+        $type = $bonus['bonus_type'] ?? null;
+        $currency = $bonus['currency'] ?? null;
+        $amount = $bonus['amount_minor'] ?? null;
+        $reason = $bonus['reason'] ?? null;
+
+        if (! is_array($metrics) || ! is_string($affiliateId) || $affiliateId === '' || ! is_string($type) || $type === '' || ! is_string($reason)) {
+            throw new InvalidArgumentException('Bonus identity and metrics are required.');
+        }
+
+        $period = $metrics['period'] ?? null;
+
+        if (! is_string($period) || ! preg_match('/^\\d{4}-(0[1-9]|1[0-2])$/D', $period) || ! is_string($currency) || ! preg_match('/^[A-Z]{3}$/D', $currency)) {
+            throw new InvalidArgumentException('Bonus posting requires an explicit period and currency.');
+        }
+
+        if (! is_int($amount) || $amount < 0) {
+            throw new InvalidArgumentException('Bonus amount must be a nonnegative integer.');
+        }
+
+        $position = null;
+
+        if ($type === 'top_performer') {
+            $position = $metrics['position'] ?? null;
+
+            if (! is_int($position) || $position < 1 || $position > 3) {
+                throw new InvalidArgumentException('Ranked bonus requires a valid position.');
+            }
+        }
+
+        return [
+            'affiliate_id' => $affiliateId,
+            'bonus_type' => $type,
+            'currency' => $currency,
+            'amount_minor' => $amount,
+            'reason' => $reason,
+            'metrics' => $metrics,
+            'period' => $period,
+            'position' => $position,
+        ];
     }
 }

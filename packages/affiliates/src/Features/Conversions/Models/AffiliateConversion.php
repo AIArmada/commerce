@@ -236,6 +236,16 @@ class AffiliateConversion extends Model
     protected static function booted(): void
     {
         static::updating(function (self $conversion): void {
+            if ($conversion->isDirty('performance_bonus_key')) {
+                throw new LogicException('Performance bonus identity is immutable.');
+            }
+
+            if ($conversion->getOriginal('performance_bonus_key') !== null && ($conversion->isDirty(['affiliate_id', 'owner_type', 'owner_id', 'external_reference', 'occurred_at', 'commission_minor', 'commission_currency', 'value_minor', 'subtotal_minor'])
+                || ($conversion->metadata['bonus_type'] ?? null) !== ($conversion->getOriginal('metadata')['bonus_type'] ?? null)
+                || ($conversion->metadata['metrics'] ?? null) !== ($conversion->getOriginal('metadata')['metrics'] ?? null))) {
+                throw new LogicException('Accepted performance bonus terms are immutable.');
+            }
+
             if ($conversion->isDirty('verified_correction_key')) {
                 throw new LogicException('Verified correction identity is immutable.');
             }
@@ -265,6 +275,12 @@ class AffiliateConversion extends Model
 
             if ($conversion->isDirty(['participation_grant_id', 'accepted_external_leg_id']) || ($conversion->accepted_external_leg_id !== null && $conversion->isDirty(['affiliate_id', 'affiliate_program_id', 'affiliate_link_id', 'affiliate_promotion_code_id', 'source_scope', 'source_ref', 'external_reference', 'event_type', 'origin', 'idempotency_key', 'owner_id', 'owner_type', 'occurred_at']))) {
                 throw new LogicException('Accepted external participation identity is immutable.');
+            }
+        });
+
+        static::deleting(function (self $conversion): void {
+            if ($conversion->performance_bonus_key !== null) {
+                throw new LogicException('Accepted performance bonus records require financial correction, not deletion.');
             }
         });
 

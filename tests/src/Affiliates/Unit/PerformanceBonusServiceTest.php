@@ -480,3 +480,37 @@ it('preserves accepted denomination when the affiliate currency changes', functi
     expect(app(PerformanceBonusPosting::class)->award([$bonus]))->toBe(1)
         ->and(AffiliateConversion::query()->whereNotNull('performance_bonus_key')->sole()->commission_currency)->toBe('USD');
 });
+
+it('refuses a new ranked award when the period already has accepted ledger evidence', function (): void {
+    $other = Affiliate::create([
+        'code' => 'PERF-FROZEN-' . uniqid(),
+        'name' => 'Second candidate',
+        'status' => Active::class,
+        'commission_type' => CommissionType::Percentage,
+        'commission_rate' => 1000,
+        'currency' => 'USD',
+    ]);
+    $original = AffiliateConversion::create([
+        'affiliate_id' => $this->affiliate->id,
+        'affiliate_code' => $this->affiliate->code,
+        'performance_bonus_key' => 'accepted-ranking-evidence',
+        'commission_minor' => 5000,
+        'commission_currency' => 'USD',
+        'status' => ApprovedConversion::class,
+        'occurred_at' => CarbonImmutable::parse('2026-07-31'),
+        'metadata' => ['type' => 'performance_bonus', 'bonus_type' => 'top_performer', 'metrics' => ['period' => '2026-07', 'position' => 1]],
+    ]);
+
+    expect(app(PerformanceBonusPosting::class)->award([[
+        'affiliate_id' => $other->id,
+        'bonus_type' => 'top_performer',
+        'currency' => 'USD',
+        'amount_minor' => 5000,
+        'reason' => 'Recalculated winner',
+        'metrics' => ['period' => '2026-07', 'position' => 1],
+    ]]))->toBe(0)
+        ->and(AffiliateConversion::query()->whereNotNull('performance_bonus_key')->sole()->id)->toBe($original->id);
+
+    expect(fn () => $original->update(['commission_minor' => 6000]))->toThrow(LogicException::class);
+    expect(fn () => $original->delete())->toThrow(LogicException::class);
+});

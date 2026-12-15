@@ -11,6 +11,7 @@ use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Commissions\Api\CommissionRuleCalculation;
 use AIArmada\Affiliates\Features\Commissions\Api\PerformanceBonusCalculation;
 use AIArmada\Affiliates\Features\Commissions\Models\AffiliateVolumeTier;
+use AIArmada\Affiliates\Features\Conversions\Api\ConversionStatisticsReader;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
@@ -323,4 +324,40 @@ it('rejects an oversized grouped financial revenue before qualification', functi
     expect(fn (): int => RevenueVolume::addMinor(0, '9223372036854775808'))->toThrow(FinancialValuationUnavailable::class);
     expect(fn (): int => RevenueVolume::addMinor(PHP_INT_MAX, 1))->toThrow(FinancialValuationUnavailable::class);
     expect(RevenueVolume::addMinor('9007199254740993', '-1'))->toBe(9007199254740992);
+});
+
+it('rejects oversized PostgreSQL sums at the real qualification boundary', function (): void {
+    config(['affiliates.currency.default' => 'USD']);
+    $affiliate = makeThresholdAffiliate('DB-OVERFLOW');
+    $now = CarbonImmutable::now();
+    recordThresholdConversion($affiliate, PHP_INT_MAX, 'USD', 'DB-OVERFLOW-1', $now->subHour());
+    recordThresholdConversion($affiliate, 1, 'USD', 'DB-OVERFLOW-2', $now->subHour());
+
+    expect(fn () => app(ConversionStatisticsReader::class)->totals(
+        (string) $affiliate->getKey(),
+        'USD',
+        spl_object_id($affiliate->getConnection()),
+        until: $now,
+        inclusiveUntil: true,
+    ))->toThrow(FinancialValuationUnavailable::class);
+
+    thresholdBonusSettings(['topPerformerEnabled' => true, 'topPerformerMinRevenue' => 0, 'topPerformerMinRevenueCurrency' => 'USD', 'topPerformerPositions' => [1 => 1000]]);
+
+    expect(fn () => app(PerformanceBonusCalculation::class)->calculatePerformanceBonuses(
+        CommissionRuleType::TopPerformer->value,
+        $now->startOfMonth(),
+        $now->endOfMonth(),
+    ))->toThrow(FinancialValuationUnavailable::class);
+});
+
+it('rank metrics exclude revenue beyond the captured observation cutoff', function (): void {
+    $affiliate = makeThresholdAffiliate('CUTOFF');
+    $now = CarbonImmutable::now();
+    recordThresholdConversion($affiliate, 1000, 'USD', 'CUTOFF-PAST', $now->subDay());
+    recordThresholdConversion($affiliate, 999999, 'USD', 'CUTOFF-FUTURE', $now->addDay());
+
+    $metrics = app(RankQualificationApi::class)->calculateMetrics((string) $affiliate->getKey());
+
+    expect($metrics['personal_sales'])->toBe(1000)
+        ->and($metrics['lifetime_value'])->toBe(1000);
 });

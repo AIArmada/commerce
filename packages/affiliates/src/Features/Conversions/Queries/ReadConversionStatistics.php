@@ -181,12 +181,12 @@ final readonly class ReadConversionStatistics implements ConversionStatisticsRea
         $paid = [];
 
         foreach ($rows as $row) {
-            $amount = (int) $row->total;
+            $amount = RevenueVolume::addMinor(0, $row->total);
 
             if ($row->status === ApprovedConversion::value()) {
-                $approved += $amount;
+                $approved = RevenueVolume::addMinor($approved, $amount);
             } elseif ($row->status === ReversedConversion::value()) {
-                $clawbacks += $amount;
+                $clawbacks = RevenueVolume::addMinor($clawbacks, $amount);
             } elseif ($row->affiliate_payout_id !== null) {
                 $paid[(string) $row->affiliate_payout_id] = $amount;
             }

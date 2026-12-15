@@ -16,6 +16,8 @@ use AIArmada\Affiliates\Features\Identity\Api\AffiliateBonusReader;
 use AIArmada\Affiliates\Support\BonusConfig;
 use AIArmada\Affiliates\Support\RevenueVolume;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
+use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
 
@@ -272,11 +274,14 @@ final readonly class CalculatePerformanceBonuses implements PerformanceBonusCalc
                 continue;
             }
 
-            $growthPercentage = (($currentRevenue - $previousRevenue) / $previousRevenue) * 100;
+            $growth = BigDecimal::of($currentRevenue)->minus($previousRevenue)->multipliedBy(100);
+            $threshold = BigDecimal::of($previousRevenue)->multipliedBy((string) $minimumGrowthPercentage);
 
-            if ($growthPercentage < $minimumGrowthPercentage) {
+            if ($growth->isLessThan($threshold)) {
                 continue;
             }
+
+            $growthPercentage = $growth->dividedBy($previousRevenue, 2, RoundingMode::HalfUp)->toFloat();
 
             $bonuses[] = [
                 'bonus_type' => $type->value,

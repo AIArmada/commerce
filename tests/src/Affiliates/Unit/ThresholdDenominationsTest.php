@@ -172,7 +172,10 @@ test('program eligibility honors a denominated revenue rule', function (): void 
         'eligibility_rules' => ['min_revenue' => 40000, 'min_revenue_currency' => 'MYR'],
     ]);
 
-    denominationsConversion($affiliate, 40000, 'ORD-DENOM-004');
+    denominationsConversion($affiliate, 40000, 'ORD-DENOM-004-FUTURE', ['occurred_at' => CarbonImmutable::now()->addDay()]);
+    expect(app(ProgramEligibilityReader::class)->canJoin((string) $affiliate->getKey(), (string) $program->getKey()))->toBeFalse();
+
+    denominationsConversion($affiliate, 40000, 'ORD-DENOM-004', ['occurred_at' => CarbonImmutable::now()->subSecond()]);
 
     expect(app(ProgramEligibilityReader::class)->canJoin((string) $affiliate->getKey(), (string) $program->getKey()))->toBeTrue();
 });
