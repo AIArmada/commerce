@@ -37,16 +37,28 @@ final class CurrencyConverter
 
     public function convertMinor(int $amountMinor, string $from, string $to, ?DateTimeInterface $asOf = null): ?int
     {
+        return $this->minorResult($amountMinor, $from, $to, $asOf)['amount_minor'];
+    }
+
+    /** @return array{amount_minor: int|null, failure: 'rate_unavailable'|'numeric_limit'|null} */
+    private function minorResult(int $amountMinor, string $from, string $to, ?DateTimeInterface $asOf): array
+    {
         $from = MoneyFormatter::normalizeCurrency($from);
         $to = MoneyFormatter::normalizeCurrency($to);
 
         if ($from === $to) {
-            return $amountMinor;
+            return ['amount_minor' => $amountMinor, 'failure' => null];
         }
 
         $rate = $this->rates->rate($from, $to, $asOf);
 
-        return $rate === null ? null : self::convertAtRate($amountMinor, $from, $to, $rate);
+        if ($rate === null || ! is_finite($rate) || $rate <= 0) {
+            return ['amount_minor' => null, 'failure' => 'rate_unavailable'];
+        }
+
+        $amount = self::convertAtRate($amountMinor, $from, $to, $rate);
+
+        return ['amount_minor' => $amount, 'failure' => $amount === null ? 'numeric_limit' : null];
     }
 
     public static function convertAtRate(int $amountMinor, string $from, string $to, float $rate): ?int
@@ -102,24 +114,35 @@ final class CurrencyConverter
      */
     public function totalMinor(array $amountsByCurrency, ?string $to = null, ?DateTimeInterface $asOf = null): ?int
     {
+        return $this->totalMinorResult($amountsByCurrency, $to, $asOf)['amount_minor'];
+    }
+
+    /**
+     * @param  array<string, int>  $amountsByCurrency
+     * @return array{amount_minor: int|null, failure: 'rate_unavailable'|'numeric_limit'|'invalid_amount'|null}
+     */
+    public function totalMinorResult(array $amountsByCurrency, ?string $to = null, ?DateTimeInterface $asOf = null): array
+    {
         $converter = $this->forReport();
         $to ??= $converter->baseCurrency();
         $total = BigInteger::zero();
 
         try {
             foreach ($amountsByCurrency as $currency => $amountMinor) {
-                $converted = $converter->convertMinor(MoneyNormalizer::checkedMinor($amountMinor), (string) $currency, $to, $asOf);
+                $result = $converter->minorResult(MoneyNormalizer::checkedMinor($amountMinor), (string) $currency, $to, $asOf);
 
-                if ($converted === null) {
-                    return null;
+                if ($result['amount_minor'] === null) {
+                    return $result;
                 }
 
-                $total = $total->plus($converted);
+                $total = $total->plus($result['amount_minor']);
             }
 
-            return $total->toInt();
-        } catch (IntegerOverflowException | InvalidArgumentException) {
-            return null;
+            return ['amount_minor' => $total->toInt(), 'failure' => null];
+        } catch (IntegerOverflowException) {
+            return ['amount_minor' => null, 'failure' => 'numeric_limit'];
+        } catch (InvalidArgumentException) {
+            return ['amount_minor' => null, 'failure' => 'invalid_amount'];
         }
     }
 }

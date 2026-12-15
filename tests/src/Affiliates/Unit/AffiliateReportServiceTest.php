@@ -257,6 +257,7 @@ test('affiliate report service refuses to blend mixed-currency totals without ra
         ->and($summary['revenue_minor'])->toBeNull()
         ->and($summary['commission_minor'])->toBeNull()
         ->and($summary['converted'])->toBeFalse()
+        ->and($summary['valuation_failures'])->toBe(['revenue' => 'rate_unavailable', 'commission' => 'rate_unavailable'])
         ->and($summary['by_currency']['USD'])->toMatchArray(['conversions' => 1, 'revenue_minor' => 10000, 'commission_minor' => 1000])
         ->and($summary['by_currency']['MYR'])->toMatchArray(['conversions' => 1, 'revenue_minor' => 47000, 'commission_minor' => 4700]);
 });
@@ -379,6 +380,7 @@ test('affiliate report never displays an unlabelled partial converted valuation'
         ->and($summary['commission_minor'])->toBeNull()
         ->and($summary['converted'])->toBeFalse()
         ->and($summary['conversion'])->toBeNull()
+        ->and($summary['valuation_failures'])->toBe(['commission' => 'numeric_limit'])
         ->and($summary['by_currency']['USD']['commission_minor'])->toBe(PHP_INT_MAX)
         ->and($summary['by_currency']['MYR']['commission_minor'])->toBe(PHP_INT_MAX);
 });

@@ -27,7 +27,7 @@ final readonly class AffiliateReportQuery implements ReportingApi
      * converted to the default currency for display, or null when a rate
      * is missing so callers render the per-currency breakdown instead.
      *
-     * @return array{attributions: int, conversions: int, revenue_minor: int|null, commission_minor: int|null, currency: string, converted: bool, by_currency: array<string, array{conversions: int, revenue_minor: int, commission_minor: int}>}
+     * @return array{attributions: int, conversions: int, revenue_minor: int|null, commission_minor: int|null, currency: string, converted: bool, conversion: array{currency: string, as_of: string|null, source: string|null, rate_dates: array<string, string|null>|null}|null, valuation_failures: array<string, 'rate_unavailable'|'numeric_limit'|'invalid_amount'>, by_currency: array<string, array{conversions: int, revenue_minor: int, commission_minor: int}>}
      */
     public function getSummary(DateTimeInterface $startDate, DateTimeInterface $endDate): array
     {
@@ -192,11 +192,13 @@ final readonly class AffiliateReportQuery implements ReportingApi
             $subjects[$key]['commission_minor'] = $totals['commission_minor'];
             $subjects[$key]['currency'] = $totals['currency'];
             $subjects[$key]['converted'] = $totals['converted'];
+            $subjects[$key]['conversion'] = $totals['conversion'];
+            $subjects[$key]['valuation_failures'] = $totals['valuation_failures'];
             $subjects[$key]['by_currency'] = $totals['by_currency'];
         }
 
         foreach ($subjects as $key => $subject) {
-            $subjects[$key] = [...$subject, 'currency' => $subject['currency'] ?? $this->defaultCurrency(), 'converted' => $subject['converted'] ?? false, 'by_currency' => $subject['by_currency'] ?? []];
+            $subjects[$key] = [...$subject, 'currency' => $subject['currency'] ?? $this->defaultCurrency(), 'converted' => $subject['converted'] ?? false, 'conversion' => $subject['conversion'] ?? null, 'valuation_failures' => $subject['valuation_failures'] ?? [], 'by_currency' => $subject['by_currency'] ?? []];
         }
 
         $rows = array_values($subjects);
@@ -258,6 +260,7 @@ final readonly class AffiliateReportQuery implements ReportingApi
                 'currency' => $money['currency'],
                 'converted' => $money['converted'],
                 'conversion' => $money['conversion'],
+                'valuation_failures' => $money['valuation_failures'],
                 'by_currency' => $money['by_currency'],
             ],
             'funnel' => $funnel,
@@ -269,7 +272,7 @@ final readonly class AffiliateReportQuery implements ReportingApi
      * Fold per-currency aggregate rows into display totals.
      *
      * @param  Collection<int, ConversionReportRow>  $rows
-     * @return array{conversions: int, revenue_minor: int|null, commission_minor: int|null, currency: string, converted: bool, conversion: array{currency: string, as_of: string|null, source: string|null, rate_dates: array<string, string|null>|null}|null, by_currency: array<string, array{conversions: int, revenue_minor: int, commission_minor: int}>}
+     * @return array{conversions: int, revenue_minor: int|null, commission_minor: int|null, currency: string, converted: bool, conversion: array{currency: string, as_of: string|null, source: string|null, rate_dates: array<string, string|null>|null}|null, valuation_failures: array<string, 'rate_unavailable'|'numeric_limit'|'invalid_amount'>, by_currency: array<string, array{conversions: int, revenue_minor: int, commission_minor: int}>}
      */
     private function summarizeMoney(Collection $rows, ?DateTimeInterface $asOf = null): array
     {
@@ -297,6 +300,7 @@ final readonly class AffiliateReportQuery implements ReportingApi
                 'currency' => $only,
                 'converted' => false,
                 'conversion' => null,
+                'valuation_failures' => [],
                 'by_currency' => $byCurrency,
             ];
         }
@@ -311,18 +315,20 @@ final readonly class AffiliateReportQuery implements ReportingApi
         }
 
         $converter = $this->converter->forReport();
-        $revenue = $converter->totalMinor($revenueByCurrency, $default, $asOf);
-        $commission = $converter->totalMinor($commissionByCurrency, $default, $asOf);
-        $complete = $revenue !== null && $commission !== null;
+        $revenue = $converter->totalMinorResult($revenueByCurrency, $default, $asOf);
+        $commission = $converter->totalMinorResult($commissionByCurrency, $default, $asOf);
+        $failures = array_filter(['revenue' => $revenue['failure'], 'commission' => $commission['failure']], static fn (?string $failure): bool => $failure !== null);
+        $complete = $revenue['amount_minor'] !== null && $commission['amount_minor'] !== null;
         $converted = $complete && $byCurrency !== [];
 
         return [
             'conversions' => $conversions,
-            'revenue_minor' => $complete ? $revenue : null,
-            'commission_minor' => $complete ? $commission : null,
+            'revenue_minor' => $complete ? $revenue['amount_minor'] : null,
+            'commission_minor' => $complete ? $commission['amount_minor'] : null,
             'currency' => $default,
             'converted' => $converted,
             'conversion' => $converted ? $converter->conversionDisclosure($default, array_keys($byCurrency), $asOf) : null,
+            'valuation_failures' => $failures,
             'by_currency' => $byCurrency,
         ];
     }
