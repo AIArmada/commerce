@@ -29,6 +29,7 @@ Signals configuration lives in `config/signals.php`.
         'saved_reports'       => 'signal_saved_reports',
         'dashboards'          => 'signal_dashboards',
         'report_exports'      => 'signal_report_exports',
+        'report_export_artifacts' => 'signal_report_export_artifacts',
         'report_schedules'    => 'signal_report_schedules',
         'alert_rules'         => 'signal_alert_rules',
         'alert_logs'          => 'signal_alert_logs',
@@ -37,7 +38,7 @@ Signals configuration lives in `config/signals.php`.
 ],
 ```
 
-Table names can be overridden individually in `database.tables`. All tables default to the `signal_` prefix. All database JSON columns use PostgreSQL JSONB.
+Table names can be overridden individually in `database.tables`. All tables default to the `signal_` prefix. The package owns 22 tables, including `signal_report_export_artifacts`, which durably tracks every report-export file from claim allocation to physical deletion. All database JSON columns use PostgreSQL JSONB.
 
 Alert destination columns are the exception: `signal_alert_rules.inline_destinations` and `signal_alert_deliveries.destination` store encrypted payloads, so they use `text` rather than JSONB.
 
@@ -220,7 +221,7 @@ When enabled and identity_linkage consent is active, the currently authenticated
 ],
 ```
 
-Geolocation and reverse geocoding are independently opt-in (`enabled: false`) and require active `precise_location` consent. Raw user agents, unmasked IPs and raw geocoder responses are never persisted. When `async` is true, a queued job (`ReverseGeocodeSessionJob`) handles the resolution so the ingest request is not blocked; the job carries only the session ID, never serialized raw coordinates. External coordinate disclosure uses a three-phase authorization boundary that never holds database locks across outbound HTTP calls. The commit of Phase 1's brief locked check (`TrackedProperty` → `SignalConsent` → `SignalSession` `FOR SHARE`), executed immediately before each external provider call, is the exact authorization linearization point: any revocation committed or holding the consent lock before that point blocks external disclosure. An asynchronous revocation committing in the narrow window after Phase 1 commits (before or during the outbound HTTP request) cannot recall the external request, but Phase 3's locked revalidation guarantees the returned address is discarded with zero unauthorized persistence. Transient provider failures (HTTP 429, 5xx, connection errors) propagate so the queued job retries with backoff instead of losing the enrichment, while invalid coordinates, 404 responses and empty addresses complete without a retry. `rate_limit_per_second` caps local Nominatim requests per second (default 1, matching the provider usage policy); no coordinates are stored in rate-limit or cache keys.
+Geolocation and reverse geocoding are independently opt-in (`enabled: false`) and require active `precise_location` consent. Raw user agents, unmasked IPs and raw geocoder responses are never persisted. When `async` is true, a queued job (`ReverseGeocodeSessionJob`) handles the resolution so the ingest request is not blocked; the job carries only the session ID, never serialized raw coordinates. External coordinate disclosure uses a three-phase authorization boundary that never holds database locks across outbound HTTP calls. The commit of Phase 1's brief locked check (`TrackedProperty` → `SignalConsent` → `SignalSession` `FOR SHARE`), executed immediately before each external provider call, is the exact authorization linearization point: any revocation committed or holding the consent lock before that point blocks external disclosure. An asynchronous revocation committing in the narrow window after Phase 1 commits (before or during the outbound HTTP request) cannot recall the external request, but Phase 3's locked revalidation guarantees the returned address is discarded with zero unauthorized persistence. Transient provider failures (HTTP 429, 5xx, connection errors) propagate so the queued job retries with backoff instead of losing the enrichment, while invalid coordinates, 404 responses and empty addresses complete without a retry. `rate_limit_per_second` caps local Nominatim requests per second (default 1, matching the provider usage policy); no coordinates are stored in rate-limit or cache keys. When ingestion runs inside a caller transaction, reverse-geocode dispatch is deferred synchronously through `afterCommit` so the job is enqueued only after the enclosing transaction commits; dispatch attempted with an active transaction that cannot register that deferral, including a raw PDO transaction outside the connection manager, fails closed instead of running inline. Phase 1's commit remains the exact authorization linearization point for external disclosure.
 
 ### Monetary
 

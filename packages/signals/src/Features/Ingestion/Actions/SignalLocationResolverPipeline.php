@@ -57,9 +57,23 @@ final class SignalLocationResolverPipeline
      * coordinates under lock (`TrackedProperty FOR SHARE` →
      * `SignalConsent FOR SHARE` → `SignalSession FOR UPDATE`) and discards
      * the result so zero unauthorized data is persisted.
+     *
+     * `run()` additionally fails closed with zero provider calls whenever
+     * the session connection is inside any active transaction at entry or
+     * immediately before a provider call: a Laravel transaction level above
+     * zero or an unmanaged raw PDO transaction both reject the run, because
+     * Phase 1's commit can only serve as the authorization linearization
+     * point on a real autocommit connection. Callers must invoke `run()`
+     * only outside any transaction.
      */
     public function run(SignalSession $session): void
     {
+        $connection = $session->getConnection();
+
+        if ($connection->transactionLevel() > 0 || $connection->getPdo()->inTransaction()) {
+            return;
+        }
+
         if (! config('signals.features.geolocation.enabled', false)
             || ! config('signals.features.geolocation.reverse_geocode.enabled', false)
             || $session->consent_id === null) {
@@ -79,9 +93,21 @@ final class SignalLocationResolverPipeline
         $authorized = null;
 
         foreach ($this->geocoders as $geocoder) {
+            $connection = $session->getConnection();
+
+            if ($connection->transactionLevel() > 0 || $connection->getPdo()->inTransaction()) {
+                return;
+            }
+
             $authorized = $this->authorizeDispatch($session, $propertyId, $consentId, $sessionId);
 
             if ($authorized === null) {
+                return;
+            }
+
+            $connection = $session->getConnection();
+
+            if ($connection->transactionLevel() > 0 || $connection->getPdo()->inTransaction()) {
                 return;
             }
 
@@ -123,15 +149,31 @@ final class SignalLocationResolverPipeline
                         $locked = SignalSession::on($connectionName)->forOwner()->whereKey($sessionId)->lockForUpdate()->first();
                         $grantRevision = $grant->revision();
 
-                        if ($locked === null || $locked->reverse_geocoded_at !== null
+                        if ($locked === null) {
+                            return;
+                        }
+
+                        $lockedLatitude = $locked->getAttributes()['latitude'] ?? null;
+                        $lockedLongitude = $locked->getAttributes()['longitude'] ?? null;
+
+                        if ($locked->reverse_geocoded_at !== null
                             || $locked->consent_id !== $consentId
                             || $grantRevision === null || ! hash_equals($grantRevision, $consentRevision)
                             || $locked->geolocation_captured_at === null
                             || ! $locked->geolocation_captured_at->equalTo($geolocationCapturedAt)
                             || $locked->geolocation_captured_at->lessThan($grant->decided_at)
                             || $locked->latitude === null || $locked->longitude === null
-                            || abs((float) $locked->latitude - $latitude) >= 1e-7
-                            || abs((float) $locked->longitude - $longitude) >= 1e-7) {
+                            || ! is_numeric($lockedLatitude)
+                            || ! is_numeric($lockedLongitude)) {
+                            return;
+                        }
+
+                        $lockedLatitude = (float) $lockedLatitude;
+                        $lockedLongitude = (float) $lockedLongitude;
+
+                        if (! is_finite($lockedLatitude) || ! is_finite($lockedLongitude)
+                            || ! (abs($lockedLatitude - $latitude) < 1e-7)
+                            || ! (abs($lockedLongitude - $longitude) < 1e-7)) {
                             return;
                         }
 
@@ -201,6 +243,8 @@ final class SignalLocationResolverPipeline
             if ($locked === null || $locked->consent_id !== $consentId
                 || $locked->reverse_geocoded_at !== null
                 || $locked->latitude === null || $locked->longitude === null
+                || ! is_numeric($locked->getAttributes()['latitude'] ?? null)
+                || ! is_numeric($locked->getAttributes()['longitude'] ?? null)
                 || $locked->geolocation_captured_at === null
                 || $locked->geolocation_captured_at->lessThan($grant->decided_at)) {
                 return null;

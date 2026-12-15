@@ -18,6 +18,7 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Queries\ReadIngestionHealth;
 use AIArmada\Signals\Features\Reporting\Actions\AggregateDailyMetrics;
+use AIArmada\Signals\Features\Reporting\Actions\CleanupReportExportArtifacts;
 use AIArmada\Signals\Features\Reporting\Actions\ProcessReportExports;
 use AIArmada\Signals\Features\Reporting\Actions\PruneDailyMetrics;
 use AIArmada\Signals\Features\Reporting\Actions\RequestReportExport;
@@ -26,6 +27,8 @@ use AIArmada\Signals\Features\Reporting\Models\SignalDailyMetric;
 use AIArmada\Signals\Features\Reporting\Models\SignalHourlyActor;
 use AIArmada\Signals\Features\Reporting\Models\SignalProjectionWork;
 use AIArmada\Signals\Features\Reporting\Models\SignalReportExport;
+use AIArmada\Signals\Features\Reporting\Models\SignalReportExportArtifact;
+use AIArmada\Signals\Features\Reporting\Support\ReportExportArtifactStatus;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
@@ -59,7 +62,7 @@ function w4aSeedEvents(string $propertyId): void
     }
 }
 
-it('fences a stale export worker whose lease was stolen and deletes its orphan file', function (): void {
+it('fences a stale export worker whose lease was stolen and cleans its artifact durably', function (): void {
     $property = TrackedProperty::query()->create(['name' => 'W4A Stale', 'slug' => 'w4a-stale', 'currency' => 'MYR']);
     $user = User::query()->firstOrFail();
     w4aSeedEvents($property->id);
@@ -99,12 +102,20 @@ it('fences a stale export worker whose lease was stolen and deletes its orphan f
 
     $record = SignalReportExport::query()->findOrFail($exportId);
     $owner = OwnerContext::resolve();
+    $staleArtifact = SignalReportExportArtifact::query()->where('export_id', $exportId)->where('claim_token', $fake->stolenToken)->first();
 
-    expect($record->status)->toBe('ready')
+    $cleanupResult = app(CleanupReportExportArtifacts::class)->run();
+
+    expect($cleanupResult['claimed'])->toBe(0)
+        ->and($staleArtifact?->status)->toBe(ReportExportArtifactStatus::CleanupPending)
+        ->and($staleArtifact?->retired_at)->not->toBeNull()
+        ->and($staleArtifact?->cleanup_available_at)->not->toBeNull()
+        ->and($staleArtifact?->cleanup_available_at->timestamp)->toBeLessThanOrEqual(CarbonImmutable::now()->timestamp + 2)
+        ->and($record->status)->toBe('ready')
         ->and($fake->stolenToken)->not->toBeNull()
         ->and($record->claim_token)->not->toBe($fake->stolenToken)
         ->and($record->storage_path)->toBe('signals/exports/' . $exportId . '/' . $record->claim_token . '.enc')
-        ->and(OwnerFilesystem::exists($owner, 'signals/exports/' . $exportId . '/' . $fake->stolenToken . '.enc'))->toBeFalse()
+        ->and(OwnerFilesystem::exists($owner, 'signals/exports/' . $exportId . '/' . $fake->stolenToken . '.enc'))->toBeTrue()
         ->and(OwnerFilesystem::exists($owner, (string) $record->storage_path))->toBeTrue();
 
     $lateUpdate = SignalReportExport::query()->forOwner()->whereKey($exportId)
@@ -147,7 +158,7 @@ it('deletes processing exports on subject erasure so late publication cannot lan
         ->and($lateUpdate)->toBe(0);
 });
 
-it('rejects publishing an export whose lease expired and deletes its orphan file', function (): void {
+it('rejects publishing an export whose lease expired and retires its artifact for durable cleanup', function (): void {
     $property = TrackedProperty::query()->create(['name' => 'W4A Lease Expiry', 'slug' => 'w4a-lease-expiry', 'currency' => 'MYR']);
     $user = User::query()->firstOrFail();
     w4aSeedEvents($property->id);
@@ -184,7 +195,18 @@ it('rejects publishing an export whose lease expired and deletes its orphan file
         ->and($fake->token)->not->toBeNull()
         ->and($record->status)->toBe('processing')
         ->and($record->storage_path)->toBeNull()
-        ->and(OwnerFilesystem::exists($owner, 'signals/exports/' . $exportId . '/' . $fake->token . '.enc'))->toBeFalse();
+        ->and(OwnerFilesystem::exists($owner, 'signals/exports/' . $exportId . '/' . $fake->token . '.enc'))->toBeTrue()
+        ->and(SignalReportExportArtifact::query()->where('export_id', $exportId)->where('claim_token', $fake->token)->first()?->status)->toBe(ReportExportArtifactStatus::CleanupPending);
+
+    $cleanupResult = app(CleanupReportExportArtifacts::class)->run();
+    $retiredArtifact = SignalReportExportArtifact::query()->where('export_id', $exportId)->where('claim_token', $fake->token)->first();
+
+    expect($cleanupResult['claimed'])->toBe(0)
+        ->and($retiredArtifact?->status)->toBe(ReportExportArtifactStatus::CleanupPending)
+        ->and($retiredArtifact?->retired_at)->not->toBeNull()
+        ->and($retiredArtifact?->cleanup_available_at)->not->toBeNull()
+        ->and($retiredArtifact?->cleanup_available_at->timestamp)->toBeLessThanOrEqual(CarbonImmutable::now()->timestamp + 2)
+        ->and(OwnerFilesystem::exists($owner, 'signals/exports/' . $exportId . '/' . $fake->token . '.enc'))->toBeTrue();
 });
 
 it('streams encrypted csv and json downloads and enforces requester and expiry', function (): void {
@@ -561,18 +583,45 @@ it('rejects signal_inbox rows without occurred_at', function (): void {
     }
 });
 
-it('defers orphan sweeping inside a transaction and separates it with a zero sweep limit', function (): void {
+it('leaves untracked files alone and fails closed on tracked artifacts inside the test transaction', function (): void {
+    $property = TrackedProperty::query()->create(['name' => 'W4A Artifact', 'slug' => 'w4a-artifact', 'currency' => 'MYR']);
+    $user = User::query()->firstOrFail();
+    Gate::define('signal-report.view', static fn (): bool => true);
+    Gate::define('signal-report.export', static fn (): bool => true);
+    w4aSeedEvents($property->id);
+    $exportId = w4aExport($user, $property->id, 'json');
+    expect(app(ProcessReportExports::class)->run()['ready'])->toBe(1);
+
     $owner = OwnerContext::resolve();
+    $record = SignalReportExport::query()->findOrFail($exportId);
+    $storagePath = (string) $record->storage_path;
     $orphan = 'signals/exports/' . Str::uuid7() . '/' . Str::uuid7() . '.enc';
     OwnerFilesystem::put($owner, $orphan, 'crashed-worker');
 
-    app(ProcessReportExports::class)->run(1, 0);
+    expect(SignalReportExportArtifact::query()->where('export_id', $exportId)->first()?->status)->toBe(ReportExportArtifactStatus::Published);
 
-    expect(OwnerFilesystem::exists($owner, $orphan))->toBeTrue();
+    SignalReportExport::query()->whereKey($exportId)->update(['expires_at' => CarbonImmutable::now()->subSecond()]);
+    app(ProcessReportExports::class)->run(1);
 
-    $exitCode = Artisan::call('signals:process-report-exports', ['--sweep-only' => true, '--sweep-limit' => 50]);
+    expect(SignalReportExport::query()->whereKey($exportId)->exists())->toBeFalse()
+        ->and(OwnerFilesystem::exists($owner, $storagePath))->toBeTrue()
+        ->and(OwnerFilesystem::exists($owner, $orphan))->toBeTrue()
+        ->and(SignalReportExportArtifact::query()->where('export_id', $exportId)->first()?->status)->toBe(ReportExportArtifactStatus::CleanupPending);
+
+    $result = app(CleanupReportExportArtifacts::class)->run();
+    $retiredArtifact = SignalReportExportArtifact::query()->where('export_id', $exportId)->first();
+
+    expect($result['claimed'])->toBe(0)
+        ->and($result['deleted'])->toBe(0)
+        ->and(OwnerFilesystem::exists($owner, $storagePath))->toBeTrue()
+        ->and(OwnerFilesystem::exists($owner, $orphan))->toBeTrue()
+        ->and($retiredArtifact?->status)->toBe(ReportExportArtifactStatus::CleanupPending)
+        ->and($retiredArtifact?->retired_at)->not->toBeNull()
+        ->and($retiredArtifact?->cleanup_available_at)->not->toBeNull()
+        ->and($retiredArtifact?->cleanup_available_at->timestamp)->toBeLessThanOrEqual(CarbonImmutable::now()->timestamp + 2);
+
+    $exitCode = Artisan::call('signals:cleanup-report-export-artifacts', ['--health' => true]);
 
     expect($exitCode)->toBe(0)
-        ->and(Artisan::output())->toContain('"orphans_swept":0')
-        ->and(OwnerFilesystem::exists($owner, $orphan))->toBeTrue();
+        ->and(Artisan::output())->toContain('"pending_cleanup":1');
 });

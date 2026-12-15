@@ -56,7 +56,9 @@ final readonly class CaptureSignalGeolocation
         }
 
         OwnerContext::withOwner($owner, function () use ($sessionIdentifier, $trackedProperty, $payload, $latitude, $longitude): void {
-            $session = (new SignalSession)->getConnection()->transaction(function () use ($sessionIdentifier, $trackedProperty, $payload, $latitude, $longitude): ?SignalSession {
+            $connection = (new SignalSession)->getConnection();
+
+            $persist = function () use ($sessionIdentifier, $trackedProperty, $payload, $latitude, $longitude): ?SignalSession {
                 try {
                     ['property' => $lockedProperty, 'grant' => $grant] = $this->grants->lockEventContext($trackedProperty, $payload, 'precise_location');
                 } catch (SignalConsentDenied) {
@@ -96,13 +98,23 @@ final readonly class CaptureSignalGeolocation
                 });
 
                 return $session;
-            });
+            };
+
+            $session = $connection->transactionLevel() === 0 && $connection->getPdo()->inTransaction()
+                ? null
+                : $connection->transaction($persist);
 
             if ($session === null) {
                 return;
             }
 
             if (! (bool) config('signals.features.geolocation.reverse_geocode.enabled', false)) {
+                return;
+            }
+
+            $connection = $session->getConnection();
+
+            if ($connection->transactionLevel() === 0 && $connection->getPdo()->inTransaction()) {
                 return;
             }
 
@@ -116,6 +128,14 @@ final readonly class CaptureSignalGeolocation
 
             if ((bool) config('signals.features.geolocation.reverse_geocode.async', true)) {
                 dispatch($job)->afterCommit();
+
+                return;
+            }
+
+            if ($connection->transactionLevel() > 0) {
+                $connection->afterCommit(static function () use ($job): void {
+                    $job->handle();
+                });
 
                 return;
             }

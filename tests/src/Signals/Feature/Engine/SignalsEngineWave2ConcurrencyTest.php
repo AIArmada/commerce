@@ -25,13 +25,17 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Reporting\Actions\AggregateDailyMetrics;
 use AIArmada\Signals\Features\Reporting\Actions\AppendProjectionWork;
+use AIArmada\Signals\Features\Reporting\Actions\CleanupReportExportArtifacts;
 use AIArmada\Signals\Features\Reporting\Actions\ProcessReportExports;
 use AIArmada\Signals\Features\Reporting\Actions\ProcessSignalProjections;
 use AIArmada\Signals\Features\Reporting\Actions\RequestReportExport;
+use AIArmada\Signals\Features\Reporting\Api\InvalidatePropertyExports;
 use AIArmada\Signals\Features\Reporting\Models\SignalDailyMetric;
 use AIArmada\Signals\Features\Reporting\Models\SignalProjectionWork;
 use AIArmada\Signals\Features\Reporting\Models\SignalReportExport;
+use AIArmada\Signals\Features\Reporting\Models\SignalReportExportArtifact;
 use AIArmada\Signals\Features\Reporting\Queries\ReadReportExport;
+use AIArmada\Signals\Features\Reporting\Support\ReportExportArtifactStatus;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Artisan;
@@ -53,6 +57,30 @@ function wave2PolishSeedEvents(string $propertyId): void
             'occurred_at' => '2026-10-01T12:00:00Z',
             'path' => '/catalog/' . $index,
         ]);
+    }
+}
+
+function wave2PolishArtifact(Model $owner, string $exportId, string $token, ReportExportArtifactStatus $status, ?CarbonImmutable $leaseUntil = null, ?CarbonImmutable $cleanupAvailableAt = null): SignalReportExportArtifact
+{
+    return SignalReportExportArtifact::query()->create([
+        'owner_type' => $owner->getMorphClass(),
+        'owner_id' => $owner->getKey(),
+        'export_id' => $exportId,
+        'claim_token' => $token,
+        'storage_path' => 'signals/exports/' . $exportId . '/' . $token . '.enc',
+        'status' => $status,
+        'lease_until' => $leaseUntil,
+        'cleanup_available_at' => $cleanupAvailableAt,
+        'retired_at' => $status === ReportExportArtifactStatus::CleanupPending ? CarbonImmutable::now() : null,
+    ]);
+}
+
+function wave2PolishCleanup(): void
+{
+    for ($attempt = 0; $attempt < 20; $attempt++) {
+        if (app(CleanupReportExportArtifacts::class)->run()['claimed'] === 0) {
+            return;
+        }
     }
 }
 
@@ -833,7 +861,7 @@ it('keeps export rows and encrypted files when subject erasure rolls back', func
         ->and(OwnerFilesystem::exists($owner, $storagePath))->toBeTrue();
 });
 
-it('deletes export rows and encrypted files after committed subject erasure and sweeps leftovers', function (): void {
+it('retires export artifacts atomically on committed subject erasure and deletes files via cleanup worker', function (): void {
     $this->useEngine();
     $property = $this->engineProperty('Wave2 export commit');
     $owner = $this->engineOwner;
@@ -850,17 +878,23 @@ it('deletes export rows and encrypted files after committed subject erasure and 
     app(ManageSignalSubject::class)->delete($property->id, 'wave2-export-commit-subject');
 
     expect(SignalReportExport::query()->forOwner()->whereKey($exportId)->exists())->toBeFalse()
-        ->and(OwnerFilesystem::exists($owner, $storagePath))->toBeFalse();
+        ->and(OwnerFilesystem::exists($owner, $storagePath))->toBeTrue()
+        ->and(SignalReportExportArtifact::query()->forOwner()->where('export_id', $exportId)->first()?->status)->toBe(ReportExportArtifactStatus::CleanupPending);
 
-    OwnerFilesystem::put($owner, $storagePath, 'leftover-after-failed-post-commit-delete');
+    wave2PolishCleanup();
+
+    expect(OwnerFilesystem::exists($owner, $storagePath))->toBeFalse()
+        ->and(SignalReportExportArtifact::query()->forOwner()->where('export_id', $exportId)->first()?->status)->toBe(ReportExportArtifactStatus::Deleted);
+
+    OwnerFilesystem::put($owner, $storagePath, 'untracked-leftover');
     expect(OwnerFilesystem::exists($owner, $storagePath))->toBeTrue();
 
-    app(ProcessReportExports::class)->run();
+    wave2PolishCleanup();
 
-    expect(OwnerFilesystem::exists($owner, $storagePath))->toBeFalse();
+    expect(OwnerFilesystem::exists($owner, $storagePath))->toBeTrue();
 });
 
-it('sweeps orphan export files without touching the ready export file', function (): void {
+it('leaves untracked export files alone without touching the ready export file', function (): void {
     $this->useEngine();
     $property = $this->engineProperty('Wave2 sweep');
     $owner = $this->engineOwner;
@@ -876,13 +910,15 @@ it('sweeps orphan export files without touching the ready export file', function
     OwnerFilesystem::put($owner, $orphanMissingExport, 'crashed-worker');
 
     app(ProcessReportExports::class)->run();
+    wave2PolishCleanup();
 
-    expect(OwnerFilesystem::exists($owner, $orphanSameExport))->toBeFalse()
-        ->and(OwnerFilesystem::exists($owner, $orphanMissingExport))->toBeFalse()
-        ->and(OwnerFilesystem::exists($owner, (string) $record->storage_path))->toBeTrue();
+    expect(OwnerFilesystem::exists($owner, $orphanSameExport))->toBeTrue()
+        ->and(OwnerFilesystem::exists($owner, $orphanMissingExport))->toBeTrue()
+        ->and(OwnerFilesystem::exists($owner, (string) $record->storage_path))->toBeTrue()
+        ->and(SignalReportExportArtifact::query()->forOwner()->where('export_id', $exportId)->first()?->status)->toBe(ReportExportArtifactStatus::Published);
 });
 
-it('keeps active in-flight export files and deletes stale and malformed files during orphan sweep', function (): void {
+it('keeps active in-flight export files and deletes expired-lease artifacts durably while leaving untracked files alone', function (): void {
     $this->useEngine();
     $property = $this->engineProperty('Wave2 inflight');
     $owner = $this->engineOwner;
@@ -898,8 +934,10 @@ it('keeps active in-flight export files and deletes stale and malformed files du
         'status' => 'processing', 'claim_token' => $activeToken, 'lease_until' => $now->addMinutes(5), 'storage_path' => null,
     ]);
     SignalReportExport::query()->forOwner()->whereKey($staleId)->update([
-        'status' => 'processing', 'claim_token' => $staleToken, 'lease_until' => $now->subMinute(), 'storage_path' => null, 'attempts' => 3,
+        'status' => 'processing', 'claim_token' => $staleToken, 'lease_until' => $now->subMinutes(2), 'storage_path' => null, 'attempts' => 3,
     ]);
+    wave2PolishArtifact($owner, $activeId, $activeToken, ReportExportArtifactStatus::Allocated, $now->addMinutes(5));
+    wave2PolishArtifact($owner, $staleId, $staleToken, ReportExportArtifactStatus::Allocated, $now->subMinutes(2));
 
     $activeRelative = 'signals/exports/' . $activeId . '/' . $activeToken . '.enc';
     $staleRelative = 'signals/exports/' . $staleId . '/' . $staleToken . '.enc';
@@ -909,31 +947,47 @@ it('keeps active in-flight export files and deletes stale and malformed files du
     OwnerFilesystem::put($owner, $strayRelative, 'stray-worker');
 
     app(ProcessReportExports::class)->run();
+    wave2PolishCleanup();
 
     expect(OwnerFilesystem::exists($owner, $activeRelative))->toBeTrue()
         ->and(OwnerFilesystem::exists($owner, $staleRelative))->toBeFalse()
-        ->and(OwnerFilesystem::exists($owner, $strayRelative))->toBeFalse();
+        ->and(OwnerFilesystem::exists($owner, $strayRelative))->toBeTrue();
 });
 
-it('defers orphan export sweeping while an outer transaction is open', function (): void {
+it('retires export artifacts atomically with invalidation and deletes files only via cleanup', function (): void {
     $this->useEngine();
+    $property = $this->engineProperty('Wave2 atomic invalidate');
     $owner = $this->engineOwner;
     expect($owner)->not->toBeNull();
-    $orphan = 'signals/exports/' . Str::uuid7() . '/' . Str::uuid7() . '.enc';
-    OwnerFilesystem::put($owner, $orphan, 'crashed-worker');
+    wave2PolishSeedEvents($property->id);
+    $exportId = wave2PolishRequestExport($owner, $property->id);
+    expect(app(ProcessReportExports::class)->run()['ready'])->toBe(1);
 
-    DB::transaction(static function () use ($owner, $orphan): void {
-        app(ProcessReportExports::class)->run();
+    $storagePath = (string) SignalReportExport::query()->forOwner()->findOrFail($exportId)->storage_path;
 
-        expect(OwnerFilesystem::exists($owner, $orphan))->toBeTrue();
-    });
+    expect(static fn () => DB::transaction(static function () use ($property): void {
+        app(InvalidatePropertyExports::class)->invalidate($property->id);
 
-    app(ProcessReportExports::class)->run();
+        throw new RuntimeException('rollback probe');
+    }))->toThrow(RuntimeException::class, 'rollback probe');
 
-    expect(OwnerFilesystem::exists($owner, $orphan))->toBeFalse();
+    expect(SignalReportExport::query()->forOwner()->whereKey($exportId)->exists())->toBeTrue()
+        ->and(SignalReportExportArtifact::query()->forOwner()->where('export_id', $exportId)->first()?->status)->toBe(ReportExportArtifactStatus::Published)
+        ->and(OwnerFilesystem::exists($owner, $storagePath))->toBeTrue();
+
+    app(InvalidatePropertyExports::class)->invalidate($property->id);
+
+    expect(SignalReportExport::query()->forOwner()->whereKey($exportId)->exists())->toBeFalse()
+        ->and(SignalReportExportArtifact::query()->forOwner()->where('export_id', $exportId)->first()?->status)->toBe(ReportExportArtifactStatus::CleanupPending)
+        ->and(OwnerFilesystem::exists($owner, $storagePath))->toBeTrue();
+
+    wave2PolishCleanup();
+
+    expect(OwnerFilesystem::exists($owner, $storagePath))->toBeFalse()
+        ->and(SignalReportExportArtifact::query()->forOwner()->where('export_id', $exportId)->first()?->status)->toBe(ReportExportArtifactStatus::Deleted);
 });
 
-it('bounds orphan sweeping to paginated passes over many orphan directories', function (): void {
+it('bounds cleanup claims to paginated passes over many retired artifacts', function (): void {
     $this->useEngine();
     $owner = $this->engineOwner;
     expect($owner)->not->toBeNull();
@@ -941,36 +995,43 @@ it('bounds orphan sweeping to paginated passes over many orphan directories', fu
     $paths = [];
 
     foreach (range(1, 125) as $index) {
-        $paths[] = 'signals/exports/' . Str::uuid7() . '/' . Str::uuid7() . '.enc';
+        $exportId = (string) Str::uuid7();
+        $token = (string) Str::uuid7();
+        $paths[] = 'signals/exports/' . $exportId . '/' . $token . '.enc';
+        wave2PolishArtifact($owner, $exportId, $token, ReportExportArtifactStatus::CleanupPending, null, CarbonImmutable::now()->subSecond());
     }
-
-    $paths[] = 'signals/exports/stray-root.enc';
 
     foreach ($paths as $path) {
-        OwnerFilesystem::put($owner, $path, 'crashed-worker');
+        OwnerFilesystem::put($owner, $path, 'retired-worker');
     }
 
-    $processor = app(ProcessReportExports::class);
-    $exitCode = Artisan::call('signals:process-report-exports', ['--sweep-only' => true, '--sweep-limit' => 50]);
+    $stray = 'signals/exports/stray-root.enc';
+    OwnerFilesystem::put($owner, $stray, 'untracked-worker');
+
+    $exitCode = Artisan::call('signals:cleanup-report-export-artifacts', ['--limit' => 50]);
     $commandOutput = json_decode(Artisan::output(), true);
-    $first = is_array($commandOutput) ? (int) ($commandOutput['orphans_swept'] ?? 0) : 0;
+    $first = is_array($commandOutput) ? (int) ($commandOutput['claimed'] ?? 0) : 0;
     $remainingAfterFirst = array_filter($paths, static fn (string $path): bool => OwnerFilesystem::exists($owner, $path));
-    $second = $processor->sweepOrphans(limit: 50);
-    $third = $processor->sweepOrphans(limit: 50);
+    $second = app(CleanupReportExportArtifacts::class)->run(50);
+    $third = app(CleanupReportExportArtifacts::class)->run(50);
     $remaining = array_filter($paths, static fn (string $path): bool => OwnerFilesystem::exists($owner, $path));
+
+    for ($pass = 0; $pass < 20 && $remaining !== []; $pass++) {
+        $extra = app(CleanupReportExportArtifacts::class)->run(50);
+        expect($extra['claimed'])->toBeLessThanOrEqual(50);
+        $remaining = array_filter($paths, static fn (string $path): bool => OwnerFilesystem::exists($owner, $path));
+    }
 
     expect($exitCode)->toBe(0)
         ->and($first)->toBeLessThanOrEqual(50)
-        ->and($first)->toBeGreaterThan(0)
-        ->and($second)->toBeLessThanOrEqual(50)
-        ->and($third)->toBeLessThanOrEqual(50)
         ->and($remainingAfterFirst)->not->toBeEmpty()
-        ->and($first + $second + $third)->toBe(126)
+        ->and($second['claimed'])->toBeLessThanOrEqual(50)
+        ->and($third['claimed'])->toBeLessThanOrEqual(50)
         ->and($remaining)->toBeEmpty()
-        ->and($processor->sweepOrphans(limit: 50))->toBe(0);
+        ->and(OwnerFilesystem::exists($owner, $stray))->toBeTrue();
 });
 
-it('does not delete a concurrently published export during locked orphan reconciliation', function (): void {
+it('does not delete a concurrently published export during locked cleanup recovery', function (): void {
     $this->useEngine();
     $property = $this->engineProperty('Wave2 publish wins');
     $owner = $this->engineOwner;
@@ -985,14 +1046,20 @@ it('does not delete a concurrently published export during locked orphan reconci
         'status' => 'processing', 'claim_token' => $token,
         'lease_until' => CarbonImmutable::now()->subSecond(), 'storage_path' => null, 'attempts' => 1,
     ]);
+    wave2PolishArtifact($owner, $exportId, $token, ReportExportArtifactStatus::Allocated, CarbonImmutable::now()->subSecond());
 
     $results = EngineRace::run([
-        'publisher' => static function (string $dir) use ($exportId, $relative): bool {
-            return DB::transaction(static function () use ($dir, $exportId, $relative): bool {
+        'publisher' => static function (string $dir) use ($exportId, $relative, $token): bool {
+            return DB::transaction(static function () use ($dir, $exportId, $relative, $token): bool {
                 SignalReportExport::query()->forOwner()->whereKey($exportId)->lockForUpdate()->firstOrFail(['id']);
+                SignalReportExportArtifact::query()->forOwner()->where('export_id', $exportId)->where('claim_token', $token)->lockForUpdate()->firstOrFail(['id']);
                 EngineRace::publishDatabasePid($dir . '/publisher.pid');
                 file_put_contents($dir . '/publisher-locked', '1');
                 EngineRace::awaitBlockedPeer($dir . '/sweeper.pid');
+                SignalReportExportArtifact::query()->forOwner()->where('export_id', $exportId)->where('claim_token', $token)->update([
+                    'status' => ReportExportArtifactStatus::Published->value,
+                    'lease_until' => null, 'updated_at' => CarbonImmutable::now(),
+                ]);
                 SignalReportExport::query()->forOwner()->whereKey($exportId)->update([
                     'status' => 'ready', 'storage_path' => $relative,
                     'lease_until' => null, 'updated_at' => CarbonImmutable::now(),
@@ -1001,18 +1068,26 @@ it('does not delete a concurrently published export during locked orphan reconci
                 return true;
             });
         },
-        'sweeper' => static function (string $dir): int {
+        'sweeper' => static function (string $dir) use ($owner, $relative): bool {
             EngineRace::awaitMarker($dir . '/publisher-locked');
             EngineRace::publishDatabasePid($dir . '/sweeper.pid');
+            app(CleanupReportExportArtifacts::class)->run(50);
 
-            return app(ProcessReportExports::class)->sweepOrphans(limit: 50);
+            return OwnerFilesystem::exists($owner, $relative);
         },
     ]);
 
     expect($results['publisher'])->toBeTrue()
-        ->and($results['sweeper'])->toBe(0)
+        ->and($results['sweeper'])->toBeTrue()
         ->and(OwnerFilesystem::exists($owner, $relative))->toBeTrue()
-        ->and(SignalReportExport::query()->forOwner()->whereKey($exportId)->value('status'))->toBe('ready');
+        ->and(SignalReportExport::query()->forOwner()->whereKey($exportId)->value('status'))->toBe('ready')
+        ->and(SignalReportExportArtifact::query()->forOwner()->where('export_id', $exportId)->where('claim_token', $token)->sole()->status)->toBe(ReportExportArtifactStatus::Published);
+
+    app(CleanupReportExportArtifacts::class)->run(50);
+    app(CleanupReportExportArtifacts::class)->run(50);
+
+    expect(OwnerFilesystem::exists($owner, $relative))->toBeTrue()
+        ->and(SignalReportExportArtifact::query()->forOwner()->where('export_id', $exportId)->where('claim_token', $token)->sole()->status)->toBe(ReportExportArtifactStatus::Published);
 
     $download = app(ReadReportExport::class)->download($exportId, $owner);
     ob_start();
@@ -1023,7 +1098,7 @@ it('does not delete a concurrently published export during locked orphan reconci
         ->and($streamed)->toBe($payload);
 });
 
-it('fences an expired lease claim during orphan sweep so the slow publisher cannot land', function (): void {
+it('fences expired generation leases during cleanup recovery so slow publishers cannot land', function (): void {
     $this->useEngine();
     $property = $this->engineProperty('Wave2 fence sweep');
     $owner = $this->engineOwner;
@@ -1039,14 +1114,17 @@ it('fences an expired lease claim during orphan sweep so the slow publisher cann
     OwnerFilesystem::put($owner, $failedRelative, 'slow-worker');
     SignalReportExport::query()->forOwner()->whereKey($pendingId)->update([
         'status' => 'processing', 'claim_token' => $pendingToken,
-        'lease_until' => CarbonImmutable::now()->subSecond(), 'storage_path' => null, 'attempts' => 1,
+        'lease_until' => CarbonImmutable::now()->subMinutes(2), 'storage_path' => null, 'attempts' => 1,
     ]);
     SignalReportExport::query()->forOwner()->whereKey($failedId)->update([
         'status' => 'processing', 'claim_token' => $failedToken,
-        'lease_until' => CarbonImmutable::now()->subSecond(), 'storage_path' => null, 'attempts' => 3,
+        'lease_until' => CarbonImmutable::now()->subMinutes(2), 'storage_path' => null, 'attempts' => 3,
     ]);
+    wave2PolishArtifact($owner, $pendingId, $pendingToken, ReportExportArtifactStatus::Allocated, CarbonImmutable::now()->subMinutes(2));
+    wave2PolishArtifact($owner, $failedId, $failedToken, ReportExportArtifactStatus::Allocated, CarbonImmutable::now()->subMinutes(2));
 
-    $swept = app(ProcessReportExports::class)->sweepOrphans(limit: 50);
+    $cleanup = app(CleanupReportExportArtifacts::class)->run(50);
+    wave2PolishCleanup();
 
     $pending = SignalReportExport::query()->forOwner()->whereKey($pendingId)->firstOrFail();
     $failed = SignalReportExport::query()->forOwner()->whereKey($failedId)->firstOrFail();
@@ -1059,7 +1137,8 @@ it('fences an expired lease claim during orphan sweep so the slow publisher cann
         ->where('lease_until', '>', CarbonImmutable::now())
         ->update(['status' => 'ready', 'storage_path' => $failedRelative]);
 
-    expect($swept)->toBeGreaterThanOrEqual(2)
+    expect($cleanup['recovered_generation_leases'])->toBeGreaterThanOrEqual(2)
+        ->and($cleanup['deleted'])->toBeGreaterThanOrEqual(2)
         ->and(OwnerFilesystem::exists($owner, $pendingRelative))->toBeFalse()
         ->and(OwnerFilesystem::exists($owner, $failedRelative))->toBeFalse()
         ->and($pending->status)->toBe('pending')

@@ -25,6 +25,7 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalInteractionRule;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Reporting\EntryPoints\Console\AggregateDailyMetricsCommand;
+use AIArmada\Signals\Features\Reporting\EntryPoints\Console\CleanupReportExportArtifactsCommand;
 use AIArmada\Signals\Features\Reporting\EntryPoints\Console\ProcessReportExportsCommand;
 use AIArmada\Signals\Features\Reporting\EntryPoints\Console\ProcessSignalProjectionsCommand;
 use AIArmada\Signals\Features\Reporting\Models\SavedSignalReport;
@@ -53,6 +54,7 @@ final class SignalsServiceProvider extends PackageServiceProvider
             ->hasCommand(ProcessSignalInboxCommand::class)
             ->hasCommand(ProcessSignalProjectionsCommand::class)
             ->hasCommand(ProcessReportExportsCommand::class)
+            ->hasCommand(CleanupReportExportArtifactsCommand::class)
             ->hasCommand(SignalsHealthCommand::class)
             ->hasCommand(DiscoverSignalCatalogCommand::class);
 

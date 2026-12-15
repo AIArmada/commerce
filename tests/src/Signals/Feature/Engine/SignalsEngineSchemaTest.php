@@ -22,6 +22,7 @@ use AIArmada\Signals\Features\Reporting\Models\SignalHourlyActor;
 use AIArmada\Signals\Features\Reporting\Models\SignalHourlyMetric;
 use AIArmada\Signals\Features\Reporting\Models\SignalProjectionWork;
 use AIArmada\Signals\Features\Reporting\Models\SignalReportExport;
+use AIArmada\Signals\Features\Reporting\Models\SignalReportExportArtifact;
 use AIArmada\Signals\Features\Reporting\Models\SignalReportSchedule;
 use AIArmada\Signals\Features\Reporting\Models\SignalSegment;
 use Illuminate\Database\Eloquent\Model;
@@ -46,6 +47,7 @@ function engineSignalsModels(): array
         new SignalDailyActor,
         new SignalDashboard,
         new SignalReportExport,
+        new SignalReportExportArtifact,
         new SignalReportSchedule,
         new SignalSegment,
         new SavedSignalReport,
@@ -143,7 +145,16 @@ it('keeps every signals index name within the engine identifier bound', function
         ->and(Schema::hasIndex((new SignalReportExport)->getTable(), 'signal_export_pending_idx'))->toBeTrue()
         ->and(Schema::hasIndex((new SignalReportExport)->getTable(), 'signal_export_processing_idx'))->toBeTrue()
         ->and(Schema::hasIndex((new SignalReportExport)->getTable(), 'signal_export_notice_pending_idx'))->toBeTrue()
-        ->and(Schema::hasIndex((new SignalReportExport)->getTable(), 'signal_export_notice_processing_idx'))->toBeTrue();
+        ->and(Schema::hasIndex((new SignalReportExport)->getTable(), 'signal_export_notice_processing_idx'))->toBeTrue()
+        ->and(Schema::hasColumn((new SignalReportExportArtifact)->getTable(), 'purged_at'))->toBeTrue()
+        ->and(Schema::hasColumn((new SignalReportExportArtifact)->getTable(), 'deleted_at'))->toBeFalse()
+        ->and(Schema::hasIndex((new SignalReportExportArtifact)->getTable(), 'sig_export_art_export_claim_uniq'))->toBeTrue()
+        ->and(Schema::hasIndex((new SignalReportExportArtifact)->getTable(), 'sig_export_art_path_uniq'))->toBeTrue()
+        ->and(Schema::hasIndex((new SignalReportExportArtifact)->getTable(), 'sig_export_art_owner_status_idx'))->toBeTrue()
+        ->and(Schema::hasIndex((new SignalReportExportArtifact)->getTable(), 'sig_export_art_cleanup_due_idx'))->toBeTrue()
+        ->and(Schema::hasIndex((new SignalReportExportArtifact)->getTable(), 'sig_export_art_cleanup_lease_idx'))->toBeTrue()
+        ->and(Schema::hasIndex((new SignalReportExportArtifact)->getTable(), 'sig_export_art_gen_lease_idx'))->toBeTrue()
+        ->and(Schema::hasIndex((new SignalReportExportArtifact)->getTable(), 'sig_export_art_purged_idx'))->toBeTrue();
 
     foreach (engineSignalsTables() as $signalsTable) {
         foreach (Schema::getIndexes($signalsTable) as $index) {
@@ -179,7 +190,7 @@ it('uses UUID v7 identities, JSONB and timezone-aware timestamps without foreign
                 expect($column->data_type)->toBe('jsonb', $table . '.' . $name);
             }
 
-            if (str_ends_with($name, '_at') || in_array($name, ['hour_start', 'session_started_at', 'raw_pruned_before', 'notification_lease_until'], true)) {
+            if (str_ends_with($name, '_at') || in_array($name, ['hour_start', 'session_started_at', 'raw_pruned_before', 'notification_lease_until', 'lease_until'], true)) {
                 expect($column->data_type)->toBe('timestamp with time zone', $table . '.' . $name);
             }
         }

@@ -6,6 +6,7 @@ namespace AIArmada\Signals\Features\Reporting\Queries;
 
 use AIArmada\CommerceSupport\Persistence\OwnerFilesystem;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerReference;
 use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
 use AIArmada\Signals\Features\Reporting\Api\ReportExportRead;
 use AIArmada\Signals\Features\Reporting\Models\SignalReportExport;
@@ -55,7 +56,7 @@ final readonly class ReadReportExport implements ReportExportRead
             throw new ModelNotFoundException;
         }
 
-        $owner = OwnerContext::resolve();
+        $owner = OwnerReference::fromTypeAndId($record->owner_type, $record->owner_id);
         $relativePath = $record->storage_path;
 
         if (! OwnerFilesystem::exists($owner, $relativePath)) {
@@ -99,7 +100,7 @@ final readonly class ReadReportExport implements ReportExportRead
             $record = SignalReportExport::query()->forOwner()->whereKey($id)
                 ->where('requester_type', $requester->getMorphClass())->where('requester_id', (string) $requester->getKey())
                 ->where('expires_at', '>', CarbonImmutable::now())->whereNull('invalidated_at')
-                ->firstOrFail(['id', 'tracked_property_id', 'status', 'format', 'row_count', 'content_bytes', 'expires_at', 'failure_code', 'notification_status', 'storage_path', 'invalidated_at']);
+                ->firstOrFail(['id', 'owner_type', 'owner_id', 'tracked_property_id', 'status', 'format', 'row_count', 'content_bytes', 'expires_at', 'failure_code', 'notification_status', 'storage_path', 'invalidated_at']);
         } catch (InvalidArgumentException) {
             throw new ModelNotFoundException;
         }

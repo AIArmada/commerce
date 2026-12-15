@@ -4,22 +4,25 @@ declare(strict_types=1);
 
 namespace AIArmada\Signals\Features\Reporting\Actions;
 
-use AIArmada\CommerceSupport\Persistence\OwnerCache;
+use AIArmada\CommerceSupport\Contracts\OwnerScopeIdentifiable;
 use AIArmada\CommerceSupport\Persistence\OwnerFilesystem;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerReference;
 use AIArmada\Signals\Features\Ingestion\Api\AnalyticsQuery;
 use AIArmada\Signals\Features\Ingestion\Api\AnalyticsRead;
 use AIArmada\Signals\Features\Reporting\Api\ReportConfiguration;
 use AIArmada\Signals\Features\Reporting\Models\SignalReportExport;
+use AIArmada\Signals\Features\Reporting\Models\SignalReportExportArtifact;
+use AIArmada\Signals\Features\Reporting\Support\ReportExportArtifactStatus;
 use AIArmada\Signals\Features\Reporting\Support\ReportRequester;
 use AIArmada\Signals\Support\AnalyticsExport;
+use AIArmada\Signals\Support\ReportStatementTimeout;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use RuntimeException;
@@ -27,21 +30,23 @@ use Throwable;
 
 final readonly class ProcessReportExports
 {
+    private const STALE_WRITER_GRACE_SECONDS = 60;
+
     public function __construct(private AnalyticsRead $analytics, private ReportConfiguration $configuration) {}
 
     /** @return array{ready: int, retry: int, failed: int, expired: int} */
-    public function run(int $limit = 10, int $sweepLimit = 50): array
+    public function run(int $limit = 10): array
     {
         OwnerContext::assertResolvedOrExplicitGlobal(OwnerContext::resolve(), 'Report export processing requires an owner context.');
-        $owner = OwnerContext::resolve();
         $limit = max(1, min(20, $limit));
         $connection = (new SignalReportExport)->getConnection();
-        $counts = ['ready' => 0, 'retry' => 0, 'failed' => 0, 'expired' => 0];
-        $counts['expired'] = $this->cleanupExpired($owner);
 
-        if ($sweepLimit > 0) {
-            $this->sweepOrphans($sweepLimit);
+        if ($connection->transactionLevel() === 0 && $connection->getPdo()->inTransaction()) {
+            return ['ready' => 0, 'retry' => 0, 'failed' => 0, 'expired' => 0];
         }
+
+        $counts = ['ready' => 0, 'retry' => 0, 'failed' => 0, 'expired' => 0];
+        $counts['expired'] = $this->cleanupExpired();
 
         for ($i = 0; $i < $limit; $i++) {
             $claim = $connection->transaction(fn (): ?array => $this->claim(), attempts: 3);
@@ -59,54 +64,41 @@ final readonly class ProcessReportExports
             $recordId = $claim['id'];
             $claimToken = $claim['token'];
             $attempts = $claim['attempts'];
+            $claimOwnerType = $claim['owner_type'];
+            $claimOwnerId = $claim['owner_id'];
             $relativePath = 'signals/exports/' . $recordId . '/' . $claimToken . '.enc';
             $outcome = null;
 
             try {
                 $record = SignalReportExport::query()->forOwner()->whereKey($recordId)
-                    ->firstOrFail(['id', 'requester_type', 'requester_id', 'tracked_property_id', 'query_specification', 'format', 'status', 'claim_token', 'expires_at', 'invalidated_at']);
+                    ->firstOrFail(['id', 'owner_type', 'owner_id', 'requester_type', 'requester_id', 'tracked_property_id', 'query_specification', 'format', 'status', 'claim_token', 'expires_at', 'invalidated_at']);
                 $requester = ReportRequester::resolve($record->requester_type, $record->requester_id);
 
                 if ($requester === null || ! Gate::forUser($requester)->allows('signal-report.view') || ! Gate::forUser($requester)->allows('signal-report.export')) {
                     throw new AuthorizationException('Requester authorization unavailable.');
                 }
 
-                $result = $connection->transaction(function () use ($record, $connection): array {
-                    $connection->statement("SET LOCAL statement_timeout = '30s'");
-
-                    return $this->queryResult($record);
-                });
+                $result = ReportStatementTimeout::run($connection, fn (): array => $this->queryResult($record), 30_000);
 
                 if ($result['truncated']) {
                     throw new InvalidArgumentException('The report exceeds the export group limit.');
                 }
 
-                [$rowCount, $bytes] = $this->writeEncrypted($owner, $record, $relativePath, $result);
-                $now = CarbonImmutable::now();
-                $updated = SignalReportExport::query()->forOwner()->whereKey($recordId)
-                    ->where('status', 'processing')->where('claim_token', $claimToken)->whereNull('invalidated_at')->where('expires_at', '>', $now)
-                    ->where('lease_until', '>', $now)
-                    ->update(['status' => 'ready', 'storage_path' => $relativePath, 'row_count' => $rowCount, 'content_bytes' => $bytes, 'failure_code' => null, 'lease_until' => null, 'updated_at' => $now]);
-
-                if ($updated === 0) {
-                    OwnerFilesystem::delete($owner, $relativePath);
-                } else {
-                    $outcome = 'ready';
-                }
+                $recordOwner = OwnerReference::fromTypeAndId($record->owner_type, $record->owner_id);
+                [$rowCount, $bytes] = $this->writeEncrypted($recordOwner, $record, $relativePath, $result);
+                $published = $this->publishClaim($recordId, $claimToken, $relativePath, $rowCount, $bytes, $record->owner_type ?? $claimOwnerType, $record->owner_id ?? $claimOwnerId);
+                $outcome = $published ? 'ready' : null;
             } catch (AuthorizationException) {
-                $outcome = $this->failClaim($recordId, $claimToken, ['status' => 'failed', 'failure_code' => 'scope_or_permission_unavailable']) > 0 ? 'failed' : null;
-                OwnerFilesystem::delete($owner, $relativePath);
+                $outcome = $this->failClaimAndRetireArtifact($recordId, $claimToken, ['status' => 'failed', 'failure_code' => 'scope_or_permission_unavailable']) > 0 ? 'failed' : null;
             } catch (InvalidArgumentException | ModelNotFoundException) {
-                $outcome = $this->failClaim($recordId, $claimToken, ['status' => 'failed', 'failure_code' => 'invalid_or_oversize_report']) > 0 ? 'failed' : null;
-                OwnerFilesystem::delete($owner, $relativePath);
+                $outcome = $this->failClaimAndRetireArtifact($recordId, $claimToken, ['status' => 'failed', 'failure_code' => 'invalid_or_oversize_report']) > 0 ? 'failed' : null;
             } catch (Throwable) {
                 $terminal = $attempts >= 3;
-                $updated = $this->failClaim($recordId, $claimToken, [
+                $updated = $this->failClaimAndRetireArtifact($recordId, $claimToken, [
                     'status' => $terminal ? 'failed' : 'pending',
                     'failure_code' => 'generation_failed',
                     'available_at' => CarbonImmutable::now()->addSeconds(60 * $attempts),
                 ]);
-                OwnerFilesystem::delete($owner, $relativePath);
                 $outcome = $updated > 0 ? ($terminal ? 'failed' : 'retry') : null;
             }
 
@@ -118,52 +110,189 @@ final readonly class ProcessReportExports
         return $counts;
     }
 
-    /** @return array{outcome: string, id: string, token: string, attempts: int}|null */
+    /** @return array{outcome: string, id: string, token: string, attempts: int, owner_type: string|null, owner_id: int|string|null}|null */
     private function claim(): ?array
     {
         $now = CarbonImmutable::now();
         $record = SignalReportExport::query()->forOwner()->where('status', 'pending')
             ->where('available_at', '<=', $now)->where('expires_at', '>', $now)->whereNull('invalidated_at')
             ->orderBy('available_at')->orderBy('id')->lock('FOR UPDATE SKIP LOCKED')
-            ->first(['id', 'owner_type', 'owner_id', 'status', 'attempts', 'available_at', 'expires_at', 'lease_until', 'invalidated_at']);
+            ->first(['id', 'owner_type', 'owner_id', 'status', 'attempts', 'available_at', 'expires_at', 'claim_token', 'lease_until', 'invalidated_at']);
 
         if ($record === null) {
             $record = SignalReportExport::query()->forOwner()->where('status', 'processing')
                 ->where('lease_until', '<=', $now)->where('expires_at', '>', $now)->whereNull('invalidated_at')
                 ->orderBy('lease_until')->orderBy('id')->lock('FOR UPDATE SKIP LOCKED')
-                ->first(['id', 'owner_type', 'owner_id', 'status', 'attempts', 'available_at', 'expires_at', 'lease_until', 'invalidated_at']);
+                ->first(['id', 'owner_type', 'owner_id', 'status', 'attempts', 'available_at', 'expires_at', 'claim_token', 'lease_until', 'invalidated_at']);
 
             if ($record === null) {
                 return null;
             }
 
+            $previousToken = $record->claim_token;
+
+            if ($previousToken !== null && $previousToken !== '') {
+                $artifact = SignalReportExportArtifact::query()->forOwner()
+                    ->where('export_id', $record->id)->where('claim_token', $previousToken)
+                    ->where('status', ReportExportArtifactStatus::Allocated)->lockForUpdate()->first();
+
+                if ($artifact !== null) {
+                    $artifact->fill([
+                        'status' => ReportExportArtifactStatus::CleanupPending,
+                        'retired_at' => $now,
+                        'cleanup_available_at' => $this->staleWriterDeadline($artifact->lease_until, $now),
+                        'lease_until' => null,
+                    ])->save();
+                }
+            }
+
             if ($record->attempts >= 3) {
                 $record->fill(['status' => 'failed', 'failure_code' => 'lease_expired', 'claim_token' => null, 'lease_until' => null])->save();
 
-                return ['outcome' => 'failed', 'id' => $record->id, 'token' => '', 'attempts' => $record->attempts];
+                return ['outcome' => 'failed', 'id' => $record->id, 'token' => '', 'attempts' => $record->attempts, 'owner_type' => $record->owner_type, 'owner_id' => $record->owner_id];
             }
         }
 
         $token = (string) Str::uuid7();
+        $leaseUntil = $now->addMinutes(5);
         $record->attempts++;
-        $record->fill(['status' => 'processing', 'claim_token' => $token, 'lease_until' => $now->addMinutes(5)])->save();
+        $record->fill(['status' => 'processing', 'claim_token' => $token, 'lease_until' => $leaseUntil])->save();
+        $this->createArtifact($record, $token, $leaseUntil);
 
-        return ['outcome' => 'claimed', 'id' => $record->id, 'token' => $token, 'attempts' => $record->attempts];
+        return ['outcome' => 'claimed', 'id' => $record->id, 'token' => $token, 'attempts' => $record->attempts, 'owner_type' => $record->owner_type, 'owner_id' => $record->owner_id];
+    }
+
+    private function createArtifact(SignalReportExport $record, string $token, CarbonImmutable $leaseUntil): void
+    {
+        $artifact = new SignalReportExportArtifact;
+        $artifact->forceFill([
+            'owner_type' => $record->owner_type,
+            'owner_id' => $record->owner_id,
+            'export_id' => $record->id,
+            'claim_token' => $token,
+            'storage_path' => 'signals/exports/' . $record->id . '/' . $token . '.enc',
+            'status' => ReportExportArtifactStatus::Allocated,
+            'lease_until' => $leaseUntil,
+        ]);
+        $artifact->save();
+    }
+
+    private function staleWriterDeadline(?CarbonImmutable $leaseUntil, CarbonImmutable $now): CarbonImmutable
+    {
+        $deadline = ($leaseUntil ?? $now)->addSeconds(self::STALE_WRITER_GRACE_SECONDS);
+
+        return $deadline->greaterThan($now) ? $deadline : $now;
+    }
+
+    private function publishClaim(string $recordId, string $claimToken, string $relativePath, int $rowCount, int $bytes, ?string $ownerType = null, int | string | null $ownerId = null): bool
+    {
+        $connection = (new SignalReportExport)->getConnection();
+
+        return $connection->transaction(function () use ($recordId, $claimToken, $relativePath, $rowCount, $bytes, $ownerType, $ownerId): bool {
+            $now = CarbonImmutable::now();
+            $export = SignalReportExport::query()->forOwner()->whereKey($recordId)->lockForUpdate()->first();
+            $artifact = SignalReportExportArtifact::query()->withoutOwnerScope()
+                ->where('export_id', $recordId)->where('claim_token', $claimToken)->lockForUpdate()->first();
+
+            $valid = $export !== null
+                && $artifact !== null
+                && $export->status === 'processing'
+                && $export->claim_token === $claimToken
+                && $export->invalidated_at === null
+                && $export->expires_at->greaterThan($now)
+                && $export->lease_until !== null
+                && $export->lease_until->greaterThan($now)
+                && $artifact->status === ReportExportArtifactStatus::Allocated;
+
+            if ($valid) {
+                $artifact->fill([
+                    'status' => ReportExportArtifactStatus::Published,
+                    'content_bytes' => $bytes,
+                    'lease_until' => null,
+                ])->save();
+                $export->fill([
+                    'status' => 'ready',
+                    'storage_path' => $relativePath,
+                    'row_count' => $rowCount,
+                    'content_bytes' => $bytes,
+                    'failure_code' => null,
+                    'lease_until' => null,
+                ])->save();
+
+                return true;
+            }
+
+            if ($artifact !== null && $artifact->status !== ReportExportArtifactStatus::Published) {
+                SignalReportExportArtifact::query()->withoutOwnerScope()->whereKey($artifact->id)->update([
+                    'status' => ReportExportArtifactStatus::CleanupPending->value,
+                    'cleanup_token' => null,
+                    'lease_until' => null,
+                    'purged_at' => null,
+                    'retired_at' => $artifact->retired_at ?? $now,
+                    'cleanup_available_at' => $now,
+                    'content_bytes' => $bytes,
+                    'updated_at' => $now,
+                ]);
+            } elseif ($artifact === null) {
+                SignalReportExportArtifact::query()->withoutOwnerScope()->insertOrIgnore([
+                    'id' => (string) Str::uuid7(),
+                    'owner_type' => $ownerType ?? $export?->owner_type,
+                    'owner_id' => $ownerId ?? $export?->owner_id,
+                    'export_id' => $recordId,
+                    'claim_token' => $claimToken,
+                    'storage_path' => $relativePath,
+                    'status' => ReportExportArtifactStatus::CleanupPending->value,
+                    'content_bytes' => $bytes,
+                    'retired_at' => $now,
+                    'cleanup_available_at' => $now,
+                    'cleanup_attempts' => 0,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+            }
+
+            return false;
+        }, attempts: 3);
     }
 
     /** @param  array<string, mixed>  $values */
-    private function failClaim(string $recordId, string $claimToken, array $values): int
+    private function failClaimAndRetireArtifact(string $recordId, string $claimToken, array $values): int
     {
-        return SignalReportExport::query()->forOwner()->whereKey($recordId)
-            ->where('status', 'processing')->where('claim_token', $claimToken)->whereNull('invalidated_at')
-            ->update([...$values, 'claim_token' => null, 'lease_until' => null, 'updated_at' => CarbonImmutable::now()]);
+        $connection = (new SignalReportExport)->getConnection();
+
+        return $connection->transaction(function () use ($recordId, $claimToken, $values): int {
+            $now = CarbonImmutable::now();
+            SignalReportExport::query()->forOwner()->whereKey($recordId)->lockForUpdate()->first(['id']);
+            $artifact = SignalReportExportArtifact::query()->withoutOwnerScope()
+                ->where('export_id', $recordId)->where('claim_token', $claimToken)
+                ->whereIn('status', [ReportExportArtifactStatus::Allocated, ReportExportArtifactStatus::CleanupPending, ReportExportArtifactStatus::CleanupProcessing, ReportExportArtifactStatus::Deleted])
+                ->lockForUpdate()->first();
+
+            $updated = SignalReportExport::query()->forOwner()->whereKey($recordId)
+                ->where('status', 'processing')->where('claim_token', $claimToken)->whereNull('invalidated_at')
+                ->update([...$values, 'claim_token' => null, 'lease_until' => null, 'updated_at' => $now]);
+
+            if ($artifact !== null) {
+                SignalReportExportArtifact::query()->withoutOwnerScope()->whereKey($artifact->id)->update([
+                    'status' => ReportExportArtifactStatus::CleanupPending->value,
+                    'cleanup_token' => null,
+                    'lease_until' => null,
+                    'purged_at' => null,
+                    'retired_at' => $artifact->retired_at ?? $now,
+                    'cleanup_available_at' => $now,
+                    'updated_at' => $now,
+                ]);
+            }
+
+            return $updated;
+        }, attempts: 3);
     }
 
     /**
      * @param  array{rows: list<array{dimensions: array<string, string|null>, value: string|null}>, truncated: bool, currency: string|null}  $result
      * @return array{0: int, 1: int}
      */
-    private function writeEncrypted(?Model $owner, SignalReportExport $record, string $relativePath, array $result): array
+    private function writeEncrypted(Model | OwnerScopeIdentifiable | null $owner, SignalReportExport $record, string $relativePath, array $result): array
     {
         $temp = fopen('php://temp', 'r+b');
 
@@ -218,305 +347,44 @@ final readonly class ProcessReportExports
         return $this->analytics->queryForExport($query);
     }
 
-    private function cleanupExpired(?Model $owner): int
+    private function cleanupExpired(): int
     {
         $connection = (new SignalReportExport)->getConnection();
 
-        return $connection->transaction(function () use ($owner, $connection): int {
+        return $connection->transaction(function (): int {
+            $now = CarbonImmutable::now();
             $rows = SignalReportExport::query()->forOwner()
-                ->where('expires_at', '<=', CarbonImmutable::now())
+                ->where('expires_at', '<=', $now)
                 ->orderBy('expires_at')->orderBy('id')->limit(100)->lock('FOR UPDATE SKIP LOCKED')
-                ->get(['id', 'storage_path']);
+                ->get(['id']);
 
             if ($rows->isEmpty()) {
                 return 0;
             }
 
             $ids = $rows->pluck('id')->all();
-            $paths = $rows->pluck('storage_path')->all();
-            $deleted = SignalReportExport::query()->forOwner()->whereKey($ids)->delete();
+            $artifacts = SignalReportExportArtifact::query()->forOwner()
+                ->whereIn('export_id', $ids)
+                ->whereIn('status', [ReportExportArtifactStatus::Allocated, ReportExportArtifactStatus::Published])
+                ->orderBy('id')->lockForUpdate()->get();
 
-            $connection->afterCommit(function () use ($owner, $ids, $paths): void {
-                foreach ($paths as $path) {
-                    if (is_string($path) && $path !== '') {
-                        try {
-                            OwnerFilesystem::delete($owner, $path);
-                        } catch (Throwable $e) {
-                            report($e);
-                        }
-                    }
-                }
+            foreach ($artifacts as $artifact) {
+                $this->retireArtifact($artifact, $now);
+            }
 
-                foreach ($ids as $id) {
-                    try {
-                        $this->deleteExportDirectory($owner, $id);
-                    } catch (Throwable $e) {
-                        report($e);
-                    }
-                }
-            });
-
-            return $deleted;
-        });
+            return SignalReportExport::query()->forOwner()->whereKey($ids)->delete();
+        }, attempts: 3);
     }
 
-    public function sweepOrphans(int $limit = 100): int
+    private function retireArtifact(SignalReportExportArtifact $artifact, CarbonImmutable $now): void
     {
-        OwnerContext::assertResolvedOrExplicitGlobal(OwnerContext::resolve(), 'Report export orphan sweep requires an owner context.');
-        $owner = OwnerContext::resolve();
-        $connection = (new SignalReportExport)->getConnection();
-
-        if ($connection->transactionLevel() > 0 || $connection->getPdo()->inTransaction()) {
-            return 0;
-        }
-
-        $budget = max(1, min(100, $limit));
-        $deleted = 0;
-        $base = OwnerFilesystem::path($owner, 'signals/exports');
-        $disk = Storage::disk(config('commerce-support.filesystem.disk'));
-
-        try {
-            $rootFiles = $disk->files($base);
-        } catch (Throwable $e) {
-            report($e);
-
-            return 0;
-        }
-
-        sort($rootFiles, SORT_STRING);
-
-        foreach (array_slice($rootFiles, 0, $budget) as $file) {
-            if (! str_ends_with($file, '.enc')) {
-                continue;
-            }
-
-            try {
-                OwnerFilesystem::delete($owner, 'signals/exports/' . basename($file));
-            } catch (Throwable $e) {
-                report($e);
-
-                continue;
-            }
-
-            $deleted++;
-            $budget--;
-
-            if ($budget === 0) {
-                break;
-            }
-        }
-
-        if ($budget === 0) {
-            return $deleted;
-        }
-
-        try {
-            $directories = $disk->directories($base);
-        } catch (Throwable $e) {
-            report($e);
-
-            return $deleted;
-        }
-
-        sort($directories, SORT_STRING);
-
-        if ($directories === []) {
-            OwnerCache::forget($owner, 'signals.exports.orphan_sweep_cursor');
-
-            return $deleted;
-        }
-
-        $directoryByName = [];
-        $basenames = [];
-
-        foreach ($directories as $directory) {
-            $name = basename($directory);
-            $directoryByName[$name] = $directory;
-            $basenames[] = $name;
-        }
-
-        $cursor = OwnerCache::get($owner, 'signals.exports.orphan_sweep_cursor');
-        $cursorString = is_string($cursor) && $cursor !== '' ? $cursor : null;
-        $after = $cursorString === null
-            ? $basenames
-            : array_values(array_filter($basenames, static fn (string $name): bool => strcmp($name, $cursorString) > 0));
-        $selectedNames = array_slice($after, 0, $budget);
-
-        if (count($after) < $budget) {
-            $before = array_values(array_filter($basenames, static fn (string $name): bool => ! in_array($name, $selectedNames, true)));
-            $selectedNames = [...$selectedNames, ...array_slice($before, 0, $budget - count($selectedNames))];
-        }
-
-        $lastSelected = $selectedNames === [] ? null : $selectedNames[array_key_last($selectedNames)];
-
-        if ($selectedNames === [] || count($selectedNames) >= count($basenames) || $lastSelected === $basenames[array_key_last($basenames)]) {
-            OwnerCache::forget($owner, 'signals.exports.orphan_sweep_cursor');
-        } else {
-            OwnerCache::put($owner, 'signals.exports.orphan_sweep_cursor', $lastSelected);
-        }
-
-        $validIds = [];
-        $candidates = [];
-
-        foreach ($selectedNames as $name) {
-            try {
-                $files = $disk->files($directoryByName[$name]);
-            } catch (Throwable $e) {
-                report($e);
-
-                continue;
-            }
-
-            sort($files, SORT_STRING);
-
-            if ($files === []) {
-                if (! Str::isUuid($name) || ! SignalReportExport::query()->forOwner()->whereKey($name)->whereNull('invalidated_at')->exists()) {
-                    try {
-                        $disk->deleteDirectory($directoryByName[$name]);
-                    } catch (Throwable $e) {
-                        report($e);
-                    }
-                }
-
-                continue;
-            }
-
-            foreach ($files as $file) {
-                if (! str_ends_with($file, '.enc')) {
-                    continue;
-                }
-
-                $filename = basename($file);
-                $relative = 'signals/exports/' . $name . '/' . $filename;
-
-                if (! Str::isUuid($name)) {
-                    try {
-                        OwnerFilesystem::delete($owner, $relative);
-                        $deleted++;
-                    } catch (Throwable $e) {
-                        report($e);
-                    }
-
-                    continue;
-                }
-
-                $validIds[] = $name;
-                $candidates[] = [$name, $relative];
-            }
-        }
-
-        if ($candidates === []) {
-            return $deleted;
-        }
-
-        $validIds = array_values(array_unique($validIds));
-        $now = CarbonImmutable::now();
-        $exports = SignalReportExport::query()->forOwner()->whereIn('id', $validIds)
-            ->get(['id', 'status', 'claim_token', 'lease_until', 'storage_path', 'invalidated_at'])->keyBy('id');
-
-        foreach ($candidates as [$exportId, $relative]) {
-            $row = $exports->get($exportId);
-
-            if ($row instanceof SignalReportExport && $row->invalidated_at === null && $row->storage_path === $relative) {
-                continue;
-            }
-
-            if (
-                $row instanceof SignalReportExport
-                && $row->status === 'processing'
-                && $row->invalidated_at === null
-                && is_string($row->claim_token)
-                && $row->claim_token !== ''
-                && $row->lease_until !== null
-                && $row->lease_until->greaterThan($now)
-                && $relative === 'signals/exports/' . $row->id . '/' . $row->claim_token . '.enc'
-            ) {
-                continue;
-            }
-
-            if ($this->reconcileExportFile($owner, $exportId, $relative)) {
-                $deleted++;
-            }
-        }
-
-        return $deleted;
-    }
-
-    private function reconcileExportFile(?Model $owner, string $exportId, string $relative): bool
-    {
-        $connection = (new SignalReportExport)->getConnection();
-
-        return $connection->transaction(function () use ($owner, $connection, $exportId, $relative): bool {
-            $authoritative = SignalReportExport::query()->forOwner()->whereKey($exportId)
-                ->lockForUpdate()->first(['id', 'owner_type', 'owner_id', 'status', 'attempts', 'claim_token', 'lease_until', 'storage_path', 'invalidated_at']);
-            $now = CarbonImmutable::now();
-
-            if ($authoritative instanceof SignalReportExport && $authoritative->invalidated_at === null && $authoritative->storage_path === $relative) {
-                return false;
-            }
-
-            if (
-                $authoritative instanceof SignalReportExport
-                && $authoritative->status === 'processing'
-                && $authoritative->invalidated_at === null
-                && is_string($authoritative->claim_token)
-                && $authoritative->claim_token !== ''
-                && $authoritative->lease_until !== null
-                && $authoritative->lease_until->greaterThan($now)
-                && $relative === 'signals/exports/' . $authoritative->id . '/' . $authoritative->claim_token . '.enc'
-            ) {
-                return false;
-            }
-
-            if (
-                $authoritative instanceof SignalReportExport
-                && $authoritative->status === 'processing'
-                && $authoritative->invalidated_at === null
-                && is_string($authoritative->claim_token)
-                && $authoritative->claim_token !== ''
-                && $relative === 'signals/exports/' . $authoritative->id . '/' . $authoritative->claim_token . '.enc'
-            ) {
-                if ($authoritative->attempts >= 3) {
-                    $authoritative->fill(['status' => 'failed', 'failure_code' => 'lease_expired', 'claim_token' => null, 'lease_until' => null, 'updated_at' => $now])->save();
-                } else {
-                    $authoritative->fill(['status' => 'pending', 'claim_token' => null, 'lease_until' => null, 'available_at' => $now, 'updated_at' => $now])->save();
-                }
-            }
-
-            $removeEmptyDir = ! ($authoritative instanceof SignalReportExport) || $authoritative->invalidated_at !== null;
-
-            $connection->afterCommit(static function () use ($owner, $relative, $exportId, $removeEmptyDir): void {
-                try {
-                    OwnerFilesystem::delete($owner, $relative);
-
-                    if (! $removeEmptyDir) {
-                        return;
-                    }
-
-                    $disk = Storage::disk(config('commerce-support.filesystem.disk'));
-                    $directory = OwnerFilesystem::path($owner, 'signals/exports/' . $exportId);
-
-                    if ($disk->files($directory) === []) {
-                        $disk->deleteDirectory($directory);
-                    }
-                } catch (Throwable $e) {
-                    report($e);
-                }
-            });
-
-            return true;
-        });
-    }
-
-    private function deleteExportDirectory(?Model $owner, string $exportId): void
-    {
-        $disk = Storage::disk(config('commerce-support.filesystem.disk'));
-        $directory = OwnerFilesystem::path($owner, 'signals/exports/' . $exportId);
-
-        foreach ($disk->files($directory) as $file) {
-            $disk->delete($file);
-        }
-
-        $disk->deleteDirectory($directory);
+        $artifact->fill([
+            'status' => ReportExportArtifactStatus::CleanupPending,
+            'retired_at' => $now,
+            'cleanup_available_at' => $artifact->status === ReportExportArtifactStatus::Published
+                ? $now
+                : $this->staleWriterDeadline($artifact->lease_until, $now),
+            'lease_until' => null,
+        ])->save();
     }
 }
