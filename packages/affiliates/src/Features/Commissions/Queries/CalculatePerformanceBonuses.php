@@ -61,7 +61,7 @@ final readonly class CalculatePerformanceBonuses implements PerformanceBonusCalc
             return [];
         }
 
-        $currencies = app(AffiliateBonusReader::class)->currencies(array_values(array_unique(array_column($bonuses, 'affiliate_id'))));
+        $currencies = app(AffiliateBonusReader::class)->currencies(array_values(array_unique(array_column($bonuses, 'affiliate_id'))), $includeGlobal);
 
         foreach ($bonuses as &$bonus) {
             if (! array_key_exists($bonus['affiliate_id'], $currencies)) {

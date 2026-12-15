@@ -105,9 +105,11 @@ final readonly class ReadConversionReporting implements ConversionReportingReade
             })
             ->groupBy("{$affiliatesTable}.id", "{$affiliatesTable}.name", "{$conversionsTable}.commission_currency");
 
-        if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
+        $config = OwnerScopeConfigFactory::fromConfig('affiliates.owner');
+
+        if ($config->enabled) {
             $includeGlobal = $includeGlobal && ! OwnerScopeOverride::suppressIncludeGlobal();
-            $owner = OwnerContext::resolve();
+            $owner = OwnerContext::resolveConfigured($config);
             OwnerContext::assertResolvedOrExplicitGlobal(
                 $owner,
                 'Performance bonus queries require an owner context or explicit global context.',

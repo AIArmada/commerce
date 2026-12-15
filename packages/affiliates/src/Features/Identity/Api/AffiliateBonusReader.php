@@ -15,7 +15,7 @@ interface AffiliateBonusReader
      * @param  list<string>  $ids
      * @return array<string, string|null>
      */
-    public function currencies(array $ids): array;
+    public function currencies(array $ids, bool $includeGlobal): array;
 
     /** @return iterable<AffiliateBonusCandidate> */
     public function recruiters(CarbonImmutable $from, CarbonImmutable $to, int $minimum, bool $includeGlobal): iterable;
