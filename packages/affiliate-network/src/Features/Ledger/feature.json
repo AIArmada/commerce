@@ -23,6 +23,7 @@
     "EntryPoints/Listeners/RecordProvisionalNetworkConversion.php",
     "Actions/AdjustConversionLeg.php",
     "Actions/LockMaturedLegs.php",
+    "Actions/AuthorizeMerchantLedgerAccess.php",
     "Actions/ReverseConversionLeg.php",
     "Queries/LedgerReconciliationQuery.php",
     "Actions/AllocateMerchantCredit.php",

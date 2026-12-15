@@ -315,6 +315,26 @@ final readonly class ProcessAffiliatePayout
         ?string $leaseExpiresAt = null,
         ?string $knownReference = null,
     ): PayoutResult {
+        try {
+            return $this->persistResult($payout, $result, $notes, $leaseExpiresAt, $knownReference);
+        } catch (PayoutCompletionBlockedException $exception) {
+            return $this->persistResult(
+                $payout,
+                PayoutResult::unknown('PAYOUT_COMPLETION_BLOCKED', $result->externalReference ?? $knownReference),
+                'Completion blocked: ' . $exception->getMessage(),
+                $leaseExpiresAt,
+                $knownReference,
+            );
+        }
+    }
+
+    private function persistResult(
+        AffiliatePayout $payout,
+        PayoutResult $result,
+        ?string $notes,
+        ?string $leaseExpiresAt,
+        ?string $knownReference,
+    ): PayoutResult {
         if ($result->getStatus() === 'completed' && mb_trim((string) $result->externalReference) === '') {
             $result = PayoutResult::unknown('MISSING_PROVIDER_REFERENCE', $knownReference);
         }

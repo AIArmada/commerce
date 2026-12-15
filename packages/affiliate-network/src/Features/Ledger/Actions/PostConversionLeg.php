@@ -276,9 +276,23 @@ final class PostConversionLeg
                     }
 
                     $externalService = app(VerifyExternalServiceOutcome::class)->execute(new ExternalServiceSubject(
-                        'post', $siteId, $offerId, $affiliateId, $externalReference, $eventType, $externalReference,
-                        0, $revenueMinor, mb_strtoupper($currency), 0, $externalCommission->commissionMinor,
-                        $externalCommission->currency, $externalCommission->evidenceReference, $linkId, $couponCode, $occurredAt,
+                        'post',
+                        $siteId,
+                        $offerId,
+                        $affiliateId,
+                        $externalReference,
+                        $eventType,
+                        $externalReference,
+                        0,
+                        $revenueMinor,
+                        mb_strtoupper($currency),
+                        0,
+                        $externalCommission->commissionMinor,
+                        $externalCommission->currency,
+                        $externalCommission->evidenceReference,
+                        $linkId,
+                        $couponCode,
+                        $occurredAt,
                     ));
                     $metadata['external_service_evidence'] = $externalService->audit();
                 }

@@ -315,11 +315,14 @@ pest()->in(
     'src/Affiliates/Feature/PayoutCompletionGuardsTest.php',
     'src/Affiliates/Feature/PayoutReconciliationLeaseTest.php',
     'src/Affiliates/Unit/PayoutHomogeneityTest.php',
+    'src/Affiliates/Unit/PayoutProviderIdempotencyTest.php',
+    'src/Affiliates/Unit/PayoutReversalLeaseTest.php',
     'src/Affiliates/Unit/PayoutReconciliationServiceTest.php',
     'src/Affiliates/Unit/PayoutStatusGateTest.php',
     'src/Affiliates/Unit/RegressionTest.php',
     'src/FilamentAffiliates/Unit/AffiliatePayoutsTableTest.php',
     'src/FilamentAffiliates/Unit/CreateAffiliatePayoutPageTest.php',
+    'src/FilamentAffiliates/Unit/ProcessAffiliatePayoutTest.php',
 )->beforeEach(function (): void {
     app()->instance(PayoutSettlementVerifier::class, new FixturePayoutSettlementVerifier);
 });

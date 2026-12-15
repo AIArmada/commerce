@@ -42,7 +42,7 @@ final readonly class VerifiedExternalServiceEvidence
             'identity' => $this->key(),
             'terms' => $this->subject->fingerprint(),
             'approval' => hash('sha256', $this->approvalReference),
-            'occurred_at' => $this->occurredAt->utc()->toISOString(),
+            'occurred_at' => $this->occurredAt->utc()->format('Y-m-d\TH:i:s.u\Z'),
         ];
     }
 }

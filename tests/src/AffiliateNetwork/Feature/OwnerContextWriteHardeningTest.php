@@ -19,6 +19,7 @@ use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 
 /**
@@ -170,6 +171,8 @@ test('rejects fulfillment for a leg whose creator owner was deleted', function (
 });
 
 test('merchant maturity entry point is restricted to the exact authorized offer and owner', function (): void {
+    config()->set('affiliate-network.owner.enabled', true);
+    config()->set('affiliate-network.owner.include_global', false);
     [$merchant, $creator, $site, $affiliate] = writeOwnerFixtures('merchant-scope-a');
     [$otherMerchant, $otherCreator, $otherSite, $otherAffiliate] = writeOwnerFixtures('merchant-scope-b');
     $offer = writeOwnerOffer($merchant, $site, ['locking_days' => 2]);
@@ -180,8 +183,8 @@ test('merchant maturity entry point is restricted to the exact authorized offer 
     OwnerContext::withOwner($otherCreator, fn () => $other->forceFill(['status' => LegStatus::Pending, 'locks_at' => CarbonImmutable::now()->subDay()])->save());
 
     OwnerContext::withOwner($merchant, function () use ($offer, $otherOffer, $other, $leg): void {
-        expect(fn () => app(AuthorizeMerchantLedgerAccess::class)->leg($other))->toThrow(\Illuminate\Auth\Access\AuthorizationException::class)
-            ->and(fn () => app(LockMaturedLegs::class)->forMerchantOffer((string) $otherOffer->getKey()))->toThrow(\Illuminate\Auth\Access\AuthorizationException::class)
+        expect(fn () => app(AuthorizeMerchantLedgerAccess::class)->leg($other))->toThrow(AuthorizationException::class)
+            ->and(fn () => app(LockMaturedLegs::class)->forMerchantOffer((string) $otherOffer->getKey()))->toThrow(AuthorizationException::class)
             ->and(app(LockMaturedLegs::class)->forMerchantOffer((string) $offer->getKey()))->toBe([$leg->id]);
     });
 

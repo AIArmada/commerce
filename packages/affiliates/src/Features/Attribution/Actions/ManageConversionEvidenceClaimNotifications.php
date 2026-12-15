@@ -130,6 +130,7 @@ final class ManageConversionEvidenceClaimNotifications implements ConversionEvid
             }
 
             $record = new ConversionEvidenceClaimNotificationRecord($notification->event_id, $notification->claim_id, $notification->scope_reference, $notification->version, $notification->action, $notification->status);
+
             try {
                 $success = $transport->deliver($record);
             } catch (Throwable $exception) {

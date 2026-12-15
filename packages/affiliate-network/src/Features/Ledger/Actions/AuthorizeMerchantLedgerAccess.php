@@ -18,7 +18,7 @@ final readonly class AuthorizeMerchantLedgerAccess
     public function offer(string $offerId): string
     {
         $offer = $this->catalog->findOfferUnscoped($offerId);
-        if ($offer === null || $offer->siteId === null) {
+        if ($offer === null) {
             throw new AuthorizationException('Merchant ledger offer is not accessible.');
         }
 

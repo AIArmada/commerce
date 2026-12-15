@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Affiliates\Contracts\PayoutProcessorInterface;
 use AIArmada\Affiliates\Contracts\PayoutProcessorRegistry;
+use AIArmada\Affiliates\Contracts\PayoutSettlementVerifier;
 use AIArmada\Affiliates\Data\PayoutRequest;
 use AIArmada\Affiliates\Data\PayoutResult;
 use AIArmada\Affiliates\Data\PayoutStatusResult;
@@ -527,3 +528,18 @@ test('operator status changes cannot settle or release an unresolved provider op
         ->and($operation->fresh()->funds_released_at)->toBeNull()
         ->and(AffiliateConversion::query()->where('affiliate_payout_id', $payout->id)->firstOrFail()->status->equals(ApprovedConversion::class))->toBeTrue();
 })->with(['submitting', 'submitted', 'unknown', 'reversing'])->with(['completed', 'failed', 'cancelled']);
+
+test('unverified provider completion preserves the reference and reserved funds', function (): void {
+    $affiliate = createProcessPayoutAffiliate();
+    $payout = createProcessPayout($affiliate);
+    useFakeSuccessProcessor();
+    app()->forgetInstance(PayoutSettlementVerifier::class);
+
+    $result = app(ProcessAffiliatePayout::class)->handle($payout);
+    $operation = AffiliatePayoutOperation::query()->findOrFail($payout->affiliate_payout_operation_id);
+
+    expect($result->failureCode)->toBe('PAYOUT_COMPLETION_BLOCKED')
+        ->and($payout->fresh()->status->equals(ProcessingPayout::class))->toBeTrue()
+        ->and($operation->provider_reference)->not->toBeNull()
+        ->and($operation->funds_released_at)->toBeNull();
+});

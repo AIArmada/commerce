@@ -119,6 +119,7 @@ it('delivers only through an authorized host transport and retries unacknowledge
             ->and($attempts)->toBe([]);
 
         DB::commit();
+
         try {
             expect($notifications->deliverPending('merchant-1'))->toBe(1)
                 ->and($notifications->pending('merchant-1'))->toEqual([$pending[0]])
