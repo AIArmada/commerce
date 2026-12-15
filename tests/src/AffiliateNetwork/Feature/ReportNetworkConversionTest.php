@@ -52,6 +52,7 @@ use AIArmada\Orders\Models\Order;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 function postbackRequest(array $payload, ?string $token): Request
@@ -1253,7 +1254,12 @@ test('external paid service requires independent network owned verification and 
         ->and(NetworkConversionLeg::query()->exists())->toBeFalse();
 
     $verifier = Mockery::mock(ExternalServiceEvidenceVerifier::class);
-    $verifier->shouldReceive('verify')->andReturnUsing(fn (ExternalServiceSubject $subject): VerifiedExternalServiceEvidence => new VerifiedExternalServiceEvidence($subject, 'verified-pos', 'external-service-event', 'approved-service-terms', $subject->originalOccurredAt));
+    $baseline = DB::transactionLevel();
+    $verifier->shouldReceive('verify')->twice()->andReturnUsing(function (ExternalServiceSubject $subject) use ($baseline): VerifiedExternalServiceEvidence {
+        expect(DB::transactionLevel())->toBe($baseline);
+
+        return new VerifiedExternalServiceEvidence($subject, 'verified-pos', 'external-service-event', 'approved-service-terms', $subject->originalOccurredAt);
+    });
     app()->instance(ExternalServiceEvidenceVerifier::class, $verifier);
     expect(reportConversion($payload, 'site-secret')->getStatusCode())->toBe(200)
         ->and(reportConversion($payload, 'site-secret')->getData(true)['duplicate'])->toBeTrue()
@@ -1271,8 +1277,9 @@ test('external paid service requires independent network owned verification and 
         ->and(NetworkConversionLeg::query()->count())->toBe(1);
 
     $correctionVerifier = Mockery::mock(ExternalServiceEvidenceVerifier::class);
-    $correctionVerifier->shouldReceive('verify')->twice()->andReturnUsing(function (ExternalServiceSubject $subject) use ($leg): VerifiedExternalServiceEvidence {
-        expect($subject->originalEvidenceKey)->toBe($leg->external_service_evidence_key);
+    $correctionVerifier->shouldReceive('verify')->twice()->andReturnUsing(function (ExternalServiceSubject $subject) use ($leg, $baseline): VerifiedExternalServiceEvidence {
+        expect(DB::transactionLevel())->toBe($baseline)
+            ->and($subject->originalEvidenceKey)->toBe($leg->external_service_evidence_key);
 
         return new VerifiedExternalServiceEvidence($subject, 'verified-pos', 'correction-' . $subject->operationReference, 'approved-correction-terms', CarbonImmutable::now());
     });
@@ -1286,4 +1293,38 @@ test('external paid service requires independent network owned verification and 
         ->and($reverse()->id)->toBe($reversal->id)
         ->and($leg->fresh()->status)->toBe(LegStatus::Reversed)
         ->and(NetworkConversionLeg::query()->count())->toBe(3);
+});
+
+
+test('external service correction rejects proof when commercial terms change after verification', function (): void {
+    [$site, $offer, , $link] = postbackFixtures('stale-external-service.example');
+    $offer->update(['payout_operator' => PayoutOperator::HostManual]);
+    $verifier = Mockery::mock(ExternalServiceEvidenceVerifier::class);
+    $verifier->shouldReceive('verify')->once()->andReturnUsing(fn (ExternalServiceSubject $subject): VerifiedExternalServiceEvidence => new VerifiedExternalServiceEvidence($subject, 'verified-pos', 'stale-service-event', 'approved-service-terms', $subject->originalOccurredAt));
+    app()->instance(ExternalServiceEvidenceVerifier::class, $verifier);
+
+    expect(reportConversion([
+        'site' => $site->domain,
+        'link_code' => $link->link->slug,
+        'external_reference' => 'STALE-EXTERNAL-SERVICE',
+        'event_type' => 'service_paid',
+        'revenue_minor' => 10000,
+        'currency' => 'MYR',
+        'occurred_at' => CarbonImmutable::now()->subMinute()->toIso8601String(),
+        'network_clicked_at' => CarbonImmutable::now()->subMinutes(2)->toIso8601String(),
+    ], 'site-secret')->getStatusCode())->toBe(200);
+
+    $leg = NetworkConversionLeg::query()->sole();
+    $correctionVerifier = Mockery::mock(ExternalServiceEvidenceVerifier::class);
+    $correctionVerifier->shouldReceive('verify')->once()->andReturnUsing(function (ExternalServiceSubject $subject) use ($leg): VerifiedExternalServiceEvidence {
+        DB::table($leg->getTable())->where('id', $leg->id)->update(['revenue_minor' => 11000]);
+
+        return new VerifiedExternalServiceEvidence($subject, 'verified-pos', 'stale-correction', 'approved-correction-terms', CarbonImmutable::now());
+    });
+    app()->instance(ExternalServiceEvidenceVerifier::class, $correctionVerifier);
+
+    expect(fn () => app(AdjustConversionLeg::class)->execute($leg->id, 'refund-stale', -2000, 'Verified refund', newCommissionMinor: 1200, commissionEvidenceReference: 'refund-evidence'))
+        ->toThrow(InvalidArgumentException::class, 'no longer matches')
+        ->and(NetworkConversionLeg::query()->count())->toBe(1)
+        ->and($leg->fresh()->status)->toBe(LegStatus::Posted);
 });
