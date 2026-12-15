@@ -285,7 +285,7 @@ test('affiliate report service converts mixed-currency totals when rates exist',
     }
 
     config(['affiliates.currency.default' => 'USD']);
-    (new ExchangeRateSettings(['base' => 'USD', 'rates' => ['MYR' => 4.7], 'history' => []]))->save();
+    (new ExchangeRateSettings(['base' => 'USD', 'rates' => ['MYR' => 4.7], 'history' => [$occurredAt->copy()->subDay()->format('Y-m-d') => ['MYR' => 4.7]]]))->save();
 
     $service = app(ReportingApi::class);
     $startDate = $occurredAt->copy()->subHour();

@@ -52,6 +52,7 @@ final readonly class AffiliateReportQuery implements ReportingApi
         $affiliateNamesById = app(AffiliateReportingReader::class)->names(array_values($rows->map(static fn (ConversionReportRow $row): string => (string) $row->affiliateId)->all()));
 
         $default = $this->defaultCurrency();
+        $converter = $this->converter->forReport();
 
         return $rows
             ->map(fn (ConversionReportRow $row): array => [
@@ -63,13 +64,13 @@ final readonly class AffiliateReportQuery implements ReportingApi
                 'revenue_minor' => (int) $row->revenueMinor,
                 'commission_minor' => (int) $row->commissionMinor,
             ])
-            ->sort(function (array $left, array $right) use ($default, $endDate): int {
-                $leftRank = $this->converter->convertMinor($left['commission_minor'], $left['currency'], $default, $endDate);
-                $rightRank = $this->converter->convertMinor($right['commission_minor'], $right['currency'], $default, $endDate);
+            ->sort(function (array $left, array $right) use ($default, $endDate, $converter): int {
+                $leftRank = $converter->convertMinor($left['commission_minor'], $left['currency'], $default, $endDate);
+                $rightRank = $converter->convertMinor($right['commission_minor'], $right['currency'], $default, $endDate);
 
                 if ($leftRank === null && $rightRank === null) {
-                    return [$right['commission_minor'], $left['affiliate_id']]
-                        <=> [$left['commission_minor'], $right['affiliate_id']];
+                    return [$left['currency'], $right['commission_minor'], $left['affiliate_id']]
+                        <=> [$right['currency'], $left['commission_minor'], $right['affiliate_id']];
                 }
 
                 if ($leftRank === null) {
