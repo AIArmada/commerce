@@ -184,7 +184,7 @@ class TargetingEngine implements TargetingEngineInterface
     }
 
     /**
-     * @param array<string, mixed> $expression
+     * @param  array<string, mixed>  $expression
      */
     private function evaluateExpressionNode(array $expression, TargetingContextInterface $context): ?bool
     {
@@ -239,7 +239,7 @@ class TargetingEngine implements TargetingEngineInterface
     }
 
     /**
-     * @param array<string, mixed> $rule
+     * @param  array<string, mixed>  $rule
      */
     private function evaluateRuleResult(array $rule, TargetingContextInterface $context): ?bool
     {

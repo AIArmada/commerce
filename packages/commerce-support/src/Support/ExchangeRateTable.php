@@ -10,8 +10,8 @@ use DateTimeInterface;
 final readonly class ExchangeRateTable implements ExchangeRateProvider
 {
     /**
-     * @param array<string, mixed> $rates
-     * @param array<string, mixed> $history
+     * @param  array<string, mixed>  $rates
+     * @param  array<string, mixed>  $history
      */
     public function __construct(
         private string $base,
