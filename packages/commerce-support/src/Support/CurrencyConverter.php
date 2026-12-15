@@ -79,7 +79,7 @@ final class CurrencyConverter
      * Provenance label for a converted total: which currency, which rate
      * date, and which provider produced the rates.
      *
-     * @param list<string> $sourceCurrencies
+     * @param  list<string>  $sourceCurrencies
      * @return array{currency: string, as_of: string|null, source: string|null, rate_dates: array<string, string|null>|null}
      */
     public function conversionDisclosure(string $currency, array $sourceCurrencies, ?DateTimeInterface $asOf = null): array
