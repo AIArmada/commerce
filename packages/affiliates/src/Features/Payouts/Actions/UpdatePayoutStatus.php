@@ -50,6 +50,7 @@ final readonly class UpdatePayoutStatus
         array $metadata = [],
         bool $retainNote = false,
         ?string $providerLease = null,
+        ?string $providerReference = null,
     ): AffiliatePayout {
         if ((new AffiliatePayoutEvent)->getConnection() !== $payout->getConnection()
             || (new AffiliatePayoutOperation)->getConnection() !== $payout->getConnection()) {
@@ -59,16 +60,17 @@ final readonly class UpdatePayoutStatus
         $connection = $payout->getConnection();
 
         $proof = null;
-        if (PayoutStatus::normalize($status) === CompletedPayout::value() && $providerLease === null) {
+        $outcome = PayoutStatus::normalize($status);
+        if ($outcome === CompletedPayout::value() || ($providerLease !== null && in_array($outcome, [FailedPayout::value(), CancelledPayout::value()], true))) {
             $preview = AffiliatePayout::query()->whereKey($payout->getKey())->firstOrFail();
-            $proof = $this->verification->preview($preview, CompletedPayout::value(), $preview->external_reference);
+            $proof = $this->verification->preview($preview, $outcome, $providerReference ?? $preview->external_reference, $providerLease);
         }
 
-        return $connection->transaction(function () use ($payout, $status, $notes, $metadata, $retainNote, $connection, $providerLease, $proof): AffiliatePayout {
+        return $connection->transaction(function () use ($payout, $status, $notes, $metadata, $retainNote, $connection, $providerLease, $providerReference, $proof): AffiliatePayout {
             $locked = AffiliatePayout::query()->lockForUpdate()->whereKey($payout->getKey())->firstOrFail();
             $owner = OwnerContext::fromTypeAndIdOrFail($locked->owner_type, $locked->owner_id);
 
-            return OwnerContext::withOwner($owner, function () use ($locked, $status, $notes, $metadata, $retainNote, $connection, $providerLease, $owner, $proof): AffiliatePayout {
+            return OwnerContext::withOwner($owner, function () use ($locked, $status, $notes, $metadata, $retainNote, $connection, $providerLease, $providerReference, $owner, $proof): AffiliatePayout {
                 $from = $locked->status;
                 $newStatus = PayoutStatus::fromString($status, $locked);
 
@@ -101,9 +103,11 @@ final readonly class UpdatePayoutStatus
                 if ($newStatus->equals(CompletedPayout::class)) {
                     $locked->assertHomogeneousConversions();
                     $overrideReason = $this->completionGate->handle($locked);
-                    if ($providerLease === null) {
-                        $this->verification->record($locked, $operation, $proof, CompletedPayout::value(), $locked->external_reference);
-                    }
+                }
+
+                if ($newStatus->equals(CompletedPayout::class)
+                    || ($providerLease !== null && ($newStatus->equals(FailedPayout::class) || $newStatus->equals(CancelledPayout::class)))) {
+                    $this->verification->record($locked, $operation, $proof, $newStatus->getValue(), $providerReference ?? $locked->external_reference);
                 }
 
                 $locked->status->transitionTo($newStatus::class);
@@ -199,7 +203,7 @@ final readonly class UpdatePayoutStatus
             throw new LogicException('Payout reservation operation is missing.');
         }
 
-        if ($status === 'completed' && $payout->settlement_confirmation_key !== null) {
+        if ($payout->settlement_confirmation_key !== null) {
             $operation->provider_reference = $payout->external_reference;
         }
 

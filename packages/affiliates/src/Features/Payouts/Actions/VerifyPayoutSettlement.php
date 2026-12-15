@@ -15,7 +15,7 @@ use AIArmada\Affiliates\Features\Payouts\States\PayoutStatus;
 
 final class VerifyPayoutSettlement
 {
-    public function preview(AffiliatePayout $payout, string $outcome, ?string $reference): ?VerifiedPayoutSettlement
+    public function preview(AffiliatePayout $payout, string $outcome, ?string $reference, ?string $providerLease = null): ?VerifiedPayoutSettlement
     {
         if (! app()->bound(PayoutSettlementVerifier::class)) {
             return null;
@@ -27,7 +27,8 @@ final class VerifyPayoutSettlement
             || ($payout->external_reference !== null && $operation?->provider_reference !== null && $payout->external_reference !== $operation->provider_reference)
             || ! $payout->status->canTransitionTo(PayoutStatus::resolveStateClassFor($outcome, $payout))
             || ($operation !== null && in_array($operation->status, ['submitting', 'submitted', 'unknown', 'reversing'], true)
-                && $operation->lease_expires_at?->isFuture())) {
+                && $operation->lease_expires_at?->isFuture() && $operation->lease_expires_at?->toISOString() !== $providerLease)
+            || ($providerLease !== null && $operation?->lease_expires_at?->toISOString() !== $providerLease)) {
             return null;
         }
 

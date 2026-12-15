@@ -386,7 +386,9 @@ final readonly class ProcessAffiliatePayout
                         'Provider outcome: completed',
                         $metadata,
                         providerLease: $leaseExpiresAt,
+                        providerReference: $reference,
                     );
+                    $reference = $locked->external_reference ?? $reference;
                     $operation->refresh();
                     if (! $locked->forceFill([
                         'external_reference' => $reference,
@@ -443,7 +445,9 @@ final readonly class ProcessAffiliatePayout
                         'Provider outcome: failed' . ($result->failureCode !== null ? ' (' . $result->failureCode . ')' : ''),
                         $metadata,
                         providerLease: $leaseExpiresAt,
+                        providerReference: $reference,
                     );
+                    $reference = $locked->external_reference ?? $reference;
                     $operation->refresh();
                     if (! $locked->forceFill(['external_reference' => $reference])->save()) {
                         throw new LogicException('Payout provider state write was cancelled.');

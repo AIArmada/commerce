@@ -2,12 +2,15 @@
 
 declare(strict_types=1);
 
+use AIArmada\Affiliates\Contracts\PayoutSettlementVerifier;
 use AIArmada\Affiliates\Enums\CommissionType;
+use AIArmada\Affiliates\Exceptions\PayoutCompletionBlockedException;
 use AIArmada\Affiliates\Features\Conversions\Actions\ApplyConversionAccounting;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Payouts\Actions\CreatePayout;
+use AIArmada\Affiliates\Features\Payouts\Actions\UpdatePayoutStatus;
 use AIArmada\Affiliates\Features\Payouts\Api\PayoutReconciliation;
 use AIArmada\Affiliates\Features\Payouts\Api\PayoutReconciliationQueries;
 use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayout;
@@ -121,4 +124,17 @@ test('terminal provider reconciliation requires matching reference evidence', fu
     expect($reconciliation->reconcile($payout->id, $status, ['reference' => 'original-reference']))->toBeTrue()
         ->and($payout->fresh()->external_reference)->toBe('original-reference')
         ->and($operation->fresh()->provider_reference)->toBe('original-reference');
+})->with(['completed', 'failed', 'cancelled']);
+
+test('a matching provider lease alone never authorizes a terminal payout transition', function (string $outcome): void {
+    $payout = createLeaseReconciliationPayout();
+    $operation = leaseReconciliationOperation($payout);
+    $payout->forceFill(['status' => ProcessingPayout::class])->save();
+    $operation->forceFill(['status' => 'submitted', 'lease_expires_at' => CarbonImmutable::now()->addMinutes(5)])->save();
+    app()->forgetInstance(PayoutSettlementVerifier::class);
+
+    expect(fn () => app(UpdatePayoutStatus::class)->handle($payout, $outcome, providerLease: $operation->fresh()->lease_expires_at->toISOString(), providerReference: 'unverified-reference'))
+        ->toThrow(PayoutCompletionBlockedException::class)
+        ->and($payout->fresh()->status->equals(ProcessingPayout::class))->toBeTrue()
+        ->and($operation->fresh()->funds_released_at)->toBeNull();
 })->with(['completed', 'failed', 'cancelled']);

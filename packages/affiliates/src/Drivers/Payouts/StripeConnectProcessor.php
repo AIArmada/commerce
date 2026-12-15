@@ -67,8 +67,12 @@ final class StripeConnectProcessor implements PayoutProcessorInterface
                     ],
                 ]);
 
-            if ($response->successful() && is_string($response->json('id'))) {
-                return PayoutResult::success((string) $response->json('id'), ['provider' => 'stripe']);
+            if ($response->successful()) {
+                $status = $this->verifiedTransfer($payout, $response->json());
+
+                return $status->status === 'completed' && $status->externalReference !== null
+                    ? PayoutResult::success($status->externalReference, ['provider' => 'stripe'])
+                    : PayoutResult::unknown('STRIPE_TRANSFER_TERMS_UNVERIFIED');
             }
 
             return $this->classifyFailure($response);
@@ -137,7 +141,7 @@ final class StripeConnectProcessor implements PayoutProcessorInterface
         }
     }
 
-    private function verifiedTransfer(PayoutRequest $payout, mixed $transfer): PayoutStatusResult
+    private function verifiedTransfer(PayoutRequest $payout, mixed $transfer, bool $fullyReversed = false): PayoutStatusResult
     {
         $reference = data_get($transfer, 'id');
         $destination = $payout->methodDetails['stripe_account_id'] ?? null;
@@ -153,8 +157,8 @@ final class StripeConnectProcessor implements PayoutProcessorInterface
             || data_get($transfer, 'destination') !== $destination
             || data_get($transfer, 'amount') !== $netAmount
             || data_get($transfer, 'currency') !== mb_strtolower($payout->currency)
-            || data_get($transfer, 'reversed') !== false
-            || data_get($transfer, 'amount_reversed') !== 0) {
+            || data_get($transfer, 'reversed') !== $fullyReversed
+            || data_get($transfer, 'amount_reversed') !== ($fullyReversed ? $netAmount : 0)) {
             return new PayoutStatusResult('unknown');
         }
 
@@ -174,16 +178,37 @@ final class StripeConnectProcessor implements PayoutProcessorInterface
         }
 
         try {
-            $response = $this->request()
-                ->withHeaders(['Idempotency-Key' => $operationId . ':reversal'])
-                ->asForm()
-                ->post("{$this->apiUrl}/transfers/{$payout->externalReference}/reversals");
-
-            if (! $response->successful()) {
+            $url = "{$this->apiUrl}/transfers/{$payout->externalReference}";
+            $before = $this->request(attempts: 1)->get($url);
+            if (! $before->successful()) {
                 return false;
             }
 
-            return true;
+            if ($this->verifiedTransfer($payout, $before->json(), fullyReversed: true)->status === 'completed') {
+                return true;
+            }
+
+            if ($this->verifiedTransfer($payout, $before->json())->status !== 'completed') {
+                return false;
+            }
+
+            $netAmount = $payout->totalMinor - $this->getFees($payout->totalMinor, $payout->currency);
+            $response = $this->request()
+                ->withHeaders(['Idempotency-Key' => $operationId . ':reversal'])
+                ->asForm()
+                ->post($url . '/reversals', ['amount' => $netAmount]);
+
+            if (! $response->successful() || $response->json('object') !== 'transfer_reversal'
+                || $response->json('transfer') !== $payout->externalReference
+                || $response->json('amount') !== $netAmount
+                || $response->json('currency') !== mb_strtolower($payout->currency)
+                || ! is_string($response->json('id')) || mb_trim((string) $response->json('id')) === '') {
+                return false;
+            }
+
+            $after = $this->request(attempts: 1)->get($url);
+
+            return $after->successful() && $this->verifiedTransfer($payout, $after->json(), fullyReversed: true)->status === 'completed';
         } catch (Throwable $throwable) {
             Log::warning('Stripe payout reversal outcome is unknown.', [
                 'payout_id' => $payout->id,

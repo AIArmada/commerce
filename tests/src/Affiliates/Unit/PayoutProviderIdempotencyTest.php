@@ -67,7 +67,18 @@ test('stripe uses the operation id as the provider idempotency key', function ()
     config()->set('affiliates.payouts.stripe.secret_key', 'sk_test_secret');
     $payout = createProviderPayout(PayoutMethodType::StripeConnect, ['stripe_account_id' => 'acct_123456']);
 
-    Http::fake(['api.stripe.com/*' => Http::response(['id' => 'tr_123'], 200)]);
+    $request = PayoutRequestQuery::fromPayout($payout);
+    Http::fake(['api.stripe.com/*' => Http::response([
+        'id' => 'tr_123',
+        'object' => 'transfer',
+        'transfer_group' => $request->operationId,
+        'metadata' => ['payout_id' => $request->id, 'operation_id' => $request->operationId],
+        'destination' => 'acct_123456',
+        'amount' => $request->totalMinor - (new StripeConnectProcessor)->getFees($request->totalMinor, $request->currency),
+        'currency' => 'usd',
+        'reversed' => false,
+        'amount_reversed' => 0,
+    ], 200)]);
 
     $result = (new StripeConnectProcessor)->process(PayoutRequestQuery::fromPayout($payout));
 
@@ -119,13 +130,29 @@ test('stripe reversals are locally and remotely idempotent', function (): void {
     $payout->external_reference = 'tr_123';
     $payout->save();
 
-    Http::fake(['api.stripe.com/*' => Http::response(['id' => 'trr_123'], 200)]);
+    $request = PayoutRequestQuery::fromPayout($payout);
+    $net = $request->totalMinor - (new StripeConnectProcessor)->getFees($request->totalMinor, $request->currency);
+    $transfer = [
+        'id' => 'tr_123',
+        'object' => 'transfer',
+        'transfer_group' => $request->operationId,
+        'metadata' => ['payout_id' => $request->id, 'operation_id' => $request->operationId],
+        'destination' => 'acct_123456',
+        'amount' => $net,
+        'currency' => 'usd',
+        'reversed' => false,
+        'amount_reversed' => 0,
+    ];
+    Http::fake([
+        'api.stripe.com/v1/transfers/tr_123' => Http::sequence()->push($transfer)->push(array_replace($transfer, ['reversed' => true, 'amount_reversed' => $net])),
+        'api.stripe.com/v1/transfers/tr_123/reversals' => Http::response(['id' => 'trr_123', 'object' => 'transfer_reversal', 'transfer' => 'tr_123', 'amount' => $net, 'currency' => 'usd']),
+    ]);
     $reverse = app(PayoutReversal::class);
 
     expect($reverse->reverse($payout->id))->toBeTrue()
         ->and($reverse->reverse($payout->id))->toBeTrue();
 
-    Http::assertSentCount(1);
+    Http::assertSentCount(3);
 });
 
 test('stripe reconciliation requires the exact unreversed transfer terms', function (string $field, mixed $value, string $status): void {
@@ -210,3 +237,11 @@ test('paypal reconciliation verifies the individual payment instead of only the 
     ['batch_header.sender_batch_header.sender_batch_id', 'other-batch', 'unknown'],
     ['total_items', 2, 'unknown'],
 ]);
+
+test('stripe refuses an incomplete successful transfer response', function (): void {
+    config()->set('affiliates.payouts.stripe.secret_key', 'sk_test_secret');
+    $payout = createProviderPayout(PayoutMethodType::StripeConnect, ['stripe_account_id' => 'acct_123456']);
+    Http::fake(['api.stripe.com/*' => Http::response(['id' => 'tr_123'])]);
+
+    expect((new StripeConnectProcessor)->process(PayoutRequestQuery::fromPayout($payout))->isUnknown())->toBeTrue();
+});
