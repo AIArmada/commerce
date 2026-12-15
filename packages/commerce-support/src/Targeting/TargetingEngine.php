@@ -10,6 +10,8 @@ use AIArmada\CommerceSupport\Targeting\Contracts\TargetingRuleEvaluator;
 use AIArmada\CommerceSupport\Targeting\Enums\TargetingMode;
 use AIArmada\CommerceSupport\Targeting\Enums\TargetingRuleType;
 use AIArmada\CommerceSupport\Targeting\Exceptions\TargetingRuleEvaluationException;
+use TypeError;
+use ValueError;
 
 /**
  * Engine for evaluating targeting rules.
@@ -109,12 +111,12 @@ class TargetingEngine implements TargetingEngineInterface
             return true;
         }
 
-        foreach ($rules as $rule) {
-            if (! is_array($rule)) {
-                return false;
-            }
+        if ($this->validate(['mode' => TargetingMode::All->value, 'rules' => $rules]) !== []) {
+            return false;
+        }
 
-            if (! $this->evaluateRule($rule, $context)) {
+        foreach ($rules as $rule) {
+            if (! is_array($rule) || $this->evaluateRuleResult($rule, $context) !== true) {
                 return false;
             }
         }
@@ -133,12 +135,21 @@ class TargetingEngine implements TargetingEngineInterface
             return true;
         }
 
+        if ($this->validate(['mode' => TargetingMode::Any->value, 'rules' => $rules]) !== []) {
+            return false;
+        }
+
         foreach ($rules as $rule) {
             if (! is_array($rule)) {
                 return false;
             }
 
-            if ($this->evaluateRule($rule, $context)) {
+            $result = $this->evaluateRuleResult($rule, $context);
+            if ($result === null) {
+                return false;
+            }
+
+            if ($result) {
                 return true;
             }
         }
@@ -163,111 +174,58 @@ class TargetingEngine implements TargetingEngineInterface
      *
      * @param  array<string, mixed>  $expression
      */
-    public function evaluateExpression(
-        array $expression,
-        TargetingContextInterface $context,
-        int $depth = 0,
-        ?bool &$truncated = null,
-        ?int &$nodes = null,
-    ): bool {
-        if ($depth === 0) {
-            $truncated = false;
-            $nodes = 0;
-        }
-
-        if (empty($expression)) {
+    public function evaluateExpression(array $expression, TargetingContextInterface $context): bool
+    {
+        if ($this->validateExpression($expression) !== []) {
             return false;
         }
 
-        $nodes = ($nodes ?? 0) + 1;
-
-        if ($depth > self::MAX_EXPRESSION_DEPTH || $nodes > self::MAX_EXPRESSION_NODES) {
-            $truncated = true;
-
-            return false;
-        }
-
-        if ($depth === 0 && $this->validateExpression($expression) !== []) {
-            return false;
-        }
-
-        $result = $this->evaluateExpressionNode($expression, $context, $depth, $truncated, $nodes);
-
-        if ($depth === 0 && $truncated === true) {
-            return false;
-        }
-
-        return $result;
+        return $this->evaluateExpressionNode($expression, $context) ?? false;
     }
 
     /**
-     * @param  array<string, mixed>  $expression
+     * @param array<string, mixed> $expression
      */
-    private function evaluateExpressionNode(
-        array $expression,
-        TargetingContextInterface $context,
-        int $depth,
-        ?bool &$truncated,
-        ?int &$nodes,
-    ): bool {
-        if (isset($expression['and'])) {
-            $subExpressions = $expression['and'];
-            if (! is_array($subExpressions) || $subExpressions === []) {
-                return false;
+    private function evaluateExpressionNode(array $expression, TargetingContextInterface $context): ?bool
+    {
+        if (isset($expression['and']) || isset($expression['or'])) {
+            $and = isset($expression['and']);
+            $children = $and ? $expression['and'] : $expression['or'];
+
+            if (! is_array($children) || $children === []) {
+                return null;
             }
 
-            foreach ($subExpressions as $subExpr) {
-                if (! is_array($subExpr)) {
-                    return false;
+            foreach ($children as $child) {
+                if (! is_array($child)) {
+                    return null;
                 }
 
-                if (! $this->evaluateExpression($subExpr, $context, $depth + 1, $truncated, $nodes)) {
-                    return false;
-                }
-            }
-
-            return true;
-        }
-
-        if (isset($expression['or'])) {
-            $subExpressions = $expression['or'];
-            if (! is_array($subExpressions) || $subExpressions === []) {
-                return false;
-            }
-
-            foreach ($subExpressions as $subExpr) {
-                if (! is_array($subExpr)) {
-                    return false;
+                $result = $this->evaluateExpressionNode($child, $context);
+                if ($result === null) {
+                    return null;
                 }
 
-                if ($this->evaluateExpression($subExpr, $context, $depth + 1, $truncated, $nodes)) {
-                    return true;
+                if ($result !== $and) {
+                    return $result;
                 }
             }
 
-            return false;
+            return $and;
         }
 
         if (isset($expression['not'])) {
-            $subExpr = $expression['not'];
-            if (! is_array($subExpr) || $subExpr === []) {
-                return false;
+            $child = $expression['not'];
+            if (! is_array($child)) {
+                return null;
             }
 
-            $result = $this->evaluateExpression($subExpr, $context, $depth + 1, $truncated, $nodes);
+            $result = $this->evaluateExpressionNode($child, $context);
 
-            return $truncated !== true && ! $result;
+            return $result === null ? null : ! $result;
         }
 
-        $result = $this->evaluateRuleResult($expression, $context);
-
-        if ($result === null) {
-            $truncated = true;
-
-            return false;
-        }
-
-        return $result;
+        return $this->evaluateRuleResult($expression, $context);
     }
 
     /**
@@ -280,6 +238,9 @@ class TargetingEngine implements TargetingEngineInterface
         return $this->evaluateRuleResult($rule, $context) ?? false;
     }
 
+    /**
+     * @param array<string, mixed> $rule
+     */
     private function evaluateRuleResult(array $rule, TargetingContextInterface $context): ?bool
     {
         $type = $rule['type'] ?? '';
@@ -300,7 +261,7 @@ class TargetingEngine implements TargetingEngineInterface
 
         try {
             return $evaluator->evaluate($rule, $context);
-        } catch (TargetingRuleEvaluationException $exception) {
+        } catch (TargetingRuleEvaluationException | TypeError | ValueError $exception) {
             logger()->warning('Targeting rule evaluation failed; failing closed.', [
                 'type' => $type,
                 'message' => $exception->getMessage(),
@@ -385,7 +346,12 @@ class TargetingEngine implements TargetingEngineInterface
             return [sprintf('Expression exceeds maximum node count of %d', self::MAX_EXPRESSION_NODES)];
         }
 
-        if (isset($expression['and'])) {
+        $operators = array_intersect(['and', 'or', 'not'], array_keys($expression));
+        if (count($operators) > 1 || ($operators !== [] && array_key_exists('type', $expression))) {
+            return ['Expression must contain exactly one operator or rule'];
+        }
+
+        if (array_key_exists('and', $expression)) {
             if (! is_array($expression['and'])) {
                 $errors[] = 'AND expression must be an array';
             } else {
@@ -403,7 +369,7 @@ class TargetingEngine implements TargetingEngineInterface
                     $errors = array_merge($errors, $this->validateExpression($subExpr, $depth + 1, $nodes));
                 }
             }
-        } elseif (isset($expression['or'])) {
+        } elseif (array_key_exists('or', $expression)) {
             if (! is_array($expression['or'])) {
                 $errors[] = 'OR expression must be an array';
             } else {
@@ -421,7 +387,7 @@ class TargetingEngine implements TargetingEngineInterface
                     $errors = array_merge($errors, $this->validateExpression($subExpr, $depth + 1, $nodes));
                 }
             }
-        } elseif (isset($expression['not'])) {
+        } elseif (array_key_exists('not', $expression)) {
             if (! is_array($expression['not']) || $expression['not'] === []) {
                 $errors[] = 'NOT expression must be an object';
             } else {
@@ -471,7 +437,11 @@ class TargetingEngine implements TargetingEngineInterface
         }
 
         if ($evaluator !== null) {
-            $errors = array_merge($errors, $evaluator->validate($rule));
+            try {
+                $errors = array_merge($errors, $evaluator->validate($rule));
+            } catch (TargetingRuleEvaluationException | TypeError | ValueError) {
+                $errors[] = "Invalid configuration for rule type: {$type}";
+            }
         } else {
             $errors[] = "No evaluator registered for rule type: {$type}";
         }

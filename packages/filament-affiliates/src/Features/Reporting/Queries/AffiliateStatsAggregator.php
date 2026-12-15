@@ -128,7 +128,7 @@ final class AffiliateStatsAggregator
         }
 
         $display = $this->displayCurrency();
-        $converter = app(CurrencyConverter::class);
+        $converter = app(CurrencyConverter::class)->forReport();
         $pending = [];
         $paid = [];
         $total = [];

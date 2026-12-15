@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 use AIArmada\Cart\Cart as BaseCart;
 use AIArmada\Cart\Testing\InMemoryStorage;
+use AIArmada\CommerceSupport\Targeting\Contracts\TargetingContextInterface;
+use AIArmada\CommerceSupport\Targeting\Contracts\TargetingRuleEvaluator;
+use AIArmada\CommerceSupport\Targeting\Exceptions\TargetingRuleEvaluationException;
 use AIArmada\CommerceSupport\Targeting\TargetingContext;
 use AIArmada\CommerceSupport\Targeting\TargetingEngine;
 
@@ -134,7 +137,7 @@ it('fails closed and does not throw for malformed date_range rules', function ()
         ],
     ];
 
-    expect($engine->validate($targeting))->toBeEmpty()
+    expect($engine->validate($targeting))->not->toBeEmpty()
         ->and($engine->evaluate($targeting, new TargetingContext(null)))->toBeFalse();
 });
 
@@ -171,4 +174,59 @@ it('does not negate invalid rule evaluations into eligibility', function (): voi
         ->and($engine->evaluateExpression(['not' => ['and' => [$invalid, $valid]]], $context))->toBeFalse()
         ->and($engine->evaluateExpression(['not' => ['type' => 'unknown']], $context))->toBeFalse()
         ->and($engine->evaluateExpression(['not' => $valid], $context))->toBeTrue();
+});
+
+it('preserves typed evaluator failures through nested expressions and direct entry points', function (): void {
+    $engine = new TargetingEngine;
+    $context = new TargetingContext(null);
+    $engine->registerEvaluator(new class implements TargetingRuleEvaluator
+    {
+        public function supports(string $type): bool
+        {
+            return $type === $this->getType();
+        }
+
+        public function getType(): string
+        {
+            return 'unavailable_evidence';
+        }
+
+        public function validate(array $rule): array
+        {
+            return [];
+        }
+
+        public function evaluate(array $rule, TargetingContextInterface $context): bool
+        {
+            throw TargetingRuleEvaluationException::forRule($this->getType(), 'unavailable');
+        }
+    });
+    $invalid = ['type' => 'unavailable_evidence'];
+    $match = ['type' => 'cart_value', 'operator' => '=', 'value' => 0];
+    $nonMatch = ['type' => 'cart_value', 'operator' => '>', 'value' => 0];
+
+    expect($engine->evaluateExpression(['not' => ['or' => [$invalid, $nonMatch]]], $context))->toBeFalse()
+        ->and($engine->evaluateExpression(['not' => ['and' => [$invalid, $match]]], $context))->toBeFalse()
+        ->and($engine->evaluateExpression(['not' => ['not' => $invalid]], $context))->toBeFalse()
+        ->and($engine->evaluateExpression(['or' => [$match, $invalid]], $context))->toBeTrue()
+        ->and($engine->evaluateAny([$invalid, $match], $context))->toBeFalse()
+        ->and($engine->evaluateRule($invalid, $context))->toBeFalse();
+});
+
+it('rejects malformed time rules and ambiguous expression structures', function (): void {
+    $engine = new TargetingEngine;
+    $context = new TargetingContext(null);
+    $rules = [
+        ['type' => 'date_range', 'operator' => 'before', 'date' => '2026-01-01', 'timezone' => 'Not/AZone'],
+        ['type' => 'date_range', 'operator' => 'before', 'date' => '2026-02-30'],
+        ['type' => 'time_window', 'start' => ['invalid'], 'end' => '17:00'],
+        ['type' => 'day_of_week', 'days' => ['not-a-day']],
+        ['type' => 'cart_value', 'operator' => 'invalid', 'value' => 0],
+    ];
+
+    foreach ($rules as $rule) {
+        expect($engine->evaluateExpression(['not' => $rule], $context))->toBeFalse();
+    }
+
+    expect($engine->evaluateExpression(['not' => ['and' => [], 'or' => []]], $context))->toBeFalse();
 });

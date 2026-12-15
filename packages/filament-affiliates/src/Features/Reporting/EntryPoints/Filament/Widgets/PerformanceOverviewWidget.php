@@ -196,7 +196,7 @@ final class PerformanceOverviewWidget extends StatsOverviewWidget
         }
 
         $display = $this->displayCurrency();
-        $converter = app(CurrencyConverter::class);
+        $converter = app(CurrencyConverter::class)->forReport();
 
         $thisRevenue = [];
         $thisCommission = [];

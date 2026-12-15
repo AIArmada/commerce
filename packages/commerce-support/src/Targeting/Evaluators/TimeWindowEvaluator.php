@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Targeting\Contracts\TargetingContextInterface;
 use AIArmada\CommerceSupport\Targeting\Contracts\TargetingRuleEvaluator;
 use AIArmada\CommerceSupport\Targeting\Enums\TargetingRuleType;
 use AIArmada\CommerceSupport\Targeting\Exceptions\TargetingRuleEvaluationException;
+use DateTimeZone;
 use Throwable;
 
 /**
@@ -35,6 +36,7 @@ class TimeWindowEvaluator implements TargetingRuleEvaluator
         } catch (Throwable $exception) {
             throw TargetingRuleEvaluationException::forRule($this->getType(), 'invalid timezone', $exception);
         }
+
         $currentMinutes = ($now->hour * 60) + $now->minute;
 
         $startMinutes = $this->parseMinutes($startTime);
@@ -73,6 +75,18 @@ class TimeWindowEvaluator implements TargetingRuleEvaluator
             $errors[] = 'End time is required';
         } elseif ($this->parseMinutes($endTime) === null) {
             $errors[] = 'End time must be in HH:MM format';
+        }
+
+        if (array_key_exists('timezone', $rule)) {
+            try {
+                if (! is_string($rule['timezone']) || $rule['timezone'] === '') {
+                    $errors[] = 'Invalid timezone';
+                } else {
+                    new DateTimeZone($rule['timezone']);
+                }
+            } catch (Throwable) {
+                $errors[] = 'Invalid timezone';
+            }
         }
 
         return $errors;

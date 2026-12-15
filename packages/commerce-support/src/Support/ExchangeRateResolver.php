@@ -77,6 +77,10 @@ final class ExchangeRateResolver
                 continue;
             }
 
+            if (! preg_match('/^\d{4}-\d{2}-\d{2}$/D', $date)) {
+                continue;
+            }
+
             $parsed = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
             if ($parsed === false || $parsed->format('Y-m-d') !== $date) {
                 continue;
@@ -121,7 +125,7 @@ final class ExchangeRateResolver
         $normalized = [];
 
         foreach ($rates as $code => $value) {
-            $key = mb_strtoupper(mb_trim($code));
+            $key = mb_strtoupper(mb_trim((string) $code));
             if (! preg_match('/^[A-Z]{3}$/D', $key)) {
                 continue;
             }
