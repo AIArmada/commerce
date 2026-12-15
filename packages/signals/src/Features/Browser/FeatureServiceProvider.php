@@ -85,6 +85,14 @@ final class FeatureServiceProvider extends ServiceProvider
     private function registerBrowserAutoInjection(Application $app): void
     {
         Event::listen(RequestHandled::class, function (RequestHandled $event): void {
+            if (! (bool) config('signals.integrations.browser.enabled', false)) {
+                return;
+            }
+
+            if (! (bool) config('signals.integrations.browser.auto_inject', true)) {
+                return;
+            }
+
             app(InjectSignalsTrackerIntoHtmlResponse::class)->handle($event);
         });
     }

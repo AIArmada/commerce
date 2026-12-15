@@ -8,6 +8,7 @@ use AIArmada\Customers\Models\Customer;
 use AIArmada\Membership\Events\MembershipApplicationApproved;
 use AIArmada\Membership\Models\MembershipApplication;
 use AIArmada\Signals\Features\Ingestion\Actions\CommerceSignalsRecorder;
+use AIArmada\Signals\Features\Ingestion\Actions\ProcessSignalInbox;
 use AIArmada\Signals\Features\Ingestion\EntryPoints\Listeners\RecordCommerceSignal;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
@@ -33,6 +34,8 @@ it('records opt-in lifecycle events idempotently without copying customer data',
         $listener->handle($event);
         $listener->handle($event);
     }
+
+    app(ProcessSignalInbox::class)->run();
 
     $events = SignalEvent::query()->where('tracked_property_id', $property->id)->orderBy('event_name')->get();
 

@@ -143,9 +143,7 @@ final class ReportOperations extends Page
         abort_unless(static::canAccess(), 403);
         $result = app(ReportExportRead::class)->download($id, ReportOperationsAccess::authorize());
 
-        return response()->streamDownload(static function () use ($result): void {
-            echo $result['content'];
-        }, 'signals-export.' . $result['format'], ['Cache-Control' => 'private, no-store', 'Content-Type' => $result['format'] === 'csv' ? 'text/csv; charset=UTF-8' : 'application/json', 'X-Content-Type-Options' => 'nosniff']);
+        return response()->streamDownload($result['stream'], 'signals-export.' . $result['format'], ['Cache-Control' => 'private, no-store', 'Content-Type' => $result['format'] === 'csv' ? 'text/csv; charset=UTF-8' : 'application/json', 'X-Content-Type-Options' => 'nosniff']);
     }
 
     public function removeSchedule(string $id): void

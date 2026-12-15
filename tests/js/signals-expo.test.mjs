@@ -8,9 +8,24 @@ const keys = new Map();
 const requests = [];
 const listeners = new Set();
 const failures = new Map();
+const deleteFailures = new Map();
+const secureDeleteFailures = new Map();
 const opened = new Map();
 const closed = new Map();
+const execLog = [];
+const runLog = [];
+const writeLog = [];
+const vacuumLog = [];
+const deleteCalls = [];
+const keyDeletes = [];
 let network = { type: 'wifi', isConnected: true, isInternetReachable: true };
+
+function databaseState(name) {
+    if (!databases.has(name)) {
+        databases.set(name, { rows: new Map(), tables: new Set() });
+    }
+    return databases.get(name);
+}
 
 const modules = {
     'expo-crypto': {
@@ -24,18 +39,107 @@ const modules = {
         isAvailableAsync: async () => true,
         getItemAsync: async key => keys.get(key) ?? null,
         setItemAsync: async (key, value) => { keys.set(key, value); },
+        deleteItemAsync: async (key, options) => {
+            keyDeletes.push({ key, options });
+            if ((secureDeleteFailures.get(key) ?? 0) > 0) {
+                secureDeleteFailures.set(key, secureDeleteFailures.get(key) - 1);
+                throw new Error('injected key delete failure');
+            }
+            keys.delete(key);
+        },
     },
     'expo-sqlite': {
         openDatabaseAsync: async name => {
             opened.set(name, (opened.get(name) ?? 0) + 1);
+            const state = databaseState(name);
             let isClosed = false;
+            let snapshot = null;
             return {
-                getFirstAsync: async sql => sql === 'PRAGMA cipher_version' ? { cipher_version: '4' } : databases.has(name) ? { value: databases.get(name) } : null,
-                execAsync: async () => {},
-                runAsync: async (sql, value) => {
+                getFirstAsync: async (sql, ...params) => {
                     assert.equal(isClosed, false);
-                    if (sql.startsWith('DELETE')) databases.delete(name);
-                    else databases.set(name, value);
+                    if (sql === 'PRAGMA cipher_version') return { cipher_version: '4' };
+                    if (sql.startsWith('SELECT COUNT(*) AS count FROM signals_queue_items WHERE id <> ?')) {
+                        let count = 0;
+                        for (const row of state.rows.values()) if (row.id !== params[0]) count++;
+                        return { count };
+                    }
+                    throw new Error('unexpected getFirstAsync SQL: ' + sql);
+                },
+                getAllAsync: async (sql, ...params) => {
+                    assert.equal(isClosed, false);
+                    if (!sql.startsWith('SELECT id, payload, expires_at, attempts FROM signals_queue_items')) {
+                        throw new Error('unexpected getAllAsync SQL: ' + sql);
+                    }
+                    const [revision, anonymousId, now] = params;
+                    return [...state.rows.values()]
+                        .filter(row => row.revision === revision && row.anonymous_id === anonymousId && row.expires_at > now)
+                        .sort((left, right) => left.created_at - right.created_at || (left.id < right.id ? -1 : left.id > right.id ? 1 : 0))
+                        .map(row => ({ id: row.id, payload: row.payload, expires_at: row.expires_at, attempts: row.attempts }));
+                },
+                execAsync: async sql => {
+                    assert.equal(isClosed, false);
+                    execLog.push({ name, sql });
+                    if (sql.startsWith('PRAGMA key') || sql.startsWith('PRAGMA busy_timeout')) return;
+                    if (sql.startsWith('DROP TABLE IF EXISTS signals_queue')) {
+                        state.tables.delete('signals_queue');
+                        return;
+                    }
+                    if (sql.startsWith('CREATE TABLE IF NOT EXISTS signals_queue_items')) {
+                        state.tables.add('signals_queue_items');
+                        return;
+                    }
+                    if (sql.startsWith('CREATE INDEX IF NOT EXISTS signals_queue_items_order_idx')) return;
+                    if (sql === 'BEGIN IMMEDIATE' || sql === 'BEGIN') {
+                        snapshot = new Map(state.rows);
+                        return;
+                    }
+                    if (sql === 'COMMIT') {
+                        snapshot = null;
+                        return;
+                    }
+                    if (sql === 'ROLLBACK') {
+                        if (snapshot) state.rows = new Map(snapshot);
+                        snapshot = null;
+                        return;
+                    }
+                    if (sql === 'VACUUM') {
+                        vacuumLog.push(name);
+                        return;
+                    }
+                    throw new Error('unexpected execAsync SQL: ' + sql);
+                },
+                runAsync: async (sql, ...params) => {
+                    assert.equal(isClosed, false);
+                    runLog.push({ name, sql, params });
+                    if (sql.startsWith('DELETE FROM signals_queue_items WHERE revision != ? OR anonymous_id != ? OR expires_at <= ?')) {
+                        const [revision, anonymousId, expires] = params;
+                        for (const [id, row] of [...state.rows.entries()]) {
+                            if (row.revision !== revision || row.anonymous_id !== anonymousId || row.expires_at <= expires) state.rows.delete(id);
+                        }
+                        return { changes: 1 };
+                    }
+                    if (sql.startsWith('DELETE FROM signals_queue_items WHERE id IN')) {
+                        for (const id of params) state.rows.delete(id);
+                        return { changes: params.length };
+                    }
+                    if (sql === 'DELETE FROM signals_queue_items') {
+                        state.rows.clear();
+                        return { changes: 1 };
+                    }
+                    if (sql.startsWith('INSERT INTO signals_queue_items')) {
+                        const [id, revision, anonymous_id, payload, attempts, expires_at, created_at] = params;
+                        state.rows.set(id, { id, revision, anonymous_id, payload, attempts, expires_at, created_at });
+                        writeLog.push({ name, op: 'insert', id });
+                        return { changes: 1 };
+                    }
+                    if (sql.startsWith('UPDATE signals_queue_items SET attempts = ? WHERE id = ?')) {
+                        const [attempts, id] = params;
+                        const row = state.rows.get(id);
+                        if (row) row.attempts = attempts;
+                        writeLog.push({ name, op: 'update', id, attempts });
+                        return { changes: row ? 1 : 0 };
+                    }
+                    throw new Error('unexpected runAsync SQL: ' + sql);
                 },
                 closeAsync: async () => {
                     assert.equal(isClosed, false);
@@ -47,6 +151,14 @@ const modules = {
                     closed.set(name, (closed.get(name) ?? 0) + 1);
                 },
             };
+        },
+        deleteDatabaseAsync: async name => {
+            deleteCalls.push(name);
+            if ((deleteFailures.get(name) ?? 0) > 0) {
+                deleteFailures.set(name, deleteFailures.get(name) - 1);
+                throw new Error('injected delete failure');
+            }
+            databases.delete(name);
         },
     },
     'expo-application': { nativeApplicationVersion: '1.0.0', nativeBuildVersion: '42' },
@@ -97,6 +209,18 @@ function databaseName(writeKey) {
     return 'signals-' + createHash('sha256').update(writeKey).digest('hex') + '.db';
 }
 
+function keyName(writeKey) {
+    return 'signals.queue.' + createHash('sha256').update(writeKey).digest('hex');
+}
+
+function queueItem(id, revision, anonymousId, eventName = 'custom.item') {
+    return {
+        event: { event_name: eventName, idempotency_key: id, consent_revision: revision, anonymous_id: anonymousId },
+        expiresAt: Date.now() + 300000,
+        attempts: 0,
+    };
+}
+
 test('Expo defaults to the explicit native fetch with redirect and credential isolation', async () => {
     const client = await createExpoSignals(options('default-fetch'));
     await client.screen('catalog');
@@ -132,27 +256,36 @@ test('a failed active lease close blocks collection and discard retries the same
     await assert.rejects(discardExpoSignals(key), /injected close failure/);
     assert.equal(await client.screen('retired'), false);
     await assert.rejects(createExpoSignals(options(key)), /injected close failure/);
+    assert.equal(databases.has(name), true);
+    assert.equal(keys.has(keyName(key)), true);
     await discardExpoSignals(key);
     assert.equal(databases.has(name), false);
+    assert.equal(keys.has(keyName(key)), false);
     assert.equal(opened.get(name), closed.get(name));
     const next = await createExpoSignals(options(key));
     assert.equal(await next.screen('new-context'), true);
     await discardExpoSignals(key);
+    assert.equal(databases.has(name), false);
+    assert.equal(keys.has(keyName(key)), false);
 });
 
 test('restart discard retries a failed close without opening another database', async () => {
     const key = 'restart-close';
     const name = databaseName(key);
+    const queueKey = 'signals:mobile:' + key;
     const store = await createExpoQueueStorage(key);
-    await store.setItem('signals:mobile:' + key, 'saved-observations');
+    await store.putItem(queueKey, 'revision', 'visitor', queueItem('saved-1', 'revision', 'visitor', 'custom.saved'));
     await store.close();
     failures.set(name, 1);
     await assert.rejects(discardExpoSignals(key), /injected close failure/);
-    assert.equal(databases.has(name), false);
+    assert.equal(databases.has(name), true);
+    assert.equal(keys.has(keyName(key)), true);
     const count = opened.get(name);
     await discardExpoSignals(key);
     assert.equal(opened.get(name), count);
     assert.equal(opened.get(name), closed.get(name));
+    assert.equal(databases.has(name), false);
+    assert.equal(keys.has(keyName(key)), false);
 });
 
 test('failed replacement retirement still allows discard to purge the suspended queue', async () => {
@@ -167,5 +300,105 @@ test('failed replacement retirement still allows discard to purge the suspended 
     assert.equal(await client.screen('retired'), false);
     await discardExpoSignals(key);
     assert.equal(databases.has(name), false);
+    assert.equal(keys.has(keyName(key)), false);
+    assert.equal(opened.get(name), closed.get(name));
+});
+
+test('queue database uses secure_delete with DELETE journal and per-event rows', async () => {
+    const key = 'schema';
+    const name = databaseName(key);
+    const queueKey = 'signals:mobile:' + key;
+    const store = await createExpoQueueStorage(key);
+    const sql = execLog.filter(entry => entry.name === name).map(entry => entry.sql).join('\n');
+    assert.ok(sql.includes('PRAGMA busy_timeout = 5000; PRAGMA secure_delete = ON; PRAGMA journal_mode = DELETE;'));
+    assert.ok(!/journal_mode\s*=\s*WAL/i.test(sql));
+    assert.ok(sql.includes('DROP TABLE IF EXISTS signals_queue'));
+    assert.ok(sql.includes('CREATE TABLE IF NOT EXISTS signals_queue_items (id TEXT PRIMARY KEY NOT NULL, revision TEXT NOT NULL, anonymous_id TEXT NOT NULL, payload TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL)'));
+    assert.ok(sql.includes('CREATE INDEX IF NOT EXISTS signals_queue_items_order_idx ON signals_queue_items (created_at, id)'));
+    const revision = 'a'.repeat(64);
+    await store.putItem(queueKey, revision, 'visitor', queueItem('one', revision, 'visitor', 'custom.one'));
+    await store.putItem(queueKey, revision, 'visitor', queueItem('two', revision, 'visitor', 'custom.two'));
+    let loaded = await store.loadItems(queueKey, revision, 'visitor');
+    assert.deepEqual(loaded.map(item => item.event.idempotency_key), ['one', 'two']);
+    await store.updateItems(queueKey, [{ ...loaded[0], attempts: 2 }]);
+    loaded = await store.loadItems(queueKey, revision, 'visitor');
+    assert.deepEqual(loaded.map(item => item.attempts), [2, 0]);
+    await store.deleteItems(queueKey, ['one']);
+    loaded = await store.loadItems(queueKey, revision, 'visitor');
+    assert.deepEqual(loaded.map(item => item.event.idempotency_key), ['two']);
+    await store.putItem(queueKey, revision, 'visitor', queueItem('three', revision, 'visitor', 'custom.three'));
+    assert.equal((await store.loadItems(queueKey, 'b'.repeat(64), 'visitor')).length, 0);
+    assert.equal((await store.loadItems(queueKey, revision, 'visitor')).length, 0);
+    await store.putItem(queueKey, revision, 'visitor', { ...queueItem('expired', revision, 'visitor', 'custom.expired'), expiresAt: Date.now() - 1 });
+    assert.equal((await store.loadItems(queueKey, revision, 'visitor')).length, 0);
+    for (let index = 0; index < 200; index++) {
+        await store.putItem(queueKey, revision, 'visitor', queueItem('bulk-' + index, revision, 'visitor', 'custom.bulk'));
+    }
+    await assert.rejects(store.putItem(queueKey, revision, 'visitor', queueItem('overflow', revision, 'visitor', 'custom.overflow')), /storage limit/);
+    const huge = queueItem('huge', revision, 'visitor', 'custom.huge');
+    huge.event.payload = 'x'.repeat(30000);
+    await assert.rejects(store.putItem(queueKey, revision, 'visitor', huge), /storage limit/);
+    const beforeEachClear = vacuumLog.length;
+    await store.clear(queueKey);
+    assert.ok(vacuumLog.slice(beforeEachClear).includes(name));
+    assert.equal((await store.loadItems(queueKey, revision, 'visitor')).length, 0);
+    await store.close();
+    await discardExpoSignals(key);
+    assert.equal(databases.has(name), false);
+    assert.equal(keys.has(keyName(key)), false);
+});
+
+test('clear issues DELETE followed by VACUUM and discard removes database and SecureStore key residue', async () => {
+    const key = 'erase';
+    const name = databaseName(key);
+    const queueKey = 'signals:mobile:' + key;
+    const revision = 'a'.repeat(64);
+    const store = await createExpoQueueStorage(key);
+    await store.putItem(queueKey, revision, 'visitor', queueItem('erase-1', revision, 'visitor', 'custom.erase'));
+    const runStart = runLog.length;
+    const vacuumStart = vacuumLog.length;
+    await store.clear(queueKey);
+    const run = runLog.slice(runStart).filter(entry => entry.name === name);
+    assert.equal(run[0].sql, 'DELETE FROM signals_queue_items');
+    assert.ok(vacuumLog.slice(vacuumStart).includes(name));
+    await store.close();
+    await discardExpoSignals(key);
+    assert.ok(deleteCalls.includes(name));
+    assert.ok(keyDeletes.some(entry => entry.key === keyName(key)));
+    assert.equal(databases.has(name), false);
+    assert.equal(keys.has(keyName(key)), false);
+});
+
+test('discard retries database deletion without reopening a connection', async () => {
+    const key = 'delete-retry';
+    const name = databaseName(key);
+    const queueKey = 'signals:mobile:' + key;
+    const revision = 'a'.repeat(64);
+    const store = await createExpoQueueStorage(key);
+    await store.putItem(queueKey, revision, 'visitor', queueItem('retry-1', revision, 'visitor', 'custom.retry'));
+    await store.close();
+    deleteFailures.set(name, 1);
+    await assert.rejects(discardExpoSignals(key), /injected delete failure/);
+    assert.equal(databases.has(name), true);
+    assert.equal(keys.has(keyName(key)), true);
+    const openedCount = opened.get(name);
+    await discardExpoSignals(key);
+    assert.equal(opened.get(name), openedCount);
+    assert.equal(opened.get(name), closed.get(name));
+    assert.equal(databases.has(name), false);
+    assert.equal(keys.has(keyName(key)), false);
+});
+
+test('discard retries SecureStore key deletion after database removal', async () => {
+    const key = 'key-retry';
+    const name = databaseName(key);
+    const store = await createExpoQueueStorage(key);
+    await store.close();
+    secureDeleteFailures.set(keyName(key), 1);
+    await assert.rejects(discardExpoSignals(key), /injected key delete failure/);
+    assert.equal(databases.has(name), false);
+    assert.equal(keys.has(keyName(key)), true);
+    await discardExpoSignals(key);
+    assert.equal(keys.has(keyName(key)), false);
     assert.equal(opened.get(name), closed.get(name));
 });

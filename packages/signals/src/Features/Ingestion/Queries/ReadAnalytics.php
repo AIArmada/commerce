@@ -12,7 +12,10 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalConsent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Reporting\Models\SignalDailyMetric;
+use AIArmada\Signals\Features\Reporting\Models\SignalProjectionWork;
 use AIArmada\Signals\Support\SignalCondition;
+use AIArmada\Signals\Support\SignalCurrency;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\Query\JoinClause;
@@ -38,6 +41,12 @@ final readonly class ReadAnalytics implements AnalyticsRead
     /** @return array{rows: list<array{dimensions: array<string, string|null>, value: string|null}>, truncated: bool, currency: string|null} */
     private function read(AnalyticsQuery $specification, int $limit): array
     {
+        return ReportStatementTimeout::run((new SignalEvent)->getConnection(), fn (): array => $this->executeRead($specification, $limit));
+    }
+
+    /** @return array{rows: list<array{dimensions: array<string, string|null>, value: string|null}>, truncated: bool, currency: string|null} */
+    private function executeRead(AnalyticsQuery $specification, int $limit): array
+    {
         OwnerContext::assertResolvedOrExplicitGlobal(OwnerContext::resolve(), 'Signals analytics requires an owner context or explicit global context.');
         if (! config('signals.features.monetary.enabled', true) && in_array($specification->field, ['revenue_minor', 'refunded_minor', 'net_revenue_minor'], true)) {
             throw new InvalidArgumentException('Monetary reporting is disabled.');
@@ -48,6 +57,12 @@ final readonly class ReadAnalytics implements AnalyticsRead
         }
 
         $property = $specification->propertyId === null ? null : TrackedProperty::query()->forOwner()->whereKey($specification->propertyId)->firstOrFail();
+        $rollup = $this->rollupRead($specification, $property, $limit);
+
+        if ($rollup !== null) {
+            return $rollup;
+        }
+
         $heatmap = in_array('heatmap_cell', $specification->dimensions, true) || in_array('scroll_depth', $specification->dimensions, true);
         $query = SignalEvent::query()->forOwner();
 
@@ -143,6 +158,121 @@ final readonly class ReadAnalytics implements AnalyticsRead
         }
 
         return ['rows' => $rows, 'truncated' => $results->count() > $limit, 'currency' => $property?->currency];
+    }
+
+    /** @return array{rows: list<array{dimensions: array<string, string|null>, value: string|null}>, truncated: bool, currency: string|null}|null */
+    private function rollupRead(AnalyticsQuery $specification, ?TrackedProperty $property, int $limit): ?array
+    {
+        if ($property === null || $specification->segmentId !== null || $specification->eventNames !== [] || $specification->conditions !== []) {
+            return null;
+        }
+
+        $byDay = $specification->dimensions === ['day'];
+        $noDimensions = $specification->dimensions === [];
+
+        if (! $byDay && ! $noDimensions) {
+            return null;
+        }
+
+        $singleDay = $specification->from === $specification->until;
+        $metricExpression = match ($specification->metric) {
+            'count' => 'COALESCE(SUM(events), 0)',
+            'conversions' => 'COALESCE(SUM(conversions), 0)',
+            'visitors' => $byDay || $singleDay ? 'COALESCE(SUM(unique_visitors), 0)' : null,
+            'conversion_rate' => $byDay || $singleDay ? 'COALESCE(ROUND(100.0 * SUM(converted_visitors) / NULLIF(SUM(unique_visitors), 0), 2), 0)' : null,
+            'sum' => match ($specification->field) {
+                'revenue_minor' => 'SUM(revenue_minor)',
+                'refunded_minor' => 'SUM(refunded_minor)',
+                'net_revenue_minor' => 'SUM(revenue_minor - refunded_minor)',
+                default => null,
+            },
+            default => null,
+        };
+
+        if ($metricExpression === null) {
+            return null;
+        }
+
+        $timezone = $property->timezone !== '' ? $property->timezone : 'UTC';
+        $fromUtc = CarbonImmutable::parse($specification->from, $timezone)->startOfDay()->utc();
+        $untilUtc = CarbonImmutable::parse($specification->until, $timezone)->startOfDay()->addDay()->utc();
+
+        if ($property->raw_pruned_before !== null && $fromUtc->lessThan($property->raw_pruned_before)) {
+            return null;
+        }
+
+        if ($specification->metric === 'sum' && in_array($specification->field, ['revenue_minor', 'refunded_minor', 'net_revenue_minor'], true)) {
+            $currency = SignalCurrency::code($property->currency);
+            $foreignCurrency = SignalEvent::query()->forOwner()
+                ->where('tracked_property_id', $property->id)
+                ->where('owner_type', $property->owner_type)->where('owner_id', $property->owner_id)
+                ->where('occurred_at', '>=', $fromUtc->toIso8601String())
+                ->where('occurred_at', '<', $untilUtc->toIso8601String())
+                ->whereRaw('currency IS NULL OR UPPER(BTRIM(currency)) <> ?', [$currency])
+                ->exists();
+
+            if ($foreignCurrency) {
+                return null;
+            }
+        }
+
+        $pending = SignalProjectionWork::query()->forOwner()
+            ->where('tracked_property_id', $property->id)
+            ->where('daily_pending', true)
+            ->where('occurred_at', '>=', $fromUtc->toIso8601String())
+            ->where('occurred_at', '<', $untilUtc->toIso8601String())
+            ->exists();
+
+        if ($pending) {
+            return null;
+        }
+
+        $experience = SignalEvent::query()->forOwner()
+            ->where('tracked_property_id', $property->id)
+            ->where('owner_type', $property->owner_type)->where('owner_id', $property->owner_id)
+            ->whereIn('event_name', SignalEvent::EXPERIENCE_RECORDING_EVENTS)
+            ->where('occurred_at', '>=', $fromUtc->toIso8601String())
+            ->where('occurred_at', '<', $untilUtc->toIso8601String())
+            ->exists();
+
+        if ($experience) {
+            return null;
+        }
+
+        $hasDailyRows = SignalDailyMetric::query()->forOwner()
+            ->where('tracked_property_id', $property->id)
+            ->whereBetween('date', [$specification->from, $specification->until])
+            ->exists();
+
+        if (! $hasDailyRows) {
+            return null;
+        }
+
+        $daily = SignalDailyMetric::query()->forOwner()
+            ->where('tracked_property_id', $property->id)
+            ->whereBetween('date', [$specification->from, $specification->until]);
+
+        if ($byDay) {
+            $daily->where('events', '>', 0);
+        }
+
+        $query = $daily->toBase()->selectRaw($metricExpression . ' as metric_value');
+
+        if ($byDay) {
+            $query->selectRaw('date as dimension_0')->groupBy('date')->orderBy('date');
+        }
+
+        $results = $query->limit($limit + 1)->get();
+        $rows = [];
+
+        foreach ($results->take($limit) as $result) {
+            $rows[] = [
+                'dimensions' => $byDay ? ['day' => (string) $result->dimension_0] : [],
+                'value' => $result->metric_value === null ? null : (string) $result->metric_value,
+            ];
+        }
+
+        return ['rows' => $rows, 'truncated' => $results->count() > $limit, 'currency' => $property->currency];
     }
 
     private function joinSessions(Builder $query, bool $precise): void

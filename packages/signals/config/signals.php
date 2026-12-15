@@ -82,8 +82,9 @@ return [
         'geolocation' => [
             'enabled' => false,
             'reverse_geocode' => [
-                'enabled' => false,  // opt-in: reverse-geocode coordinates to address fields
-                'async' => true,     // dispatch ReverseGeocodeSessionJob instead of inline
+                'enabled' => false,
+                'async' => true,
+                'rate_limit_per_second' => 1,
             ],
         ],
         'monetary' => [
@@ -199,6 +200,7 @@ return [
     'reporting' => [
         'requester_provider' => env('SIGNALS_REPORT_REQUESTER_PROVIDER'),
         'notifications' => ['destinations' => ['email' => [], 'slack' => [], 'webhook' => []]],
+        'statement_timeout_ms' => 15000,
         'funnel' => [
             'default_window_days' => 90,
         ],
@@ -294,15 +296,16 @@ return [
             'max_depth' => 4,
             'max_keys' => 64,
             'max_string_bytes' => 1024,
-            'rate_limit_per_minute' => 120,
-            'property_rate_limit_per_minute' => 120,
+            'rate_limit_per_minute' => 1200,
+            'property_rate_limit_per_minute' => 30000,
         ],
         'trusted' => [
             'max_bytes' => 32768,
             'max_depth' => 4,
             'max_keys' => 64,
             'max_string_bytes' => 1024,
-            'rate_limit_per_minute' => 60,
+            'rate_limit_per_minute' => 60000,
+            'property_rate_limit_per_minute' => 60000,
             'replay_window_seconds' => 300,
             'secret' => env('SIGNALS_INGESTION_SECRET'),
         ],

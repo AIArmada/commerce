@@ -201,3 +201,7 @@ A segment can select matching events or a dynamic actor cohort. A cohort reuses 
 ### Custom dashboards
 
 Dashboard layouts are owner-scoped collections of one to twelve existing active Event Explorer saved report definitions, with an ordered widget list, one- or two-column width and optional previous-period comparison. The dashboard page applies one global calendar range to every widget. A global property or segment may narrow an unscoped saved report; a conflict with a saved report's scope fails that widget closed rather than silently changing it. Each widget executes the same `AnalyticsRead` contract, shows truncation and currency metadata, and links to the canonical explorer for drill-down. Deleted or inactive source reports render as unavailable, never as an unfiltered query. No telemetry is copied or materialized in dashboards.
+
+### Interactive reporting timeout
+
+Interactive analytics, dashboard, funnel and retention queries apply `signals.reporting.statement_timeout_ms` (default 15000, values at or below zero disable it) as a transaction-local PostgreSQL `statement_timeout` when they run outside an enclosing transaction. Queries already inside a caller transaction keep the caller's transaction state and timeout. Alert evaluations read the current window and every baseline window in one bucketed query, and ingestion-triggered alert evaluation coalesces repeated events through a trailing generation gate with the scheduled alert command as the durable backstop.

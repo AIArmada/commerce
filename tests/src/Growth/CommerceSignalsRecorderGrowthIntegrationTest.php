@@ -15,6 +15,9 @@ use AIArmada\Growth\Models\Variant;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Signals\Features\Ingestion\Actions\CommerceSignalsRecorder;
 use AIArmada\Signals\Features\Ingestion\Actions\IdentifySignalIdentity;
+use AIArmada\Signals\Features\Ingestion\Actions\ProcessSignalInbox;
+use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
+use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
@@ -136,14 +139,22 @@ it('records checkout and order signals with projected experiment context', funct
     expect($checkoutStarted)->not->toBeNull()
         ->and($orderPaid)->not->toBeNull()
         ->and($orderRefunded)->not->toBeNull()
-        ->and(data_get($checkoutStarted?->properties, 'experiment_contexts.0.experiment_id'))->toBe((string) $experiment->getKey())
-        ->and(data_get($orderPaid?->properties, 'experiment_contexts.0.variant_id'))->toBe((string) $variant->getKey())
-        ->and(data_get($orderPaid?->properties, 'cart_id'))->toBe('cart-recorder-1')
-        ->and(data_get($orderPaid?->properties, 'checkout_session_id'))->toBe((string) $checkoutSession->getKey())
-        ->and(data_get($orderRefunded?->properties, 'refund_reason'))->toBeNull()
-        ->and($orderRefunded?->event_name)->toBe('order.refunded')
-        ->and($orderRefunded?->revenue_minor)->toBe(0)
-        ->and($orderRefunded?->refunded_minor)->toBe(1500);
+        ->and(SignalInbox::query()->withoutOwnerScope()->where('tracked_property_id', $trackedProperty->id)->count())->toBe(3);
+
+    OwnerContext::withOwner($owner, fn (): array => app(ProcessSignalInbox::class)->run());
+
+    $checkoutStartedEvent = SignalEvent::query()->withoutOwnerScope()->where('event_name', 'checkout.started')->sole();
+    $orderPaidEvent = SignalEvent::query()->withoutOwnerScope()->where('event_name', 'order.paid')->sole();
+    $orderRefundedEvent = SignalEvent::query()->withoutOwnerScope()->where('event_name', 'order.refunded')->sole();
+
+    expect(data_get($checkoutStartedEvent?->properties, 'experiment_contexts.0.experiment_id'))->toBe((string) $experiment->getKey())
+        ->and(data_get($orderPaidEvent?->properties, 'experiment_contexts.0.variant_id'))->toBe((string) $variant->getKey())
+        ->and(data_get($orderPaidEvent?->properties, 'cart_id'))->toBe('cart-recorder-1')
+        ->and(data_get($orderPaidEvent?->properties, 'checkout_session_id'))->toBe((string) $checkoutSession->getKey())
+        ->and(data_get($orderRefundedEvent?->properties, 'refund_reason'))->toBeNull()
+        ->and($orderRefundedEvent?->event_name)->toBe('order.refunded')
+        ->and($orderRefundedEvent?->revenue_minor)->toBe(0)
+        ->and($orderRefundedEvent?->refunded_minor)->toBe(1500);
 
     $metrics = OwnerContext::withOwner($owner, fn (): array => app(AggregateExperimentMetrics::class)->handle($experiment));
 
@@ -177,10 +188,15 @@ it('reads cart context from order metadata when strict missing-attribute protect
             return $order;
         });
 
-        $orderPaid = app(CommerceSignalsRecorder::class)->recordOrderPaid($order, 'txn-growth-strict', 'chip', 90900, now()->toIso8601String());
+        $receipt = app(CommerceSignalsRecorder::class)->recordOrderPaid($order, 'txn-growth-strict', 'chip', 90900, now()->toIso8601String());
 
-        expect($orderPaid)->not->toBeNull()
-            ->and(data_get($orderPaid?->properties, 'cart_id'))->toBe('cart-recorder-strict')
+        expect($receipt)->not->toBeNull();
+
+        OwnerContext::withOwner($owner, fn (): array => app(ProcessSignalInbox::class)->run());
+
+        $orderPaid = SignalEvent::query()->withoutOwnerScope()->where('event_name', 'order.paid')->sole();
+
+        expect(data_get($orderPaid?->properties, 'cart_id'))->toBe('cart-recorder-strict')
             ->and(data_get($orderPaid?->properties, 'checkout_session_id'))->toBe('checkout-session-strict')
             ->and(data_get($orderPaid?->properties, 'experiment_contexts.0.experiment_id'))->toBe((string) $experiment->getKey())
             ->and(data_get($orderPaid?->properties, 'experiment_contexts.0.variant_id'))->toBe((string) $variant->getKey());
@@ -225,10 +241,15 @@ it('uses the tracked property owner for growth enrichment when only a resolver o
     });
 
     $recorder = app(CommerceSignalsRecorder::class);
-    $orderPaid = $recorder->recordOrderPaid($order, 'txn-growth-2', 'chip', 219900, now()->toIso8601String());
+    $receipt = $recorder->recordOrderPaid($order, 'txn-growth-2', 'chip', 219900, now()->toIso8601String());
 
-    expect($orderPaid)->not->toBeNull()
-        ->and(data_get($orderPaid?->properties, 'experiment_contexts.0.experiment_id'))->toBe((string) $experiment->getKey())
+    expect($receipt)->not->toBeNull();
+
+    OwnerContext::withOwner($owner, fn (): array => app(ProcessSignalInbox::class)->run());
+
+    $orderPaid = SignalEvent::query()->withoutOwnerScope()->where('event_name', 'order.paid')->sole();
+
+    expect(data_get($orderPaid?->properties, 'experiment_contexts.0.experiment_id'))->toBe((string) $experiment->getKey())
         ->and(data_get($orderPaid?->properties, 'experiment_contexts.0.variant_id'))->toBe((string) $variant->getKey())
         ->and(data_get($orderPaid?->properties, 'order_id'))->toBe((string) $order->getKey());
 });
@@ -245,7 +266,7 @@ it('throws when a trusted checkout source is missing its required revenue field'
         'owner_id' => (string) $owner->getKey(),
     ]);
 
-    expect(fn (): ?object => app(CommerceSignalsRecorder::class)->recordCheckoutStarted($checkoutSession))
+    expect(fn (): ?array => app(CommerceSignalsRecorder::class)->recordCheckoutStarted($checkoutSession))
         ->toThrow(InvalidArgumentException::class, 'grand_total');
 });
 
@@ -267,6 +288,11 @@ it('honors separate explicit checkout and order property bindings without fallin
     config()->set('signals.integrations.checkout.tracked_property.id', $property->id);
     config()->set('signals.integrations.orders.tracked_property.id', $other->id);
 
-    expect($recorder->recordCheckoutStarted($session)?->tracked_property_id)->toBe($property->id)
-        ->and($recorder->recordOrderPaid($order, 'configured-order', 'chip', 1000, now()->toIso8601String())?->tracked_property_id)->toBe($other->id);
+    expect($recorder->recordCheckoutStarted($session))->not->toBeNull()
+        ->and($recorder->recordOrderPaid($order, 'configured-order', 'chip', 1000, now()->toIso8601String()))->not->toBeNull();
+
+    OwnerContext::withOwner($owner, fn (): array => app(ProcessSignalInbox::class)->run());
+
+    expect(SignalEvent::query()->withoutOwnerScope()->where('event_name', 'checkout.started')->sole()->tracked_property_id)->toBe($property->id)
+        ->and(SignalEvent::query()->withoutOwnerScope()->where('event_name', 'order.paid')->sole()->tracked_property_id)->toBe($other->id);
 });

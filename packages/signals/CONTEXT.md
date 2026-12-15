@@ -48,4 +48,4 @@ keywords:
 
 ## Docs map
 - Start: `01-overview` → `03-configuration` → `04-usage` → `99-troubleshooting`
-- Deep dives: `05-reporting-and-alerts.md`, `06-scalable-ingestion.md`, `07-event-explorer.md`
+- Deep dives: `05-reporting-and-alerts.md`, `06-scalable-ingestion.md`, `07-event-explorer.md`, `08-native-client-platform-design.md`

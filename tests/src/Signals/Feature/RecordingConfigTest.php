@@ -6,9 +6,11 @@ use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\Signals\SignalsCommerceTestCase;
 use AIArmada\Orders\Models\Order;
+use AIArmada\Signals\Features\Ingestion\Actions\ProcessSignalInbox;
 use AIArmada\Signals\Features\Ingestion\Actions\Recorders\CheckoutSignalRecorder;
 use AIArmada\Signals\Features\Ingestion\Actions\Recorders\OrderSignalRecorder;
 use AIArmada\Signals\Features\Ingestion\Actions\Recorders\SignalRecorderSupport;
+use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
@@ -95,9 +97,13 @@ it('selects the refund recording key from the transition, not the emitted name',
 
     config()->set('signals.recording.events', ['custom.refund.emitted' => false]);
 
-    $event = app(OrderSignalRecorder::class)->recordRefunded($order, 'refund-config-1', 1000, now()->toIso8601String(), 'reason');
+    $receipt = app(OrderSignalRecorder::class)->recordRefunded($order, 'refund-config-1', 1000, now()->toIso8601String(), 'reason');
 
-    expect($event)->not->toBeNull()->and($event->event_name)->toBe('custom.refund.emitted');
+    expect($receipt)->not->toBeNull();
+
+    app(ProcessSignalInbox::class)->run();
+
+    expect(SignalEvent::query()->withoutOwnerScope()->sole()->event_name)->toBe('custom.refund.emitted');
 });
 
 it('suppresses disabled order recordings before mandatory source reads without a property', function (): void {
@@ -126,9 +132,11 @@ it('requires the authoritative checkout occurrence timestamps instead of an upda
     $completedAt = Carbon::now()->subMinute();
     $session->forceFill(['completed_at' => $completedAt])->save();
 
-    $started = $recorder->recordStarted($session);
-    $completed = $recorder->recordCompleted($session);
+    $recorder->recordStarted($session);
+    $recorder->recordCompleted($session);
 
-    expect($started?->occurred_at->getTimestamp())->toBe($session->created_at->getTimestamp())
-        ->and($completed?->occurred_at->getTimestamp())->toBe($completedAt->getTimestamp());
+    app(ProcessSignalInbox::class)->run();
+
+    expect($property->events()->where('event_name', 'checkout.started')->sole()->occurred_at->getTimestamp())->toBe($session->created_at->getTimestamp())
+        ->and($property->events()->where('event_name', 'checkout.completed')->sole()->occurred_at->getTimestamp())->toBe($completedAt->getTimestamp());
 });

@@ -12,6 +12,7 @@ use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\Signals\SignalsTestCase;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
+use AIArmada\Signals\Features\Ingestion\Actions\ProcessSignalInbox;
 use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
@@ -72,6 +73,8 @@ it('records a cart item added signal for the owner-scoped property', function ()
     $item = new CartItem('sku-1', 'Signals T-Shirt', 4900, 2);
 
     Event::dispatch(new ItemAdded($item, $cart));
+
+    app(ProcessSignalInbox::class)->run();
 
     $event = SignalEvent::query()->withoutOwnerScope()->sole();
 
@@ -134,6 +137,8 @@ it('records a voucher applied signal for the owner-scoped property', function ()
 
     Event::dispatch(new VoucherApplied($cart, $voucher));
 
+    app(ProcessSignalInbox::class)->run();
+
     $event = SignalEvent::query()->withoutOwnerScope()->sole();
 
     expect($event->tracked_property_id)->toBe($property->id)
@@ -188,10 +193,14 @@ it('records repeated cart and voucher interactions without collapsing them', fun
     Event::dispatch($applied);
     Event::dispatch(new VoucherApplied($cart, $voucher));
 
+    app(ProcessSignalInbox::class)->run();
+
     expect(SignalEvent::query()->withoutOwnerScope()->where('event_name', 'cart.item.added')->count())->toBe(2)
         ->and(SignalEvent::query()->withoutOwnerScope()->where('event_name', 'voucher.applied')->count())->toBe(2);
 
     Event::dispatch(new ItemAdded(new CartItem('sku-other', 'Other Tee', 4900, 1), $cart));
+
+    app(ProcessSignalInbox::class)->run();
 
     expect(SignalEvent::query()->withoutOwnerScope()->where('event_name', 'cart.item.added')->count())->toBe(3);
 });
@@ -210,6 +219,8 @@ it('records actual cart mutations under live consent and denies later observatio
     request()->attributes->set('signals.consent_token', $consent->grant($property->id, 'cart-subject', ['analytics'], CarbonImmutable::now()->addDay()));
     $cart->add('sku-2', 'Second item', 2000, 1);
     $cart->remove('sku-2');
+
+    app(ProcessSignalInbox::class)->run();
 
     expect($property->events()->where('event_name', 'cart.item.added')->count())->toBe(1)
         ->and($property->events()->where('event_name', 'cart.item.removed')->count())->toBe(1);

@@ -10,6 +10,8 @@ use AIArmada\Engagement\Tests\Fixtures\EngagementActor;
 use AIArmada\Engagement\Tests\Fixtures\EngagementSubject;
 use AIArmada\Signals\Features\Ingestion\Actions\CommerceSignalsRecorder;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
+use AIArmada\Signals\Features\Ingestion\Actions\ProcessSignalInbox;
+use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -36,7 +38,7 @@ it('records an actual bookmark producer only with property consent and preserves
     expect(fn () => DB::transaction(function () use ($manager, $actor, $other, $property): void {
         $bookmark = $manager->bookmark($actor, $other);
         expect($bookmark->exists)->toBeTrue()
-            ->and($property->events()->where('event_name', 'engagement.bookmark.created')->count())->toBe(1);
+            ->and(SignalInbox::query()->withoutOwnerScope()->where('tracked_property_id', $property->id)->where('status', 'pending')->count())->toBe(1);
 
         throw new RuntimeException('rollback bookmark and signal');
     }))->toThrow(RuntimeException::class, 'rollback bookmark and signal');
@@ -51,6 +53,8 @@ it('records an actual bookmark producer only with property consent and preserves
     $bookmark = $manager->bookmark($actor, $other);
     expect($manager->bookmark($actor, $other)->id)->toBe($bookmark->id)
         ->and(Bookmark::query()->forOwner()->count())->toBe(2);
+    app(ProcessSignalInbox::class)->run();
+
     $signal = $property->events()->where('event_name', 'engagement.bookmark.created')->sole();
     expect($observations)->toHaveCount(1)
         ->and($signal->source_event_id)->toBe(hash('sha256', $observations[0]->occurrenceId))
@@ -62,8 +66,15 @@ it('records an actual bookmark producer only with property consent and preserves
 
     $recorder = app(CommerceSignalsRecorder::class);
     $recorder->recordDomainLifecycle($observations[0]);
+
+    app(ProcessSignalInbox::class)->run();
+
     expect($property->events()->count())->toBe(1);
     $manager->archiveBookmark($actor, $other);
+    $manager->bookmark($actor, $other);
+
+    app(ProcessSignalInbox::class)->run();
+
     expect($manager->bookmark($actor, $other)->id)->toBe($bookmark->id)
         ->and($observations)->toHaveCount(2)
         ->and($observations[1]->occurrenceId)->not->toBe($observations[0]->occurrenceId)

@@ -13,7 +13,9 @@ use AIArmada\Growth\Enums\VariantStatus;
 use AIArmada\Growth\Models\Experiment;
 use AIArmada\Growth\Models\Variant;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
+use AIArmada\Signals\Features\Ingestion\Actions\ProcessSignalInbox;
 use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
+use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Support\CommerceSignalsIntegrationRegistrar;
 use AIArmada\Signals\Features\Ingestion\Support\RequestConsentTokenResolver;
@@ -97,22 +99,26 @@ describe('Growth lifecycle rules', function (): void {
         OwnerContext::withOwner($owner, function () use ($owner, $property, $other): void {
             $consent = app(ManageSignalConsent::class);
             lifecycleExperiment($owner, $property);
-            expect($property->events()->count())->toBe(0);
+            expect($property->events()->count())->toBe(0)
+                ->and(SignalInbox::query()->where('tracked_property_id', $property->id)->count())->toBe(0);
 
             request()->attributes->set('signals.consent_token', $consent->grant($property->id, 'growth-producer', ['analytics'], CarbonImmutable::now()->addDay()));
             lifecycleExperiment($owner, $other);
-            expect($other->events()->count())->toBe(0);
+            expect($other->events()->count())->toBe(0)
+                ->and(SignalInbox::query()->where('tracked_property_id', $other->id)->count())->toBe(0);
 
             expect(fn () => DB::transaction(function () use ($owner, $property): void {
                 lifecycleExperiment($owner, $property);
-                expect($property->events()->where('event_name', 'growth.experiment.created')->count())->toBe(1);
+                expect(SignalInbox::query()->where('tracked_property_id', $property->id)->where('status', 'pending')->count())->toBe(1);
 
                 throw new RuntimeException('rollback experiment and signal');
             }))->toThrow(RuntimeException::class, 'rollback experiment and signal');
-            expect($property->events()->count())->toBe(0)
+            expect(SignalInbox::query()->where('tracked_property_id', $property->id)->count())->toBe(0)
+                ->and($property->events()->count())->toBe(0)
                 ->and(Experiment::query()->where('tracked_property_id', $property->id)->count())->toBe(1);
 
             $experiment = lifecycleExperiment($owner, $property);
+            app(ProcessSignalInbox::class)->run();
             $signal = $property->events()->where('event_name', 'growth.experiment.created')->sole();
             expect($signal->source_event_id)->toBe(hash('sha256', (string) $experiment->getKey()))
                 ->and($signal->owner_id)->toBe((string) $owner->getKey())
@@ -122,6 +128,7 @@ describe('Growth lifecycle rules', function (): void {
 
             $consent->withdraw($property->id, 'growth-producer');
             lifecycleExperiment($owner, $property);
+            app(ProcessSignalInbox::class)->run();
             expect($property->events()->count())->toBe(1)
                 ->and(Experiment::query()->where('tracked_property_id', $property->id)->count())->toBe(3);
         });

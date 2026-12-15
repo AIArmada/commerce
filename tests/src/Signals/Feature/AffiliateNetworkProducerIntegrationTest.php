@@ -17,10 +17,12 @@ use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\Signals\SignalsAffiliateNetworkProducerTestCase;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
+use AIArmada\Signals\Features\Ingestion\Actions\ProcessSignalInbox;
 use AIArmada\Signals\Features\Ingestion\Actions\Recorders\AffiliateNetworkSignalRecorder;
 use AIArmada\Signals\Features\Ingestion\Api\ConsentRead;
 use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
+use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Support\RequestConsentTokenResolver;
 use Carbon\CarbonImmutable;
@@ -49,7 +51,7 @@ it('records real merchant network producers with canonical source ownership and 
         request()->attributes->set('signals.consent_token', $consents->grant($property->id, 'network-subject', ['analytics'], CarbonImmutable::now()->addDay()));
         expect(fn () => DB::transaction(function () use ($create, $site, $data, $property): void {
             $create->execute($site->toRecord(), [...$data, 'name' => 'Rolled back offer']);
-            expect($property->events()->count())->toBe(1);
+            expect(SignalInbox::query()->withoutOwnerScope()->where('tracked_property_id', $property->id)->where('status', 'pending')->count())->toBe(1);
 
             throw new RuntimeException('rollback network offer');
         }))->toThrow(RuntimeException::class, 'rollback network offer');
@@ -63,20 +65,29 @@ it('records real merchant network producers with canonical source ownership and 
         }
 
         $offer = $create->execute($site->toRecord(), [...$data, 'name' => 'Consented offer']);
+
+        app(ProcessSignalInbox::class)->run();
+
         expect($property->events()->where('event_name', 'offer.created')->count())->toBe(1);
         $recorder = app(AffiliateNetworkSignalRecorder::class);
         $created = $observed[0];
         expect($created)->toBeInstanceOf(OfferCreated::class)
-            ->and($recorder->recordOfferCreated($created)?->source_event_id)->toBe($offer->id);
+            ->and($recorder->recordOfferCreated($created))->not->toBeNull();
         $forged = new OfferCreated($offer->id, $site->id, $offer->name, $offer->slug, $offer->status->value, $offer->created_at->toIso8601String(), $other->getMorphClass(), $other->getKey());
         expect($recorder->recordOfferCreated($forged))->toBeNull()
             ->and($recorder->recordOfferCreated(new OfferCreated((string) Str::uuid7(), $site->id, $offer->name, $offer->slug, $offer->status->value, $offer->created_at->toIso8601String(), $merchant->getMorphClass(), $merchant->getKey())))->toBeNull();
+
+        app(ProcessSignalInbox::class)->run();
+
+        expect($property->events()->where('event_name', 'offer.created')->sole()->source_event_id)->toBe($offer->id);
 
         $offer = app(UpdateOffer::class)->execute($offer, ['name' => 'Updated offer']);
         $offer = app(UpdateOffer::class)->execute($offer, ['name' => 'Updated offer again']);
         $updates = array_values(array_filter($observed, fn (object $event): bool => $event instanceof OfferUpdated));
         expect($updates)->toHaveCount(2)
             ->and($updates[0]->occurrenceId)->not->toBe($updates[1]->occurrenceId);
+        app(ProcessSignalInbox::class)->run();
+
         expect($property->events()->where('event_name', 'offer.updated')->count())->toBe(2);
         $recorder->recordOfferUpdated($updates[1]);
 
@@ -88,11 +99,14 @@ it('records real merchant network producers with canonical source ownership and 
         $application = app(ApplyToOffer::class)->execute($offer->id, $affiliate->id);
         $leg = app(RecordNetworkConversion::class)->execute($offer->id, $affiliate->id, 10000, 'MYR', 'signals-network-conversion');
         app(RecordNetworkConversion::class)->execute($offer->id, $affiliate->id, 10000, 'MYR', 'signals-network-conversion');
+        app(ProcessSignalInbox::class)->run();
+
         expect($property->events()->where('event_name', 'application.submitted')->count())->toBe(1)
             ->and($property->events()->where('event_name', 'application.approved')->count())->toBe(1)
             ->and($property->events()->where('event_name', 'network.conversion.recorded')->count())->toBe(1);
         $conversion = new NetworkConversionRecorded($leg->toSnapshot(), 999999, 'USD');
-        expect($recorder->recordNetworkConversion($conversion)?->source_event_id)->toBe($leg->id);
+        expect($recorder->recordNetworkConversion($conversion))->not->toBeNull()
+            ->and($property->events()->where('event_name', 'network.conversion.recorded')->sole()->source_event_id)->toBe($leg->id);
 
         $events = SignalEvent::query()->withoutOwnerScope()->where('tracked_property_id', $property->id)->get();
         expect($events->where('event_name', 'offer.created'))->toHaveCount(1)

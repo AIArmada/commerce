@@ -95,16 +95,16 @@ it('keeps every signals index name within the engine identifier bound', function
     $match = collect(Schema::getIndexes($table))->firstWhere('name', $indexName);
 
     expect($match)->not->toBeNull()
-        ->and($match['columns'] ?? [])->toEqualCanonicalizing(['tracked_property_id', 'ingestion_source', 'idempotency_key', 'id', 'consent_id'])
+        ->and($match['columns'] ?? [])->toEqualCanonicalizing(['tracked_property_id', 'ingestion_source', 'idempotency_key', 'id', 'consent_id', 'owner_type', 'owner_id'])
         ->and($match['unique'] ?? false)->toBeTrue();
 
     $definition = DB::selectOne('SELECT i.indnkeyatts AS key_count, pg_get_indexdef(i.indexrelid) AS definition FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = current_schema() AND c.relname = ?', [$indexName]);
 
     expect((int) $definition->key_count)->toBe(3)
-        ->and($definition->definition)->toContain('(idempotency_key, tracked_property_id, ingestion_source) INCLUDE (id, consent_id)');
+        ->and($definition->definition)->toContain('(idempotency_key, tracked_property_id, ingestion_source) INCLUDE (id, consent_id, owner_type, owner_id)');
 
     $types = collect(DB::select('SELECT indexdef FROM pg_indexes WHERE schemaname = current_schema() AND tablename = ?', [$table]))->pluck('indexdef')->implode(' ');
-    expect($types)->toContain('USING brin (created_at)')->toContain('USING gin (properties jsonb_path_ops)');
+    expect($types)->toContain('USING gin (properties jsonb_path_ops)')->not->toContain('USING brin')->not->toContain('source_event_id')->not->toContain('(source, campaign)');
 
     $identityIndexes = collect(Schema::getIndexes((new SignalIdentity)->getTable()));
     $sessionIndexes = collect(Schema::getIndexes((new SignalSession)->getTable()));
@@ -123,20 +123,27 @@ it('keeps every signals index name within the engine identifier bound', function
         ->firstWhere('name', 'sig_tracked_props_scope_type_idx');
 
     expect($trackedMatch)->not->toBeNull()
-        ->and($trackedMatch['columns'] ?? [])->toEqualCanonicalizing(['owner_scope', 'type', 'is_active', 'created_at']);
+        ->and($trackedMatch['columns'] ?? [])->toEqualCanonicalizing(['owner_type', 'owner_id', 'type', 'is_active', 'created_at']);
 
     $interactionMatch = collect(Schema::getIndexes((new SignalInteractionRule)->getTable()))
         ->firstWhere('name', 'sig_interact_rules_scope_sort_idx');
 
     expect($interactionMatch)->not->toBeNull()
-        ->and($interactionMatch['columns'] ?? [])->toEqualCanonicalizing(['owner_scope', 'tracked_property_id', 'is_active', 'sort_order', 'created_at']);
+        ->and($interactionMatch['columns'] ?? [])->toEqualCanonicalizing(['owner_type', 'owner_id', 'is_active', 'sort_order', 'created_at']);
 
     $inboxIndexes = collect(Schema::getIndexes((new SignalInbox)->getTable()));
     $projectionIndexes = collect(Schema::getIndexes((new SignalProjectionWork)->getTable()));
 
-    expect($inboxIndexes->firstWhere('name', 'signal_inbox_global_ready_idx')['columns'] ?? [])->toBe(['status', 'available_at', 'id'])
-        ->and($inboxIndexes->firstWhere('name', 'signal_inbox_owner_ready_idx')['columns'] ?? [])->toBe(['owner_type', 'owner_id', 'status', 'available_at', 'id'])
-        ->and($projectionIndexes->firstWhere('name', 'signal_projection_owner_ready_idx')['columns'] ?? [])->toBe(['owner_type', 'owner_id', 'id']);
+    expect($inboxIndexes->firstWhere('name', 'signal_inbox_global_ready_idx')['columns'] ?? [])->toBe(['available_at', 'id'])
+        ->and($inboxIndexes->firstWhere('name', 'signal_inbox_owner_ready_idx')['columns'] ?? [])->toBe(['owner_type', 'owner_id', 'available_at', 'id'])
+        ->and($projectionIndexes->firstWhere('name', 'signal_projection_owner_ready_idx')['columns'] ?? [])->toEqualCanonicalizing(['owner_type', 'owner_id', 'id', 'tracked_property_id', 'work_kind'])
+        ->and(Schema::hasColumn((new SignalInbox)->getTable(), 'occurred_at'))->toBeTrue()
+        ->and(Schema::hasColumn((new SignalReportExport)->getTable(), 'output'))->toBeFalse()
+        ->and(Schema::hasColumn((new SignalReportExport)->getTable(), 'claim_token'))->toBeTrue()
+        ->and(Schema::hasIndex((new SignalReportExport)->getTable(), 'signal_export_pending_idx'))->toBeTrue()
+        ->and(Schema::hasIndex((new SignalReportExport)->getTable(), 'signal_export_processing_idx'))->toBeTrue()
+        ->and(Schema::hasIndex((new SignalReportExport)->getTable(), 'signal_export_notice_pending_idx'))->toBeTrue()
+        ->and(Schema::hasIndex((new SignalReportExport)->getTable(), 'signal_export_notice_processing_idx'))->toBeTrue();
 
     foreach (engineSignalsTables() as $signalsTable) {
         foreach (Schema::getIndexes($signalsTable) as $index) {

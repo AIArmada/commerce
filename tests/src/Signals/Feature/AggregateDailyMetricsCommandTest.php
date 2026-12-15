@@ -257,9 +257,10 @@ it('persists a full property batch in one rollup write', function (): void {
         DB::flushQueryLog();
     }
 
-    // One additional property-batch advisory lock serializes projection writers.
+    // One additional property-batch advisory lock serializes projection writers,
+    // and rebuild cleanup runs actor delete plus disjoint work delete/update statements.
     expect($count)->toBe(100)
-        ->and(count($queries))->toBeLessThanOrEqual(7)
+        ->and(count($queries))->toBeLessThanOrEqual(9)
         ->and(SignalDailyMetric::query()->count())->toBe(100);
 });
 

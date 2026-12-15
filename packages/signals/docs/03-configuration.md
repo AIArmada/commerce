@@ -12,19 +12,27 @@ Signals configuration lives in `config/signals.php`.
 'database' => [
     'table_prefix' => 'signal_',
     'tables' => [
-        'tracked_properties' => 'signal_tracked_properties',
-        'consents'           => 'signal_consents',
-        'identities'         => 'signal_identities',
-        'sessions'           => 'signal_sessions',
-        'events'             => 'signal_events',
-        'interaction_rules'  => 'signal_interaction_rules',
-        'daily_metrics'      => 'signal_daily_metrics',
-        'goals'              => 'signal_goals',
-        'segments'           => 'signal_segments',
-        'saved_reports'      => 'signal_saved_reports',
-        'alert_rules'        => 'signal_alert_rules',
-        'alert_logs'         => 'signal_alert_logs',
-        'alert_deliveries'   => 'signal_alert_deliveries',
+        'tracked_properties'  => 'signal_tracked_properties',
+        'consents'            => 'signal_consents',
+        'inbox'               => 'signal_inbox',
+        'identities'          => 'signal_identities',
+        'sessions'            => 'signal_sessions',
+        'events'              => 'signal_events',
+        'interaction_rules'   => 'signal_interaction_rules',
+        'daily_metrics'       => 'signal_daily_metrics',
+        'daily_actors'        => 'signal_daily_actors',
+        'hourly_metrics'      => 'signal_hourly_metrics',
+        'hourly_actors'       => 'signal_hourly_actors',
+        'projection_work'     => 'signal_projection_work',
+        'goals'               => 'signal_goals',
+        'segments'            => 'signal_segments',
+        'saved_reports'       => 'signal_saved_reports',
+        'dashboards'          => 'signal_dashboards',
+        'report_exports'      => 'signal_report_exports',
+        'report_schedules'    => 'signal_report_schedules',
+        'alert_rules'         => 'signal_alert_rules',
+        'alert_logs'          => 'signal_alert_logs',
+        'alert_deliveries'    => 'signal_alert_deliveries',
     ],
 ],
 ```
@@ -113,15 +121,16 @@ Telemetry integrity always applies: referenced properties, sessions, and identit
         'max_depth' => 4,
         'max_keys' => 64,
         'max_string_bytes' => 1024,
-        'rate_limit_per_minute' => 120,
-        'property_rate_limit_per_minute' => 120,
+        'rate_limit_per_minute' => 1200,
+        'property_rate_limit_per_minute' => 30000,
     ],
     'trusted' => [
         'max_bytes' => 32768,
         'max_depth' => 4,
         'max_keys' => 64,
         'max_string_bytes' => 1024,
-        'rate_limit_per_minute' => 60,
+        'rate_limit_per_minute' => 60000,
+        'property_rate_limit_per_minute' => 60000,
         'replay_window_seconds' => 300,
         'secret' => env('SIGNALS_INGESTION_SECRET'),
     ],
@@ -130,7 +139,7 @@ Telemetry integrity always applies: referenced properties, sessions, and identit
 
 The five public collect routes (`identify`, `browser-batch`, `browser-event`, `pageview`, and `geo`) use the named `signals-collect` throttle. It applies an IP limit and a write-key limit before the controller runs. The request validator adds payload caps, the browser event allowlist, forbidden financial-field checks, and a second IP/property limiter before persistence. Revenue and transaction identifiers belong on the signed trusted-outcome route.
 
-`rate_limit_per_minute` controls the shared IP limit. `property_rate_limit_per_minute` limits traffic for one tracked property even when requests come from different IP addresses. The tracker script and signed `server-outcome` / `server-batch` routes are not in the public collect throttle. Both trusted routes enforce signature, replay, payload and trusted-ingestion limits; batch collection also enforces per-event and envelope limits.
+`rate_limit_per_minute` controls the shared IP limit. `property_rate_limit_per_minute` limits traffic for one tracked property even when requests come from different IP addresses. The defaults sustain shared corporate NAT traffic (browser IP 1200/min = 20/s), high-volume properties (browser property 30000/min = 500/s), and a single trusted app server (trusted IP and property 60000/min = 1000/s), covering 10M events/day with 350/s peak and 1000/s short bursts. The tracker script and signed `server-outcome` / `server-batch` routes are not in the public collect throttle. Both trusted routes enforce signature, replay, payload and trusted-ingestion limits; batch collection also enforces per-event and envelope limits.
 
 Browser payloads remain lenient at the parsing boundary because they are untrusted and may be sent by older clients. Trusted server-side commerce recorders use strict required-field extraction and throw when a required upstream field is absent, preventing silent zero-value metrics after an upstream contract changes.
 
@@ -138,10 +147,19 @@ The `write_key` must travel in the JSON request body. Keys sent through the quer
 
 ## Reporting
 
-Funnel and retention reports use a default date window:
+Funnel and retention reports use a default date window, and interactive report reads can enforce a PostgreSQL statement timeout:
 
 ```php
 'reporting' => [
+    'requester_provider' => env('SIGNALS_REPORT_REQUESTER_PROVIDER'),
+    'notifications' => [
+        'destinations' => [
+            'email' => [],
+            'slack' => [],
+            'webhook' => [],
+        ],
+    ],
+    'statement_timeout_ms' => 15000,
     'funnel' => [
         'default_window_days' => 90,
     ],
@@ -151,7 +169,7 @@ Funnel and retention reports use a default date window:
 ],
 ```
 
-When no explicit date range is passed, reports default to the trailing `default_window_days`. Reports calculate over the complete matching dataset using PostgreSQL aggregation.
+When no explicit date range is passed, reports default to the trailing `default_window_days`. Reports calculate over the complete matching dataset using PostgreSQL aggregation. `statement_timeout_ms` (default `15000`) is applied as a transaction-local PostgreSQL `statement_timeout` for interactive analytics, dashboard, funnel, and retention reads that run outside an enclosing transaction; a value at or below zero disables it, and reads already inside a caller transaction keep the caller's transaction state and timeout. `requester_provider` supplies explicit report requester identity where configured, and `notifications.destinations` lists named email, Slack, and webhook destinations available to report schedules.
 
 ## Features
 
@@ -195,13 +213,14 @@ When enabled and identity_linkage consent is active, the currently authenticated
 'geolocation' => [
     'enabled' => false, // opt-in, also requires precise_location consent
     'reverse_geocode' => [
-        'enabled'           => false, // opt-in: resolve coordinates to address fields
-        'async'             => true,  // dispatch ReverseGeocodeSessionJob instead of inline
+        'enabled'                 => false, // opt-in: resolve coordinates to address fields
+        'async'                   => true,  // dispatch ReverseGeocodeSessionJob instead of inline
+        'rate_limit_per_second'   => 1,      // max Nominatim requests per second; 0 disables the local limit
     ],
 ],
 ```
 
-Geolocation and reverse geocoding are independently opt-in and require active precise_location consent. Raw user agents, unmasked IPs and raw geocoder responses are never persisted. When `async` is true, a queued job (`ReverseGeocodeSessionJob`) handles the resolution so the ingest request is not blocked.
+Geolocation and reverse geocoding are independently opt-in and require active precise_location consent. Raw user agents, unmasked IPs and raw geocoder responses are never persisted. When `async` is true, a queued job (`ReverseGeocodeSessionJob`) handles the resolution so the ingest request is not blocked. The provider call runs outside any database transaction; the write-back revalidates consent, revision and coordinates in a short transaction, so a withdrawal during the provider call discards the result. Transient provider failures (HTTP 429, 5xx, connection errors) propagate so the queued job retries with backoff instead of losing the enrichment, while invalid coordinates, 404 responses and empty addresses complete without a retry. `rate_limit_per_second` caps local Nominatim requests per second (default 1, matching the provider usage policy); no coordinates are stored in rate-limit or cache keys.
 
 ### Monetary
 
@@ -291,9 +310,26 @@ Each integration is independently toggled. `browser`, `cart`, and `filament_cart
     'auto_register_middleware' => true,
     'middleware_group' => 'web',
     'auto_inject' => true,
+    'consent' => [
+        'enabled' => false,
+        'view' => 'signals::browser-consent',
+    ],
+    'engagement' => [
+        'enabled' => true,
+    ],
+    'heatmaps' => [
+        'enabled' => false,
+    ],
+    'performance' => [
+        'enabled' => false,
+        'release' => null,
+    ],
     'interaction_tracking' => [
         'enabled' => true,
         'include_rules_without_selector' => false,
+        'inline_attributes' => [
+            'enabled' => true,
+        ],
     ],
     'identifiers' => [
         'visitor_cookie_name' => 'sig_vid',
@@ -312,10 +348,10 @@ Each integration is independently toggled. `browser`, `cart`, and `filament_cart
         'name' => 'Commerce Browser',
     ],
     'identify' => [
-        'enabled' => true,
+        'enabled' => false,
     ],
     'geolocation' => [
-        'enabled' => true,
+        'enabled' => false,
     ],
 ],
 ```
@@ -328,6 +364,9 @@ Browser integration controls:
 - default cookie names and lifetimes
 - automatic tracked-property creation for browser analytics
 - whether browser identify / geolocation payloads should be emitted
+- optional first-party consent UI, engagement, heatmap, and performance observations
+
+`TrackerScriptController` serves the cached tracker bundle with a content-version query string (`?v=<hash>`), a SHA-256 `ETag`, `304` conditional responses, and public immutable caching for matching versions (`Cache-Control: public, max-age=86400, immutable`; unversioned requests revalidate with `public, max-age=3600, must-revalidate`). Personalized HTML responses that inject browser state remain `Cache-Control: private, no-store`. Browser property and interaction-rule metadata use `OwnerCache` with immediate invalidation on model changes, while consent reads use an Octane-safe request-scoped cache that is invalidated immediately on consent or subject mutation.
 
 ### Cart
 
@@ -446,13 +485,15 @@ Browser property resolution selects the configured `tracked_property.id` (when s
 
 ```php
 'http' => [
-    'prefix'         => 'api/signals',
-    'middleware'     => ['api'],
-    'tracker_script' => 'tracker.js',
+    'prefix'            => 'api/signals',
+    'middleware'        => ['api'],
+    'tracker_script'    => 'tracker.js',
+    'analytics_enabled' => false,
+    'exports_enabled'   => false,
 ],
 ```
 
-`prefix` is the base path for all ingestion and tracker endpoints. `tracker_script` is the filename served at `{prefix}/{tracker_script}`. Override `middleware` to add rate limiting or custom guards.
+`prefix` is the base path for all ingestion and tracker endpoints. `tracker_script` is the filename served at `{prefix}/{tracker_script}`. Override `middleware` to add rate limiting or custom guards. `analytics_enabled` controls the authenticated analytics query API and `exports_enabled` controls report export endpoints; both stay disabled unless the host resolves owner context and grants the documented report abilities.
 
 ## Retention
 

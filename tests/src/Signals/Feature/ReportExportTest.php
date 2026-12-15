@@ -5,6 +5,8 @@ declare(strict_types=1);
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\Signals\SignalsTestCase;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
+use AIArmada\CommerceSupport\Persistence\OwnerFilesystem;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalSubject;
@@ -16,7 +18,6 @@ use AIArmada\Signals\Features\Reporting\Actions\ProcessReportExports;
 use AIArmada\Signals\Features\Reporting\Actions\RequestReportExport;
 use AIArmada\Signals\Features\Reporting\Models\SignalReportExport;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 uses(SignalsTestCase::class);
@@ -58,7 +59,9 @@ it('creates a complete encrypted export beyond the interactive limit and enforce
 
     $this->getJson($url . '/' . $id)->assertOk()->assertJsonPath('rows', 501)->assertJsonPath('status', 'ready');
     $this->getJson($url . '/' . $id . '/download')->assertOk()->assertJsonCount(501, 'rows')->assertJsonPath('truncated', false);
-    $stored = DB::table((new SignalReportExport)->getTable())->where('id', $id)->value('output');
+    $exportRecord = SignalReportExport::query()->findOrFail($id);
+    expect($exportRecord->storage_path)->toBeString()->not->toContain('/catalog/');
+    $stored = OwnerFilesystem::get(OwnerContext::resolve(), (string) $exportRecord->storage_path);
     expect($stored)->toBeString()->not->toContain('/catalog/');
 
     $other = User::query()->create(['name' => 'Other requester', 'email' => 'report-export-other@example.test', 'password' => 'secret']);
@@ -117,7 +120,8 @@ it('rechecks requester authorization before generating a queued export', functio
     $record = SignalReportExport::query()->findOrFail($id);
     expect($record->status)->toBe('failed')
         ->and($record->failure_code)->toBe('scope_or_permission_unavailable')
-        ->and($record->output)->toBeNull();
+        ->and($record->storage_path)->toBeNull()
+        ->and($record->claim_token)->toBeNull();
 
     Gate::define('signal-report.export', static fn (): bool => true);
     $this->getJson($url . '/' . $id . '/download')->assertNotFound();

@@ -47,7 +47,6 @@ final class SignalsServiceProvider extends PackageServiceProvider
             ->hasConfigFile()
             ->hasViews()
             ->runsMigrations()
-            ->discoversMigrations()
             ->hasCommand(AggregateDailyMetricsCommand::class)
             ->hasCommand(ProcessSignalAlertsCommand::class)
             ->hasCommand(PruneSignalsCommand::class)
@@ -56,6 +55,10 @@ final class SignalsServiceProvider extends PackageServiceProvider
             ->hasCommand(ProcessReportExportsCommand::class)
             ->hasCommand(SignalsHealthCommand::class)
             ->hasCommand(DiscoverSignalCatalogCommand::class);
+
+        if ($this->app->runningInConsole()) {
+            $package->discoversMigrations();
+        }
     }
 
     public function packageRegistered(): void
@@ -63,7 +66,7 @@ final class SignalsServiceProvider extends PackageServiceProvider
         $this->app->bind(AlertTransport::class, DefaultAlertTransport::class);
         $this->app->bind(ReportReadyTransport::class, DefaultAlertTransport::class);
         $this->app->bind(ReverseGeocoderContract::class, NominatimGeocoder::class);
-        $this->app->bind(UserAgentParser::class, MatomoUserAgentParser::class);
+        $this->app->singleton(UserAgentParser::class, MatomoUserAgentParser::class);
 
         $this->app->register(Features\Alerts\FeatureServiceProvider::class);
         $this->app->register(Features\Browser\FeatureServiceProvider::class);
@@ -85,8 +88,8 @@ final class SignalsServiceProvider extends PackageServiceProvider
     private function registerIngestionRateLimiter(): void
     {
         RateLimiter::for('signals-collect', static function (Request $request): array {
-            $limit = max(1, (int) config('signals.ingestion.browser.rate_limit_per_minute', 120));
-            $propertyLimit = max(1, (int) config('signals.ingestion.browser.property_rate_limit_per_minute', 120));
+            $limit = max(1, (int) config('signals.ingestion.browser.rate_limit_per_minute', 1200));
+            $propertyLimit = max(1, (int) config('signals.ingestion.browser.property_rate_limit_per_minute', 30000));
 
             $writeKey = $request->input('write_key');
             $writeKey = is_string($writeKey) ? $writeKey : '';

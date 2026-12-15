@@ -31,6 +31,8 @@ use AIArmada\Shipping\Features\Shipments\Models\Shipment;
 use AIArmada\Shipping\Features\Shipments\States\Delivered;
 use AIArmada\Shipping\Features\Shipments\States\InTransit;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
+use AIArmada\Signals\Features\Ingestion\Actions\ProcessSignalInbox;
+use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -67,7 +69,7 @@ it('records actual catalog, promotion and feedback producers without double coun
 
     expect(fn () => DB::transaction(function () use ($produce, $property): void {
         $produce('rolled-back');
-        expect($property->events()->count())->toBe(3);
+        expect(SignalInbox::query()->withoutOwnerScope()->where('tracked_property_id', $property->id)->where('status', 'pending')->count())->toBe(3);
 
         throw new RuntimeException('rollback source and signal');
     }))->toThrow(RuntimeException::class, 'rollback source and signal');
@@ -78,6 +80,9 @@ it('records actual catalog, promotion and feedback producers without double coun
         ->and($property->events()->count())->toBe(0);
 
     [$product, $promotion, $response] = $produce('consented');
+
+    app(ProcessSignalInbox::class)->run();
+
     expect($property->events()->where('event_name', 'product.created')->count())->toBe(1)
         ->and($property->events()->where('event_name', 'promotion.created')->count())->toBe(1)
         ->and($property->events()->where('event_name', 'feedback.response.submitted')->count())->toBe(1);
@@ -128,6 +133,9 @@ it('records real committed stock receipts exactly once with explicit consent', f
         ->and($property->events()->count())->toBe(0);
 
     $movement = $receive->handle($product, $location->id, 3);
+
+    app(ProcessSignalInbox::class)->run();
+
     expect($property->events()->where('event_name', 'inventory.received')->count())->toBe(1);
     event(new InventoryReceived($product, InventoryLevel::query()->sole(), $movement));
     $signal = $property->events()->where('event_name', 'inventory.received')->sole();
@@ -180,7 +188,7 @@ it('records actual delivery transitions once without persisting recipient data o
     expect(fn () => DB::transaction(function () use ($deliver, $consented, $property): void {
         $deliver($consented);
         expect($consented->fresh()->status->equals(Delivered::class))->toBeTrue()
-            ->and($property->events()->where('event_name', 'shipment.delivered')->count())->toBe(1);
+            ->and(SignalInbox::query()->withoutOwnerScope()->where('tracked_property_id', $property->id)->where('status', 'pending')->count())->toBe(1);
 
         throw new RuntimeException('rollback delivery and signal');
     }))->toThrow(RuntimeException::class, 'rollback delivery and signal');
@@ -190,6 +198,9 @@ it('records actual delivery transitions once without persisting recipient data o
 
     $deliver($consented);
     event(new ShipmentDelivered($consented->fresh()));
+
+    app(ProcessSignalInbox::class)->run();
+
     $signal = $property->events()->where('event_name', 'shipment.delivered')->sole();
     expect($signal->source_event_id)->toBe(hash('sha256', $consented->id))
         ->and($signal->owner_id)->toBe($property->owner_id)

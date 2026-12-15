@@ -30,6 +30,9 @@ use AIArmada\Rewards\Events\RewardProgramVersionPublished;
 use AIArmada\Shipping\Features\Shipments\Events\ShipmentDelivered;
 use AIArmada\Shipping\Features\Shipments\Models\Shipment;
 use AIArmada\Signals\Features\Ingestion\Actions\CommerceSignalsRecorder;
+use AIArmada\Signals\Features\Ingestion\Actions\ProcessSignalInbox;
+use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
+use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Support\CommerceSignalsIntegrationRegistrar;
 use AIArmada\Signals\Features\Ingestion\Support\SignalEventMap;
@@ -54,6 +57,9 @@ it('registers opt-in lifecycle events and records stable nonmonetary observation
 
     event($event);
     event($event);
+
+    app(ProcessSignalInbox::class)->run();
+
     $row = $property->events()->where('event_name', 'feedback.response.submitted')->sole();
     expect($row->source_event_id)->toBe(hash('sha256', $event->responseId))
         ->and($row->occurred_at->getTimestamp())->toBe($event->occurredAt->getTimestamp())
@@ -68,6 +74,9 @@ it('registers opt-in lifecycle events and records stable nonmonetary observation
     }))->toThrow(RuntimeException::class, 'host rollback');
     expect($property->events()->where('event_name', 'communication.delivery.delivered')->count())->toBe(0);
     event($delivery);
+
+    app(ProcessSignalInbox::class)->run();
+
     expect($property->events()->where('event_name', 'communication.delivery.delivered')->count())->toBe(1);
 });
 
@@ -101,9 +110,26 @@ it('never redirects a configured lifecycle source to a different tracked propert
 
     config()->set('signals.integrations.feedback.tracked_property.id', $property->id);
 
-    expect($recorder->recordDomainLifecycle($event))->not->toBeNull()
-        ->and($property->events()->count())->toBe(1);
+    expect($recorder->recordDomainLifecycle($event))->not->toBeNull();
+
+    app(ProcessSignalInbox::class)->run();
+
+    expect($property->events()->count())->toBe(1);
 });
+
+/** @param array{receipt_id: string|null, event_id: string|null, status: string, duplicate: bool}|null $receipt */
+function domainLifecycleMaterializedEvent(?array $receipt): ?SignalEvent
+{
+    if ($receipt === null || $receipt['receipt_id'] === null) {
+        return null;
+    }
+
+    $row = SignalInbox::query()->withoutOwnerScope()->find($receipt['receipt_id']);
+
+    return $row !== null && $row->event_id !== null
+        ? SignalEvent::query()->withoutOwnerScope()->find($row->event_id)
+        : null;
+}
 
 it('records each canonical lifecycle adapter with owner isolation, stable idempotency and no monetary contribution', function (): void {
     $owner = User::query()->firstOrFail();
@@ -161,16 +187,21 @@ it('records each canonical lifecycle adapter with owner isolation, stable idempo
 
         $first = $recorder->recordDomainLifecycle($event);
         $second = $recorder->recordDomainLifecycle($event);
+
+        app(ProcessSignalInbox::class)->run();
+
+        $materialized = domainLifecycleMaterializedEvent($first);
+
         expect($first)->not->toBeNull()
-            ->and($second?->id)->toBe($first?->id)
-            ->and($first?->source_event_id)->toBe(hash('sha256', $sourceId))
-            ->and($first?->tracked_property_id)->toBe($property->id)
-            ->and($first?->owner_type)->toBe($ownerType)
-            ->and($first?->owner_id)->toBe($ownerId)
-            ->and($first?->ingestion_source)->toBe('trusted')
-            ->and($first?->revenue_minor)->toBe(0)
-            ->and($first?->refunded_minor)->toBe(0)
-            ->and($first?->properties)->toBeNull();
+            ->and($second['receipt_id'] ?? null)->toBe($first['receipt_id'] ?? null)
+            ->and($materialized?->source_event_id)->toBe(hash('sha256', $sourceId))
+            ->and($materialized?->tracked_property_id)->toBe($property->id)
+            ->and($materialized?->owner_type)->toBe($ownerType)
+            ->and($materialized?->owner_id)->toBe($ownerId)
+            ->and($materialized?->ingestion_source)->toBe('trusted')
+            ->and($materialized?->revenue_minor)->toBe(0)
+            ->and($materialized?->refunded_minor)->toBe(0)
+            ->and($materialized?->properties)->toBeNull();
     }
 
     expect($property->events()->count())->toBe(count($definitions));

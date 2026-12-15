@@ -8,6 +8,7 @@ use AIArmada\Cart\Runtime\CartManagerInterface;
 use AIArmada\Cart\Testing\InMemoryStorage;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
+use AIArmada\Signals\Features\Ingestion\Actions\ProcessSignalInbox;
 use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Support\RequestConsentTokenResolver;
@@ -716,6 +717,7 @@ test('actual voucher application and removal preserve distinct consented source 
     RemoveVoucherFromCart::run($cart, $voucher->code);
     ApplyVoucherToCart::run($cart, $voucher->code);
     RemoveVoucherFromCart::run($cart, $voucher->code);
+    app(ProcessSignalInbox::class)->run();
     expect($property->events()->where('event_name', 'voucher.applied')->count())->toBe(2)
         ->and($property->events()->where('event_name', 'voucher.removed')->count())->toBe(2)
         ->and($property->events()->distinct()->count('source_event_id'))->toBe(4)
@@ -723,5 +725,6 @@ test('actual voucher application and removal preserve distinct consented source 
 
     $consent->withdraw($property->id, 'voucher-subject');
     ApplyVoucherToCart::run($cart, $voucher->code);
+    app(ProcessSignalInbox::class)->run();
     expect($property->events()->count())->toBe(4);
 });

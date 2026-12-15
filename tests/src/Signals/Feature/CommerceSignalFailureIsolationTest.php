@@ -24,8 +24,10 @@ use AIArmada\Signals\Exceptions\CommerceSignalTransactionControlFailed;
 use AIArmada\Signals\Features\Alerts\Models\SignalAlertRule;
 use AIArmada\Signals\Features\Alerts\Queries\AlertEvaluator;
 use AIArmada\Signals\Features\Ingestion\Actions\CommerceSignalsRecorder;
+use AIArmada\Signals\Features\Ingestion\Actions\ProcessSignalInbox;
 use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
+use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Database\Connectors\PostgresConnector;
@@ -177,7 +179,7 @@ it('reports a malformed automatic recording, restores owner context, and continu
 });
 
 it('keeps direct recorder calls strict on the same invalid source', function (): void {
-    expect(fn (): ?SignalEvent => app(CommerceSignalsRecorder::class)->recordAffiliateConversionRecorded(malformedConversionData()))
+    expect(fn (): ?array => app(CommerceSignalsRecorder::class)->recordAffiliateConversionRecorded(malformedConversionData()))
         ->toThrow(InvalidArgumentException::class);
 });
 
@@ -222,6 +224,8 @@ it('records a later valid event after a failure', function (): void {
 
     Event::dispatch(new AffiliateConversionRecorded(malformedConversionData()));
     Event::dispatch(new AffiliateConversionRecorded($conversion->toData()));
+
+    app(ProcessSignalInbox::class)->run();
 
     expect(SignalEvent::query()->withoutOwnerScope()->sole()->event_name)->toBe('affiliate.conversion.recorded')
         ->and(reportedFailures())->toHaveCount(1);
@@ -268,6 +272,8 @@ it('rolls back only the recording attempt inside an outer transaction', function
         Event::dispatch(new AffiliateConversionRecorded(malformedConversionData()));
         Event::dispatch(new AffiliateConversionRecorded($conversion->toData()));
     });
+
+    app(ProcessSignalInbox::class)->run();
 
     expect(SignalEvent::query()->withoutOwnerScope()->sole()->event_name)->toBe('affiliate.conversion.recorded')
         ->and(reportedFailures())->toHaveCount(1);
@@ -483,7 +489,8 @@ it('rolls recording writes back with an outer transaction rollback', function ()
         DB::transaction(function () use ($conversion): void {
             Event::dispatch(new AffiliateConversionRecorded($conversion->toData()));
 
-            expect(SignalEvent::query()->withoutOwnerScope()->count())->toBe(1);
+            expect(SignalInbox::query()->withoutOwnerScope()->count())->toBe(1)
+                ->and(SignalEvent::query()->withoutOwnerScope()->count())->toBe(0);
 
             throw new RuntimeException('host rollback probe');
         });
@@ -682,9 +689,21 @@ function ingestConversionForAlerts(string $code): ?SignalEvent
         'owner_id' => $owner->getKey(),
     ])->save();
 
-    return app(CommerceSignalsRecorder::class)->recordAffiliateConversionRecorded(
+    $receipt = app(CommerceSignalsRecorder::class)->recordAffiliateConversionRecorded(
         $conversion->toData()
     );
+
+    app(ProcessSignalInbox::class)->run();
+
+    if ($receipt === null || $receipt['receipt_id'] === null) {
+        return null;
+    }
+
+    $row = SignalInbox::query()->withoutOwnerScope()->find($receipt['receipt_id']);
+
+    return $row !== null && $row->event_id !== null
+        ? SignalEvent::query()->withoutOwnerScope()->find($row->event_id)
+        : null;
 }
 
 function isolationConcurrencyFailure(): QueryException
@@ -878,6 +897,8 @@ it('retries the host transaction without intermediate reports on concurrency', f
         Event::dispatch(new OrderPaymentRecorded(isolationOrder($owner), 'txn-conc-retry-1', 'stripe', 5000, now()->toIso8601String()));
     }, 3);
 
+    app(ProcessSignalInbox::class)->run();
+
     expect($attempts)->toBe(2)
         ->and($probe->calls)->toBe(2)
         ->and(SignalEvent::query()->withoutOwnerScope()->sole()->event_name)->toBe('order.paid')
@@ -900,10 +921,12 @@ it('reports once and continues when no-outer retries are exhausted', function ()
 
     $invocations = 0;
 
-    SignalEvent::saving(function () use (&$invocations): void {
-        $invocations++;
+    DB::beforeExecuting(function (string $query) use (&$invocations): void {
+        if (str_contains($query, 'insert into "signal_inbox"')) {
+            $invocations++;
 
-        throw isolationConcurrencyFailure();
+            throw isolationConcurrencyFailure();
+        }
     });
 
     $laterRan = false;
@@ -928,7 +951,7 @@ it('reports once and continues when no-outer retries are exhausted', function ()
 it('marks deeper savepoint creation failures and propagates them unreported', function (): void {
     $owner = User::query()->firstOrFail();
 
-    TrackedProperty::query()->create([
+    $property = TrackedProperty::query()->create([
         'name' => 'Savepoint Creation Property',
         'slug' => 'savepoint-creation-property',
         'type' => 'website',
@@ -936,6 +959,8 @@ it('marks deeper savepoint creation failures and propagates them unreported', fu
         'timezone' => 'UTC',
         'is_active' => true,
     ]);
+
+    app(ConsentTokenResolver::class)->resolve($property->id, []);
 
     $entryLevel = DB::transactionLevel();
     $hookFailure = new RuntimeException('savepoint boom');
@@ -980,13 +1005,10 @@ it('marks recording commit failures when server state diverges', function (): vo
         'is_active' => true,
     ]);
 
-    SignalEvent::saved(function (): void {
-        // Roll the server transaction back behind Laravel's back: the
-        // callback completes, then the commit fails on a connection
-        // with no active server transaction. Unlike a failed rollback,
-        // the failed commit still unwinds the bookkeeping, so the
-        // marker reaches the caller instead of cascading.
-        DB::getPdo()->rollBack();
+    DB::beforeExecuting(function (string $query): void {
+        if (str_contains($query, 'insert into "signal_inbox"')) {
+            DB::getPdo()?->rollBack();
+        }
     });
 
     try {
@@ -1161,10 +1183,12 @@ it('marks a lost connection thrown from rollback during ingestion', function ():
     $lost = new RuntimeException('SQLSTATE[08006]: Connection failure: server closed the connection unexpectedly');
     $callbackFired = false;
 
-    SignalEvent::saving(function () use (&$callbackFired): void {
-        $callbackFired = true;
+    DB::beforeExecuting(function (string $query) use (&$callbackFired): void {
+        if (str_contains($query, 'insert into "signal_inbox"')) {
+            $callbackFired = true;
 
-        throw new LogicException('callback boom');
+            throw new LogicException('callback boom');
+        }
     });
 
     $real = DB::getPdo();
@@ -1291,6 +1315,22 @@ function useIsolatedWeakConnection(User $owner): void
         $table->timestampsTz();
 
         $table->unique(['owner_scope', 'slug']);
+    });
+
+    Schema::create(config('signals.database.tables.consents', 'signal_consents'), function (Blueprint $table): void {
+        $table->uuid('id')->primary();
+        $table->uuid('tracked_property_id');
+        $table->nullableUuidMorphs('owner');
+        $table->string('subject_hash', 64);
+        $table->string('token_hash', 64)->nullable()->unique();
+        $table->string('status', 20);
+        $table->jsonb('purposes');
+        $table->timestampTz('decided_at');
+        $table->timestampTz('expires_at')->nullable();
+        $table->timestampsTz();
+
+        $table->unique(['tracked_property_id', 'subject_hash']);
+        $table->index(['status', 'expires_at']);
     });
 }
 

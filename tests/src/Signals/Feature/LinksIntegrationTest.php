@@ -11,9 +11,11 @@ use AIArmada\Links\Events\LinkClickRecorded;
 use AIArmada\Links\Models\Link;
 use AIArmada\Links\Models\LinkClick;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
+use AIArmada\Signals\Features\Ingestion\Actions\ProcessSignalInbox;
 use AIArmada\Signals\Features\Ingestion\Actions\Recorders\LinkSignalRecorder;
 use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
+use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Support\RequestConsentTokenResolver;
 use Carbon\CarbonImmutable;
@@ -70,6 +72,8 @@ it('records a link click on the owner property and deduplicates replay', functio
 
     Event::dispatch(new LinkClickRecorded($link, $click));
 
+    app(ProcessSignalInbox::class)->run();
+
     $event = SignalEvent::query()->withoutOwnerScope()->sole();
 
     expect($event->tracked_property_id)->toBe($property->id)
@@ -104,6 +108,9 @@ it('auto-creates a links tracked property when none exists', function (): void {
     $property = TrackedProperty::query()->withoutOwnerScope()->sole();
 
     expect($property->slug)->toBe('commerce-links');
+
+    app(ProcessSignalInbox::class)->run();
+
     expect(SignalEvent::query()->withoutOwnerScope()->count())->toBe(1);
 });
 
@@ -136,7 +143,7 @@ it('records actual link clicks only with live consent and rolls back source and 
 
     expect(fn () => DB::transaction(function () use ($record, $link, $property): void {
         $record->handle($link, ['user_agent' => 'Mozilla/5.0']);
-        expect($property->events()->count())->toBe(1);
+        expect(SignalInbox::query()->withoutOwnerScope()->where('tracked_property_id', $property->id)->where('status', 'pending')->count())->toBe(1);
 
         throw new RuntimeException('rollback click and signal');
     }))->toThrow(RuntimeException::class, 'rollback click and signal');
@@ -154,7 +161,7 @@ it('records actual link clicks only with live consent and rolls back source and 
         }
 
         expect($event->click->getConnection()->transactionLevel())->toBeGreaterThan(0)
-            ->and($property->events()->where('source_event_id', $event->click->id)->count())->toBe(1);
+            ->and(SignalInbox::query()->withoutOwnerScope()->where('tracked_property_id', $property->id)->where('status', 'pending')->count())->toBe(1);
         $transactionalObservations++;
     });
     Event::listen(LinkClicked::class, function (LinkClicked $event) use ($property, &$businessNotifications, &$assertPublication): void {
@@ -162,7 +169,7 @@ it('records actual link clicks only with live consent and rolls back source and 
             return;
         }
 
-        expect($property->events()->where('source_event_id', $event->click->id)->count())->toBe(1);
+        expect(SignalInbox::query()->withoutOwnerScope()->where('tracked_property_id', $property->id)->count())->toBe(1);
         $businessNotifications++;
     });
 
@@ -173,6 +180,9 @@ it('records actual link clicks only with live consent and rolls back source and 
     $assertPublication = false;
     $click = $link->clicks()->latest('id')->firstOrFail();
     event(new LinkClickRecorded($link, $click));
+
+    app(ProcessSignalInbox::class)->run();
+
     $signal = $property->events()->sole();
     expect($signal->source_event_id)->toBe($click->id)
         ->and($signal->owner_id)->toBe($property->owner_id)
@@ -220,6 +230,8 @@ it('rejects unrelated links, mismatched owners and modified click references bef
         ->and($property->events()->count())->toBe(0);
 
     Event::dispatch(new LinkClickRecorded($link, $click));
+
+    app(ProcessSignalInbox::class)->run();
 
     expect($property->events()->sole()->source_event_id)->toBe($click->id)
         ->and($property->events()->sole()->occurred_at->getTimestamp())->toBe($click->occurred_at->getTimestamp());

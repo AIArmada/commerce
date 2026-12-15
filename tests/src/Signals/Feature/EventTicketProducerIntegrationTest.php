@@ -10,6 +10,8 @@ use AIArmada\Events\Events\EventRegistrationCreated;
 use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Features\Registrations\Models\EventRegistration;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
+use AIArmada\Signals\Features\Ingestion\Actions\ProcessSignalInbox;
+use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Ticketing\Data\PassIssuanceContext;
 use AIArmada\Ticketing\Events\PassIssued;
@@ -59,7 +61,8 @@ it('records actual event registration and pass issuance with distinct transactio
 
         expect(fn () => DB::transaction(function () use ($produce, $property): void {
             $produce();
-            expect($property->events()->where('event_name', 'event.registration.created')->count())->toBe(1)
+            expect(SignalInbox::query()->withoutOwnerScope()->where('tracked_property_id', $property->id)->where('status', 'pending')->count())->toBe(1)
+                ->and($property->events()->where('event_name', 'event.registration.created')->count())->toBe(0)
                 ->and($property->events()->where('event_name', 'ticket.pass.issued')->count())->toBe(0);
 
             throw new RuntimeException('rollback registration and pass');
@@ -69,6 +72,9 @@ it('records actual event registration and pass issuance with distinct transactio
             ->and($property->events()->count())->toBe(0);
 
         [$registration, $pass] = $produce();
+
+        app(ProcessSignalInbox::class)->run();
+
         expect($property->events()->count())->toBe(2)
             ->and($property->events()->where('event_name', 'event.registration.created')->count())->toBe(1)
             ->and($property->events()->where('event_name', 'ticket.pass.issued')->count())->toBe(1);

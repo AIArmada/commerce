@@ -169,17 +169,18 @@ it('rejects a stale second dispatch during the rule cooldown and removes deliver
         ->and(SignalAlertDelivery::query()->where('signal_alert_log_id', $log->id)->exists())->toBeFalse();
 });
 
-it('does not enqueue deliveries when the alert cooldown write is vetoed', function (): void {
+it('writes the alert cooldown without firing rule model events', function (): void {
     Queue::fake();
     $rule = createAlertDeliveryRule();
     SignalAlertRule::saving(static fn (): bool => false);
 
-    expect(fn () => app(SignalAlertDispatcher::class)->dispatch($rule, 2.0))
-        ->toThrow(RuntimeException::class, 'Signal alert cooldown persistence was cancelled.')
-        ->and(SignalAlertLog::query()->where('signal_alert_rule_id', $rule->id)->exists())->toBeFalse()
-        ->and($rule->fresh()->last_triggered_at)->toBeNull();
+    $log = app(SignalAlertDispatcher::class)->dispatch($rule, 2.0);
 
-    Queue::assertNothingPushed();
+    expect($log)->not->toBeNull()
+        ->and(SignalAlertLog::query()->where('signal_alert_rule_id', $rule->id)->exists())->toBeTrue()
+        ->and($rule->fresh()->last_triggered_at)->not->toBeNull();
+
+    Queue::assertPushed(DispatchSignalAlertDelivery::class, 1);
 });
 
 it('rejects duplicate trusted signature headers before reserving a replay key', function (): void {

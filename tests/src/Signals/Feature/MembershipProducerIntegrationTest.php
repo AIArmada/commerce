@@ -13,6 +13,7 @@ use AIArmada\Membership\Events\MembershipApplicationApproved;
 use AIArmada\Membership\Models\MembershipApplication;
 use AIArmada\Membership\Tests\Fixtures\TestSubject;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
+use AIArmada\Signals\Features\Ingestion\Actions\ProcessSignalInbox;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -52,6 +53,9 @@ it('observes committed membership approvals without exposing applicant or review
             ->and($property->events()->count())->toBe(0);
 
         $approve($allowed);
+
+        app(ProcessSignalInbox::class)->run();
+
         expect($property->events()->where('event_name', 'membership.application.approved')->count())->toBe(1);
         event(new MembershipApplicationApproved($allowed->fresh()));
         $signal = $property->events()->where('event_name', 'membership.application.approved')->sole();
