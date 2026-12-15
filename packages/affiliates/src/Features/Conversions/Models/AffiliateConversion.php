@@ -242,7 +242,8 @@ class AffiliateConversion extends Model
 
             if ($conversion->getOriginal('performance_bonus_key') !== null && ($conversion->isDirty(['affiliate_id', 'owner_type', 'owner_id', 'external_reference', 'occurred_at', 'commission_minor', 'commission_currency', 'value_minor', 'subtotal_minor'])
                 || ($conversion->metadata['bonus_type'] ?? null) !== ($conversion->getOriginal('metadata')['bonus_type'] ?? null)
-                || ($conversion->metadata['metrics'] ?? null) !== ($conversion->getOriginal('metadata')['metrics'] ?? null))) {
+                || ($conversion->metadata['metrics'] ?? null) !== ($conversion->getOriginal('metadata')['metrics'] ?? null)
+                || ($conversion->metadata['ranking_outcome'] ?? null) !== ($conversion->getOriginal('metadata')['ranking_outcome'] ?? null))) {
                 throw new LogicException('Accepted performance bonus terms are immutable.');
             }
 

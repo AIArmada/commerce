@@ -18,7 +18,7 @@ final class AwardPerformanceBonusesCommand extends Command
 {
     protected $signature = 'affiliates:award-bonuses
         {--dry-run : Show what would be awarded without writing}
-        {--month= : Month to calculate as YYYY-MM (default: current month)}
+        {--month= : Month to calculate as YYYY-MM (default: previous closed month)}
         {--type= : Only this bonus type: top_performer, recruitment, consistency, growth}';
 
     protected $description = 'Calculate and award monthly affiliate performance bonuses';
@@ -50,6 +50,12 @@ final class AwardPerformanceBonusesCommand extends Command
         }
 
         [$from, $to] = $range;
+
+        if (! $dryRun && ! BonusMonth::isClosed($to)) {
+            $this->error('Monthly bonuses can only be awarded for a closed month. Use --dry-run for provisional previews.');
+
+            return self::FAILURE;
+        }
 
         $summary = app(AffiliateReportingReader::class)->summarizeForOwners(fn (): array => $this->processScoped($from, $to, $type, $dryRun))
             ?? ['calculated' => 0, 'awarded' => 0, 'errors' => 0];
@@ -117,6 +123,9 @@ final class AwardPerformanceBonusesCommand extends Command
 
             try {
                 $summary['awarded'] += $this->bonuses->award($bonuses);
+            } catch (FinancialValuationUnavailable $exception) {
+                $summary['errors']++;
+                $this->warn($exception->getMessage());
             } catch (Throwable) {
                 $summary['errors']++;
             }

@@ -49,6 +49,13 @@ final readonly class CalculatePerformanceBonuses implements PerformanceBonusCalc
             ));
         }
 
+        $observedAt = CarbonImmutable::now();
+
+        if ($from->greaterThan($observedAt)) {
+            throw new FinancialValuationUnavailable('Future bonus periods cannot be observed.');
+        }
+
+        $to = $to->min($observedAt);
         $bonuses = match ($type) {
             CommissionRuleType::TopPerformer => $this->calculateTopPerformerBonuses($from, $to, $includeGlobal),
             CommissionRuleType::Recruitment => $this->calculateRecruitmentBonuses($from, $to, $includeGlobal),
@@ -69,6 +76,8 @@ final readonly class CalculatePerformanceBonuses implements PerformanceBonusCalc
             }
 
             $bonus['currency'] = MoneyFormatter::normalizeCurrency($currencies[$bonus['affiliate_id']] ?? RevenueVolume::default());
+            $bonus['metrics']['observed_from'] = $from->format('Y-m-d\TH:i:s.uP');
+            $bonus['metrics']['observed_until'] = $to->format('Y-m-d\TH:i:s.uP');
         }
 
         unset($bonus);

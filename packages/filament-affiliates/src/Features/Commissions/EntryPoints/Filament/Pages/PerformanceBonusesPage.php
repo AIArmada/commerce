@@ -82,7 +82,7 @@ final class PerformanceBonusesPage extends Page implements HasForms, HasTable
 
     public function mount(): void
     {
-        $this->data = ['month' => CarbonImmutable::now()->format('Y-m')];
+        $this->data = ['month' => CarbonImmutable::now()->startOfMonth()->subMonth()->format('Y-m')];
 
         $this->getSchema('form')?->fill($this->data);
     }
@@ -93,10 +93,10 @@ final class PerformanceBonusesPage extends Page implements HasForms, HasTable
             ->schema([
                 Forms\Components\TextInput::make('month')
                     ->label(__('Month'))
-                    ->helperText(__('YYYY-MM. Bonuses calculate over the full month.'))
+                    ->helperText(__('YYYY-MM. Open months are provisional; only closed months can be awarded.'))
                     ->required()
                     ->regex('/^\d{4}-(0[1-9]|1[0-2])$/')
-                    ->default(CarbonImmutable::now()->format('Y-m')),
+                    ->default(CarbonImmutable::now()->startOfMonth()->subMonth()->format('Y-m')),
             ])
             ->statePath('data');
     }
@@ -117,7 +117,7 @@ final class PerformanceBonusesPage extends Page implements HasForms, HasTable
                 ->icon('heroicon-o-check-badge')
                 ->color('success')
                 ->requiresConfirmation()
-                ->modalDescription('Credits the calculated bonuses as approved conversions in the current owner scope. Already-awarded bonuses are skipped automatically.')
+                ->modalDescription('Credits a complete closed-month batch in the current owner scope. Accepted rankings are immutable.')
                 ->action(function (): void {
                     $range = $this->monthRange();
 
@@ -129,15 +129,24 @@ final class PerformanceBonusesPage extends Page implements HasForms, HasTable
 
                     [$from, $to] = $range;
 
+                    if (! BonusMonth::isClosed($to)) {
+                        Notification::make()
+                            ->title('Open bonus period')
+                            ->body('Only closed months can be awarded. Preview the current month without posting.')
+                            ->warning()
+                            ->send();
+
+                        return;
+                    }
+
                     try {
                         $bonuses = $this->calculate($from, $to);
+                        $awarded = app(PerformanceBonusPosting::class)->award($bonuses);
                     } catch (FinancialValuationUnavailable) {
                         $this->valuationUnavailableNotification();
 
                         return;
                     }
-
-                    $awarded = app(PerformanceBonusPosting::class)->award($bonuses);
 
                     $this->refreshPreview();
 

@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace AIArmada\Affiliates\Features\Conversions\Actions;
 
+use AIArmada\Affiliates\Exceptions\FinancialValuationUnavailable;
 use AIArmada\Affiliates\Features\Commissions\Api\CommissionPricing;
 use AIArmada\Affiliates\Features\Conversions\Api\PerformanceBonusPosting;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateAccessGuard;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
+use AIArmada\Affiliates\Support\BonusMonth;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Carbon\CarbonImmutable;
@@ -64,30 +66,74 @@ final readonly class AwardPerformanceBonuses implements PerformanceBonusPosting
             foreach (array_keys($rankedPeriods) as $period) {
                 $prefix = "performance-bonus:rank:{$scope}:{$period}:";
                 $connection->selectOne('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [$prefix]);
-                $frozen[$period] = AffiliateConversion::query()->forOwner($owner)
-                    ->whereNotNull('performance_bonus_key')
+                $query = AffiliateConversion::query()->forOwner($owner);
+
+                if ($config->enabled) {
+                    $query->where('owner_type', $owner?->getMorphClass())
+                        ->where('owner_id', $owner === null ? null : (string) $owner->getKey());
+                }
+
+                $frozen[$period] = $query->whereNotNull('performance_bonus_key')
                     ->where('metadata->bonus_type', 'top_performer')
                     ->where('metadata->metrics->period', $period)
                     ->exists();
             }
 
-            foreach ($prepared as $bonus) {
-                $period = $bonus['period'];
-                $ranked = $bonus['position'] !== null;
+            $pending = array_values(array_filter($prepared, static fn (array $bonus): bool => $bonus['position'] === null || ! ($frozen[$bonus['period']] ?? false)));
+            $ids = array_values(array_unique(array_column($pending, 'affiliate_id')));
+            sort($ids);
+            $profiles = app(AffiliateProfileReader::class);
+            $recipients = [];
 
-                if ($ranked && ($frozen[$period] ?? false)) {
-                    continue;
-                }
+            foreach ($ids as $id) {
+                $recipients[$id] = $profiles->lock($id, spl_object_id($connection));
+            }
 
-                $affiliate = app(AffiliateProfileReader::class)->lock($bonus['affiliate_id'], spl_object_id($connection));
+            $pricing = app(CommissionPricing::class);
+            $outcomes = [];
 
-                if (! $affiliate || ! $affiliate->active || ! $affiliate->commercial) {
+            foreach ($pending as $index => $bonus) {
+                $affiliate = $recipients[$bonus['affiliate_id']];
+
+                if ($affiliate === null || ! $affiliate->active || ! $affiliate->commercial) {
+                    if ($bonus['position'] !== null) {
+                        throw new FinancialValuationUnavailable('Ranked bonus recipient is no longer eligible; recalculate the entire batch.');
+                    }
+
+                    unset($pending[$index]);
+
                     continue;
                 }
 
                 if ($config->enabled && ($affiliate->reference->ownerType !== $owner?->getMorphClass() || $affiliate->reference->ownerId !== ($owner === null ? null : (string) $owner->getKey()))) {
                     throw new InvalidArgumentException('Bonus recipient is outside the exact award owner scope.');
                 }
+
+                $amount = $pricing->clamp($bonus['amount_minor']);
+                $pending[$index]['amount_minor'] = $amount;
+
+                if ($bonus['position'] !== null) {
+                    $outcomes[$bonus['period']][$bonus['position']] = [
+                        'position' => $bonus['position'],
+                        'affiliate_id' => $bonus['affiliate_id'],
+                        'currency' => $bonus['currency'],
+                        'amount_minor' => $amount,
+                        'metrics' => $bonus['metrics'],
+                    ];
+                }
+            }
+
+            foreach ($outcomes as &$outcome) {
+                ksort($outcome);
+                $outcome = array_values($outcome);
+            }
+
+            unset($outcome);
+
+            foreach ($pending as $bonus) {
+                $period = $bonus['period'];
+                $ranked = $bonus['position'] !== null;
+                $affiliate = $recipients[$bonus['affiliate_id']] ?? throw new FinancialValuationUnavailable('Bonus recipient lock is unavailable.');
 
                 $performanceBonusKey = $ranked
                     ? "performance-bonus:rank:{$scope}:{$period}:" . $bonus['position']
@@ -103,7 +149,7 @@ final readonly class AwardPerformanceBonuses implements PerformanceBonusPosting
                         'external_reference' => 'BONUS-' . $period . '-' . mb_strtoupper(mb_substr(md5($performanceBonusKey), 0, 8)),
                         'performance_bonus_key' => $performanceBonusKey,
                         'subtotal_minor' => 0,
-                        'commission_minor' => app(CommissionPricing::class)->clamp($bonus['amount_minor']),
+                        'commission_minor' => $bonus['amount_minor'],
                         'commission_currency' => $currency,
                         'status' => ApprovedConversion::class,
                         'occurred_at' => CarbonImmutable::now(),
@@ -112,9 +158,14 @@ final readonly class AwardPerformanceBonuses implements PerformanceBonusPosting
                             'bonus_type' => $bonus['bonus_type'],
                             'reason' => $bonus['reason'],
                             'metrics' => $bonus['metrics'],
+                            ...($ranked ? ['ranking_outcome' => ['scope' => $scope, 'period' => $period, 'awards' => $outcomes[$period]]] : []),
                         ],
                     ],
                 );
+
+                if ($ranked && ! $conversion->wasRecentlyCreated) {
+                    throw new FinancialValuationUnavailable('Ranked award identity conflicts with the accepted batch.');
+                }
 
                 if ($conversion->wasRecentlyCreated) {
                     $this->accounting->handle($conversion);
@@ -148,6 +199,17 @@ final readonly class AwardPerformanceBonuses implements PerformanceBonusPosting
 
         if (! is_string($period) || ! preg_match('/^\\d{4}-(0[1-9]|1[0-2])$/D', $period) || ! is_string($currency) || ! preg_match('/^[A-Z]{3}$/D', $currency)) {
             throw new InvalidArgumentException('Bonus posting requires an explicit period and currency.');
+        }
+
+        $range = BonusMonth::parse($period);
+
+        if ($range === null || ! BonusMonth::isClosed($range[1])) {
+            throw new FinancialValuationUnavailable('Monthly bonuses can only be posted for closed periods.');
+        }
+
+        if ($type === 'top_performer' && (($metrics['observed_from'] ?? null) !== $range[0]->format('Y-m-d\TH:i:s.uP')
+            || ($metrics['observed_until'] ?? null) !== $range[1]->format('Y-m-d\TH:i:s.uP'))) {
+            throw new FinancialValuationUnavailable('Ranked bonuses require a complete closed-month observation.');
         }
 
         if (! is_int($amount) || $amount < 0) {
