@@ -2,6 +2,29 @@
 
 Date: 2026-12-14. Reviewed Commerce main at [f2859f025b9e19bf7e388f5249caab116c7f58a1](https://github.com/AIArmada/commerce/tree/f2859f025b9e19bf7e388f5249caab116c7f58a1). Master execution trackers: [Commerce #128](https://github.com/AIArmada/commerce/issues/128), [RIZQ #7](https://github.com/AIArmada/rizq/issues/7). This is the agreed architectural baseline and source audit, not a refactoring plan or proof of implementation. It supersedes both the original duplicated-network-engine direction (v2) and the interim mandatory Affiliates dependency (v3). The implementation roadmap is provisional until refactoring planning is separately completed.
 
+## Current acceptance status — 2026-12-15
+
+**Technical candidate verified. Production activation not approved.** Historical implementation checkpoints below remain evidence, not current outstanding-work lists.
+
+| Evidence | Current result |
+|---|---|
+| Commerce #130 `75ae818a342b0684e361d5e951aa8cc747addaf7` | [Exact CI 49451798986](https://github.com/AIArmada/commerce/actions/runs/49451798986): 23 passed, two optional skips, zero failures; eight Pest shards, 20,246 tests and 119,626 assertions. Static analysis, Dune, independent consumer, PostgreSQL and both Signals capacity checks passed. |
+| Authenticated affiliate evidence review | [Chromium job](https://github.com/AIArmada/commerce/actions/runs/49451798986/job/152226941523) passed desktop/mobile review, persistent rejection/history, same-scope different-owner isolation and unauthorized page access. [Screenshot artifact](https://github.com/AIArmada/commerce/actions/runs/49451798986/artifacts/16838605676). |
+| Signals 10 million resident events | Latest p95 acceptance 13.815 ms (1M/day) and 11.302 ms (10M/day), arrival/drain targets met. Previous 104.27 ms failure and 13.338 ms retry are recorded below; threshold unchanged. |
+| RIZQ #9 `01ad724a38622792bd9bb4b128f05ccb647f1a61` | [Exact candidate integration 49452054722](https://github.com/AIArmada/rizq/actions/runs/49452054722): 141 tests / 770 assertions passed. CI checkout pin is not the final released dependency lock. |
+
+Remaining external gates (not inferred from fixture evidence):
+
+| Gate | Required actual acceptance |
+|---|---|
+| Q09 payer and settlement | Approved legal payer/entity references, custody/treasury/tax/funding arrangement, provider routing and independently verified real merchant/creator payment evidence. Host binds CommissionPayerResolver, PayerPayoutRouter, PayoutSettlementVerifier, MerchantPaymentVerifier and CreatorPaymentVerifier as applicable. |
+| Merchant evidence and notifications | Approved scope/actor authorization, server deadlines, independently authenticated current payment/attribution/correction and redemption records; actual notification transport and durable job scheduling/recovery. No sensitive service details or caller-reported amounts treated as payment. |
+| Industry, incentives and privacy | Approved jurisdiction/industry, funding, disclosure, maker/checker, legal/privacy decisions; separate incentive authorization, dedicated Rewards facts and explicit family. Fixed noncash incentive cancels on any verified revenue decrease; must be disclosed and approved in actual terms. |
+| Q10 deployment/data and field acceptance | Confirm actual historical obligations, identity mappings, approved data-preserving cutover and retention; perform real deployed merchant/POS/customer/operator checks and backup/recovery. No destructive rollout or backfill authorized by fixture CI. |
+| Release pin | After upstream acceptance, resolve Composer against the actual merged/released Commerce revision and verify RIZQ locked install, schema and runtime again. |
+
+Both implementation PRs remain draft; no merge or live activation. No additional concrete code defect was identified in the verified acceptance scope. Do not create speculative provider approvals or broaden the PR to unrelated functionality merely to eliminate external gates.
+
 ## 1. Decision record — final direction
 
 The user clarified that a network can manage merchant–creator commercial relationships even if the affiliate program is run offline, manually, or by a separate external system. RIZQ is the fully automated online product using both Commerce packages. Therefore the two domains must remain independently useful. Do not mistake independent operation for two automated affiliate program engines.
@@ -832,3 +855,8 @@ Remaining acceptance gates: exact-head CI and remediation; independently authori
 - `75ae818a342b0684e361d5e951aa8cc747addaf7` adds a required aggregate dependency for authenticated Chromium affiliate evidence review using the existing Testbench/Puppeteer CI pattern and its own PostgreSQL database. Desktop/mobile layout, persisted rejection/history, same-scope different-owner isolation, and denied-page access are exercised without production data or shell approval. [CI 49451798986](https://github.com/AIArmada/commerce/actions/runs/49451798986) is not yet complete at inspection. This commit changes test fixtures and CI only, not production domain code. Real deployed operator/physical merchant field verification remains distinct.
 
 External gates remain Q09/Q10, actual provider/host evidence, delivery and Rewards fact bindings, approved funding/industry/privacy/incentive terms, and deployed acceptance. The final consumer release pin follows upstream acceptance. No live activation, legacy, backfill, compatibility, or owner-guard relaxation.
+
+
+### 2026-12-15: browser and complete exact-head acceptance
+
+[Commerce CI 49451798986](https://github.com/AIArmada/commerce/actions/runs/49451798986) succeeded at `75ae818a342b0684e361d5e951aa8cc747addaf7`: 23 successful jobs, two optional skips, zero failures. All eight Pest shards total 20,246 tests / 119,626 assertions; new authenticated browser job 152226941523 passed and produced artifact 16838605676. Both capacity profiles met throughput and drain targets, with acceptance p95 13.815 ms and 11.302 ms. [RIZQ CI 49452054722](https://github.com/AIArmada/rizq/actions/runs/49452054722) passed 141 tests / 770 assertions at `01ad724a38622792bd9bb4b128f05ccb647f1a61`, pinned to this exact Commerce head. [Audit CI 49451952263](https://github.com/AIArmada/commerce/actions/runs/49451952263) passed at `bd974591f57f35f782f330ccee7ea2a387263400`. No production source changes after the earlier green baseline; exact compare contains CI and five browser test/fixture files. Actual host/provider/field and legal/data gates remain external; final released pin remains dependent on upstream acceptance. No live activation or merge.
