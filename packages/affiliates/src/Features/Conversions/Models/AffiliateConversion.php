@@ -19,10 +19,14 @@ use AIArmada\Affiliates\Support\PayerReference;
 use AIArmada\CommerceSupport\Contracts\ExchangeRateProvider;
 use AIArmada\CommerceSupport\Contracts\ExchangeRateTableProvider;
 use AIArmada\CommerceSupport\Support\CurrencyConverter;
+use AIArmada\CommerceSupport\Support\CurrencyMinorMath;
+use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
+use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -64,7 +68,7 @@ use Spatie\ModelStates\HasStates;
  * @property int $commission_minor
  * @property int $held_minor
  * @property string $commission_currency
- * @property float|null $commission_rate_to_base
+ * @property string|null $commission_rate_to_base
  * @property string|null $commission_rate_base
  * @property ConversionStatus $status
  * @property string|null $source_scope
@@ -342,7 +346,7 @@ class AffiliateConversion extends Model
             'paid_at' => 'immutable_datetime',
             'value_minor' => 'integer',
             'held_minor' => 'integer',
-            'commission_rate_to_base' => 'float',
+            'commission_rate_to_base' => 'decimal:8',
             'status' => ConversionStatus::class,
         ];
     }
@@ -358,8 +362,18 @@ class AffiliateConversion extends Model
         $minor = (int) ($this->commission_minor ?? 0);
         $currency = mb_strtoupper((string) ($this->commission_currency ?? ''));
 
-        if ($this->commission_rate_to_base !== null && is_string($this->commission_rate_base)) {
-            return CurrencyConverter::convertAtRate($minor, $currency, $this->commission_rate_base, $this->commission_rate_to_base);
+        if ($this->commission_rate_to_base !== null) {
+            if ($this->commission_rate_base === null || mb_trim($this->commission_rate_base) === '') {
+                return null;
+            }
+
+            $base = MoneyFormatter::normalizeCurrency($this->commission_rate_base);
+
+            if (MoneyFormatter::normalizeCurrency($currency) === $base) {
+                return $minor;
+            }
+
+            return CurrencyMinorMath::convert($minor, $currency, $base, $this->commission_rate_to_base);
         }
 
         $provider = app(ExchangeRateProvider::class);
@@ -371,6 +385,7 @@ class AffiliateConversion extends Model
         }
 
         $occurredAt = $this->occurredAt();
+
         if ($occurredAt === null) {
             return null;
         }
@@ -481,24 +496,31 @@ class AffiliateConversion extends Model
         $base = $provider->baseCurrency();
 
         if ($currency === $base) {
-            $conversion->commission_rate_to_base = 1.0;
+            $conversion->commission_rate_to_base = '1.00000000';
             $conversion->commission_rate_base = $base;
 
             return;
         }
 
         $occurredAt = $conversion->occurredAt();
+
         if ($occurredAt === null) {
             return;
         }
 
         $rate = $provider->rate($currency, $base, $occurredAt);
 
-        if ($rate === null) {
+        if ($rate === null || ! is_finite($rate) || $rate <= 0) {
             return;
         }
 
-        $conversion->commission_rate_to_base = $rate;
+        $stored = BigDecimal::of((string) $rate)->toScale(8, RoundingMode::HalfUp);
+
+        if (! $stored->isPositive() || $stored->isGreaterThanOrEqualTo('1000000000000')) {
+            return;
+        }
+
+        $conversion->commission_rate_to_base = (string) $stored;
         $conversion->commission_rate_base = $base;
     }
 

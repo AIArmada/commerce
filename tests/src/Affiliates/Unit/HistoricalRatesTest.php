@@ -53,7 +53,7 @@ test('recorded conversions stamp the rate effective at occurred_at', function ()
     ]);
 
     expect($conversion->commission_rate_base)->toBe('USD')
-        ->and((float) $conversion->commission_rate_to_base)->toBe(0.25);
+        ->and($conversion->commission_rate_to_base)->toBe('0.25000000');
 });
 
 test('baseCommissionMinor prefers the stored rate over live rates', function (): void {
@@ -67,7 +67,7 @@ test('baseCommissionMinor prefers the stored rate over live rates', function ():
         'value_minor' => 4000,
         'commission_minor' => 400,
         'commission_currency' => 'MYR',
-        'commission_rate_to_base' => 0.25,
+        'commission_rate_to_base' => '0.25000000',
         'commission_rate_base' => 'USD',
         'status' => ApprovedConversion::class,
         'occurred_at' => CarbonImmutable::parse('2026-02-01 12:00:00'),
@@ -116,7 +116,7 @@ test('stored commission valuation respects source and target minor-unit precisio
     $conversion = new AffiliateConversion([
         'commission_minor' => 1500,
         'commission_currency' => 'JPY',
-        'commission_rate_to_base' => 0.01,
+        'commission_rate_to_base' => '0.01000000',
         'commission_rate_base' => 'USD',
     ]);
 
@@ -124,7 +124,7 @@ test('stored commission valuation respects source and target minor-unit precisio
 
     $conversion->commission_currency = 'USD';
     $conversion->commission_minor = 2500;
-    $conversion->commission_rate_to_base = 0.3;
+    $conversion->commission_rate_to_base = '0.30000000';
     $conversion->commission_rate_base = 'KWD';
 
     expect($conversion->baseCommissionMinor())->toBe(7500);
@@ -143,4 +143,30 @@ test('unstamped commission valuation cannot substitute current rates for missing
     $conversion->occurred_at = CarbonImmutable::parse('2026-02-01');
 
     expect($conversion->baseCommissionMinor())->toBe(100);
+});
+
+test('persisted decimal rate retains all eight digits when converting large signed amounts', function (): void {
+    $affiliate = historicalRatesAffiliate();
+    $conversion = AffiliateConversion::create([
+        'affiliate_id' => $affiliate->id,
+        'affiliate_code' => $affiliate->code,
+        'order_reference' => 'ORD-HIST-EXACT',
+        'commission_minor' => 10000000000,
+        'commission_currency' => 'MYR',
+        'commission_rate_to_base' => '12345678.12345678',
+        'commission_rate_base' => 'USD',
+        'status' => ApprovedConversion::class,
+        'occurred_at' => CarbonImmutable::parse('2026-02-01'),
+    ])->refresh();
+
+    expect($conversion->commission_rate_to_base)->toBe('12345678.12345678')
+        ->and($conversion->baseCommissionMinor())->toBe(123456781234567800);
+
+    $conversion->commission_minor = -10000000000;
+
+    expect($conversion->baseCommissionMinor())->toBe(-123456781234567800);
+
+    $conversion->commission_minor = PHP_INT_MAX;
+
+    expect($conversion->baseCommissionMinor())->toBeNull();
 });
