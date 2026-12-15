@@ -560,7 +560,6 @@ test('unverified provider completion preserves the reference and reserved funds'
         ->and($operation->funds_released_at)->toBeNull();
 });
 
-
 test('independent payout verification runs outside the processing transaction', function (): void {
     $affiliate = createProcessPayoutAffiliate();
     $payout = createProcessPayout($affiliate);

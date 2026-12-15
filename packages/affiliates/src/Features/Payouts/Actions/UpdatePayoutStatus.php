@@ -57,7 +57,7 @@ final readonly class UpdatePayoutStatus
     }
 
     /**
-     * @param array<string, mixed> $metadata
+     * @param  array<string, mixed>  $metadata
      * @return Closure(): AffiliatePayout
      */
     public function prepare(

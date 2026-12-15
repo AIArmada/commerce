@@ -1295,7 +1295,6 @@ test('external paid service requires independent network owned verification and 
         ->and(NetworkConversionLeg::query()->count())->toBe(3);
 });
 
-
 test('external service correction rejects proof when commercial terms change after verification', function (): void {
     [$site, $offer, , $link] = postbackFixtures('stale-external-service.example');
     $offer->update(['payout_operator' => PayoutOperator::HostManual]);

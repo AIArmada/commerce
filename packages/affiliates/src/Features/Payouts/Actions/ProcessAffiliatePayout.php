@@ -190,7 +190,7 @@ final readonly class ProcessAffiliatePayout
 
                         $operation->frozenMethodDetails();
                     } else {
-                        if ($method === null || in_array($operation->status, ['submitting', 'submitted', 'unknown'], true) || $operation->provider_reference !== null || $locked->external_reference !== null) {
+                        if (in_array($operation->status, ['submitting', 'submitted', 'unknown'], true) || $operation->provider_reference !== null || $locked->external_reference !== null) {
                             return ['error' => PayoutResult::unknown('PAYOUT_PROVIDER_ROUTE_MISSING')];
                         }
 

@@ -103,6 +103,7 @@ final readonly class ReverseStripePayout implements PayoutReversal
         $transition = null;
         if ($cancelled) {
             $preview = AffiliatePayout::query()->withoutOwnerScope()->findOrFail($payoutId);
+
             try {
                 $transition = OwnerContext::withOwner($this->ownerContext($preview), fn () => $this->updatePayoutStatus->prepare(
                     $preview,
