@@ -6,6 +6,8 @@ namespace AIArmada\Affiliates\Features\Attribution\Api;
 
 interface MerchantEventIdentityClaims
 {
+    public function assertSharedTransaction(int $connectionIdentity): void;
+
     public function assertOrClaim(VerifiedMerchantEvent $event): void;
 
     public function assertClaimed(VerifiedMerchantEvent $event): void;

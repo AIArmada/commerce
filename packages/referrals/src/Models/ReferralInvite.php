@@ -125,6 +125,17 @@ class ReferralInvite extends Model
         });
     }
 
+    public function delete(): ?bool
+    {
+        return $this->getConnection()->transaction(function (): ?bool {
+            if ($this->exists && self::query()->whereKey($this->getKey())->lockForUpdate()->firstOrFail()->verified_service_identity !== null) {
+                throw new LogicException('A verified service incentive invite cannot be deleted.');
+            }
+
+            return parent::delete();
+        });
+    }
+
     public function getTable(): string
     {
         return (string) config('referrals.database.tables.invites', 'referral_invites');

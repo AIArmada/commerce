@@ -17,6 +17,14 @@ use RuntimeException;
 
 final class ClaimMerchantEventIdentity implements MerchantEventIdentityClaims
 {
+    public function assertSharedTransaction(int $connectionIdentity): void
+    {
+        $connection = (new MerchantEventIdentity)->getConnection();
+        if (spl_object_id($connection) !== $connectionIdentity || (new MerchantInvoiceLine)->getConnection() !== $connection || $connection->transactionLevel() === 0) {
+            throw new RuntimeException('Merchant event allocation requires the shared acceptance transaction.');
+        }
+    }
+
     public function assertOrClaim(VerifiedMerchantEvent $event): void
     {
         $event->assertAllocation();

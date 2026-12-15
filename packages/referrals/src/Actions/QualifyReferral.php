@@ -207,7 +207,9 @@ final class QualifyReferral
                     }
                 }
 
-                app(MerchantEventIdentityClaims::class)->assertOrClaim($service);
+                $claims = app(MerchantEventIdentityClaims::class);
+                $claims->assertSharedTransaction(spl_object_id(ReferralDatabase::connection()));
+                $claims->assertOrClaim($service);
                 $invite->forceFill([
                     'verified_service_identity' => $service->identityKey(),
                     'verified_service_terms' => $service->identityTermsHash(),

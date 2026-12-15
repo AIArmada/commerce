@@ -96,6 +96,17 @@ class ReferralReward extends Model
         });
     }
 
+    public function delete(): ?bool
+    {
+        return $this->getConnection()->transaction(function (): ?bool {
+            if ($this->exists && ReferralInvite::query()->whereKey($this->invite_id)->lockForUpdate()->firstOrFail()->verified_service_identity !== null) {
+                throw new LogicException('A verified service incentive reward cannot be deleted.');
+            }
+
+            return parent::delete();
+        });
+    }
+
     public function getTable(): string
     {
         return (string) config('referrals.database.tables.rewards', 'referral_rewards');

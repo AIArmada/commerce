@@ -109,6 +109,11 @@ final readonly class ExternalConversionLedger implements MerchantLedger, Verifie
                 throw new InvalidArgumentException('Verified service attribution does not match the canonical affiliate and merchant context.');
             }
 
+            $existing = $this->queryPosted(VerifiedServicePosting::SOURCE, $evidence->scopeReference, $evidence->externalReference, $evidence->eventType)->first();
+            if ($existing === null && $attribution->expiresAt !== null && $evidence->occurredAt->greaterThanOrEqualTo($attribution->expiresAt)) {
+                throw new InvalidArgumentException('Verified service payment occurred outside the attribution window.');
+            }
+
             $claims = app(MerchantEventIdentityClaims::class);
             if ($evidence->networkClickId !== null || $evidence->redemptionReference !== null) {
                 $claims->assertPostingRoute($evidence, 'engine', $connectionIdentity);
@@ -116,8 +121,6 @@ final readonly class ExternalConversionLedger implements MerchantLedger, Verifie
                 $claims->assertOrClaim($evidence);
                 $claims->bindPosting($evidence, 'engine', $connectionIdentity);
             }
-
-            $existing = $this->queryPosted(VerifiedServicePosting::SOURCE, $evidence->scopeReference, $evidence->externalReference, $evidence->eventType)->first();
 
             if ($existing !== null) {
                 if ($existing->affiliate_id !== $attribution->affiliateId || $existing->affiliate_program_id !== $attribution->affiliateProgramId

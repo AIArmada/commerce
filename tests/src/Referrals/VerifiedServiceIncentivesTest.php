@@ -14,6 +14,7 @@ use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Referrals\Actions\FulfillReferralReward;
 use AIArmada\Referrals\Actions\QualifyReferral;
+use AIArmada\Referrals\Actions\ReverseReferralReward;
 use AIArmada\Referrals\Actions\VerifiedServiceIncentives;
 use AIArmada\Referrals\Contracts\VerifiedServiceIncentiveAuthorization;
 use AIArmada\Referrals\Enums\ReferralRewardStatus;

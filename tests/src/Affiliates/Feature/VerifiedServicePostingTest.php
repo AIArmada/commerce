@@ -99,8 +99,13 @@ test('standalone verified service posting calculates native program commission a
             engineAttributionId: $attribution->id,
         );
         $verifier = Mockery::mock(MerchantEventEvidenceVerifier::class);
-        $verifier->shouldReceive('verify')->with('merchant-1', 'payment-1', 'installment_paid')->times(6)->andReturn($event, $event, $event, null, $event, $event);
+        $verifier->shouldReceive('verify')->with('merchant-1', 'payment-1', 'installment_paid')->times(7)->andReturn($event, $event, $event, $event, null, $event, $event);
         app()->instance(MerchantEventEvidenceVerifier::class, $verifier);
+
+        $attribution->update(['expires_at' => $at]);
+        expect(fn () => $posting->postVerifiedService('merchant-1', 'payment-1', 'installment_paid'))->toThrow(InvalidArgumentException::class, 'outside the attribution window')
+            ->and(AffiliateConversion::query()->count())->toBe(0);
+        $attribution->update(['expires_at' => $at->addSecond()]);
 
         $actor = 'customer';
         $access = Mockery::mock(ConversionEvidenceClaimAccess::class);
