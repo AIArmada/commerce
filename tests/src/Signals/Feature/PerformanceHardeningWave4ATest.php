@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
-use AIArmada\Commerce\Tests\Signals\SignalsTestCase;
+use AIArmada\Commerce\Tests\Signals\SignalsTransactionTestCase;
 use AIArmada\CommerceSupport\Persistence\OwnerFilesystem;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
@@ -38,7 +38,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 
-uses(SignalsTestCase::class);
+uses(SignalsTransactionTestCase::class);
 
 function w4aExport(Model $requester, string $propertyId, string $format): string
 {
@@ -77,6 +77,8 @@ it('fences a stale export worker whose lease was stolen and cleans its artifact 
 
         public ?string $stolenToken = null;
 
+        public ?string $winnerToken = null;
+
         public function __construct(private AnalyticsRead $real, private string $exportId) {}
 
         public function query(AnalyticsQuery $specification): array
@@ -89,8 +91,35 @@ it('fences a stale export worker whose lease was stolen and cleans its artifact 
             if (! $this->interleaved) {
                 $this->interleaved = true;
                 $this->stolenToken = (string) SignalReportExport::query()->whereKey($this->exportId)->value('claim_token');
-                SignalReportExport::query()->whereKey($this->exportId)->update(['lease_until' => CarbonImmutable::now()->subMinute()]);
-                app(ProcessReportExports::class)->run();
+                $this->winnerToken = (string) Str::uuid7();
+                $ownerType = SignalReportExport::query()->whereKey($this->exportId)->value('owner_type');
+                $ownerId = SignalReportExport::query()->whereKey($this->exportId)->value('owner_id');
+                $attempts = (int) SignalReportExport::query()->whereKey($this->exportId)->value('attempts');
+                $winnerPath = 'signals/exports/' . $this->exportId . '/' . $this->winnerToken . '.enc';
+                SignalReportExport::query()->whereKey($this->exportId)->update([
+                    'status' => 'processing',
+                    'claim_token' => $this->winnerToken,
+                    'lease_until' => CarbonImmutable::now()->addMinutes(5),
+                    'attempts' => $attempts + 1,
+                ]);
+                SignalReportExportArtifact::query()->create([
+                    'owner_type' => $ownerType,
+                    'owner_id' => $ownerId === null ? null : (string) $ownerId,
+                    'export_id' => $this->exportId,
+                    'claim_token' => $this->winnerToken,
+                    'storage_path' => $winnerPath,
+                    'status' => ReportExportArtifactStatus::Published,
+                    'content_bytes' => 123,
+                ]);
+                OwnerFilesystem::put(OwnerContext::resolve(), $winnerPath, 'winner-bytes');
+                SignalReportExport::query()->whereKey($this->exportId)->update([
+                    'status' => 'ready',
+                    'storage_path' => $winnerPath,
+                    'row_count' => 3,
+                    'content_bytes' => 123,
+                    'failure_code' => null,
+                    'lease_until' => null,
+                ]);
             }
 
             return $this->real->queryForExport($specification);
@@ -98,25 +127,43 @@ it('fences a stale export worker whose lease was stolen and cleans its artifact 
     };
     app()->instance(AnalyticsRead::class, $fake);
 
-    app(ProcessReportExports::class)->run();
+    $counts = app(ProcessReportExports::class)->run(1);
+
+    expect($counts['ready'])->toBe(0);
 
     $record = SignalReportExport::query()->findOrFail($exportId);
     $owner = OwnerContext::resolve();
     $staleArtifact = SignalReportExportArtifact::query()->where('export_id', $exportId)->where('claim_token', $fake->stolenToken)->first();
+    $winnerArtifact = SignalReportExportArtifact::query()->where('export_id', $exportId)->where('claim_token', $fake->winnerToken)->first();
+
+    expect($staleArtifact?->status)->toBe(ReportExportArtifactStatus::CleanupPending)
+        ->and($staleArtifact?->writer_terminated_at)->not->toBeNull()
+        ->and($staleArtifact?->write_started_at)->toBeNull()
+        ->and(OwnerFilesystem::exists($owner, 'signals/exports/' . $exportId . '/' . $fake->stolenToken . '.enc'))->toBeFalse()
+        ->and($winnerArtifact?->status)->toBe(ReportExportArtifactStatus::Published)
+        ->and($record->status)->toBe('ready')
+        ->and($record->claim_token)->toBe($fake->winnerToken)
+        ->and($record->storage_path)->toBe('signals/exports/' . $exportId . '/' . $fake->winnerToken . '.enc')
+        ->and(OwnerFilesystem::exists($owner, (string) $record->storage_path))->toBeTrue();
 
     $cleanupResult = app(CleanupReportExportArtifacts::class)->run();
+    $staleAfterCleanup = SignalReportExportArtifact::query()->where('export_id', $exportId)->where('claim_token', $fake->stolenToken)->first();
+    $winnerAfterCleanup = SignalReportExportArtifact::query()->where('export_id', $exportId)->where('claim_token', $fake->winnerToken)->first();
+    $recordAfterCleanup = SignalReportExport::query()->findOrFail($exportId);
 
-    expect($cleanupResult['claimed'])->toBe(0)
-        ->and($staleArtifact?->status)->toBe(ReportExportArtifactStatus::CleanupPending)
-        ->and($staleArtifact?->retired_at)->not->toBeNull()
-        ->and($staleArtifact?->cleanup_available_at)->not->toBeNull()
-        ->and($staleArtifact?->cleanup_available_at->timestamp)->toBeLessThanOrEqual(CarbonImmutable::now()->timestamp + 2)
-        ->and($record->status)->toBe('ready')
+    expect($cleanupResult['claimed'])->toBeGreaterThanOrEqual(1)
+        ->and($staleAfterCleanup?->status)->toBe(ReportExportArtifactStatus::Deleted)
+        ->and($staleAfterCleanup?->retired_at)->not->toBeNull()
+        ->and($staleAfterCleanup?->writer_terminated_at)->not->toBeNull()
+        ->and($staleAfterCleanup?->purged_at)->not->toBeNull()
+        ->and($recordAfterCleanup->status)->toBe('ready')
         ->and($fake->stolenToken)->not->toBeNull()
-        ->and($record->claim_token)->not->toBe($fake->stolenToken)
-        ->and($record->storage_path)->toBe('signals/exports/' . $exportId . '/' . $record->claim_token . '.enc')
-        ->and(OwnerFilesystem::exists($owner, 'signals/exports/' . $exportId . '/' . $fake->stolenToken . '.enc'))->toBeTrue()
-        ->and(OwnerFilesystem::exists($owner, (string) $record->storage_path))->toBeTrue();
+        ->and($recordAfterCleanup->claim_token)->toBe($fake->winnerToken)
+        ->and($recordAfterCleanup->claim_token)->not->toBe($fake->stolenToken)
+        ->and($recordAfterCleanup->storage_path)->toBe('signals/exports/' . $exportId . '/' . $recordAfterCleanup->claim_token . '.enc')
+        ->and($winnerAfterCleanup?->status)->toBe(ReportExportArtifactStatus::Published)
+        ->and(OwnerFilesystem::exists($owner, 'signals/exports/' . $exportId . '/' . $fake->stolenToken . '.enc'))->toBeFalse()
+        ->and(OwnerFilesystem::exists($owner, (string) $recordAfterCleanup->storage_path))->toBeTrue();
 
     $lateUpdate = SignalReportExport::query()->forOwner()->whereKey($exportId)
         ->where('status', 'processing')->where('claim_token', $fake->stolenToken)->whereNull('invalidated_at')
@@ -191,22 +238,27 @@ it('rejects publishing an export whose lease expired and retires its artifact fo
     $record = SignalReportExport::query()->forOwner()->findOrFail($exportId);
     $owner = OwnerContext::resolve();
 
+    $reservedArtifact = SignalReportExportArtifact::query()->where('export_id', $exportId)->where('claim_token', $fake->token)->first();
+
     expect($counts['ready'])->toBe(0)
         ->and($fake->token)->not->toBeNull()
         ->and($record->status)->toBe('processing')
         ->and($record->storage_path)->toBeNull()
-        ->and(OwnerFilesystem::exists($owner, 'signals/exports/' . $exportId . '/' . $fake->token . '.enc'))->toBeTrue()
-        ->and(SignalReportExportArtifact::query()->where('export_id', $exportId)->where('claim_token', $fake->token)->first()?->status)->toBe(ReportExportArtifactStatus::CleanupPending);
+        ->and(OwnerFilesystem::exists($owner, 'signals/exports/' . $exportId . '/' . $fake->token . '.enc'))->toBeFalse()
+        ->and($reservedArtifact?->status)->toBe(ReportExportArtifactStatus::CleanupPending)
+        ->and($reservedArtifact?->writer_terminated_at)->not->toBeNull()
+        ->and($reservedArtifact?->write_started_at)->toBeNull();
 
     $cleanupResult = app(CleanupReportExportArtifacts::class)->run();
     $retiredArtifact = SignalReportExportArtifact::query()->where('export_id', $exportId)->where('claim_token', $fake->token)->first();
 
-    expect($cleanupResult['claimed'])->toBe(0)
-        ->and($retiredArtifact?->status)->toBe(ReportExportArtifactStatus::CleanupPending)
+    expect($cleanupResult['claimed'])->toBeGreaterThanOrEqual(1)
+        ->and($cleanupResult['already_absent'] + $cleanupResult['deleted'])->toBeGreaterThanOrEqual(1)
+        ->and($retiredArtifact?->status)->toBe(ReportExportArtifactStatus::Deleted)
         ->and($retiredArtifact?->retired_at)->not->toBeNull()
-        ->and($retiredArtifact?->cleanup_available_at)->not->toBeNull()
-        ->and($retiredArtifact?->cleanup_available_at->timestamp)->toBeLessThanOrEqual(CarbonImmutable::now()->timestamp + 2)
-        ->and(OwnerFilesystem::exists($owner, 'signals/exports/' . $exportId . '/' . $fake->token . '.enc'))->toBeTrue();
+        ->and($retiredArtifact?->writer_terminated_at)->not->toBeNull()
+        ->and($retiredArtifact?->purged_at)->not->toBeNull()
+        ->and(OwnerFilesystem::exists($owner, 'signals/exports/' . $exportId . '/' . $fake->token . '.enc'))->toBeFalse();
 });
 
 it('streams encrypted csv and json downloads and enforces requester and expiry', function (): void {
@@ -583,7 +635,7 @@ it('rejects signal_inbox rows without occurred_at', function (): void {
     }
 });
 
-it('leaves untracked files alone and fails closed on tracked artifacts inside the test transaction', function (): void {
+it('leaves untracked files alone and deletes tracked artifacts at autocommit', function (): void {
     $property = TrackedProperty::query()->create(['name' => 'W4A Artifact', 'slug' => 'w4a-artifact', 'currency' => 'MYR']);
     $user = User::query()->firstOrFail();
     Gate::define('signal-report.view', static fn (): bool => true);
@@ -611,17 +663,64 @@ it('leaves untracked files alone and fails closed on tracked artifacts inside th
     $result = app(CleanupReportExportArtifacts::class)->run();
     $retiredArtifact = SignalReportExportArtifact::query()->where('export_id', $exportId)->first();
 
-    expect($result['claimed'])->toBe(0)
-        ->and($result['deleted'])->toBe(0)
-        ->and(OwnerFilesystem::exists($owner, $storagePath))->toBeTrue()
+    expect($result['claimed'])->toBeGreaterThanOrEqual(1)
+        ->and($result['deleted'])->toBeGreaterThanOrEqual(1)
+        ->and(OwnerFilesystem::exists($owner, $storagePath))->toBeFalse()
         ->and(OwnerFilesystem::exists($owner, $orphan))->toBeTrue()
-        ->and($retiredArtifact?->status)->toBe(ReportExportArtifactStatus::CleanupPending)
+        ->and($retiredArtifact?->status)->toBe(ReportExportArtifactStatus::Deleted)
         ->and($retiredArtifact?->retired_at)->not->toBeNull()
-        ->and($retiredArtifact?->cleanup_available_at)->not->toBeNull()
-        ->and($retiredArtifact?->cleanup_available_at->timestamp)->toBeLessThanOrEqual(CarbonImmutable::now()->timestamp + 2);
+        ->and($retiredArtifact?->purged_at)->not->toBeNull();
 
     $exitCode = Artisan::call('signals:cleanup-report-export-artifacts', ['--health' => true]);
 
     expect($exitCode)->toBe(0)
-        ->and(Artisan::output())->toContain('"pending_cleanup":1');
+        ->and(Artisan::output())->toContain('"pending_cleanup":0');
+});
+
+it('fails closed for processing and cleanup inside an enclosing transaction', function (): void {
+    $property = TrackedProperty::query()->create(['name' => 'W4A Tx Guard', 'slug' => 'w4a-tx-guard', 'currency' => 'MYR']);
+    $user = User::query()->firstOrFail();
+    Gate::define('signal-report.view', static fn (): bool => true);
+    Gate::define('signal-report.export', static fn (): bool => true);
+    w4aSeedEvents($property->id);
+    $exportId = w4aExport($user, $property->id, 'json');
+    $owner = OwnerContext::resolve();
+
+    $processCounts = null;
+    $cleanupCounts = null;
+
+    DB::transaction(static function () use (&$processCounts, &$cleanupCounts): void {
+        $processCounts = app(ProcessReportExports::class)->run();
+        $cleanupCounts = app(CleanupReportExportArtifacts::class)->run();
+    });
+
+    expect($processCounts)->toBe(['ready' => 0, 'retry' => 0, 'failed' => 0, 'expired' => 0])
+        ->and($cleanupCounts['claimed'])->toBe(0)
+        ->and($cleanupCounts['deleted'])->toBe(0)
+        ->and(SignalReportExport::query()->whereKey($exportId)->value('status'))->toBe('pending')
+        ->and(SignalReportExportArtifact::query()->where('export_id', $exportId)->count())->toBe(0);
+
+    expect(app(ProcessReportExports::class)->run()['ready'])->toBe(1);
+    $record = SignalReportExport::query()->findOrFail($exportId);
+    $storagePath = (string) $record->storage_path;
+    expect(OwnerFilesystem::exists($owner, $storagePath))->toBeTrue();
+
+    SignalReportExport::query()->whereKey($exportId)->update(['expires_at' => CarbonImmutable::now()->subSecond()]);
+    expect(app(ProcessReportExports::class)->run()['expired'])->toBe(1);
+
+    $insideCleanup = null;
+
+    DB::transaction(static function () use (&$insideCleanup): void {
+        $insideCleanup = app(CleanupReportExportArtifacts::class)->run();
+    });
+
+    expect($insideCleanup['claimed'])->toBe(0)
+        ->and(OwnerFilesystem::exists($owner, $storagePath))->toBeTrue()
+        ->and(SignalReportExportArtifact::query()->where('export_id', $exportId)->first()?->status)->toBe(ReportExportArtifactStatus::CleanupPending);
+
+    $outsideCleanup = app(CleanupReportExportArtifacts::class)->run();
+
+    expect($outsideCleanup['deleted'])->toBeGreaterThanOrEqual(1)
+        ->and(OwnerFilesystem::exists($owner, $storagePath))->toBeFalse()
+        ->and(SignalReportExportArtifact::query()->where('export_id', $exportId)->first()?->status)->toBe(ReportExportArtifactStatus::Deleted);
 });

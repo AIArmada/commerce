@@ -224,6 +224,8 @@ abstract class SignalsEngineTestCase extends Orchestra
                 || ! Schema::connection($this->engineConnection)->hasTable((new SignalHourlyActor)->getTable())
                 || ! Schema::connection($this->engineConnection)->hasColumn((new SignalProjectionWork)->getTable(), 'work_kind')
                 || ! Schema::connection($this->engineConnection)->hasTable((new SignalReportExportArtifact)->getTable())
+                || ! Schema::connection($this->engineConnection)->hasColumn((new SignalReportExportArtifact)->getTable(), 'write_started_at')
+                || ! Schema::connection($this->engineConnection)->hasColumn((new SignalReportExportArtifact)->getTable(), 'writer_terminated_at')
                 || ! Schema::connection($this->engineConnection)->hasTable((new SignalInbox)->getTable())
                 || ! Schema::connection($this->engineConnection)->hasTable((new SignalConsent)->getTable())
                 || ! Schema::connection($this->engineConnection)->hasIndex((new SignalIdentity)->getTable(), 'signal_identity_consent_anon_unique')

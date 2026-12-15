@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
-use AIArmada\Commerce\Tests\Signals\SignalsTestCase;
+use AIArmada\Commerce\Tests\Signals\SignalsTransactionTestCase;
 use AIArmada\Signals\Contracts\ReportReadyTransport;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Reporting\Actions\ProcessReportExports;
@@ -15,7 +15,7 @@ use AIArmada\Signals\Features\Reporting\Models\SignalReportSchedule;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Gate;
 
-uses(SignalsTestCase::class);
+uses(SignalsTransactionTestCase::class);
 
 afterEach(fn () => CarbonImmutable::setTestNow());
 

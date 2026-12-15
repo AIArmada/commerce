@@ -147,6 +147,8 @@ it('keeps every signals index name within the engine identifier bound', function
         ->and(Schema::hasIndex((new SignalReportExport)->getTable(), 'signal_export_notice_pending_idx'))->toBeTrue()
         ->and(Schema::hasIndex((new SignalReportExport)->getTable(), 'signal_export_notice_processing_idx'))->toBeTrue()
         ->and(Schema::hasColumn((new SignalReportExportArtifact)->getTable(), 'purged_at'))->toBeTrue()
+        ->and(Schema::hasColumn((new SignalReportExportArtifact)->getTable(), 'write_started_at'))->toBeTrue()
+        ->and(Schema::hasColumn((new SignalReportExportArtifact)->getTable(), 'writer_terminated_at'))->toBeTrue()
         ->and(Schema::hasColumn((new SignalReportExportArtifact)->getTable(), 'deleted_at'))->toBeFalse()
         ->and(Schema::hasIndex((new SignalReportExportArtifact)->getTable(), 'sig_export_art_export_claim_uniq'))->toBeTrue()
         ->and(Schema::hasIndex((new SignalReportExportArtifact)->getTable(), 'sig_export_art_path_uniq'))->toBeTrue()

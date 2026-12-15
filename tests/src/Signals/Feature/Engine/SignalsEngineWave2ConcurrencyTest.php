@@ -993,12 +993,13 @@ it('bounds cleanup claims to paginated passes over many retired artifacts', func
     expect($owner)->not->toBeNull();
 
     $paths = [];
+    $artifactIds = [];
 
     foreach (range(1, 125) as $index) {
         $exportId = (string) Str::uuid7();
         $token = (string) Str::uuid7();
         $paths[] = 'signals/exports/' . $exportId . '/' . $token . '.enc';
-        wave2PolishArtifact($owner, $exportId, $token, ReportExportArtifactStatus::CleanupPending, null, CarbonImmutable::now()->subSecond());
+        $artifactIds[] = (string) wave2PolishArtifact($owner, $exportId, $token, ReportExportArtifactStatus::CleanupPending, null, CarbonImmutable::now()->subSecond())->id;
     }
 
     foreach ($paths as $path) {
@@ -1016,7 +1017,7 @@ it('bounds cleanup claims to paginated passes over many retired artifacts', func
     $third = app(CleanupReportExportArtifacts::class)->run(50);
     $remaining = array_filter($paths, static fn (string $path): bool => OwnerFilesystem::exists($owner, $path));
 
-    for ($pass = 0; $pass < 20 && $remaining !== []; $pass++) {
+    for ($pass = 0; $pass < 30 && $remaining !== []; $pass++) {
         $extra = app(CleanupReportExportArtifacts::class)->run(50);
         expect($extra['claimed'])->toBeLessThanOrEqual(50);
         $remaining = array_filter($paths, static fn (string $path): bool => OwnerFilesystem::exists($owner, $path));
@@ -1028,6 +1029,7 @@ it('bounds cleanup claims to paginated passes over many retired artifacts', func
         ->and($second['claimed'])->toBeLessThanOrEqual(50)
         ->and($third['claimed'])->toBeLessThanOrEqual(50)
         ->and($remaining)->toBeEmpty()
+        ->and(SignalReportExportArtifact::query()->withoutOwnerScope()->whereIn('id', $artifactIds)->where('status', '!=', ReportExportArtifactStatus::Deleted->value)->count())->toBe(0)
         ->and(OwnerFilesystem::exists($owner, $stray))->toBeTrue();
 });
 

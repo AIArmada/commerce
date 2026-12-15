@@ -27,6 +27,8 @@ use Illuminate\Database\Eloquent\Model;
  * @property string|null $last_failure_code
  * @property CarbonImmutable|null $retired_at
  * @property CarbonImmutable|null $purged_at
+ * @property CarbonImmutable|null $write_started_at
+ * @property CarbonImmutable|null $writer_terminated_at
  */
 final class SignalReportExportArtifact extends Model
 {
@@ -40,6 +42,7 @@ final class SignalReportExportArtifact extends Model
         'owner_type', 'owner_id', 'export_id', 'claim_token', 'storage_path', 'status',
         'content_bytes', 'lease_until', 'cleanup_token', 'cleanup_attempts',
         'cleanup_available_at', 'last_failure_code', 'retired_at', 'purged_at',
+        'write_started_at', 'writer_terminated_at',
     ];
 
     protected $hidden = ['storage_path', 'cleanup_token'];
@@ -52,6 +55,8 @@ final class SignalReportExportArtifact extends Model
         'cleanup_available_at' => 'immutable_datetime',
         'retired_at' => 'immutable_datetime',
         'purged_at' => 'immutable_datetime',
+        'write_started_at' => 'immutable_datetime',
+        'writer_terminated_at' => 'immutable_datetime',
     ];
 
     public function getTable(): string

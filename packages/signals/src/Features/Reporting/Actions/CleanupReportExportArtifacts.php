@@ -10,6 +10,7 @@ use AIArmada\Signals\Features\Reporting\Models\SignalReportExport;
 use AIArmada\Signals\Features\Reporting\Models\SignalReportExportArtifact;
 use AIArmada\Signals\Features\Reporting\Support\ReportExportArtifactStatus;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -22,9 +23,11 @@ final class CleanupReportExportArtifacts
         private int $staleWriterGraceSeconds = 60,
         private int $cleanupLeaseSeconds = 300,
         private int $tombstoneRetentionHours = 24,
+        private int $unacknowledgedWriteWindowSeconds = 3600,
+        private int $unacknowledgedTombstoneHours = 168,
     ) {
-        if ($staleWriterGraceSeconds < 0 || $cleanupLeaseSeconds < 1 || $tombstoneRetentionHours < 1) {
-            throw new InvalidArgumentException('Report export artifact cleanup intervals must be positive.');
+        if ($staleWriterGraceSeconds < 0 || $cleanupLeaseSeconds < 1 || $tombstoneRetentionHours < 1 || $unacknowledgedWriteWindowSeconds < 0 || $unacknowledgedTombstoneHours < 1 || $unacknowledgedTombstoneHours < $tombstoneRetentionHours) {
+            throw new InvalidArgumentException('Report export artifact cleanup intervals are invalid.');
         }
     }
 
@@ -270,6 +273,10 @@ final class CleanupReportExportArtifacts
         }
 
         if (! $exists) {
+            if ($artifact->write_started_at !== null && $artifact->writer_terminated_at === null && $artifact->write_started_at->addSeconds($this->unacknowledgedWriteWindowSeconds)->greaterThan(CarbonImmutable::now())) {
+                return ['deferred', 'writer_unacknowledged'];
+            }
+
             return ['already_absent', null];
         }
 
@@ -324,10 +331,17 @@ final class CleanupReportExportArtifacts
         $now = CarbonImmutable::now();
         $connection = (new SignalReportExportArtifact)->getConnection();
 
-        return $connection->transaction(function () use ($limit, $now): int {
+        $unacknowledgedCutoff = $now->subHours($this->unacknowledgedTombstoneHours);
+
+        return $connection->transaction(function () use ($limit, $now, $unacknowledgedCutoff): int {
             $rows = SignalReportExportArtifact::query()->withoutOwnerScope()
                 ->where('status', ReportExportArtifactStatus::Deleted)
                 ->where('purged_at', '<=', $now->subHours($this->tombstoneRetentionHours))
+                ->where(static function (Builder $query) use ($unacknowledgedCutoff): void {
+                    $query->whereNull('write_started_at')
+                        ->orWhereNotNull('writer_terminated_at')
+                        ->orWhere('purged_at', '<=', $unacknowledgedCutoff);
+                })
                 ->orderBy('purged_at')->orderBy('id')->limit($limit)
                 ->lock('FOR UPDATE SKIP LOCKED')->get(['id']);
 

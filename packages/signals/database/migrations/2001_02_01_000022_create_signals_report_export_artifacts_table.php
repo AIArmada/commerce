@@ -27,6 +27,8 @@ return new class extends Migration
             $table->string('last_failure_code', 64)->nullable();
             $table->timestampTz('retired_at')->nullable();
             $table->timestampTz('purged_at')->nullable();
+            $table->timestampTz('write_started_at')->nullable();
+            $table->timestampTz('writer_terminated_at')->nullable();
             $table->timestampsTz();
             $table->unique(['export_id', 'claim_token'], 'sig_export_art_export_claim_uniq');
             $table->unique('storage_path', 'sig_export_art_path_uniq');

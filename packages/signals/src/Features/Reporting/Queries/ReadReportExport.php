@@ -10,14 +10,19 @@ use AIArmada\CommerceSupport\Support\OwnerReference;
 use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
 use AIArmada\Signals\Features\Reporting\Api\ReportExportRead;
 use AIArmada\Signals\Features\Reporting\Models\SignalReportExport;
+use AIArmada\Signals\Features\Reporting\Models\SignalReportExportArtifact;
+use AIArmada\Signals\Features\Reporting\Support\ReportExportArtifactStatus;
 use Carbon\CarbonImmutable;
 use Closure;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
+use Throwable;
 
 final readonly class ReadReportExport implements ReportExportRead
 {
@@ -34,7 +39,7 @@ final readonly class ReadReportExport implements ReportExportRead
     /** @return list<array<string, mixed>> */
     public function recent(Model $requester): array
     {
-        OwnerContext::assertResolvedOrExplicitGlobal(OwnerContext::resolve(), 'Report export access requires an owner context.');
+        $this->assertOwnerContext();
 
         $query = SignalReportExport::query()->forOwner()
             ->where('requester_type', $requester->getMorphClass())->where('requester_id', (string) $requester->getKey())
@@ -47,28 +52,110 @@ final readonly class ReadReportExport implements ReportExportRead
         return array_values($rows);
     }
 
-    /** @return array{format: string, stream: Closure} */
+    /**
+     * Revalidates requester permissions, owner/property access, export validity, and published artifact identity immediately before opening the storage stream without holding database locks during streaming; a stream already opened and transmitting bytes before a concurrent withdrawal may finish, while any not-yet-started stream fails closed with zero bytes decrypted.
+     *
+     * @return array{format: string, stream: Closure}
+     */
     public function download(string $id, Model $requester): array
     {
-        $record = $this->find($id, $requester);
+        $requesterClass = $requester::class;
+        $requesterType = $requester->getMorphClass();
+        $requesterId = (string) $requester->getKey();
+        $freshRequester = $this->revalidateRequester($requesterClass, $requesterType, $requesterId);
+        $record = $this->find($id, $freshRequester);
+        $storagePath = $record->storage_path;
 
-        if ($record->status !== 'ready' || $record->invalidated_at !== null || $record->storage_path === null || $record->storage_path === '') {
+        if ($record->status !== 'ready' || $record->invalidated_at !== null || $storagePath === null || $storagePath === '') {
+            throw new ModelNotFoundException;
+        }
+
+        $artifactQuery = SignalReportExportArtifact::query()->withoutOwnerScope()
+            ->where('export_id', $record->id)
+            ->where('storage_path', $storagePath)
+            ->where('status', ReportExportArtifactStatus::Published);
+
+        if ($record->owner_type === null) {
+            $artifactQuery->whereNull('owner_type')->whereNull('owner_id');
+        } else {
+            $artifactQuery->where('owner_type', $record->owner_type)->where('owner_id', $record->owner_id);
+        }
+
+        $artifact = $artifactQuery->first(['id', 'owner_type', 'owner_id', 'storage_path']);
+
+        if ($artifact === null
+            || $artifact->owner_type !== $record->owner_type
+            || $artifact->owner_id !== $record->owner_id) {
             throw new ModelNotFoundException;
         }
 
         $owner = OwnerReference::fromTypeAndId($record->owner_type, $record->owner_id);
-        $relativePath = $record->storage_path;
 
-        if (! OwnerFilesystem::exists($owner, $relativePath)) {
+        if (! OwnerFilesystem::exists($owner, $storagePath)) {
             throw new ModelNotFoundException;
         }
 
-        $fullPath = OwnerFilesystem::path($owner, $relativePath);
-        $stream = static function () use ($fullPath): void {
-            $handle = Storage::disk(config('commerce-support.filesystem.disk'))->readStream($fullPath);
+        $exportId = $record->id;
+        $expectedArtifactId = $artifact->id;
+        $expectedStoragePath = $storagePath;
+        $expectedOwnerType = $record->owner_type;
+        $expectedOwnerId = $record->owner_id;
+        $self = $this;
 
-            if ($handle === null) {
-                return;
+        $stream = static function () use (
+            $exportId,
+            $expectedArtifactId,
+            $expectedStoragePath,
+            $expectedOwnerType,
+            $expectedOwnerId,
+            $requesterClass,
+            $requesterType,
+            $requesterId,
+            $self,
+        ): void {
+            $freshRequester = $self->revalidateRequester($requesterClass, $requesterType, $requesterId);
+            $freshRecord = $self->find($exportId, $freshRequester);
+
+            if ($freshRecord->status !== 'ready'
+                || $freshRecord->invalidated_at !== null
+                || $freshRecord->storage_path !== $expectedStoragePath
+                || $freshRecord->owner_type !== $expectedOwnerType
+                || $freshRecord->owner_id !== $expectedOwnerId) {
+                throw new ModelNotFoundException;
+            }
+
+            $artifactQuery = SignalReportExportArtifact::query()->withoutOwnerScope()
+                ->whereKey($expectedArtifactId)
+                ->where('export_id', $exportId)
+                ->where('storage_path', $expectedStoragePath)
+                ->where('status', ReportExportArtifactStatus::Published);
+
+            if ($expectedOwnerType === null) {
+                $artifactQuery->whereNull('owner_type')->whereNull('owner_id');
+            } else {
+                $artifactQuery->where('owner_type', $expectedOwnerType)->where('owner_id', $expectedOwnerId);
+            }
+
+            if (! $artifactQuery->exists()) {
+                throw new ModelNotFoundException;
+            }
+
+            $recordOwner = OwnerReference::fromTypeAndId($freshRecord->owner_type, $freshRecord->owner_id);
+
+            if (! OwnerFilesystem::exists($recordOwner, $expectedStoragePath)) {
+                throw new ModelNotFoundException;
+            }
+
+            $fullPath = OwnerFilesystem::path($recordOwner, $expectedStoragePath);
+
+            try {
+                $handle = Storage::disk(config('commerce-support.filesystem.disk'))->readStream($fullPath);
+            } catch (Throwable) {
+                throw new ModelNotFoundException;
+            }
+
+            if (! is_resource($handle)) {
+                throw new ModelNotFoundException;
             }
 
             try {
@@ -91,7 +178,7 @@ final readonly class ReadReportExport implements ReportExportRead
 
     private function find(string $id, Model $requester): SignalReportExport
     {
-        OwnerContext::assertResolvedOrExplicitGlobal(OwnerContext::resolve(), 'Report export access requires an owner context.');
+        $this->assertOwnerContext();
         if (! Str::isUuid($id)) {
             throw new ModelNotFoundException;
         }
@@ -108,5 +195,34 @@ final readonly class ReadReportExport implements ReportExportRead
         $this->telemetry->requirePropertyCurrency($record->tracked_property_id);
 
         return $record;
+    }
+
+    private function revalidateRequester(string $requesterClass, string $requesterType, string $requesterId): Model
+    {
+        if (! is_a($requesterClass, Model::class, true)) {
+            throw new AuthorizationException('Report export requester authorization is unavailable.');
+        }
+
+        $fresh = $requesterClass::query()->whereKey($requesterId)->first();
+
+        if (! $fresh instanceof Model || $fresh->getMorphClass() !== $requesterType) {
+            throw new AuthorizationException('Report export requester authorization is unavailable.');
+        }
+
+        if (! Gate::forUser($fresh)->allows('signal-report.view')
+            || ! Gate::forUser($fresh)->allows('signal-report.export')) {
+            throw new AuthorizationException('Report export requester authorization is unavailable.');
+        }
+
+        return $fresh;
+    }
+
+    private function assertOwnerContext(): void
+    {
+        if (! SignalReportExport::ownerScopeConfig()->enabled) {
+            return;
+        }
+
+        OwnerContext::assertResolvedOrExplicitGlobal(OwnerContext::resolve(), 'Report export access requires an owner context.');
     }
 }

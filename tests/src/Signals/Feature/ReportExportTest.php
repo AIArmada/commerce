@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
-use AIArmada\Commerce\Tests\Signals\SignalsTestCase;
+use AIArmada\Commerce\Tests\Signals\SignalsTransactionTestCase;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Persistence\OwnerFilesystem;
 use AIArmada\CommerceSupport\Support\OwnerContext;
@@ -20,7 +20,7 @@ use AIArmada\Signals\Features\Reporting\Models\SignalReportExport;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Gate;
 
-uses(SignalsTestCase::class);
+uses(SignalsTransactionTestCase::class);
 
 it('creates a complete encrypted export beyond the interactive limit and enforces owner, requester and expiry', function (): void {
     $property = TrackedProperty::query()->create(['name' => 'Exports', 'slug' => 'exports', 'currency' => 'MYR']);
