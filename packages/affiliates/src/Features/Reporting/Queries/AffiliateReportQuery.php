@@ -257,6 +257,7 @@ final readonly class AffiliateReportQuery implements ReportingApi
                 'ltv_minor' => $ltv === null ? null : (int) $ltv,
                 'currency' => $money['currency'],
                 'converted' => $money['converted'],
+                'conversion' => $money['conversion'],
                 'by_currency' => $money['by_currency'],
             ],
             'funnel' => $funnel,
@@ -268,7 +269,7 @@ final readonly class AffiliateReportQuery implements ReportingApi
      * Fold per-currency aggregate rows into display totals.
      *
      * @param  Collection<int, ConversionReportRow>  $rows
-     * @return array{conversions: int, revenue_minor: int|null, commission_minor: int|null, currency: string, converted: bool, by_currency: array<string, array{conversions: int, revenue_minor: int, commission_minor: int}>}
+     * @return array{conversions: int, revenue_minor: int|null, commission_minor: int|null, currency: string, converted: bool, conversion: array{currency: string, as_of: string|null, source: string|null, rate_dates: array<string, string|null>|null}|null, by_currency: array<string, array{conversions: int, revenue_minor: int, commission_minor: int}>}
      */
     private function summarizeMoney(Collection $rows, ?DateTimeInterface $asOf = null): array
     {
@@ -312,12 +313,13 @@ final readonly class AffiliateReportQuery implements ReportingApi
         $converter = $this->converter->forReport();
         $revenue = $converter->totalMinor($revenueByCurrency, $default, $asOf);
         $commission = $converter->totalMinor($commissionByCurrency, $default, $asOf);
-        $converted = $revenue !== null && $commission !== null && $byCurrency !== [];
+        $complete = $revenue !== null && $commission !== null;
+        $converted = $complete && $byCurrency !== [];
 
         return [
             'conversions' => $conversions,
-            'revenue_minor' => $revenue,
-            'commission_minor' => $commission,
+            'revenue_minor' => $complete ? $revenue : null,
+            'commission_minor' => $complete ? $commission : null,
             'currency' => $default,
             'converted' => $converted,
             'conversion' => $converted ? $converter->conversionDisclosure($default, array_keys($byCurrency), $asOf) : null,

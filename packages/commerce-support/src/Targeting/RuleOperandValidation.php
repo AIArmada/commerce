@@ -51,11 +51,11 @@ final class RuleOperandValidation
             }
         }
 
-        if (in_array($type, [TargetingRuleType::ItemAttribute, TargetingRuleType::ItemConstraint], true) && ! in_array($rule['match'] ?? 'any', ['any', 'all', 'none'], true)) {
+        if (in_array($type, [TargetingRuleType::ItemAttribute, TargetingRuleType::ItemConstraint], true) && array_key_exists('match', $rule) && ! in_array($rule['match'], ['any', 'all', 'none'], true)) {
             return ['Invalid item match mode'];
         }
 
-        if ($type === TargetingRuleType::ItemConstraint && ! in_array($rule['constraint'] ?? 'quantity', ['quantity', 'price', 'total'], true)) {
+        if ($type === TargetingRuleType::ItemConstraint && array_key_exists('constraint', $rule) && ! in_array($rule['constraint'], ['quantity', 'price', 'total'], true)) {
             return ['Invalid item constraint'];
         }
 
@@ -67,6 +67,54 @@ final class RuleOperandValidation
 
         if (in_array($type, [TargetingRuleType::UserAttribute, TargetingRuleType::ItemAttribute], true) && in_array($operator, ['contains', 'starts_with', 'ends_with'], true) && ! is_string($rule['value'] ?? null)) {
             return ['String operand required'];
+        }
+
+        if (in_array($type, [TargetingRuleType::UserAttribute, TargetingRuleType::ItemAttribute, TargetingRuleType::Metadata], true)) {
+            $comparison = $operator ?? '=';
+
+            if (in_array($comparison, ['=', '!=', 'contains', 'starts_with', 'ends_with'], true) && ! array_key_exists('value', $rule)) {
+                return ['Comparison operand is required'];
+            }
+
+            if ($comparison === 'in' && (! is_array($rule['values'] ?? null) || ! array_is_list($rule['values']) || $rule['values'] === [])) {
+                return ['Comparison requires a non-empty values list'];
+            }
+
+            if (($comparison === 'in' && array_key_exists('value', $rule)) || ($comparison !== 'in' && array_key_exists('values', $rule))) {
+                return ['Conflicting comparison operands'];
+            }
+        }
+
+        if ($type === TargetingRuleType::ProductQuantity) {
+            if (array_key_exists('product', $rule) === array_key_exists('products', $rule)
+                || (array_key_exists('product', $rule) && ! self::identifier($rule['product']))
+                || (array_key_exists('products', $rule) && (! is_array($rule['products']) || ! array_is_list($rule['products']) || $rule['products'] === []))) {
+                return ['Exactly one product identifier or non-empty product list is required'];
+            }
+        }
+
+        if (in_array($type, [TargetingRuleType::UserSegment, TargetingRuleType::CategoryInCart, TargetingRuleType::ProductInCart, TargetingRuleType::Geographic], true)) {
+            $alternative = $type === TargetingRuleType::Geographic ? 'countries' : 'value';
+
+            if (array_key_exists('values', $rule) && array_key_exists($alternative, $rule)) {
+                return ['Conflicting identifier operands'];
+            }
+        }
+
+        if (in_array($type, [TargetingRuleType::Channel, TargetingRuleType::Device, TargetingRuleType::Currency, TargetingRuleType::Referrer], true)) {
+            $list = in_array($operator, ['in', 'not_in'], true);
+
+            if ($list) {
+                if (array_key_exists('value', $rule) || ! is_array($rule['values'] ?? null) || ! array_is_list($rule['values'])) {
+                    return ['Expected a string identifier list'];
+                }
+            } elseif (array_key_exists('values', $rule) || ! self::identifier($rule['value'] ?? null, true)) {
+                return ['Expected a string identifier'];
+            }
+        }
+
+        if ($type === TargetingRuleType::CouponUsageLimit && array_key_exists('code', $rule) && ! self::identifier($rule['code'], true)) {
+            return ['Invalid coupon code'];
         }
 
         $identifiers = match ($type) {
@@ -82,12 +130,14 @@ final class RuleOperandValidation
         foreach ($identifiers as $identifier) {
             $values = is_array($identifier) ? $identifier : [$identifier];
 
-            if ($values === []) {
+            if ($values === [] || ! array_is_list($values)) {
                 return ['Identifier list cannot be empty'];
             }
 
             foreach ($values as $value) {
-                if ((! is_string($value) && ! is_int($value)) || mb_trim((string) $value) === '') {
+                $stringOnly = ! in_array($type, [TargetingRuleType::ProductQuantity, TargetingRuleType::ProductInCart, TargetingRuleType::CategoryInCart, TargetingRuleType::UserSegment], true);
+
+                if (! self::identifier($value, $stringOnly)) {
                     return ['Invalid targeting identifier'];
                 }
             }
@@ -110,5 +160,10 @@ final class RuleOperandValidation
         }
 
         return [];
+    }
+
+    private static function identifier(mixed $value, bool $stringOnly = false): bool
+    {
+        return (is_string($value) || (! $stringOnly && is_int($value))) && mb_trim((string) $value) !== '';
     }
 }

@@ -9,6 +9,7 @@ use AIArmada\CommerceSupport\Targeting\Contracts\TargetingRuleEvaluator;
 use AIArmada\CommerceSupport\Targeting\Exceptions\TargetingRuleEvaluationException;
 use AIArmada\CommerceSupport\Targeting\TargetingContext;
 use AIArmada\CommerceSupport\Targeting\TargetingEngine;
+use Illuminate\Support\Collection;
 
 it('allows empty targeting as an explicit no restrictions configuration', function (): void {
     $engine = new TargetingEngine;
@@ -250,4 +251,47 @@ it('rejects explicit empty operators and malformed integer operands under negati
     ] as $rule) {
         expect($engine->evaluateExpression(['not' => $rule], $context))->toBeFalse();
     }
+});
+
+it('compares integer item constraints exactly and fails closed on overflow', function (): void {
+    $cart = new class
+    {
+        /** @return Collection<int, stdClass> */
+        public function getItems(): Collection
+        {
+            return collect([(object) ['quantity' => 3, 'price' => 9007199254740993], (object) ['quantity' => 3, 'price' => PHP_INT_MAX]]);
+        }
+    };
+    $engine = new TargetingEngine;
+    $context = new TargetingContext($cart);
+    $quantity = ['type' => 'item_constraint', 'constraint' => 'quantity', 'operator' => '=', 'value' => 3, 'match' => 'all'];
+
+    expect($engine->evaluateRule($quantity, $context))->toBeTrue()
+        ->and($engine->evaluateExpression(['not' => $quantity], $context))->toBeFalse()
+        ->and($engine->evaluateRule(array_replace($quantity, ['operator' => '!=']), $context))->toBeFalse()
+        ->and($engine->evaluateRule(['type' => 'item_constraint', 'constraint' => 'price', 'operator' => '>', 'value' => 9007199254740992, 'match' => 'all'], $context))->toBeTrue()
+        ->and($engine->evaluateExpression(['not' => ['type' => 'item_constraint', 'constraint' => 'total', 'operator' => '>', 'value' => 0]], $context))->toBeFalse();
+});
+
+it('rejects absent and conflicting operands before negation while preserving explicit null comparisons', function (): void {
+    $engine = new TargetingEngine;
+    $context = new TargetingContext(null);
+
+    foreach ([
+        ['type' => 'metadata', 'key' => 'membership', 'operator' => '='],
+        ['type' => 'user_attribute', 'attribute' => 'membership', 'operator' => '!='],
+        ['type' => 'item_attribute', 'attribute' => 'sku'],
+        ['type' => 'product_quantity', 'product' => ['A'], 'value' => 1],
+        ['type' => 'product_quantity', 'product' => 'A', 'products' => ['B'], 'value' => 1],
+        ['type' => 'product_quantity', 'products' => 'A', 'value' => 1],
+        ['type' => 'channel', 'operator' => '=', 'value' => 1],
+        ['type' => 'device', 'operator' => 'in', 'values' => [1]],
+        ['type' => 'referrer', 'operator' => '!=', 'value' => 1],
+        ['type' => 'metadata', 'key' => 'membership', 'operator' => 'in', 'values' => ['gold'], 'value' => 'silver'],
+    ] as $rule) {
+        expect($engine->validate(['mode' => 'custom', 'expression' => ['not' => $rule]]))->not->toBeEmpty()
+            ->and($engine->evaluateExpression(['not' => $rule], $context))->toBeFalse();
+    }
+
+    expect($engine->validate(['rules' => [['type' => 'metadata', 'key' => 'membership', 'operator' => '=', 'value' => null]]]))->toBeEmpty();
 });
