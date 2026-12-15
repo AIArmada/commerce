@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
+use AIArmada\Affiliates\Contracts\FinancialRevenueRateProvider;
 use AIArmada\Affiliates\Enums\CommissionRuleType;
 use AIArmada\Affiliates\Enums\CommissionType;
 use AIArmada\Affiliates\Enums\ProgramStatus;
+use AIArmada\Affiliates\Exceptions\FinancialValuationUnavailable;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Commissions\Api\CommissionRuleCalculation;
 use AIArmada\Affiliates\Features\Commissions\Api\PerformanceBonusCalculation;
@@ -61,7 +63,17 @@ function recordThresholdConversion(Affiliate $affiliate, int $valueMinor, string
 function withThresholdRates(): void
 {
     config(['affiliates.currency.default' => 'USD']);
-    (new ExchangeRateSettings(['base' => 'USD', 'rates' => ['MYR' => 4.7], 'history' => []]))->save();
+    app()->instance(FinancialRevenueRateProvider::class, new class implements FinancialRevenueRateProvider
+    {
+        public function rate(string $from, string $to, DateTimeInterface $asOf): ?string
+        {
+            return match ([$from, $to]) {
+                ['USD', 'MYR'] => '4.7',
+                ['MYR', 'USD'] => '0.2127659574468085106382978723404255',
+                default => null,
+            };
+        }
+    });
 }
 
 /**
@@ -79,13 +91,14 @@ describe('RevenueVolume', function (): void {
         expect(RevenueVolume::measurableIn(['USD' => 10000, 'MYR' => 47000], 'USD'))->toBe(20000);
     });
 
-    test('falls back to the reference leg without rates', function (): void {
+    test('rejects incomplete financial evidence even when reporting rates exist', function (): void {
         config(['affiliates.currency.default' => 'USD']);
-        (new ExchangeRateSettings(['base' => 'USD', 'rates' => [], 'history' => []]))->save();
+        (new ExchangeRateSettings(['base' => 'USD', 'rates' => ['MYR' => 4.7], 'history' => []]))->save();
 
-        expect(RevenueVolume::measurableIn(['USD' => 10000, 'MYR' => 47000], 'USD'))->toBe(10000)
-            ->and(RevenueVolume::measurableIn(['MYR' => 47000], 'USD'))->toBe(0)
-            ->and(RevenueVolume::measurableIn([], 'USD'))->toBe(0);
+        expect(fn (): int => RevenueVolume::measurableIn(['USD' => 10000, 'MYR' => -47000], 'USD'))->toThrow(FinancialValuationUnavailable::class);
+        expect(fn (): int => RevenueVolume::measurableIn(['MYR' => 47000], 'USD'))->toThrow(FinancialValuationUnavailable::class);
+        expect(RevenueVolume::measurableIn([], 'USD'))->toBe(0)
+            ->and(RevenueVolume::measurableIn(['USD' => PHP_INT_MIN], 'USD'))->toBe(PHP_INT_MIN);
     });
 });
 
@@ -112,7 +125,7 @@ describe('multicurrency threshold comparisons', function (): void {
         expect($result->volumeBonusMinor)->toBe(1000);
     });
 
-    test('volume tiers ignore unmeasurable legs without rates', function (): void {
+    test('volume tiers defer pricing without complete approved rates', function (): void {
         config(['affiliates.currency.default' => 'USD']);
         config(['commerce-support.currency.exchange_rates' => ['base' => 'USD', 'rates' => []]]);
         $affiliate = makeThresholdAffiliate('VOL');
@@ -130,9 +143,8 @@ describe('multicurrency threshold comparisons', function (): void {
         recordThresholdConversion($affiliate, 60000, 'USD', 'VOL-USD', $now);
         recordThresholdConversion($affiliate, 470000, 'MYR', 'VOL-MYR', $now);
 
-        $result = app(CommissionRuleCalculation::class)->calculate((string) $affiliate->getKey(), 10000, []);
-
-        expect($result->volumeBonusMinor)->toBe(0);
+        expect(fn () => app(CommissionRuleCalculation::class)->calculate((string) $affiliate->getKey(), 10000, []))
+            ->toThrow(FinancialValuationUnavailable::class);
     });
 
     test('growth bonuses compare converted revenue', function (): void {
@@ -240,4 +252,24 @@ describe('multicurrency threshold comparisons', function (): void {
 
         expect(app(TierQualificationReader::class)->qualifies($affiliate->id, $program->id, $tier->id))->toBeTrue();
     });
+});
+
+test('financial rates are exact dated evidence and never read reporting settings', function (): void {
+    app()->instance(FinancialRevenueRateProvider::class, new class implements FinancialRevenueRateProvider
+    {
+        public function rate(string $from, string $to, DateTimeInterface $asOf): ?string
+        {
+            return match ([$from, $to, $asOf->format('Y-m-d')]) {
+                ['JPY', 'USD', '2026-01-01'] => '0.01',
+                ['USD', 'KWD', '2026-01-01'] => '0.3',
+                default => null,
+            };
+        }
+    });
+    $date = CarbonImmutable::parse('2026-01-01');
+
+    expect(RevenueVolume::measurableIn(['JPY' => 1500, 'USD' => -100], 'USD', $date))->toBe(1400)
+        ->and(RevenueVolume::measurableIn(['USD' => 2500], 'KWD', $date))->toBe(7500);
+    expect(fn (): int => RevenueVolume::measurableIn(['JPY' => 1500], 'USD', $date->addDay()))->toThrow(FinancialValuationUnavailable::class);
+    expect(fn (): int => RevenueVolume::measurableIn(['USD' => PHP_INT_MAX, 'JPY' => 100], 'USD', $date))->toThrow(FinancialValuationUnavailable::class);
 });
