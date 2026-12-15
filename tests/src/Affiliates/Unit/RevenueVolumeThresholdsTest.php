@@ -61,7 +61,7 @@ function recordThresholdConversion(Affiliate $affiliate, int $valueMinor, string
 function withThresholdRates(): void
 {
     config(['affiliates.currency.default' => 'USD']);
-    (new ExchangeRateSettings(['base' => 'USD', 'rates' => ['MYR' => 4.7], 'history' => []]))->save();
+    (new ExchangeRateSettings(['base' => 'USD', 'rates' => ['MYR' => 4.7], 'history' => [CarbonImmutable::now()->subMonth()->startOfMonth()->toDateString() => ['MYR' => 4.7]]]))->save();
 }
 
 /**

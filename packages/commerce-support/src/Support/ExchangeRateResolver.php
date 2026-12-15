@@ -21,7 +21,7 @@ final class ExchangeRateResolver
      * Units of $to per one unit of $from, or null when no rate is known.
      *
      * @param  array<string, mixed>  $rates
-     * @param  array<string, mixed>  $history
+     * @param  array<array-key, mixed>  $history
      */
     public static function rate(
         string $base,
@@ -57,7 +57,7 @@ final class ExchangeRateResolver
      * Historical snapshots effective on or before $asOf, without undated rates.
      *
      * @param  array<string, mixed>  $rates
-     * @param  array<string, mixed>  $history
+     * @param  array<array-key, mixed>  $history
      * @return array{rates: array<string, mixed>, dates: array<string, string|null>}
      */
     public static function effectiveRates(array $rates, array $history, ?DateTimeInterface $asOf): array
@@ -82,6 +82,7 @@ final class ExchangeRateResolver
             }
 
             $parsed = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+
             if ($parsed === false || $parsed->format('Y-m-d') !== $date) {
                 continue;
             }
@@ -92,6 +93,7 @@ final class ExchangeRateResolver
         ksort($snapshots);
 
         $dates = [];
+
         foreach ($snapshots as $date => $snapshot) {
             foreach ($snapshot as $code => $value) {
                 $rates[$code] = $value;
@@ -117,7 +119,7 @@ final class ExchangeRateResolver
     }
 
     /**
-     * @param array<string, mixed> $rates
+     * @param  array<array-key, mixed>  $rates
      * @return array<string, mixed>
      */
     private static function normalizeRates(array $rates): array
@@ -126,6 +128,7 @@ final class ExchangeRateResolver
 
         foreach ($rates as $code => $value) {
             $key = mb_strtoupper(mb_trim((string) $code));
+
             if (! preg_match('/^[A-Z]{3}$/D', $key)) {
                 continue;
             }

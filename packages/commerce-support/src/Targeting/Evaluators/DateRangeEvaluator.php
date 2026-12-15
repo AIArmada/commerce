@@ -148,7 +148,7 @@ class DateRangeEvaluator implements TargetingRuleEvaluator
         } catch (Throwable $exception) {
             throw TargetingRuleEvaluationException::forRule(
                 TargetingRuleType::DateRange->value,
-                sprintf('invalid "%s" value "%s"', $field, is_scalar($date) ? (string) $date : get_debug_type($date)),
+                sprintf('invalid "%s" value "%s"', $field, $date),
                 $exception,
             );
         }

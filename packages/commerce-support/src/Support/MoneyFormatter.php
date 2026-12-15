@@ -82,6 +82,7 @@ final class MoneyFormatter
     public static function formatMajor(int $amountInMajorUnits, ?string $currency = null, ?int $precision = null): string
     {
         $currency = self::normalizeCurrency($currency);
+
         return self::prefixSymbol(self::symbol($currency), self::decimalFromMajor($amountInMajorUnits, $currency, $precision));
     }
 
@@ -142,13 +143,22 @@ final class MoneyFormatter
         return $fallback;
     }
 
+    /** @return int<0, 18> */
     public static function precisionFor(?string $currency = null): int
     {
         $currency = self::normalizeCurrency($currency);
         $currencies = Currency::getCurrencies();
         $precision = $currencies[$currency]['precision'] ?? null;
 
-        return is_int($precision) ? $precision : 2;
+        if (! is_int($precision)) {
+            return 2;
+        }
+
+        if ($precision < 0 || $precision > 18) {
+            throw new InvalidArgumentException('Money precision must be between 0 and 18.');
+        }
+
+        return $precision;
     }
 
     public static function normalizeCurrency(?string $currency): string
