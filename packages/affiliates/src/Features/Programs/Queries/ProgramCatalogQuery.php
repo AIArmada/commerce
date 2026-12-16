@@ -22,6 +22,7 @@ use AIArmada\Affiliates\Support\Catalog\CatalogCursor;
 use AIArmada\Affiliates\Support\Catalog\CatalogRevision;
 use AIArmada\Affiliates\Support\Catalog\PromotableRegistry;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 final readonly class ProgramCatalogQuery implements MerchantCatalog
@@ -83,7 +84,7 @@ final readonly class ProgramCatalogQuery implements MerchantCatalog
         if ($cursor !== null && $cursor !== '') {
             $cursorId = $this->decodeCursor($cursor)['id'] ?? null;
 
-            if (! is_string($cursorId) || $cursorId === '') {
+            if (! is_string($cursorId) || ! Str::isUuid($cursorId)) {
                 throw new InvalidArgumentException('Catalog cursor is invalid.');
             }
 
