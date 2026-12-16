@@ -294,3 +294,42 @@ test('creator reconciliation includes verified receipts owned by a different mer
 
     OwnerContext::withOwner(User::factory()->create(), fn () => expect(app(CreatorCommercialSummaryQuery::class)->for($affiliate->id))->toBe([]));
 });
+
+test('invalid receipts sharing a valid reference remain unmatched including unmatched-only currencies', function (): void {
+    $site = AffiliateSite::factory()->verified()->create(['require_settled_for_payout' => false]);
+    $offer = AffiliateOffer::factory()->published()->forSite($site)->create();
+    $creator = 'creator-unmatched-receipt';
+    $leg = NetworkConversionLeg::factory()->forOffer($offer)->create([
+        'affiliate_id' => $creator,
+        'payout_operator' => PayoutOperator::HostManual,
+        'status' => LegStatus::Posted,
+        'commission_currency' => 'MYR',
+        'payout_minor' => 1000,
+        'occurred_at' => CarbonImmutable::now()->subDay(),
+    ]);
+    $common = [
+        'leg_id' => $leg->id,
+        'site_id' => $site->id,
+        'affiliate_id' => $creator,
+        'payer_reference' => 'payer',
+        'provider' => 'bank',
+        'reference' => 'SHARED-REFERENCE',
+        'amount_minor' => 500,
+        'confirmed_at' => CarbonImmutable::now()->subSecond(),
+    ];
+    foreach ([
+        ['transaction_id' => 'valid', 'currency' => 'MYR', 'confirmation_key' => hash('sha256', json_encode(['bank', 'valid'], JSON_THROW_ON_ERROR))],
+        ['transaction_id' => 'invalid', 'currency' => 'MYR', 'confirmation_key' => hash('sha256', 'tampered')],
+        ['transaction_id' => 'wrong-currency', 'currency' => 'USD', 'confirmation_key' => hash('sha256', json_encode(['bank', 'wrong-currency'], JSON_THROW_ON_ERROR))],
+    ] as $attributes) {
+        CreatorPayment::create(array_merge($common, $attributes));
+    }
+
+    $summary = app(CreatorCommercialSummaryQuery::class)->for($creator);
+
+    expect($summary['MYR']->verifiedPaidMinor)->toBe(500)
+        ->and($summary['MYR']->unmatchedPaymentMinor)->toBe(500)
+        ->and($summary['MYR']->outstandingMinor)->toBe(500)
+        ->and($summary['USD']->verifiedPaidMinor)->toBe(0)
+        ->and($summary['USD']->unmatchedPaymentMinor)->toBe(500);
+});

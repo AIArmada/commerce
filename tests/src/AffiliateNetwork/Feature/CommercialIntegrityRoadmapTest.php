@@ -41,7 +41,10 @@ use AIArmada\AffiliateNetwork\Features\Sites\Actions\UpdateSite;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\Affiliates\Features\Programs\Api\MerchantCatalog;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramSnapshot;
+use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
@@ -947,5 +950,48 @@ it('recovers duplicate integration signals through a savepoint without exposing 
             ->and(fn () => $signals->execute($other->id, 'test_event', 'simulated_conversion', 'other', idempotencyKey: $key))->toThrow(UniqueConstraintViolationException::class)
             ->and(IntegrationHealthSignal::query()->where('idempotency_key', $key)->count())->toBe(1)
             ->and($signals->execute($other->id, 'request', 'failed', 'next')->exists)->toBeTrue();
+    });
+});
+
+it('authorizes merchant funding before calling the verifier and rejects malformed deposit evidence', function (): void {
+    config(['affiliate-network.owner.enabled' => true, 'affiliate-network.owner.include_global' => false]);
+    $owner = User::factory()->create();
+    $other = User::factory()->create();
+    $site = OwnerContext::withOwner($owner, fn (): AffiliateSite => AffiliateSite::factory()->verified()->forOwner($owner)->create([
+        'prepaid_balance_minor' => 0,
+        'budget_currency' => 'MYR',
+    ]));
+    $verifier = new class implements MerchantFundingVerifier
+    {
+        public int $calls = 0;
+
+        public function verify(string $siteId, string $reference): ?VerifiedMerchantDeposit
+        {
+            $this->calls++;
+
+            return new VerifiedMerchantDeposit(
+                $siteId,
+                $reference === 'BAD-PROVIDER' ? '' : 'bank',
+                $reference === 'BAD-TRANSACTION' ? '' : 'tx-' . $reference,
+                $reference,
+                1000,
+                $reference === 'BAD-CURRENCY' ? 'XX' : 'MYR',
+                CarbonImmutable::now()->subSecond(),
+            );
+        }
+    };
+    app()->instance(MerchantFundingVerifier::class, $verifier);
+
+    OwnerContext::withOwner($other, fn () => expect(fn () => app(RecordMerchantFundingDeposit::class)->execute($site->id, 'PROBE'))->toThrow(AuthorizationException::class));
+    expect($verifier->calls)->toBe(0);
+
+    OwnerContext::withOwner($owner, function () use ($site, $verifier): void {
+        foreach (['BAD-PROVIDER', 'BAD-TRANSACTION', 'BAD-CURRENCY'] as $reference) {
+            expect(fn () => app(RecordMerchantFundingDeposit::class)->execute($site->id, $reference))->toThrow(InvalidArgumentException::class);
+        }
+
+        expect($verifier->calls)->toBe(3)
+            ->and($site->fresh()->prepaid_balance_minor)->toBe(0)
+            ->and(MerchantFundingMovement::query()->where('site_id', $site->id)->count())->toBe(0);
     });
 });

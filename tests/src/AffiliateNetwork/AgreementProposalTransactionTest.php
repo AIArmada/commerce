@@ -325,3 +325,23 @@ it('distinguishes same-instant termination from cancellation of a future agreeme
         CarbonImmutable::setTestNow();
     }
 });
+
+it('protects accepted agreement history from enrollment deletion and rejects unrelated renewal references', function (): void {
+    $offer = agreementOffer();
+    $otherOffer = agreementOffer();
+    $affiliateId = (string) Str::uuid();
+    $propose = app(ProposeOfferAgreement::class);
+    $proposed = $propose->execute($offer->id, $affiliateId, ['rate_base_bp' => 1000], actorReference: 'merchant-actor');
+
+    expect(fn () => $propose->execute($offer->id, $affiliateId, [], $proposed->id, 'merchant-actor'))->toThrow(ValidationException::class);
+
+    app(AcceptOfferAgreement::class)->execute($proposed->id, 'creator-actor');
+
+    expect(fn () => $propose->execute($otherOffer->id, $affiliateId, [], $proposed->id, 'merchant-actor'))->toThrow(ValidationException::class)
+        ->and(fn () => $propose->execute($offer->id, (string) Str::uuid(), [], $proposed->id, 'merchant-actor'))->toThrow(ValidationException::class)
+        ->and(fn () => $propose->execute($offer->id, $affiliateId, [], 'invalid', 'merchant-actor'))->toThrow(ValidationException::class)
+        ->and(fn () => app(EnrollmentApi::class)->deleteForOffer($offer->id))->toThrow(LogicException::class);
+
+    expect($proposed->fresh()->status)->toBe(AgreementStatus::Accepted)
+        ->and($proposed->fresh()->accepted_at)->not->toBeNull();
+});
