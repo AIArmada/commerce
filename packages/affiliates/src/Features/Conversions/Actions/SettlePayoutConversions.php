@@ -37,6 +37,7 @@ final readonly class SettlePayoutConversions implements PayoutConversionSettleme
         $this->assertConversionOwners($payout);
 
         $query = AffiliateConversion::query()->forOwner()->where('affiliate_payout_id', $payoutId);
+        $this->integrity->assertPolicyEligibility($payoutId, spl_object_id((new AffiliateConversion)->getConnection()));
         $expected = $query->count();
         $affected = (clone $query)->where('status', ApprovedConversion::value())->update([
             'status' => PaidConversion::value(),
