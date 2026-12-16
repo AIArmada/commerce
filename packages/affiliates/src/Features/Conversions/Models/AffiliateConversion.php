@@ -46,6 +46,7 @@ use Spatie\ModelStates\HasStates;
  * @property string $payer_reference
  * @property string|null $affiliate_attribution_id
  * @property string|null $affiliate_payout_id
+ * @property list<string>|null $released_payout_ids
  * @property string $affiliate_code
  * @property string|null $affiliate_program_id
  * @property string|null $participation_grant_id
@@ -284,6 +285,10 @@ class AffiliateConversion extends Model
     protected static function booted(): void
     {
         static::updating(function (self $conversion): void {
+            if ($conversion->isDirty(['released_payout_ids'])) {
+                throw new LogicException('Released payout allocation evidence is immutable.');
+            }
+
             if ($conversion->isDirty(['posting_event_key', 'posting_payload_hash', 'posting_allocation_index', 'posting_allocation_count'])) {
                 throw new LogicException('Recorded posting allocation identity is immutable.');
             }
@@ -355,6 +360,10 @@ class AffiliateConversion extends Model
         });
 
         static::deleting(function (self $conversion): void {
+            if ($conversion->released_payout_ids !== null && $conversion->released_payout_ids !== []) {
+                throw new LogicException('Released payout allocation evidence cannot be deleted.');
+            }
+
             if ($conversion->performance_bonus_key !== null) {
                 throw new LogicException('Accepted performance bonus records require financial correction, not deletion.');
             }
@@ -442,6 +451,7 @@ class AffiliateConversion extends Model
     {
         return [
             'metadata' => 'array',
+            'released_payout_ids' => 'array',
             'posting_allocation_index' => 'integer',
             'posting_allocation_count' => 'integer',
             'commission_override' => 'array',

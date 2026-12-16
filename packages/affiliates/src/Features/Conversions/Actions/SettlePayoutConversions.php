@@ -117,7 +117,10 @@ final readonly class SettlePayoutConversions implements PayoutConversionSettleme
             }
         }
 
-        if ($approved->update(['affiliate_payout_id' => null]) !== $expected) {
+        if ($approved->update([
+            'released_payout_ids' => (new AffiliateConversion)->getConnection()->raw("COALESCE(released_payout_ids, '[]'::jsonb) || jsonb_build_array(affiliate_payout_id::text)"),
+            'affiliate_payout_id' => null,
+        ]) !== $expected) {
             throw new PayoutCompletionBlockedException('Payout release refused: linked conversions changed during settlement.');
         }
 

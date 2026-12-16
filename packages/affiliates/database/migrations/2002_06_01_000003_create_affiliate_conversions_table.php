@@ -17,6 +17,7 @@ return new class extends Migration
             $table->string('payer_reference', 120)->index();
             $table->foreignUuid('affiliate_attribution_id')->nullable()->index();
             $table->foreignUuid('affiliate_payout_id')->nullable()->index();
+            $table->jsonb('released_payout_ids')->nullable();
             $table->string('affiliate_code', 64)->index();
             $table->uuid('affiliate_program_id')->nullable()->index();
             $table->uuid('participation_grant_id')->nullable()->index();

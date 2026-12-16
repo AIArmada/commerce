@@ -56,9 +56,7 @@ final readonly class ReadPayoutAllocationEvidence implements PayoutAllocationEvi
     /** @return array<string, mixed> */
     private function evidenceFor(AffiliateConversion $conversion, CarbonImmutable $asOf): array
     {
-        $payout = $conversion->affiliate_payout_id !== null
-            ? $this->payoutFor($conversion)
-            : null;
+        [$payout, $linked] = $this->payoutFor($conversion, $asOf);
         $allocationValid = $payout instanceof AffiliatePayout && $this->allocationIsValid($conversion, $payout, $asOf);
         $payoutStatus = $payout instanceof AffiliatePayout ? $this->payoutStatusAsOf($payout, $asOf) : null;
         $payoutCreatedAt = $payout?->created_at;
@@ -142,7 +140,7 @@ final readonly class ReadPayoutAllocationEvidence implements PayoutAllocationEvi
             'payout_reference' => $createdByAsOf ? $payout->reference : null,
             'payout_status' => $payoutStatus,
             'allocation_valid' => $allocationValid,
-            'allocation_linked' => $conversion->affiliate_payout_id !== null && ($payout === null || $createdByAsOf),
+            'allocation_linked' => $linked,
             'allocated_at' => $allocationOpen ? $payoutCreatedAt->toIso8601String() : null,
             'verified_paid_at' => $verifiedPaidAt !== null ? $verifiedPaidAt->toIso8601String() : null,
             'settlement_confirmation_key' => $verifiedConfirmationKey,
@@ -151,26 +149,47 @@ final readonly class ReadPayoutAllocationEvidence implements PayoutAllocationEvi
         ];
     }
 
-    private function payoutFor(AffiliateConversion $conversion): ?AffiliatePayout
+    /** @return array{AffiliatePayout|null, bool} */
+    private function payoutFor(AffiliateConversion $conversion, CarbonImmutable $asOf): array
     {
-        if ($conversion->affiliate_payout_id === null) {
-            return null;
+        $current = $conversion->affiliate_payout_id;
+        $released = $conversion->released_payout_ids ?? [];
+        $ids = array_values(array_unique(array_filter([...$released, $current], static fn (?string $id): bool => $id !== null)));
+
+        if ($ids === []) {
+            return [null, false];
         }
 
         if (($conversion->owner_type === null) !== ($conversion->owner_id === null)) {
-            return null;
+            return [null, true];
         }
 
-        $payout = AffiliatePayout::query()
+        $payouts = AffiliatePayout::query()
             ->withoutOwnerScope()
-            ->whereKey($conversion->affiliate_payout_id);
-
-        $ownerId = $conversion->owner_id === null ? null : (string) $conversion->owner_id;
-
-        return $payout
+            ->whereIn('id', $ids)
             ->whereRaw('owner_type IS NOT DISTINCT FROM ?', [$conversion->owner_type])
-            ->whereRaw('owner_id::text IS NOT DISTINCT FROM ?', [$ownerId])
-            ->first();
+            ->whereRaw('owner_id::text IS NOT DISTINCT FROM ?', [$conversion->owner_id === null ? null : (string) $conversion->owner_id])
+            ->get();
+
+        if ($payouts->count() !== count($ids)) {
+            return [null, true];
+        }
+
+        $candidates = $payouts->filter(function (AffiliatePayout $payout) use ($current, $asOf): bool {
+            if ($payout->created_at === null || $payout->created_at->greaterThan($asOf)) {
+                return false;
+            }
+
+            return (string) $payout->getKey() === $current || ! $this->payoutClosedByAsOf($payout, $asOf);
+        });
+
+        if ($candidates->count() > 1) {
+            return [null, true];
+        }
+
+        $candidate = $candidates->first();
+
+        return [$candidate, $candidate !== null];
     }
 
     private function allocationIsValid(AffiliateConversion $conversion, AffiliatePayout $payout, CarbonImmutable $asOf): bool
@@ -202,7 +221,10 @@ final readonly class ReadPayoutAllocationEvidence implements PayoutAllocationEvi
 
         $base = static fn () => AffiliateConversion::query()
             ->withoutOwnerScope()
-            ->where('affiliate_payout_id', $payout->getKey())
+            ->where(static function ($query) use ($payout): void {
+                $query->where('affiliate_payout_id', $payout->getKey())
+                    ->orWhereJsonContains('released_payout_ids', (string) $payout->getKey());
+            })
             ->where(static function ($query) use ($asOf): void {
                 $query->whereNull('occurred_at')->orWhere('occurred_at', '<=', $asOf);
             });
