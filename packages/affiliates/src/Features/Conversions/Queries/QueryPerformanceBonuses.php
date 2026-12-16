@@ -155,7 +155,11 @@ final readonly class QueryPerformanceBonuses implements PerformanceBonusQueries
 
         foreach ($query->get() as $row) {
             $id = (string) $row->affiliate_id;
-            $currency = MoneyFormatter::normalizeCurrency(is_string($row->currency) ? $row->currency : RevenueVolume::default());
+            $currency = MoneyFormatter::normalizeCurrency(
+                is_string($row->currency) && mb_trim($row->currency) !== ''
+                    ? $row->currency
+                    : RevenueVolume::default(),
+            );
             $currencies[$currency] = true;
             $entries[$id] ??= [
                 'affiliate_id' => $id,

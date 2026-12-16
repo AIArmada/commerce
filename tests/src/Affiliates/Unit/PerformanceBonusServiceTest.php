@@ -675,3 +675,40 @@ it('calculates the previous closed month by default and posts its bonuses idempo
     expect($posting->award($bonuses))->toBe(1)
         ->and($posting->award($bonuses))->toBe(0);
 });
+
+it('uses the affiliate default for blank leaderboard currencies without requiring exchange rates', function (string $blank): void {
+    config([
+        'affiliates.currency.default' => 'USD',
+        'commerce-support.currency.default' => 'MYR',
+    ]);
+    (new ExchangeRateSettings(['base' => 'USD', 'rates' => [], 'history' => []]))->save();
+    $from = CarbonImmutable::now()->startOfMonth()->subMonth();
+
+    foreach (['NATIVE', 'BLANK'] as $suffix) {
+        $conversion = AffiliateConversion::create([
+            'affiliate_id' => $this->affiliate->id,
+            'affiliate_code' => $this->affiliate->code,
+            'order_reference' => 'DEFAULT-CURRENCY-' . $suffix,
+            'commission_currency' => 'USD',
+            'value_minor' => 1000,
+            'commission_minor' => 100,
+            'status' => ApprovedConversion::class,
+            'occurred_at' => $from->addDay(),
+        ]);
+
+        if ($suffix === 'BLANK') {
+            $conversion->getConnection()->table($conversion->getTable())
+                ->where('id', $conversion->getKey())
+                ->update(['commission_currency' => $blank]);
+        }
+    }
+
+    $leaderboard = $this->service->getLeaderboard($from, $from->endOfMonth());
+    expect($leaderboard)->toHaveCount(1)
+        ->and($leaderboard[0]['currency'])->toBe('USD')
+        ->and($leaderboard[0]['converted'])->toBeFalse()
+        ->and($leaderboard[0]['total_revenue'])->toBe(2000)
+        ->and($leaderboard[0]['total_commissions'])->toBe(200)
+        ->and($leaderboard[0]['total_conversions'])->toBe(2)
+        ->and($leaderboard[0]['avg_order_value'])->toBe(1000.0);
+})->with(['', '   ']);
