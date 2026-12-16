@@ -668,6 +668,7 @@ it('conserves cash across paid-then-partially-refunded and paid-then-fully-rever
 });
 
 it('keeps host-manual cash paid visible in its period after a later reversal', function (): void {
+    $at = CarbonImmutable::now()->startOfSecond();
     $affiliate = createTestAffiliate();
     $site = roadmapSite(['prepaid_balance_minor' => null]);
     $offer = roadmapOffer($site);
@@ -678,7 +679,7 @@ it('keeps host-manual cash paid visible in its period after a later reversal', f
         currency: 'MYR',
         externalReference: 'HOST-PAID-REVERSED',
         externalCommission: new ExternalCommissionOutcome((string) $site->id, 'HOST-PAID-REVERSED', 'purchase', 1000, 'MYR', 'EVID-HOST-PAID-REVERSED'),
-        occurredAt: CarbonImmutable::now()->subDays(5)->startOfSecond(),
+        occurredAt: $at->subDays(5),
     );
     CreatorPayment::create([
         'leg_id' => $leg->id,
@@ -691,14 +692,14 @@ it('keeps host-manual cash paid visible in its period after a later reversal', f
         'amount_minor' => 1000,
         'currency' => 'MYR',
         'confirmation_key' => hash('sha256', json_encode(['bank', 'host-paid-reversed'], JSON_THROW_ON_ERROR)),
-        'confirmed_at' => CarbonImmutable::now()->subDays(4)->startOfSecond(),
+        'confirmed_at' => $at->subDays(4),
     ]);
     app(ReverseConversionLeg::class)->execute($leg->id, 'refund');
 
     $query = app(CreatorCommercialSummaryQuery::class);
     $summary = $query->for((string) $affiliate->getKey())['MYR'];
-    $paidPeriod = $query->statementForPeriod((string) $affiliate->getKey(), 'MYR', CarbonImmutable::now()->subDays(5)->startOfSecond(), CarbonImmutable::now()->subDays(3)->endOfDay());
-    $reversalPeriod = $query->statementForPeriod((string) $affiliate->getKey(), 'MYR', CarbonImmutable::now()->subDays(2)->startOfSecond(), CarbonImmutable::now()->addMinute()->addHour());
+    $paidPeriod = $query->statementForPeriod((string) $affiliate->getKey(), 'MYR', $at->subDays(5), $at->subDays(3)->endOfDay());
+    $reversalPeriod = $query->statementForPeriod((string) $affiliate->getKey(), 'MYR', $at->subDays(2), $at->addHours(1));
 
     expect($summary->verifiedPaidMinor)->toBe(1000)
         ->and($summary->overpaidMinor)->toBe(1000)
