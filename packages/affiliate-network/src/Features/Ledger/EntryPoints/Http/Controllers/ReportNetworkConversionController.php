@@ -192,8 +192,12 @@ final class ReportNetworkConversionController extends Controller
                         $validated['redemption_reference'] ?? null,
                     );
                 } catch (CommercialEventConflict $exception) {
+                    $signals->execute($site->id, 'request', 'failed', 'report:conflict');
+
                     return response()->json(['message' => $exception->getMessage()], 409);
                 } catch (InvalidArgumentException $exception) {
+                    $signals->execute($site->id, 'request', 'failed', 'report:invalid');
+
                     return response()->json(['message' => $exception->getMessage()], 422);
                 }
 
