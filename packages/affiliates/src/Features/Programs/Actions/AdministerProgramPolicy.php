@@ -179,9 +179,11 @@ final readonly class AdministerProgramPolicy implements ProgramPolicyAdministrat
             ]);
 
             try {
-                if (! $acceptance->save()) {
-                    throw new LogicException('Program policy acceptance was cancelled.');
-                }
+                $acceptance->getConnection()->transaction(function () use ($acceptance): void {
+                    if (! $acceptance->save()) {
+                        throw new LogicException('Program policy acceptance was cancelled.');
+                    }
+                }, attempts: 1);
             } catch (QueryException $exception) {
                 if ((string) ($exception->errorInfo[0] ?? $exception->getCode()) !== '23505') {
                     throw $exception;
