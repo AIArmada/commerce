@@ -126,8 +126,7 @@ final class SyncSiteOffers
                 $pages++;
                 $lastPageComplete = $page->complete;
 
-                if (! array_is_list($page->programIds)
-                    || ($page->nextCursor !== null && mb_trim($page->nextCursor) === '')
+                if (($page->nextCursor !== null && mb_trim($page->nextCursor) === '')
                     || ($page->complete && ($page->nextCursor !== null || $page->truncated))
                     || ($page->revision !== null && mb_trim($page->revision) === '')
                     || ($page->total !== null && $page->total < 0)) {
@@ -146,10 +145,6 @@ final class SyncSiteOffers
                 }
 
                 foreach ($page->programIds as $programId) {
-                    if (! is_string($programId) || mb_trim($programId) === '') {
-                        throw new InvalidArgumentException('Invalid catalog program identity.');
-                    }
-
                     if (in_array($programId, $programIds, true)) {
                         throw new InvalidArgumentException('Catalog program list contains duplicate program identity.');
                     }

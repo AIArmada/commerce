@@ -460,7 +460,7 @@ it('never archives published offers on a terminal page without affirmative compl
     }
 });
 
-it('fails closed for malformed custom program pages before destructive archival', function (): void {
+it('fails closed for malformed custom program pages before destructive archival', function (array $programIds): void {
     $site = remoteSyncSite();
     bindRemoteCatalog();
     Http::fake([
@@ -471,7 +471,7 @@ it('fails closed for malformed custom program pages before destructive archival'
     $offer->update(['status' => OfferStatus::Published]);
 
     $reader = Mockery::mock(CatalogReader::class);
-    $reader->shouldReceive('programIdsPage')->once()->andReturn(new CatalogProgramPage([''], complete: true));
+    $reader->shouldReceive('programIdsPage')->once()->andReturnUsing(fn () => new CatalogProgramPage($programIds, complete: true));
     $reader->shouldNotReceive('snapshotPage');
     app()->instance(CatalogReader::class, $reader);
 
@@ -480,4 +480,8 @@ it('fails closed for malformed custom program pages before destructive archival'
     expect($result['failed'])->toBe(1)
         ->and($result['archived'])->toBe(0)
         ->and($offer->fresh()->status)->toBe(OfferStatus::Published);
-});
+})->with([
+    'empty identity' => [['']],
+    'non-string identity' => [[123]],
+    'non-list identities' => [['program' => 'prog-1']],
+]);
