@@ -55,8 +55,8 @@ final readonly class ManageCustomerAssignments implements CustomerAssignmentAdmi
 
         $config = OwnerScopeConfigFactory::fromConfig('affiliates.owner');
         $owner = $config->enabled ? OwnerContext::resolve() : null;
-        $ownerType = $config->enabled && $owner !== null && $config->autoAssignOnCreate ? $owner->getMorphClass() : null;
-        $ownerId = $config->enabled && $owner !== null && $config->autoAssignOnCreate ? (string) $owner->getKey() : null;
+        $ownerType = $config->enabled && $owner !== null ? $owner->getMorphClass() : null;
+        $ownerId = $config->enabled && $owner !== null ? (string) $owner->getKey() : null;
 
         $identity = app(AffiliateLifecycleReader::class)->findById($affiliateId);
 
@@ -102,6 +102,8 @@ final readonly class ManageCustomerAssignments implements CustomerAssignmentAdmi
             $assignment = new AffiliateCustomerAssignment;
             $assignment->forceFill([
                 'affiliate_id' => $affiliateId,
+                'owner_type' => $ownerType,
+                'owner_id' => $ownerId,
                 'program_id' => $programId,
                 'customer_type' => $customerType,
                 'customer_id' => $customerId,
