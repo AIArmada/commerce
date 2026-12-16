@@ -11,6 +11,7 @@ use AIArmada\CommerceSupport\Support\OwnerBatchRunner;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
+use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -144,28 +145,86 @@ it('runs in explicit global when no owner tuples exist', function (): void {
     expect($result)->toBe('global-mode');
 });
 
-it('skips owner iteration when owner is disabled', function (): void {
-    $owner = User::query()->create([
-        'name' => 'Disabled Owner',
-        'email' => 'disabled@example.com',
-        'password' => 'secret',
-    ]);
+it('runs disabled owner batches once in explicit global context without scanning owner tuples', function (?bool $enabled): void {
+    batchRunnerWithoutOwner();
+    config()->set('commerce-support.owner.enabled', false);
+    config()->set('batch_runner_test.owner.enabled', $enabled);
 
     DB::table('batch_runner_fixtures')->insert([
-        ['owner_type' => $owner->getMorphClass(), 'owner_id' => $owner->getKey(), 'label' => 'disabled'],
+        ['owner_type' => User::class, 'owner_id' => null, 'label' => 'malformed'],
     ]);
 
     $runner = new OwnerBatchRunner(BatchRunnerFixture::class, 'batch_runner_test.owner');
-
-    config()->set('batch_runner_test.owner.enabled', false);
-
     $callCount = 0;
-
-    $runner->run(function () use (&$callCount): void {
+    $callback = function () use (&$callCount): int {
         $callCount++;
+        OwnerContext::assertResolvedOrExplicitGlobal(OwnerContext::resolve());
+
+        expect(OwnerContext::isExplicitGlobal())->toBeTrue()
+            ->and(OwnerContext::resolve())->toBeNull();
+
+        return 42;
+    };
+
+    expect($runner->run($callback))->toBe(42)
+        ->and(OwnerContext::hasOverride())->toBeFalse()
+        ->and($runner->forEach($callback)->all())->toBe([42])
+        ->and(OwnerContext::hasOverride())->toBeFalse()
+        ->and($runner->forEachAcrossOwners($callback)->all())->toBe([42])
+        ->and(OwnerContext::hasOverride())->toBeFalse()
+        ->and($callCount)->toBe(3);
+})->with([[false], [null]]);
+
+it('preserves resolved tenant and explicit global contexts in disabled owner batches', function (): void {
+    batchRunnerWithoutOwner();
+    config()->set('batch_runner_test.owner.enabled', false);
+    $owner = User::query()->create([
+        'name' => 'Disabled Batch Owner',
+        'email' => 'disabled-batch-owner@example.com',
+        'password' => 'secret',
+    ]);
+    $runner = new OwnerBatchRunner(BatchRunnerFixture::class, 'batch_runner_test.owner');
+    $callback = fn (): ?string => OwnerContext::resolve()?->getKey();
+
+    OwnerContext::withOwner($owner, function () use ($runner, $callback, $owner): void {
+        expect($runner->run($callback))->toBe($owner->getKey())
+            ->and($runner->forEach($callback)->all())->toBe([$owner->getKey()])
+            ->and($runner->forEachAcrossOwners($callback)->all())->toBe([null])
+            ->and(OwnerContext::resolve())->toBe($owner);
     });
 
-    expect($callCount)->toBe(1);
+    app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($owner));
+
+    expect($runner->run($callback))->toBe($owner->getKey())
+        ->and($runner->forEach($callback)->all())->toBe([$owner->getKey()])
+        ->and(OwnerContext::hasOverride())->toBeFalse();
+
+    OwnerContext::withOwner(null, function () use ($runner, $callback): void {
+        expect($runner->run($callback))->toBeNull()
+            ->and($runner->forEach($callback)->all())->toBe([null])
+            ->and(OwnerContext::isExplicitGlobal())->toBeTrue();
+    });
+
+    expect(OwnerContext::hasOverride())->toBeFalse()
+        ->and(OwnerContext::resolve()?->getKey())->toBe($owner->getKey());
+});
+
+it('restores absent owner context when a disabled batch callback throws', function (): void {
+    batchRunnerWithoutOwner();
+    config()->set('batch_runner_test.owner.enabled', false);
+    $runner = new OwnerBatchRunner(BatchRunnerFixture::class, 'batch_runner_test.owner');
+    $callback = function (): never {
+        expect(OwnerContext::isExplicitGlobal())->toBeTrue();
+
+        throw new RuntimeException('batch failed');
+    };
+
+    expect(fn () => $runner->run($callback))->toThrow(RuntimeException::class, 'batch failed')
+        ->and(OwnerContext::hasOverride())->toBeFalse()
+        ->and(fn () => $runner->forEach($callback))->toThrow(RuntimeException::class, 'batch failed')
+        ->and(OwnerContext::hasOverride())->toBeFalse()
+        ->and(fn () => $runner->forEachAcrossOwners($callback))->toThrow(RuntimeException::class, 'batch failed')
+        ->and(OwnerContext::hasOverride())->toBeFalse();
 });
 
 it('reduces integer and mixed array results across distinct owners', function (): void {
