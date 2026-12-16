@@ -373,7 +373,7 @@ final readonly class ReserveConversionFunding
         });
     }
 
-    private function openExposureMinor(string $siteId, string $currency): int
+    public function openExposureMinor(string $siteId, string $currency): int
     {
         $pending = (int) NetworkConversionLeg::query()->withoutGlobalScopes()
             ->where('site_id', $siteId)->where('commission_currency', $currency)
@@ -403,7 +403,13 @@ final readonly class ReserveConversionFunding
             $unsettled += max(0, (int) $statement->commission_minor - (int) $statement->received_minor - (int) $statement->credit_applied_minor);
         }
 
-        return $pending + $posted + $unsettled;
+        $reversalCredits = (int) NetworkConversionLeg::query()->withoutGlobalScopes()
+            ->where('site_id', $siteId)->where('commission_currency', $currency)
+            ->where('status', LegStatus::Reversed->value)->whereNull('statement_id')
+            ->whereNotNull('parent_leg_id')->whereNull('adjustment_sequence')
+            ->sum('statement_credit_commission_minor');
+
+        return max(0, $pending + $posted + $reversalCredits + $unsettled);
     }
 
     private function withSiteOwner(string $siteId, callable $callback): mixed
@@ -434,6 +440,7 @@ final readonly class ReserveConversionFunding
             ->where('status', SettlementStatus::Issued->value)
             ->whereNotNull('due_at')
             ->where('due_at', '<', CarbonImmutable::now())
+            ->whereRaw('commission_minor > received_minor + credit_applied_minor')
             ->exists();
 
         return $overdue ? 'merchant_overdue' : null;
