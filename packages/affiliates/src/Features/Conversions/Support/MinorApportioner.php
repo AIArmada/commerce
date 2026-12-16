@@ -80,7 +80,7 @@ final class MinorApportioner
         $matrix = array_fill(0, count($rowTotals), []);
 
         foreach ($columns as $column) {
-            $shares = self::apportion($column, $remaining);
+            $shares = self::apportion($column, array_values($remaining));
 
             foreach ($shares as $index => $share) {
                 $matrix[$index][] = $share;

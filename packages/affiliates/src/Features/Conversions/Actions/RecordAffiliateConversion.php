@@ -349,7 +349,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
                 }
             }
 
-            $commissionMatrix = MinorApportioner::apportionMatrix($portionCommissionList, $commissionLineWeights);
+            $commissionMatrix = MinorApportioner::apportionMatrix($portionCommissionList, array_values($commissionLineWeights));
             $basisMatrix = MinorApportioner::apportionMatrix($portionRevenueList, $basisWeights);
 
             foreach ($weightKeys as $index => $weightKey) {
