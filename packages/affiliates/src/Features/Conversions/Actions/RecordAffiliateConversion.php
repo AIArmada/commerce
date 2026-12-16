@@ -182,7 +182,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
 
         $customerAssignment = null;
 
-        if (! isset($payload['affiliate_id']) && $hasCustomerIdentity) {
+        if ($frozenAttribution === null && ! isset($payload['affiliate_id']) && ! isset($payload['affiliate_code']) && $hasCustomerIdentity) {
             $customerAssignment = app(CustomerAssignmentReader::class)->activeFor(
                 $customerType,
                 $customerId,
