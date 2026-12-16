@@ -175,15 +175,24 @@ class AffiliateOfferAgreement extends Model implements Auditable
         ];
     }
 
+    public function effectiveStart(): ?CarbonImmutable
+    {
+        if ($this->accepted_at === null) {
+            return null;
+        }
+
+        return $this->starts_at !== null && $this->starts_at->gt($this->accepted_at) ? $this->starts_at : $this->accepted_at;
+    }
+
     public function isEffectiveAt(CarbonImmutable $at): bool
     {
         if ($this->accepted_at === null || in_array($this->status, [AgreementStatus::Proposed, AgreementStatus::Rejected], true)) {
             return false;
         }
 
-        $starts = $this->starts_at !== null && $this->starts_at->gt($this->accepted_at) ? $this->starts_at : $this->accepted_at;
+        $starts = $this->effectiveStart();
 
-        if ($at->lt($starts)) {
+        if ($starts === null || $at->lt($starts)) {
             return false;
         }
 
