@@ -205,6 +205,7 @@ it('consolidates creator obligations by status, operator, merchant and partial p
         currency: 'MYR',
         externalReference: $ref,
         externalCommission: new ExternalCommissionOutcome((string) $offer->site_id, $ref, 'purchase', 1000, 'MYR', 'EVID-' . $ref),
+        occurredAt: CarbonImmutable::now()->subMinutes(5)->startOfSecond(),
     );
     $legA = $make($offerA, 'REC-A');
     $legB = $make($offerB, 'REC-B');
@@ -222,7 +223,7 @@ it('consolidates creator obligations by status, operator, merchant and partial p
         'reference' => 'PARTIAL-1',
         'amount_minor' => 400,
         'currency' => 'MYR',
-        'confirmation_key' => hash('sha256', 'partial'),
+        'confirmation_key' => hash('sha256', json_encode(['bank', 'tx-partial'], JSON_THROW_ON_ERROR)),
         'confirmed_at' => CarbonImmutable::now()->subMinute(),
     ]);
     CreatorPayment::create([
@@ -235,8 +236,35 @@ it('consolidates creator obligations by status, operator, merchant and partial p
         'reference' => 'UNMATCHED-1',
         'amount_minor' => 250,
         'currency' => 'MYR',
-        'confirmation_key' => hash('sha256', 'unmatched'),
+        'confirmation_key' => hash('sha256', json_encode(['bank', 'tx-unmatched'], JSON_THROW_ON_ERROR)),
         'confirmed_at' => CarbonImmutable::now()->subMinute(),
+    ]);
+
+    CreatorPayment::create([
+        'leg_id' => $legC->id,
+        'site_id' => $siteB->id,
+        'affiliate_id' => (string) $affiliate->getKey(),
+        'payer_reference' => 'payer',
+        'provider' => 'bank',
+        'transaction_id' => 'tx-invalid-confirmation',
+        'reference' => 'INVALID-CONFIRMATION',
+        'amount_minor' => 125,
+        'currency' => 'MYR',
+        'confirmation_key' => hash('sha256', 'invalid'),
+        'confirmed_at' => CarbonImmutable::now()->subMinute(),
+    ]);
+    CreatorPayment::create([
+        'leg_id' => $legC->id,
+        'site_id' => $siteB->id,
+        'affiliate_id' => (string) $affiliate->getKey(),
+        'payer_reference' => 'payer',
+        'provider' => 'bank',
+        'transaction_id' => 'tx-premature',
+        'reference' => 'PREMATURE',
+        'amount_minor' => 75,
+        'currency' => 'MYR',
+        'confirmation_key' => hash('sha256', json_encode(['bank', 'tx-premature'], JSON_THROW_ON_ERROR)),
+        'confirmed_at' => $legC->occurred_at->subMinute(),
     ]);
 
     $query = app(CreatorCommercialSummaryQuery::class);
@@ -249,7 +277,7 @@ it('consolidates creator obligations by status, operator, merchant and partial p
         ->and($summary->verifiedPaidMinor)->toBe(400)
         ->and($summary->outstandingMinor)->toBe(1600)
         ->and($summary->partialPaidMinor)->toBe(400)
-        ->and($summary->unmatchedPaymentMinor)->toBe(250)
+        ->and($summary->unmatchedPaymentMinor)->toBe(450)
         ->and(collect($obligations)->pluck('statusBucket')->all())->toContain('reversed', 'ledger_fulfilled', 'payable')
         ->and($breakdown)->not->toBeEmpty()
         ->and($statement->verifiedPaidInPeriodMinor)->toBe(400)
@@ -426,7 +454,7 @@ it('reconciles periodic creator statements as of period edges with exact payout 
         'reference' => 'STMT-PARTIAL',
         'amount_minor' => 300,
         'currency' => 'MYR',
-        'confirmation_key' => hash('sha256', 'stmt-partial'),
+        'confirmation_key' => hash('sha256', json_encode(['bank', 'stmt-partial'], JSON_THROW_ON_ERROR)),
         'confirmed_at' => CarbonImmutable::now()->subMinute(),
     ]);
 
@@ -658,7 +686,7 @@ it('keeps host-manual cash paid visible in its period after a later reversal', f
         'reference' => 'HOST-PAID-REVERSED-REF',
         'amount_minor' => 1000,
         'currency' => 'MYR',
-        'confirmation_key' => hash('sha256', 'host-paid-reversed'),
+        'confirmation_key' => hash('sha256', json_encode(['bank', 'host-paid-reversed'], JSON_THROW_ON_ERROR)),
         'confirmed_at' => CarbonImmutable::now()->subDays(4)->startOfSecond(),
     ]);
     app(ReverseConversionLeg::class)->execute($leg->id, 'refund');
