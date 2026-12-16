@@ -27,9 +27,15 @@ final class AcceptOfferAgreement
 
         $connection = (new AffiliateOfferAgreement)->getConnection();
 
-        return $connection->transaction(function () use ($agreementId, $actorReference): AffiliateOfferAgreement {
+        $preview = AffiliateOfferAgreement::query()->whereKey($agreementId)->firstOrFail();
+
+        return $connection->transaction(function () use ($agreementId, $preview, $actorReference): AffiliateOfferAgreement {
+            AffiliateOffer::query()->whereKey($preview->offer_id)->lockForUpdate()->firstOrFail();
             $agreement = AffiliateOfferAgreement::query()->whereKey($agreementId)->lockForUpdate()->firstOrFail();
-            AffiliateOffer::query()->whereKey($agreement->offer_id)->lockForUpdate()->firstOrFail();
+
+            if ($agreement->offer_id !== $preview->offer_id) {
+                throw new InvalidArgumentException('Commercial agreement offer identity changed during acceptance.');
+            }
 
             if ($agreement->status !== AgreementStatus::Proposed) {
                 throw new InvalidArgumentException('Only proposed commercial agreements can be accepted.');
@@ -42,21 +48,24 @@ final class AcceptOfferAgreement
             $this->authorizer->assertCanAccept((string) $agreement->getKey(), $agreement->proposed_by, $actorReference);
 
             $now = CarbonImmutable::now();
+            $effectiveStart = $agreement->starts_at !== null && $agreement->starts_at->gt($now) ? $agreement->starts_at : $now;
 
-            if ($agreement->ends_at !== null && $agreement->ends_at->lte($agreement->starts_at ?? $now)) {
+            if ($agreement->ends_at !== null && $agreement->ends_at->lte($effectiveStart)) {
                 throw new InvalidArgumentException('Expired commercial agreements cannot be accepted.');
             }
 
             $prior = AffiliateOfferAgreement::query()
                 ->where('offer_id', $agreement->offer_id)
                 ->where('affiliate_id', $agreement->affiliate_id)
-                ->where('status', AgreementStatus::Accepted)
+                ->whereIn('status', [AgreementStatus::Accepted, AgreementStatus::Superseded])
                 ->whereKeyNot($agreement->getKey())
+                ->whereNull('superseded_by_id')
+                ->orderByDesc('version')
                 ->get();
 
             foreach ($prior as $accepted) {
                 if (! $accepted->forceFill([
-                    'status' => AgreementStatus::Superseded,
+                    'status' => $effectiveStart->lte($now) ? AgreementStatus::Superseded : AgreementStatus::Accepted,
                     'superseded_by_id' => $agreement->getKey(),
                 ])->save()) {
                     throw new RuntimeException('Prior commercial agreement supersession was cancelled.');

@@ -86,7 +86,17 @@ final class RemoteCatalogHttpDriver implements CatalogReader
             $ids[] = $id;
         }
 
-        return new CatalogProgramPage($ids, $this->nextCursor($data, 'Program list'), $this->truncated($data));
+        $next = $this->nextCursor($data, 'Program list');
+        $truncated = $this->truncated($data);
+
+        return new CatalogProgramPage(
+            $ids,
+            $next,
+            $truncated,
+            is_string($data['revision'] ?? null) ? $data['revision'] : null,
+            is_int($data['total'] ?? null) ? $data['total'] : null,
+            $next === null && ! $truncated,
+        );
     }
 
     /**

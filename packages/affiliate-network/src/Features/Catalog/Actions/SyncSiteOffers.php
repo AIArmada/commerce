@@ -81,6 +81,9 @@ final class SyncSiteOffers
         $maxPrograms = max(1, (int) config('affiliate-network.sync.max_programs', 100));
         $maxPages = max(1, (int) config('affiliate-network.sync.max_pages', 100));
         $programIds = [];
+        $listRevision = null;
+        $listTotal = null;
+        $lastPageComplete = false;
 
         try {
             $cursor = null;
@@ -105,6 +108,23 @@ final class SyncSiteOffers
 
                 $page = $reader->programIdsPage($site->toCatalogEndpoint(), $cursor, $remaining);
                 $pages++;
+                $lastPageComplete = $page->complete;
+
+                if ($page->revision !== null) {
+                    if ($listRevision !== null && $listRevision !== $page->revision) {
+                        throw new InvalidArgumentException('Catalog program list revision changed across pages.');
+                    }
+
+                    $listRevision = $page->revision;
+                }
+
+                if ($page->total !== null) {
+                    if ($listTotal !== null && $listTotal !== $page->total) {
+                        throw new InvalidArgumentException('Catalog program list total changed across pages.');
+                    }
+
+                    $listTotal = $page->total;
+                }
 
                 foreach ($page->programIds as $programId) {
                     if (! in_array($programId, $programIds, true)) {
@@ -120,10 +140,22 @@ final class SyncSiteOffers
 
                 $cursor = $page->nextCursor;
 
+                if ($cursor === null && ! $page->complete) {
+                    $total['incomplete'] = true;
+                }
+
                 if ($cursor !== null && count($programIds) >= $maxPrograms) {
                     $total['incomplete'] = true;
                 }
             } while ($cursor !== null);
+
+            if (! $lastPageComplete) {
+                $total['incomplete'] = true;
+            }
+
+            if ($listTotal !== null && count($programIds) !== $listTotal) {
+                $total['incomplete'] = true;
+            }
         } catch (Throwable $exception) {
             Log::warning('affiliate-network.sync.program_list_failed', [
                 'site_id' => $site->id,
@@ -272,6 +304,10 @@ final class SyncSiteOffers
 
         if ($snapshot === null) {
             $snapshot = ['program_id' => $programId, 'subjects' => []];
+        }
+
+        if (! $incomplete && is_int($snapshot['subjects_total'] ?? null) && count($subjects) !== $snapshot['subjects_total']) {
+            throw new InvalidArgumentException('Catalog subject count does not match the authoritative total.');
         }
 
         $subjectKeys = [];

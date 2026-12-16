@@ -29,5 +29,6 @@ final readonly class CreatorObligationReconciliation
         public ?string $agreementId,
         public ?int $agreementVersion,
         public array $paymentReferences,
+        public bool $paidEvidenceUnknown = false,
     ) {}
 }

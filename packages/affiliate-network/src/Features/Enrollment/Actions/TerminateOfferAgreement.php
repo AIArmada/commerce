@@ -6,6 +6,7 @@ namespace AIArmada\AffiliateNetwork\Features\Enrollment\Actions;
 
 use AIArmada\AffiliateNetwork\Contracts\CommercialAgreementAuthorizer;
 use AIArmada\AffiliateNetwork\Data\AgreementStatus;
+use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferAgreement;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -26,7 +27,10 @@ final class TerminateOfferAgreement
 
         $this->authorizer->assertCanManage($agreementId, $actorReference);
 
-        return (new AffiliateOfferAgreement)->getConnection()->transaction(function () use ($agreementId, $reason, $actorReference): AffiliateOfferAgreement {
+        $preview = AffiliateOfferAgreement::query()->whereKey($agreementId)->firstOrFail();
+
+        return (new AffiliateOfferAgreement)->getConnection()->transaction(function () use ($agreementId, $reason, $actorReference, $preview): AffiliateOfferAgreement {
+            AffiliateOffer::query()->whereKey($preview->offer_id)->lockForUpdate()->firstOrFail();
             $agreement = AffiliateOfferAgreement::query()->whereKey($agreementId)->lockForUpdate()->firstOrFail();
 
             if ($agreement->status !== AgreementStatus::Accepted) {

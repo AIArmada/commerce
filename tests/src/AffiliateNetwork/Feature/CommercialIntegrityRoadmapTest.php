@@ -2,20 +2,28 @@
 
 declare(strict_types=1);
 
+use AIArmada\AffiliateNetwork\Contracts\CreatorPayoutEvidenceReader;
 use AIArmada\AffiliateNetwork\Contracts\MerchantFundingVerifier;
 use AIArmada\AffiliateNetwork\Contracts\NotificationDispatcher;
+use AIArmada\AffiliateNetwork\Data\CreatorPayoutEvidence;
 use AIArmada\AffiliateNetwork\Data\ExternalCommissionOutcome;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Data\NotificationPayload;
 use AIArmada\AffiliateNetwork\Data\PayoutOperator;
 use AIArmada\AffiliateNetwork\Data\SettlementStatus;
 use AIArmada\AffiliateNetwork\Data\VerifiedMerchantDeposit;
+use AIArmada\AffiliateNetwork\Drivers\Affiliates\AffiliatesCatalogDriver;
 use AIArmada\AffiliateNetwork\Exceptions\CapExceededException;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\AdjustConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\FulfillConversionLeg;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\GenerateMerchantStatement;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\IssueMerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\PostConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\RecordIntegrationSignal;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\RecordMerchantFundingDeposit;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\RecordMerchantPayment;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\ReserveConversionFunding;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\ReverseConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\RunSiteIntegrationHealth;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\SendFundingAlerts;
@@ -30,6 +38,8 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Queries\CreatorCommercialSummaryQu
 use AIArmada\AffiliateNetwork\Features\Ledger\Queries\IntegrationHealthQuery;
 use AIArmada\AffiliateNetwork\Features\Ledger\Queries\MerchantFundingSummaryQuery;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
+use AIArmada\Affiliates\Features\Programs\Api\MerchantCatalog;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramSnapshot;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
@@ -325,4 +335,202 @@ it('monitors failed requests and reports inactivity without treating it as proof
         ->and($report['inactive'])->toBeTrue()
         ->and($calls)->toHaveCount(2)
         ->and(collect($calls)->pluck('payload.context.type')->all())->toContain('failed_requests', 'inactivity');
+});
+
+it('enforces audit funding release exactness, adjustment linkage and settled exposure credit', function (): void {
+    $site = roadmapSite(['prepaid_balance_minor' => 5000]);
+    $offer = roadmapOffer($site);
+    $affiliateId = (string) createTestAffiliate()->getKey();
+    $leg = roadmapLeg($offer, 'AUDIT-FUND-1', 1000, $affiliateId);
+    $adjustment = app(AdjustConversionLeg::class)->execute(
+        (string) $leg->getKey(),
+        'ADJ-1',
+        1000,
+        'positive correction',
+        null,
+        1400,
+        'EVID-ADJ-1',
+    );
+
+    expect($site->fresh()->prepaid_balance_minor)->toBe(3600)
+        ->and(MerchantFundingReservation::query()->withoutOwnerScope()->where('leg_id', $adjustment->id)->sole()->status)->toBe('reserved');
+
+    app(ReverseConversionLeg::class)->execute((string) $leg->getKey(), 'refund');
+    expect($site->fresh()->prepaid_balance_minor)->toBe(5000)
+        ->and(MerchantFundingReservation::query()->withoutOwnerScope()->where('leg_id', $leg->id)->sole()->status)->toBe('released')
+        ->and(MerchantFundingReservation::query()->withoutOwnerScope()->where('leg_id', $adjustment->id)->sole()->status)->toBe('released');
+
+    expect(fn () => app(ReserveConversionFunding::class)
+        ->release((string) Str::uuid(), $site->id, 'MYR', 1000, CarbonImmutable::now(), spl_object_id((new NetworkConversionLeg)->getConnection())))
+        ->toThrow(InvalidArgumentException::class);
+
+    $postpaid = roadmapSite(['prepaid_balance_minor' => null, 'exposure_limit_minor' => 1500]);
+    $postpaidOffer = roadmapOffer($postpaid);
+    $settledLeg = roadmapLeg($postpaidOffer, 'SETTLE-EXPO-1', 1000, $affiliateId);
+    $statement = app(GenerateMerchantStatement::class)->execute(
+        $postpaid->id,
+        'MYR',
+        CarbonImmutable::now()->subDay(),
+        CarbonImmutable::now()->addDay(),
+    );
+    app(IssueMerchantStatement::class)->execute((string) $statement->getKey());
+    app(RecordMerchantPayment::class)->execute((string) $statement->getKey(), 'PAY-SETTLED');
+
+    $next = roadmapLeg($postpaidOffer, 'SETTLE-EXPO-2', 1000, $affiliateId);
+    expect($settledLeg->fresh()->status)->toBe(LegStatus::Posted)
+        ->and($next->commission_minor)->toBe(1000);
+
+    $blocked = roadmapSite(['prepaid_balance_minor' => 5000]);
+    $blockedOffer = roadmapOffer($blocked);
+    $owed = roadmapLeg($blockedOffer, 'OWED-1', 1000, $affiliateId);
+    $blocked->update(['new_commitments_blocked_at' => CarbonImmutable::now()]);
+
+    $correction = app(AdjustConversionLeg::class)->execute(
+        (string) $owed->getKey(),
+        'OWED-ADJ',
+        1000,
+        'owed correction',
+        null,
+        1200,
+        'EVID-OWED',
+    );
+    expect($correction->commission_minor)->toBe(200);
+});
+
+it('reconciles periodic creator statements as of period edges with exact payout reversals', function (): void {
+    $affiliate = createTestAffiliate();
+    $site = roadmapSite();
+    $offer = roadmapOffer($site, ['network_fee_bp' => 2000]);
+    $make = fn (string $ref, CarbonImmutable $at): NetworkConversionLeg => app(PostConversionLeg::class)->execute(
+        offerId: $offer->id,
+        affiliateId: (string) $affiliate->getKey(),
+        revenueMinor: 10000,
+        currency: 'MYR',
+        externalReference: $ref,
+        externalCommission: new ExternalCommissionOutcome((string) $site->id, $ref, 'purchase', 1000, 'MYR', 'EVID-' . $ref),
+        occurredAt: $at->startOfSecond(),
+    );
+    $old = $make('STMT-OLD', CarbonImmutable::now()->subDays(10));
+    $current = $make('STMT-CUR', CarbonImmutable::now()->subHour());
+    $reversed = $make('STMT-REV', CarbonImmutable::now()->subMinutes(30));
+    app(FulfillConversionLeg::class)->execute($reversed->id, 'REV-FULFILL');
+    app(ReverseConversionLeg::class)->execute($reversed->id, 'refund');
+    CreatorPayment::create([
+        'leg_id' => $current->id,
+        'site_id' => $site->id,
+        'affiliate_id' => (string) $affiliate->getKey(),
+        'payer_reference' => 'payer',
+        'provider' => 'bank',
+        'transaction_id' => 'stmt-partial',
+        'reference' => 'STMT-PARTIAL',
+        'amount_minor' => 300,
+        'currency' => 'MYR',
+        'confirmation_key' => hash('sha256', 'stmt-partial'),
+        'confirmed_at' => CarbonImmutable::now()->subMinute(),
+    ]);
+
+    $statement = app(CreatorCommercialSummaryQuery::class)->statementForPeriod(
+        (string) $affiliate->getKey(),
+        'MYR',
+        CarbonImmutable::now()->subDay(),
+        CarbonImmutable::now()->addSecond(),
+    );
+
+    expect($statement->openingOutstandingMinor)->toBe(800)
+        ->and($statement->earnedMinor)->toBe(1600)
+        ->and($statement->reversedMinor)->toBe(800)
+        ->and($statement->verifiedPaidInPeriodMinor)->toBe(300)
+        ->and($statement->closingOutstandingMinor)->toBe(1300)
+        ->and($statement->openingOutstandingMinor + $statement->earnedMinor - $statement->reversedMinor - $statement->verifiedPaidInPeriodMinor)->toBe($statement->closingOutstandingMinor);
+});
+
+it('separates creator breakdown currencies and marks AffiliateLedger paid evidence unknown until reader is bound', function (): void {
+    $affiliate = createTestAffiliate();
+    $site = roadmapSite(['prepaid_balance_minor' => null, 'budget_currency' => null]);
+    $offer = roadmapOffer($site, ['currency' => null, 'rate_base_bp' => null]);
+    $make = fn (string $ref, string $currency): NetworkConversionLeg => app(PostConversionLeg::class)->execute(
+        offerId: $offer->id,
+        affiliateId: (string) $affiliate->getKey(),
+        revenueMinor: 10000,
+        currency: $currency,
+        externalReference: $ref,
+        externalCommission: new ExternalCommissionOutcome((string) $site->id, $ref, 'purchase', 1000, $currency, 'EVID-' . $ref),
+    );
+    $myr = $make('CUR-MYR', 'MYR');
+    $usd = $make('CUR-USD', 'USD');
+    $query = app(CreatorCommercialSummaryQuery::class);
+    $breakdown = $query->breakdown((string) $affiliate->getKey());
+
+    expect($breakdown)->toHaveCount(2)
+        ->and(collect($breakdown)->pluck('currency')->sort()->values()->all())->toBe(['MYR', 'USD']);
+
+    $ledgerSite = roadmapSite(['prepaid_balance_minor' => null]);
+    $ledgerOffer = roadmapOffer($ledgerSite, ['payout_operator' => PayoutOperator::AffiliateLedger]);
+    $ledgerLeg = roadmapLeg($ledgerOffer, 'LEDGER-EVID-1', 1000, (string) $affiliate->getKey());
+    $withoutReader = app(CreatorCommercialSummaryQuery::class)->for((string) $affiliate->getKey())['MYR'];
+
+    expect($withoutReader->paidEvidenceUnknown)->toBeTrue()
+        ->and($withoutReader->verifiedPaidMinor)->toBe(0);
+
+    app()->instance(CreatorPayoutEvidenceReader::class, new class($ledgerLeg->id) implements CreatorPayoutEvidenceReader
+    {
+        public function __construct(private readonly string $legId) {}
+
+        public function payoutsForObligation(string $affiliateId, string $legId, string $externalReference, string $currency): array
+        {
+            return $currency === 'MYR' && $legId === $this->legId ? [new CreatorPayoutEvidence($this->legId, 'LEDGER-EVID-1', 500, 'MYR', CarbonImmutable::now()->subMinute(), 'PAYOUT-EVID-1')] : [];
+        }
+    });
+    $withReader = app(CreatorCommercialSummaryQuery::class)->for((string) $affiliate->getKey())['MYR'];
+
+    expect($withReader->paidEvidenceUnknown)->toBeFalse()
+        ->and($withReader->verifiedPaidMinor)->toBe(500);
+});
+
+it('uses the agreed optional Affiliates paged catalog seam when available', function (): void {
+    $site = roadmapSite();
+    $catalog = new class implements MerchantCatalog
+    {
+        public function previewById(string $programId): ProgramSnapshot
+        {
+            throw new RuntimeException('unused');
+        }
+
+        public function mirrorableProgramIds(int $limit = 100): array
+        {
+            return [];
+        }
+
+        public function availablePrograms(): array
+        {
+            return [];
+        }
+
+        public function snapshotById(string $programId): ?ProgramSnapshot
+        {
+            return new ProgramSnapshot($programId, 'MYR', ['version' => 'v2', 'program_id' => $programId, 'creatives' => [], 'revision' => 'rev-1']);
+        }
+
+        public function subjectsPage(string $programId, ?string $cursor = null, int $limit = 100): array
+        {
+            return ['data' => [['subject_key' => 'PAGED-1']], 'next_cursor' => 'next', 'has_more' => true, 'complete' => false, 'total' => 2, 'revision' => 'rev-1'];
+        }
+
+        public function availableProgramsPage(?string $cursor = null, int $limit = 100): array
+        {
+            return ['data' => [['program_id' => 'program-a']], 'next_cursor' => null, 'has_more' => false, 'complete' => true, 'total' => 1, 'revision' => 'rev-a'];
+        }
+    };
+    $driver = new AffiliatesCatalogDriver($catalog);
+    $endpoint = $site->toRecord()->toCatalogEndpoint();
+
+    $page = $driver->snapshotPage($endpoint, 'program-a', null, 1);
+    $programs = $driver->programIdsPage($endpoint, null, 1);
+
+    expect($page->nextCursor)->toBe('next')
+        ->and($page->snapshot['revision'])->toBe('rev-1')
+        ->and($page->snapshot['subjects'][0]['subject_key'])->toBe('PAGED-1')
+        ->and($programs->programIds)->toBe(['program-a'])
+        ->and($programs->revision)->toBe('rev-a')
+        ->and($programs->complete)->toBeTrue();
 });

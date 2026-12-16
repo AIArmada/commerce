@@ -181,7 +181,7 @@ class AffiliateOfferAgreement extends Model implements Auditable
             return false;
         }
 
-        $starts = $this->starts_at ?? $this->accepted_at;
+        $starts = $this->starts_at !== null && $this->starts_at->gt($this->accepted_at) ? $this->starts_at : $this->accepted_at;
 
         if ($at->lt($starts)) {
             return false;

@@ -21,5 +21,6 @@ final readonly class CreatorCommercialSummary
         public int $partialPaidMinor = 0,
         public int $unmatchedPaymentMinor = 0,
         public int $duplicatePaymentCount = 0,
+        public bool $paidEvidenceUnknown = false,
     ) {}
 }

@@ -148,7 +148,7 @@ it('retains historical accepted terms for occurrence times and supports renewal 
 
     app(RejectOfferAgreement::class)->execute((string) $rejected->getKey(), 'merchant-actor');
     expect($rejected->fresh()->status)->toBe(AgreementStatus::Rejected)
-        ->and(app(EnrollmentApi::class)->activeAgreementFor($offer->id, $affiliateId, $start->addDay())?->version)->toBe(1)
+        ->and(app(EnrollmentApi::class)->activeAgreementFor($offer->id, $affiliateId, $start->addDay()))->toBeNull()
         ->and(app(EnrollmentApi::class)->activeAgreementFor($offer->id, $affiliateId, CarbonImmutable::now())?->version)->toBeNull();
 
     app(AcceptOfferAgreement::class)->execute((string) $v2->getKey(), 'creator-actor');
@@ -217,4 +217,37 @@ it('rejects unauthorized and self-acceptance actors', function (): void {
     expect($agreement->fresh()->accepted_by)->toBe('creator-actor')
         ->and(fn () => app(AcceptOfferAgreement::class)->execute((string) $agreement->getKey(), 'creator-actor'))
         ->toThrow(InvalidArgumentException::class);
+});
+
+it('rejects expired proposals and keeps prior accepted terms until a future version starts', function (): void {
+    $offer = agreementOffer();
+    $affiliateId = (string) Str::uuid();
+    $expired = app(ProposeOfferAgreement::class)->execute($offer->id, $affiliateId, [
+        'rate_base_bp' => 100,
+        'starts_at' => CarbonImmutable::now()->subDays(3),
+        'ends_at' => CarbonImmutable::now()->subDay(),
+    ], actorReference: 'merchant-actor');
+
+    expect(fn () => app(AcceptOfferAgreement::class)->execute((string) $expired->getKey(), 'creator-actor'))->toThrow(InvalidArgumentException::class);
+
+    $v1 = app(ProposeOfferAgreement::class)->execute($offer->id, $affiliateId, ['rate_base_bp' => 1000], actorReference: 'merchant-actor');
+    app(AcceptOfferAgreement::class)->execute((string) $v1->getKey(), 'creator-actor');
+    $v2 = app(ProposeOfferAgreement::class)->execute($offer->id, $affiliateId, [
+        'rate_base_bp' => 2000,
+        'starts_at' => CarbonImmutable::now()->addDays(2),
+    ], actorReference: 'merchant-actor');
+    app(AcceptOfferAgreement::class)->execute((string) $v2->getKey(), 'creator-actor');
+
+    expect($v1->fresh()->status)->toBe(AgreementStatus::Accepted)
+        ->and($v1->fresh()->superseded_by_id)->toBe((string) $v2->getKey())
+        ->and(app(EnrollmentApi::class)->activeAgreementFor($offer->id, $affiliateId, CarbonImmutable::now()->addHour())?->agreementId)->toBe((string) $v1->getKey())
+        ->and(app(EnrollmentApi::class)->activeAgreementFor($offer->id, $affiliateId, CarbonImmutable::now()->addDays(3))?->agreementId)->toBe((string) $v2->getKey());
+
+    $retro = app(ProposeOfferAgreement::class)->execute($offer->id, $affiliateId, [
+        'rate_base_bp' => 500,
+        'starts_at' => CarbonImmutable::now()->subDays(5),
+    ], actorReference: 'merchant-actor');
+    app(AcceptOfferAgreement::class)->execute((string) $retro->getKey(), 'creator-actor');
+    expect(app(EnrollmentApi::class)->activeAgreementFor($offer->id, $affiliateId, CarbonImmutable::now()->subDays(4)))->toBeNull()
+        ->and(app(EnrollmentApi::class)->activeAgreementFor($offer->id, $affiliateId, CarbonImmutable::now()->addHour())?->agreementId)->toBe((string) $retro->getKey());
 });

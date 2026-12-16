@@ -194,9 +194,11 @@ final class ApplicationStatusQuery
                 continue;
             }
 
-            if ($agreement->status === AgreementStatus::Superseded && $agreement->superseded_by_id !== null) {
+            if ($agreement->superseded_by_id !== null) {
                 $superseder = $agreements->get($agreement->superseded_by_id);
-                $effectiveUntil = $superseder !== null ? ($superseder->starts_at ?? $superseder->accepted_at) : null;
+                $effectiveUntil = $superseder !== null && $superseder->accepted_at !== null
+                    ? ($superseder->starts_at !== null && $superseder->starts_at->gt($superseder->accepted_at) ? $superseder->starts_at : $superseder->accepted_at)
+                    : null;
 
                 if ($effectiveUntil === null || $at->gte($effectiveUntil)) {
                     continue;

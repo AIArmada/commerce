@@ -60,11 +60,7 @@ final readonly class ReserveConversionFunding
 
         if ($site->prepaidBalanceMinor === null) {
             if ($site->exposureLimitMinor !== null) {
-                $open = (int) NetworkConversionLeg::query()->withoutGlobalScopes()
-                    ->where('site_id', $siteId)
-                    ->where('commission_currency', $commissionCurrency)
-                    ->whereIn('status', [LegStatus::Pending->value, LegStatus::Posted->value])
-                    ->sum('commission_minor');
+                $open = $this->openExposureMinor($siteId, $commissionCurrency);
 
                 if ($open + $commissionMinor > $site->exposureLimitMinor) {
                     throw CapExceededException::forOffer($offerId, 'merchant_exposure_limit');
@@ -85,7 +81,7 @@ final readonly class ReserveConversionFunding
         $this->recordMovement($siteId, $commissionCurrency, 'reservation', -$commissionMinor, $balance, $legId, $reference, $occurredAt);
     }
 
-    public function adjust(string $offerId, string $siteId, int $commissionDelta, int $payoutDelta, string $commissionCurrency, CarbonImmutable $at, int $connectionIdentity, ?string $reference = null): void
+    public function adjust(string $offerId, string $siteId, int $commissionDelta, int $payoutDelta, string $commissionCurrency, CarbonImmutable $at, int $connectionIdentity, ?string $reference = null, ?string $legId = null): void
     {
         $offer = $this->catalog->lockOfferUnscoped($offerId, $connectionIdentity);
         $site = $this->sites->lockSiteUnscoped($siteId, $connectionIdentity);
@@ -106,11 +102,7 @@ final readonly class ReserveConversionFunding
             $this->caps->check($offerId, proposedPayoutMinor: $payoutDelta, at: $at, proposedCommissionMinor: $commissionDelta, adjustment: true);
 
             if ($site->prepaidBalanceMinor === null && $site->exposureLimitMinor !== null && $commissionDelta > 0) {
-                $open = (int) NetworkConversionLeg::query()->withoutGlobalScopes()
-                    ->where('site_id', $siteId)
-                    ->where('commission_currency', $commissionCurrency)
-                    ->whereIn('status', [LegStatus::Pending->value, LegStatus::Posted->value])
-                    ->sum('commission_minor');
+                $open = $this->openExposureMinor($siteId, $commissionCurrency);
 
                 if ($open + $commissionDelta > $site->exposureLimitMinor) {
                     throw CapExceededException::forOffer($offerId, 'merchant_exposure_limit');
@@ -127,7 +119,11 @@ final readonly class ReserveConversionFunding
         }
 
         $balance = $this->sites->adjustPrepaidBalance($siteId, -$commissionDelta);
-        $this->recordMovement($siteId, $commissionCurrency, 'adjustment', -$commissionDelta, $balance, null, $reference, $at);
+        $this->recordMovement($siteId, $commissionCurrency, 'adjustment', -$commissionDelta, $balance, $legId, $reference, $at);
+
+        if ($commissionDelta > 0 && $legId !== null) {
+            $this->createReservation($siteId, $legId, $commissionCurrency, $commissionDelta, $reference ?? ('adjust:' . $legId), $at);
+        }
     }
 
     public function consume(string $legId, int $connectionIdentity): void
@@ -163,12 +159,21 @@ final readonly class ReserveConversionFunding
         }
 
         $reservation = $query->where('leg_id', $legId)->lockForUpdate()->first();
-        $releaseMinor = $reservation !== null && in_array($reservation->status, ['reserved', 'consumed'], true)
-            ? $reservation->amount_minor
-            : $amountMinor;
 
-        if ($releaseMinor <= 0) {
+        if ($reservation === null) {
+            throw new InvalidArgumentException('Funding release requires an exact existing reservation.');
+        }
+
+        if ($reservation->site_id !== $siteId || $reservation->currency !== $currency || $reservation->amount_minor !== $amountMinor) {
+            throw new LogicException('Funding release reservation identity does not match the obligation.');
+        }
+
+        if ($reservation->status === 'released') {
             return;
+        }
+
+        if (! in_array($reservation->status, ['reserved', 'consumed'], true)) {
+            throw new LogicException('Funding reservation status cannot be released.');
         }
 
         $site = $this->sites->lockSiteUnscoped($siteId, $connectionIdentity);
@@ -180,14 +185,66 @@ final readonly class ReserveConversionFunding
         $balance = $site->prepaidBalanceMinor;
 
         if ($balance !== null) {
-            $balance = $this->sites->adjustPrepaidBalance($siteId, $releaseMinor);
+            $balance = $this->sites->adjustPrepaidBalance($siteId, $amountMinor);
         }
 
-        if ($reservation !== null && in_array($reservation->status, ['reserved', 'consumed'], true)) {
-            $this->withSiteOwner($siteId, fn () => $reservation->forceFill(['status' => 'released', 'released_at' => $at])->save());
+        $this->withSiteOwner($siteId, fn () => $reservation->forceFill(['status' => 'released', 'released_at' => $at])->save());
+        $this->recordMovement($siteId, $currency, 'release', $balance === null ? 0 : $amountMinor, $balance, $legId, 'release:' . $legId, $at);
+    }
+
+    public function releaseAdjustment(string $legId, string $siteId, string $currency, int $commissionMinor, CarbonImmutable $at, int $connectionIdentity): void
+    {
+        if ($commissionMinor > 0) {
+            $existing = MerchantFundingReservation::query()->withoutOwnerScope()->where('leg_id', $legId)->first();
+
+            if ($existing !== null) {
+                $this->release($legId, $siteId, $currency, $commissionMinor, $at, $connectionIdentity);
+
+                return;
+            }
+
+            $site = $this->sites->findByIdUnscoped($siteId);
+
+            if ($site !== null && $site->prepaidBalanceMinor === null) {
+                return;
+            }
+
+            throw new InvalidArgumentException('Funding adjustment release requires an exact existing reservation.');
         }
 
-        $this->recordMovement($siteId, $currency, 'release', $balance === null ? 0 : $releaseMinor, $balance, $legId, 'release:' . $legId, $at);
+        if ($commissionMinor === 0) {
+            return;
+        }
+
+        $query = MerchantFundingReservation::query()->withoutOwnerScope();
+        $connection = $query->getModel()->getConnection();
+
+        if (spl_object_id($connection) !== $connectionIdentity || $connection->transactionLevel() === 0) {
+            throw new LogicException('Funding adjustment reversal requires a shared active transaction.');
+        }
+
+        if ($query->where('leg_id', $legId)->exists()) {
+            $this->release($legId, $siteId, $currency, abs($commissionMinor), $at, $connectionIdentity);
+
+            return;
+        }
+
+        $site = $this->sites->lockSiteUnscoped($siteId, $connectionIdentity);
+
+        if ($site === null) {
+            throw new InvalidArgumentException('Funding adjustment reversal requires an existing merchant site.');
+        }
+
+        if ($site->prepaidBalanceMinor === null) {
+            return;
+        }
+
+        if ($site->budgetCurrency !== null && mb_strtoupper($site->budgetCurrency) !== $currency) {
+            throw new InvalidArgumentException('Commission currency does not match merchant funding currency.');
+        }
+
+        $balance = $this->sites->adjustPrepaidBalance($siteId, $commissionMinor);
+        $this->recordMovement($siteId, $currency, 'adjustment_reversal', $commissionMinor, $balance, $legId, 'release-adjustment:' . $legId, $at);
     }
 
     private function createReservation(string $siteId, ?string $legId, string $currency, int $amountMinor, string $reference, CarbonImmutable $at): void
@@ -228,6 +285,39 @@ final readonly class ReserveConversionFunding
                 throw new LogicException('Merchant funding movement persistence was cancelled.');
             }
         });
+    }
+
+    private function openExposureMinor(string $siteId, string $currency): int
+    {
+        $pending = (int) NetworkConversionLeg::query()->withoutGlobalScopes()
+            ->where('site_id', $siteId)->where('commission_currency', $currency)
+            ->where('status', LegStatus::Pending->value)->whereNull('statement_id')
+            ->sum('commission_minor');
+
+        $postedRows = NetworkConversionLeg::query()->withoutGlobalScopes()
+            ->where('site_id', $siteId)->where('commission_currency', $currency)
+            ->where('status', LegStatus::Posted->value)->whereNull('statement_id')
+            ->where(static fn ($query) => $query->whereNull('parent_leg_id')->orWhereNotNull('adjustment_sequence'))
+            ->get(['commission_minor', 'statement_credit_commission_minor']);
+
+        $posted = 0;
+
+        foreach ($postedRows as $row) {
+            $posted += (int) ($row->statement_credit_commission_minor ?? $row->commission_minor);
+        }
+
+        $statementRows = MerchantStatement::query()->withoutGlobalScopes()
+            ->where('site_id', $siteId)->where('currency', $currency)
+            ->whereIn('status', [SettlementStatus::Draft->value, SettlementStatus::Issued->value])
+            ->get(['commission_minor', 'received_minor', 'credit_applied_minor']);
+
+        $unsettled = 0;
+
+        foreach ($statementRows as $statement) {
+            $unsettled += max(0, (int) $statement->commission_minor - (int) $statement->received_minor - (int) $statement->credit_applied_minor);
+        }
+
+        return $pending + $posted + $unsettled;
     }
 
     private function withSiteOwner(string $siteId, callable $callback): mixed

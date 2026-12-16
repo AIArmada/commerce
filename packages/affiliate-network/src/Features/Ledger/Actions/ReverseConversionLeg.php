@@ -13,6 +13,7 @@ use AIArmada\AffiliateNetwork\Data\VerifiedManagedCorrection;
 use AIArmada\AffiliateNetwork\Events\ConversionReversed;
 use AIArmada\AffiliateNetwork\Exceptions\AffiliatesNotInstalled;
 use AIArmada\AffiliateNetwork\Features\Attribution\Api\AttributionApi;
+use AIArmada\AffiliateNetwork\Features\Ledger\Models\MerchantFundingReservation;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Queries\ResolveLegOwnerQuery;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
@@ -200,12 +201,22 @@ final class ReverseConversionLeg
 
             $site = $locked->site_id === null ? null : $this->sites->lockSiteUnscoped($locked->site_id, spl_object_id($locked->getConnection()));
 
-            if ($site !== null && $netCommission > 0) {
+            if ($site !== null) {
                 if ($site->budgetCurrency !== null && mb_strtoupper($site->budgetCurrency) !== $locked->commission_currency) {
                     throw new InvalidArgumentException('Commission currency does not match merchant funding currency.');
                 }
 
-                app(ReserveConversionFunding::class)->release((string) $locked->getKey(), $site->id, $locked->commission_currency, $netCommission, CarbonImmutable::now(), spl_object_id($locked->getConnection()));
+                $funding = app(ReserveConversionFunding::class);
+
+                if ((int) $locked->commission_minor > 0 && MerchantFundingReservation::query()->withoutOwnerScope()->where('leg_id', $locked->getKey())->exists()) {
+                    $funding->release((string) $locked->getKey(), $site->id, $locked->commission_currency, (int) $locked->commission_minor, CarbonImmutable::now(), spl_object_id($locked->getConnection()));
+                }
+
+                foreach ($adjustments as $adjustment) {
+                    if ((int) $adjustment->commission_minor !== 0) {
+                        $funding->releaseAdjustment((string) $adjustment->getKey(), $site->id, $locked->commission_currency, (int) $adjustment->commission_minor, CarbonImmutable::now(), spl_object_id($locked->getConnection()));
+                    }
+                }
             }
 
             $this->voidLedgerPosting($locked, $reason);
