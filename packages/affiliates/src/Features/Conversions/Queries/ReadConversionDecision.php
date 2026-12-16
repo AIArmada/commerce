@@ -118,8 +118,8 @@ final readonly class ReadConversionDecision implements ConversionDecisionReader
     }
 
     /**
-     * @param array<string, mixed> $params
-     * @param array<string, mixed> $snapshot
+     * @param  array<string, mixed>  $params
+     * @param  array<string, mixed>  $snapshot
      */
     private function scheduleLinesFinal(array $params, array $snapshot): ?int
     {
@@ -283,7 +283,7 @@ final readonly class ReadConversionDecision implements ConversionDecisionReader
         $lines = $snapshot['line_calculation']['lines'] ?? null;
 
         if ($lines === null) {
-            return ! $conversion->lines()->exists();
+            return $conversion->lines()->doesntExist();
         }
 
         $weights = $snapshot['allocation_weights'] ?? null;
@@ -318,12 +318,13 @@ final readonly class ReadConversionDecision implements ConversionDecisionReader
             foreach ($lines as $position => $line) {
                 if ($line['is_eligible'] ?? false) {
                     $commissionWeights[$position] = 1;
+
                     break;
                 }
             }
         }
 
-        $commissionShares = MinorApportioner::apportionMatrix($commissionRows, $commissionWeights)[$index];
+        $commissionShares = MinorApportioner::apportionMatrix($commissionRows, array_values($commissionWeights))[$index];
         $basisShares = MinorApportioner::apportionMatrix($basisRows, $basisWeights)[$index];
         $stored = $conversion->lines()->get()->keyBy('order_line_key');
 

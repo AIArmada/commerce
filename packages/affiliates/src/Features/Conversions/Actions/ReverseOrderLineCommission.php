@@ -41,8 +41,6 @@ final readonly class ReverseOrderLineCommission implements OrderLineRefundRevers
                 throw new InvalidArgumentException('Line refunds apply to the original conversion, not its adjustments or reversals.');
             }
 
-            $locked->assertNotReservedByOpenPayout();
-
             $idempotencyKey = hash('sha256', implode('|', [
                 'line-refund',
                 (string) $locked->getKey(),
@@ -61,14 +59,16 @@ final readonly class ReverseOrderLineCommission implements OrderLineRefundRevers
                 ->lockForUpdate()
                 ->get();
 
-            foreach ($priorAdjustments as $prior) {
-                $prior->assertNotReservedByOpenPayout();
-            }
-
             [$deltaBasis, $deltaCommission, $lineEvidence, $fullLineRefund] = $this->computeDeltas($locked, $priorAdjustments, $refundedLines);
 
             if ($lineEvidence === []) {
                 return null;
+            }
+
+            $locked->assertNotReservedByOpenPayout();
+
+            foreach ($priorAdjustments as $prior) {
+                $prior->assertNotReservedByOpenPayout();
             }
 
             if ($deltaCommission > 0 || $deltaBasis > 0) {

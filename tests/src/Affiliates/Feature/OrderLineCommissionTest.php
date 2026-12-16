@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Affiliates\Features\Attribution\Api\CartAttribution;
+use AIArmada\Affiliates\Features\Conversions\Api\CartConversionRecording;
 use AIArmada\Affiliates\Features\Conversions\Api\OrderLineRefundReversal;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\RejectedConversion;
@@ -191,6 +192,15 @@ test('native mixed line refunds ignore excluded quantities while preserving elig
     $good = (string) $conversion->lines->firstWhere('sku', 'GOOD-SKU')->order_line_key;
     $excluded = (string) $conversion->lines->firstWhere('sku', 'EXCLUDED-SKU')->order_line_key;
     $reversal = app(OrderLineRefundReversal::class);
+    $otherAffiliate = lineAffiliate('LINE-UNRELATED-REFUND');
+    $other = app(CartConversionRecording::class)->record(app('cart')->getCurrentCart(), [
+        'affiliate_id' => (string) $otherAffiliate->getKey(),
+        'external_reference' => $order->order_number,
+        'subtotal' => 20000,
+        'total' => 20000,
+        'commission_currency' => 'USD',
+        'lines' => [['key' => $good, 'quantity' => 2, 'unit_price_minor' => 10000]],
+    ]);
 
     expect($reversal->reverseLines((string) $conversion->getKey(), [['order_line_key' => $excluded, 'quantity' => 1]], 'excluded-only'))->toBeNull()
         ->and($conversion->children()->count())->toBe(0)
@@ -207,7 +217,9 @@ test('native mixed line refunds ignore excluded quantities while preserving elig
             ['order_line_key' => $excluded, 'quantity' => 1],
         ]],
     ]);
+    config()->set('affiliates.commissions.line_pricing.enabled', false);
     event(new OrderRefundRecorded($order, 20000, 'mixed refund', (string) $refund->getKey(), now()->toIso8601String()));
 
-    expect($conversion->children()->sole()->commission_minor)->toBe(-1000);
+    expect($conversion->children()->sole()->commission_minor)->toBe(-1000)
+        ->and(AffiliateConversion::query()->findOrFail($other->id)->children()->count())->toBe(0);
 });

@@ -968,9 +968,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
                     }
                 }
 
-                if ($keys !== []) {
-                    $allocated[$largestIndex] = $fullCommission;
-                }
+                $allocated[$largestIndex] = $fullCommission;
             }
 
             foreach ($keys as $index => $key) {

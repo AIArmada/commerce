@@ -77,7 +77,15 @@ final readonly class RecordConversionQualification implements ConversionQualific
         return $connection->transaction(function () use ($conversionId, $reason): bool {
             $conversion = AffiliateConversion::forOwner()->whereKey($conversionId)->lockForUpdate()->firstOrFail();
 
+            if ($conversion->conversion_type === 'adjustment') {
+                throw new InvalidArgumentException('Manage maturity holds through the original conversion.');
+            }
+
             $conversion->assertNotReservedByOpenPayout();
+
+            foreach ($conversion->children()->where('conversion_type', 'adjustment')->get() as $adjustment) {
+                $adjustment->assertNotReservedByOpenPayout();
+            }
 
             return $conversion->forceFill([
                 'metadata' => array_merge($conversion->metadata ?? [], [

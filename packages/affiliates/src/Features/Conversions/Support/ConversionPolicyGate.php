@@ -5,21 +5,31 @@ declare(strict_types=1);
 namespace AIArmada\Affiliates\Features\Conversions\Support;
 
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
+use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
+use AIArmada\Affiliates\Features\Conversions\States\PaidConversion;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicyReader;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
 
 final readonly class ConversionPolicyGate
 {
     public function __construct(private ProgramPolicyReader $policies) {}
 
-    public function payoutBlockReason(AffiliateConversion $conversion, CarbonImmutable $at): ?string
+    public function payoutBlockReason(AffiliateConversion $conversion, CarbonImmutable $at, bool $lockRoot = false): ?string
     {
         if ($conversion->conversion_type === 'adjustment') {
-            $root = AffiliateConversion::query()->withoutOwnerScope()->find($conversion->parent_conversion_id);
+            $query = AffiliateConversion::query()->withoutOwnerScope()->whereKey($conversion->parent_conversion_id);
+
+            if ($lockRoot) {
+                $query->lockForUpdate();
+            }
+
+            $root = $query->first();
 
             if ($root === null || $root->affiliate_id !== $conversion->affiliate_id
                 || $root->owner_type !== $conversion->owner_type || (string) $root->owner_id !== (string) $conversion->owner_id
-                || $root->commission_currency !== $conversion->commission_currency) {
+                || $root->commission_currency !== $conversion->commission_currency || $root->payer_reference !== $conversion->payer_reference
+                || $root->parent_conversion_id !== null || (! $root->status->equals(ApprovedConversion::class) && ! $root->status->equals(PaidConversion::class))) {
                 return 'adjustment original obligation unavailable';
             }
 
@@ -30,7 +40,9 @@ final readonly class ConversionPolicyGate
             return null;
         }
 
-        return $this->approvalBlockReason($conversion, $at);
+        $owner = OwnerContext::fromTypeAndId($conversion->owner_type, $conversion->owner_id);
+
+        return OwnerContext::withOwner($owner, fn (): ?string => $this->approvalBlockReason($conversion, $at));
     }
 
     /**
@@ -52,7 +64,7 @@ final readonly class ConversionPolicyGate
         if (is_string($versionId) && $versionId !== '') {
             $snapshot = $this->policies->snapshotById($versionId);
 
-            if ($snapshot === null) {
+            if ($snapshot === null || $snapshot->programId !== $conversion->affiliate_program_id || $snapshot->publishedAt === null) {
                 return 'accepted policy version unavailable';
             }
         }
@@ -88,6 +100,10 @@ final readonly class ConversionPolicyGate
         if ($snapshot !== null && $snapshot->qualificationEvent === null && $snapshot->maturityDays !== null
             && ($conversion->occurred_at === null || $conversion->occurred_at->addDays($snapshot->maturityDays)->greaterThan($at))) {
             return 'conversion not yet mature';
+        }
+
+        if ($snapshot !== null && $snapshot->qualificationEvent === null && $snapshot->maturityDays === null && $conversion->mature_at === null) {
+            return 'conversion maturity time unavailable';
         }
 
         if ($conversion->mature_at !== null && $conversion->mature_at->greaterThan($at)) {
