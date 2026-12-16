@@ -159,8 +159,8 @@ final readonly class CreatorCommercialSummaryQuery
     }
 
     /**
-     * @param  list<string>  $rootIds
-     * @return Collection<string, Collection<int, NetworkConversionLeg>>
+     * @param  array<int, int|string>  $rootIds
+     * @return Collection<int|string, Collection<int, NetworkConversionLeg>>
      */
     private function childrenFor(array $rootIds): Collection
     {
@@ -169,18 +169,20 @@ final readonly class CreatorCommercialSummaryQuery
             ->whereIn('parent_leg_id', $rootIds)
             ->whereIn('status', [LegStatus::Pending->value, LegStatus::Posted->value, LegStatus::Reversed->value])
             ->get()
+            ->toBase()
             ->groupBy('parent_leg_id');
     }
 
-    /** @param list<string> $rootIds
-     * @return Collection<string, Collection<int, CreatorPayment>>
+    /**
+     * @param  array<int, int|string>  $rootIds
+     * @return Collection<int|string, Collection<int, CreatorPayment>>
      */
     private function paymentsFor(string $affiliateId, array $rootIds): Collection
     {
         return CreatorPayment::query()->withoutOwnerScope()
             ->where('affiliate_id', $affiliateId)
             ->whereIn('leg_id', $rootIds)
-            ->get()->groupBy('leg_id');
+            ->get()->toBase()->groupBy('leg_id');
     }
 
     private function matchesRoot(NetworkConversionLeg $child, NetworkConversionLeg $root): bool

@@ -69,7 +69,7 @@ final readonly class AffiliatesPayoutEvidenceReader implements CreatorPayoutEvid
             $verified = $row['verified_paid_minor'] ?? null;
 
             if (! is_bool($linked) || ! is_bool($valid) || ($linked && ! $valid)
-                || ! is_int($verified) || ($verified !== 0 && (! $linked || ! $valid))
+                || ! is_int($verified) || ($verified !== 0 && ! $linked)
                 || ($linked && ($row['payout_status'] ?? null) === 'completed' && $verified === 0 && ($row['commission_minor'] ?? null) !== 0)) {
                 return null;
             }
