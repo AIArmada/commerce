@@ -9,6 +9,7 @@ use AIArmada\Affiliates\Features\Attribution\Api\CustomerAssignmentAdministratio
 use AIArmada\Affiliates\Features\Attribution\Api\CustomerAssignmentReader;
 use AIArmada\Affiliates\Features\Commissions\Models\AffiliateCommissionPromotion;
 use AIArmada\Affiliates\Features\Commissions\Models\AffiliateCommissionRule;
+use AIArmada\Affiliates\Features\Commissions\Models\AffiliateVolumeTier;
 use AIArmada\Affiliates\Features\Conversions\Api\CartConversionRecording;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionDecisionReader;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
@@ -523,4 +524,31 @@ test('payout allocation evidence distinguishes allocated from verified paid and 
     expect($reversed['state'])->toBe('partially_reversed')
         ->and($reversed['reversed_minor'])->toBe(400)
         ->and($reversed['net_minor'])->toBe(600);
+});
+
+test('fixed policy default offsets volume tier bonus across the entire order and replays', function (): void {
+    $program = thirdAuditProgram('third-audit-fixed-tier');
+    $affiliate = thirdAuditAffiliate('THD-FIXED-TIER');
+    AffiliateVolumeTier::create([
+        'program_id' => $program->id,
+        'name' => 'Ten percent',
+        'min_volume_minor' => 0,
+        'commission_rate_basis_points' => 1000,
+        'currency' => 'USD',
+        'period' => 'monthly',
+    ]);
+    $admin = app(ProgramPolicyAdministration::class);
+    $version = $admin->createDraft($program->id, ['commission_type' => 'fixed', 'commission_value' => 1000]);
+    $admin->activate($version, CarbonImmutable::now()->subDay());
+
+    $conversion = thirdAuditRecordLines($affiliate, $program, 'THD-FIXED-TIER-1', [
+        ['key' => 'first', 'sku' => 'A', 'quantity' => 1, 'unit_price_minor' => 100, 'discount_minor' => 0, 'tax_minor' => 0],
+        ['key' => 'second', 'sku' => 'B', 'quantity' => 1, 'unit_price_minor' => 9900, 'discount_minor' => 0, 'tax_minor' => 0],
+    ]);
+    $replay = app(ConversionDecisionReader::class)->replay($conversion->id);
+
+    expect($conversion->commission_minor)->toBe(1000)
+        ->and((int) $conversion->lines->sum('commission_minor'))->toBe(1000)
+        ->and($replay['hash_matches'])->toBeTrue()
+        ->and($replay['commission_matches'])->toBeTrue();
 });

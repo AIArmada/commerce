@@ -7,6 +7,7 @@ use AIArmada\Affiliates\Enums\ProgramStatus;
 use AIArmada\Affiliates\Features\Attribution\Api\AttributionDistribution;
 use AIArmada\Affiliates\Features\Attribution\Api\CartAttribution;
 use AIArmada\Affiliates\Features\Attribution\Api\CustomerAssignmentAdministration;
+use AIArmada\Affiliates\Features\Commissions\Models\AffiliateCommissionPromotion;
 use AIArmada\Affiliates\Features\Commissions\Models\AffiliateCommissionRule;
 use AIArmada\Affiliates\Features\Conversions\Actions\RecordConversionDecision;
 use AIArmada\Affiliates\Features\Conversions\Api\CartConversionRecording;
@@ -14,11 +15,13 @@ use AIArmada\Affiliates\Features\Conversions\Api\ConversionClassificationEvidenc
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionClassificationQuery;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionClassificationReader;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionDecisionReader;
+use AIArmada\Affiliates\Features\Conversions\Api\ConversionMaturity;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionQualification;
 use AIArmada\Affiliates\Features\Conversions\Api\OrderLineRefundReversal;
 use AIArmada\Affiliates\Features\Conversions\Api\PayoutConversionSelection;
 use AIArmada\Affiliates\Features\Conversions\Api\PurchaseHistoryStatus;
 use AIArmada\Affiliates\Features\Conversions\Api\RenewalEvidenceRecord;
+use AIArmada\Affiliates\Features\Conversions\Models\AffiliateBalance;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
 use AIArmada\Affiliates\Features\Conversions\States\PendingConversion;
@@ -526,4 +529,97 @@ test('line replay verifies pricing inputs and stored line allocations independen
 
     expect($reader->replay($data->id)['hash_matches'])->toBeTrue()
         ->and($reader->replay($data->id)['commission_matches'])->toBeFalse();
+});
+
+test('uplines inherit qualification and cannot mature ahead of the original conversion', function (): void {
+    config([
+        'affiliates.payouts.multi_level.enabled' => true,
+        'affiliates.payouts.multi_level.levels' => [0.1],
+        'affiliates.commissions.default_status' => 'approved',
+    ]);
+    $parent = auditAffiliate('AUD-UPLINE-PARENT');
+    $child = auditAffiliate('AUD-UPLINE-CHILD');
+    $child->forceFill(['parent_affiliate_id' => $parent->id])->save();
+    $program = auditProgram('audit-upline-policy');
+    $admin = app(ProgramPolicyAdministration::class);
+    $version = $admin->createDraft($program->id, [
+        'commission_type' => 'percentage',
+        'commission_value' => 1000,
+        'qualification_event' => 'delivered',
+        'maturity_days' => 2,
+    ]);
+    $now = CarbonImmutable::now()->startOfSecond();
+    $admin->activate($version, $now->subDays(10));
+
+    $data = app(CartConversionRecording::class)->record(app('cart')->getCurrentCart(), [
+        'affiliate_id' => $child->id,
+        'affiliate_program_id' => $program->id,
+        'external_reference' => 'AUD-UPLINE-POLICY',
+        'subtotal' => 10000,
+        'total' => 10000,
+        'commission_currency' => 'USD',
+        'occurred_at' => $now->subDays(5),
+    ]);
+    $base = AffiliateConversion::query()->findOrFail($data->id);
+    $upline = AffiliateConversion::query()->where('affiliate_id', $parent->id)->where('channel', 'upline')->sole();
+    $balance = AffiliateBalance::query()->where('affiliate_id', $parent->id)->where('currency', 'USD')->sole();
+    $maturity = app(ConversionMaturity::class);
+
+    expect($base->status->equals(PendingConversion::class))->toBeTrue()
+        ->and($upline->status->equals(PendingConversion::class))->toBeTrue()
+        ->and($upline->program_policy_version_id)->toBe($version)
+        ->and($balance->available_minor)->toBe(0)
+        ->and($balance->holding_minor)->toBe(100);
+
+    expect(app(ConversionQualification::class)->recordQualificationEvent($base->id, 'delivered', $now->subDays(3)))->toBeTrue()
+        ->and($upline->fresh()->status->equals(QualifiedConversion::class))->toBeTrue()
+        ->and($maturity->mature($upline->id))->toBeFalse()
+        ->and($maturity->mature($base->id))->toBeTrue()
+        ->and($maturity->mature($upline->id))->toBeTrue()
+        ->and($balance->fresh()->available_minor)->toBe(100)
+        ->and($balance->fresh()->holding_minor)->toBe(0);
+});
+
+test('replaying an allocation that excludes the primary affiliate does not consume promotion quota', function (): void {
+    $primary = auditAffiliate('AUD-QUOTA-PRIMARY');
+    $winner = auditAffiliate('AUD-QUOTA-WINNER');
+    $program = auditProgram('audit-quota-replay');
+    $distribution = Mockery::mock(AttributionDistribution::class);
+    $distribution->shouldReceive('distribute')->andReturn([$winner->id => 1.0]);
+    app()->instance(AttributionDistribution::class, $distribution);
+    $promotion = AffiliateCommissionPromotion::create([
+        'program_id' => $program->id,
+        'name' => 'Replay quota',
+        'bonus_type' => 'flat',
+        'bonus_value' => 250,
+        'conditions' => [],
+        'starts_at' => CarbonImmutable::now()->subDay(),
+        'ends_at' => CarbonImmutable::now()->addDay(),
+        'max_uses' => 2,
+        'current_uses' => 0,
+    ]);
+    $recording = app(CartConversionRecording::class);
+    $cart = app('cart')->getCurrentCart();
+    $payload = [
+        'affiliate_id' => $primary->id,
+        'affiliate_program_id' => $program->id,
+        'external_reference' => 'AUD-QUOTA-1',
+        'conversion_type' => 'purchase',
+        'subtotal' => 10000,
+        'total' => 10000,
+        'commission_currency' => 'USD',
+    ];
+
+    $first = $recording->record($cart, $payload);
+    $replay = $recording->record($cart, $payload);
+
+    expect($first->affiliateId)->toBe($winner->id)
+        ->and($replay->id)->toBe($first->id)
+        ->and($first->commissionMinor)->toBe(1250)
+        ->and($promotion->fresh()->current_uses)->toBe(1);
+
+    $second = $recording->record($cart, array_replace($payload, ['external_reference' => 'AUD-QUOTA-2']));
+
+    expect($second->commissionMinor)->toBe(1250)
+        ->and($promotion->fresh()->current_uses)->toBe(2);
 });
