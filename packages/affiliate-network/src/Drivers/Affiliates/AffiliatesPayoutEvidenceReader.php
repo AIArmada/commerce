@@ -28,6 +28,7 @@ final readonly class AffiliatesPayoutEvidenceReader implements CreatorPayoutEvid
         $root = null;
         $rootSeen = false;
         $adjustments = [];
+        $seenConversions = [];
 
         foreach ($rows as $row) {
             if (! is_array($row)) {
@@ -53,6 +54,13 @@ final readonly class AffiliatesPayoutEvidenceReader implements CreatorPayoutEvid
                 continue;
             }
 
+            $conversionId = $row['conversion_id'] ?? null;
+
+            if (! is_string($conversionId) || $conversionId === '' || isset($seenConversions[$conversionId])) {
+                return null;
+            }
+
+            $seenConversions[$conversionId] = true;
             $type = (string) ($row['conversion_type'] ?? 'purchase');
             $isRoot = ! in_array($type, ['adjustment', 'reversal'], true);
 
@@ -81,12 +89,9 @@ final readonly class AffiliatesPayoutEvidenceReader implements CreatorPayoutEvid
             $paidAt = $row['verified_paid_at'] ?? null;
             $confirmation = $row['settlement_confirmation_key'] ?? null;
             $payoutId = $row['payout_id'] ?? null;
-            $conversionId = $row['conversion_id'] ?? null;
-
             if (! is_string($paidAt) || $paidAt === ''
                 || ! is_string($confirmation) || $confirmation === ''
                 || ! is_string($payoutId) || $payoutId === ''
-                || ! is_string($conversionId) || $conversionId === ''
                 || ($row['payout_status'] ?? null) !== 'completed') {
                 return null;
             }
@@ -101,13 +106,7 @@ final readonly class AffiliatesPayoutEvidenceReader implements CreatorPayoutEvid
             );
 
             if ($type === 'adjustment' || $type === 'reversal') {
-                $key = $conversionId . '|' . $payoutId . '|' . $confirmation;
-
-                if (isset($adjustments[$key])) {
-                    return null;
-                }
-
-                $adjustments[$key] = $evidence;
+                $adjustments[] = $evidence;
             } else {
                 $root = $evidence;
             }

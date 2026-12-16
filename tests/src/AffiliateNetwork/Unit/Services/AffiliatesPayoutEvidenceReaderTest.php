@@ -72,3 +72,28 @@ it('requires leg, source and program identity for AffiliateLedger payout evidenc
     $source->rows = [allocationRow(['verified_paid_minor' => 0, 'allocation_linked' => true, 'allocation_valid' => false])];
     expect($reader->payoutsForObligation('aff-1', 'leg-1', 'EXT-1', 'MYR', 'offer-1', 'program-1'))->toBeNull();
 });
+
+it('rejects ambiguous adjustment conversion identities regardless of payout or amount', function (): void {
+    $source = new class
+    {
+        /** @var list<array<string, mixed>> */
+        public array $rows = [];
+
+        public function forSourceReference(string $reference): array
+        {
+            return $this->rows;
+        }
+    };
+    $reader = new AffiliatesPayoutEvidenceReader($source);
+    $adjustment = allocationRow(['conversion_id' => 'adjustment-1', 'conversion_type' => 'adjustment', 'commission_minor' => -200, 'verified_paid_minor' => -200]);
+    $otherPayout = array_merge($adjustment, ['payout_id' => 'payout-2', 'settlement_confirmation_key' => 'confirm-2']);
+    $unpaid = array_merge($adjustment, ['verified_paid_minor' => 0, 'allocation_linked' => false, 'allocation_valid' => false, 'payout_status' => null]);
+
+    $source->rows = [allocationRow(), $adjustment];
+    expect($reader->payoutsForObligation('aff-1', 'leg-1', 'EXT-1', 'MYR', 'offer-1', 'program-1'))?->toHaveCount(2);
+
+    foreach ([[$adjustment, $otherPayout], [$unpaid, $adjustment], [$adjustment, $unpaid]] as $duplicates) {
+        $source->rows = [allocationRow(), ...$duplicates];
+        expect($reader->payoutsForObligation('aff-1', 'leg-1', 'EXT-1', 'MYR', 'offer-1', 'program-1'))->toBeNull();
+    }
+});
