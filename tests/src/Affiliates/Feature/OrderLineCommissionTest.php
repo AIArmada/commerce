@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 use AIArmada\Affiliates\Features\Attribution\Api\CartAttribution;
 use AIArmada\Affiliates\Features\Conversions\Api\CartConversionRecording;
+use AIArmada\Affiliates\Features\Conversions\Api\ConversionMaturity;
 use AIArmada\Affiliates\Features\Conversions\Api\OrderLineRefundReversal;
+use AIArmada\Affiliates\Features\Conversions\Models\AffiliateBalance;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
+use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
+use AIArmada\Affiliates\Features\Conversions\States\QualifiedConversion;
 use AIArmada\Affiliates\Features\Conversions\States\RejectedConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ReversedConversion;
 use AIArmada\Affiliates\Features\Conversions\Support\OrderLineBasisCalculator;
@@ -226,4 +230,37 @@ test('native mixed line refunds ignore excluded quantities while preserving elig
 
     expect($conversion->children()->sole()->commission_minor)->toBe(-1000)
         ->and(AffiliateConversion::query()->findOrFail($other->id)->children()->count())->toBe(0);
+});
+
+test('native order maturity releases the net of held line refund adjustments', function (): void {
+    config()->set('affiliates.commissions.default_status', 'qualified');
+    config()->set('affiliates.commissions.auto_approve', false);
+
+    $order = lineOrderWithItems('ORD-NET-MATURITY', [
+        ['sku' => 'NET-MATURITY', 'quantity' => 2, 'total' => 20000],
+    ]);
+    $conversion = dispatchLineOrder('NET-MATURITY', $order);
+
+    expect($conversion->status->equals(QualifiedConversion::class))->toBeTrue()
+        ->and($conversion->commission_minor)->toBe(2000);
+
+    $adjustment = app(OrderLineRefundReversal::class)->reverseLines((string) $conversion->getKey(), [
+        ['order_line_key' => (string) $conversion->lines->sole()->order_line_key, 'quantity' => 1],
+    ], 'net-maturity-refund');
+
+    expect($adjustment->commission_minor)->toBe(-1000);
+
+    $conversion->forceFill(['mature_at' => now()->subDay()])->save();
+    expect(app(ConversionMaturity::class)->mature((string) $conversion->getKey()))->toBeTrue();
+
+    $balance = AffiliateBalance::query()->where('affiliate_id', $conversion->affiliate_id)
+        ->where('payer_reference', $conversion->payer_reference)
+        ->where('currency', $conversion->commission_currency)->sole();
+
+    expect($balance->available_minor)->toBe(1000)
+        ->and($balance->holding_minor)->toBe(0)
+        ->and($balance->lifetime_earnings_minor)->toBe(1000)
+        ->and($adjustment->fresh()->status->equals(ApprovedConversion::class))->toBeTrue()
+        ->and($adjustment->fresh()->held_minor)->toBe(0)
+        ->and(app(ConversionMaturity::class)->mature((string) $conversion->getKey()))->toBeFalse();
 });
