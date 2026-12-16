@@ -15,7 +15,7 @@ final readonly class CatalogProgramPage
         public bool $truncated = false,
         public ?string $revision = null,
         public ?int $total = null,
-        public bool $complete = true,
+        public bool $complete = false,
     ) {}
 
     public function hasMore(): bool

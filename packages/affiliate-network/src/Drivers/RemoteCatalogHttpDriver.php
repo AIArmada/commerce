@@ -95,7 +95,7 @@ final class RemoteCatalogHttpDriver implements CatalogReader
             $truncated,
             is_string($data['revision'] ?? null) ? $data['revision'] : null,
             is_int($data['total'] ?? null) ? $data['total'] : null,
-            $next === null && ! $truncated,
+            $next === null && ! $truncated && ($data['complete'] ?? false) === true,
         );
     }
 
@@ -161,7 +161,9 @@ final class RemoteCatalogHttpDriver implements CatalogReader
             return true;
         }
 
-        return false;
+        return ($data['next_cursor'] ?? null) === null
+            && ($data['complete'] ?? false) !== true
+            && ($data['subjects_complete'] ?? false) !== true;
     }
 
     private function token(SiteCatalogEndpoint $site): ?string

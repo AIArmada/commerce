@@ -28,7 +28,8 @@ function catalogPage(array $subjects, ?string $nextCursor = null, bool $hasMore 
         'creatives' => [],
         'subjects' => $subjects,
         'next_cursor' => $nextCursor,
-        'has_more' => $hasMore ? true : null,
+        'has_more' => $hasMore || $nextCursor !== null,
+        'complete' => ! $hasMore && $nextCursor === null,
     ], static fn (mixed $value): bool => $value !== null);
 }
 
@@ -182,11 +183,11 @@ it('archives removed programs only on a complete list, skips manual offers, and 
             if (str_ends_with($path, '/programs')) {
                 if ($phase === 1) {
                     return ($query['cursor'] ?? null) === 'second'
-                        ? Http::response(['data' => [['program_id' => 'prog-2']]])
+                        ? Http::response(['data' => [['program_id' => 'prog-2']], 'complete' => true])
                         : Http::response(['data' => [['program_id' => 'prog-1']], 'next_cursor' => 'second']);
                 }
 
-                return Http::response(['data' => [['program_id' => $phase === 2 ? 'prog-2' : 'prog-1']]]);
+                return Http::response(['data' => [['program_id' => $phase === 2 ? 'prog-2' : 'prog-1']], 'complete' => true]);
             }
 
             if (str_contains($path, '/programs/prog-2/catalog')) {
@@ -361,7 +362,7 @@ it('fences removed-program archival and final status against a newer site-wide g
             app(SitesApi::class)->beginSyncGeneration($site->id);
             app(RecordSiteSyncStatus::class)->execute($site->id, SiteSyncStatus::Ok);
 
-            return Http::response(['data' => []]);
+            return Http::response(['data' => [], 'complete' => true]);
         },
     ]);
 
@@ -388,7 +389,7 @@ it('reports failed removed-program archival as a partial sync', function (): voi
             throw new RuntimeException('Simulated archival failure.');
         }
     });
-    Http::fake(['https://merchant.test/api/catalog-empty/programs*' => Http::response(['data' => []])]);
+    Http::fake(['https://merchant.test/api/catalog-empty/programs*' => Http::response(['data' => [], 'complete' => true])]);
 
     $result = app(SyncSiteOffers::class)->execute($site->toRecord());
     expect($result['archived'])->toBe(0)

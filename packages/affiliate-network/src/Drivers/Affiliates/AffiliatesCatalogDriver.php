@@ -70,6 +70,11 @@ final class AffiliatesCatalogDriver implements CatalogReader
         $payload['revision'] = $revision;
         $payload['subjects_total'] = $total;
         $payload['subjects'] = $envelope['data'];
+        $payload['complete'] = $complete;
+        $payload['subjects_complete'] = $complete;
+        $payload['has_more'] = $hasMore;
+        $payload['next_cursor'] = $next;
+        $payload['truncated'] = ! $complete && $next === null;
 
         return new CatalogSubjectPage($payload, $next, ! $complete && $next === null);
     }

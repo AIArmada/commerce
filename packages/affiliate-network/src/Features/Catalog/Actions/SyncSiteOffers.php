@@ -126,6 +126,12 @@ final class SyncSiteOffers
                 $pages++;
                 $lastPageComplete = $page->complete;
 
+                if (($page->complete && ($page->nextCursor !== null || $page->truncated))
+                    || ($page->revision !== null && mb_trim($page->revision) === '')
+                    || ($page->total !== null && $page->total < 0)) {
+                    throw new InvalidArgumentException('Invalid catalog program completeness evidence.');
+                }
+
                 if ($pages === 1) {
                     $listRevision = $page->revision;
                     $listTotal = $page->total;
@@ -332,8 +338,16 @@ final class SyncSiteOffers
                 throw new InvalidArgumentException('Invalid catalog subject completeness evidence.');
             }
 
+            $affirmative = ($payload['complete'] ?? false) === true || ($payload['subjects_complete'] ?? false) === true;
+
+            if ($affirmative && ($page->truncated || ($payload['truncated'] ?? false) === true
+                || ($payload['incomplete'] ?? false) === true || ($payload['complete'] ?? true) === false
+                || ($payload['subjects_complete'] ?? true) === false)) {
+                throw new InvalidArgumentException('Conflicting catalog subject completeness evidence.');
+            }
+
             if (($payload['truncated'] ?? false) === true || ($payload['incomplete'] ?? false) === true
-                || ($page->nextCursor === null && (($payload['complete'] ?? true) === false || ($payload['subjects_complete'] ?? true) === false))) {
+                || ($page->nextCursor === null && ! $affirmative)) {
                 $incomplete = true;
             }
 
