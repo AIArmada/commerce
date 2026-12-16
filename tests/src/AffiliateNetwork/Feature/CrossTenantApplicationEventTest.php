@@ -31,6 +31,10 @@ use AIArmada\AffiliateNetwork\Features\Enrollment\Api\EnrollmentApi;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferApplication;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\FulfillConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\PostConversionLeg;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\RecordIntegrationSignal;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\RunSiteIntegrationHealth;
+use AIArmada\AffiliateNetwork\Features\Ledger\Models\IntegrationHealthSignal;
+use AIArmada\AffiliateNetwork\Features\Ledger\Queries\IntegrationHealthQuery;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\Affiliates\Contracts\MerchantLedger;
 use AIArmada\Affiliates\Data\ExternalConversion;
@@ -442,4 +446,28 @@ test('managed promotion assets retain the issuing grant across merchant and crea
     OwnerContext::withOwner($creator, function () use ($coupon): void {
         expect(AffiliatePromotionCode::query()->findOrFail($coupon->canonical_promotion_code_id)->revoked_at)->not->toBeNull();
     });
+});
+
+test('merchant integration health respects owner access and historical cutoffs', function (): void {
+    config(['affiliate-network.owner.enabled' => true]);
+    $merchant = User::factory()->create();
+    $other = User::factory()->create();
+    $site = OwnerContext::withOwner($merchant, fn (): AffiliateSite => AffiliateSite::factory()->verified()->forOwner($merchant)->create());
+    $query = app(IntegrationHealthQuery::class);
+    $health = app(RunSiteIntegrationHealth::class);
+
+    OwnerContext::withOwner($merchant, function () use ($site, $query): void {
+        $signal = app(RecordIntegrationSignal::class)->execute($site->id, 'request', 'failed', 'health-failure');
+        $cutoff = $signal->occurred_at->subSecond();
+        expect($query->forSite($site->id, $cutoff)['recent_failure_count'])->toBe(0)
+            ->and($query->forSite($site->id, $cutoff)['last_activity_at'])->toBeNull()
+            ->and($query->forSite($site->id)['recent_failure_count'])->toBe(1);
+    });
+
+    OwnerContext::withOwner($other, function () use ($site, $query, $health): void {
+        expect(fn () => $query->forSite($site->id))->toThrow(InvalidArgumentException::class)
+            ->and(fn () => $health->execute($site->id))->toThrow(InvalidArgumentException::class);
+    });
+
+    expect(IntegrationHealthSignal::query()->withoutOwnerScope()->where('site_id', $site->id)->count())->toBe(1);
 });

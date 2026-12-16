@@ -20,7 +20,7 @@ final readonly class RunSiteIntegrationHealth
 
     public function execute(string $siteId): IntegrationHealthSignal
     {
-        $site = $this->sites->findByIdUnscoped($siteId);
+        $site = $this->sites->findById($siteId);
 
         if ($site === null || ! $site->isVerified()) {
             throw new InvalidArgumentException('Integration health checks require a verified merchant site.');

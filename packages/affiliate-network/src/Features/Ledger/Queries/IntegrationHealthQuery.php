@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace AIArmada\AffiliateNetwork\Features\Ledger\Queries;
 
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\IntegrationHealthSignal;
+use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
 use Carbon\CarbonImmutable;
+use InvalidArgumentException;
 
 final class IntegrationHealthQuery
 {
@@ -14,8 +16,12 @@ final class IntegrationHealthQuery
      */
     public function forSite(string $siteId, ?CarbonImmutable $at = null): array
     {
+        if (app(SitesApi::class)->findById($siteId) === null) {
+            throw new InvalidArgumentException('Integration health requires an accessible merchant site.');
+        }
+
         $at ??= CarbonImmutable::now();
-        $signals = IntegrationHealthSignal::query()->withoutOwnerScope()->where('site_id', $siteId);
+        $signals = IntegrationHealthSignal::query()->where('site_id', $siteId)->where('occurred_at', '<=', $at);
         $lastCheck = (clone $signals)->where('kind', 'health_check')->orderByDesc('occurred_at')->first();
         $lastTestEvent = (clone $signals)->where('kind', 'test_event')->orderByDesc('occurred_at')->first();
         $lastSelfTest = (clone $signals)->where(function ($query): void {

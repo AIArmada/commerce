@@ -133,7 +133,11 @@ final readonly class HandleMerchantTestEvent
             idempotencyKey: $currentKey,
         );
 
-        return $this->response($signal, false);
+        if ($signal->site_id !== $siteId || ($signal->details['request_hash'] ?? null) !== $requestHash) {
+            throw new InvalidArgumentException('Test event reference conflicts with different simulated terms.');
+        }
+
+        return $this->response($signal, ! $signal->wasRecentlyCreated);
     }
 
     /** @return array<string, mixed> */

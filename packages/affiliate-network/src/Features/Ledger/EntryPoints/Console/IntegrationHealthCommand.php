@@ -8,6 +8,7 @@ use AIArmada\AffiliateNetwork\Contracts\NotificationDispatcher;
 use AIArmada\AffiliateNetwork\Data\NotificationPayload;
 use AIArmada\AffiliateNetwork\Features\Ledger\Queries\IntegrationHealthQuery;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
 
@@ -29,7 +30,8 @@ final class IntegrationHealthCommand extends Command
                 continue;
             }
 
-            $report = $query->forSite($site->id);
+            $owner = OwnerContext::fromTypeAndIdOrFail($site->ownerType, $site->ownerId);
+            $report = OwnerContext::withOwner($owner, fn (): array => $query->forSite($site->id));
 
             if ($report['recent_failure_count'] >= $threshold) {
                 $dispatcher->dispatchToOwner(
