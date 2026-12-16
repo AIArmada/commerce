@@ -459,10 +459,12 @@ final readonly class CreatorCommercialSummaryQuery
                     continue;
                 }
 
+                $payoutMinor = (int) $child->payout_minor;
+
                 if ($child->adjustment_sequence !== null) {
-                    $earned += (int) $child->payout_minor;
+                    $earned += $payoutMinor;
                 } elseif ($child->status === LegStatus::Reversed && isset($child->metadata['reverses_id'])) {
-                    $reversed += abs((int) $child->payout_minor);
+                    $reversed += abs($payoutMinor);
                 }
             }
         }
