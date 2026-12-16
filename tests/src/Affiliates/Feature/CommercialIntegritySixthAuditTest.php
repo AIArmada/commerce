@@ -1432,3 +1432,41 @@ test('capacity restored after an initial exhaustion commits the requested obliga
         ->and($commitment->fresh()->released_minor)->toBe(0)
         ->and($commitment->fresh()->outstandingMinor())->toBe(1000);
 });
+
+test('equivalent offset timestamps share daily budget scope and release all commitments', function (): void {
+    $program = sixthAuditProgram('sixth-utc-budget');
+    sixthAuditActivate($program, [
+        'budgets' => [
+            'currency' => 'USD',
+            'period' => 'daily',
+            'program_minor' => 1000,
+            'member_minor' => 1000,
+            'campaigns' => ['launch' => 1000],
+        ],
+    ], CarbonImmutable::parse('2026-01-01T00:00:00Z'));
+    $affiliate = sixthAuditAffiliate('SIX-UTC-BUDGET');
+
+    $first = sixthAuditRecord($affiliate, $program, 'SIX-UTC-1', [
+        'occurred_at' => CarbonImmutable::parse('2026-06-06T01:00:00+08:00'),
+        'campaign_key' => 'launch',
+    ]);
+    $second = sixthAuditRecord($affiliate, $program, 'SIX-UTC-2', [
+        'occurred_at' => CarbonImmutable::parse('2026-06-05T17:00:00Z'),
+        'campaign_key' => 'launch',
+    ]);
+    $conversion = AffiliateConversion::query()->findOrFail($first->id);
+
+    expect($conversion->budget_committed_minor)->toBe(1000)
+        ->and(AffiliateConversion::query()->findOrFail($second->id)->budget_committed_minor)->toBe(0);
+
+    $commitments = AffiliateBudgetCommitment::query()->where('program_id', (string) $program->getKey())->get();
+    expect($commitments)->toHaveCount(3)
+        ->and($commitments->pluck('period_start')->unique()->values()->all())->toBe(['2026-06-05']);
+
+    app(ConversionAdministration::class)->voidConversion((string) $conversion->getKey(), 'release UTC budget');
+
+    foreach ($commitments as $commitment) {
+        expect($commitment->fresh()->outstandingMinor())->toBe(0)
+            ->and($commitment->fresh()->committed_count)->toBe(0);
+    }
+});

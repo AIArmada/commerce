@@ -21,6 +21,7 @@ use AIArmada\Affiliates\Features\Conversions\Api\PurchaseHistoryStatus;
 use AIArmada\Affiliates\Features\Conversions\Api\RenewalEvidenceRecord;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
+use AIArmada\Affiliates\Features\Conversions\States\PendingConversion;
 use AIArmada\Affiliates\Features\Conversions\States\QualifiedConversion;
 use AIArmada\Affiliates\Features\Conversions\Support\MinorApportioner;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
@@ -481,13 +482,14 @@ test('accepted policy blocks configured and direct approval until qualification 
     ]);
     $conversion = AffiliateConversion::query()->findOrFail($data->id);
 
-    expect($conversion->status->equals(QualifiedConversion::class))->toBeTrue()
+    expect($conversion->status->equals(PendingConversion::class))->toBeTrue()
         ->and(fn () => $conversion->forceFill(['status' => ApprovedConversion::class])->save())->toThrow(LogicException::class);
 
     $qualification = app(ConversionQualification::class);
     $qualification->recordQualificationEvent($data->id, 'delivered', CarbonImmutable::now()->subDays(3));
     $conversion->refresh();
-    expect($conversion->forceFill(['status' => ApprovedConversion::class])->save())->toBeTrue();
+    expect($conversion->status->equals(QualifiedConversion::class))->toBeTrue()
+        ->and($conversion->forceFill(['status' => ApprovedConversion::class])->save())->toBeTrue();
 
     $qualification->placeHold($data->id, 'chargeback review');
     $connection = $conversion->getConnection();
