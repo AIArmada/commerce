@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentAffiliates\Features\Conversions\EntryPoints\Filament\Resources;
 
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateBudgetCommitment;
+use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\FilamentAffiliates\Features\Conversions\EntryPoints\Filament\Resources\AffiliateBudgetCommitmentResource\Pages\ListAffiliateBudgetCommitments;
 use AIArmada\FilamentAffiliates\Features\Conversions\EntryPoints\Filament\Resources\AffiliateBudgetCommitmentResource\Pages\ViewAffiliateBudgetCommitment;
@@ -16,6 +17,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
@@ -30,6 +32,11 @@ final class AffiliateBudgetCommitmentResource extends Resource
     protected static ?string $modelLabel = 'budget commitment';
 
     protected static ?string $pluralModelLabel = 'budget commitments';
+
+    public static function getEloquentQuery(): Builder
+    {
+        return OwnerUiScope::apply(parent::getEloquentQuery(), includeGlobal: false);
+    }
 
     public static function getNavigationGroup(): string | UnitEnum | null
     {
