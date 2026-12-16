@@ -130,7 +130,7 @@ final readonly class ReserveConversionFunding
         }
 
         if ($site->prepaidBalanceMinor === null) {
-            if ($commissionDelta > 0 && $legId !== null) {
+            if ($legId !== null) {
                 $this->createReservation($siteId, $legId, $commissionCurrency, $commissionDelta, $reference ?? ('adjust:' . $legId), $at, 0);
             }
 
@@ -144,7 +144,7 @@ final readonly class ReserveConversionFunding
         $balance = $this->sites->adjustPrepaidBalance($siteId, -$commissionDelta);
         $this->recordMovement($siteId, $commissionCurrency, 'adjustment', -$commissionDelta, $balance, $legId, $reference, $at);
 
-        if ($commissionDelta > 0 && $legId !== null) {
+        if ($legId !== null) {
             $this->createReservation($siteId, $legId, $commissionCurrency, $commissionDelta, $reference ?? ('adjust:' . $legId), $at, $commissionDelta);
         }
     }
