@@ -123,7 +123,7 @@ final readonly class ReserveConversionFunding
 
             if ($credit > 0) {
                 if ($site->budgetCurrency !== null && mb_strtoupper($site->budgetCurrency) !== $commissionCurrency) {
-                    throw new InvalidArgumentException('Actual funding credit currency does not match merchant funding currency.');
+                    throw new InvalidArgumentException('Commission currency does not match merchant funding currency.');
                 }
 
                 $balance = $this->sites->adjustPrepaidBalance($siteId, $credit);
@@ -252,7 +252,7 @@ final readonly class ReserveConversionFunding
 
         if ($fundedMinor > 0) {
             if (! $currencyMatches) {
-                throw new InvalidArgumentException('Actual funding release currency does not match merchant funding currency.');
+                throw new InvalidArgumentException('Commission currency does not match merchant funding currency.');
             }
 
             $balance = $this->sites->adjustPrepaidBalance($siteId, $fundedMinor);
@@ -325,7 +325,7 @@ final readonly class ReserveConversionFunding
         }
 
         if ($site->budgetCurrency !== null && mb_strtoupper($site->budgetCurrency) !== $currency) {
-            throw new InvalidArgumentException('Actual funding reversal currency does not match merchant funding currency.');
+            throw new InvalidArgumentException('Commission currency does not match merchant funding currency.');
         }
 
         $balance = $this->sites->adjustPrepaidBalance($siteId, -$credited);
