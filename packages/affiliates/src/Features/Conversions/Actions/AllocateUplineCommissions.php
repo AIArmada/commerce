@@ -17,6 +17,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Events\Dispatcher;
+use LogicException;
 
 final readonly class AllocateUplineCommissions
 {
@@ -150,7 +151,7 @@ final readonly class AllocateUplineCommissions
                                     'owner_id' => $current->reference->ownerId,
                                 ]);
                                 if (! $model->save()) {
-                                    throw new \LogicException('Upline conversion persistence was cancelled.');
+                                    throw new LogicException('Upline conversion persistence was cancelled.');
                                 }
 
                                 $this->accounting->handle($model);
