@@ -193,14 +193,18 @@ test('native mixed line refunds ignore excluded quantities while preserving elig
     $excluded = (string) $conversion->lines->firstWhere('sku', 'EXCLUDED-SKU')->order_line_key;
     $reversal = app(OrderLineRefundReversal::class);
     $otherAffiliate = lineAffiliate('LINE-UNRELATED-REFUND');
-    $other = app(CartConversionRecording::class)->record(app('cart')->getCurrentCart(), [
+    $other = app(CartConversionRecording::class)->recordForOrderPayload([
         'affiliate_id' => (string) $otherAffiliate->getKey(),
+        'subject_key' => 'unrelated:' . $order->getKey(),
+        'subject_instance' => 'order',
         'external_reference' => $order->order_number,
         'subtotal' => 20000,
         'total' => 20000,
         'commission_currency' => 'USD',
         'lines' => [['key' => $good, 'quantity' => 2, 'unit_price_minor' => 10000]],
     ]);
+
+    expect($other->id)->not->toBe((string) $conversion->getKey());
 
     expect($reversal->reverseLines((string) $conversion->getKey(), [['order_line_key' => $excluded, 'quantity' => 1]], 'excluded-only'))->toBeNull()
         ->and($conversion->children()->count())->toBe(0)
