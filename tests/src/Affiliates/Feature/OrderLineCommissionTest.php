@@ -180,3 +180,34 @@ test('rejected and reversed conversions never generate line clawbacks from order
 
     expect($conversion->children()->count())->toBe(0);
 })->with([RejectedConversion::class, ReversedConversion::class]);
+
+test('native mixed line refunds ignore excluded quantities while preserving eligible clawbacks', function (): void {
+    config()->set('affiliates.commissions.line_pricing.excluded', ['skus' => ['EXCLUDED-SKU']]);
+    $order = lineOrderWithItems('ORD-MIXED-REFUND', [
+        ['sku' => 'GOOD-SKU', 'quantity' => 2, 'total' => 20000],
+        ['sku' => 'EXCLUDED-SKU'],
+    ]);
+    $conversion = dispatchLineOrder('LINE-MIXED-REFUND', $order);
+    $good = (string) $conversion->lines->firstWhere('sku', 'GOOD-SKU')->order_line_key;
+    $excluded = (string) $conversion->lines->firstWhere('sku', 'EXCLUDED-SKU')->order_line_key;
+    $reversal = app(OrderLineRefundReversal::class);
+
+    expect($reversal->reverseLines((string) $conversion->getKey(), [['order_line_key' => $excluded, 'quantity' => 1]], 'excluded-only'))->toBeNull()
+        ->and($conversion->children()->count())->toBe(0)
+        ->and(fn () => $reversal->reverseLines((string) $conversion->getKey(), [['order_line_key' => $excluded, 'quantity' => 2]], 'invalid-excluded'))->toThrow(InvalidArgumentException::class);
+
+    $refund = OrderRefund::create([
+        'order_id' => $order->getKey(),
+        'gateway' => 'manual',
+        'amount' => 20000,
+        'currency' => $order->currency,
+        'reason' => 'mixed refund',
+        'metadata' => ['affiliate_lines' => [
+            ['order_line_key' => $good, 'quantity' => 1],
+            ['order_line_key' => $excluded, 'quantity' => 1],
+        ]],
+    ]);
+    event(new OrderRefundRecorded($order, 20000, 'mixed refund', (string) $refund->getKey(), now()->toIso8601String()));
+
+    expect($conversion->children()->sole()->commission_minor)->toBe(-1000);
+});

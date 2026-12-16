@@ -140,6 +140,7 @@ final readonly class ReadPayoutAllocationEvidence implements PayoutAllocationEvi
             'payout_reference' => $payout?->reference,
             'payout_status' => $payoutStatus,
             'allocation_valid' => $allocationValid,
+            'allocation_linked' => $conversion->affiliate_payout_id !== null && ($payout === null || $createdByAsOf),
             'allocated_at' => $allocationOpen ? $payoutCreatedAt->toIso8601String() : null,
             'verified_paid_at' => $verifiedPaidAt !== null ? $verifiedPaidAt->toIso8601String() : null,
             'settlement_confirmation_key' => $verifiedConfirmationKey,
