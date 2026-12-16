@@ -37,9 +37,25 @@ final class TerminateOfferAgreement
                 throw new InvalidArgumentException('Only accepted commercial agreements can be terminated.');
             }
 
+            $now = CarbonImmutable::now();
+            $successors = AffiliateOfferAgreement::query()
+                ->where('offer_id', $agreement->offer_id)
+                ->where('affiliate_id', $agreement->affiliate_id)
+                ->where('version', '>', $agreement->version)
+                ->whereNotNull('accepted_at')
+                ->get();
+
+            foreach ($successors as $successor) {
+                $start = $successor->effectiveStart();
+
+                if ($start !== null && $start->lte($now) && ($successor->terminated_at === null || $successor->terminated_at->gt($start))) {
+                    throw new InvalidArgumentException('Superseded commercial agreements cannot be terminated.');
+                }
+            }
+
             if (! $agreement->forceFill([
                 'status' => AgreementStatus::Terminated,
-                'terminated_at' => CarbonImmutable::now(),
+                'terminated_at' => $now,
                 'termination_reason' => $reason === null ? null : mb_trim($reason),
                 'terminated_by' => $actorReference,
             ])->save()) {
