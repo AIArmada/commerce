@@ -324,14 +324,20 @@ final class ReportNetworkConversionController extends Controller
                 $offer->managedProgramId !== null,
             );
         } catch (CommercialEventConflict $exception) {
+            $signals->execute($site->id, 'request', 'failed', 'report:conflict');
+
             return response()->json(['message' => $exception->getMessage()], 409);
         } catch (InvalidArgumentException $exception) {
+            $signals->execute($site->id, 'request', 'failed', 'report:invalid');
+
             return response()->json(['message' => $exception->getMessage()], 422);
         }
 
         $status = $decision['attribution_winner'] === 'engine' ? LegStatus::Superseded : LegStatus::Posted;
 
         if ($status !== LegStatus::Superseded && $offer->managedProgramId === null && $externalCommission === null) {
+            $signals->execute($site->id, 'request', 'failed', 'report:missing_external_commission');
+
             return response()->json(['message' => 'External programs require a commission amount, currency and merchant evidence reference.'], 422);
         }
 
@@ -361,6 +367,10 @@ final class ReportNetworkConversionController extends Controller
                 sourceEvidence: $sourceEvidence,
                 authenticatedSiteId: $site->id,
             );
+        } catch (CommercialEventConflict $exception) {
+            $signals->execute($site->id, 'request', 'failed', 'report:conflict');
+
+            return response()->json(['message' => $exception->getMessage()], 409);
         } catch (AffiliateProfileRequired $exception) {
             $signals->execute($site->id, 'request', 'failed', 'report:affiliate_profile_required');
 
