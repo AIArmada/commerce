@@ -467,6 +467,13 @@ it('separates creator breakdown currencies and marks AffiliateLedger paid eviden
     $ledgerSite = roadmapSite(['prepaid_balance_minor' => null]);
     $ledgerOffer = roadmapOffer($ledgerSite, ['payout_operator' => PayoutOperator::AffiliateLedger]);
     $ledgerLeg = roadmapLeg($ledgerOffer, 'LEDGER-EVID-1', 1000, (string) $affiliate->getKey());
+    app()->instance(\AIArmada\AffiliateNetwork\Contracts\CreatorPayoutEvidenceReader::class, new class implements \AIArmada\AffiliateNetwork\Contracts\CreatorPayoutEvidenceReader
+    {
+        public function payoutsForObligation(string $affiliateId, string $legId, string $externalReference, string $currency, ?string $sourceReference = null, ?string $managedProgramId = null): ?array
+        {
+            return null;
+        }
+    });
     $withoutReader = app(CreatorCommercialSummaryQuery::class)->for((string) $affiliate->getKey())['MYR'];
 
     expect($withoutReader->paidEvidenceUnknown)->toBeTrue()
