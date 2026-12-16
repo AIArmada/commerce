@@ -1368,3 +1368,20 @@ it('rejects stale scope writes and unavailable occurrence destinations', functio
 
     expect($location->fresh()->event_occurrence_id)->toBe($second->id);
 });
+
+it('retains a location and its facilities when its previous occurrence is deleted', function (): void {
+    $event = Event::factory()->create();
+    $previous = EventOccurrence::factory()->create(['event_id' => $event->id]);
+    $current = EventOccurrence::factory()->create(['event_id' => $event->id]);
+    $location = EventLocation::factory()->create(['event_id' => $event->id, 'event_occurrence_id' => $previous->id]);
+    $facility = EventFacility::factory()->create([
+        'event_id' => $event->id,
+        'event_location_id' => $location->id,
+        'facility_type_id' => createVenueFacilityType()->id,
+    ]);
+
+    expect($location->update(['event_occurrence_id' => $current->id]))->toBeTrue()
+        ->and($previous->delete())->toBeTrue()
+        ->and($location->fresh()->event_occurrence_id)->toBe($current->id)
+        ->and($facility->fresh()->event_location_id)->toBe($location->id);
+});

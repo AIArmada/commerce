@@ -15,6 +15,7 @@ use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
 use AIArmada\Events\Features\Registrations\Actions\RegisterForFreeAction;
 use AIArmada\Events\Features\Registrations\Models\EventRegistration;
+use AIArmada\Events\Features\Venues\Actions\DeleteVenuesScopeDependents;
 use AIArmada\Events\Features\Venues\Actions\GuardVenueSpaceDeletionAction;
 use AIArmada\Events\Features\Venues\Actions\SyncVenueFacilitiesAction;
 use AIArmada\Events\Features\Venues\Models\EventFacility;
@@ -565,14 +566,21 @@ it('serializes location deletion and facility writers and preserves native commi
             $moveFrom = EventOccurrence::factory()->create(['event_id' => $event->id]);
             $moveTo = EventOccurrence::factory()->create(['event_id' => $event->id]);
             $moving = EventLocation::factory()->create(['event_id' => $event->id, 'event_occurrence_id' => $moveFrom->id]);
+            $deleteScope = static fn (string $id): bool => DB::transaction(static function () use ($id): bool {
+                $occurrence = EventOccurrence::query()->findOrFail($id);
+                app(GuardEventOccurrenceDeletionAction::class)->handle($occurrence);
+                app(DeleteVenuesScopeDependents::class)->deleteForScope('occurrence', $id);
 
-            $first->transaction(function () use ($moving, $moveFrom, $moveTo): void {
+                return EventOccurrence::query()->whereKey($id)->delete() === 1;
+            });
+
+            $first->transaction(function () use ($moving, $moveFrom, $moveTo, $deleteScope): void {
                 expect($moving->update(['event_occurrence_id' => $moveTo->id]))->toBeTrue();
 
                 DB::setDefaultConnection('events_location_second');
 
                 try {
-                    expect(fn () => EventOccurrence::query()->findOrFail($moveFrom->id)->delete())->toThrow(QueryException::class, '55P03');
+                    expect(fn () => $deleteScope($moveFrom->id))->toThrow(QueryException::class, '55P03');
                 } finally {
                     DB::setDefaultConnection('events_location_first');
                 }
@@ -581,7 +589,7 @@ it('serializes location deletion and facility writers and preserves native commi
             DB::setDefaultConnection('events_location_second');
 
             try {
-                expect(EventOccurrence::query()->findOrFail($moveFrom->id)->delete())->toBeTrue()
+                expect($deleteScope($moveFrom->id))->toBeTrue()
                     ->and(EventLocation::query()->findOrFail($moving->id)->event_occurrence_id)->toBe($moveTo->id);
             } finally {
                 DB::setDefaultConnection('events_location_first');
@@ -589,8 +597,8 @@ it('serializes location deletion and facility writers and preserves native commi
 
             $destination = EventOccurrence::factory()->create(['event_id' => $event->id]);
 
-            $first->transaction(function () use ($destination, $moving): void {
-                expect($destination->delete())->toBeTrue();
+            $first->transaction(function () use ($destination, $moving, $deleteScope): void {
+                expect($deleteScope($destination->id))->toBeTrue();
 
                 DB::setDefaultConnection('events_location_second');
 
