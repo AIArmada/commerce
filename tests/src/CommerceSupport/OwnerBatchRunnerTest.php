@@ -209,6 +209,22 @@ it('preserves resolved tenant and explicit global contexts in disabled owner bat
         ->and(OwnerContext::resolve()?->getKey())->toBe($owner->getKey());
 });
 
+it('rejects an invalid resolver instead of escalating disabled batches to global context', function (): void {
+    batchRunnerWithoutOwner();
+    config()->set('batch_runner_test.owner.enabled', false);
+    app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver(new User));
+    $runner = new OwnerBatchRunner(BatchRunnerFixture::class, 'batch_runner_test.owner');
+    $callCount = 0;
+    $callback = function () use (&$callCount): void {
+        $callCount++;
+    };
+
+    expect(fn () => $runner->run($callback))->toThrow(InvalidArgumentException::class, 'A persisted record is required.')
+        ->and(fn () => $runner->forEach($callback))->toThrow(InvalidArgumentException::class, 'A persisted record is required.')
+        ->and($callCount)->toBe(0)
+        ->and(OwnerContext::hasOverride())->toBeFalse();
+});
+
 it('restores absent owner context when a disabled batch callback throws', function (): void {
     batchRunnerWithoutOwner();
     config()->set('batch_runner_test.owner.enabled', false);
