@@ -6,6 +6,7 @@ namespace AIArmada\Affiliates\Features\Programs\Actions;
 
 use AIArmada\Affiliates\Enums\MembershipStatus;
 use AIArmada\Affiliates\Events\AffiliateTierUpgraded;
+use AIArmada\Affiliates\Exceptions\FinancialValuationUnavailable;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfile;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
 use AIArmada\Affiliates\Features\Programs\Api\MembershipRecord;
@@ -70,7 +71,11 @@ final readonly class UpgradeProgramTier implements ProgramTierManagement
             ->select(['id', 'affiliate_id'])
             ->chunkById(100, function ($memberships) use ($program, $tiers, &$upgraded): void {
                 foreach ($memberships as $membership) {
-                    $upgraded += (int) $this->processMembership($membership->id, $membership->affiliate_id, $program, $tiers);
+                    try {
+                        $upgraded += (int) $this->processMembership($membership->id, $membership->affiliate_id, $program, $tiers);
+                    } catch (FinancialValuationUnavailable $exception) {
+                        logger()->warning('Affiliate program tier valuation deferred.', ['membership_id' => $membership->id, 'message' => $exception->getMessage()]);
+                    }
                 }
             });
 

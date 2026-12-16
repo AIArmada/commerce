@@ -176,6 +176,11 @@ it('PerformanceOverviewWidget refuses to trend mixed-currency revenue without ra
     $stats = $method->invoke($widget);
 
     expect($stats[1]->getDescription())->toBe('Mixed currencies — set exchange rates');
+
+    $totals = (new ReflectionMethod(PerformanceOverviewWidget::class, 'computeStats'))->invoke($widget, null);
+    expect($totals['this_month_revenue'])->toBeNull()
+        ->and($totals['last_month_revenue'])->toBeNull()
+        ->and($totals['this_month_commission'])->toBeNull();
 });
 
 it('RealTimeActivityWidget shows neutral reference semantics', function (): void {

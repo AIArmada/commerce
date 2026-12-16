@@ -109,6 +109,16 @@ final readonly class DailyStatsQuery implements DailyStatsReader
         $revenue = $converter->totalMinor($revenueByCurrency, $reference, $to);
         $commission = $converter->totalMinor($commissionByCurrency, $reference, $to);
 
+        if ($revenue === null || $commission === null) {
+            $revenue = null;
+            $commission = null;
+            $epc = null;
+            $converted = false;
+        } else {
+            $epc = $clicks > 0 ? $commission / $clicks : null;
+            $converted = true;
+        }
+
         return [
             'clicks' => $clicks,
             'unique_clicks' => $uniqueClicks,
@@ -117,10 +127,10 @@ final readonly class DailyStatsQuery implements DailyStatsReader
             'revenue_cents' => $revenue,
             'commission_cents' => $commission,
             'currency' => $reference,
-            'converted' => $revenue !== null && $commission !== null,
+            'converted' => $converted,
             'by_currency' => $byCurrency,
             'conversion_rate' => $clicks > 0 ? $conversions / $clicks : 0,
-            'epc_cents' => $clicks > 0 && $commission !== null ? $commission / $clicks : null,
+            'epc_cents' => $epc,
         ];
     }
 

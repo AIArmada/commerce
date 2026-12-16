@@ -16,6 +16,9 @@ use AIArmada\Affiliates\Features\Identity\Api\AffiliateBonusReader;
 use AIArmada\Affiliates\Support\BonusConfig;
 use AIArmada\Affiliates\Support\RevenueVolume;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
+use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
+use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Carbon\CarbonImmutable;
@@ -69,6 +72,9 @@ final readonly class CalculatePerformanceBonuses implements PerformanceBonusCalc
         }
 
         $currencies = app(AffiliateBonusReader::class)->currencies(array_values(array_unique(array_column($bonuses, 'affiliate_id'))), $includeGlobal);
+        $ownerConfig = OwnerScopeConfigFactory::fromConfig('affiliates.owner');
+        $crossScopePreview = $includeGlobal && ! OwnerScopeOverride::suppressIncludeGlobal()
+            && $ownerConfig->enabled && OwnerContext::resolveConfigured($ownerConfig) !== null;
 
         foreach ($bonuses as &$bonus) {
             if (! array_key_exists($bonus['affiliate_id'], $currencies)) {
@@ -78,6 +84,10 @@ final readonly class CalculatePerformanceBonuses implements PerformanceBonusCalc
             $bonus['currency'] = MoneyFormatter::normalizeCurrency($currencies[$bonus['affiliate_id']] ?? RevenueVolume::default());
             $bonus['metrics']['observed_from'] = $from->format('Y-m-d\TH:i:s.uP');
             $bonus['metrics']['observed_until'] = $to->format('Y-m-d\TH:i:s.uP');
+
+            if ($crossScopePreview) {
+                $bonus['metrics']['cross_scope_preview'] = true;
+            }
         }
 
         unset($bonus);
@@ -324,6 +334,7 @@ final readonly class CalculatePerformanceBonuses implements PerformanceBonusCalc
             [ConversionStatus::Approved->value],
             $includeGlobal,
             inclusiveUntil: true,
+            explicitGlobal: true,
         ) as $row) {
             $totals[$row->currency] = $row->revenueMinor;
         }

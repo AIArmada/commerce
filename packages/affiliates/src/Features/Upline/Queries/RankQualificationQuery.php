@@ -33,7 +33,7 @@ final readonly class RankQualificationQuery
 
         foreach ($ranks->get() as $rank) {
             $currency = $rank->currencyCode();
-            $values = $metrics[$currency] ??= $this->calculateMetrics($affiliate, $from, $currency, $asOf);
+            $values = $metrics[$currency] ??= $this->qualificationMetrics($affiliate, $from, $currency, $asOf);
 
             if ($rank->meetsQualification($values['personal_sales'], $values['team_sales'], $values['active_downlines'])) {
                 return $rank;
@@ -53,6 +53,19 @@ final readonly class RankQualificationQuery
         }
 
         return $query;
+    }
+
+    /** @return array{personal_sales: int, team_sales: int, active_downlines: int} */
+    private function qualificationMetrics(AffiliateProfile $affiliate, CarbonImmutable $from, string $currency, CarbonImmutable $asOf): array
+    {
+        $reference = $affiliate->currency !== null && mb_trim($affiliate->currency) !== '' ? mb_strtoupper(mb_trim($affiliate->currency)) : RevenueVolume::default();
+        $revenue = $this->conversions->revenueWindow($affiliate->reference->id, $reference, spl_object_id((new AffiliateRank)->getConnection()), $from, $asOf, includeLifetime: false);
+
+        return [
+            'personal_sales' => RevenueVolume::measurableIn($revenue->personalByCurrency, $currency, $asOf),
+            'team_sales' => $this->upline->teamSales($affiliate->reference->id, $from, $asOf, $currency),
+            'active_downlines' => $this->upline->activeDownlineCount($affiliate->reference->id),
+        ];
     }
 
     /** @return array{personal_sales: int, team_sales: int, active_downlines: int, lifetime_value: int} */

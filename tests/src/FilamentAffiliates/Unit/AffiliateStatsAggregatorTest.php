@@ -102,6 +102,8 @@ test('stats widget aggregator refuses to blend mixed-currency commissions withou
     $stats = app(AffiliateStatsAggregator::class)->overview();
 
     expect($stats['pending_commission_minor'])->toBeNull()
+        ->and($stats['paid_commission_minor'])->toBeNull()
+        ->and($stats['total_commission_minor'])->toBeNull()
         ->and($stats['commission_converted'])->toBeFalse()
         ->and($stats['commission_by_currency'])->toHaveKeys(['USD', 'MYR']);
 });

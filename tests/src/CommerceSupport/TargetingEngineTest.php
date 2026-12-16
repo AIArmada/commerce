@@ -209,7 +209,10 @@ it('preserves typed evaluator failures through nested expressions and direct ent
     expect($engine->evaluateExpression(['not' => ['or' => [$invalid, $nonMatch]]], $context))->toBeFalse()
         ->and($engine->evaluateExpression(['not' => ['and' => [$invalid, $match]]], $context))->toBeFalse()
         ->and($engine->evaluateExpression(['not' => ['not' => $invalid]], $context))->toBeFalse()
-        ->and($engine->evaluateExpression(['or' => [$match, $invalid]], $context))->toBeTrue()
+        ->and($engine->evaluateExpression(['or' => [$match, $invalid]], $context))->toBeFalse()
+        ->and($engine->evaluateExpression(['or' => [$invalid, $match]], $context))->toBeFalse()
+        ->and($engine->evaluateExpression(['not' => ['and' => [$nonMatch, $invalid]]], $context))->toBeFalse()
+        ->and($engine->evaluateAny([$match, $invalid], $context))->toBeFalse()
         ->and($engine->evaluateAny([$invalid, $match], $context))->toBeFalse()
         ->and($engine->evaluateRule($invalid, $context))->toBeFalse();
 });
@@ -308,4 +311,23 @@ it('rejects absent and conflicting operands before negation while preserving exp
     }
 
     expect($engine->validate(['rules' => [['type' => 'metadata', 'key' => 'membership', 'operator' => '=', 'value' => null]]]))->toBeEmpty();
+});
+
+it('rejects reversed ranges and ambiguous temporal operands before negation', function (): void {
+    $engine = new TargetingEngine;
+    $context = new TargetingContext(null);
+    $nonMatch = ['type' => 'cart_value', 'operator' => '>', 'value' => 5000];
+
+    foreach ([
+        ['type' => 'date_range', 'operator' => 'between', 'start' => '2026-12-31', 'end' => '2026-01-01'],
+        ['type' => 'date_range', 'operator' => 'between', 'start' => '2026-01-01', 'start_date' => '2026-02-01', 'end' => '2026-12-31'],
+        ['type' => 'time_window', 'start' => "09:00\n", 'end' => '17:00'],
+        ['type' => 'time_window', 'start' => '09:00', 'start_time' => '10:00', 'end' => '17:00'],
+        ['type' => 'day_of_week', 'days' => ['mon'], 'values' => ['tue']],
+        ['type' => 'day_of_week', 'days' => ['day' => 'mon']],
+    ] as $invalid) {
+        expect($engine->validate(['mode' => 'custom', 'expression' => $invalid]))->not->toBeEmpty()
+            ->and($engine->evaluateExpression(['not' => ['and' => [$nonMatch, $invalid]]], $context))->toBeFalse()
+            ->and($engine->evaluateExpression(['not' => ['and' => [$invalid, $nonMatch]]], $context))->toBeFalse();
+    }
 });

@@ -346,7 +346,7 @@ $awarded = app(\AIArmada\Affiliates\Features\Conversions\Api\PerformanceBonusPos
 $leaderboard = $service->getLeaderboard($from, $to, 10);
 ```
 
-The query returns native arrays and uses approved conversions and treats `value_minor` as the revenue field.
+The query returns native arrays and uses approved conversions and treats `value_minor` as the revenue field. Default bonus calculation uses the previous closed month. An explicit include-global calculation may preview tenant and global candidates together, using the current calculation context; cross-scope previews are non-postable. Actual awards must be calculated and posted separately in each exact owner scope, including explicit global scope. The public leaderboard is a reporting-only view, not an award qualification input; it returns a common currency and conversion indicator, and refuses to rank any partial or unrepresentable currency valuation.
 
 ## AttributionDistribution
 
