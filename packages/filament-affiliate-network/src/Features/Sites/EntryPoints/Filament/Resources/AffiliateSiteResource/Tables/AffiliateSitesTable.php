@@ -145,6 +145,7 @@ final class AffiliateSitesTable
                             ->send();
                     }),
                 Actions\Action::make('run_integration_health')
+                    ->visible(fn (AffiliateSite $record): bool => $record->isVerified())
                     ->label('Run Integration Health Check')
                     ->icon('heroicon-o-heart')
                     ->color('info')
@@ -240,7 +241,7 @@ final class AffiliateSitesTable
      */
     private static function withSiteOwner(AffiliateSite $record, callable $callback): mixed
     {
-        $owner = OwnerContext::fromTypeAndId($record->owner_type, $record->owner_id);
+        $owner = OwnerContext::fromTypeAndIdOrFail($record->owner_type, $record->owner_id);
 
         return OwnerContext::withOwner($owner, $callback);
     }
