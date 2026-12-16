@@ -19,6 +19,7 @@ use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Reporting\Models\SignalDailyActor;
 use AIArmada\Signals\Features\Reporting\Models\SignalHourlyActor;
 use AIArmada\Signals\Features\Reporting\Models\SignalProjectionWork;
+use AIArmada\Signals\Features\Reporting\Models\SignalReportExportArtifact;
 use AIArmada\Signals\SignalsServiceProvider;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -222,6 +223,9 @@ abstract class SignalsEngineTestCase extends Orchestra
                 || ! Schema::connection($this->engineConnection)->hasTable((new SignalDailyActor)->getTable())
                 || ! Schema::connection($this->engineConnection)->hasTable((new SignalHourlyActor)->getTable())
                 || ! Schema::connection($this->engineConnection)->hasColumn((new SignalProjectionWork)->getTable(), 'work_kind')
+                || ! Schema::connection($this->engineConnection)->hasTable((new SignalReportExportArtifact)->getTable())
+                || ! Schema::connection($this->engineConnection)->hasColumn((new SignalReportExportArtifact)->getTable(), 'write_started_at')
+                || ! Schema::connection($this->engineConnection)->hasColumn((new SignalReportExportArtifact)->getTable(), 'writer_terminated_at')
                 || ! Schema::connection($this->engineConnection)->hasTable((new SignalInbox)->getTable())
                 || ! Schema::connection($this->engineConnection)->hasTable((new SignalConsent)->getTable())
                 || ! Schema::connection($this->engineConnection)->hasIndex((new SignalIdentity)->getTable(), 'signal_identity_consent_anon_unique')

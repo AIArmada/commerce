@@ -15,7 +15,9 @@ use AIArmada\Rewards\Features\Programs\Models\RewardProgramVersion;
 use AIArmada\Rewards\Features\Programs\Queries\RewardVersionResolver;
 use AIArmada\Rewards\Tests\Core\Support\RewardCoreTestFixtures;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
+use AIArmada\Signals\Features\Ingestion\Actions\ProcessSignalInbox;
 use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
+use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Support\CommerceSignalsIntegrationRegistrar;
 use AIArmada\Signals\Features\Ingestion\Support\RequestConsentTokenResolver;
@@ -95,6 +97,7 @@ it('records actual reward program publications only with consent and preserves t
         $at = CarbonImmutable::now()->startOfSecond();
         $first = $publish->handle($program, $at, RewardCoreTestFixtures::rules(), RewardCoreTestFixtures::terms(), publishedAt: $at);
         expect($first->version)->toBe(1)
+            ->and(SignalInbox::query()->where('tracked_property_id', $property->id)->count())->toBe(0)
             ->and($property->events()->count())->toBe(0);
 
         request()->attributes->set('signals.consent_token', $consent->grant($property->id, 'reward-producer', ['analytics'], $at->addDay()));
@@ -102,14 +105,18 @@ it('records actual reward program publications only with consent and preserves t
 
         expect(fn () => DB::transaction(function () use ($program, $publish, $property, $next): void {
             $publish->handle($program, $next, RewardCoreTestFixtures::rules(), RewardCoreTestFixtures::terms(), publishedAt: $next);
-            expect($property->events()->where('event_name', 'reward.program.version.published')->count())->toBe(1);
+            expect(SignalInbox::query()->where('tracked_property_id', $property->id)->where('status', 'pending')->count())->toBe(1)
+                ->and($property->events()->count())->toBe(0);
 
             throw new RuntimeException('rollback publication and signal');
         }))->toThrow(RuntimeException::class, 'rollback publication and signal');
-        expect($property->events()->count())->toBe(0)
+        expect(SignalInbox::query()->where('tracked_property_id', $property->id)->count())->toBe(0)
+            ->and($property->events()->count())->toBe(0)
             ->and($program->publications()->count())->toBe(1);
 
         $version = $publish->handle($program, $next, RewardCoreTestFixtures::rules(), RewardCoreTestFixtures::terms(), publishedAt: $next);
+        expect(SignalInbox::query()->where('tracked_property_id', $property->id)->where('status', 'pending')->count())->toBe(1);
+        app(ProcessSignalInbox::class)->run();
         $signal = $property->events()->where('event_name', 'reward.program.version.published')->sole();
         expect($version->version)->toBe(2)
             ->and($signal->source_event_id)->toBe(hash('sha256', (string) $version->getKey()))
@@ -121,8 +128,10 @@ it('records actual reward program publications only with consent and preserves t
         $consent->withdraw($property->id, 'reward-producer');
         $last = $next->addSecond();
         $publish->handle($program, $last, RewardCoreTestFixtures::rules(), RewardCoreTestFixtures::terms(), publishedAt: $last);
+        app(ProcessSignalInbox::class)->run();
         expect($program->publications()->count())->toBe(3)
-            ->and($property->events()->count())->toBe(1);
+            ->and($property->events()->count())->toBe(1)
+            ->and(SignalInbox::query()->where('tracked_property_id', $property->id)->where('status', 'pending')->count())->toBe(0);
     });
 });
 

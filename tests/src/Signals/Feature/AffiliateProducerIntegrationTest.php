@@ -11,7 +11,9 @@ use AIArmada\Affiliates\States\Active;
 use AIArmada\Commerce\Tests\Signals\SignalsAffiliateProducerTestCase;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
+use AIArmada\Signals\Features\Ingestion\Actions\ProcessSignalInbox;
 use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
+use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Support\RequestConsentTokenResolver;
 use Carbon\CarbonImmutable;
@@ -43,7 +45,7 @@ it('records actual affiliate attribution and conversion producers once without d
 
         expect(fn () => DB::transaction(function () use ($attributions, $affiliate, $cart, $property): void {
             $attributions->attach($affiliate->id, $cart);
-            expect($property->events()->count())->toBe(1);
+            expect(SignalInbox::query()->withoutOwnerScope()->where('tracked_property_id', $property->id)->where('status', 'pending')->count())->toBe(1);
 
             throw new RuntimeException('rollback attribution signal');
         }))->toThrow(RuntimeException::class, 'rollback attribution signal');
@@ -51,6 +53,9 @@ it('records actual affiliate attribution and conversion producers once without d
         expect($property->events()->count())->toBe(0);
         $attribution = $attributions->attach($affiliate->id, $cart);
         $attributions->attach($affiliate->id, $cart);
+
+        app(ProcessSignalInbox::class)->run();
+
         $signal = $property->events()->sole();
         expect($signal->event_name)->toBe('affiliate.attributed')
             ->and($signal->source_event_id)->toBe($attribution->id)
@@ -66,6 +71,9 @@ it('records actual affiliate attribution and conversion producers once without d
 
         $conversion = $conversions->record($cart, $payload);
         $conversions->record($cart, $payload);
+
+        app(ProcessSignalInbox::class)->run();
+
         expect($conversion)->not->toBeNull()
             ->and(AffiliateConversion::query()->count())->toBe(1)
             ->and($property->events()->count())->toBe(2);

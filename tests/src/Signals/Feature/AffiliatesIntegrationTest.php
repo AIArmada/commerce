@@ -16,7 +16,9 @@ use AIArmada\Affiliates\States\Active;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\Signals\SignalsTestCase;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Signals\Features\Ingestion\Actions\ProcessSignalInbox;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
+use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Event;
@@ -176,6 +178,8 @@ it('records an affiliate attributed signal for the matching owner property', fun
     config()->set('signals.integrations.affiliates.tracked_property.id', $property->id);
     Event::dispatch($source);
 
+    app(ProcessSignalInbox::class)->run();
+
     $event = SignalEvent::query()->withoutOwnerScope()->sole();
 
     expect($event->tracked_property_id)->toBe($property->id)
@@ -292,6 +296,8 @@ it('records an affiliate conversion signal for the matching owner property', fun
     Event::dispatch(new AffiliateConversionRecorded(
         $conversion->toData(),
     ));
+
+    app(ProcessSignalInbox::class)->run();
 
     $event = SignalEvent::query()->withoutOwnerScope()->sole();
 
@@ -447,7 +453,10 @@ it('ignores forged affiliate events that target another owner model id', functio
         ),
     ));
 
-    expect(SignalEvent::query()->withoutOwnerScope()->count())->toBe(0);
+    app(ProcessSignalInbox::class)->run();
+
+    expect(SignalEvent::query()->withoutOwnerScope()->count())->toBe(0)
+        ->and(SignalInbox::query()->withoutOwnerScope()->count())->toBe(0);
 });
 
 it('deduplicates affiliate conversion retries without collapsing distinct conversions', function (): void {
@@ -503,10 +512,14 @@ it('deduplicates affiliate conversion retries without collapsing distinct conver
     Event::dispatch(new AffiliateConversionRecorded($first->toData()));
     Event::dispatch(new AffiliateConversionRecorded($first->toData()));
 
+    app(ProcessSignalInbox::class)->run();
+
     expect(SignalEvent::query()->withoutOwnerScope()->where('event_name', 'affiliate.conversion.recorded')->count())->toBe(1);
 
     $second = $makeConversion('RETRY-REF-2');
     Event::dispatch(new AffiliateConversionRecorded($second->toData()));
+
+    app(ProcessSignalInbox::class)->run();
 
     expect(SignalEvent::query()->withoutOwnerScope()->where('event_name', 'affiliate.conversion.recorded')->count())->toBe(2);
 });

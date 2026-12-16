@@ -12,7 +12,9 @@ use AIArmada\Commerce\Tests\Signals\Fixtures\SignalBillable;
 use AIArmada\Commerce\Tests\Signals\SignalsTestCase;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
+use AIArmada\Signals\Features\Ingestion\Actions\ProcessSignalInbox;
 use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
+use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Support\CommerceSignalsIntegrationRegistrar;
 use AIArmada\Signals\Features\Ingestion\Support\RequestConsentTokenResolver;
@@ -73,7 +75,7 @@ it('observes actual payment success and failure without counting revenue or auth
 
         expect(fn () => DB::transaction(function () use ($charge, $allowed, $property): void {
             expect($charge())->toBe($allowed)
-                ->and($property->events()->count())->toBe(1);
+                ->and(SignalInbox::query()->withoutOwnerScope()->where('tracked_property_id', $property->id)->where('status', 'pending')->count())->toBe(1);
 
             throw new RuntimeException('rollback payment observation');
         }))->toThrow(RuntimeException::class, 'rollback payment observation');
@@ -82,6 +84,8 @@ it('observes actual payment success and failure without counting revenue or auth
         expect($charge())->toBe($allowed)
             ->and($charge())->toBe($allowed);
         expect(fn () => $charge())->toThrow(PaymentFailedException::class);
+
+        app(ProcessSignalInbox::class)->run();
 
         foreach (['cashier.payment.succeeded' => 'allowed', 'cashier.payment.failed' => 'failed'] as $name => $id) {
             $signal = $property->events()->where('event_name', $name)->sole();

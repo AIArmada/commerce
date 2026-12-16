@@ -13,6 +13,7 @@ use AIArmada\Referrals\Enums\ReferralInviteStatus;
 use AIArmada\Referrals\Events\ReferralQualified;
 use AIArmada\Referrals\Models\ReferralInvite;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
+use AIArmada\Signals\Features\Ingestion\Actions\ProcessSignalInbox;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -74,6 +75,9 @@ it('observes actual referral qualifications only after commit and with current c
         ->and($property->events()->count())->toBe(0);
 
     $result = QualifyReferral::run($allowed, 'registration-allowed');
+
+    app(ProcessSignalInbox::class)->run();
+
     expect($property->events()->where('event_name', 'referral.qualified')->count())->toBe(1);
     QualifyReferral::run($allowed, 'registration-allowed');
     event(new ReferralQualified($result->invite, $result->rewards));

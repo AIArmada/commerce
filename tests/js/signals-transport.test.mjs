@@ -1,13 +1,255 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import vm from 'node:vm';
 import { createSignalsTransport as create } from '../../packages/signals/resources/js/transport.js';
 import { createSignalsPerformance } from '../../packages/signals/resources/js/performance.js';
+import { createSignalsEngagement } from '../../packages/signals/resources/js/engagement.js';
 
 const source = readFileSync(new URL('../../packages/signals/resources/js/transport.js', import.meta.url), 'utf8');
 const performanceSource = readFileSync(new URL('../../packages/signals/resources/js/performance.js', import.meta.url), 'utf8');
 const engagementSource = readFileSync(new URL('../../packages/signals/resources/js/engagement.js', import.meta.url), 'utf8');
 const tracker = readFileSync(new URL('../../packages/signals/resources/js/tracker.js', import.meta.url), 'utf8');
+
+function composeTracker() {
+    return tracker.replace('__SIGNALS_TRANSPORT__', source.replace('export function createSignalsTransport', 'function createSignalsTransport')).replace('__SIGNALS_PERFORMANCE__', performanceSource.replace('export function createSignalsPerformance', 'function createSignalsPerformance')).replace('__SIGNALS_ENGAGEMENT__', engagementSource.replace('export function createSignalsEngagement', 'function createSignalsEngagement')).replace('__SIGNALS_PAGE_VIEW_EVENT__', '"page_view"').replaceAll('__TRACKER_SCRIPT_PATTERN__', 'tracker\\.js');
+}
+
+class FakeElement {
+    constructor(tag = 'div') {
+        this.tagName = tag.toUpperCase();
+        this.nodeType = 1;
+        this.isConnected = true;
+        this.attrs = {};
+        this.dataset = {};
+        this.className = '';
+        this.id = '';
+    }
+    getAttribute(name) { return Object.prototype.hasOwnProperty.call(this.attrs, name) ? this.attrs[name] : null; }
+    setAttribute(name, value) { this.attrs[name] = String(value); }
+    hasAttribute(name) { return Object.prototype.hasOwnProperty.call(this.attrs, name); }
+    closest() { return null; }
+    matches() { return false; }
+    querySelectorAll() { return []; }
+    contains() { return false; }
+    getBoundingClientRect() { return { top: 0, height: 0 }; }
+}
+
+class FakeForm extends FakeElement {
+    constructor(attrs = {}) {
+        super('form');
+        this.attrs = { ...attrs };
+    }
+    closest(selector) { return selector.includes('form[data-signal-form]') ? this : null; }
+}
+class FakeMedia extends FakeElement {}
+class FakeAnchor extends FakeElement {}
+class FakeHTMLElement extends FakeElement {}
+
+function createEmitter() {
+    const listeners = new Map();
+    return {
+        listeners,
+        addEventListener(type, listener) {
+            if (!listeners.has(type)) listeners.set(type, []);
+            listeners.get(type).push(listener);
+        },
+        removeEventListener(type, listener) {
+            const list = listeners.get(type);
+            if (!list) return;
+            const index = list.indexOf(listener);
+            if (index !== -1) list.splice(index, 1);
+        },
+        emit(type, event = {}) {
+            if (!event.type) event.type = type;
+            for (const listener of [...(listeners.get(type) || [])]) listener(event);
+        },
+        count(type, name) {
+            return (listeners.get(type) || []).filter(listener => !name || listener.name === name).length;
+        },
+    };
+}
+
+function createTrackerEnvironment(config = {}) {
+    const documentEmitter = createEmitter();
+    const windowEmitter = createEmitter();
+    const location = { href: 'https://example.test/', origin: 'https://example.test', pathname: '/', search: '' };
+    const sessionValues = new Map();
+    const sessionStorage = {
+        get length() { return sessionValues.size; },
+        key(index) { return [...sessionValues.keys()][index] ?? null; },
+        getItem(key) { return sessionValues.has(key) ? sessionValues.get(key) : null; },
+        setItem(key, value) { sessionValues.set(key, String(value)); },
+        removeItem(key) { sessionValues.delete(key); },
+    };
+    const timeouts = new Map();
+    const intervals = new Map();
+    const clearedIntervals = [];
+    const rafQueue = [];
+    let timerId = 1;
+    function scheduleTimeout(fn, delay = 0) {
+        const id = timerId++;
+        timeouts.set(id, { id, fn, delay: Number(delay) || 0 });
+        return id;
+    }
+    function cancelTimeout(id) { timeouts.delete(id); }
+    function scheduleInterval(fn, delay = 0) {
+        const id = timerId++;
+        intervals.set(id, { id, fn, delay: Number(delay) || 0 });
+        return id;
+    }
+    function cancelInterval(id) {
+        clearedIntervals.push(id);
+        intervals.delete(id);
+    }
+    const requests = [];
+    const fetch = async (_url, init) => {
+        const data = JSON.parse(init.body);
+        requests.push({ url: _url, init, body: data });
+        return { ok: true, status: 200, json: async () => ({ receipts: data.events.map((_, index) => ({ index, status: 'processed' })) }) };
+    };
+    const heatmapPage = new FakeElement('main');
+    heatmapPage.dataset.signalsHeatmapVersion = 'version-1';
+    heatmapPage.bounds = { top: 0, height: 1000 };
+    heatmapPage.getBoundingClientRect = function () { return this.bounds; };
+    heatmapPage.closest = function (selector) { return selector.includes('data-signal-private') ? null : null; };
+    let heatmapQueries = 0;
+    const documentElement = new FakeElement('html');
+    documentElement.scrollHeight = 1000;
+    const document = {
+        visibilityState: 'visible',
+        referrer: '',
+        documentElement,
+        currentScript: null,
+        ...documentEmitter,
+        querySelector(selector) {
+            if (selector === '[data-signals-heatmap-version]') {
+                heatmapQueries++;
+                return heatmapPage;
+            }
+            return null;
+        },
+        querySelectorAll() { return []; },
+    };
+    const rules = config.rules ?? [{
+        id: 'rule-1',
+        slug: 'product-click',
+        name: 'Product click',
+        trigger_type: 'click',
+        selector: 'button.product',
+        event_name: 'custom.product.click',
+        event_category: 'engagement',
+        page_pattern: config.pagePattern ?? '/products/*',
+    }];
+    document.currentScript = {
+        src: 'https://example.test/tracker.js',
+        dataset: {
+            writeKey: 'property',
+            consentRevision: 'revision-1',
+            anonymousId: 'anonymous-1',
+            sessionId: 'session-1',
+            sessionStartedAt: '2026-01-01T00:00:00.000Z',
+            batchEndpoint: 'https://example.test/collect/browser-batch',
+            enableEngagement: config.engagement === false ? 'false' : 'true',
+            enableHeatmaps: config.heatmaps === false ? 'false' : 'true',
+            enablePerformance: 'false',
+            enableGeolocation: 'false',
+            inlineTracking: config.inlineTracking === false ? 'false' : 'true',
+            interactionRules: JSON.stringify(rules),
+        },
+    };
+    const history = {
+        pushState(_state, _title, url) {
+            const next = new URL(String(url), location.href);
+            location.href = next.href;
+            location.pathname = next.pathname;
+            location.search = next.search;
+        },
+        replaceState(_state, _title, url) {
+            const next = new URL(String(url), location.href);
+            location.href = next.href;
+            location.pathname = next.pathname;
+            location.search = next.search;
+        },
+    };
+    const window = {
+        location,
+        history,
+        ...windowEmitter,
+        innerHeight: 800,
+        innerWidth: 1200,
+        scrollY: 0,
+        fetch,
+        crypto: { getRandomValues(bytes) { bytes.fill(7); return bytes; } },
+        setTimeout: scheduleTimeout,
+        clearTimeout: cancelTimeout,
+        setInterval: scheduleInterval,
+        clearInterval: cancelInterval,
+        requestAnimationFrame(callback) { rafQueue.push(callback); return rafQueue.length; },
+        dispatchEvent(event) { windowEmitter.emit(event.type, event); },
+    };
+    window.window = window;
+    const sandbox = {
+        window,
+        document,
+        location,
+        history,
+        sessionStorage,
+        navigator: { userAgent: 'Mozilla/5.0', sendBeacon: undefined, geolocation: undefined },
+        performance: { now: () => 1, getEntriesByType: () => [] },
+        Element: FakeElement,
+        HTMLElement: FakeHTMLElement,
+        HTMLAnchorElement: FakeAnchor,
+        HTMLFormElement: FakeForm,
+        HTMLMediaElement: FakeMedia,
+        Event: class Event { constructor(type) { this.type = type; } },
+        AbortController,
+        URL,
+        URLSearchParams,
+        TextEncoder: globalThis.TextEncoder,
+        fetch,
+        setTimeout: scheduleTimeout,
+        clearTimeout: cancelTimeout,
+        console,
+    };
+    sandbox.crypto = window.crypto;
+    sandbox.window.setTimeout = scheduleTimeout;
+    sandbox.window.clearTimeout = cancelTimeout;
+    sandbox.window.setInterval = scheduleInterval;
+    sandbox.window.clearInterval = cancelInterval;
+    vm.runInNewContext(composeTracker(), sandbox);
+    function runTimeouts(maxDelay = 0) {
+        const due = [...timeouts.values()].filter(entry => entry.delay <= maxDelay).sort((left, right) => left.delay - right.delay);
+        for (const entry of due) {
+            if (!timeouts.has(entry.id)) continue;
+            timeouts.delete(entry.id);
+            entry.fn();
+        }
+    }
+    function runRafs() {
+        const callbacks = rafQueue.splice(0);
+        for (const callback of callbacks) callback();
+    }
+    return {
+        sandbox,
+        window,
+        document,
+        location,
+        history,
+        timeouts,
+        intervals,
+        clearedIntervals,
+        requests,
+        rafQueue,
+        heatmapPage,
+        getHeatmapQueries: () => heatmapQueries,
+        runTimeouts,
+        runRafs,
+        flushMicrotasks: () => new Promise(resolve => setImmediate(resolve)),
+        documentEmitter,
+        windowEmitter,
+    };
+}
 
 test('retains the same event key through an ambiguous failure and partial receipt response', async () => {
     let sequence = 0;
@@ -53,7 +295,7 @@ test('drops expired events and stops accepting after consent withdrawal', async 
 });
 
 test('composed browser asset is valid JavaScript', () => {
-    const composed = tracker.replace('__SIGNALS_TRANSPORT__', source.replace('export function createSignalsTransport', 'function createSignalsTransport')).replace('__SIGNALS_PERFORMANCE__', performanceSource.replace('export function createSignalsPerformance', 'function createSignalsPerformance')).replace('__SIGNALS_ENGAGEMENT__', engagementSource.replace('export function createSignalsEngagement', 'function createSignalsEngagement')).replace('__SIGNALS_PAGE_VIEW_EVENT__', '"page_view"').replaceAll('__TRACKER_SCRIPT_PATTERN__', 'tracker\\.js');
+    const composed = composeTracker();
     assert.doesNotThrow(() => new Function(composed));
 });
 
@@ -116,4 +358,286 @@ test('does not authorize redirects of consent-bearing batch requests', async () 
     await transport.flush();
     assert.deepEqual(requests, [{ url: 'https://example.test/batch', redirect: 'error', token: 'private-grant' }]);
     transport.clear();
+});
+
+test('sizes a twenty-event flush with at most two JSON serializations', async () => {
+    let sequence = 0;
+    const requests = [];
+    const transport = create({
+        writeKey: 'property', consentRevision: 'revision', endpoint: '/batch', now: () => 1000,
+        schedule: () => 1, cancel: () => {}, identifier: () => 'id-' + ++sequence,
+        consentToken: () => 'fresh-token',
+        fetch: async (_url, init) => {
+            requests.push(JSON.parse(init.body));
+            return { ok: true, status: 200, json: async () => ({ receipts: requests[0].events.map((_, index) => ({ index, status: 'processed' })) }) };
+        },
+    });
+    for (let index = 0; index < 20; index++) {
+        assert.equal(transport.enqueue({ event_name: 'custom.sized', sequence: index, payload: 'x'.repeat(200) }), true);
+    }
+    const original = JSON.stringify;
+    let calls = 0;
+    JSON.stringify = function (...args) {
+        calls++;
+        return original.apply(JSON, args);
+    };
+    try {
+        await transport.flush();
+    } finally {
+        JSON.stringify = original;
+    }
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].events.length, 20);
+    assert.ok(calls <= 2, 'expected at most 2 JSON.stringify calls during flush, got ' + calls);
+});
+
+test('emits granular queue mutations for add, update, remove and clear', async () => {
+    let now = 1000;
+    let sequence = 0;
+    let response = { ok: true, status: 200, json: async () => ({ receipts: [{ index: 0, status: 'processed' }] }) };
+    const mutations = [];
+    const transport = create({
+        writeKey: 'property', consentRevision: 'revision', endpoint: '/batch', now: () => now,
+        schedule: () => 1, cancel: () => {}, identifier: () => 'id-' + ++sequence,
+        onQueueMutation: mutation => mutations.push(mutation),
+        fetch: async () => response,
+    });
+    assert.equal(transport.enqueue({ event_name: 'custom.first' }), true);
+    assert.deepEqual(mutations.map(mutation => mutation.type), ['add']);
+    assert.equal(mutations[0].item.event.idempotency_key, 'id-1');
+    await transport.flush();
+    assert.deepEqual(mutations.map(mutation => mutation.type), ['add', 'update', 'remove']);
+    assert.equal(mutations[1].items[0].attempts, 1);
+    assert.deepEqual(mutations[2].keys, ['id-1']);
+    response = { ok: false, status: 422, json: async () => ({}) };
+    assert.equal(transport.enqueue({ event_name: 'custom.rejected' }), true);
+    await transport.flush();
+    assert.deepEqual(mutations.slice(-2).map(mutation => mutation.type), ['update', 'remove']);
+    assert.deepEqual(mutations.at(-1).keys, ['id-2']);
+    response = { ok: true, status: 200, json: async () => ({ receipts: [{ index: 0, status: 'processed' }] }) };
+    assert.equal(transport.enqueue({ event_name: 'custom.expired' }), true);
+    now += 300001;
+    assert.equal(transport.enqueue({ event_name: 'custom.fresh' }), true);
+    assert.ok(mutations.some(mutation => mutation.type === 'remove' && mutation.keys.includes('id-3')));
+    transport.clear();
+    assert.equal(mutations.at(-1).type, 'clear');
+});
+
+test('urgent flush drains queued events during an in-flight flush without exposing consent tokens in URLs', async () => {
+    let sequence = 0;
+    let releaseFirst;
+    let firstStarted;
+    const started = new Promise(resolve => { firstStarted = resolve; });
+    const requests = [];
+    const transport = create({
+        writeKey: 'property', consentRevision: 'revision', endpoint: 'https://example.test/collect/browser-batch?fixed=1', now: () => 1000,
+        schedule: () => 1, cancel: () => {}, identifier: () => 'id-' + ++sequence,
+        consentToken: () => 'private-grant',
+        fetch: async (url, init) => {
+            const data = JSON.parse(init.body);
+            requests.push({ url, init, body: data });
+            if (requests.length === 1) {
+                firstStarted();
+                return new Promise(resolve => { releaseFirst = () => resolve({ ok: true, status: 200, json: async () => ({ receipts: data.events.map((_, index) => ({ index, status: 'processed' })) }) }); });
+            }
+            return { ok: true, status: 200, json: async () => ({ receipts: data.events.map((_, index) => ({ index, status: 'processed' })) }) };
+        },
+    });
+    assert.equal(transport.enqueue({ event_name: 'custom.first' }), true);
+    const firstFlush = transport.flush();
+    await started;
+    assert.equal(transport.enqueue({ event_name: 'custom.second' }), true);
+    assert.equal(transport.enqueue({ event_name: 'custom.third' }), true);
+    await transport.flush(true);
+    assert.equal(requests.length, 2);
+    assert.equal(requests[1].init.keepalive, true);
+    assert.equal(requests[1].init.redirect, 'error');
+    assert.equal(requests[1].url, 'https://example.test/collect/browser-batch?fixed=1');
+    assert.ok(!requests[1].url.includes('private-grant'));
+    assert.ok(!requests[1].url.includes('consent_token'));
+    assert.deepEqual(requests[1].body.events.map(event => event.event_name), ['custom.second', 'custom.third']);
+    assert.equal(requests[1].body.events[0].consent_token, 'private-grant');
+    releaseFirst();
+    await firstFlush;
+});
+
+test('urgent flush splits large remaining queues into bounded keepalive batches', async () => {
+    let sequence = 0;
+    const requests = [];
+    const transport = create({
+        writeKey: 'property', consentRevision: 'revision', endpoint: 'https://example.test/collect/browser-batch', now: () => 1000,
+        schedule: () => 1, cancel: () => {}, identifier: () => 'id-' + ++sequence,
+        consentToken: () => 'private-grant',
+        fetch: async (_url, init) => {
+            const data = JSON.parse(init.body);
+            requests.push({ init, body: data });
+            return { ok: true, status: 200, json: async () => ({ receipts: data.events.map((_, index) => ({ index, status: 'processed' })) }) };
+        },
+    });
+    for (let index = 0; index < 12; index++) {
+        assert.equal(transport.enqueue({ event_name: 'custom.large', payload: 'x'.repeat(9000) }), true);
+    }
+    await transport.flush(true);
+    assert.ok(requests.length >= 2);
+    let total = 0;
+    for (const request of requests) {
+        assert.equal(request.init.keepalive, true);
+        assert.equal(request.init.redirect, 'error');
+        assert.ok(Buffer.byteLength(JSON.stringify(request.body)) <= 60000);
+        total += request.body.events.length;
+    }
+    assert.equal(total, 12);
+});
+
+test('engagement observes only the expected mutations, clears detached forms and stops media progress at completion', () => {
+    class FakeMutationObserver {
+        constructor(callback) { this.callback = callback; this.options = null; FakeMutationObserver.instances.push(this); }
+        observe(_target, options) { this.options = options; }
+        disconnect() {}
+        trigger(records) { this.callback(records); }
+        static instances = [];
+    }
+    class FakeIntersectionObserver {
+        constructor(callback) { this.callback = callback; this.observed = new Set(); }
+        observe(element) { this.observed.add(element); }
+        unobserve(element) { this.observed.delete(element); }
+        disconnect() { this.observed.clear(); }
+    }
+    FakeMutationObserver.instances = [];
+    const documentEmitter = createEmitter();
+    const document = {
+        documentElement: { nodeType: 1 },
+        ...documentEmitter,
+        querySelectorAll: () => [],
+    };
+    const previous = {
+        document: globalThis.document,
+        MutationObserver: globalThis.MutationObserver,
+        IntersectionObserver: globalThis.IntersectionObserver,
+        HTMLFormElement: globalThis.HTMLFormElement,
+        HTMLMediaElement: globalThis.HTMLMediaElement,
+        location: globalThis.location,
+        performance: globalThis.performance,
+        setTimeout: globalThis.setTimeout,
+        clearTimeout: globalThis.clearTimeout,
+    };
+    globalThis.document = document;
+    globalThis.MutationObserver = FakeMutationObserver;
+    globalThis.IntersectionObserver = FakeIntersectionObserver;
+    globalThis.HTMLFormElement = FakeForm;
+    globalThis.HTMLMediaElement = FakeMedia;
+    globalThis.location = { href: 'https://example.test/', pathname: '/' };
+    globalThis.performance = { now: () => 1 };
+    globalThis.setTimeout = (fn, delay = 0) => ({ fn, delay });
+    globalThis.clearTimeout = () => {};
+    try {
+        const events = [];
+        const engagement = createSignalsEngagement({
+            enabled: () => true,
+            context: () => ({}),
+            emit: (name, properties, context) => events.push({ name, properties, context }),
+        });
+        const mutations = FakeMutationObserver.instances.at(-1);
+        assert.deepEqual(mutations.options.attributeFilter, ['data-signal-impression', 'data-signal-private', 'aria-expanded', 'hidden']);
+        const form = new FakeForm({ 'data-signal-form': 'signup' });
+        documentEmitter.emit('focusin', { target: form });
+        assert.ok(events.some(event => event.name === 'custom.engagement.form_start'));
+        form.isConnected = false;
+        mutations.trigger([{ type: 'childList', addedNodes: [], removedNodes: [form] }]);
+        engagement.abandon();
+        assert.ok(!events.some(event => event.name === 'custom.engagement.form_abandon'));
+        const media = new FakeMedia();
+        media.duration = 100;
+        media.currentTime = 100;
+        media.attrs['data-signal-media'] = 'video';
+        documentEmitter.emit('timeupdate', { target: media });
+        assert.equal(events.filter(event => event.name === 'custom.engagement.media_progress').length, 4);
+        media.markerCalls = 0;
+        const originalGetAttribute = media.getAttribute.bind(media);
+        media.getAttribute = function (name) {
+            if (name === 'data-signal-media') this.markerCalls++;
+            return originalGetAttribute(name);
+        };
+        documentEmitter.emit('timeupdate', { target: media });
+        assert.equal(media.markerCalls, 0);
+        assert.equal(events.filter(event => event.name === 'custom.engagement.media_progress').length, 4);
+    } finally {
+        for (const [name, value] of Object.entries(previous)) {
+            if (value === undefined) delete globalThis[name];
+            else globalThis[name] = value;
+        }
+    }
+});
+
+test('tracker consolidates click and scroll listeners, applies bfcache, Livewire, heartbeat and consent lifecycle', async () => {
+    assert.equal((tracker.match(/document\.addEventListener\('click'/g) || []).length, 1);
+    assert.equal((tracker.match(/window\.addEventListener\('scroll'/g) || []).length, 1);
+    assert.equal((tracker.match(/new RegExp\(/g) || []).length, 1);
+    assert.equal((tracker.match(/transport\.flush\(true\)/g) || []).length, 2);
+    assert.ok(tracker.includes("document.addEventListener('livewire:navigated'"));
+    assert.ok(tracker.includes("window.addEventListener('pageshow'"));
+    assert.ok(tracker.includes("window.addEventListener('signals:consent-granted'"));
+    assert.ok(engagementSource.includes("attributeFilter: ['data-signal-impression', 'data-signal-private', 'aria-expanded', 'hidden']"));
+    const environment = createTrackerEnvironment();
+    try {
+        assert.equal(environment.documentEmitter.count('click', 'dispatchClick'), 1);
+        assert.equal(environment.windowEmitter.count('scroll', 'onScroll'), 1);
+        assert.equal(environment.intervals.size, 1);
+        assert.equal(environment.sandbox.window.Signals.track('custom.before'), true);
+        environment.runTimeouts(500);
+        await environment.flushMicrotasks();
+        assert.ok(environment.requests.some(request => request.body.events.some(event => event.event_name === 'page_view' && event.path === '/')));
+        environment.window.scrollY = 100;
+        environment.heatmapPage.bounds = { top: -150, height: 1000 };
+        environment.windowEmitter.emit('scroll');
+        environment.runRafs();
+        const queriesAfterFirstScroll = environment.getHeatmapQueries();
+        assert.equal(queriesAfterFirstScroll, 1);
+        environment.window.scrollY = 200;
+        environment.heatmapPage.bounds = { top: -200, height: 1000 };
+        environment.windowEmitter.emit('scroll');
+        environment.runRafs();
+        assert.equal(environment.getHeatmapQueries(), 1);
+        assert.equal(environment.windowEmitter.count('scroll', 'onScroll'), 0);
+        environment.location.pathname = '/products/1';
+        environment.documentEmitter.emit('livewire:navigated', {});
+        environment.runTimeouts(0);
+        assert.equal(environment.windowEmitter.count('scroll', 'onScroll'), 1);
+        environment.location.pathname = '/bfcache';
+        environment.windowEmitter.emit('pageshow', { persisted: true });
+        environment.runTimeouts(500);
+        await environment.flushMicrotasks();
+        assert.ok(environment.requests.some(request => request.body.events.some(event => event.event_name === 'page_view' && event.path === '/bfcache')));
+        const heartbeatId = [...environment.intervals.keys()][0];
+        environment.windowEmitter.emit('signals:consent-withdrawn', {});
+        assert.equal(environment.intervals.size, 0);
+        assert.ok(environment.clearedIntervals.includes(heartbeatId));
+        assert.equal(environment.sandbox.window.Signals.track('custom.withdrawn'), false);
+        environment.windowEmitter.emit('signals:consent-granted', { detail: { consentRevision: 'revision-2' } });
+        assert.equal(environment.intervals.size, 0);
+        environment.windowEmitter.emit('signals:consent-granted', { detail: { consentRevision: 'revision-2', anonymousId: 'anonymous-2', sessionId: 'session-2', sessionStartedAt: '2026-01-01T00:00:00.000Z', externalId: 'external-2', enableMarketing: true } });
+        assert.equal(environment.intervals.size, 1);
+        assert.equal(environment.documentEmitter.count('click', 'dispatchClick'), 1);
+        assert.equal(environment.windowEmitter.count('scroll', 'onScroll'), 1);
+        assert.equal(environment.sandbox.window.Signals.track('custom.regranted'), true);
+        environment.windowEmitter.emit('signals:consent-granted', { detail: { consentRevision: 'revision-3', anonymousId: 'anonymous-3', sessionId: 'session-3', sessionStartedAt: '2026-01-01T00:00:00.000Z' } });
+        assert.equal(environment.intervals.size, 1);
+        assert.equal(environment.documentEmitter.count('click', 'dispatchClick'), 1);
+    } finally {
+        for (const callback of [...environment.timeouts.values()]) { void callback; }
+    }
+});
+
+test('tracker skips selector matching when the precompiled page pattern does not match', () => {
+    const environment = createTrackerEnvironment({ pagePattern: '/products/*' });
+    const central = [...environment.documentEmitter.listeners.get('click')].find(listener => listener.name === 'dispatchClick');
+    let closestCalls = 0;
+    const target = {
+        closest() { closestCalls++; return null; },
+    };
+    central({ target });
+    assert.equal(closestCalls, 0);
+    environment.location.pathname = '/products/42';
+    central({ target });
+    assert.equal(closestCalls, 1);
 });

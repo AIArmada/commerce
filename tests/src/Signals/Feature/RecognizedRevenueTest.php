@@ -6,10 +6,12 @@ use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\Signals\SignalsCommerceTestCase;
 use AIArmada\Orders\Models\Order;
+use AIArmada\Signals\Features\Ingestion\Actions\ProcessSignalInbox;
 use AIArmada\Signals\Features\Ingestion\Actions\Recorders\CheckoutSignalRecorder;
 use AIArmada\Signals\Features\Ingestion\Actions\Recorders\FilamentCartSignalRecorder;
 use AIArmada\Signals\Features\Ingestion\Actions\Recorders\OrderSignalRecorder;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
+use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Reporting\Actions\AggregateDailyMetrics;
 use Carbon\CarbonImmutable;
@@ -65,16 +67,35 @@ function revenueTestOrder(User $owner, int $grandTotal = 10000): Order
     return $order;
 }
 
+/** @param array{receipt_id: string|null, event_id: string|null, status: string, duplicate: bool}|null $receipt */
+function revenueMaterializedEvent(?array $receipt): ?SignalEvent
+{
+    if ($receipt === null || $receipt['receipt_id'] === null) {
+        return null;
+    }
+
+    $row = SignalInbox::query()->withoutOwnerScope()->find($receipt['receipt_id']);
+
+    return $row !== null && $row->event_id !== null
+        ? SignalEvent::query()->withoutOwnerScope()->find($row->event_id)
+        : null;
+}
+
 it('does not recognize abandoned checkout value as revenue', function (): void {
     $owner = User::query()->firstOrFail();
     $property = revenueTestProperty();
     $session = revenueTestSession($owner, 10000);
 
-    $event = app(CheckoutSignalRecorder::class)->recordStarted($session);
+    $receipt = app(CheckoutSignalRecorder::class)->recordStarted($session);
 
-    expect($event)->not->toBeNull()
-        ->and($event->revenue_minor)->toBe(0)
-        ->and($event->properties['total_minor'] ?? null)->toBe(10000);
+    expect($receipt)->not->toBeNull();
+
+    app(ProcessSignalInbox::class)->run();
+
+    $event = revenueMaterializedEvent($receipt);
+
+    expect($event?->revenue_minor)->toBe(0)
+        ->and($event?->properties['total_minor'] ?? null)->toBe(10000);
 
     $metric = app(AggregateDailyMetrics::class)->aggregateForDate(CarbonImmutable::now(), $property->id);
 
@@ -92,12 +113,18 @@ it('recognizes the paid amount once across started, completed, and paid', functi
     $completed = app(CheckoutSignalRecorder::class)->recordCompleted($session);
     $paid = app(OrderSignalRecorder::class)->recordPaid($order, 'txn-revenue-1', 'chip', 24900, now()->toIso8601String());
 
-    expect($started->revenue_minor)->toBe(0)
-        ->and($completed->revenue_minor)->toBe(0)
-        ->and($completed->properties['total_minor'] ?? null)->toBe(24900)
-        ->and($paid->revenue_minor)->toBe(24900)
-        ->and($paid->properties['order_total_minor'] ?? null)->toBe(24900)
-        ->and($paid->properties['paid_amount_minor'] ?? null)->toBe(24900);
+    expect($started)->not->toBeNull()
+        ->and($completed)->not->toBeNull()
+        ->and($paid)->not->toBeNull();
+
+    app(ProcessSignalInbox::class)->run();
+
+    expect(revenueMaterializedEvent($started)?->revenue_minor)->toBe(0)
+        ->and(revenueMaterializedEvent($completed)?->revenue_minor)->toBe(0)
+        ->and(revenueMaterializedEvent($completed)?->properties['total_minor'] ?? null)->toBe(24900)
+        ->and(revenueMaterializedEvent($paid)?->revenue_minor)->toBe(24900)
+        ->and(revenueMaterializedEvent($paid)?->properties['order_total_minor'] ?? null)->toBe(24900)
+        ->and(revenueMaterializedEvent($paid)?->properties['paid_amount_minor'] ?? null)->toBe(24900);
 
     $metric = app(AggregateDailyMetrics::class)->aggregateForDate(CarbonImmutable::now(), $property->id);
 
@@ -116,11 +143,14 @@ it('totals two partial payments at actual amounts while retries deduplicate', fu
     $second = $recorder->recordPaid($order, 'txn-partial-2', 'chip', 14900, now()->toIso8601String());
     $otherGateway = $recorder->recordPaid($order, 'txn-partial-1', 'stripe', 10000, now()->toIso8601String());
 
-    expect($retry->id)->toBe($first->id)
-        ->and($second->id)->not->toBe($first->id)
-        ->and($otherGateway->id)->not->toBe($first->id)
-        ->and($first->revenue_minor)->toBe(10000)
-        ->and($second->revenue_minor)->toBe(14900);
+    expect($retry['receipt_id'])->toBe($first['receipt_id'])
+        ->and($second['receipt_id'])->not->toBe($first['receipt_id'])
+        ->and($otherGateway['receipt_id'])->not->toBe($first['receipt_id']);
+
+    app(ProcessSignalInbox::class)->run();
+
+    expect(revenueMaterializedEvent($first)?->revenue_minor)->toBe(10000)
+        ->and(revenueMaterializedEvent($second)?->revenue_minor)->toBe(14900);
 
     $metric = app(AggregateDailyMetrics::class)->aggregateForDate(CarbonImmutable::now(), $property->id);
 
@@ -136,12 +166,17 @@ it('records refunds separately from gross revenue and deduplicates retries', fun
     app(OrderSignalRecorder::class)->recordPaid($order, 'txn-revenue-2', 'chip', 24900, now()->toIso8601String());
     $refund = app(OrderSignalRecorder::class)->recordRefunded($order, 'refund-revenue-1', 24900, now()->toIso8601String(), 'customer request');
 
-    expect($refund)->not->toBeNull()
-        ->and($refund->revenue_minor)->toBe(0)
-        ->and($refund->refunded_minor)->toBe(24900)
-        ->and($refund->properties)->not->toHaveKey('refund_amount_minor')
-        ->and($refund->properties['refund_id'] ?? null)->toBe('refund-revenue-1')
-        ->and($refund->properties['order_total_minor'] ?? null)->toBe(24900);
+    expect($refund)->not->toBeNull();
+
+    app(ProcessSignalInbox::class)->run();
+
+    $refundEvent = revenueMaterializedEvent($refund);
+
+    expect($refundEvent?->revenue_minor)->toBe(0)
+        ->and($refundEvent?->refunded_minor)->toBe(24900)
+        ->and($refundEvent?->properties)->not->toHaveKey('refund_amount_minor')
+        ->and($refundEvent?->properties['refund_id'] ?? null)->toBe('refund-revenue-1')
+        ->and($refundEvent?->properties['order_total_minor'] ?? null)->toBe(24900);
 
     $metric = app(AggregateDailyMetrics::class)->aggregateForDate(CarbonImmutable::now(), $property->id);
 
@@ -149,7 +184,7 @@ it('records refunds separately from gross revenue and deduplicates retries', fun
         ->and($metric->refunded_minor)->toBe(24900);
 
     $retry = app(OrderSignalRecorder::class)->recordRefunded($order, 'refund-revenue-1', 24900, now()->toIso8601String(), 'customer request');
-    expect($retry->id)->toBe($refund->id);
+    expect($retry['receipt_id'])->toBe($refund['receipt_id']);
 
     $metric = app(AggregateDailyMetrics::class)->aggregateForDate(CarbonImmutable::now(), $property->id);
     expect($metric->refunded_minor)->toBe(24900);
@@ -185,11 +220,13 @@ it('keeps cart snapshot values out of recognized revenue', function (): void {
     config()->set('signals.recording.events', ['cart.high_value.detected' => false]);
     $event->sourceEventId = 'cart-evt-3';
 
+    app(ProcessSignalInbox::class)->run();
+
     expect($recorded)->not->toBeNull()
-        ->and($recorded->revenue_minor)->toBe(0)
-        ->and($recorded->properties['cart_total_minor'] ?? null)->toBe(50000)
-        ->and($replay?->id)->toBe($recorded->id)
-        ->and($second?->id)->not->toBe($recorded->id)
+        ->and(revenueMaterializedEvent($recorded)?->revenue_minor)->toBe(0)
+        ->and(revenueMaterializedEvent($recorded)?->properties['cart_total_minor'] ?? null)->toBe(50000)
+        ->and($replay['receipt_id'] ?? null)->toBe($recorded['receipt_id'] ?? null)
+        ->and(($second['receipt_id'] ?? null) !== ($recorded['receipt_id'] ?? null))->toBeTrue()
         ->and($recorder->record($event, 'cart.high_value.detected'))->toBeNull()
         ->and(SignalEvent::query()->withoutOwnerScope()->where('event_name', 'cart.high_value.detected')->count())->toBe(2);
 });

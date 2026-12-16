@@ -7,9 +7,11 @@ use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\Signals\SignalsCommerceTestCase;
 use AIArmada\Orders\Events\OrderRefundRecorded;
 use AIArmada\Orders\Models\Order;
+use AIArmada\Signals\Features\Ingestion\Actions\ProcessSignalInbox;
 use AIArmada\Signals\Features\Ingestion\Actions\Recorders\CheckoutSignalRecorder;
 use AIArmada\Signals\Features\Ingestion\Actions\Recorders\OrderSignalRecorder;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
+use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Event;
@@ -65,6 +67,20 @@ function lifecycleTestOrder(User $owner): Order
     return $order;
 }
 
+/** @param array{receipt_id: string|null, event_id: string|null, status: string, duplicate: bool}|null $receipt */
+function lifecycleMaterializedEvent(?array $receipt): ?SignalEvent
+{
+    if ($receipt === null || $receipt['receipt_id'] === null) {
+        return null;
+    }
+
+    $row = SignalInbox::query()->withoutOwnerScope()->find($receipt['receipt_id']);
+
+    return $row !== null && $row->event_id !== null
+        ? SignalEvent::query()->withoutOwnerScope()->find($row->event_id)
+        : null;
+}
+
 it('deduplicates both checkout lifecycle events without collapsing started and completed', function (): void {
     $owner = User::query()->firstOrFail();
     lifecycleTestProperty();
@@ -75,15 +91,21 @@ it('deduplicates both checkout lifecycle events without collapsing started and c
     $second = $recorder->recordStarted($session);
 
     expect($first)->not->toBeNull()
-        ->and($second->id)->toBe($first->id)
-        ->and(SignalEvent::query()->withoutOwnerScope()->count())->toBe(1);
+        ->and($second['receipt_id'])->toBe($first['receipt_id'])
+        ->and(SignalInbox::query()->withoutOwnerScope()->count())->toBe(1);
+
+    app(ProcessSignalInbox::class)->run();
+
+    expect(SignalEvent::query()->withoutOwnerScope()->count())->toBe(1);
 
     $completed = $recorder->recordCompleted($session);
     $completedRetry = $recorder->recordCompleted($session);
 
-    expect($completed->id)->not->toBe($first->id)
-        ->and($completedRetry->id)->toBe($completed->id)
-        ->and($completed->event_name)->toBe('checkout.completed')
+    app(ProcessSignalInbox::class)->run();
+
+    expect($completed['receipt_id'])->not->toBe($first['receipt_id'])
+        ->and($completedRetry['receipt_id'])->toBe($completed['receipt_id'])
+        ->and(lifecycleMaterializedEvent($completed)?->event_name)->toBe('checkout.completed')
         ->and(SignalEvent::query()->withoutOwnerScope()->count())->toBe(2);
 });
 
@@ -97,20 +119,25 @@ it('deduplicates order paid retries per gateway transaction without collapsing d
     $retry = $recorder->recordPaid($order, 'txn-lifecycle-1', 'chip', 4000, now()->toIso8601String());
 
     expect($first)->not->toBeNull()
-        ->and($retry->id)->toBe($first->id)
-        ->and($first->revenue_minor)->toBe(4000);
+        ->and($retry['receipt_id'])->toBe($first['receipt_id']);
+
+    app(ProcessSignalInbox::class)->run();
+
+    expect(lifecycleMaterializedEvent($first)?->revenue_minor)->toBe(4000);
 
     $order->forceFill(['updated_at' => Carbon::now()->addMinute()])->save();
     $retryAfterUpdate = $recorder->recordPaid($order->refresh(), 'txn-lifecycle-1', 'chip', 4000, now()->toIso8601String());
 
-    expect($retryAfterUpdate->id)->toBe($first->id);
+    expect($retryAfterUpdate['receipt_id'])->toBe($first['receipt_id']);
 
     $sameTxnOtherGateway = $recorder->recordPaid($order->refresh(), 'txn-lifecycle-1', 'stripe', 4000, now()->toIso8601String());
     $secondPayment = $recorder->recordPaid($order->refresh(), 'txn-lifecycle-2', 'chip', 6000, now()->toIso8601String());
 
-    expect($sameTxnOtherGateway->id)->not->toBe($first->id)
-        ->and($secondPayment->id)->not->toBe($first->id)
-        ->and($secondPayment->id)->not->toBe($sameTxnOtherGateway->id)
+    app(ProcessSignalInbox::class)->run();
+
+    expect($sameTxnOtherGateway['receipt_id'])->not->toBe($first['receipt_id'])
+        ->and($secondPayment['receipt_id'])->not->toBe($first['receipt_id'])
+        ->and($secondPayment['receipt_id'])->not->toBe($sameTxnOtherGateway['receipt_id'])
         ->and(SignalEvent::query()->withoutOwnerScope()->count())->toBe(3);
 });
 
@@ -126,6 +153,8 @@ it('deduplicates refunded event retries by stable refund id through the real lis
     Event::dispatch(new OrderRefundRecorded($order, 4000, 'partial return', 'refund-lifecycle-1', now()->toIso8601String()));
     Event::dispatch(new OrderRefundRecorded($order, 4000, 'partial return', 'refund-lifecycle-1', now()->toIso8601String()));
 
+    app(ProcessSignalInbox::class)->run();
+
     expect(SignalEvent::query()->withoutOwnerScope()->count())->toBe(1);
 
     $order->forceFill(['updated_at' => $frozen->copy()->addMinute()])->save();
@@ -135,6 +164,8 @@ it('deduplicates refunded event retries by stable refund id through the real lis
 
     $order->forceFill(['updated_at' => $frozen])->save();
     Event::dispatch(new OrderRefundRecorded($order->refresh(), 4000, 'partial return', 'refund-lifecycle-2', now()->toIso8601String()));
+
+    app(ProcessSignalInbox::class)->run();
 
     $events = SignalEvent::query()->withoutOwnerScope()->orderBy('created_at')->get();
 
@@ -163,13 +194,17 @@ it('bounds paid idempotency keys for max-length gateway and transaction ids', fu
     $first = $recorder->recordPaid($order, $transactionId, $gateway, 4000, now()->toIso8601String());
     $retry = $recorder->recordPaid($order->refresh(), $transactionId, $gateway, 4000, now()->toIso8601String());
 
+    app(ProcessSignalInbox::class)->run();
+
+    $materialized = lifecycleMaterializedEvent($first);
+
     expect($first)->not->toBeNull()
-        ->and(mb_strlen((string) $first->idempotency_key))->toBeLessThanOrEqual(255)
-        ->and($first->idempotency_key)->toStartWith('order-paid:')
-        ->and($first->source_event_id)->toBe($transactionId)
-        ->and($first->properties['transaction_id'] ?? null)->toBe($transactionId)
-        ->and($first->properties['gateway'] ?? null)->toBe($gateway)
-        ->and($retry->id)->toBe($first->id)
+        ->and(mb_strlen((string) $materialized?->idempotency_key))->toBeLessThanOrEqual(255)
+        ->and($materialized?->idempotency_key)->toStartWith('order-paid:')
+        ->and($materialized?->source_event_id)->toBe($transactionId)
+        ->and($materialized?->properties['transaction_id'] ?? null)->toBe($transactionId)
+        ->and($materialized?->properties['gateway'] ?? null)->toBe($gateway)
+        ->and($retry['receipt_id'])->toBe($first['receipt_id'])
         ->and(SignalEvent::query()->withoutOwnerScope()->count())->toBe(1);
 });
 
@@ -183,8 +218,10 @@ it('keeps delimiter-containing paid tuples distinct without collapsing retries',
     $second = $recorder->recordPaid($order->refresh(), 'b:c', 'a', 1000, now()->toIso8601String());
     $retry = $recorder->recordPaid($order->refresh(), 'c', 'a:b', 1000, now()->toIso8601String());
 
-    expect($first->id)->not->toBe($second->id)
-        ->and($first->idempotency_key)->not->toBe($second->idempotency_key)
-        ->and($retry->id)->toBe($first->id)
+    app(ProcessSignalInbox::class)->run();
+
+    expect($first['receipt_id'])->not->toBe($second['receipt_id'])
+        ->and(lifecycleMaterializedEvent($first)?->idempotency_key)->not->toBe(lifecycleMaterializedEvent($second)?->idempotency_key)
+        ->and($retry['receipt_id'])->toBe($first['receipt_id'])
         ->and(SignalEvent::query()->withoutOwnerScope()->count())->toBe(2);
 });

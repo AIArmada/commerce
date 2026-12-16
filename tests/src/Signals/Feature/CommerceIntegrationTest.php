@@ -26,9 +26,11 @@ use AIArmada\Orders\Models\Order;
 use AIArmada\Orders\States\PendingPayment;
 use AIArmada\Orders\States\Returned;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
+use AIArmada\Signals\Features\Ingestion\Actions\ProcessSignalInbox;
 use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
 use AIArmada\Signals\Features\Ingestion\EntryPoints\Listeners\RecordCommerceSignal;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
+use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Support\RequestConsentTokenResolver;
 use Carbon\CarbonImmutable;
@@ -82,6 +84,11 @@ it('records a checkout completed signal for the matching owner property', functi
     ])->save();
 
     Event::dispatch(new CheckoutCompleted($session));
+
+    expect(SignalInbox::query()->withoutOwnerScope()->count())->toBe(1)
+        ->and(SignalEvent::query()->withoutOwnerScope()->count())->toBe(0);
+
+    app(ProcessSignalInbox::class)->run();
 
     $event = SignalEvent::query()->withoutOwnerScope()->sole();
 
@@ -142,6 +149,11 @@ it('records a checkout started signal for the matching owner property', function
 
     Event::dispatch(new CheckoutStarted($session));
 
+    expect(SignalInbox::query()->withoutOwnerScope()->count())->toBe(1)
+        ->and(SignalEvent::query()->withoutOwnerScope()->count())->toBe(0);
+
+    app(ProcessSignalInbox::class)->run();
+
     $event = SignalEvent::query()->withoutOwnerScope()->sole();
 
     expect($event->tracked_property_id)->toBe($property->id)
@@ -200,6 +212,11 @@ it('records an order paid signal as a conversion for the matching owner property
     ])->save();
 
     Event::dispatch(new OrderPaymentRecorded($order, 'txn_1001', 'chip', 24900, now()->toIso8601String()));
+
+    expect(SignalInbox::query()->withoutOwnerScope()->count())->toBe(1)
+        ->and(SignalEvent::query()->withoutOwnerScope()->count())->toBe(0);
+
+    app(ProcessSignalInbox::class)->run();
 
     $event = SignalEvent::query()->withoutOwnerScope()->sole();
 
@@ -264,6 +281,10 @@ it('rejects payment and refund events whose order owner differs from the capture
         $listener->handle(new OrderPaymentRecorded($otherOrder, 'valid-payment', 'manual', 1000, $occurredAt));
         $listener->handle(new OrderRefundRecorded($otherOrder, 500, 'Refund', 'valid-refund', $occurredAt));
 
+        expect(SignalInbox::query()->withoutOwnerScope()->count())->toBe(2);
+
+        app(ProcessSignalInbox::class)->run();
+
         expect($property->events()->count())->toBe(2)
             ->and((int) $property->events()->sum('revenue_minor'))->toBe(1000)
             ->and((int) $property->events()->sum('refunded_minor'))->toBe(500);
@@ -300,6 +321,11 @@ it('observes actual checkout start and finalization in the source transaction wi
     expect($property->events()->count())->toBe(0);
 
     $session = $checkout->startCheckout($cartId);
+
+    expect(SignalInbox::query()->withoutOwnerScope()->where('status', 'pending')->count())->toBe(1);
+
+    app(ProcessSignalInbox::class)->run();
+
     expect($property->events()->where('event_name', 'checkout.started')->count())->toBe(1);
 
     expect(fn () => DB::transaction(function () use ($finalizer, $session): void {
@@ -311,6 +337,9 @@ it('observes actual checkout start and finalization in the source transaction wi
 
     DB::transaction(fn () => $finalizer->finalize($session->refresh()));
     DB::transaction(fn () => $finalizer->finalize($session->refresh()));
+
+    app(ProcessSignalInbox::class)->run();
+
     expect($property->events()->where('event_name', 'checkout.completed')->count())->toBe(1)
         ->and((int) $property->events()->sum('revenue_minor'))->toBe(0);
 });
@@ -346,7 +375,8 @@ it('records actual committed payments and refunds once and excludes rolled-back 
     });
     expect(fn () => DB::transaction(function () use ($payment, $order, $property, &$paidDispatched): void {
         $payment->execute($order, 'rolled-back', 'manual', 2000);
-        expect($property->events()->where('event_name', 'order.paid')->count())->toBe(1)
+        expect(SignalInbox::query()->withoutOwnerScope()->where('status', 'pending')->count())->toBe(1)
+            ->and($property->events()->where('event_name', 'order.paid')->count())->toBe(0)
             ->and($paidDispatched)->toBe(0);
 
         throw new RuntimeException('rollback payment');
@@ -356,6 +386,9 @@ it('records actual committed payments and refunds once and excludes rolled-back 
 
     $payment->execute($order->refresh(), 'committed-payment', 'manual', 3000);
     $payment->execute($order->refresh(), 'committed-payment', 'manual', 3000);
+
+    app(ProcessSignalInbox::class)->run();
+
     expect($paidDispatched)->toBe(1)
         ->and($order->payments()->count())->toBe(2)
         ->and($property->events()->where('event_name', 'order.paid')->count())->toBe(1)
@@ -384,7 +417,8 @@ it('records actual committed payments and refunds once and excludes rolled-back 
     $refund = new RegisterOrderRefund;
     expect(fn () => DB::transaction(function () use ($refund, $returned, $property, &$refundDispatched): void {
         $refund->execute($returned, 500, 'rolled-back-refund', 'Returned item');
-        expect($property->events()->where('event_name', 'order.refunded')->count())->toBe(1)
+        expect(SignalInbox::query()->withoutOwnerScope()->where('status', 'pending')->count())->toBe(1)
+            ->and($property->events()->where('event_name', 'order.refunded')->count())->toBe(0)
             ->and($refundDispatched)->toBe(0);
 
         throw new RuntimeException('rollback refund');
@@ -394,6 +428,9 @@ it('records actual committed payments and refunds once and excludes rolled-back 
         ->and($refundDispatched)->toBe(0);
     $refund->execute($returned->refresh(), 1000, 'committed-refund', 'Returned item');
     $refund->execute($returned, 1000, 'committed-refund', 'Returned item');
+
+    app(ProcessSignalInbox::class)->run();
+
     expect($refundDispatched)->toBe(1)
         ->and($returned->refunds()->count())->toBe(1)
         ->and($property->events()->where('event_name', 'order.refunded')->count())->toBe(1)
@@ -407,7 +444,8 @@ it('records actual committed payments and refunds once and excludes rolled-back 
 
     expect(fn () => DB::transaction(function () use ($refund, $pendingRefund, $property, &$refundDispatched): void {
         $refund->completePending($pendingRefund);
-        expect($property->events()->where('event_name', 'order.refunded')->count())->toBe(2)
+        expect(SignalInbox::query()->withoutOwnerScope()->where('status', 'pending')->count())->toBe(1)
+            ->and($property->events()->where('event_name', 'order.refunded')->count())->toBe(1)
             ->and($refundDispatched)->toBe(1);
 
         throw new RuntimeException('rollback provider refund');
@@ -419,6 +457,8 @@ it('records actual committed payments and refunds once and excludes rolled-back 
 
     $refund->completePending($pendingRefund);
     $refund->completePending($pendingRefund->refresh());
+
+    app(ProcessSignalInbox::class)->run();
 
     expect($pendingRefund->refresh()->isCompleted())->toBeTrue()
         ->and($refundDispatched)->toBe(2)

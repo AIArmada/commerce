@@ -7,6 +7,8 @@ use AIArmada\Customers\Events\CustomerCreated;
 use AIArmada\Customers\Features\Identity\Actions\CreateCustomer;
 use AIArmada\Customers\Models\Customer;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
+use AIArmada\Signals\Features\Ingestion\Actions\ProcessSignalInbox;
+use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -34,7 +36,7 @@ it('records real customer creation without copying contact data or escaping the 
 
     expect(fn () => DB::transaction(function () use ($produce, $property): void {
         $produce('rollback');
-        expect($property->events()->where('event_name', 'customer.created')->count())->toBe(1);
+        expect(SignalInbox::query()->withoutOwnerScope()->where('tracked_property_id', $property->id)->where('status', 'pending')->count())->toBe(1);
 
         throw new RuntimeException('rollback customer creation');
     }))->toThrow(RuntimeException::class, 'rollback customer creation');
@@ -42,6 +44,9 @@ it('records real customer creation without copying contact data or escaping the 
         ->and($property->events()->count())->toBe(0);
 
     $customer = $produce('allowed');
+
+    app(ProcessSignalInbox::class)->run();
+
     expect($property->events()->where('event_name', 'customer.created')->count())->toBe(1)
         ->and($customer->resolveEmail())->toBe('allowed@example.com');
     event(new CustomerCreated($customer));

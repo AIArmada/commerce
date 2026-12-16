@@ -16,6 +16,7 @@ use AIArmada\Communications\Features\Delivery\Actions\TransitionDeliveryAction;
 use AIArmada\Communications\Features\Delivery\Models\CommunicationDelivery;
 use AIArmada\Communications\Models\Communication;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
+use AIArmada\Signals\Features\Ingestion\Actions\ProcessSignalInbox;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -75,6 +76,9 @@ it('records actual committed delivery transitions only with property consent and
             ->and($property->events()->count())->toBe(0);
 
         $deliver($allowed);
+
+        app(ProcessSignalInbox::class)->run();
+
         expect($property->events()->where('event_name', 'communication.delivery.delivered')->count())->toBe(1);
         event(new DeliveryDelivered($allowed->id, $communication->id, $property->owner_type, $property->owner_id, $allowed->fresh()->delivered_at));
 

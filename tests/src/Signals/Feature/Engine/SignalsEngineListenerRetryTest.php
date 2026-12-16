@@ -6,7 +6,9 @@ use AIArmada\Commerce\Tests\Signals\SignalsEngineTestCase;
 use AIArmada\Orders\Events\OrderPaymentRecorded;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Signals\Exceptions\CommerceSignalRecordingFailed;
+use AIArmada\Signals\Features\Ingestion\Actions\ProcessSignalInbox;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
+use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Database\QueryException;
@@ -109,6 +111,10 @@ it('retries the host transaction when recording hits a serialization failure', f
         Event::dispatch(new OrderPaymentRecorded($order, 'txn-engine-retry-1', 'stripe', 5000, now()->toIso8601String()));
     }, 3);
 
+    expect(SignalInbox::query()->withoutOwnerScope()->where('tracked_property_id', $propertyId)->count())->toBe(1);
+
+    app(ProcessSignalInbox::class)->run();
+
     $events = SignalEvent::query()->withoutOwnerScope()->where('tracked_property_id', $propertyId)->get();
 
     expect($attempts)->toBe(2)
@@ -162,10 +168,12 @@ it('reports once and continues when recording retries are exhausted without an o
 
     $invocations = 0;
 
-    SignalEvent::saving(function () use (&$invocations): void {
-        $invocations++;
+    DB::beforeExecuting(function (string $query) use (&$invocations): void {
+        if (str_contains($query, 'insert into "signal_inbox"')) {
+            $invocations++;
 
-        throw engineConcurrencyFailure();
+            throw engineConcurrencyFailure();
+        }
     });
 
     $laterRan = false;
@@ -183,6 +191,7 @@ it('reports once and continues when recording retries are exhausted without an o
         ->and($reported[0])->toBeInstanceOf(CommerceSignalRecordingFailed::class)
         ->and($reported[0]->getPrevious())->toBeInstanceOf(QueryException::class)
         ->and(SignalEvent::query()->withoutOwnerScope()->where('tracked_property_id', $propertyId)->count())->toBe(0)
+        ->and(SignalInbox::query()->withoutOwnerScope()->where('tracked_property_id', $propertyId)->count())->toBe(0)
         ->and($laterRan)->toBeTrue()
         ->and(DB::transactionLevel())->toBe(0);
 });

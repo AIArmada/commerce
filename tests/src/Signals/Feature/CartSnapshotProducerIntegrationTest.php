@@ -16,6 +16,7 @@ use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\Signals\SignalsCartSnapshotTestCase;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
+use AIArmada\Signals\Features\Ingestion\Actions\ProcessSignalInbox;
 use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
@@ -79,6 +80,8 @@ it('records actual committed cart snapshots and lifecycle transitions once per o
         $marker = app(MarkCartAbandoned::class);
         expect($marker->execute($snapshot->id, CarbonImmutable::now()->subMinutes(30)))->toBeTrue()
             ->and($marker->execute($snapshot->id, CarbonImmutable::now()->subMinutes(30)))->toBeFalse();
+
+        app(ProcessSignalInbox::class)->run();
 
         $firstDelivery = $property->events()->get();
         expect($firstDelivery->where('event_name', 'cart.snapshot.synced'))->toHaveCount(3)

@@ -30,6 +30,7 @@ use AIArmada\Commerce\Tests\Signals\SignalsTestCase;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Signals\Exceptions\CommerceSignalRecordingFailed;
 use AIArmada\Signals\Features\Ingestion\Actions\CommerceSignalsRecorder;
+use AIArmada\Signals\Features\Ingestion\Actions\ProcessSignalInbox;
 use AIArmada\Signals\Features\Ingestion\EntryPoints\Listeners\RecordCommerceSignal;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
@@ -189,6 +190,8 @@ it('records an affiliate created signal without visitor identity or PII', functi
 
     Event::dispatch(new AffiliateCreated($affiliate->lifecycleReference()));
 
+    app(ProcessSignalInbox::class)->run();
+
     $event = SignalEvent::query()->withoutOwnerScope()->sole();
 
     expect($event->tracked_property_id)->toBe($property->id)
@@ -238,6 +241,8 @@ it('routes affiliate created signals to the affiliate owner property', function 
 
     Event::dispatch(new AffiliateCreated($affiliate->lifecycleReference()));
 
+    OwnerContext::withOwner($ownerB, fn (): array => app(ProcessSignalInbox::class)->run());
+
     expect(SignalEvent::query()->withoutOwnerScope()->sole()->tracked_property_id)->toBe($propertyB->id);
 });
 
@@ -256,6 +261,8 @@ it('records an affiliate program joined signal keyed by membership', function ()
     $membership = affiliateLifecycleMembership($affiliate, $program);
 
     Event::dispatch(new AffiliateProgramJoined($membership->joinReference($affiliate->lifecycleReference(), $program)));
+
+    app(ProcessSignalInbox::class)->run();
 
     $event = SignalEvent::query()->withoutOwnerScope()->sole();
 
@@ -301,7 +308,7 @@ it('rejects program joined calls with mismatched references', function (): void 
 
     $membership = affiliateLifecycleMembership($affiliate, $program);
 
-    expect(fn (): ?SignalEvent => app(CommerceSignalsRecorder::class)->recordAffiliateProgramJoined($membership->joinReference($otherAffiliate->lifecycleReference(), $program)))
+    expect(fn (): ?array => app(CommerceSignalsRecorder::class)->recordAffiliateProgramJoined($membership->joinReference($otherAffiliate->lifecycleReference(), $program)))
         ->toThrow(InvalidArgumentException::class, 'does not match the canonical source');
 });
 
@@ -326,6 +333,8 @@ it('records a sanitized fraud detected signal on model creation', function (): v
         'evidence' => ['device' => 'fp-123', 'ip' => '203.0.113.9'],
         'detected_at' => now(),
     ]);
+
+    app(ProcessSignalInbox::class)->run();
 
     $event = SignalEvent::query()->withoutOwnerScope()->sole();
 
@@ -375,6 +384,8 @@ it('deduplicates repeated fraud detected dispatches', function (): void {
 
     Event::dispatch(new FraudSignalDetected(fraudSignalReference($signal)));
 
+    app(ProcessSignalInbox::class)->run();
+
     expect(SignalEvent::query()->withoutOwnerScope()->count())->toBe(1);
 });
 
@@ -405,6 +416,8 @@ it('derives fraud signal ownership from the affiliate', function (): void {
             'detected_at' => now(),
         ]);
     });
+
+    OwnerContext::withOwner($ownerB, fn (): array => app(ProcessSignalInbox::class)->run());
 
     expect(SignalEvent::query()->withoutOwnerScope()->sole()->tracked_property_id)->toBe($propertyB->id);
 });
@@ -443,6 +456,8 @@ it('honours custom event names and categories for lifecycle outputs', function (
         'detected_at' => now(),
     ]);
 
+    app(ProcessSignalInbox::class)->run();
+
     $events = SignalEvent::query()->withoutOwnerScope()->orderBy('event_name')->get();
 
     expect($events)->toHaveCount(3)
@@ -464,9 +479,9 @@ it('rejects wrong-model sources on the strict recorder surface', function (): vo
 
     $recorder = app(CommerceSignalsRecorder::class);
 
-    expect(fn (): ?SignalEvent => $recorder->recordAffiliateCreated($property))
+    expect(fn (): ?array => $recorder->recordAffiliateCreated($property))
         ->toThrow(TypeError::class)
-        ->and(fn (): ?SignalEvent => $recorder->recordAffiliateFraudSignalDetected($affiliate))
+        ->and(fn (): ?array => $recorder->recordAffiliateFraudSignalDetected($affiliate))
         ->toThrow(TypeError::class);
 });
 
@@ -527,6 +542,8 @@ it('wires lifecycle listeners when explicitly enabled', function (): void {
         'detected_at' => now(),
     ]);
 
+    app(ProcessSignalInbox::class)->run();
+
     expect(SignalEvent::query()->withoutOwnerScope()->count())->toBe(3);
 });
 
@@ -554,6 +571,8 @@ it('records pending approvals only when approved', function (): void {
     expect($review->approve($membership->id))->toBeTrue()
         ->and($review->approve($membership->id))->toBeFalse();
 
+    app(ProcessSignalInbox::class)->run();
+
     expect(SignalEvent::query()->withoutOwnerScope()->count())->toBe(1)
         ->and(SignalEvent::query()->withoutOwnerScope()->sole()->source_event_id)->toBe($membership->id);
 });
@@ -576,10 +595,14 @@ it('records a new join with a new identity after leave and rejoin', function ():
     $enrollment = app(ProgramEnrollment::class);
     $first = $enrollment->join($affiliate->id, $program->id);
 
+    app(ProcessSignalInbox::class)->run();
+
     expect(SignalEvent::query()->withoutOwnerScope()->sole()->source_event_id)->toBe($first->id);
 
     $enrollment->leave($affiliate->id, $program->id);
     $second = $enrollment->join($affiliate->id, $program->id);
+
+    app(ProcessSignalInbox::class)->run();
 
     $sourceIds = SignalEvent::query()->withoutOwnerScope()->pluck('source_event_id')->all();
     sort($sourceIds);
@@ -621,6 +644,8 @@ it('records tier assignments on program joins', function (): void {
 
     Event::dispatch(new AffiliateProgramJoined($membership->joinReference($affiliate->lifecycleReference(), $program)));
 
+    app(ProcessSignalInbox::class)->run();
+
     expect(SignalEvent::query()->withoutOwnerScope()->sole()->properties)->toMatchArray([
         'tier_id' => (string) $tier->getKey(),
     ]);
@@ -645,6 +670,8 @@ it('emits fraud signals only after the creating transaction commits', function (
 
         expect(SignalEvent::query()->withoutOwnerScope()->count())->toBe(0);
     });
+
+    app(ProcessSignalInbox::class)->run();
 
     expect(SignalEvent::query()->withoutOwnerScope()->count())->toBe(1);
 });
@@ -721,6 +748,8 @@ it('routes fraud signals under affiliates enforcement after context restoration'
         });
     });
 
+    OwnerContext::withOwner($ownerB, fn (): array => app(ProcessSignalInbox::class)->run());
+
     expect(SignalEvent::query()->withoutOwnerScope()->sole()->tracked_property_id)->toBe($propertyB->id);
 });
 
@@ -739,6 +768,8 @@ it('records global affiliates on the global property', function (): void {
     ]);
 
     Event::dispatch(new AffiliateCreated($affiliate->lifecycleReference()));
+
+    OwnerContext::withOwner(null, fn (): array => app(ProcessSignalInbox::class)->run());
 
     expect(SignalEvent::query()->withoutOwnerScope()->sole()->tracked_property_id)->toBe($property->id);
 });
@@ -779,7 +810,7 @@ it('rejects half-null owner tuples instead of routing globally', function (): vo
     $affiliate->forceFill(['owner_id' => null])->save();
     $affiliate = $affiliate->fresh() ?? $affiliate;
 
-    expect(fn (): ?SignalEvent => app(CommerceSignalsRecorder::class)->recordAffiliateCreated($affiliate->lifecycleReference()))
+    expect(fn (): ?array => app(CommerceSignalsRecorder::class)->recordAffiliateCreated($affiliate->lifecycleReference()))
         ->toThrow(InvalidArgumentException::class, 'both be present');
 
     Event::listen(AffiliateCreated::class, RecordCommerceSignal::class);
@@ -890,6 +921,8 @@ it('uses the tracked property currency for lifecycle outputs', function (): void
         'detected_at' => now(),
     ]);
 
+    app(ProcessSignalInbox::class)->run();
+
     $currencies = SignalEvent::query()->withoutOwnerScope()->pluck('currency')->all();
 
     expect($currencies)->toHaveCount(3)
@@ -925,6 +958,8 @@ it('keeps distinct source identities distinct', function (): void {
         'detected_at' => now(),
     ]);
 
+    app(ProcessSignalInbox::class)->run();
+
     $sourceIds = SignalEvent::query()->withoutOwnerScope()->pluck('source_event_id')->all();
 
     expect(SignalEvent::query()->withoutOwnerScope()->count())->toBe(4)
@@ -949,13 +984,13 @@ it('rejects program and ownership mismatches on the strict recorder surface', fu
     $membership = affiliateLifecycleMembership($affiliate, $program);
     $recorder = app(CommerceSignalsRecorder::class);
 
-    expect(fn (): ?SignalEvent => $recorder->recordAffiliateProgramJoined($membership->joinReference($affiliate->lifecycleReference(), $otherProgram)))
+    expect(fn (): ?array => $recorder->recordAffiliateProgramJoined($membership->joinReference($affiliate->lifecycleReference(), $otherProgram)))
         ->toThrow(InvalidArgumentException::class, 'membership program_id does not match');
 
     $staleMembership = clone $membership;
     $staleMembership->forceFill(['affiliate_id' => $otherAffiliate->getKey()]);
 
-    expect(fn (): ?SignalEvent => $recorder->recordAffiliateProgramJoined($staleMembership->joinReference($affiliate->lifecycleReference(), $program)))
+    expect(fn (): ?array => $recorder->recordAffiliateProgramJoined($staleMembership->joinReference($affiliate->lifecycleReference(), $program)))
         ->toThrow(InvalidArgumentException::class, 'supplied membership affiliate_id does not match');
 
     $movedAffiliate = clone $affiliate;
@@ -964,7 +999,7 @@ it('rejects program and ownership mismatches on the strict recorder surface', fu
         'owner_id' => $otherAffiliate->getKey(),
     ]);
 
-    expect(fn (): ?SignalEvent => $recorder->recordAffiliateCreated($movedAffiliate->lifecycleReference()))
+    expect(fn (): ?array => $recorder->recordAffiliateCreated($movedAffiliate->lifecycleReference()))
         ->toThrow(InvalidArgumentException::class, 'affiliate owner or identity does not match');
 
     $signal = AffiliateFraudSignal::query()->create([
@@ -979,25 +1014,25 @@ it('rejects program and ownership mismatches on the strict recorder surface', fu
     $movedSignal = clone $signal;
     $movedSignal->forceFill(['affiliate_id' => $otherAffiliate->getKey()]);
 
-    expect(fn (): ?SignalEvent => $recorder->recordAffiliateFraudSignalDetected(fraudSignalReference($movedSignal)))
+    expect(fn (): ?array => $recorder->recordAffiliateFraudSignalDetected(fraudSignalReference($movedSignal)))
         ->toThrow(InvalidArgumentException::class, 'supplied fraud signal affiliate_id does not match');
 
     $retargetedSignal = clone $signal;
     $retargetedSignal->forceFill(['conversion_id' => (string) Str::uuid()]);
 
-    expect(fn (): ?SignalEvent => $recorder->recordAffiliateFraudSignalDetected(fraudSignalReference($retargetedSignal)))
+    expect(fn (): ?array => $recorder->recordAffiliateFraudSignalDetected(fraudSignalReference($retargetedSignal)))
         ->toThrow(InvalidArgumentException::class, 'supplied fraud signal conversion_id does not match');
 
     $retouchedSignal = clone $signal;
     $retouchedSignal->forceFill(['touchpoint_id' => (string) Str::uuid()]);
 
-    expect(fn (): ?SignalEvent => $recorder->recordAffiliateFraudSignalDetected(fraudSignalReference($retouchedSignal)))
+    expect(fn (): ?array => $recorder->recordAffiliateFraudSignalDetected(fraudSignalReference($retouchedSignal)))
         ->toThrow(InvalidArgumentException::class, 'supplied fraud signal touchpoint_id does not match');
 
     $retieredMembership = clone $membership;
     $retieredMembership->forceFill(['tier_id' => (string) Str::uuid()]);
 
-    expect(fn (): ?SignalEvent => $recorder->recordAffiliateProgramJoined($retieredMembership->joinReference($affiliate->lifecycleReference(), $program)))
+    expect(fn (): ?array => $recorder->recordAffiliateProgramJoined($retieredMembership->joinReference($affiliate->lifecycleReference(), $program)))
         ->toThrow(InvalidArgumentException::class, 'supplied membership tier_id does not match');
 
     $movedProgram = clone $program;
@@ -1006,7 +1041,7 @@ it('rejects program and ownership mismatches on the strict recorder surface', fu
         'owner_id' => $owner->getKey(),
     ]);
 
-    expect(fn (): ?SignalEvent => $recorder->recordAffiliateProgramJoined($membership->joinReference($affiliate->lifecycleReference(), $movedProgram)))
+    expect(fn (): ?array => $recorder->recordAffiliateProgramJoined($membership->joinReference($affiliate->lifecycleReference(), $movedProgram)))
         ->toThrow(InvalidArgumentException::class, 'program owner does not match');
 });
 
@@ -1018,7 +1053,7 @@ it('rejects the other half-null owner orientation', function (): void {
     $affiliate->forceFill(['owner_type' => null])->save();
     $affiliate = $affiliate->fresh() ?? $affiliate;
 
-    expect(fn (): ?SignalEvent => app(CommerceSignalsRecorder::class)->recordAffiliateCreated($affiliate->lifecycleReference()))
+    expect(fn (): ?array => app(CommerceSignalsRecorder::class)->recordAffiliateCreated($affiliate->lifecycleReference()))
         ->toThrow(InvalidArgumentException::class, 'both be present')
         ->and(SignalEvent::query()->withoutOwnerScope()->count())->toBe(0);
 });
@@ -1065,7 +1100,7 @@ it('rejects tuples whose owner row no longer exists', function (): void {
     User::query()->whereKey($owner->getKey())->delete();
     $affiliate = $affiliate->fresh() ?? $affiliate;
 
-    expect(fn (): ?SignalEvent => app(CommerceSignalsRecorder::class)->recordAffiliateCreated($affiliate->lifecycleReference()))
+    expect(fn (): ?array => app(CommerceSignalsRecorder::class)->recordAffiliateCreated($affiliate->lifecycleReference()))
         ->toThrow(ModelNotFoundException::class);
 
     Event::dispatch(new AffiliateCreated($affiliate->lifecycleReference()));
@@ -1140,6 +1175,8 @@ it('routes joins under affiliates enforcement', function (): void {
 
     Event::dispatch(new AffiliateProgramJoined($membership->joinReference($affiliate->lifecycleReference(), $program)));
 
+    OwnerContext::withOwner($ownerB, fn (): array => app(ProcessSignalInbox::class)->run());
+
     expect(SignalEvent::query()->withoutOwnerScope()->sole()->tracked_property_id)->toBe($propertyB->id);
 });
 
@@ -1169,9 +1206,9 @@ it('rejects half-null owners for joins and fraud', function (): void {
 
     $recorder = app(CommerceSignalsRecorder::class);
 
-    expect(fn (): ?SignalEvent => $recorder->recordAffiliateProgramJoined($membership->joinReference($affiliate->lifecycleReference(), $program)))
+    expect(fn (): ?array => $recorder->recordAffiliateProgramJoined($membership->joinReference($affiliate->lifecycleReference(), $program)))
         ->toThrow(InvalidArgumentException::class, 'both be present')
-        ->and(fn (): ?SignalEvent => $recorder->recordAffiliateFraudSignalDetected(fraudSignalReference($signal)))
+        ->and(fn (): ?array => $recorder->recordAffiliateFraudSignalDetected(fraudSignalReference($signal)))
         ->toThrow(InvalidArgumentException::class, 'both be present')
         ->and(SignalEvent::query()->withoutOwnerScope()->count())->toBe(0);
 });
@@ -1208,9 +1245,9 @@ it('rejects joins and fraud whose owner row no longer exists', function (): void
 
     $recorder = app(CommerceSignalsRecorder::class);
 
-    expect(fn (): ?SignalEvent => $recorder->recordAffiliateProgramJoined($membership->joinReference($affiliate->lifecycleReference(), $program)))
+    expect(fn (): ?array => $recorder->recordAffiliateProgramJoined($membership->joinReference($affiliate->lifecycleReference(), $program)))
         ->toThrow(ModelNotFoundException::class)
-        ->and(fn (): ?SignalEvent => $recorder->recordAffiliateFraudSignalDetected(fraudSignalReference($signal)))
+        ->and(fn (): ?array => $recorder->recordAffiliateFraudSignalDetected(fraudSignalReference($signal)))
         ->toThrow(ModelNotFoundException::class)
         ->and(SignalEvent::query()->withoutOwnerScope()->count())->toBe(0);
 });
@@ -1312,6 +1349,10 @@ it('routes joins and fraud across owners and global scope under enforcement', fu
         ]);
     });
 
+    OwnerContext::withOwner($ownerA, fn (): array => app(ProcessSignalInbox::class)->run());
+    OwnerContext::withOwner($ownerB, fn (): array => app(ProcessSignalInbox::class)->run());
+    OwnerContext::withOwner(null, fn (): array => app(ProcessSignalInbox::class)->run());
+
     $events = SignalEvent::query()->withoutOwnerScope()->get();
 
     expect($events)->toHaveCount(4);
@@ -1366,25 +1407,25 @@ it('rejects reverse optional reference mismatches on the strict recorder surface
     $untieredMembership = clone $membership;
     $untieredMembership->forceFill(['tier_id' => null]);
 
-    expect(fn (): ?SignalEvent => $recorder->recordAffiliateProgramJoined($untieredMembership->joinReference($affiliate->lifecycleReference(), $program)))
+    expect(fn (): ?array => $recorder->recordAffiliateProgramJoined($untieredMembership->joinReference($affiliate->lifecycleReference(), $program)))
         ->toThrow(InvalidArgumentException::class, 'supplied membership tier_id does not match');
 
     $unlinkedSignal = clone $signal;
     $unlinkedSignal->forceFill(['conversion_id' => null, 'touchpoint_id' => null]);
 
-    expect(fn (): ?SignalEvent => $recorder->recordAffiliateFraudSignalDetected(fraudSignalReference($unlinkedSignal)))
+    expect(fn (): ?array => $recorder->recordAffiliateFraudSignalDetected(fraudSignalReference($unlinkedSignal)))
         ->toThrow(InvalidArgumentException::class, 'supplied fraud signal conversion_id does not match');
 
     $touchpointOnlySignal = clone $signal;
     $touchpointOnlySignal->forceFill(['touchpoint_id' => null]);
 
-    expect(fn (): ?SignalEvent => $recorder->recordAffiliateFraudSignalDetected(fraudSignalReference($touchpointOnlySignal)))
+    expect(fn (): ?array => $recorder->recordAffiliateFraudSignalDetected(fraudSignalReference($touchpointOnlySignal)))
         ->toThrow(InvalidArgumentException::class, 'supplied fraud signal touchpoint_id does not match');
 
     $retargetedSignal = clone $signal;
     $retargetedSignal->forceFill(['conversion_id' => (string) Str::uuid()]);
 
-    expect(fn (): ?SignalEvent => $recorder->recordAffiliateFraudSignalDetected(fraudSignalReference($retargetedSignal)))
+    expect(fn (): ?array => $recorder->recordAffiliateFraudSignalDetected(fraudSignalReference($retargetedSignal)))
         ->toThrow(InvalidArgumentException::class, 'supplied fraud signal conversion_id does not match')
         ->and(SignalEvent::query()->withoutOwnerScope()->count())->toBe(0);
 });

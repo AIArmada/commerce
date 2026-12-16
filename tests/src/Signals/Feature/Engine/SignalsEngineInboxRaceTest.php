@@ -344,16 +344,17 @@ it('rolls back a whole worker chunk before retrying only the receipt whose write
     SignalInbox::query()->whereKey($receipts[0]['receipt_id'])->update(['available_at' => CarbonImmutable::now()->subSecond()]);
     config()->set('signals.ingestion.batch.max_attempts', 1);
     $failed = false;
+    $allowSecondWrite = false;
     $firstWriteCount = 0;
     $firstId = $receipts[0]['receipt_id'];
     $secondId = $receipts[1]['receipt_id'];
 
-    DB::connection()->beforeExecuting(static function (string $query, array $bindings) use (&$failed, &$firstWriteCount, $firstId, $secondId): void {
+    DB::connection()->beforeExecuting(static function (string $query, array $bindings) use (&$failed, &$allowSecondWrite, &$firstWriteCount, $firstId, $secondId): void {
         if (str_starts_with($query, 'update') && str_contains($query, 'signal_inbox') && in_array('processed', $bindings, true) && in_array($firstId, $bindings, true)) {
             $firstWriteCount++;
         }
 
-        if (! $failed && str_starts_with($query, 'update') && str_contains($query, 'signal_inbox') && in_array('processed', $bindings, true) && in_array($secondId, $bindings, true)) {
+        if (! $allowSecondWrite && str_starts_with($query, 'update') && str_contains($query, 'signal_inbox') && in_array('processed', $bindings, true) && in_array($secondId, $bindings, true)) {
             $failed = true;
 
             throw new RuntimeException('Injected second receipt write failure.');
@@ -371,9 +372,13 @@ it('rolls back a whole worker chunk before retrying only the receipt whose write
         ->and(SignalProjectionWork::query()->count())->toBe(1)
         ->and(SignalInbox::query()->findOrFail($receipts[0]['receipt_id'])->attempts)->toBe(1)
         ->and(SignalInbox::query()->findOrFail($secondId)->attempts)->toBe(1)
-        ->and(SignalInbox::query()->findOrFail($secondId)->status)->toBe('quarantined')
-        ->and($worker->requeue($secondId))->toBe(1)
-        ->and($worker->run()['processed'])->toBe(1)
+        ->and(SignalInbox::query()->findOrFail($secondId)->status)->toBe('quarantined');
+
+    expect($worker->requeue($secondId))->toBe(1);
+
+    $allowSecondWrite = true;
+
+    expect($worker->run()['processed'])->toBe(1)
         ->and($property->events()->count())->toBe(2)
         ->and($property->identities()->count())->toBe(1)
         ->and($property->sessions()->count())->toBe(1)
