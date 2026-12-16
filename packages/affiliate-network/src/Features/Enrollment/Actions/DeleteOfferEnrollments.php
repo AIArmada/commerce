@@ -28,6 +28,10 @@ final class DeleteOfferEnrollments
                 AffiliateOffer::query()->whereKey($offerId)->lockForUpdate()->firstOrFail();
             });
 
+            if (AffiliateOfferAgreement::query()->withoutGlobalScopes()->where('offer_id', $offerId)->whereNotNull('accepted_at')->exists()) {
+                throw new LogicException('Offer enrollment deletion cannot erase accepted commercial agreements.');
+            }
+
             AffiliateOfferApplication::query()
                 ->withoutGlobalScopes()
                 ->where('offer_id', $offerId)
