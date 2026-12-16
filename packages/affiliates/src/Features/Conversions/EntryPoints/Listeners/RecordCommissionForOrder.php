@@ -7,15 +7,26 @@ namespace AIArmada\Affiliates\Features\Conversions\EntryPoints\Listeners;
 use AIArmada\Affiliates\Features\Attribution\Api\AttributionDecision;
 use AIArmada\Affiliates\Features\Attribution\Api\CustomerAssignmentReader;
 use AIArmada\Affiliates\Features\Conversions\Api\CartConversionRecording;
+use AIArmada\Affiliates\Features\Conversions\Api\ConversionClassificationEvidence;
 use AIArmada\Affiliates\Features\Conversions\Api\OrderCommissionPipeline;
+use AIArmada\Affiliates\Features\Conversions\Api\PurchaseHistoryStatus;
+use AIArmada\Affiliates\Features\Conversions\Api\RenewalEvidenceRecord;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
+use AIArmada\Affiliates\Features\Conversions\Support\ConversionCustomerLock;
 use AIArmada\Cart\Runtime\CartManagerInterface;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleParser;
 use AIArmada\Orders\Contracts\OrderMetadataWriter;
 use AIArmada\Orders\Events\CommissionAttributionRequired;
 use AIArmada\Orders\Models\Order;
+use AIArmada\Orders\States\Completed;
+use AIArmada\Orders\States\Delivered;
+use AIArmada\Orders\States\OnHold;
+use AIArmada\Orders\States\Processing;
+use AIArmada\Orders\States\Shipped;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use LogicException;
 use Throwable;
@@ -159,10 +170,19 @@ final readonly class RecordCommissionForOrder implements OrderCommissionPipeline
     private function orderPayload(Order $order, mixed $reference, bool $cartLess = false): array
     {
         $metadata = is_array($order->metadata) ? $order->metadata : [];
+        $renewalOf = $this->metadataString($metadata, 'renewal_of');
+        $subscriptionReference = $this->metadataString($metadata, 'subscription_reference')
+            ?? $this->metadataString($metadata, 'subscription_id');
+        $conversionType = 'purchase';
+
+        if ($cartLess) {
+            $explicitConversionType = $this->metadataString($metadata, 'affiliate_conversion_type');
+            $conversionType = $explicitConversionType ?? ($renewalOf !== null ? 'renewal' : 'purchase');
+        }
 
         $payload = [
             'external_reference' => $reference,
-            'conversion_type' => $cartLess ? ($metadata['affiliate_conversion_type'] ?? 'purchase') : 'purchase',
+            'conversion_type' => $conversionType,
             'subtotal' => $order->subtotal,
             'total' => $order->grand_total,
             'commission_currency' => $order->currency,
@@ -187,10 +207,20 @@ final readonly class RecordCommissionForOrder implements OrderCommissionPipeline
             $payload['affiliate_program_id'] = $metadata['affiliate_program_id'];
         }
 
-        if ($cartLess && is_string($metadata['renewal_of'] ?? null)) {
-            $payload['renewal_of'] = $metadata['renewal_of'];
-            $payload['conversion_type'] = $metadata['affiliate_conversion_type'] ?? 'renewal';
+        if ($renewalOf !== null) {
+            $payload['renewal_of'] = $renewalOf;
         }
+
+        if ($subscriptionReference !== null) {
+            $payload['subscription_reference'] = $subscriptionReference;
+        }
+
+        $payload['conversion_classification'] = $this->classificationEvidence(
+            $order,
+            $conversionType,
+            $renewalOf,
+            $subscriptionReference,
+        );
 
         if ((bool) config('affiliates.commissions.line_pricing.enabled', true)) {
             $lines = $this->orderLines($order);
@@ -203,6 +233,131 @@ final readonly class RecordCommissionForOrder implements OrderCommissionPipeline
         }
 
         return $payload;
+    }
+
+    private function classificationEvidence(
+        Order $order,
+        string $conversionType,
+        ?string $renewalOf,
+        ?string $subscriptionReference,
+    ): ConversionClassificationEvidence {
+        $ownerType = $order->owner_type;
+        $ownerId = $order->owner_id === null ? null : (string) $order->owner_id;
+        $customerType = $this->metadataString(['customer_type' => $order->customer_type], 'customer_type');
+        $customerId = $this->metadataString(['customer_id' => $order->customer_id === null ? null : (string) $order->customer_id], 'customer_id');
+        $occurredAt = $order->paid_at !== null ? CarbonImmutable::instance($order->paid_at)->utc() : CarbonImmutable::now()->utc();
+        $conversionTypeLower = mb_strtolower($conversionType);
+        $renewalClaimed = $renewalOf !== null
+            || $subscriptionReference !== null
+            || in_array($conversionTypeLower, ['renewal', 'recurring', 'subscription_renewal'], true);
+        $purchaseHistory = PurchaseHistoryStatus::Unknown;
+        $renewal = null;
+
+        if ($customerType !== null && $customerId !== null) {
+            ConversionCustomerLock::acquire($order->getConnection(), $ownerType, $ownerId, $customerType, $customerId);
+            $purchaseHistory = $this->priorQualifyingOrderQuery(
+                $order,
+                $ownerType,
+                $ownerId,
+                $customerType,
+                $customerId,
+                $occurredAt,
+            )->exists()
+                ? PurchaseHistoryStatus::Repeat
+                : PurchaseHistoryStatus::First;
+
+            if ($renewalClaimed && $subscriptionReference === null && $renewalOf !== null) {
+                $prior = $this->priorRenewalOrderQuery(
+                    $order,
+                    $ownerType,
+                    $ownerId,
+                    $customerType,
+                    $customerId,
+                    $occurredAt,
+                    $renewalOf,
+                );
+
+                if ($prior !== null) {
+                    $renewal = new RenewalEvidenceRecord($renewalOf, null, 'order:' . $prior->getKey());
+                }
+            }
+        }
+
+        return new ConversionClassificationEvidence(
+            source: 'orders',
+            purchaseHistory: $purchaseHistory,
+            renewal: $renewal,
+            evidenceReference: 'order:' . $order->getKey(),
+        );
+    }
+
+    /** @return Builder<Order> */
+    private function priorQualifyingOrderQuery(
+        Order $order,
+        ?string $ownerType,
+        ?string $ownerId,
+        string $customerType,
+        string $customerId,
+        CarbonImmutable $occurredAt,
+    ): Builder {
+        $query = Order::query()
+            ->withoutOwnerScope()
+            ->where('customer_type', $customerType)
+            ->where('customer_id', $customerId)
+            ->whereKeyNot((string) $order->getKey())
+            ->whereNotNull('paid_at')
+            ->whereIn('status', [Processing::$name, OnHold::$name, Shipped::$name, Delivered::$name, Completed::$name])
+            ->where(function (Builder $query) use ($order, $occurredAt): void {
+                $query->where('paid_at', '<', $occurredAt)
+                    ->orWhere(function (Builder $tie) use ($order, $occurredAt): void {
+                        $tie->where('paid_at', '=', $occurredAt)
+                            ->where('id', '<', (string) $order->getKey());
+                    });
+            });
+
+        if ($ownerType === null || $ownerId === null) {
+            $query->whereNull('owner_type')->whereNull('owner_id');
+        } else {
+            $query->where('owner_type', $ownerType)->where('owner_id', $ownerId);
+        }
+
+        return $query;
+    }
+
+    private function priorRenewalOrderQuery(
+        Order $order,
+        ?string $ownerType,
+        ?string $ownerId,
+        string $customerType,
+        string $customerId,
+        CarbonImmutable $occurredAt,
+        string $renewalOf,
+    ): ?Order {
+        return $this->priorQualifyingOrderQuery($order, $ownerType, $ownerId, $customerType, $customerId, $occurredAt)
+            ->where(function (Builder $query) use ($renewalOf): void {
+                $query->where('order_number', $renewalOf);
+
+                if (Str::isUuid($renewalOf)) {
+                    $query->orWhere('id', $renewalOf);
+                }
+            })
+            ->orderBy('paid_at')
+            ->orderBy('id')
+            ->first();
+    }
+
+    /** @param array<string, mixed> $metadata */
+    private function metadataString(array $metadata, string $key): ?string
+    {
+        $value = $metadata[$key] ?? null;
+
+        if (! is_string($value)) {
+            return null;
+        }
+
+        $value = mb_trim($value);
+
+        return $value === '' ? null : $value;
     }
 
     /** @return list<array<string, mixed>> */

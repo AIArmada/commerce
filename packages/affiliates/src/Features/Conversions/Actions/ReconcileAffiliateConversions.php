@@ -6,6 +6,7 @@ namespace AIArmada\Affiliates\Features\Conversions\Actions;
 
 use AIArmada\Affiliates\Features\Attribution\Api\ConversionEvidenceClaims;
 use AIArmada\Affiliates\Features\Conversions\Api\AuthoritativeConversionSource;
+use AIArmada\Affiliates\Features\Conversions\Api\BudgetCommitmentGuard;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionMaturity;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionReconciliation;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
@@ -886,6 +887,7 @@ final readonly class ReconcileAffiliateConversions implements ConversionReconcil
         }
 
         $this->accounting->applyAdjustment($adjustment, $conversion);
+        app(BudgetCommitmentGuard::class)->syncAdjustmentRelease((string) $conversion->getKey());
 
         return ['action' => 'created_adjustment', 'adjustment_id' => (string) $adjustment->getKey(), 'conversion_id' => (string) $conversion->getKey()];
     }

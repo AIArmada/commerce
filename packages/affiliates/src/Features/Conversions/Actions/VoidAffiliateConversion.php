@@ -6,6 +6,7 @@ namespace AIArmada\Affiliates\Features\Conversions\Actions;
 
 use AIArmada\Affiliates\Events\AffiliateConversionReversed;
 use AIArmada\Affiliates\Features\Conversions\Api\AcceptedExternalConversionAuthorization;
+use AIArmada\Affiliates\Features\Conversions\Api\BudgetCommitmentGuard;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\PaidConversion;
 use AIArmada\Affiliates\Features\Conversions\States\RejectedConversion;
@@ -68,6 +69,7 @@ final readonly class VoidAffiliateConversion
             }
 
             $this->accounting->handle($locked, $previousStatus);
+            app(BudgetCommitmentGuard::class)->releaseForConversion((string) $locked->getKey());
             $locked->getConnection()->afterCommit(function () use ($locked, $reason): void {
                 event(new AffiliateConversionReversed(
                     origin: is_string($locked->origin) ? $locked->origin : null,

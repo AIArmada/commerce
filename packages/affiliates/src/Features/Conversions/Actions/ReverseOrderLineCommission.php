@@ -65,7 +65,7 @@ final readonly class ReverseOrderLineCommission implements OrderLineRefundRevers
                 $prior->assertNotReservedByOpenPayout();
             }
 
-            [$deltaBasis, $deltaCommission, $lineEvidence] = $this->computeDeltas($locked, $priorAdjustments, $refundedLines);
+            [$deltaBasis, $deltaCommission, $lineEvidence, $fullLineRefund] = $this->computeDeltas($locked, $priorAdjustments, $refundedLines);
 
             if ($deltaCommission > 0 || $deltaBasis > 0) {
                 throw new InvalidArgumentException('Line refund deltas must not be positive.');
@@ -134,18 +134,7 @@ final readonly class ReverseOrderLineCommission implements OrderLineRefundRevers
             }
 
             $this->accounting->applyAdjustment($adjustment, $locked);
-
-            if ((int) $locked->budget_committed_minor > 0 && (int) $locked->commission_minor > 0) {
-                $release = self::proportional(
-                    (int) $locked->budget_committed_minor,
-                    abs($deltaCommission),
-                    (int) $locked->commission_minor,
-                );
-
-                if ($release > 0) {
-                    app(BudgetCommitmentGuard::class)->releaseForConversion((string) $locked->getKey(), $release);
-                }
-            }
+            app(BudgetCommitmentGuard::class)->syncAdjustmentRelease((string) $locked->getKey(), $fullLineRefund);
 
             return $adjustment->refresh();
         }, attempts: 3);
@@ -154,7 +143,7 @@ final readonly class ReverseOrderLineCommission implements OrderLineRefundRevers
     /**
      * @param  iterable<AffiliateConversion>  $priorAdjustments
      * @param  list<array<string, mixed>>  $refundedLines
-     * @return array{int, int, list<array<string, mixed>>}
+     * @return array{int, int, list<array<string, mixed>>, bool}
      */
     private function computeDeltas(AffiliateConversion $locked, iterable $priorAdjustments, array $refundedLines): array
     {
@@ -232,7 +221,24 @@ final readonly class ReverseOrderLineCommission implements OrderLineRefundRevers
             ];
         }
 
-        return [$deltaBasis, $deltaCommission, $evidence];
+        $eligibleLines = AffiliateConversionLine::query()
+            ->where('conversion_id', $locked->getKey())
+            ->where('is_eligible', true)
+            ->get(['order_line_key', 'quantity']);
+        $fullLineRefund = $eligibleLines->isNotEmpty();
+
+        foreach ($eligibleLines as $line) {
+            $lineKey = (string) $line->order_line_key;
+            $refundedQuantity = (int) ($alreadyRefunded[$lineKey]['quantity'] ?? 0) + (int) ($requested[$lineKey] ?? 0);
+
+            if ($refundedQuantity < (int) $line->quantity) {
+                $fullLineRefund = false;
+
+                break;
+            }
+        }
+
+        return [$deltaBasis, $deltaCommission, $evidence, $fullLineRefund];
     }
 
     private static function proportional(int $amountMinor, int $numeratorQuantity, int $denominatorQuantity): int
