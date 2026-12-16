@@ -26,7 +26,7 @@ final class ConversionCustomerLock
             $customerType,
             $customerId,
         ]), true);
-        $parts = unpack('N2', mb_substr($digest, 0, 8));
+        $parts = unpack('N2', substr($digest, 0, 8));
 
         if (! is_array($parts) || ! isset($parts[1], $parts[2])) {
             return;

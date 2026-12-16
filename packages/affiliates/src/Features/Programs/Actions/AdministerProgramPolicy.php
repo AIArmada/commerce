@@ -91,6 +91,7 @@ final readonly class AdministerProgramPolicy implements ProgramPolicyAdministrat
             $latestFrom = AffiliateProgramPolicyVersion::query()
                 ->where('program_id', $version->program_id)
                 ->whereKeyNot((string) $version->getKey())
+                ->whereIn('status', ['active', 'superseded'])
                 ->whereNotNull('effective_from')
                 ->max('effective_from');
 
