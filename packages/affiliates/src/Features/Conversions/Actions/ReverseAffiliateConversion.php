@@ -76,8 +76,10 @@ final readonly class ReverseAffiliateConversion
 
             $netCommission = (int) $locked->commission_minor + (int) $children->sum('commission_minor');
 
+            $reversedAt = CarbonImmutable::now();
+
             if ($netCommission === 0) {
-                if (! $locked->update(['status' => ReversedConversion::class])) {
+                if (! $locked->update(['status' => ReversedConversion::class, 'reversed_at' => $reversedAt])) {
                     throw new RuntimeException('Conversion reversal was cancelled.');
                 }
                 $this->accounting->handle($locked, $previousStatus);
@@ -87,9 +89,9 @@ final readonly class ReverseAffiliateConversion
                 return $locked->refresh();
             }
 
-            $reversal = $this->findOrCreateLeg($locked, $reason, $netCommission);
+            $reversal = $this->findOrCreateLeg($locked, $reason, $netCommission, $reversedAt);
 
-            if (! $locked->update(['status' => ReversedConversion::class])) {
+            if (! $locked->update(['status' => ReversedConversion::class, 'reversed_at' => $reversedAt])) {
                 throw new RuntimeException('Conversion reversal was cancelled.');
             }
 
@@ -101,7 +103,7 @@ final readonly class ReverseAffiliateConversion
         }, attempts: 3);
     }
 
-    private function findOrCreateLeg(AffiliateConversion $conversion, string $reason, int $netCommission): AffiliateConversion
+    private function findOrCreateLeg(AffiliateConversion $conversion, string $reason, int $netCommission, CarbonImmutable $reversedAt): AffiliateConversion
     {
         $idempotencyKey = hash('sha256', implode('|', [
             'reversal',
@@ -136,7 +138,7 @@ final readonly class ReverseAffiliateConversion
             'commission_minor' => -$netCommission,
             'commission_currency' => $conversion->commission_currency,
             'status' => ReversedConversion::class,
-            'reversed_at' => CarbonImmutable::now(),
+            'reversed_at' => $reversedAt,
             'origin' => $conversion->origin,
             'metadata' => array_merge($conversion->metadata ?? [], [
                 'reverses_id' => (string) $conversion->getKey(),
@@ -144,7 +146,7 @@ final readonly class ReverseAffiliateConversion
             ]),
             'owner_type' => $conversion->owner_type,
             'owner_id' => $conversion->owner_id,
-            'occurred_at' => CarbonImmutable::now(),
+            'occurred_at' => $reversedAt,
         ])->save()) {
             throw new RuntimeException('Conversion reversal companion creation was cancelled.');
         }

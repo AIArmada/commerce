@@ -641,7 +641,7 @@ test('voiding a partially refunded conversion releases the remaining budget and 
     $conversion = AffiliateConversion::query()->findOrFail($recorded->id);
     $commitment = sixthAuditCommitment($program);
 
-    app(OrderLineRefundReversal::class)->reverseLines((string) $conversion->getKey(), [
+    $adjustment = app(OrderLineRefundReversal::class)->reverseLines((string) $conversion->getKey(), [
         ['order_line_key' => 'void-line', 'quantity' => 1],
     ], 'SIX-VOID-REFUND');
 
@@ -655,7 +655,8 @@ test('voiding a partially refunded conversion releases the remaining budget and 
         ->and($conversion->fresh()->budget_committed_count)->toBe(0)
         ->and($commitment->fresh()->released_minor)->toBe(1000)
         ->and($commitment->fresh()->committed_count)->toBe(0)
-        ->and($commitment->fresh()->outstandingMinor())->toBe(0);
+        ->and($commitment->fresh()->outstandingMinor())->toBe(0)
+        ->and($adjustment->fresh()->rejected_at?->toIso8601String())->toBe($conversion->fresh()->rejected_at?->toIso8601String());
 });
 
 test('fx budget release rounds cumulatively from the original reservation in budget currency', function (): void {

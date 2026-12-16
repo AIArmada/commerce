@@ -141,6 +141,11 @@ final readonly class ApplyConversionAccounting
         $target = $this->resolveStatus($root);
         $terminal = $target->equals(RejectedConversion::class) || $target->equals(ReversedConversion::class);
         $holding = $previous->equals(PendingConversion::class) || $previous->equals(QualifiedConversion::class);
+        $terminalTimestamps = match (true) {
+            $target->equals(RejectedConversion::class) => ['rejected_at' => $root->rejected_at],
+            $target->equals(ReversedConversion::class) => ['reversed_at' => $root->reversed_at],
+            default => [],
+        };
 
         if ($holding) {
             $held = (int) $root->held_minor + (int) $children->sum('held_minor');
@@ -168,6 +173,7 @@ final readonly class ApplyConversionAccounting
                 $this->assertWritten($child->forceFill([
                     'status' => $target::class,
                     'held_minor' => $target->equals(QualifiedConversion::class) ? $child->held_minor : 0,
+                    ...$terminalTimestamps,
                 ])->save());
             }
 
@@ -186,7 +192,7 @@ final readonly class ApplyConversionAccounting
                 $net += (int) $child->commission_minor;
 
                 if (! $child->status->equals(PaidConversion::class)) {
-                    $this->assertWritten($child->forceFill(['status' => $target::class, 'held_minor' => 0])->save());
+                    $this->assertWritten($child->forceFill(['status' => $target::class, 'held_minor' => 0, ...$terminalTimestamps])->save());
                 }
             }
 
