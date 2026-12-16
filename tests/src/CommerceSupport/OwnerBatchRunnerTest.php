@@ -209,6 +209,65 @@ it('preserves resolved tenant and explicit global contexts in disabled owner bat
         ->and(OwnerContext::resolve()?->getKey())->toBe($owner->getKey());
 });
 
+it('preserves nested batch boundaries across mixed owner configurations', function (): void {
+    batchRunnerWithoutOwner();
+    config()->set('batch_runner_test.owner.enabled', true);
+    config()->set('batch_runner_test.owner.include_global', false);
+
+    $ownerA = User::query()->create([
+        'name' => 'Nested Owner A',
+        'email' => 'nested-owner-a@example.com',
+        'password' => 'secret',
+    ]);
+    $ownerB = User::query()->create([
+        'name' => 'Nested Owner B',
+        'email' => 'nested-owner-b@example.com',
+        'password' => 'secret',
+    ]);
+
+    DB::table('batch_runner_fixtures')->insert([
+        ['owner_type' => null, 'owner_id' => null, 'label' => 'global'],
+        ['owner_type' => $ownerA->getMorphClass(), 'owner_id' => $ownerA->getKey(), 'label' => 'tenant-a'],
+        ['owner_type' => $ownerB->getMorphClass(), 'owner_id' => $ownerB->getKey(), 'label' => 'tenant-b'],
+    ]);
+
+    $disabled = new OwnerBatchRunner(BatchRunnerDisabledFixture::class);
+    $enabled = new OwnerBatchRunner(BatchRunnerFixture::class);
+    $labels = fn (): array => BatchRunnerFixture::query()->orderBy('label')->pluck('label')->all();
+
+    $globalBatch = function () use ($enabled, $labels): int {
+        expect(OwnerContext::isExplicitGlobal())->toBeTrue()
+            ->and($enabled->run($labels))->toBe(['global'])
+            ->and($enabled->forEach($labels)->all())->toBe([['global']])
+            ->and($enabled->forEachAcrossOwners($labels)->all())->toEqualCanonicalizing([['global'], ['tenant-a'], ['tenant-b']])
+            ->and(OwnerContext::isExplicitGlobal())->toBeTrue();
+
+        return 1;
+    };
+
+    expect($disabled->run($globalBatch))->toBe(1)
+        ->and(OwnerContext::hasOverride())->toBeFalse()
+        ->and($disabled->forEach($globalBatch)->all())->toBe([1])
+        ->and(OwnerContext::hasOverride())->toBeFalse()
+        ->and($disabled->forEachAcrossOwners($globalBatch)->all())->toBe([1])
+        ->and(OwnerContext::hasOverride())->toBeFalse();
+
+    $nested = $enabled->forEachAcrossOwners(function () use ($disabled, $labels): array {
+        $owner = OwnerContext::resolve();
+        $expected = $labels();
+
+        expect($disabled->run($labels))->toBe($expected)
+            ->and($disabled->forEach($labels)->all())->toBe([$expected])
+            ->and(OwnerContext::resolve())->toBe($owner);
+
+        return $expected;
+    });
+
+    expect($nested->all())->toEqualCanonicalizing([['global'], ['tenant-a'], ['tenant-b']])
+        ->and(OwnerContext::hasOverride())->toBeFalse()
+        ->and($enabled->forEach($labels)->all())->toEqualCanonicalizing([['global'], ['tenant-a'], ['tenant-b']]);
+});
+
 it('rejects an invalid resolver instead of escalating disabled batches to global context', function (): void {
     batchRunnerWithoutOwner();
     config()->set('batch_runner_test.owner.enabled', false);
