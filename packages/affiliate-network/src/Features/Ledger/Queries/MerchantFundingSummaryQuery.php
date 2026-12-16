@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\AffiliateNetwork\Features\Ledger\Queries;
 
-use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Data\SettlementStatus;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\ReserveConversionFunding;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\MerchantFundingReservation;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\MerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
@@ -25,54 +25,62 @@ final readonly class MerchantFundingSummaryQuery
         $summaries = [];
 
         foreach ($this->sites->listAllUnscoped() as $site) {
-            $currency = mb_strtoupper((string) ($site->budgetCurrency ?? config('affiliate-network.currency.default', 'MYR')));
-            $key = $site->id . '|' . $currency;
-            $reserved = (int) MerchantFundingReservation::query()->withoutOwnerScope()
-                ->where('site_id', $site->id)->where('currency', $currency)->where('status', 'reserved')->sum('amount_minor');
-            $consumed = (int) MerchantFundingReservation::query()->withoutOwnerScope()
-                ->where('site_id', $site->id)->where('currency', $currency)->where('status', 'consumed')->sum('amount_minor');
-            $exposure = (int) NetworkConversionLeg::query()->withoutGlobalScopes()
-                ->where('site_id', $site->id)->where('commission_currency', $currency)
-                ->whereIn('status', [LegStatus::Pending->value, LegStatus::Posted->value])->sum('commission_minor');
-            $statements = MerchantStatement::query()->withoutGlobalScopes()
-                ->where('site_id', $site->id)->where('currency', $currency)->where('status', SettlementStatus::Issued->value)->get();
-            $overdue = 0;
-            $aging = ['current' => 0, '1_30' => 0, '31_60' => 0, '61_90' => 0, '90_plus' => 0];
+            $fundingCurrency = mb_strtoupper((string) ($site->budgetCurrency ?? config('affiliate-network.currency.default', 'MYR')));
+            $currencies = array_unique([
+                $fundingCurrency,
+                ...MerchantFundingReservation::query()->withoutOwnerScope()->where('site_id', $site->id)->distinct()->pluck('currency')->all(),
+                ...NetworkConversionLeg::query()->withoutGlobalScopes()->where('site_id', $site->id)->distinct()->pluck('commission_currency')->all(),
+                ...MerchantStatement::query()->withoutGlobalScopes()->where('site_id', $site->id)->distinct()->pluck('currency')->all(),
+            ]);
 
-            foreach ($statements as $statement) {
-                $outstanding = max(0, $statement->commission_minor - $statement->received_minor - $statement->credit_applied_minor);
+            foreach ($currencies as $currency) {
+                $key = $site->id . '|' . $currency;
+                $reserved = (int) MerchantFundingReservation::query()->withoutOwnerScope()
+                    ->where('site_id', $site->id)->where('currency', $currency)->where('status', 'reserved')->sum('amount_minor');
+                $consumed = (int) MerchantFundingReservation::query()->withoutOwnerScope()
+                    ->where('site_id', $site->id)->where('currency', $currency)->where('status', 'consumed')->sum('amount_minor');
+                $exposure = app(ReserveConversionFunding::class)->openExposureMinor($site->id, $currency);
+                $statements = MerchantStatement::query()->withoutGlobalScopes()
+                    ->where('site_id', $site->id)->where('currency', $currency)->where('status', SettlementStatus::Issued->value)
+                    ->whereRaw('commission_minor > received_minor + credit_applied_minor')->get();
+                $overdue = 0;
+                $aging = ['current' => 0, '1_30' => 0, '31_60' => 0, '61_90' => 0, '90_plus' => 0];
 
-                if ($statement->due_at === null || $statement->due_at->gte($at)) {
-                    $aging['current'] += $outstanding;
+                foreach ($statements as $statement) {
+                    $outstanding = max(0, $statement->commission_minor - $statement->received_minor - $statement->credit_applied_minor);
 
-                    continue;
+                    if ($statement->due_at === null || $statement->due_at->gte($at)) {
+                        $aging['current'] += $outstanding;
+
+                        continue;
+                    }
+
+                    $days = (int) $statement->due_at->diffInDays($at);
+                    $overdue += $outstanding;
+                    $bucket = match (true) {
+                        $days <= 30 => '1_30',
+                        $days <= 60 => '31_60',
+                        $days <= 90 => '61_90',
+                        default => '90_plus',
+                    };
+                    $aging[$bucket] += $outstanding;
                 }
 
-                $days = (int) $statement->due_at->diffInDays($at);
-                $overdue += $outstanding;
-                $bucket = match (true) {
-                    $days <= 30 => '1_30',
-                    $days <= 60 => '31_60',
-                    $days <= 90 => '61_90',
-                    default => '90_plus',
-                };
-                $aging[$bucket] += $outstanding;
+                $summaries[$key] = [
+                    'site_id' => $site->id,
+                    'owner_type' => $site->ownerType,
+                    'owner_id' => $site->ownerId,
+                    'currency' => $currency,
+                    'prepaid_balance_minor' => $currency === $fundingCurrency ? $site->prepaidBalanceMinor : null,
+                    'reserved_minor' => $reserved,
+                    'consumed_minor' => $consumed,
+                    'exposure_minor' => $exposure,
+                    'exposure_limit_minor' => $site->exposureLimitMinor,
+                    'unresolved_statements' => $statements->count(),
+                    'overdue_minor' => $overdue,
+                    'aging_minor' => $aging,
+                ];
             }
-
-            $summaries[$key] = [
-                'site_id' => $site->id,
-                'owner_type' => $site->ownerType,
-                'owner_id' => $site->ownerId,
-                'currency' => $currency,
-                'prepaid_balance_minor' => $site->prepaidBalanceMinor,
-                'reserved_minor' => $reserved,
-                'consumed_minor' => $consumed,
-                'exposure_minor' => $exposure,
-                'exposure_limit_minor' => $site->exposureLimitMinor,
-                'unresolved_statements' => $statements->count(),
-                'overdue_minor' => $overdue,
-                'aging_minor' => $aging,
-            ];
         }
 
         return $summaries;
