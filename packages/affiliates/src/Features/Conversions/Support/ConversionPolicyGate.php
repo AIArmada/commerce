@@ -13,7 +13,7 @@ use Carbon\CarbonImmutable;
 
 final readonly class ConversionPolicyGate
 {
-    public function __construct(private ProgramPolicyReader $policies) {}
+    public function __construct(private ?ProgramPolicyReader $policies = null) {}
 
     public function payoutBlockReason(AffiliateConversion $conversion, CarbonImmutable $at, bool $lockRoot = false): ?string
     {
@@ -62,7 +62,7 @@ final readonly class ConversionPolicyGate
         $snapshot = null;
 
         if (is_string($versionId) && $versionId !== '') {
-            $snapshot = $this->policies->snapshotById($versionId);
+            $snapshot = $this->policies?->snapshotById($versionId);
 
             if ($snapshot === null || $snapshot->programId !== $conversion->affiliate_program_id || $snapshot->publishedAt === null) {
                 return 'accepted policy version unavailable';
