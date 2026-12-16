@@ -22,4 +22,6 @@ interface ConversionEvidenceClaims
 
     /** @return list<ConversionEvidenceClaimRecord> */
     public function history(string $scopeReference, string $claimId): array;
+
+    public function existsInCurrentOwnerScope(string $claimId): bool;
 }

@@ -132,6 +132,14 @@ final class ManageConversionEvidenceClaims implements ConversionEvidenceClaims
         return array_values($this->events($claim)->orderBy('version')->get()->map(fn (ConversionEvidenceClaimEvent $event): ConversionEvidenceClaimRecord => $this->record($claim, $event))->all());
     }
 
+    public function existsInCurrentOwnerScope(string $claimId): bool
+    {
+        return ConversionEvidenceClaim::query()
+            ->forOwner(includeGlobal: true)
+            ->whereKey($claimId)
+            ->exists();
+    }
+
     public function transition(string $scopeReference, string $claimId, ConversionEvidenceClaimAction $action, string $actionReference, int $expectedVersion, ?string $evidenceReference = null, ?string $reasonCode = null, ?CarbonImmutable $appealDeadline = null): ConversionEvidenceClaimRecord
     {
         $claim = $this->find($scopeReference, $claimId);

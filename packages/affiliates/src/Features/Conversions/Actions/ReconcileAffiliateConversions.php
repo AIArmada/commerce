@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Affiliates\Features\Conversions\Actions;
 
-use AIArmada\Affiliates\Features\Attribution\Models\ConversionEvidenceClaim;
+use AIArmada\Affiliates\Features\Attribution\Api\ConversionEvidenceClaims;
 use AIArmada\Affiliates\Features\Conversions\Api\AuthoritativeConversionSource;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionMaturity;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionReconciliation;
@@ -70,7 +70,7 @@ final readonly class ReconcileAffiliateConversions implements ConversionReconcil
                 }
 
                 if ($evidenceClaimId !== null
-                    && ! ConversionEvidenceClaim::query()->forOwner(includeGlobal: true)->whereKey($evidenceClaimId)->exists()) {
+                    && ! app(ConversionEvidenceClaims::class)->existsInCurrentOwnerScope($evidenceClaimId)) {
                     return ['action' => 'unresolved', 'reason' => 'evidence claim not found'];
                 }
 
