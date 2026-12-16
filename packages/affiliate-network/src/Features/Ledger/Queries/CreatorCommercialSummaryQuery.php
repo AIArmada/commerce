@@ -55,6 +55,7 @@ final readonly class CreatorCommercialSummaryQuery
         $overpaidTotals = [];
         $paid = [];
         $visibleRoots = [];
+        $verifiedReferences = [];
         $duplicateCounts = [];
 
         foreach ($obligations as $obligation) {
@@ -69,7 +70,10 @@ final readonly class CreatorCommercialSummaryQuery
             if ($obligation->payoutOperator === PayoutOperator::HostManual) {
                 $paid[$currency] = ($paid[$currency] ?? 0) + $obligation->verifiedPaidMinor;
 
-                foreach (array_count_values($obligation->paymentReferences) as $count) {
+                $references = array_count_values($obligation->paymentReferences);
+                $verifiedReferences[$obligation->legId] = $references;
+
+                foreach ($references as $count) {
                     if ($count > 1) {
                         $duplicateCounts[$currency] = ($duplicateCounts[$currency] ?? 0) + 1;
                     }
@@ -83,7 +87,7 @@ final readonly class CreatorCommercialSummaryQuery
 
             if ($root === null || $root->payoutOperator !== PayoutOperator::HostManual
                 || $root->siteId !== $payment->site_id || $root->currency !== $paymentCurrency
-                || ! in_array($payment->reference, $root->paymentReferences, true)) {
+                || ! isset($verifiedReferences[$payment->leg_id][$payment->reference])) {
                 $unmatched[$paymentCurrency] = ($unmatched[$paymentCurrency] ?? 0) + $payment->amount_minor;
             }
         }
