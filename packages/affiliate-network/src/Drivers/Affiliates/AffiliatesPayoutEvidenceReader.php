@@ -7,7 +7,6 @@ namespace AIArmada\AffiliateNetwork\Drivers\Affiliates;
 use AIArmada\AffiliateNetwork\Contracts\CreatorPayoutEvidenceReader;
 use AIArmada\AffiliateNetwork\Data\CreatorPayoutEvidence;
 use Carbon\CarbonImmutable;
-use InvalidArgumentException;
 
 final readonly class AffiliatesPayoutEvidenceReader implements CreatorPayoutEvidenceReader
 {
@@ -17,7 +16,7 @@ final readonly class AffiliatesPayoutEvidenceReader implements CreatorPayoutEvid
     public function payoutsForObligation(string $affiliateId, string $legId, string $externalReference, string $currency, ?string $sourceReference = null, ?string $managedProgramId = null): ?array
     {
         if (! is_callable([$this->source, 'forSourceReference'])) {
-            throw new InvalidArgumentException('Payout allocation evidence reader requires forSourceReference.');
+            return null;
         }
 
         $rows = call_user_func([$this->source, 'forSourceReference'], $externalReference);

@@ -67,7 +67,7 @@ final class AffiliatesIntegration
         $app->bind(AffiliateNetworkServiceProvider::LOCAL_READER_KEY, AffiliatesCatalogDriver::class);
         $app->tag([NetworkAffiliateRemovalGuard::class], AffiliateRemovalGuard::class);
 
-        $app->bind(CreatorPayoutEvidenceReader::class, static fn ($app): AffiliatesPayoutEvidenceReader => new AffiliatesPayoutEvidenceReader($app->make(PayoutAllocationEvidence::class)));
+        $app->bind(CreatorPayoutEvidenceReader::class, static fn ($app): AffiliatesPayoutEvidenceReader => new AffiliatesPayoutEvidenceReader($app->bound(PayoutAllocationEvidence::class) ? $app->make(PayoutAllocationEvidence::class) : PayoutAllocationEvidence::class));
 
         $app->extend(
             OrderCommissionPipeline::class,

@@ -534,3 +534,37 @@ it('uses the required Affiliates paged catalog seam', function (): void {
         ->and($programs->revision)->toBe('rev-a')
         ->and($programs->complete)->toBeTrue();
 });
+
+it('reconciles AffiliateLedger statements with reader-verified paid evidence as of period edges', function (): void {
+    $affiliate = createTestAffiliate();
+    $site = roadmapSite(['prepaid_balance_minor' => null]);
+    $offer = roadmapOffer($site, ['payout_operator' => PayoutOperator::AffiliateLedger]);
+    $leg = app(\AIArmada\AffiliateNetwork\Features\Ledger\Actions\PostConversionLeg::class)->execute(
+        offerId: $offer->id,
+        affiliateId: (string) $affiliate->getKey(),
+        revenueMinor: 10000,
+        currency: 'MYR',
+        externalReference: 'LEDGER-STMT-1',
+        externalCommission: new ExternalCommissionOutcome((string) $site->id, 'LEDGER-STMT-1', 'purchase', 1000, 'MYR', 'EVID-LEDGER-STMT-1'),
+    );
+    app()->instance(\AIArmada\AffiliateNetwork\Contracts\CreatorPayoutEvidenceReader::class, new class($leg->id) implements \AIArmada\AffiliateNetwork\Contracts\CreatorPayoutEvidenceReader
+    {
+        public function __construct(private readonly string $legId) {}
+
+        public function payoutsForObligation(string $affiliateId, string $legId, string $externalReference, string $currency, ?string $sourceReference = null, ?string $managedProgramId = null): ?array
+        {
+            return $legId === $this->legId ? [new \AIArmada\AffiliateNetwork\Data\CreatorPayoutEvidence($this->legId, $externalReference, 400, 'MYR', CarbonImmutable::now()->subMinute(), 'LEDGER-CONFIRM-1')] : [];
+        }
+    });
+
+    $statement = app(CreatorCommercialSummaryQuery::class)->statementForPeriod(
+        (string) $affiliate->getKey(),
+        'MYR',
+        CarbonImmutable::now()->subDay(),
+        CarbonImmutable::now()->addSecond(),
+    );
+
+    expect($statement->earnedMinor)->toBe(1000)
+        ->and($statement->verifiedPaidInPeriodMinor)->toBe(400)
+        ->and($statement->closingOutstandingMinor)->toBe(600);
+});
