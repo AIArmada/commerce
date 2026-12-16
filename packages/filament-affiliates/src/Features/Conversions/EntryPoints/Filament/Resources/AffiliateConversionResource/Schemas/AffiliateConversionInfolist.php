@@ -8,6 +8,7 @@ use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ConversionStatus;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateReportingReader;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
+use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
@@ -138,11 +139,52 @@ final class AffiliateConversionInfolist
                             ->dateTime()
                             ->placeholder('—'),
 
+                        TextEntry::make('qualified_at')
+                            ->label('Qualified At')
+                            ->dateTime()
+                            ->placeholder('—'),
+
+                        TextEntry::make('mature_at')
+                            ->label('Matures At')
+                            ->dateTime()
+                            ->placeholder('—'),
+
                         TextEntry::make('created_at')
                             ->label('Created At')
                             ->dateTime(),
                     ]),
                 ]),
+
+            Section::make('Order lines')
+                ->visible(fn (AffiliateConversion $record): bool => $record->lines->isNotEmpty())
+                ->schema([
+                    RepeatableEntry::make('lines')
+                        ->label('Lines')
+                        ->schema([
+                            TextEntry::make('sku')->label('SKU')->placeholder('—'),
+                            TextEntry::make('quantity')->label('Qty'),
+                            TextEntry::make('basis_minor')->label('Basis'),
+                            TextEntry::make('commission_minor')->label('Commission'),
+                            TextEntry::make('is_eligible')->label('Eligible')->formatStateUsing(fn ($state): string => $state ? 'Yes' : 'No'),
+                            TextEntry::make('exclusion_reason')->label('Exclusion')->placeholder('—'),
+                        ])
+                        ->columns(6),
+                ])
+                ->collapsed(),
+
+            Section::make('Commission decision')
+                ->visible(fn (AffiliateConversion $record): bool => $record->decision !== null)
+                ->schema([
+                    Grid::make(3)->schema([
+                        TextEntry::make('decision.attribution_reason')->label('Attribution')->placeholder('—'),
+                        TextEntry::make('decision.basis_minor')->label('Decision Basis'),
+                        TextEntry::make('decision.replay_hash')->label('Replay Hash')->copyable()->placeholder('—'),
+                        TextEntry::make('program_policy_version_id')->label('Policy Version')->copyable()->placeholder('—'),
+                        TextEntry::make('customer_assignment_id')->label('Customer Assignment')->copyable()->placeholder('—'),
+                        TextEntry::make('budget_committed_minor')->label('Budget Committed'),
+                    ]),
+                ])
+                ->collapsed(),
 
             Section::make('Metadata')
                 ->schema([

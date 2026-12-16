@@ -6,6 +6,7 @@ namespace AIArmada\FilamentAffiliates\Features\Attribution\Extensions;
 
 use AIArmada\FilamentAffiliates\Contracts\AdminPanelContribution as ContributionContract;
 use AIArmada\FilamentAffiliates\Features\Attribution\EntryPoints\Filament\Pages\ConversionEvidenceReviewPage;
+use AIArmada\FilamentAffiliates\Features\Attribution\EntryPoints\Filament\Resources\AffiliateCustomerAssignmentResource;
 use AIArmada\FilamentAffiliates\Features\Attribution\EntryPoints\Filament\Resources\AffiliateLinkResource;
 use AIArmada\FilamentAffiliates\Features\Attribution\EntryPoints\Filament\Resources\AffiliateTouchpointResource;
 
@@ -21,6 +22,7 @@ final class AdminPanelContribution implements ContributionContract
         return array_values(array_filter([
             ($features['links'] ?? false) ? AffiliateLinkResource::class : null,
             ($features['attribution'] ?? false) ? AffiliateTouchpointResource::class : null,
+            ($features['customer_assignments'] ?? false) ? AffiliateCustomerAssignmentResource::class : null,
         ], static fn (?string $class): bool => $class !== null));
     }
 
