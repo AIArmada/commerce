@@ -420,6 +420,10 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
                     'customer_type' => $customerType,
                     'customer_id' => $customerId,
                     'budget_commitment_id' => null,
+                    'budget_currency' => null,
+                    'budget_rate' => null,
+                    'budget_requested_minor' => 0,
+                    'budget_requested_count' => 0,
                     'budget_reserved_minor' => 0,
                     'budget_reserved_count' => 0,
                     'budget_committed_minor' => 0,
@@ -479,7 +483,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
                     $this->persistConversionLines($conversion, $lineCalculation, $portionCommission, $portionLineCommissions);
                 }
 
-                $budgetReservation = ['commitment_id' => null, 'committed_minor' => 0, 'committed_count' => 0, 'exhausted' => false, 'currency' => mb_strtoupper((string) ($payload['commission_currency'] ?? $affiliate->currency)), 'requested_minor' => 0, 'shortfall_minor' => 0];
+                $budgetReservation = ['commitment_id' => null, 'committed_minor' => 0, 'committed_count' => 0, 'exhausted' => false, 'currency' => mb_strtoupper((string) ($payload['commission_currency'] ?? $affiliate->currency)), 'rate' => null, 'requested_minor' => 0, 'requested_count' => 0, 'shortfall_minor' => 0, 'shortfall_count' => 0];
 
                 if ($beneficiary->commercial && $policySnapshot !== null && $policySnapshot->budgetTerms() !== []) {
                     $budgetReservation = app(BudgetCommitmentGuard::class)->commitForConversion(
@@ -501,13 +505,23 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
                         $budgetMetadata['budget_exhausted'] = true;
                         $budgetMetadata['budget_currency'] = $budgetReservation['currency'];
                         $budgetMetadata['budget_requested_minor'] = $budgetReservation['requested_minor'];
+                        $budgetMetadata['budget_requested_count'] = $budgetReservation['requested_count'];
                         $budgetMetadata['budget_committed_minor'] = $budgetReservation['committed_minor'];
+                        $budgetMetadata['budget_committed_count'] = $budgetReservation['committed_count'];
                         $budgetMetadata['budget_shortfall_minor'] = $budgetReservation['shortfall_minor'];
+                        $budgetMetadata['budget_shortfall_count'] = $budgetReservation['shortfall_count'];
+                        $budgetMetadata['budget_uncovered_currency'] = $budgetReservation['currency'];
+                        $budgetMetadata['budget_uncovered_minor'] = $budgetReservation['shortfall_minor'];
+                        $budgetMetadata['budget_uncovered_count'] = $budgetReservation['shortfall_count'];
                     }
 
                     if ($budgetReservation['commitment_id'] !== null || $budgetReservation['exhausted']) {
                         $conversion->forceFill([
                             'budget_commitment_id' => $budgetReservation['commitment_id'],
+                            'budget_currency' => $budgetReservation['currency'],
+                            'budget_rate' => $budgetReservation['rate'],
+                            'budget_requested_minor' => $budgetReservation['requested_minor'],
+                            'budget_requested_count' => $budgetReservation['requested_count'],
                             'budget_reserved_minor' => $budgetReservation['committed_minor'],
                             'budget_reserved_count' => $budgetReservation['committed_count'],
                             'budget_committed_minor' => $budgetReservation['committed_minor'],

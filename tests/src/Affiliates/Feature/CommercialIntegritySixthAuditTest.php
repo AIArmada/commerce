@@ -1109,3 +1109,326 @@ test('positive correction records uncovered liability when the cap is exhausted 
         ->and($conversion->fresh()->metadata)->not->toHaveKey('budget_uncovered_count')
         ->and($conversion->fresh()->metadata)->not->toHaveKey('budget_uncovered_currency');
 });
+
+test('positive correction above original commits budget at the frozen rate and beyond original reservation', function (): void {
+    $program = sixthAuditProgram('sixth-over-original');
+    sixthAuditActivate($program, [
+        'budgets' => [
+            'currency' => 'USD',
+            'period' => 'monthly',
+            'program_minor' => 10000,
+            'program_count' => 5,
+        ],
+    ], CarbonImmutable::parse('2026-01-01T00:00:00Z'));
+    $affiliate = sixthAuditAffiliate('SIX-OVER-ORIGINAL');
+    $occurredAt = CarbonImmutable::parse('2026-06-05T10:00:00Z');
+    $rates = new stdClass;
+    $rates->eurUsd = '1.25';
+    app()->instance(FinancialRevenueRateProvider::class, new class($rates) implements FinancialRevenueRateProvider
+    {
+        public function __construct(private object $rates) {}
+
+        public function rate(string $from, string $to, DateTimeInterface $asOf, ?RecordReference $owner): ?string
+        {
+            return $from === 'EUR' && $to === 'USD' ? $this->rates->eurUsd : null;
+        }
+    });
+
+    try {
+        $recorded = sixthAuditRecord($affiliate, $program, 'SIX-OVER-1', [
+            'commission_currency' => 'EUR',
+            'occurred_at' => $occurredAt,
+        ]);
+        $conversion = AffiliateConversion::query()->findOrFail($recorded->id);
+        $commitment = sixthAuditCommitment($program);
+
+        expect($conversion->commission_minor)->toBe(1000)
+            ->and($conversion->budget_currency)->toBe('USD')
+            ->and($conversion->budget_rate)->toBe('1.25')
+            ->and($conversion->budget_requested_minor)->toBe(1250)
+            ->and($conversion->budget_requested_count)->toBe(1)
+            ->and($conversion->budget_reserved_minor)->toBe(1250)
+            ->and($conversion->budget_reserved_count)->toBe(1)
+            ->and($conversion->budget_committed_minor)->toBe(1250)
+            ->and($commitment->committed_minor)->toBe(1250)
+            ->and($commitment->released_minor)->toBe(0);
+
+        $rates->eurUsd = '2.00';
+        sixthAuditBindSource([[
+            'external_reference' => 'SIX-OVER-1',
+            'affiliate_id' => (string) $affiliate->getKey(),
+            'program_id' => (string) $program->getKey(),
+            'value_minor' => 15000,
+            'commission_minor' => 1500,
+            'currency' => 'EUR',
+            'occurred_at' => $occurredAt->toIso8601String(),
+            'event_type' => 'purchase',
+            'conversion_type' => 'purchase',
+        ]]);
+        $reconciliation = app(ConversionReconciliation::class);
+        expect($reconciliation->run())->toBe(1);
+        $discrepancy = AffiliateReconciliationDiscrepancy::query()
+            ->where('kind', 'incorrect_amount')
+            ->where('status', 'open')
+            ->sole();
+        $resolution = $reconciliation->resolve((string) $discrepancy->getKey());
+        $adjustment = AffiliateConversion::query()->findOrFail($resolution['adjustment_id']);
+
+        expect($resolution['action'])->toBe('created_adjustment')
+            ->and($adjustment->commission_minor)->toBe(500)
+            ->and($conversion->fresh()->commission_minor)->toBe(1000)
+            ->and($conversion->fresh()->budget_rate)->toBe('1.25')
+            ->and($conversion->fresh()->budget_requested_minor)->toBe(1250)
+            ->and($conversion->fresh()->budget_reserved_minor)->toBe(1250)
+            ->and($conversion->fresh()->budget_committed_minor)->toBe(1875)
+            ->and($conversion->fresh()->budget_committed_count)->toBe(1)
+            ->and($commitment->fresh()->committed_minor)->toBe(1875)
+            ->and($commitment->fresh()->released_minor)->toBe(0)
+            ->and($commitment->fresh()->committed_count)->toBe(1)
+            ->and($commitment->fresh()->outstandingMinor())->toBe(1875)
+            ->and($conversion->fresh()->metadata)->not->toHaveKey('budget_uncovered_minor');
+
+        app(BudgetCommitmentGuard::class)->syncAdjustmentRelease((string) $conversion->getKey());
+        app(BudgetCommitmentGuard::class)->syncAdjustmentRelease((string) $conversion->getKey());
+
+        expect($conversion->fresh()->budget_committed_minor)->toBe(1875)
+            ->and($commitment->fresh()->committed_minor)->toBe(1875)
+            ->and($commitment->fresh()->released_minor)->toBe(0)
+            ->and($commitment->fresh()->outstandingMinor())->toBe(1875)
+            ->and($reconciliation->run())->toBe(0);
+    } finally {
+        app()->forgetInstance(FinancialRevenueRateProvider::class);
+    }
+});
+
+test('zero original commission becoming payable commits budget using the frozen rate and original count obligation', function (): void {
+    $program = sixthAuditProgram('sixth-zero-positive');
+    sixthAuditActivate($program, [
+        'commission_value' => 0,
+        'budgets' => [
+            'currency' => 'USD',
+            'period' => 'monthly',
+            'program_minor' => 10000,
+            'program_count' => 5,
+        ],
+    ], CarbonImmutable::parse('2026-01-01T00:00:00Z'));
+    $affiliate = sixthAuditAffiliate('SIX-ZERO-POSITIVE');
+    $occurredAt = CarbonImmutable::parse('2026-06-05T10:00:00Z');
+    $rates = new stdClass;
+    $rates->eurUsd = '1.25';
+    app()->instance(FinancialRevenueRateProvider::class, new class($rates) implements FinancialRevenueRateProvider
+    {
+        public function __construct(private object $rates) {}
+
+        public function rate(string $from, string $to, DateTimeInterface $asOf, ?RecordReference $owner): ?string
+        {
+            return $from === 'EUR' && $to === 'USD' ? $this->rates->eurUsd : null;
+        }
+    });
+
+    try {
+        $recorded = sixthAuditRecord($affiliate, $program, 'SIX-ZERO-POSITIVE-1', [
+            'commission_currency' => 'EUR',
+            'occurred_at' => $occurredAt,
+        ]);
+        $conversion = AffiliateConversion::query()->findOrFail($recorded->id);
+        $commitment = sixthAuditCommitment($program);
+
+        expect($conversion->commission_minor)->toBe(0)
+            ->and($conversion->budget_commitment_id)->not->toBeNull()
+            ->and($conversion->budget_currency)->toBe('USD')
+            ->and($conversion->budget_rate)->toBe('1.25')
+            ->and($conversion->budget_requested_minor)->toBe(0)
+            ->and($conversion->budget_requested_count)->toBe(1)
+            ->and($conversion->budget_reserved_minor)->toBe(0)
+            ->and($conversion->budget_reserved_count)->toBe(1)
+            ->and($conversion->budget_committed_minor)->toBe(0)
+            ->and($conversion->budget_committed_count)->toBe(1)
+            ->and($commitment->committed_minor)->toBe(0)
+            ->and($commitment->committed_count)->toBe(1);
+
+        $rates->eurUsd = '2.00';
+        sixthAuditBindSource([[
+            'external_reference' => 'SIX-ZERO-POSITIVE-1',
+            'affiliate_id' => (string) $affiliate->getKey(),
+            'program_id' => (string) $program->getKey(),
+            'value_minor' => 10000,
+            'commission_minor' => 500,
+            'currency' => 'EUR',
+            'occurred_at' => $occurredAt->toIso8601String(),
+            'event_type' => 'purchase',
+            'conversion_type' => 'purchase',
+        ]]);
+        $reconciliation = app(ConversionReconciliation::class);
+        expect($reconciliation->run())->toBe(1);
+        $discrepancy = AffiliateReconciliationDiscrepancy::query()
+            ->where('kind', 'incorrect_amount')
+            ->where('status', 'open')
+            ->sole();
+        $resolution = $reconciliation->resolve((string) $discrepancy->getKey());
+        $adjustment = AffiliateConversion::query()->findOrFail($resolution['adjustment_id']);
+
+        expect($resolution['action'])->toBe('created_adjustment')
+            ->and($adjustment->commission_minor)->toBe(500)
+            ->and($conversion->fresh()->commission_minor)->toBe(0)
+            ->and($conversion->fresh()->budget_rate)->toBe('1.25')
+            ->and($conversion->fresh()->budget_requested_minor)->toBe(0)
+            ->and($conversion->fresh()->budget_reserved_minor)->toBe(0)
+            ->and($conversion->fresh()->budget_committed_minor)->toBe(625)
+            ->and($conversion->fresh()->budget_committed_count)->toBe(1)
+            ->and($commitment->fresh()->committed_minor)->toBe(625)
+            ->and($commitment->fresh()->released_minor)->toBe(0)
+            ->and($commitment->fresh()->committed_count)->toBe(1)
+            ->and($commitment->fresh()->outstandingMinor())->toBe(625)
+            ->and($conversion->fresh()->metadata)->not->toHaveKey('budget_uncovered_minor');
+
+        app(BudgetCommitmentGuard::class)->syncAdjustmentRelease((string) $conversion->getKey());
+
+        expect($conversion->fresh()->budget_committed_minor)->toBe(625)
+            ->and($commitment->fresh()->committed_minor)->toBe(625)
+            ->and($commitment->fresh()->outstandingMinor())->toBe(625)
+            ->and($reconciliation->run())->toBe(0);
+    } finally {
+        app()->forgetInstance(FinancialRevenueRateProvider::class);
+    }
+});
+
+test('refunding an initially exhausted conversion clears stale uncovered evidence', function (): void {
+    $program = sixthAuditProgram('sixth-exhausted-refund');
+    sixthAuditActivate($program, [
+        'budgets' => [
+            'currency' => 'USD',
+            'period' => 'monthly',
+            'program_minor' => 1000,
+            'program_count' => 5,
+        ],
+    ], CarbonImmutable::parse('2026-01-01T00:00:00Z'));
+    $affiliate = sixthAuditAffiliate('SIX-EXHAUSTED-REFUND');
+    $occurredAt = CarbonImmutable::parse('2026-06-05T10:00:00Z');
+
+    sixthAuditRecord($affiliate, $program, 'SIX-EXHAUSTED-1', [
+        'occurred_at' => $occurredAt,
+    ]);
+    $recorded = sixthAuditRecord($affiliate, $program, 'SIX-EXHAUSTED-2', [
+        'occurred_at' => $occurredAt->addHour(),
+    ]);
+    $conversion = AffiliateConversion::query()->findOrFail($recorded->id);
+    $commitment = sixthAuditCommitment($program);
+
+    expect($conversion->commission_minor)->toBe(1000)
+        ->and($conversion->budget_requested_minor)->toBe(1000)
+        ->and($conversion->budget_requested_count)->toBe(1)
+        ->and($conversion->budget_reserved_minor)->toBe(0)
+        ->and($conversion->budget_reserved_count)->toBe(0)
+        ->and($conversion->budget_committed_minor)->toBe(0)
+        ->and($conversion->budget_committed_count)->toBe(0)
+        ->and($conversion->metadata['budget_shortfall_minor'] ?? null)->toBe(1000)
+        ->and($conversion->metadata['budget_shortfall_count'] ?? null)->toBe(1)
+        ->and($conversion->metadata['budget_uncovered_minor'] ?? null)->toBe(1000)
+        ->and($conversion->metadata['budget_uncovered_count'] ?? null)->toBe(1)
+        ->and($commitment->committed_minor)->toBe(1000)
+        ->and($commitment->outstandingMinor())->toBe(1000);
+
+    sixthAuditBindSource([[
+        'external_reference' => 'SIX-EXHAUSTED-2',
+        'affiliate_id' => (string) $affiliate->getKey(),
+        'program_id' => (string) $program->getKey(),
+        'value_minor' => 10000,
+        'commission_minor' => 1000,
+        'currency' => 'USD',
+        'occurred_at' => $occurredAt->addHour()->toIso8601String(),
+        'event_type' => 'purchase',
+        'conversion_type' => 'purchase',
+        'refunded_value_minor' => 10000,
+        'refunded_commission_minor' => 1000,
+    ]]);
+    $reconciliation = app(ConversionReconciliation::class);
+    expect($reconciliation->run())->toBe(1);
+    $discrepancy = AffiliateReconciliationDiscrepancy::query()
+        ->where('kind', 'missing_refund_reversal')
+        ->where('status', 'open')
+        ->sole();
+    $resolution = $reconciliation->resolve((string) $discrepancy->getKey());
+    $adjustment = AffiliateConversion::query()->findOrFail($resolution['adjustment_id']);
+
+    expect($resolution['action'])->toBe('created_adjustment')
+        ->and($adjustment->commission_minor)->toBe(-1000)
+        ->and($conversion->fresh()->commission_minor)->toBe(1000)
+        ->and($conversion->fresh()->budget_committed_minor)->toBe(0)
+        ->and($conversion->fresh()->budget_committed_count)->toBe(0)
+        ->and($conversion->fresh()->metadata)->not->toHaveKey('budget_exhausted')
+        ->and($conversion->fresh()->metadata)->not->toHaveKey('budget_shortfall_minor')
+        ->and($conversion->fresh()->metadata)->not->toHaveKey('budget_shortfall_count')
+        ->and($conversion->fresh()->metadata)->not->toHaveKey('budget_uncovered_minor')
+        ->and($conversion->fresh()->metadata)->not->toHaveKey('budget_uncovered_count')
+        ->and($conversion->fresh()->metadata['budget_committed_minor'] ?? null)->toBe(0)
+        ->and($commitment->fresh()->outstandingMinor())->toBe(1000)
+        ->and($reconciliation->run())->toBe(0);
+
+    app(BudgetCommitmentGuard::class)->syncAdjustmentRelease((string) $conversion->getKey());
+
+    expect($conversion->fresh()->metadata)->not->toHaveKey('budget_uncovered_minor')
+        ->and($commitment->fresh()->outstandingMinor())->toBe(1000);
+});
+
+test('capacity restored after an initial exhaustion commits the requested obligation within the cap', function (): void {
+    $program = sixthAuditProgram('sixth-capacity-restored');
+    sixthAuditActivate($program, [
+        'budgets' => [
+            'currency' => 'USD',
+            'period' => 'monthly',
+            'program_minor' => 1000,
+            'program_count' => 5,
+        ],
+    ], CarbonImmutable::parse('2026-01-01T00:00:00Z'));
+    $affiliate = sixthAuditAffiliate('SIX-CAPACITY-RESTORED');
+    $occurredAt = CarbonImmutable::parse('2026-06-05T10:00:00Z');
+
+    $firstRecorded = sixthAuditRecord($affiliate, $program, 'SIX-CAPACITY-1', [
+        'occurred_at' => $occurredAt,
+    ]);
+    $first = AffiliateConversion::query()->findOrFail($firstRecorded->id);
+    $secondRecorded = sixthAuditRecord($affiliate, $program, 'SIX-CAPACITY-2', [
+        'occurred_at' => $occurredAt->addHour(),
+    ]);
+    $second = AffiliateConversion::query()->findOrFail($secondRecorded->id);
+    $commitment = sixthAuditCommitment($program);
+
+    expect($second->budget_requested_minor)->toBe(1000)
+        ->and($second->budget_requested_count)->toBe(1)
+        ->and($second->budget_reserved_minor)->toBe(0)
+        ->and($second->budget_reserved_count)->toBe(0)
+        ->and($second->budget_committed_minor)->toBe(0)
+        ->and($second->budget_committed_count)->toBe(0)
+        ->and($commitment->outstandingMinor())->toBe(1000)
+        ->and($commitment->committed_count)->toBe(1);
+
+    app(ConversionAdministration::class)->voidConversion((string) $first->getKey(), 'release cap');
+
+    expect($commitment->fresh()->outstandingMinor())->toBe(0)
+        ->and($commitment->fresh()->committed_count)->toBe(0);
+
+    app(BudgetCommitmentGuard::class)->syncAdjustmentRelease((string) $second->getKey());
+
+    expect($second->fresh()->commission_minor)->toBe(1000)
+        ->and($second->fresh()->budget_requested_minor)->toBe(1000)
+        ->and($second->fresh()->budget_reserved_minor)->toBe(0)
+        ->and($second->fresh()->budget_committed_minor)->toBe(1000)
+        ->and($second->fresh()->budget_committed_count)->toBe(1)
+        ->and($second->fresh()->metadata)->not->toHaveKey('budget_exhausted')
+        ->and($second->fresh()->metadata)->not->toHaveKey('budget_shortfall_minor')
+        ->and($second->fresh()->metadata)->not->toHaveKey('budget_uncovered_minor')
+        ->and($second->fresh()->metadata)->not->toHaveKey('budget_uncovered_count')
+        ->and($second->fresh()->metadata['budget_committed_minor'] ?? null)->toBe(1000)
+        ->and($commitment->fresh()->committed_minor)->toBe(1000)
+        ->and($commitment->fresh()->released_minor)->toBe(0)
+        ->and($commitment->fresh()->committed_count)->toBe(1)
+        ->and($commitment->fresh()->outstandingMinor())->toBe(1000);
+
+    app(BudgetCommitmentGuard::class)->syncAdjustmentRelease((string) $second->getKey());
+
+    expect($second->fresh()->budget_committed_minor)->toBe(1000)
+        ->and($commitment->fresh()->committed_minor)->toBe(1000)
+        ->and($commitment->fresh()->released_minor)->toBe(0)
+        ->and($commitment->fresh()->outstandingMinor())->toBe(1000);
+});

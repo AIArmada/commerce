@@ -26,6 +26,10 @@ return new class extends Migration
             $table->string('customer_type', 120)->nullable();
             $table->string('customer_id', 191)->nullable();
             $table->uuid('budget_commitment_id')->nullable()->index();
+            $table->string('budget_currency', 3)->nullable();
+            $table->string('budget_rate', 128)->nullable();
+            $table->bigInteger('budget_requested_minor')->default(0);
+            $table->integer('budget_requested_count')->default(0);
             $table->bigInteger('budget_reserved_minor')->default(0);
             $table->integer('budget_reserved_count')->default(0);
             $table->bigInteger('budget_committed_minor')->default(0);

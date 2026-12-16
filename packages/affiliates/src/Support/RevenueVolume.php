@@ -76,11 +76,19 @@ final class RevenueVolume
 
     public static function convert(int $amount, string $from, string $to, DateTimeInterface $asOf): int
     {
+        return self::convertWithRate($amount, $from, $to, $asOf)['minor'];
+    }
+
+    /**
+     * @return array{minor: int, rate: string}
+     */
+    public static function convertWithRate(int $amount, string $from, string $to, DateTimeInterface $asOf): array
+    {
         $from = MoneyFormatter::normalizeCurrency($from);
         $to = MoneyFormatter::normalizeCurrency($to);
 
         if ($from === $to) {
-            return $amount;
+            return ['minor' => $amount, 'rate' => '1'];
         }
 
         if (! app()->bound(FinancialRevenueRateProvider::class)) {
@@ -88,15 +96,18 @@ final class RevenueVolume
         }
 
         $rate = app(FinancialRevenueRateProvider::class)->rate($from, $to, $asOf, self::financialOwner());
-        $converted = $rate === null || ! preg_match('/^[0-9]+(?:\\.[0-9]+)?$/D', $rate)
-            ? null
-            : CurrencyMinorMath::convert($amount, $from, $to, $rate);
+
+        if ($rate === null || ! preg_match('/^[0-9]+(?:\.[0-9]+)?$/D', $rate)) {
+            throw new FinancialValuationUnavailable("Financial valuation is unavailable for {$from}/{$to} at " . $asOf->format('Y-m-d H:i:sP'));
+        }
+
+        $converted = CurrencyMinorMath::convert($amount, $from, $to, $rate);
 
         if ($converted === null) {
             throw new FinancialValuationUnavailable("Financial valuation is unavailable for {$from}/{$to} at " . $asOf->format('Y-m-d H:i:sP'));
         }
 
-        return $converted;
+        return ['minor' => $converted, 'rate' => $rate];
     }
 
     private static function financialOwner(): ?RecordReference
