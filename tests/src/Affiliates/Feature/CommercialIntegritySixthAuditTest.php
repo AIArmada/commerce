@@ -1470,3 +1470,30 @@ test('equivalent offset timestamps share daily budget scope and release all comm
             ->and($commitment->fresh()->committed_count)->toBe(0);
     }
 });
+
+test('excluded-only orders never consume a count budget reserved for eligible orders', function (): void {
+    $program = sixthAuditProgram('sixth-excluded-count');
+    $affiliate = sixthAuditAffiliate('SIX-EXCLUDED-COUNT');
+    sixthAuditActivate($program, [
+        'line_pricing' => ['excluded' => ['skus' => ['BLOCKED']]],
+        'budgets' => ['currency' => 'USD', 'period' => 'monthly', 'program_count' => 1],
+    ], CarbonImmutable::now()->subDay());
+
+    $excluded = sixthAuditRecord($affiliate, $program, 'SIX-EXCLUDED-ONLY', [
+        'lines' => [['key' => 'blocked', 'sku' => 'BLOCKED', 'quantity' => 1, 'unit_price_minor' => 10000]],
+    ]);
+    $excludedConversion = AffiliateConversion::query()->findOrFail($excluded->id);
+
+    expect($excludedConversion->commission_minor)->toBe(0)
+        ->and($excludedConversion->budget_committed_count)->toBe(0)
+        ->and(AffiliateBudgetCommitment::query()->where('program_id', $program->id)->sum('committed_count'))->toEqual(0);
+
+    $eligible = sixthAuditRecord($affiliate, $program, 'SIX-ELIGIBLE-COUNT', [
+        'lines' => [['key' => 'eligible', 'sku' => 'GOOD', 'quantity' => 1, 'unit_price_minor' => 10000]],
+    ]);
+    $eligibleConversion = AffiliateConversion::query()->findOrFail($eligible->id);
+
+    expect($eligibleConversion->commission_minor)->toBe(1000)
+        ->and($eligibleConversion->budget_committed_count)->toBe(1)
+        ->and(sixthAuditCommitment($program)->committed_count)->toBe(1);
+});

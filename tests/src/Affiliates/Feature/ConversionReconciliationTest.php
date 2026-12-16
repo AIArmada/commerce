@@ -186,3 +186,25 @@ test('overdue reconciliation retains one open discrepancy across later sweeps', 
         CarbonImmutable::setTestNow();
     }
 });
+
+test('reconciliation refuses a refund larger than the net obligation', function (): void {
+    $affiliate = reconAffiliate('REC-EXCESS-REFUND');
+    $conversion = reconConversion($affiliate, 'REC-EXCESS-REFUND-1', 1000);
+    bindReconSource([[
+        'external_reference' => $conversion->external_reference,
+        'affiliate_id' => $affiliate->id,
+        'value_minor' => 10000,
+        'commission_minor' => 1000,
+        'currency' => 'USD',
+        'refunded_value_minor' => 11000,
+        'refunded_commission_minor' => 1100,
+    ]]);
+
+    $reconciliation = app(ConversionReconciliation::class);
+    $reconciliation->run();
+    $discrepancy = AffiliateReconciliationDiscrepancy::query()->where('conversion_id', $conversion->id)->where('kind', 'missing_refund_reversal')->sole();
+
+    expect($reconciliation->resolve($discrepancy->id)['action'])->toBe('unresolved')
+        ->and($discrepancy->fresh()->status)->toBe('open')
+        ->and(AffiliateConversion::query()->where('parent_conversion_id', $conversion->id)->count())->toBe(0);
+});
