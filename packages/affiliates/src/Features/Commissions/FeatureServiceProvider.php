@@ -25,6 +25,7 @@ final class FeatureServiceProvider extends ServiceProvider
         $app->bind(Api\PromotionUsage::class, Actions\ConsumePromotionUsage::class);
         $app->bind(Api\ProgramCommissionAdministration::class, Actions\AdministerProgramCommissions::class);
         $app->bind(Api\CommissionCatalogReader::class, Queries\CommissionCatalogQuery::class);
+        $app->bind(Api\CommissionRatePolicyReader::class, Queries\ReadCommissionRatePolicy::class);
     }
 
     public function boot(): void

@@ -28,6 +28,7 @@ final class FeatureServiceProvider extends ServiceProvider
         $app->bind(Api\PayoutHoldAdministration::class, Actions\AdministerPayoutHold::class);
         $app->bind(Api\PayoutMethodReader::class, Queries\ReadPayoutMethods::class);
         $app->bind(Api\PayoutMethodAdministration::class, Actions\AdministerPayoutMethod::class);
+        $app->bind(Api\PayoutAllocationEvidence::class, Queries\ReadPayoutAllocationEvidence::class);
     }
 
     public function boot(): void

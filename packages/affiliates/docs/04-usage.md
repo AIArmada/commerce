@@ -219,7 +219,7 @@ $versionId = $admin->createDraft($programId, [
     'budgets' => ['currency' => 'MYR', 'period' => 'monthly', 'program_minor' => 500000],
 ]);
 $admin->activate($versionId);
-$admin->accept($programId, $versionId, $affiliateId, 'portal');
+$admin->accept($programId, $versionId, $affiliateId, $affiliateId, 'portal');
 ```
 
 Activating a version supersedes the previously open version from the effective date; earlier
@@ -259,11 +259,14 @@ manage explicit unresolved holds. `ProcessConversionMaturity` honors the persist
 `mature_at` (policy `maturity_days`, falling back to `payouts.maturity_days`) and never
 matures held or unqualified conversions.
 
-Policy `budgets` terms (`program_minor`, `member_minor`, `campaigns`, monthly or lifetime)
-commit liability transactionally per conversion. Exhausted budgets never discard earned
-entitlement silently: the conversion keeps its full commission and records
-`budget_exhausted` / `budget_shortfall_minor` metadata plus decision evidence. Reversals and
-line refunds release commitments proportionally.
+Policy `budgets` terms commit liability transactionally per conversion after the conversion
+is created: monetary ceilings (`program_minor`, `member_minor`, `campaigns`) and count
+ceilings (`program_count`, `member_count`, `campaign_counts`) per `period` (`daily`,
+`monthly`, `annual`, or `lifetime`), versioned with the accepted policy. When any binding
+ceiling cannot cover the full commission, nothing is partially committed: the conversion
+keeps its full earned commission and records `budget_exhausted` /
+`budget_shortfall_minor` metadata plus decision evidence. Rejection, reversal, and line
+refunds release commitments (count ceilings release on full release).
 
 ### Decision Records and Reconciliation
 

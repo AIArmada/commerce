@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Affiliates\Features\Programs\Actions;
 
 use AIArmada\Affiliates\Enums\CommissionType;
+use AIArmada\Affiliates\Features\Commissions\Api\CommissionRatePolicyReader;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramMembershipReader;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicyAdministration;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliatePolicyAcceptance;
@@ -36,7 +37,6 @@ final readonly class AdministerProgramPolicy implements ProgramPolicyAdministrat
             $this->assertValidTerms($terms);
 
             $nextNumber = (int) AffiliateProgramPolicyVersion::query()
-                ->withoutGlobalScope('program_owner')
                 ->where('program_id', $program->getKey())
                 ->max('version_number') + 1;
 
@@ -67,13 +67,18 @@ final readonly class AdministerProgramPolicy implements ProgramPolicyAdministrat
         $connection = (new AffiliateProgramPolicyVersion)->getConnection();
 
         $connection->transaction(function () use ($policyVersionId, $effectiveFrom): void {
-            $version = AffiliateProgramPolicyVersion::withoutGlobalScopes()
+            $probe = AffiliateProgramPolicyVersion::query()
                 ->whereKey($policyVersionId)
+                ->firstOrFail();
+
+            $program = AffiliateProgram::query()
+                ->whereKey($probe->program_id)
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            AffiliateProgram::withoutGlobalScopes()
-                ->whereKey($version->program_id)
+            $version = AffiliateProgramPolicyVersion::query()
+                ->whereKey($policyVersionId)
+                ->where('program_id', $program->getKey())
                 ->lockForUpdate()
                 ->firstOrFail();
 
@@ -83,7 +88,7 @@ final readonly class AdministerProgramPolicy implements ProgramPolicyAdministrat
 
             $from = $effectiveFrom ?? $version->effective_from ?? CarbonImmutable::now();
 
-            $latestFrom = AffiliateProgramPolicyVersion::withoutGlobalScopes()
+            $latestFrom = AffiliateProgramPolicyVersion::query()
                 ->where('program_id', $version->program_id)
                 ->whereKeyNot((string) $version->getKey())
                 ->whereNotNull('effective_from')
@@ -110,20 +115,29 @@ final readonly class AdministerProgramPolicy implements ProgramPolicyAdministrat
                 ])->save();
             }
 
+            $terms = $version->terms_snapshot ?? [];
+            $terms['rate_policy'] = app(CommissionRatePolicyReader::class)
+                ->ratePolicyForProgram((string) $program->getKey(), $from);
+
             $version->forceFill([
                 'status' => 'active',
                 'effective_from' => $from,
                 'effective_until' => null,
                 'published_at' => $version->published_at ?? CarbonImmutable::now(),
+                'terms_snapshot' => $terms,
             ])->save();
         }, attempts: 3);
     }
 
-    public function accept(string $programId, string $policyVersionId, string $affiliateId, ?string $source = null): void
+    public function accept(string $programId, string $policyVersionId, string $affiliateId, string $actorId, ?string $source = null): void
     {
+        if ($actorId !== $affiliateId) {
+            throw new LogicException('Program policy acceptance must be recorded by the accepting affiliate itself.');
+        }
+
         $connection = (new AffiliatePolicyAcceptance)->getConnection();
 
-        $connection->transaction(function () use ($programId, $policyVersionId, $affiliateId, $source): void {
+        $connection->transaction(function () use ($programId, $policyVersionId, $affiliateId, $actorId, $source): void {
             $version = AffiliateProgramPolicyVersion::query()
                 ->whereKey($policyVersionId)
                 ->where('program_id', $programId)
@@ -154,6 +168,8 @@ final readonly class AdministerProgramPolicy implements ProgramPolicyAdministrat
                 'program_id' => $programId,
                 'policy_version_id' => $policyVersionId,
                 'affiliate_id' => $affiliateId,
+                'accepted_by_type' => 'affiliate',
+                'accepted_by_id' => $actorId,
                 'accepted_at' => CarbonImmutable::now(),
                 'acceptance_source' => $source,
             ]);
@@ -271,7 +287,7 @@ final readonly class AdministerProgramPolicy implements ProgramPolicyAdministrat
             throw new InvalidArgumentException('Program policy term [budgets] must be an array.');
         }
 
-        $allowed = ['currency', 'period', 'program_minor', 'member_minor', 'campaigns'];
+        $allowed = ['currency', 'period', 'program_minor', 'member_minor', 'program_count', 'member_count', 'campaigns', 'campaign_counts'];
 
         foreach (array_keys($budgets) as $key) {
             if (! in_array($key, $allowed, true)) {
@@ -283,8 +299,27 @@ final readonly class AdministerProgramPolicy implements ProgramPolicyAdministrat
             throw new InvalidArgumentException('Budgets term [currency] must be a three-letter currency code.');
         }
 
-        if (isset($budgets['period']) && ! in_array($budgets['period'], ['monthly', 'lifetime'], true)) {
-            throw new InvalidArgumentException('Budgets term [period] must be monthly or lifetime.');
+        if (isset($budgets['period']) && ! in_array($budgets['period'], ['daily', 'monthly', 'annual', 'lifetime'], true)) {
+            throw new InvalidArgumentException('Budgets term [period] must be daily, monthly, annual or lifetime.');
+        }
+
+        foreach (['program_count', 'member_count'] as $countCeiling) {
+            if (array_key_exists($countCeiling, $budgets) && $budgets[$countCeiling] !== null
+                && (! is_int($budgets[$countCeiling]) || $budgets[$countCeiling] < 0)) {
+                throw new InvalidArgumentException("Budgets term [{$countCeiling}] must be a non-negative integer or null.");
+            }
+        }
+
+        if (isset($budgets['campaign_counts'])) {
+            if (! is_array($budgets['campaign_counts'])) {
+                throw new InvalidArgumentException('Budgets term [campaign_counts] must be a map of campaign keys to count ceilings.');
+            }
+
+            foreach ($budgets['campaign_counts'] as $campaign => $ceiling) {
+                if (! is_string($campaign) || $campaign === '' || ! is_int($ceiling) || $ceiling < 0) {
+                    throw new InvalidArgumentException('Budgets campaign_counts must map non-empty keys to non-negative integer ceilings.');
+                }
+            }
         }
 
         foreach (['program_minor', 'member_minor'] as $ceiling) {

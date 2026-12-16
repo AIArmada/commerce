@@ -446,4 +446,26 @@ $methods->selectDefault($affiliateId, $methodId);
 
 Configure `AFFILIATES_SINGLE_PAYER_REFERENCE` only when one approved legal entity owns every commission obligation and provider account in the installation. Multi-payer hosts must bind `CommissionPayerResolver` and `PayerPayoutRouter` to explicitly approved payer identities and provider routes. No default payer is inferred from affiliate, merchant, owner or currency. The resolver must be local and deterministic; the router's `routeReference` must not perform external I/O. The router's `processor` must resolve the specific immutable provider route, not a current default account. Changing an already claimed method or route refuses retry. Balance reads and scheduled claims require a payer reference, and audits identify each payer/currency pair. The available sum across payers is reporting only, never a shared spendable balance. Actual payer approval and provider onboarding remain host responsibilities.
 
+## Payout allocation evidence
+
+`PayoutAllocationEvidence` is the canonical read-only seam for merchant-side ledger
+reconciliation (for example the Network `AffiliateLedger`):
+
+```php
+use AIArmada\Affiliates\Features\Payouts\Api\PayoutAllocationEvidence;
+
+$evidence = app(PayoutAllocationEvidence::class);
+$row = $evidence->forConversion($conversionId);          // ?array
+$rows = $evidence->forSourceReference($externalReference); // list<array>
+```
+
+Each row reports the conversion and source reference, affiliate/program, owner tuple,
+currency, commission, allocated amount (linked non-cancelled/non-failed payout),
+`verified_paid_minor` (only for a completed payout carrying settlement confirmation
+evidence and `paid_at` — approved or fulfilled states never count as paid), reversed
+amount from adjustment children, net, and a state of `unallocated`, `allocated`,
+`verified_paid`, `partially_reversed`, or `reversed`, with `allocated_at`,
+`verified_paid_at`, and an `as_of` timestamp. Reads are owner-scoped; there is no second
+ledger and no cross-owner payout linkage is ever reported.
+
 Provider polling must independently match the operation and payout identity, destination, net amount, currency and provider reference. Stripe polling rejects reversed or partially reversed transfers and ambiguous transfer-group results. PayPal polling requires the matching single payout item and its transaction status, not merely a successful batch. Missing or conflicting proof leaves settlement unresolved. Stripe transfer confirmation establishes delivery to the connected account, not a separate bank deposit. Manual and externally reported settlement still require a distinct independent verification contract.

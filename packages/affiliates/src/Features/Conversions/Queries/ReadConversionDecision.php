@@ -108,22 +108,13 @@ final readonly class ReadConversionDecision implements ConversionDecisionReader
                 return null;
             }
 
-            $schedule = $line['schedule'] ?? null;
-            $basis = $line['basis_minor'] ?? null;
+            $commission = $line['commission_minor'] ?? null;
 
-            if ($schedule === null) {
-                continue;
-            }
-
-            if (! is_array($schedule) || ! is_numeric($basis)) {
+            if (! is_numeric($commission)) {
                 return null;
             }
 
-            try {
-                $total += CommissionSchedule::fromArray($schedule)->evaluate((int) $basis)['final'];
-            } catch (InvalidArgumentException) {
-                return null;
-            }
+            $total += (int) $commission;
         }
 
         return $total;

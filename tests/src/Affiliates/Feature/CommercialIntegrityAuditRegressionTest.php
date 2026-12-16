@@ -199,11 +199,11 @@ test('acceptance must precede the conversion event and require membership', func
     ]);
     $admin->activate($versionId, CarbonImmutable::now()->subDays(60));
 
-    expect(fn () => $admin->accept((string) $program->getKey(), $versionId, (string) $affiliate->getKey(), 'portal'))
+    expect(fn () => $admin->accept((string) $program->getKey(), $versionId, (string) $affiliate->getKey(), (string) $affiliate->getKey(), 'portal'))
         ->toThrow(LogicException::class);
 
     auditMembership($affiliate, $program);
-    $admin->accept((string) $program->getKey(), $versionId, (string) $affiliate->getKey(), 'portal');
+    $admin->accept((string) $program->getKey(), $versionId, (string) $affiliate->getKey(), (string) $affiliate->getKey(), 'portal');
 
     $cart = app('cart')->getCurrentCart();
 

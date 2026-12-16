@@ -132,7 +132,7 @@ test('policies requiring acceptance block commission until the affiliate accepts
         'approved_at' => CarbonImmutable::now()->subDays(29),
     ]);
 
-    $admin->accept((string) $program->getKey(), $versionId, (string) $affiliate->getKey(), 'portal');
+    $admin->accept((string) $program->getKey(), $versionId, (string) $affiliate->getKey(), (string) $affiliate->getKey(), 'portal');
 
     $data = recordPolicyConversion($affiliate, $program, 'POL-A-004');
 

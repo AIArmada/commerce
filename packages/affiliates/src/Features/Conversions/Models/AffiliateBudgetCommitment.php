@@ -23,9 +23,12 @@ use Illuminate\Support\Carbon;
  * @property string $currency
  * @property string $period_start
  * @property string $period_end
+ * @property string $period_type
  * @property int|null $ceiling_minor
  * @property int $committed_minor
  * @property int $released_minor
+ * @property int|null $count_ceiling
+ * @property int $committed_count
  * @property string|null $owner_type
  * @property string|null $owner_id
  * @property Carbon|null $created_at
@@ -50,15 +53,20 @@ class AffiliateBudgetCommitment extends Model
         'currency',
         'period_start',
         'period_end',
+        'period_type',
         'ceiling_minor',
         'committed_minor',
         'released_minor',
+        'count_ceiling',
+        'committed_count',
     ];
 
     protected $casts = [
         'ceiling_minor' => 'integer',
         'committed_minor' => 'integer',
         'released_minor' => 'integer',
+        'count_ceiling' => 'integer',
+        'committed_count' => 'integer',
     ];
 
     public function getTable(): string
@@ -88,6 +96,11 @@ class AffiliateBudgetCommitment extends Model
     public function remainingMinor(): ?int
     {
         return $this->ceiling_minor === null ? null : max(0, (int) $this->ceiling_minor - $this->outstandingMinor());
+    }
+
+    public function remainingCount(): ?int
+    {
+        return $this->count_ceiling === null ? null : max(0, (int) $this->count_ceiling - (int) $this->committed_count);
     }
 
     protected static function booted(): void

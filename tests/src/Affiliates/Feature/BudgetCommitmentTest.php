@@ -79,16 +79,16 @@ test('budget ceilings commit liability and exhausted conversions keep earned ent
     $second = recordBudgetConversion($affiliate, $program, 'BUD-002');
 
     expect($second->commission_minor)->toBe(1000)
-        ->and($second->budget_committed_minor)->toBe(500)
+        ->and($second->budget_committed_minor)->toBe(0)
         ->and($second->metadata['budget_exhausted'] ?? false)->toBeTrue()
-        ->and($second->metadata['budget_shortfall_minor'] ?? null)->toBe(500);
+        ->and($second->metadata['budget_shortfall_minor'] ?? null)->toBe(1000);
 
     $commitment = AffiliateBudgetCommitment::query()
         ->where('scope_type', 'program')
         ->where('program_id', (string) $program->getKey())
         ->first();
 
-    expect($commitment->outstandingMinor())->toBe(1500);
+    expect($commitment->outstandingMinor())->toBe(1000);
 });
 
 test('reversing a conversion releases its budget commitment', function (): void {

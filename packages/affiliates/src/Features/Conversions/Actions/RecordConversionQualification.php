@@ -7,6 +7,7 @@ namespace AIArmada\Affiliates\Features\Conversions\Actions;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionQualification;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicyReader;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicySnapshot;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -28,18 +29,31 @@ final readonly class RecordConversionQualification implements ConversionQualific
                 return false;
             }
 
-            $expectedEvent = $this->expectedQualificationEvent($conversion);
+            $snapshot = $this->snapshotFor($conversion);
+
+            if ($conversion->program_policy_version_id !== null && $snapshot === null) {
+                return false;
+            }
+
+            $expectedEvent = $snapshot?->qualificationEvent;
 
             if ($expectedEvent !== null && $expectedEvent !== mb_trim($event)) {
                 throw new InvalidArgumentException("Qualification event [{$event}] does not satisfy policy event [{$expectedEvent}].");
+            }
+
+            if ($expectedEvent === null && $snapshot !== null) {
+                return false;
             }
 
             if ($conversion->qualified_at !== null) {
                 return false;
             }
 
+            $qualifiedAt = $occurredAt ?? CarbonImmutable::now();
+
             return $conversion->forceFill([
-                'qualified_at' => $occurredAt ?? CarbonImmutable::now(),
+                'qualified_at' => $qualifiedAt,
+                'mature_at' => $snapshot !== null ? $qualifiedAt->addDays($snapshot->maturityDays ?? 0) : $conversion->mature_at,
                 'metadata' => array_merge($conversion->metadata ?? [], [
                     'qualification_event' => mb_trim($event),
                 ]),
@@ -89,7 +103,7 @@ final readonly class RecordConversionQualification implements ConversionQualific
         }, attempts: 3);
     }
 
-    private function expectedQualificationEvent(AffiliateConversion $conversion): ?string
+    private function snapshotFor(AffiliateConversion $conversion): ?ProgramPolicySnapshot
     {
         $versionId = $conversion->program_policy_version_id;
 
@@ -97,6 +111,6 @@ final readonly class RecordConversionQualification implements ConversionQualific
             return null;
         }
 
-        return app(ProgramPolicyReader::class)->snapshotById($versionId)?->qualificationEvent;
+        return app(ProgramPolicyReader::class)->snapshotById($versionId);
     }
 }

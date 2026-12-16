@@ -9,9 +9,9 @@ use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\Queries\CommercialAffiliateCandidates;
 use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
 use AIArmada\Affiliates\Features\Conversions\States\QualifiedConversion;
+use AIArmada\Affiliates\Features\Conversions\Support\ConversionPolicyGate;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateAccessGuard;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
-use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicyReader;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 use LogicException;
@@ -36,11 +36,7 @@ final readonly class ProcessConversionMaturity implements ConversionMaturity
                 return false;
             }
 
-            if ($this->holdReason($conversion) !== null) {
-                return false;
-            }
-
-            if ($this->requiresQualificationEvent($conversion) && $conversion->qualified_at === null) {
+            if (app(ConversionPolicyGate::class)->approvalBlockReason($conversion, CarbonImmutable::now()) !== null) {
                 return false;
             }
 
@@ -116,23 +112,5 @@ final readonly class ProcessConversionMaturity implements ConversionMaturity
         }
 
         return CarbonImmutable::instance($conversion->occurred_at)->addDays($this->maturityDays());
-    }
-
-    private function holdReason(AffiliateConversion $conversion): ?string
-    {
-        $reason = $conversion->metadata['maturity_hold_reason'] ?? null;
-
-        return is_string($reason) && mb_trim($reason) !== '' ? $reason : null;
-    }
-
-    private function requiresQualificationEvent(AffiliateConversion $conversion): bool
-    {
-        $versionId = $conversion->program_policy_version_id;
-
-        if (! is_string($versionId) || $versionId === '') {
-            return false;
-        }
-
-        return app(ProgramPolicyReader::class)->snapshotById($versionId)?->qualificationEvent !== null;
     }
 }

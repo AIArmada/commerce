@@ -14,6 +14,7 @@ use AIArmada\Affiliates\Features\Conversions\States\PaidConversion;
 use AIArmada\Affiliates\Features\Conversions\States\PendingConversion;
 use AIArmada\Affiliates\Features\Conversions\States\RejectedConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ReversedConversion;
+use AIArmada\Affiliates\Features\Conversions\Support\ConversionPolicyGate;
 use AIArmada\Affiliates\Features\Payouts\Api\PayoutAccountingReader;
 use AIArmada\Affiliates\Support\PayerReference;
 use AIArmada\CommerceSupport\Contracts\ExchangeRateProvider;
@@ -345,7 +346,9 @@ class AffiliateConversion extends Model
 
         static::saving(function (self $conversion): void {
             if (! $conversion->exists && $conversion->conversion_type !== 'adjustment' && config('affiliates.commissions.auto_approve', false)
-                && $conversion->status->equals(PendingConversion::class)) {
+                && $conversion->status->equals(PendingConversion::class)
+                && app(ConversionPolicyGate::class)
+                    ->approvalBlockReason($conversion, CarbonImmutable::now()) === null) {
                 $conversion->status = new ApprovedConversion($conversion);
             }
 

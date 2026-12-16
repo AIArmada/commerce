@@ -15,6 +15,8 @@ use AIArmada\Affiliates\Features\Programs\Api\ProgramSnapshot;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramCreative;
 use AIArmada\Affiliates\Support\Catalog\PromotableRegistry;
+use Illuminate\Support\Collection;
+use InvalidArgumentException;
 
 final readonly class ProgramCatalogQuery implements MerchantCatalog
 {
@@ -68,6 +70,149 @@ final readonly class ProgramCatalogQuery implements MerchantCatalog
             ])->all());
     }
 
+    /** @return array{data: list<array{program_id: string, name: string, slug: string, status: string, currency: string, cookie_days: int}>, next_cursor: string|null, has_more: bool, complete: bool, total: int, revision: string} */
+    public function availableProgramsPage(?string $cursor = null, int $limit = 100): array
+    {
+        $limit = max(1, min(500, $limit));
+        $base = AffiliateProgram::query()->active()->public();
+        $total = (clone $base)->count();
+        $maxUpdatedAt = (clone $base)->max('updated_at');
+
+        $query = (clone $base)->orderBy('id')->limit($limit + 1);
+
+        if ($cursor !== null && $cursor !== '') {
+            $cursorId = $this->decodeCursor($cursor)['id'] ?? null;
+
+            if (! is_string($cursorId) || $cursorId === '') {
+                throw new InvalidArgumentException('Catalog cursor is invalid.');
+            }
+
+            $query->where('id', '>', $cursorId);
+        }
+
+        $rows = $query->get();
+        $hasMore = $rows->count() > $limit;
+        $page = $hasMore ? $rows->slice(0, $limit) : $rows;
+        $last = $page->last();
+
+        return [
+            'data' => array_values($page->map(fn (AffiliateProgram $program): array => [
+                'program_id' => (string) $program->getKey(),
+                'name' => $program->name,
+                'slug' => $program->slug,
+                'status' => $program->status->value,
+                'currency' => (string) ($program->getAttribute('currency') ?? config('affiliates.currency.default', 'MYR')),
+                'cookie_days' => $program->cookie_lifetime_days,
+            ])->all()),
+            'next_cursor' => $hasMore && $last instanceof AffiliateProgram ? $this->encodeCursor(['id' => (string) $last->getKey()]) : null,
+            'has_more' => $hasMore,
+            'complete' => ! $hasMore,
+            'total' => (int) $total,
+            'revision' => (string) hash('sha256', implode('|', [
+                'programs',
+                (string) $total,
+                $maxUpdatedAt !== null ? (string) $maxUpdatedAt : '',
+            ])),
+        ];
+    }
+
+    /** @return array{data: list<array<string, mixed>>, next_cursor: string|null, has_more: bool, complete: bool, total: int, revision: string} */
+    public function subjectsPage(string $programId, ?string $cursor = null, int $limit = 100): array
+    {
+        $limit = max(1, min(500, $limit));
+        $program = AffiliateProgram::query()->findOrFail($programId);
+
+        $subjects = $this->allSubjects((string) $program->getKey())
+            ->sortBy([
+                ['subject_type', 'asc'],
+                ['subject_key', 'asc'],
+            ])
+            ->values();
+
+        $total = $subjects->count();
+        $revision = hash('sha256', implode('|', [
+            'subjects',
+            (string) $program->getKey(),
+            (string) $total,
+            $program->updated_at?->toIso8601String() ?? '',
+        ]));
+
+        if ($cursor !== null && $cursor !== '') {
+            $decoded = $this->decodeCursor($cursor);
+            $cursorType = is_string($decoded['t'] ?? null) ? $decoded['t'] : '';
+            $cursorKey = is_string($decoded['k'] ?? null) ? $decoded['k'] : '';
+            $subjects = $subjects->filter(static fn (array $subject): bool => [$subject['subject_type'], $subject['subject_key']] > [$cursorType, $cursorKey])->values();
+        }
+
+        $page = $subjects->slice(0, $limit);
+        $hasMore = $subjects->count() > $limit;
+        $last = $page->last();
+
+        $defaultType = $program->commission_type->value;
+        $contexts = $page->map(static fn (array $subject): array => array_merge($subject['context'], [
+            'subject_type' => $subject['subject_type'],
+            'subject_key' => $subject['subject_key'],
+        ]))->all();
+        $quotes = $this->rules->previewCatalogRules((string) $program->getKey(), array_values($contexts));
+        $resolved = $page->map(fn (array $subject, int $index): array => $this->resolveSubject($program, $subject, $defaultType, $quotes[$index]))->values()->all();
+
+        return [
+            'data' => array_values($resolved),
+            'next_cursor' => $hasMore && is_array($last) ? $this->encodeCursor(['t' => (string) $last['subject_type'], 'k' => (string) $last['subject_key']]) : null,
+            'has_more' => $hasMore,
+            'complete' => ! $hasMore,
+            'total' => (int) $total,
+            'revision' => (string) $revision,
+        ];
+    }
+
+    /**
+     * @return Collection<int, array{subject_type: string, subject_key: string, title: string, url: string, amount_minor: int|null, currency: string|null, context: array<string, mixed>}>
+     */
+    private function allSubjects(string $programId): Collection
+    {
+        $providerSubjects = $this->promotables->all($programId, PHP_INT_MAX);
+
+        if ($providerSubjects->isNotEmpty()) {
+            return $providerSubjects->values();
+        }
+
+        /** @var list<array{subject_type: string, subject_key: string, title: string, url: string, amount_minor: int|null, currency: string|null, context: array<string, mixed>}> $rows */
+        $rows = collect($this->commissionCatalog->fallbackSubjects($programId, PHP_INT_MAX))
+            ->map(static fn (array $subject): array => [
+                'subject_type' => $subject['subject_type'],
+                'subject_key' => $subject['subject_key'],
+                'title' => $subject['title'],
+                'url' => $subject['url'],
+                'amount_minor' => null,
+                'currency' => null,
+                'context' => $subject['context'],
+            ])
+            ->all();
+
+        return collect($rows);
+    }
+
+    /** @param array<string, mixed> $payload */
+    private function encodeCursor(array $payload): string
+    {
+        return mb_rtrim(strtr(base64_encode((string) json_encode($payload)), '+/', '-_'), '=');
+    }
+
+    /** @return array<string, mixed> */
+    private function decodeCursor(string $cursor): array
+    {
+        $decoded = base64_decode(strtr($cursor, '-_', '+/'), true);
+
+        if ($decoded === false) {
+            throw new InvalidArgumentException('Catalog cursor is invalid.');
+        }
+
+        $payload = json_decode($decoded, true);
+
+        return is_array($payload) ? $payload : [];
+    }
+
     private function buildSnapshot(AffiliateProgram $program): ProgramSnapshot
     {
         $payload = $this->snapshot($program);
@@ -84,11 +229,9 @@ final readonly class ProgramCatalogQuery implements MerchantCatalog
     {
         $maxSubjects = max(1, (int) config('affiliates.catalog.max_subjects', 500));
 
-        $subjects = $this->promotables->all($program->getKey(), $maxSubjects);
-
-        if ($subjects->isEmpty()) {
-            $subjects = collect($this->commissionCatalog->fallbackSubjects((string) $program->getKey(), $maxSubjects));
-        }
+        $allSubjects = $this->allSubjects((string) $program->getKey());
+        $subjectsTotal = $allSubjects->count();
+        $subjects = $allSubjects->take($maxSubjects);
 
         $defaultType = $program->commission_type->value;
 
@@ -102,6 +245,14 @@ final readonly class ProgramCatalogQuery implements MerchantCatalog
 
         return [
             'version' => 'v2',
+            'revision' => hash('sha256', implode('|', [
+                'snapshot',
+                (string) $program->getKey(),
+                $program->updated_at?->toIso8601String() ?? '',
+                (string) $subjectsTotal,
+            ])),
+            'subjects_complete' => $subjectsTotal <= $maxSubjects,
+            'subjects_total' => $subjectsTotal,
             'program_id' => (string) $program->getKey(),
             'currency' => $program->getAttribute('currency') ?? config('affiliates.currency.default', 'MYR'),
             'cookie_days' => $program->cookie_lifetime_days,

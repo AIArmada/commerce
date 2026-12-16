@@ -91,3 +91,16 @@ merchant's public disk; replacement/deletion takes effect on the next sync.
 > Upgrade producer and consumer together. There is no `v1` fallback,
 > compatibility layer, or data backfill. Schema changes live in the original
 > package migrations.
+
+## Paged catalog reads
+
+`MerchantCatalog::availableProgramsPage(?string $cursor, int $limit)` returns keyset-paged
+programs ordered by program id (limit clamped to 1..500) with `next_cursor`, `has_more`,
+`complete` (true only on the final page), `total`, and a `revision` token that changes
+whenever the set changes. `MerchantCatalog::subjectsPage($programId, ?string $cursor, int $limit)`
+pages program subjects ordered by (`subject_type`, `subject_key`) with the same envelope.
+Both reads are owner-scoped through the program owner boundary. Snapshot payloads carry
+`revision`, `subjects_total`, and `subjects_complete`; when `subjects_complete` is false,
+page subjects with `subjectsPage` instead of treating the snapshot list as exhaustive.
+Mirrors must page until `complete` is true and verify `total`/`revision` stability across
+pages instead of slicing a capped list locally.

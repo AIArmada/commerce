@@ -50,9 +50,12 @@ return new class extends Migration
             $table->char('currency', 3);
             $table->date('period_start');
             $table->date('period_end');
+            $table->string('period_type', 16);
             $table->bigInteger('ceiling_minor')->nullable();
             $table->bigInteger('committed_minor')->default(0);
             $table->bigInteger('released_minor')->default(0);
+            $table->bigInteger('count_ceiling')->nullable();
+            $table->bigInteger('committed_count')->default(0);
             $table->nullableUuidMorphs('owner');
             $table->timestampsTz();
 

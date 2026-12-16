@@ -38,6 +38,8 @@ return new class extends Migration
             $table->uuid('program_id')->index();
             $table->uuid('policy_version_id')->index();
             $table->uuid('affiliate_id')->index();
+            $table->string('accepted_by_type', 191);
+            $table->string('accepted_by_id', 191);
             $table->timestampTz('accepted_at');
             $table->string('acceptance_source', 64)->nullable();
             $table->jsonb('metadata')->nullable();

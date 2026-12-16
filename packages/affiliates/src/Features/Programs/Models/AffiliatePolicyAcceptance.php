@@ -16,6 +16,8 @@ use LogicException;
  * @property string $program_id
  * @property string $policy_version_id
  * @property string $affiliate_id
+ * @property string $accepted_by_type
+ * @property string $accepted_by_id
  * @property CarbonImmutable $accepted_at
  * @property string|null $acceptance_source
  * @property array<string, mixed>|null $metadata
@@ -31,6 +33,8 @@ class AffiliatePolicyAcceptance extends Model
         'program_id',
         'policy_version_id',
         'affiliate_id',
+        'accepted_by_type',
+        'accepted_by_id',
         'accepted_at',
         'acceptance_source',
         'metadata',
@@ -49,7 +53,7 @@ class AffiliatePolicyAcceptance extends Model
     protected static function booted(): void
     {
         static::updating(function (self $acceptance): void {
-            if ($acceptance->isDirty(['program_id', 'policy_version_id', 'affiliate_id', 'accepted_at'])) {
+            if ($acceptance->isDirty(['program_id', 'policy_version_id', 'affiliate_id', 'accepted_by_type', 'accepted_by_id', 'accepted_at'])) {
                 throw new LogicException('Program policy acceptance is immutable.');
             }
         });
