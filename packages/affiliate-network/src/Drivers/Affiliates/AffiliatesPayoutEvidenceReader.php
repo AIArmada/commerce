@@ -25,15 +25,23 @@ final readonly class AffiliatesPayoutEvidenceReader implements CreatorPayoutEvid
             return null;
         }
 
-        $matches = [];
+        $root = null;
+        $adjustments = [];
 
         foreach ($rows as $row) {
             if (! is_array($row)) {
                 return null;
             }
 
-            if (! isset($row['accepted_external_leg_id'], $row['source_ref'])) {
+            if (! array_key_exists('accepted_external_leg_id', $row) || ! array_key_exists('source_ref', $row)) {
                 return null;
+            }
+
+            if (($row['affiliate_id'] ?? null) !== $affiliateId
+                || mb_strtoupper((string) ($row['currency'] ?? '')) !== mb_strtoupper($currency)
+                || ($row['source_reference'] ?? null) !== $externalReference
+                || ($managedProgramId !== null && ($row['program_id'] ?? null) !== $managedProgramId)) {
+                continue;
             }
 
             if ($row['accepted_external_leg_id'] !== $legId) {
@@ -44,32 +52,35 @@ final readonly class AffiliatesPayoutEvidenceReader implements CreatorPayoutEvid
                 continue;
             }
 
-            if (($row['source_reference'] ?? null) !== $externalReference
-                || ($row['affiliate_id'] ?? null) !== $affiliateId
-                || mb_strtoupper((string) ($row['currency'] ?? '')) !== mb_strtoupper($currency)
-                || ($managedProgramId !== null && ($row['program_id'] ?? null) !== $managedProgramId)
-                || ($row['state'] ?? null) !== 'verified_paid') {
-                continue;
-            }
-
+            $type = (string) ($row['conversion_type'] ?? 'purchase');
             $verified = $row['verified_paid_minor'] ?? null;
-            $paidAt = $row['verified_paid_at'] ?? null;
-            $confirmation = $row['settlement_confirmation_key'] ?? null;
 
-            if (! is_int($verified) || $verified <= 0 || ! is_string($paidAt) || $paidAt === ''
-                || ! is_string($confirmation) || $confirmation === ''
-                || ($row['payout_status'] ?? null) !== 'completed') {
-                continue;
-            }
-
-            $conversionId = (string) ($row['conversion_id'] ?? '');
-            $payoutId = (string) ($row['payout_id'] ?? '');
-
-            if ($conversionId === '' || $payoutId === '') {
+            if (! is_int($verified)) {
                 return null;
             }
 
-            $matches[$conversionId . '|' . $payoutId . '|' . $confirmation] = new CreatorPayoutEvidence(
+            if ($verified === 0) {
+                if ($type !== 'adjustment' && $type !== 'reversal' && $root === null) {
+                    $root = false;
+                }
+
+                continue;
+            }
+
+            $paidAt = $row['verified_paid_at'] ?? null;
+            $confirmation = $row['settlement_confirmation_key'] ?? null;
+            $payoutId = $row['payout_id'] ?? null;
+            $conversionId = $row['conversion_id'] ?? null;
+
+            if (! is_string($paidAt) || $paidAt === ''
+                || ! is_string($confirmation) || $confirmation === ''
+                || ! is_string($payoutId) || $payoutId === ''
+                || ! is_string($conversionId) || $conversionId === ''
+                || ($row['payout_status'] ?? null) !== 'completed') {
+                return null;
+            }
+
+            $evidence = new CreatorPayoutEvidence(
                 $legId,
                 $externalReference,
                 $verified,
@@ -77,12 +88,22 @@ final readonly class AffiliatesPayoutEvidenceReader implements CreatorPayoutEvid
                 CarbonImmutable::parse($paidAt),
                 $confirmation,
             );
+
+            if ($type === 'adjustment' || $type === 'reversal') {
+                $adjustments[$conversionId . '|' . $payoutId . '|' . $confirmation] = $evidence;
+            } else {
+                if ($root !== null && $root !== false) {
+                    return null;
+                }
+
+                $root = $evidence;
+            }
         }
 
-        if (count($matches) > 1) {
-            return null;
+        if ($root === null) {
+            return [];
         }
 
-        return array_values($matches);
+        return $root === false ? array_values($adjustments) : [$root, ...array_values($adjustments)];
     }
 }

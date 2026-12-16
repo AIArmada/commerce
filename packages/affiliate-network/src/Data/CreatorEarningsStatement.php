@@ -22,5 +22,7 @@ final readonly class CreatorEarningsStatement
         public int $verifiedPaidInPeriodMinor,
         public int $closingOutstandingMinor,
         public array $obligations,
+        public int $openingOverpaidMinor = 0,
+        public int $closingOverpaidMinor = 0,
     ) {}
 }

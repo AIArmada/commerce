@@ -56,6 +56,16 @@ final class AffiliatesCatalogDriver implements CatalogReader
             throw new OfferNotFoundException('Affiliates subjects payload does not attest revision and total.');
         }
 
+        $snapshotRevision = $snapshot->payload['revision'] ?? null;
+
+        if (! is_string($snapshotRevision) || $snapshotRevision !== $revision) {
+            throw new OfferNotFoundException('Affiliates snapshot and subjects page revisions do not match.');
+        }
+
+        if (isset($snapshot->payload['subjects_total']) && $snapshot->payload['subjects_total'] !== $total) {
+            throw new OfferNotFoundException('Affiliates snapshot and subjects page totals do not match.');
+        }
+
         $payload = $snapshot->payload;
         $payload['revision'] = $revision;
         $payload['subjects_total'] = $total;

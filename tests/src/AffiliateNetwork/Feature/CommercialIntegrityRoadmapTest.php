@@ -575,3 +575,107 @@ it('reconciles AffiliateLedger statements with reader-verified paid evidence as 
         ->and($statement->verifiedPaidInPeriodMinor)->toBe(400)
         ->and($statement->closingOutstandingMinor)->toBe(600);
 });
+
+it('conserves cash across paid-then-partially-refunded and paid-then-fully-reversed ledger obligations', function (): void {
+    $affiliate = createTestAffiliate();
+    $site = roadmapSite(['prepaid_balance_minor' => null]);
+    $offer = roadmapOffer($site, ['payout_operator' => PayoutOperator::AffiliateLedger]);
+    $make = fn (string $ref): NetworkConversionLeg => app(PostConversionLeg::class)->execute(
+        offerId: $offer->id,
+        affiliateId: (string) $affiliate->getKey(),
+        revenueMinor: 10000,
+        currency: 'MYR',
+        externalReference: $ref,
+        externalCommission: new ExternalCommissionOutcome((string) $site->id, $ref, 'purchase', 1000, 'MYR', 'EVID-' . $ref),
+    );
+    $partial = $make('LEDGER-PARTIAL-REFUND');
+    $full = $make('LEDGER-FULL-REFUND');
+    app(FulfillConversionLeg::class)->execute($full->id, 'LEDGER-FULFILL-FULL');
+    app(ReverseConversionLeg::class)->execute($full->id, 'refund');
+
+    app()->instance(CreatorPayoutEvidenceReader::class, new class($partial->id, $full->id) implements CreatorPayoutEvidenceReader
+    {
+        public function __construct(private readonly string $partialLegId, private readonly string $fullLegId) {}
+
+        public function payoutsForObligation(string $affiliateId, string $legId, string $externalReference, string $currency, ?string $sourceReference = null, ?string $managedProgramId = null): ?array
+        {
+            $at = CarbonImmutable::now()->subMinute();
+
+            if ($legId === $this->partialLegId) {
+                return [
+                    new CreatorPayoutEvidence($legId, $externalReference, 1000, 'MYR', $at, 'CONF-PARTIAL'),
+                    new CreatorPayoutEvidence($legId, $externalReference, -400, 'MYR', $at, 'CONF-PARTIAL-ADJ'),
+                ];
+            }
+
+            if ($legId === $this->fullLegId) {
+                return [new CreatorPayoutEvidence($legId, $externalReference, 1000, 'MYR', $at, 'CONF-FULL')];
+            }
+
+            return [];
+        }
+    });
+
+    $query = app(CreatorCommercialSummaryQuery::class);
+    $obligations = collect($query->obligations((string) $affiliate->getKey(), 'MYR'))->keyBy('legId');
+    $summary = $query->for((string) $affiliate->getKey())['MYR'];
+
+    expect($obligations[$partial->id]->netPayoutMinor)->toBe(1000)
+        ->and($obligations[$partial->id]->grossPaidMinor)->toBe(1000)
+        ->and($obligations[$partial->id]->refundedMinor)->toBe(-400)
+        ->and($obligations[$partial->id]->verifiedPaidMinor)->toBe(600)
+        ->and($obligations[$partial->id]->outstandingMinor)->toBe(400)
+        ->and($obligations[$full->id]->netPayoutMinor)->toBe(0)
+        ->and($obligations[$full->id]->verifiedPaidMinor)->toBe(1000)
+        ->and($obligations[$full->id]->overpaidMinor)->toBe(1000)
+        ->and($obligations[$full->id]->outstandingMinor)->toBe(0)
+        ->and($summary->verifiedPaidMinor)->toBe(1600)
+        ->and($summary->overpaidMinor)->toBe(1000)
+        ->and($summary->outstandingMinor)->toBe(400);
+});
+
+it('keeps host-manual cash paid visible in its period after a later reversal', function (): void {
+    $affiliate = createTestAffiliate();
+    $site = roadmapSite(['prepaid_balance_minor' => null]);
+    $offer = roadmapOffer($site);
+    $leg = app(PostConversionLeg::class)->execute(
+        offerId: $offer->id,
+        affiliateId: (string) $affiliate->getKey(),
+        revenueMinor: 10000,
+        currency: 'MYR',
+        externalReference: 'HOST-PAID-REVERSED',
+        externalCommission: new ExternalCommissionOutcome((string) $site->id, 'HOST-PAID-REVERSED', 'purchase', 1000, 'MYR', 'EVID-HOST-PAID-REVERSED'),
+        occurredAt: CarbonImmutable::now()->subDays(5)->startOfSecond(),
+    );
+    CreatorPayment::create([
+        'leg_id' => $leg->id,
+        'site_id' => $site->id,
+        'affiliate_id' => (string) $affiliate->getKey(),
+        'payer_reference' => 'payer',
+        'provider' => 'bank',
+        'transaction_id' => 'host-paid-reversed',
+        'reference' => 'HOST-PAID-REVERSED-REF',
+        'amount_minor' => 1000,
+        'currency' => 'MYR',
+        'confirmation_key' => hash('sha256', 'host-paid-reversed'),
+        'confirmed_at' => CarbonImmutable::now()->subDays(4)->startOfSecond(),
+    ]);
+    app(ReverseConversionLeg::class)->execute($leg->id, 'refund');
+
+    $query = app(CreatorCommercialSummaryQuery::class);
+    $summary = $query->for((string) $affiliate->getKey())['MYR'];
+    $paidPeriod = $query->statementForPeriod((string) $affiliate->getKey(), 'MYR', CarbonImmutable::now()->subDays(5)->startOfSecond(), CarbonImmutable::now()->subDays(3)->endOfDay());
+    $reversalPeriod = $query->statementForPeriod((string) $affiliate->getKey(), 'MYR', CarbonImmutable::now()->subDays(2)->startOfSecond(), CarbonImmutable::now()->addMinute()->addHour());
+
+    expect($summary->verifiedPaidMinor)->toBe(1000)
+        ->and($summary->overpaidMinor)->toBe(1000)
+        ->and($summary->outstandingMinor)->toBe(0)
+        ->and($paidPeriod->verifiedPaidInPeriodMinor)->toBe(1000)
+        ->and($paidPeriod->closingOutstandingMinor)->toBe(0)
+        ->and($reversalPeriod->reversedMinor)->toBe(1000)
+        ->and($reversalPeriod->verifiedPaidInPeriodMinor)->toBe(0)
+        ->and($reversalPeriod->closingOutstandingMinor)->toBe(0)
+        ->and($reversalPeriod->closingOverpaidMinor)->toBe(1000)
+        ->and($reversalPeriod->openingOutstandingMinor - $reversalPeriod->openingOverpaidMinor + $reversalPeriod->earnedMinor - $reversalPeriod->reversedMinor - $reversalPeriod->verifiedPaidInPeriodMinor)
+        ->toBe($reversalPeriod->closingOutstandingMinor - $reversalPeriod->closingOverpaidMinor);
+});

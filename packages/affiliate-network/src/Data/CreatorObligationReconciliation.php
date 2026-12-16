@@ -30,5 +30,8 @@ final readonly class CreatorObligationReconciliation
         public ?int $agreementVersion,
         public array $paymentReferences,
         public bool $paidEvidenceUnknown = false,
+        public int $grossPaidMinor = 0,
+        public int $refundedMinor = 0,
+        public int $overpaidMinor = 0,
     ) {}
 }
