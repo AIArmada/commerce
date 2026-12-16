@@ -144,8 +144,11 @@ final readonly class AdministerProgramPolicy implements ProgramPolicyAdministrat
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            if ($version->status !== 'active') {
-                throw new LogicException('Program policy acceptances require an active policy version.');
+            $now = CarbonImmutable::now();
+
+            if (! in_array($version->status, ['active', 'superseded'], true)
+                || ($version->effective_until !== null && $version->effective_until->lessThanOrEqualTo($now))) {
+                throw new LogicException('Program policy acceptance requires published terms that have not expired.');
             }
 
             $membership = app(ProgramMembershipReader::class)->find($affiliateId, $programId);

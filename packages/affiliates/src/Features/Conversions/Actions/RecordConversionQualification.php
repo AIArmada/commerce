@@ -49,7 +49,12 @@ final readonly class RecordConversionQualification implements ConversionQualific
                 return false;
             }
 
-            $qualifiedAt = $occurredAt ?? CarbonImmutable::now();
+            $now = CarbonImmutable::now();
+            $qualifiedAt = $occurredAt ?? $now;
+
+            if ($conversion->occurred_at === null || $qualifiedAt->lessThan($conversion->occurred_at) || $qualifiedAt->greaterThan($now)) {
+                throw new InvalidArgumentException('Qualification must occur between conversion occurrence and the present.');
+            }
 
             return $conversion->forceFill([
                 'qualified_at' => $qualifiedAt,

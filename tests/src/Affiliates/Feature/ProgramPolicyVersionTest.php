@@ -138,3 +138,29 @@ test('policies requiring acceptance block commission until the affiliate accepts
 
     expect($data->commissionMinor)->toBe(2000);
 });
+
+test('a scheduled successor does not prevent acceptance of currently effective terms', function (): void {
+    $affiliate = policyAffiliate('POL-FUTURE');
+    $program = policyProgram('policy-future');
+    $programId = (string) $program->getKey();
+    $affiliateId = (string) $affiliate->getKey();
+    AffiliateProgramMembership::create([
+        'affiliate_id' => $affiliateId,
+        'program_id' => $programId,
+        'status' => MembershipStatus::Approved,
+        'applied_at' => CarbonImmutable::now()->subDays(30),
+        'approved_at' => CarbonImmutable::now()->subDays(29),
+    ]);
+    $admin = app(ProgramPolicyAdministration::class);
+    $first = $admin->createDraft($programId, ['commission_value' => 1000, 'require_acceptance' => true]);
+    $admin->activate($first, CarbonImmutable::now()->subDay());
+    $second = $admin->createDraft($programId, ['commission_value' => 2000, 'require_acceptance' => true]);
+    $admin->activate($second, CarbonImmutable::now()->addDay());
+
+    $admin->accept($programId, $first, $affiliateId, $affiliateId, 'portal');
+    $admin->accept($programId, $second, $affiliateId, $affiliateId, 'portal');
+
+    expect(app(ProgramPolicyReader::class)->effectiveAt($programId, CarbonImmutable::now())?->id)->toBe($first)
+        ->and(recordPolicyConversion($affiliate, $program, 'POL-FUTURE-1')?->commissionMinor)->toBe(1000)
+        ->and(recordPolicyConversion($affiliate, $program, 'POL-FUTURE-2', CarbonImmutable::now()->addDays(2))?->commissionMinor)->toBe(2000);
+});
