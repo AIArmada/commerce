@@ -11,13 +11,18 @@ trait DeletesAtomically
     public function delete(): ?bool
     {
         $connection = $this->getConnection();
+        $initialLevel = $connection->transactionLevel();
+        $wasExisting = $this->exists;
         $connection->beginTransaction();
 
         try {
-            $deleted = parent::delete();
+            $deleted = $this->prepareAtomicDelete() ? parent::delete() : false;
 
             if ($deleted === false) {
-                $connection->rollBack();
+                if ($connection->transactionLevel() > $initialLevel) {
+                    $connection->rollBack($initialLevel);
+                    $this->exists = $wasExisting;
+                }
 
                 return false;
             }
@@ -26,9 +31,17 @@ trait DeletesAtomically
 
             return $deleted;
         } catch (Throwable $exception) {
-            $connection->rollBack();
+            if ($connection->transactionLevel() > $initialLevel) {
+                $connection->rollBack($initialLevel);
+                $this->exists = $wasExisting;
+            }
 
             throw $exception;
         }
+    }
+
+    protected function prepareAtomicDelete(): bool
+    {
+        return true;
     }
 }
