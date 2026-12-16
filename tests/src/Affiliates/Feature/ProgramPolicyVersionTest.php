@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use AIArmada\Affiliates\Data\AffiliateConversionData;
+use AIArmada\Affiliates\Enums\MembershipStatus;
 use AIArmada\Affiliates\Enums\ProgramStatus;
 use AIArmada\Affiliates\Features\Conversions\Api\CartConversionRecording;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
@@ -9,6 +11,7 @@ use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicyAdministration;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicyReader;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
+use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
 use AIArmada\Affiliates\States\Active;
 use Carbon\CarbonImmutable;
 
@@ -36,7 +39,7 @@ function policyProgram(string $name): AffiliateProgram
     ]);
 }
 
-function recordPolicyConversion(Affiliate $affiliate, AffiliateProgram $program, string $reference, ?CarbonImmutable $occurredAt = null): ?\AIArmada\Affiliates\Data\AffiliateConversionData
+function recordPolicyConversion(Affiliate $affiliate, AffiliateProgram $program, string $reference, ?CarbonImmutable $occurredAt = null): ?AffiliateConversionData
 {
     $cart = app('cart')->getCurrentCart();
 
@@ -120,6 +123,14 @@ test('policies requiring acceptance block commission until the affiliate accepts
 
     expect(fn () => recordPolicyConversion($affiliate, $program, 'POL-A-003'))
         ->toThrow(LogicException::class);
+
+    AffiliateProgramMembership::create([
+        'affiliate_id' => (string) $affiliate->getKey(),
+        'program_id' => (string) $program->getKey(),
+        'status' => MembershipStatus::Approved,
+        'applied_at' => CarbonImmutable::now()->subDays(30),
+        'approved_at' => CarbonImmutable::now()->subDays(29),
+    ]);
 
     $admin->accept((string) $program->getKey(), $versionId, (string) $affiliate->getKey(), 'portal');
 

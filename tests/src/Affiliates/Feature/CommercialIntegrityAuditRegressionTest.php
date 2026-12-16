@@ -1,0 +1,337 @@
+<?php
+
+declare(strict_types=1);
+
+use AIArmada\Affiliates\Enums\MembershipStatus;
+use AIArmada\Affiliates\Enums\ProgramStatus;
+use AIArmada\Affiliates\Features\Attribution\Api\CartAttribution;
+use AIArmada\Affiliates\Features\Attribution\Api\CustomerAssignmentAdministration;
+use AIArmada\Affiliates\Features\Commissions\Models\AffiliateCommissionRule;
+use AIArmada\Affiliates\Features\Conversions\Api\CartConversionRecording;
+use AIArmada\Affiliates\Features\Conversions\Api\ConversionDecisionReader;
+use AIArmada\Affiliates\Features\Conversions\Api\OrderLineRefundReversal;
+use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
+use AIArmada\Affiliates\Features\Conversions\Support\MinorApportioner;
+use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicyAdministration;
+use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
+use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
+use AIArmada\Affiliates\States\Active;
+use AIArmada\Orders\Events\CommissionAttributionRequired;
+use AIArmada\Orders\Models\Order;
+use AIArmada\Orders\Models\OrderItem;
+use Carbon\CarbonImmutable;
+
+function auditAffiliate(string $code): Affiliate
+{
+    return Affiliate::create([
+        'code' => $code,
+        'name' => "Audit Test {$code}",
+        'status' => Active::class,
+        'commission_type' => 'percentage',
+        'commission_rate' => 1000,
+        'currency' => 'USD',
+    ]);
+}
+
+function auditProgram(string $slug, int $defaultBp = 1000): AffiliateProgram
+{
+    return AffiliateProgram::create([
+        'name' => 'Audit ' . $slug,
+        'slug' => $slug,
+        'status' => ProgramStatus::Active,
+        'commission_type' => 'percentage',
+        'default_commission_rate_basis_points' => $defaultBp,
+        'currency' => 'USD',
+    ]);
+}
+
+function auditMembership(Affiliate $affiliate, AffiliateProgram $program): void
+{
+    AffiliateProgramMembership::create([
+        'affiliate_id' => (string) $affiliate->getKey(),
+        'program_id' => (string) $program->getKey(),
+        'status' => MembershipStatus::Approved,
+        'applied_at' => CarbonImmutable::now()->subDays(30),
+        'approved_at' => CarbonImmutable::now()->subDays(29),
+    ]);
+}
+
+function auditOrder(string $number, array $items, array $metadata = [], array $orderAttributes = []): Order
+{
+    $subtotal = array_sum(array_map(static fn (array $item): int => (int) ($item['unit_price'] ?? 10000) * (int) ($item['quantity'] ?? 1), $items));
+
+    $order = Order::factory()->paid()->create(array_merge([
+        'order_number' => $number,
+        'metadata' => $metadata,
+        'subtotal' => $subtotal,
+        'discount_total' => 0,
+        'shipping_total' => 0,
+        'tax_total' => 0,
+        'grand_total' => $subtotal,
+    ], $orderAttributes));
+
+    foreach ($items as $item) {
+        OrderItem::create(array_merge([
+            'order_id' => $order->getKey(),
+            'name' => 'Audit item',
+            'quantity' => 1,
+            'unit_price' => 10000,
+            'discount_amount' => 0,
+            'tax_amount' => 0,
+            'total' => 10000,
+            'currency' => 'USD',
+        ], $item));
+    }
+
+    return $order->fresh();
+}
+
+test('mixed-rate orders price each line with its matched rule and refund from the original line', function (): void {
+    $program = auditProgram('audit-mixed');
+    $affiliate = auditAffiliate('AUD001');
+
+    AffiliateCommissionRule::create([
+        'program_id' => (string) $program->getKey(),
+        'name' => 'Premium SKU rate',
+        'conditions' => ['sku' => 'PREMIUM'],
+        'rule_type' => 'product',
+        'commission_type' => 'percentage',
+        'commission_value' => 3000,
+        'is_active' => true,
+        'priority' => 1,
+    ]);
+
+    $order = auditOrder('ORD-AUD-001', [
+        ['sku' => 'PREMIUM', 'unit_price' => 10000, 'total' => 10000],
+        ['sku' => 'STANDARD', 'unit_price' => 10000, 'total' => 10000],
+    ]);
+
+    $cart = app('cart')->getCurrentCart();
+    app(CartAttribution::class)->attach((string) $affiliate->getKey(), $cart);
+    $cart->add('audit-item', 'Audit item', 10.00, 1);
+    $order->forceFill(['metadata' => [
+        'cart_id' => $cart->getId(),
+        'affiliate_program_id' => (string) $program->getKey(),
+    ]])->save();
+
+    event(new CommissionAttributionRequired($order->fresh()));
+
+    $conversion = AffiliateConversion::query()->where('external_reference', 'ORD-AUD-001')->firstOrFail();
+
+    expect($conversion->commission_minor)->toBe(4000)
+        ->and($conversion->lines->firstWhere('sku', 'PREMIUM')->commission_minor)->toBe(3000)
+        ->and($conversion->lines->firstWhere('sku', 'STANDARD')->commission_minor)->toBe(1000);
+
+    $replay = app(ConversionDecisionReader::class)->replay((string) $conversion->getKey());
+
+    expect($replay['hash_matches'])->toBeTrue()
+        ->and($replay['commission_matches'])->toBeTrue();
+
+    $premiumKey = (string) $conversion->lines->firstWhere('sku', 'PREMIUM')->order_line_key;
+    $adjustment = app(OrderLineRefundReversal::class)->reverseLines((string) $conversion->getKey(), [
+        ['order_line_key' => $premiumKey, 'quantity' => 1],
+    ], 'audit-refund-001');
+
+    expect($adjustment->commission_minor)->toBe(-3000);
+});
+
+test('delayed events keep the frozen policy version effective at occurrence time', function (): void {
+    $program = auditProgram('audit-frozen');
+    $affiliate = auditAffiliate('AUD002');
+    $admin = app(ProgramPolicyAdministration::class);
+
+    $v1 = $admin->createDraft((string) $program->getKey(), ['commission_type' => 'percentage', 'commission_value' => 2000]);
+    $admin->activate($v1, CarbonImmutable::parse('2026-01-01T00:00:00Z'));
+    $v2 = $admin->createDraft((string) $program->getKey(), ['commission_type' => 'percentage', 'commission_value' => 3000]);
+    $admin->activate($v2, CarbonImmutable::parse('2026-07-01T00:00:00Z'));
+
+    $cart = app('cart')->getCurrentCart();
+    $data = app(CartConversionRecording::class)->record($cart, [
+        'affiliate_id' => (string) $affiliate->getKey(),
+        'affiliate_program_id' => (string) $program->getKey(),
+        'external_reference' => 'AUD-FROZEN-1',
+        'conversion_type' => 'purchase',
+        'subtotal' => 10000,
+        'total' => 10000,
+        'commission_currency' => 'USD',
+        'occurred_at' => CarbonImmutable::parse('2026-03-01T00:00:00Z'),
+    ]);
+
+    expect($data->commissionMinor)->toBe(2000)
+        ->and(AffiliateConversion::query()->findOrFail($data->id)->program_policy_version_id)->toBe($v1);
+});
+
+test('policy activation rejects inverted effective ranges and malformed terms are refused', function (): void {
+    $program = auditProgram('audit-activation');
+    $admin = app(ProgramPolicyAdministration::class);
+
+    $first = $admin->createDraft((string) $program->getKey(), ['commission_type' => 'percentage', 'commission_value' => 1500]);
+    $admin->activate($first, CarbonImmutable::parse('2026-07-01T00:00:00Z'));
+
+    $second = $admin->createDraft((string) $program->getKey(), ['commission_type' => 'percentage', 'commission_value' => 2000]);
+
+    expect(fn () => $admin->activate($second, CarbonImmutable::parse('2026-01-01T00:00:00Z')))
+        ->toThrow(LogicException::class);
+
+    expect(fn () => $admin->createDraft((string) $program->getKey(), [
+        'commission_type' => 'percentage',
+        'commission_value' => 1000,
+        'budgets' => ['currency' => 'USD', 'period' => 'monthly', 'program_minor' => -5],
+    ]))->toThrow(InvalidArgumentException::class);
+
+    expect(fn () => $admin->createDraft((string) $program->getKey(), [
+        'commission_type' => 'percentage',
+        'commission_value' => 1000,
+        'unknown_term' => true,
+    ]))->toThrow(InvalidArgumentException::class);
+});
+
+test('acceptance must precede the conversion event and require membership', function (): void {
+    $program = auditProgram('audit-acceptance');
+    $affiliate = auditAffiliate('AUD003');
+    $admin = app(ProgramPolicyAdministration::class);
+
+    $versionId = $admin->createDraft((string) $program->getKey(), [
+        'commission_type' => 'percentage',
+        'commission_value' => 2000,
+        'require_acceptance' => true,
+    ]);
+    $admin->activate($versionId, CarbonImmutable::now()->subDays(60));
+
+    expect(fn () => $admin->accept((string) $program->getKey(), $versionId, (string) $affiliate->getKey(), 'portal'))
+        ->toThrow(LogicException::class);
+
+    auditMembership($affiliate, $program);
+    $admin->accept((string) $program->getKey(), $versionId, (string) $affiliate->getKey(), 'portal');
+
+    $cart = app('cart')->getCurrentCart();
+
+    expect(fn () => app(CartConversionRecording::class)->record($cart, [
+        'affiliate_id' => (string) $affiliate->getKey(),
+        'affiliate_program_id' => (string) $program->getKey(),
+        'external_reference' => 'AUD-BEFORE-ACCEPT',
+        'conversion_type' => 'purchase',
+        'subtotal' => 10000,
+        'total' => 10000,
+        'commission_currency' => 'USD',
+        'occurred_at' => CarbonImmutable::now()->subDays(30),
+    ]))->toThrow(LogicException::class);
+});
+
+test('untrusted payload line pricing cannot override the accepted policy', function (): void {
+    $program = auditProgram('audit-payload');
+    $affiliate = auditAffiliate('AUD004');
+    $admin = app(ProgramPolicyAdministration::class);
+
+    $versionId = $admin->createDraft((string) $program->getKey(), [
+        'commission_type' => 'percentage',
+        'commission_value' => 1000,
+        'line_pricing' => ['excluded' => ['skus' => ['BLOCKED-SKU']]],
+    ]);
+    $admin->activate($versionId, CarbonImmutable::now()->subDay());
+
+    $cart = app('cart')->getCurrentCart();
+    $data = app(CartConversionRecording::class)->record($cart, [
+        'affiliate_id' => (string) $affiliate->getKey(),
+        'affiliate_program_id' => (string) $program->getKey(),
+        'external_reference' => 'AUD-PAYLOAD-1',
+        'conversion_type' => 'purchase',
+        'subtotal' => 20000,
+        'total' => 20000,
+        'commission_currency' => 'USD',
+        'line_pricing' => ['excluded' => ['skus' => []]],
+        'lines' => [
+            ['key' => 'l1', 'sku' => 'GOOD', 'quantity' => 1, 'unit_price_minor' => 10000, 'discount_minor' => 0, 'tax_minor' => 0],
+            ['key' => 'l2', 'sku' => 'BLOCKED-SKU', 'quantity' => 1, 'unit_price_minor' => 10000, 'discount_minor' => 0, 'tax_minor' => 0],
+        ],
+        'order_discount_minor' => 0,
+        'order_shipping_minor' => 0,
+    ]);
+
+    $conversion = AffiliateConversion::query()->findOrFail($data->id);
+
+    expect($conversion->value_minor)->toBe(10000)
+        ->and($conversion->lines->firstWhere('sku', 'BLOCKED-SKU')->is_eligible)->toBeFalse();
+});
+
+test('assignment claims are enforced before financial creation at event time', function (): void {
+    $affiliate = auditAffiliate('AUD005');
+    $admin = app(CustomerAssignmentAdministration::class);
+    $admin->assign((string) $affiliate->getKey(), null, 'user', 'audit-cust-1', [
+        'consent' => ['given_at' => '2026-01-01T00:00:00Z', 'source' => 'checkout'],
+        'conversion_limit' => 1,
+        'expires_at' => CarbonImmutable::now()->addDay(),
+    ]);
+
+    $cart = app('cart')->getCurrentCart();
+    $recording = app(CartConversionRecording::class);
+
+    $first = $recording->record($cart, [
+        'customer_type' => 'user',
+        'customer_id' => 'audit-cust-1',
+        'external_reference' => 'AUD-CLAIM-1',
+        'conversion_type' => 'purchase',
+        'subtotal' => 10000,
+        'total' => 10000,
+        'commission_currency' => 'USD',
+    ]);
+
+    expect($first)->not->toBeNull();
+
+    $second = $recording->record($cart, [
+        'customer_type' => 'user',
+        'customer_id' => 'audit-cust-1',
+        'external_reference' => 'AUD-CLAIM-2',
+        'conversion_type' => 'purchase',
+        'subtotal' => 10000,
+        'total' => 10000,
+        'commission_currency' => 'USD',
+    ]);
+
+    expect($second)->toBeNull()
+        ->and(AffiliateConversion::query()->where('external_reference', 'AUD-CLAIM-2')->count())->toBe(0);
+});
+
+test('native orders without a live cart record through customer assignments including renewals', function (): void {
+    $affiliate = auditAffiliate('AUD006');
+    $admin = app(CustomerAssignmentAdministration::class);
+    $assignmentId = $admin->assign((string) $affiliate->getKey(), null, 'user', '11111111-1111-4111-8111-111111111111', [
+        'consent' => ['given_at' => '2026-01-01T00:00:00Z', 'source' => 'checkout'],
+        'conversion_limit' => 2,
+    ]);
+
+    $firstOrder = auditOrder('ORD-AUD-002', [
+        ['sku' => 'RENEW-SKU', 'unit_price' => 10000, 'total' => 10000],
+    ], [], ['customer_type' => 'user', 'customer_id' => '11111111-1111-4111-8111-111111111111']);
+
+    event(new CommissionAttributionRequired($firstOrder));
+
+    $first = AffiliateConversion::query()->where('external_reference', 'ORD-AUD-002')->first();
+
+    expect($first)->not->toBeNull()
+        ->and($first->customer_assignment_id)->toBe($assignmentId)
+        ->and($first->affiliate_id)->toBe((string) $affiliate->getKey());
+
+    $renewalOrder = auditOrder('ORD-AUD-003', [
+        ['sku' => 'RENEW-SKU', 'unit_price' => 10000, 'total' => 10000],
+    ], ['renewal_of' => 'ORD-AUD-002'], ['customer_type' => 'user', 'customer_id' => '11111111-1111-4111-8111-111111111111']);
+
+    event(new CommissionAttributionRequired($renewalOrder));
+
+    $renewal = AffiliateConversion::query()->where('external_reference', 'ORD-AUD-003')->first();
+
+    expect($renewal)->not->toBeNull()
+        ->and($renewal->conversion_type)->toBe('renewal');
+
+    $decision = app(ConversionDecisionReader::class)->decisionFor((string) $renewal->getKey());
+
+    expect($decision->snapshot['renewal_of'] ?? null)->toBe('ORD-AUD-002');
+});
+
+test('weighted apportionment conserves totals deterministically', function (): void {
+    expect(MinorApportioner::apportionWeightedTotals([33.333, 33.333, 33.334]))->toBe([33, 33, 34])
+        ->and(array_sum(MinorApportioner::apportionWeightedTotals([33.333, 33.333, 33.334])))->toBe(100)
+        ->and(MinorApportioner::apportionWeightedTotals([0.5, 0.5]))->toBe([1, 0])
+        ->and(MinorApportioner::apportionWeightedTotals([1000.0]))->toBe([1000]);
+});

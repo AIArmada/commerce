@@ -19,6 +19,7 @@
   "exports": [
     "FeatureServiceProvider.php",
     "Models/AffiliateAttribution.php",
+    "Models/AffiliateCustomerAssignment.php",
     "Models/AffiliateLink.php",
     "Models/AffiliateTouchpoint.php",
     "EntryPoints/Http/ResolvePublicAffiliateReferralContext.php",

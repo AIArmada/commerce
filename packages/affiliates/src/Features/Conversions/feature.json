@@ -12,6 +12,8 @@
   "exports": [
     "FeatureServiceProvider.php",
     "Models/AffiliateConversion.php",
+    "Models/AffiliateBudgetCommitment.php",
+    "Models/AffiliateReconciliationDiscrepancy.php",
     "States/ApprovedConversion.php",
     "States/ConversionStatus.php",
     "States/PaidConversion.php",

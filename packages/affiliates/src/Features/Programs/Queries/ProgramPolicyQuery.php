@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Affiliates\Features\Programs\Queries;
 
+use AIArmada\Affiliates\Features\Programs\Api\ProgramMembershipReader;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicyReader;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicySnapshot;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliatePolicyAcceptance;
@@ -46,15 +47,28 @@ final readonly class ProgramPolicyQuery implements ProgramPolicyReader
         return $version === null ? null : ProgramPolicySnapshot::fromModel($version);
     }
 
-    public function hasAccepted(string $affiliateId, string $policyVersionId): bool
+    public function hasAccepted(string $affiliateId, string $policyVersionId, ?CarbonImmutable $at = null): bool
     {
         if (! Str::isUuid($affiliateId) || ! Str::isUuid($policyVersionId)) {
             return false;
         }
 
-        return AffiliatePolicyAcceptance::query()
+        $acceptance = AffiliatePolicyAcceptance::query()
             ->where('policy_version_id', $policyVersionId)
             ->where('affiliate_id', $affiliateId)
-            ->exists();
+            ->first();
+
+        if ($acceptance === null) {
+            return false;
+        }
+
+        if ($at !== null && $acceptance->accepted_at->greaterThan($at)) {
+            return false;
+        }
+
+        $membership = app(ProgramMembershipReader::class)
+            ->find($affiliateId, (string) $acceptance->program_id);
+
+        return $membership !== null;
     }
 }

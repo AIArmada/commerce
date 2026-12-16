@@ -67,4 +67,44 @@ final class MinorApportioner
 
         return array_values(array_map(static fn (int $share): int => $sign * $share, $shares));
     }
+
+    /**
+     * Convert exact weighted amounts to integers conserving the rounded total.
+     *
+     * Floors every amount, then hands leftover units to the largest fractional
+     * remainders (ties broken by input order) until the parts sum to the
+     * rounded total of the exact amounts.
+     *
+     * @param  list<float>  $exactAmounts
+     * @return list<int>
+     */
+    public static function apportionWeightedTotals(array $exactAmounts): array
+    {
+        if ($exactAmounts === []) {
+            return [];
+        }
+
+        foreach ($exactAmounts as $amount) {
+            if ($amount < 0.0) {
+                throw new InvalidArgumentException('Weighted apportionment amounts must not be negative.');
+            }
+        }
+
+        $target = (int) round(array_sum($exactAmounts));
+        $shares = array_map(static fn (float $amount): int => (int) floor($amount), $exactAmounts);
+        $remainders = array_map(static fn (int $index): float => $exactAmounts[$index] - $shares[$index], array_keys($exactAmounts));
+
+        $leftover = $target - array_sum($shares);
+
+        if ($leftover > 0) {
+            $order = array_keys($remainders);
+            usort($order, static fn (int $left, int $right): int => ($remainders[$right] <=> $remainders[$left]) ?: ($left <=> $right));
+
+            for ($i = 0; $i < $leftover; $i++) {
+                $shares[$order[$i % count($order)]]++;
+            }
+        }
+
+        return array_values($shares);
+    }
 }

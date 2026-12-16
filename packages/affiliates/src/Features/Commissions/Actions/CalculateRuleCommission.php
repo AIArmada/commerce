@@ -181,9 +181,12 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
             throw new LogicException('A program ID must be a UUID string.');
         }
 
+        $policyVersionId = $context['policy_version_id'] ?? null;
         $snapshot = $this->withProgramConfiguration(
             $authorization,
-            fn () => app(ProgramPolicyReader::class)->effectiveAt($programId, $occurredAt),
+            fn () => is_string($policyVersionId) && $policyVersionId !== ''
+                ? app(ProgramPolicyReader::class)->snapshotById($policyVersionId)
+                : app(ProgramPolicyReader::class)->effectiveAt($programId, $occurredAt),
         );
 
         if ($snapshot !== null) {

@@ -88,7 +88,7 @@ final readonly class RecordCommissionForOrder implements OrderCommissionPipeline
 
         OwnerContext::withOwner($owner, function () use ($cartId, $order, $reference, $networkPresent, $networkTouch): void {
             if (! is_string($cartId) || $cartId === '') {
-                $this->writeAbstention($order, $networkPresent, $networkTouch);
+                $this->recordFromOrderIdentity($order, $reference, $networkPresent, $networkTouch);
 
                 return;
             }
@@ -96,7 +96,7 @@ final readonly class RecordCommissionForOrder implements OrderCommissionPipeline
             $cart = $this->cartManager->getById($cartId);
 
             if ($cart === null || ! $cart->exists()) {
-                $this->writeAbstention($order, $networkPresent, $networkTouch);
+                $this->recordFromOrderIdentity($order, $reference, $networkPresent, $networkTouch);
 
                 return;
             }
@@ -112,11 +112,41 @@ final readonly class RecordCommissionForOrder implements OrderCommissionPipeline
         });
     }
 
+    private function recordFromOrderIdentity(Order $order, mixed $reference, bool $networkPresent, ?CarbonImmutable $networkTouch): void
+    {
+        $customerType = $order->customer_type;
+        $customerId = $order->customer_id;
+
+        if (! is_string($customerType) || $customerType === '' || $customerId === null || (string) $customerId === '') {
+            $this->writeAbstention($order, $networkPresent, $networkTouch);
+
+            return;
+        }
+
+        $recorded = $this->recordAffiliateConversion->recordForOrderPayload($this->orderPayload($order, $reference, cartLess: true));
+
+        if ($recorded === null) {
+            $this->writeAbstention($order, $networkPresent, $networkTouch);
+
+            return;
+        }
+
+        $this->writeDecision($order, $order->paid_at !== null ? CarbonImmutable::instance($order->paid_at) : CarbonImmutable::now(), 'engine', 'customer_assignment');
+    }
+
     private function record(Order $order, mixed $cart, mixed $reference): void
     {
+        $this->recordAffiliateConversion->record($cart, $this->orderPayload($order, $reference));
+    }
+
+    /** @return array<string, mixed> */
+    private function orderPayload(Order $order, mixed $reference, bool $cartLess = false): array
+    {
+        $metadata = is_array($order->metadata) ? $order->metadata : [];
+
         $payload = [
             'external_reference' => $reference,
-            'conversion_type' => 'purchase',
+            'conversion_type' => $cartLess ? ($metadata['affiliate_conversion_type'] ?? 'purchase') : 'purchase',
             'subtotal' => $order->subtotal,
             'total' => $order->grand_total,
             'commission_currency' => $order->currency,
@@ -126,6 +156,25 @@ final readonly class RecordCommissionForOrder implements OrderCommissionPipeline
             ],
             'occurred_at' => $order->paid_at ?? CarbonImmutable::now(),
         ];
+
+        if ($cartLess) {
+            $payload['subject_key'] = 'order:' . $order->getKey();
+            $payload['subject_instance'] = 'order';
+        }
+
+        if (is_string($order->customer_type) && $order->customer_type !== '' && $order->customer_id !== null && (string) $order->customer_id !== '') {
+            $payload['customer_type'] = $order->customer_type;
+            $payload['customer_id'] = (string) $order->customer_id;
+        }
+
+        if (is_string($metadata['affiliate_program_id'] ?? null)) {
+            $payload['affiliate_program_id'] = $metadata['affiliate_program_id'];
+        }
+
+        if ($cartLess && is_string($metadata['renewal_of'] ?? null)) {
+            $payload['renewal_of'] = $metadata['renewal_of'];
+            $payload['conversion_type'] = $metadata['affiliate_conversion_type'] ?? 'renewal';
+        }
 
         if ((bool) config('affiliates.commissions.line_pricing.enabled', true)) {
             $lines = $this->orderLines($order);
@@ -137,7 +186,7 @@ final readonly class RecordCommissionForOrder implements OrderCommissionPipeline
             }
         }
 
-        $this->recordAffiliateConversion->record($cart, $payload);
+        return $payload;
     }
 
     /** @return list<array<string, mixed>> */

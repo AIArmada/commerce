@@ -68,6 +68,7 @@ final readonly class ReadConversionDecision implements ConversionDecisionReader
             'explicit' => $this->clamp((int) ($params['commission_minor'] ?? 0), $params),
             'voucher_override', 'affiliate_default' => $this->priceFromParams($params),
             'schedule' => $this->scheduleFinal($params),
+            'schedule_lines' => $this->scheduleLinesFinal($params),
             default => null,
         };
 
@@ -89,6 +90,43 @@ final readonly class ReadConversionDecision implements ConversionDecisionReader
         } catch (InvalidArgumentException) {
             return null;
         }
+    }
+
+    /** @param array<string, mixed> $params */
+    private function scheduleLinesFinal(array $params): ?int
+    {
+        $lines = $params['lines'] ?? null;
+
+        if (! is_array($lines)) {
+            return null;
+        }
+
+        $total = 0;
+
+        foreach ($lines as $line) {
+            if (! is_array($line)) {
+                return null;
+            }
+
+            $schedule = $line['schedule'] ?? null;
+            $basis = $line['basis_minor'] ?? null;
+
+            if ($schedule === null) {
+                continue;
+            }
+
+            if (! is_array($schedule) || ! is_numeric($basis)) {
+                return null;
+            }
+
+            try {
+                $total += CommissionSchedule::fromArray($schedule)->evaluate((int) $basis)['final'];
+            } catch (InvalidArgumentException) {
+                return null;
+            }
+        }
+
+        return $total;
     }
 
     /** @param array<string, mixed> $params */

@@ -16,5 +16,8 @@ interface CartConversionRecording
     /** @param array<string, mixed> $payload */
     public function recordFrozen(Cart $cart, string $attributionId, array $payload = []): ?AffiliateConversionData;
 
+    /** @param array<string, mixed> $payload */
+    public function recordForOrderPayload(array $payload = []): ?AffiliateConversionData;
+
     public function attributionTouchFor(Cart $cart): ?CarbonImmutable;
 }

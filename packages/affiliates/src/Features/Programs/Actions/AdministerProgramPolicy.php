@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace AIArmada\Affiliates\Features\Programs\Actions;
 
 use AIArmada\Affiliates\Enums\CommissionType;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramMembershipReader;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicyAdministration;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliatePolicyAcceptance;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramPolicyVersion;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
+use InvalidArgumentException;
 use LogicException;
 
 final readonly class AdministerProgramPolicy implements ProgramPolicyAdministration
@@ -31,6 +33,7 @@ final readonly class AdministerProgramPolicy implements ProgramPolicyAdministrat
             }
 
             CommissionType::from($commissionType);
+            $this->assertValidTerms($terms);
 
             $nextNumber = (int) AffiliateProgramPolicyVersion::query()
                 ->withoutGlobalScope('program_owner')
@@ -64,8 +67,13 @@ final readonly class AdministerProgramPolicy implements ProgramPolicyAdministrat
         $connection = (new AffiliateProgramPolicyVersion)->getConnection();
 
         $connection->transaction(function () use ($policyVersionId, $effectiveFrom): void {
-            $version = AffiliateProgramPolicyVersion::query()
+            $version = AffiliateProgramPolicyVersion::withoutGlobalScopes()
                 ->whereKey($policyVersionId)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            AffiliateProgram::withoutGlobalScopes()
+                ->whereKey($version->program_id)
                 ->lockForUpdate()
                 ->firstOrFail();
 
@@ -74,6 +82,16 @@ final readonly class AdministerProgramPolicy implements ProgramPolicyAdministrat
             }
 
             $from = $effectiveFrom ?? $version->effective_from ?? CarbonImmutable::now();
+
+            $latestFrom = AffiliateProgramPolicyVersion::withoutGlobalScopes()
+                ->where('program_id', $version->program_id)
+                ->whereKeyNot((string) $version->getKey())
+                ->whereNotNull('effective_from')
+                ->max('effective_from');
+
+            if ($latestFrom !== null && ! $from->greaterThan(CarbonImmutable::parse((string) $latestFrom))) {
+                throw new LogicException('Policy activation effective time must be after the latest existing version to avoid inverted ranges.');
+            }
 
             $open = AffiliateProgramPolicyVersion::query()
                 ->where('program_id', $version->program_id)
@@ -116,6 +134,12 @@ final readonly class AdministerProgramPolicy implements ProgramPolicyAdministrat
                 throw new LogicException('Program policy acceptances require an active policy version.');
             }
 
+            $membership = app(ProgramMembershipReader::class)->find($affiliateId, $programId);
+
+            if ($membership === null || ! $membership->active) {
+                throw new LogicException('Program policy acceptance requires an active program membership.');
+            }
+
             $existing = AffiliatePolicyAcceptance::query()
                 ->where('policy_version_id', $policyVersionId)
                 ->where('affiliate_id', $affiliateId)
@@ -144,5 +168,142 @@ final readonly class AdministerProgramPolicy implements ProgramPolicyAdministrat
                 }
             }
         }, attempts: 3);
+    }
+
+    /** @param array<string, mixed> $terms */
+    private function assertValidTerms(array $terms): void
+    {
+        $allowedTopLevel = [
+            'commission_type', 'commission_value', 'cookie_lifetime_days', 'maturity_days',
+            'qualification_event', 'require_acceptance', 'line_pricing', 'budgets', 'effective_from',
+        ];
+
+        foreach (array_keys($terms) as $key) {
+            if (! in_array($key, $allowedTopLevel, true)) {
+                throw new InvalidArgumentException("Unknown program policy term [{$key}].");
+            }
+        }
+
+        foreach (['cookie_lifetime_days', 'maturity_days'] as $dayKey) {
+            if (array_key_exists($dayKey, $terms) && $terms[$dayKey] !== null
+                && (! is_int($terms[$dayKey]) || $terms[$dayKey] < 0)) {
+                throw new InvalidArgumentException("Program policy term [{$dayKey}] must be a non-negative integer or null.");
+            }
+        }
+
+        if (array_key_exists('qualification_event', $terms) && $terms['qualification_event'] !== null
+            && (! is_string($terms['qualification_event']) || mb_trim($terms['qualification_event']) === '')) {
+            throw new InvalidArgumentException('Program policy term [qualification_event] must be a non-empty string or null.');
+        }
+
+        if (array_key_exists('require_acceptance', $terms) && ! is_bool($terms['require_acceptance'])) {
+            throw new InvalidArgumentException('Program policy term [require_acceptance] must be boolean.');
+        }
+
+        if (array_key_exists('line_pricing', $terms)) {
+            $this->assertValidLinePricing($terms['line_pricing']);
+        }
+
+        if (array_key_exists('budgets', $terms)) {
+            $this->assertValidBudgets($terms['budgets']);
+        }
+    }
+
+    private function assertValidLinePricing(mixed $linePricing): void
+    {
+        if (! is_array($linePricing)) {
+            throw new InvalidArgumentException('Program policy term [line_pricing] must be an array.');
+        }
+
+        $allowed = ['include_discount', 'include_tax', 'include_shipping', 'basis_source', 'eligible', 'excluded'];
+
+        foreach (array_keys($linePricing) as $key) {
+            if (! in_array($key, $allowed, true)) {
+                throw new InvalidArgumentException("Unknown line_pricing term [{$key}].");
+            }
+        }
+
+        foreach (['include_discount', 'include_tax', 'include_shipping'] as $flag) {
+            if (array_key_exists($flag, $linePricing) && ! is_bool($linePricing[$flag])) {
+                throw new InvalidArgumentException("Line pricing term [{$flag}] must be boolean.");
+            }
+        }
+
+        if (array_key_exists('basis_source', $linePricing)
+            && ! in_array($linePricing['basis_source'], ['components', 'net_revenue'], true)) {
+            throw new InvalidArgumentException('Line pricing term [basis_source] must be components or net_revenue.');
+        }
+
+        foreach (['eligible', 'excluded'] as $ruleSet) {
+            if (! array_key_exists($ruleSet, $linePricing)) {
+                continue;
+            }
+
+            $set = $linePricing[$ruleSet];
+
+            if (! is_array($set)) {
+                throw new InvalidArgumentException("Line pricing term [{$ruleSet}] must be an array.");
+            }
+
+            foreach (array_keys($set) as $key) {
+                if (! in_array($key, ['skus', 'purchasables', 'categories'], true)) {
+                    throw new InvalidArgumentException("Unknown line pricing rule set term [{$ruleSet}.{$key}].");
+                }
+
+                $values = $set[$key];
+
+                if (! is_array($values)) {
+                    throw new InvalidArgumentException("Line pricing rule set [{$ruleSet}.{$key}] must be a list of strings.");
+                }
+
+                foreach ($values as $value) {
+                    if (! is_string($value) || $value === '') {
+                        throw new InvalidArgumentException("Line pricing rule set [{$ruleSet}.{$key}] must be a list of non-empty strings.");
+                    }
+                }
+            }
+        }
+    }
+
+    private function assertValidBudgets(mixed $budgets): void
+    {
+        if (! is_array($budgets)) {
+            throw new InvalidArgumentException('Program policy term [budgets] must be an array.');
+        }
+
+        $allowed = ['currency', 'period', 'program_minor', 'member_minor', 'campaigns'];
+
+        foreach (array_keys($budgets) as $key) {
+            if (! in_array($key, $allowed, true)) {
+                throw new InvalidArgumentException("Unknown budgets term [{$key}].");
+            }
+        }
+
+        if (isset($budgets['currency']) && (! is_string($budgets['currency']) || mb_strlen($budgets['currency']) !== 3)) {
+            throw new InvalidArgumentException('Budgets term [currency] must be a three-letter currency code.');
+        }
+
+        if (isset($budgets['period']) && ! in_array($budgets['period'], ['monthly', 'lifetime'], true)) {
+            throw new InvalidArgumentException('Budgets term [period] must be monthly or lifetime.');
+        }
+
+        foreach (['program_minor', 'member_minor'] as $ceiling) {
+            if (array_key_exists($ceiling, $budgets) && $budgets[$ceiling] !== null
+                && (! is_int($budgets[$ceiling]) || $budgets[$ceiling] < 0)) {
+                throw new InvalidArgumentException("Budgets term [{$ceiling}] must be a non-negative integer or null.");
+            }
+        }
+
+        if (isset($budgets['campaigns'])) {
+            if (! is_array($budgets['campaigns'])) {
+                throw new InvalidArgumentException('Budgets term [campaigns] must be a map of campaign keys to ceilings.');
+            }
+
+            foreach ($budgets['campaigns'] as $campaign => $ceiling) {
+                if (! is_string($campaign) || $campaign === '' || ! is_int($ceiling) || $ceiling < 0) {
+                    throw new InvalidArgumentException('Budgets campaigns must map non-empty keys to non-negative integer ceilings.');
+                }
+            }
+        }
     }
 }

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Affiliates\Features\Conversions\Actions\ApplyConversionAccounting;
 use AIArmada\Affiliates\Features\Conversions\Api\AuthoritativeConversionSource;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionReconciliation;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
@@ -40,7 +41,7 @@ function reconConversion(Affiliate $affiliate, string $reference, int $commissio
         'occurred_at' => CarbonImmutable::now()->subDay(),
     ]);
 
-    app(\AIArmada\Affiliates\Features\Conversions\Actions\ApplyConversionAccounting::class)->handle($conversion);
+    app(ApplyConversionAccounting::class)->handle($conversion);
 
     return $conversion->fresh();
 }

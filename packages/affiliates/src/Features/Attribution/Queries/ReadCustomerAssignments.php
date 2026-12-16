@@ -51,7 +51,7 @@ final readonly class ReadCustomerAssignments implements CustomerAssignmentReader
         return null;
     }
 
-    public function consume(string $assignmentId): bool
+    public function consume(string $assignmentId, ?CarbonImmutable $at = null): bool
     {
         if (! Str::isUuid($assignmentId)) {
             return false;
@@ -59,14 +59,14 @@ final readonly class ReadCustomerAssignments implements CustomerAssignmentReader
 
         $connection = (new AffiliateCustomerAssignment)->getConnection();
 
-        return $connection->transaction(function () use ($assignmentId): bool {
+        return $connection->transaction(function () use ($assignmentId, $at): bool {
             $assignment = AffiliateCustomerAssignment::query()
                 ->forOwner(includeGlobal: true)
                 ->whereKey($assignmentId)
                 ->lockForUpdate()
                 ->first();
 
-            if ($assignment === null || ! $assignment->isUsableAt(CarbonImmutable::now())) {
+            if ($assignment === null || ! $assignment->isUsableAt($at ?? CarbonImmutable::now())) {
                 return false;
             }
 
