@@ -100,8 +100,8 @@ class DateRangeEvaluator implements TargetingRuleEvaluator
         if ($errors === [] && $operator === 'between') {
             try {
                 $timezone = new DateTimeZone((string) ($rule['timezone'] ?? config('app.timezone', 'UTC')));
-                $start = $this->parseDate($dates['start'], 'start', $timezone);
-                $end = $this->parseDate($dates['end'], 'end', $timezone);
+                $start = $this->parseDate($rule['start'] ?? $rule['start_date'] ?? null, 'start', $timezone);
+                $end = $this->parseDate($rule['end'] ?? $rule['end_date'] ?? null, 'end', $timezone);
 
                 if ($start->greaterThan($end)) {
                     $errors[] = 'Start date exceeds end date';

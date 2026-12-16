@@ -7,6 +7,7 @@ use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Reporting\Api\DailyStatsReader;
 use AIArmada\Affiliates\Features\Reporting\Api\DailyStatsWriter;
+use AIArmada\Affiliates\Features\Reporting\Models\AffiliateDailyStat;
 use AIArmada\Affiliates\States\Active;
 use AIArmada\CommerceSupport\Settings\ExchangeRateSettings;
 use Carbon\CarbonImmutable;
@@ -169,4 +170,25 @@ test('persisted decimal rate retains all eight digits when converting large sign
     $conversion->commission_minor = PHP_INT_MAX;
 
     expect($conversion->baseCommissionMinor())->toBeNull();
+});
+
+test('daily totals suppress a representable revenue when commission conversion overflows', function (): void {
+    historicalRatesConfig();
+    $affiliate = historicalRatesAffiliate();
+    $day = CarbonImmutable::parse('2026-02-01');
+
+    foreach (['USD' => PHP_INT_MAX, 'MYR' => 4] as $currency => $commission) {
+        AffiliateDailyStat::create([
+            'affiliate_id' => $affiliate->id, 'date' => $day, 'currency' => $currency,
+            'clicks' => 1, 'unique_clicks' => 1, 'conversions' => 1,
+            'revenue_cents' => 4000, 'commission_cents' => $commission,
+        ]);
+    }
+
+    $stats = app(DailyStatsReader::class)->getAggregatedStats((string) $affiliate->getKey(), $day, $day);
+    expect($stats['converted'])->toBeFalse()
+        ->and($stats['revenue_cents'])->toBeNull()
+        ->and($stats['commission_cents'])->toBeNull()
+        ->and($stats['epc_cents'])->toBeNull()
+        ->and($stats['by_currency']['USD']['commission_cents'])->toBe(PHP_INT_MAX);
 });

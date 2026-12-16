@@ -6,6 +6,7 @@ use AIArmada\Affiliates\Contracts\FinancialRevenueRateProvider;
 use AIArmada\Affiliates\Enums\CommissionRuleType;
 use AIArmada\Affiliates\Enums\CommissionType;
 use AIArmada\Affiliates\Enums\ProgramStatus;
+use AIArmada\Affiliates\Enums\ProgramVisibility;
 use AIArmada\Affiliates\Exceptions\FinancialValuationUnavailable;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Commissions\Api\CommissionRuleCalculation;
@@ -368,7 +369,7 @@ it('rank metrics exclude revenue beyond the captured observation cutoff', functi
 it('defers unavailable program tier valuations without preventing another membership upgrade', function (): void {
     $program = AffiliateProgram::create([
         'name' => 'Sweep Program', 'slug' => 'sweep-program',
-        'status' => ProgramStatus::Active, 'requires_approval' => false,
+        'status' => ProgramStatus::Active, 'visibility' => ProgramVisibility::Public, 'requires_approval' => false,
         'commission_type' => CommissionType::Percentage, 'cookie_lifetime_days' => 30,
     ]);
     $bronze = AffiliateProgramTier::create([

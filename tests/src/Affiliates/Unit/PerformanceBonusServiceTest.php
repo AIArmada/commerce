@@ -17,6 +17,7 @@ use AIArmada\Affiliates\Settings\AffiliateBonusSettings;
 use AIArmada\Affiliates\States\Active;
 use AIArmada\Affiliates\States\Paused;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\CommerceSupport\Settings\ExchangeRateSettings;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Artisan;
@@ -581,6 +582,8 @@ it('cannot post a stale partial-month preview even after that month closes', fun
 })->with(['top_performer', 'recruitment', 'consistency', 'growth']);
 
 it('refuses a mixed-currency reporting leaderboard without complete historical evidence', function (): void {
+    config(['affiliates.currency.default' => 'USD']);
+    (new ExchangeRateSettings(['base' => 'USD', 'rates' => [], 'history' => []]))->save();
     foreach (['USD', 'JPY'] as $currency) {
         AffiliateConversion::create([
             'affiliate_id' => $this->affiliate->id, 'affiliate_code' => $this->affiliate->code,
@@ -627,4 +630,48 @@ it('posts and replays tenant bonuses when automatic owner assignment is disabled
             ->and((string) $conversion->owner_id)->toBe((string) $owner->getKey())
             ->and(AffiliateBalance::query()->where('affiliate_id', $affiliate->id)->sole()->available_minor)->toBe(5000);
     });
+});
+
+it('values complete mixed-currency leaderboard revenue and commission in a common minor unit', function (): void {
+    config(['affiliates.currency.default' => 'USD']);
+    $from = CarbonImmutable::parse('2026-01-01');
+    (new ExchangeRateSettings(['base' => 'USD', 'rates' => [], 'history' => ['2026-01-01' => ['JPY' => 100.0]]]))->save();
+
+    foreach (['USD', 'JPY'] as $currency) {
+        AffiliateConversion::create([
+            'affiliate_id' => $this->affiliate->id, 'affiliate_code' => $this->affiliate->code,
+            'order_reference' => 'LEADERBOARD-' . $currency, 'commission_currency' => $currency,
+            'value_minor' => 1000, 'commission_minor' => 100, 'status' => ApprovedConversion::class,
+            'occurred_at' => $from->addDay(),
+        ]);
+    }
+
+    $entry = $this->service->getLeaderboard($from, $from->endOfMonth())[0];
+    expect($entry['currency'])->toBe('USD')
+        ->and($entry['converted'])->toBeTrue()
+        ->and($entry['total_revenue'])->toBe(2000)
+        ->and($entry['total_commissions'])->toBe(200)
+        ->and($entry['avg_order_value'])->toBe(1000.0);
+});
+
+it('calculates the previous closed month by default and posts its bonuses idempotently', function (): void {
+    AffiliateBonusSettings::fake([
+        'topPerformerEnabled' => true, 'topPerformerMinRevenue' => 0,
+        'topPerformerMinRevenueCurrency' => 'USD', 'topPerformerPositions' => [1 => 1000],
+        'growthEnabled' => false, 'recruitmentEnabled' => false, 'consistencyEnabled' => false,
+    ]);
+    $from = CarbonImmutable::now()->startOfMonth()->subMonth();
+    AffiliateConversion::create([
+        'affiliate_id' => $this->affiliate->id, 'affiliate_code' => $this->affiliate->code,
+        'order_reference' => 'CLOSED-BONUS', 'commission_currency' => 'USD',
+        'value_minor' => 10000, 'commission_minor' => 1000, 'status' => ApprovedConversion::class,
+        'occurred_at' => $from->addDay(),
+    ]);
+
+    $bonuses = array_values($this->service->calculateBonuses());
+    expect($bonuses)->toHaveCount(1)
+        ->and($bonuses[0]['metrics']['period'])->toBe($from->format('Y-m'));
+    $posting = app(PerformanceBonusPosting::class);
+    expect($posting->award($bonuses))->toBe(1)
+        ->and($posting->award($bonuses))->toBe(0);
 });
