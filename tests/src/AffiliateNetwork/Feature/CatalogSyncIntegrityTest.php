@@ -403,7 +403,7 @@ it('never removes published offers when remote completeness evidence is malforme
     bindRemoteCatalog();
     $phase = 0;
     Http::fake(['*' => function ($request) use (&$phase) {
-        if (str_ends_with($request->url(), '/programs')) {
+        if (str_ends_with((string) parse_url($request->url(), PHP_URL_PATH), '/programs')) {
             return Http::response(['data' => [], 'complete' => 'false', 'has_more' => false, 'total' => '12']);
         }
 
