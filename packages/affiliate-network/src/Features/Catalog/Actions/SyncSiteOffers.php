@@ -382,10 +382,11 @@ final class SyncSiteOffers
             $seen[$subjectKey] = true;
 
             try {
-                $result = (new AffiliateOffer)->getConnection()->transaction(function () use ($site, $programId, $snapshot, $subject, $source, $existingBySubject, $generation): array {
+                $url = $this->validatedSubjectUrl($site, $snapshot, $subject, $source);
+                $result = (new AffiliateOffer)->getConnection()->transaction(function () use ($site, $programId, $snapshot, $subject, $source, $existingBySubject, $generation, $url): array {
                     $this->sites->assertSyncGeneration($site->id, $generation, spl_object_id((new AffiliateOffer)->getConnection()));
 
-                    return $this->syncSubject($site, $programId, $snapshot, $subject, $source, $existingBySubject);
+                    return $this->syncSubject($site, $programId, $snapshot, $subject, $source, $existingBySubject, $url);
                 });
             } catch (Throwable $exception) {
                 Log::warning('affiliate-network.sync.subject_failed', [
@@ -546,14 +547,9 @@ final class SyncSiteOffers
     /**
      * @param  array<string, mixed>  $snapshot
      * @param  array<string, mixed>  $subject
-     * @param  array<string, AffiliateOffer>  $existingBySubject
-     * @return array{status: string, changed: list<string>, offer: AffiliateOffer|null}
      */
-    private function syncSubject(SiteRecord $site, string $programId, array $snapshot, array $subject, string $source, array $existingBySubject): array
+    private function validatedSubjectUrl(SiteRecord $site, array $snapshot, array $subject, string $source): ?string
     {
-        $subjectKey = is_scalar($subject['subject_key'] ?? null) ? (string) $subject['subject_key'] : '';
-        $effective = is_array($subject['effective'] ?? null) ? $subject['effective'] : [];
-        $title = $this->resolveField($subject['title'] ?? null, $snapshot['title'] ?? null);
         $rawUrl = $this->resolveField($subject['url'] ?? null, $snapshot['url'] ?? null);
 
         if (is_string($rawUrl)) {
@@ -565,12 +561,6 @@ final class SyncSiteOffers
         }
 
         $url = $this->absoluteHttpUrl($rawUrl);
-        $currency = $this->resolveField($subject['currency'] ?? null, $snapshot['currency'] ?? null);
-
-        if ($subjectKey === '') {
-            throw new InvalidArgumentException('Catalog subject is missing a stable subject key.');
-        }
-
         if (is_string($rawUrl) && mb_trim($rawUrl) !== '') {
             if ($url === null && $source === 'remote') {
                 throw new InvalidArgumentException('Catalog subject destination URL is invalid.');
@@ -600,6 +590,26 @@ final class SyncSiteOffers
                     }
                 }
             }
+        }
+
+        return $url;
+    }
+
+    /**
+     * @param  array<string, mixed>  $snapshot
+     * @param  array<string, mixed>  $subject
+     * @param  array<string, AffiliateOffer>  $existingBySubject
+     * @return array{status: string, changed: list<string>, offer: AffiliateOffer|null}
+     */
+    private function syncSubject(SiteRecord $site, string $programId, array $snapshot, array $subject, string $source, array $existingBySubject, ?string $url): array
+    {
+        $subjectKey = is_scalar($subject['subject_key'] ?? null) ? (string) $subject['subject_key'] : '';
+        $effective = is_array($subject['effective'] ?? null) ? $subject['effective'] : [];
+        $title = $this->resolveField($subject['title'] ?? null, $snapshot['title'] ?? null);
+        $currency = $this->resolveField($subject['currency'] ?? null, $snapshot['currency'] ?? null);
+
+        if ($subjectKey === '') {
+            throw new InvalidArgumentException('Catalog subject is missing a stable subject key.');
         }
 
         $extras = is_array($snapshot['variable_extras'] ?? null) ? $snapshot['variable_extras'] : [];

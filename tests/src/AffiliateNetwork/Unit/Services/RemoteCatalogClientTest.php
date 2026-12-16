@@ -146,3 +146,20 @@ test('remote catalogs require version two and a complete creative list', functio
         expect(fn () => $this->client->snapshotPage($this->endpoint, 'prog-1'))->toThrow(OfferNotFoundException::class);
     }
 });
+
+test('explicit remote partial envelopes cannot attest a complete catalog', function (): void {
+    foreach (['complete', 'subjects_complete'] as $field) {
+        Http::fake(['*' => Http::response(['version' => 'v2', 'program_id' => 'prog-1', 'subjects' => [], 'creatives' => [], $field => false])]);
+        expect($this->client->snapshotPage($this->endpoint, 'prog-1')->truncated)->toBeTrue();
+    }
+
+    Http::fake(['*' => Http::response(['data' => [], 'complete' => false])]);
+    $page = $this->client->programIdsPage($this->endpoint);
+    expect($page->truncated)->toBeTrue()->and($page->complete)->toBeFalse();
+
+    Http::fake(['*' => Http::response(['data' => [], 'complete' => true, 'next_cursor' => 'more'])]);
+    expect(fn () => $this->client->programIdsPage($this->endpoint))->toThrow(OfferNotFoundException::class);
+
+    Http::fake(['*' => Http::response(['version' => 'v2', 'program_id' => 'prog-1', 'subjects' => [], 'creatives' => [], 'complete' => true, 'next_cursor' => 'more'])]);
+    expect(fn () => $this->client->snapshotPage($this->endpoint, 'prog-1'))->toThrow(OfferNotFoundException::class);
+});
