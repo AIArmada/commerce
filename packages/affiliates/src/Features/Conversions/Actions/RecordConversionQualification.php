@@ -6,6 +6,8 @@ namespace AIArmada\Affiliates\Features\Conversions\Actions;
 
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionQualification;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
+use AIArmada\Affiliates\Features\Conversions\States\PendingConversion;
+use AIArmada\Affiliates\Features\Conversions\States\QualifiedConversion;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicyReader;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicySnapshot;
 use Carbon\CarbonImmutable;
@@ -25,7 +27,8 @@ final readonly class RecordConversionQualification implements ConversionQualific
         return $connection->transaction(function () use ($conversionId, $event, $occurredAt): bool {
             $conversion = AffiliateConversion::forOwner()->whereKey($conversionId)->lockForUpdate()->first();
 
-            if ($conversion === null) {
+            if ($conversion === null || $conversion->parent_conversion_id !== null
+                || (! $conversion->status->equals(PendingConversion::class) && ! $conversion->status->equals(QualifiedConversion::class))) {
                 return false;
             }
 
@@ -57,6 +60,7 @@ final readonly class RecordConversionQualification implements ConversionQualific
             }
 
             return $conversion->forceFill([
+                'status' => QualifiedConversion::class,
                 'qualified_at' => $qualifiedAt,
                 'mature_at' => $snapshot !== null ? $qualifiedAt->addDays($snapshot->maturityDays ?? 0) : $conversion->mature_at,
                 'metadata' => array_merge($conversion->metadata ?? [], [
