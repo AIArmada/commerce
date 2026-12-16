@@ -216,7 +216,6 @@ it('archives removed programs only on a complete list, skips manual offers, and 
         ->and($offer->fresh()->status)->toBe(OfferStatus::Draft);
 });
 
-
 it('keeps catalog removal idempotent and restores changed returning subjects without reviving manually archived offers', function (): void {
     $site = remoteSyncSite();
     bindRemoteCatalog();
