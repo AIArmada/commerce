@@ -11,17 +11,12 @@ use AIArmada\AffiliateNetwork\Data\SiteCatalogEndpoint;
 use AIArmada\AffiliateNetwork\Exceptions\OfferNotFoundException;
 use AIArmada\Affiliates\Features\Programs\Api\MerchantCatalog;
 use AIArmada\CommerceSupport\Support\OwnerContext;
-use LogicException;
 
 final class AffiliatesCatalogDriver implements CatalogReader
 {
     public function __construct(
         private readonly MerchantCatalog $catalog,
-    ) {
-        if (! method_exists($this->catalog, 'subjectsPage') || ! method_exists($this->catalog, 'availableProgramsPage')) {
-            throw new LogicException('Installed Affiliates MerchantCatalog does not provide the paged catalog seam required by Affiliate Network.');
-        }
-    }
+    ) {}
 
     public function snapshotPage(SiteCatalogEndpoint $site, string $programId, ?string $cursor = null, int $limit = 100): CatalogSubjectPage
     {

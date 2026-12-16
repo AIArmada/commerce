@@ -28,6 +28,7 @@ use AIArmada\Affiliates\Features\Conversions\Api\OrderCommissionPipeline;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateAccessGuard;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
 use AIArmada\Affiliates\Features\Programs\Api\MerchantCatalog;
+use AIArmada\Affiliates\Features\Payouts\Api\PayoutAllocationEvidence;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramEnrollment;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramMembershipReader;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramReferenceReader;
@@ -41,8 +42,7 @@ final class AffiliatesIntegration
     public static function register(Application $app): void
     {
         foreach ([MerchantIdentity::class, MerchantLedger::class, MerchantCatalog::class, AffiliateAccessGuard::class, AffiliateProfileReader::class, OrderCommissionPipeline::class, CommissionRuleCalculation::class, ProgramEnrollment::class, ProgramMembershipReader::class, ProgramReferenceReader::class, TrackingLinkAdministration::class, TrackingLinkReader::class, PromotionCodeAdministration::class, MerchantEventIdentityClaims::class] as $contract) {
-            if (! interface_exists($contract) || ! $app->bound($contract)
-            || ($contract === MerchantCatalog::class && (! method_exists(MerchantCatalog::class, 'subjectsPage') || ! method_exists(MerchantCatalog::class, 'availableProgramsPage')))) {
+            if (! interface_exists($contract) || ! $app->bound($contract)) {
                 throw AffiliatesNotInstalled::forFeature('explicit Affiliates integration');
             }
         }
@@ -67,11 +67,7 @@ final class AffiliatesIntegration
         $app->bind(AffiliateNetworkServiceProvider::LOCAL_READER_KEY, AffiliatesCatalogDriver::class);
         $app->tag([NetworkAffiliateRemovalGuard::class], AffiliateRemovalGuard::class);
 
-        $allocationEvidence = 'AIArmada\\Affiliates\\Features\\Payouts\\Api\\PayoutAllocationEvidence';
-
-        if (class_exists($allocationEvidence)) {
-            $app->bind(CreatorPayoutEvidenceReader::class, static fn ($app): AffiliatesPayoutEvidenceReader => new AffiliatesPayoutEvidenceReader($app->bound($allocationEvidence) ? $app->make($allocationEvidence) : $allocationEvidence));
-        }
+        $app->bind(CreatorPayoutEvidenceReader::class, static fn ($app): AffiliatesPayoutEvidenceReader => new AffiliatesPayoutEvidenceReader($app->make(PayoutAllocationEvidence::class)));
 
         $app->extend(
             OrderCommissionPipeline::class,

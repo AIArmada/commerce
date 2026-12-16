@@ -280,7 +280,7 @@ final readonly class CreatorCommercialSummaryQuery
             ->where('affiliate_id', $affiliateId)->where('currency', $currency)->get()->groupBy('leg_id');
         $rootIds = $roots->keys()->map(static fn (mixed $id): string => (string) $id)->all();
 
-        $asOfOutstanding = function (CarbonImmutable $cutoff, bool $inclusive) use ($roots, $children, $payments): int {
+        $asOfOutstanding = function (CarbonImmutable $cutoff, bool $inclusive) use ($roots, $children, $payments, $affiliateId, $currency): int {
             $total = 0;
 
             foreach ($roots as $root) {
@@ -384,7 +384,7 @@ final readonly class CreatorCommercialSummaryQuery
 
         foreach ($children as $group) {
             foreach ($group as $child) {
-                if ($child instanceof NetworkConversionLeg && $child->adjustment_sequence === null && $child->status === LegStatus::Reversed
+                if ($child->adjustment_sequence === null && $child->status === LegStatus::Reversed
                     && isset($child->metadata['reverses_id']) && $child->occurred_at->lte($periodEnd)) {
                     $reversedByPeriodEnd[(string) $child->parent_leg_id] = true;
                 }
