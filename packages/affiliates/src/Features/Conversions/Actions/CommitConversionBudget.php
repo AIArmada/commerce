@@ -68,7 +68,7 @@ final readonly class CommitConversionBudget implements BudgetCommitmentGuard
         }
 
         $ownerType = $config->autoAssignOnCreate ? $owner?->getMorphClass() : null;
-        $ownerId = $ownerType === null ? null : (string) $owner?->getKey();
+        $ownerId = $ownerType === null ? null : (string) $owner->getKey();
         $scopes = $this->scopes($programId, $affiliateId, $campaignKey, $budgetTerms, $ownerType, $ownerId);
         $connection = (new AffiliateBudgetCommitment)->getConnection();
 
