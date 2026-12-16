@@ -12,6 +12,7 @@ use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicyAdministration;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicyReader;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
+use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramPolicyVersion;
 use AIArmada\Affiliates\States\Active;
 use Carbon\CarbonImmutable;
 
@@ -163,4 +164,26 @@ test('a scheduled successor does not prevent acceptance of currently effective t
     expect(app(ProgramPolicyReader::class)->effectiveAt($programId, CarbonImmutable::now())?->id)->toBe($first)
         ->and(recordPolicyConversion($affiliate, $program, 'POL-FUTURE-1')?->commissionMinor)->toBe(1000)
         ->and(recordPolicyConversion($affiliate, $program, 'POL-FUTURE-2', CarbonImmutable::now()->addDays(2))?->commissionMinor)->toBe(2000);
+});
+
+test('unpublished future drafts do not block publication and published terms cannot be rewritten', function (): void {
+    $program = policyProgram('immutable-terms');
+    $admin = app(ProgramPolicyAdministration::class);
+    $programId = (string) $program->getKey();
+    $start = CarbonImmutable::now()->subDay();
+    $future = $admin->createDraft($programId, ['commission_value' => 3000, 'effective_from' => $start->addDays(5)->toIso8601String()]);
+    $first = $admin->createDraft($programId, ['commission_value' => 1000]);
+    $admin->activate($first, $start);
+
+    $version = AffiliateProgramPolicyVersion::query()->findOrFail($first);
+    expect(fn () => $version->fresh()->update(['maturity_days' => 99]))->toThrow(LogicException::class)
+        ->and(fn () => $version->fresh()->update(['effective_from' => $start->subDay()]))->toThrow(LogicException::class)
+        ->and(fn () => $version->fresh()->update(['effective_until' => $start->addHour()]))->toThrow(LogicException::class);
+
+    $admin->activate($future, $start->addDays(5));
+
+    expect($version->fresh()->status)->toBe('superseded')
+        ->and(fn () => $version->fresh()->update(['commission_value' => 9999]))->toThrow(LogicException::class)
+        ->and(fn () => $version->fresh()->update(['effective_until' => $start->addDays(7)]))->toThrow(LogicException::class)
+        ->and(fn () => $version->fresh()->update(['status' => 'active']))->toThrow(LogicException::class);
 });

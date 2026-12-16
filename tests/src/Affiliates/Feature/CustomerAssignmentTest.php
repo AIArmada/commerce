@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 use AIArmada\Affiliates\Features\Attribution\Api\CustomerAssignmentAdministration;
 use AIArmada\Affiliates\Features\Attribution\Api\CustomerAssignmentReader;
+use AIArmada\Affiliates\Features\Attribution\Models\AffiliateCustomerAssignment;
 use AIArmada\Affiliates\Features\Conversions\Api\CartConversionRecording;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\States\Active;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\QueryException;
 
 function assignmentAffiliate(string $code): Affiliate
 {
@@ -104,4 +106,40 @@ test('duration expiry termination and explicit reassignment are enforced', funct
     $admin->reassign('user', 'cust-4', null, (string) $third->getKey(), ['consent' => consentEvidence()]);
 
     expect($reader->activeFor('user', 'cust-4', null)?->affiliateId)->toBe((string) $third->getKey());
+});
+
+test('duration expiry frees the active assignment slot without erasing historical eligibility', function (): void {
+    $first = assignmentAffiliate('CUST-EXP-A');
+    $second = assignmentAffiliate('CUST-EXP-B');
+    $admin = app(CustomerAssignmentAdministration::class);
+    $start = CarbonImmutable::now()->subDays(2);
+    $id = $admin->assign((string) $first->getKey(), null, 'user', 'expiry-replacement', [
+        'consent' => consentEvidence(),
+        'expires_at' => $start->addDay(),
+    ]);
+    AffiliateCustomerAssignment::query()->whereKey($id)->update(['assigned_at' => $start]);
+
+    $replacement = $admin->assign((string) $second->getKey(), null, 'user', 'expiry-replacement', ['consent' => consentEvidence()]);
+
+    expect(AffiliateCustomerAssignment::query()->findOrFail($id)->status)->toBe('expired')
+        ->and(app(CustomerAssignmentReader::class)->activeFor('user', 'expiry-replacement', null)?->id)->toBe($replacement)
+        ->and(app(CustomerAssignmentReader::class)->activeFor('user', 'expiry-replacement', null, $start->addHour())?->id)->toBe($id);
+});
+
+test('the active assignment index rejects duplicate global owner and program tuples', function (): void {
+    config(['affiliates.owner.enabled' => false]);
+    $affiliate = assignmentAffiliate('CUST-UNIQUE');
+    $attributes = [
+        'affiliate_id' => $affiliate->getKey(),
+        'program_id' => null,
+        'customer_type' => 'user',
+        'customer_id' => 'global-duplicate',
+        'status' => 'active',
+        'assigned_at' => CarbonImmutable::now(),
+        'consent' => consentEvidence(),
+    ];
+    AffiliateCustomerAssignment::create($attributes);
+
+    expect(fn () => (new AffiliateCustomerAssignment)->getConnection()->transaction(fn () => AffiliateCustomerAssignment::create($attributes)))
+        ->toThrow(QueryException::class, '23505');
 });
