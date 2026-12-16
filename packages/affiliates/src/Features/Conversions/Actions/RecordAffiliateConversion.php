@@ -482,7 +482,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
                     $candidate = (new AffiliateConversion)->forceFill($conversionAttributes);
 
                     if (app(ConversionPolicyGate::class)->approvalBlockReason($candidate, CarbonImmutable::now()) !== null) {
-                        $conversionAttributes['status'] = QualifiedConversion::class;
+                        $conversionAttributes['status'] = $policySnapshot->qualificationEvent !== null ? PendingConversion::class : QualifiedConversion::class;
                         $conversionAttributes['approved_at'] = null;
                     }
                 }
@@ -513,7 +513,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
 
                 $budgetReservation = ['commitment_id' => null, 'committed_minor' => 0, 'committed_count' => 0, 'exhausted' => false, 'currency' => mb_strtoupper((string) ($payload['commission_currency'] ?? $affiliate->currency)), 'rate' => null, 'requested_minor' => 0, 'requested_count' => 0, 'shortfall_minor' => 0, 'shortfall_count' => 0];
 
-                if ($beneficiary->commercial && $policySnapshot !== null && $policySnapshot->budgetTerms() !== []) {
+                if ($beneficiary->commercial && $resolved['mode'] !== 'non_commercial' && $policySnapshot !== null && $policySnapshot->budgetTerms() !== []) {
                     $budgetReservation = app(BudgetCommitmentGuard::class)->commitForConversion(
                         $policySnapshot->programId,
                         $affiliateId,
