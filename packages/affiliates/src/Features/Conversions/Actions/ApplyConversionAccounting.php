@@ -184,7 +184,10 @@ final readonly class ApplyConversionAccounting
             foreach ($children as $child) {
                 $child->assertNotReservedByOpenPayout();
                 $net += (int) $child->commission_minor;
-                $this->assertWritten($child->forceFill(['status' => $target::class, 'held_minor' => 0])->save());
+
+                if (! $child->status->equals(PaidConversion::class)) {
+                    $this->assertWritten($child->forceFill(['status' => $target::class, 'held_minor' => 0])->save());
+                }
             }
 
             $this->assertWritten($balance->decrement('available_minor', $net));
@@ -290,7 +293,7 @@ final readonly class ApplyConversionAccounting
             throw new InvalidArgumentException('Adjustment status is controlled by the original conversion.');
         }
 
-        if ($conversion->conversion_type === 'external') {
+        if ($conversion->parent_conversion_id === null) {
             $children = AffiliateConversion::query()
                 ->where('parent_conversion_id', $conversion->getKey())
                 ->where('conversion_type', 'adjustment')
@@ -298,7 +301,11 @@ final readonly class ApplyConversionAccounting
                 ->lockForUpdate()->get();
 
             if ($children->isNotEmpty()) {
-                if ($children->contains(static fn (AffiliateConversion $child): bool => $child->payer_reference !== $conversion->payer_reference)) {
+                if ($children->contains(static fn (AffiliateConversion $child): bool => $child->payer_reference !== $conversion->payer_reference
+                    || $child->affiliate_id !== $conversion->affiliate_id
+                    || $child->commission_currency !== $conversion->commission_currency
+                    || $child->owner_type !== $conversion->owner_type
+                    || $child->owner_id !== $conversion->owner_id)) {
                     throw new LogicException('Adjustment payer differs from the original obligation.');
                 }
 

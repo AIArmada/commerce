@@ -97,6 +97,7 @@ final readonly class ReadCustomerAssignments implements CustomerAssignmentReader
         $identity = app(AffiliateLifecycleReader::class)->findById((string) $assignment->affiliate_id);
 
         if ($identity === null
+            || ! $identity->canBeAttributed
             || ! $this->sameOwner(
                 $identity->reference->ownerType,
                 $identity->reference->ownerId,

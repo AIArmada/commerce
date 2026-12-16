@@ -56,6 +56,12 @@ final readonly class ReverseOrderLineCommission implements OrderLineRefundRevers
             $priorAdjustments = AffiliateConversion::query()
                 ->where('parent_conversion_id', $locked->getKey())
                 ->where('conversion_type', 'adjustment')
+                ->whereIn('status', ['pending', 'qualified', 'approved', 'paid'])
+                ->where('affiliate_id', $locked->affiliate_id)
+                ->where('owner_type', $locked->owner_type)
+                ->where('owner_id', $locked->owner_id)
+                ->where('payer_reference', $locked->payer_reference)
+                ->where('commission_currency', $locked->commission_currency)
                 ->lockForUpdate()
                 ->get();
 

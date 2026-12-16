@@ -22,6 +22,8 @@ final readonly class RecordConversionDecision
         $decision = new AffiliateConversionDecision;
         $decision->forceFill([
             'conversion_id' => (string) $conversion->getKey(),
+            'owner_type' => $conversion->owner_type,
+            'owner_id' => $conversion->owner_id,
             'affiliate_id' => (string) $conversion->affiliate_id,
             'program_policy_version_id' => $conversion->program_policy_version_id,
             'customer_assignment_id' => $conversion->customer_assignment_id,

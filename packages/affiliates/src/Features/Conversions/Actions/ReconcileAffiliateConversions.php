@@ -337,7 +337,7 @@ final readonly class ReconcileAffiliateConversions implements ConversionReconcil
         $now = CarbonImmutable::now();
 
         $overdue = AffiliateConversion::query()
-            ->forOwner(includeGlobal: true)
+            ->forOwner(includeGlobal: false)
             ->where('status', QualifiedConversion::value())
             ->whereNull('parent_conversion_id')
             ->whereNotNull('mature_at')
@@ -347,7 +347,7 @@ final readonly class ReconcileAffiliateConversions implements ConversionReconcil
         foreach ($overdue as $conversion) {
             $owner = OwnerContext::fromTypeAndId($conversion->owner_type, $conversion->owner_id);
 
-            $created += OwnerContext::withOwner($owner, function () use ($conversion, $now): int {
+            $created += OwnerContext::withOwner($owner, function () use ($conversion): int {
                 $expected = [
                     'external_reference' => $conversion->external_reference,
                     'affiliate_id' => (string) $conversion->affiliate_id,
@@ -373,7 +373,6 @@ final readonly class ReconcileAffiliateConversions implements ConversionReconcil
 
                 return (int) $this->recordDiscrepancy('overdue_processing', $expected, [
                     'mature_at' => $conversion->mature_at?->toIso8601String(),
-                    'detected_at' => $now->toIso8601String(),
                     'conversion_id' => (string) $conversion->getKey(),
                 ], $conversion);
             });
@@ -439,7 +438,11 @@ final readonly class ReconcileAffiliateConversions implements ConversionReconcil
             ]);
 
             try {
-                $discrepancy->save();
+                $discrepancy->getConnection()->transaction(function () use ($discrepancy): void {
+                    if (! $discrepancy->save()) {
+                        throw new LogicException('Reconciliation discrepancy creation was cancelled.');
+                    }
+                }, attempts: 1);
 
                 return true;
             } catch (QueryException $exception) {
@@ -763,6 +766,12 @@ final readonly class ReconcileAffiliateConversions implements ConversionReconcil
         $qualifiedValue = $this->qualifiedRefundMinor($conversion, 'value_minor');
         $deltaCommission = -max(0, $targetCommission - $qualifiedCommission);
         $deltaValue = -max(0, $targetValue - $qualifiedValue);
+        $adjustments = $this->effectiveAdjustments($conversion);
+
+        if ((int) $conversion->commission_minor + (int) $adjustments->sum('commission_minor') + $deltaCommission < 0
+            || (int) $conversion->value_minor + (int) $adjustments->sum('value_minor') + $deltaValue < 0) {
+            return ['action' => 'unresolved', 'reason' => 'refund exceeds current net conversion'];
+        }
 
         if ($deltaCommission === 0 && $deltaValue === 0) {
             return ['action' => 'already_reversed', 'conversion_id' => (string) $conversion->getKey()];
@@ -789,6 +798,10 @@ final readonly class ReconcileAffiliateConversions implements ConversionReconcil
      */
     private function adjustmentGuard(AffiliateConversion $conversion, array $expected): ?array
     {
+        if ($conversion->accepted_external_leg_id !== null || $conversion->participation_grant_id !== null) {
+            return ['action' => 'unresolved', 'reason' => 'external posting requires authoritative correction', 'conversion_id' => (string) $conversion->getKey()];
+        }
+
         if (mb_strtoupper((string) $conversion->commission_currency) !== mb_strtoupper((string) ($expected['currency'] ?? ''))) {
             return ['action' => 'unresolved', 'reason' => 'currency mismatch requires manual review', 'conversion_id' => (string) $conversion->getKey()];
         }
@@ -826,6 +839,10 @@ final readonly class ReconcileAffiliateConversions implements ConversionReconcil
             ->firstOrFail();
 
         $conversion->assertNotReservedByOpenPayout();
+
+        foreach ($this->adjustmentChildrenQuery($conversion)->lockForUpdate()->get() as $child) {
+            $child->assertNotReservedByOpenPayout();
+        }
 
         return $conversion;
     }
@@ -924,6 +941,7 @@ final readonly class ReconcileAffiliateConversions implements ConversionReconcil
             ->withoutOwnerScope()
             ->where('parent_conversion_id', $conversion->getKey())
             ->where('conversion_type', 'adjustment')
+            ->where('affiliate_id', $conversion->affiliate_id)
             ->whereIn('status', self::EFFECTIVE_ADJUSTMENT_STATUSES)
             ->whereRaw('UPPER(commission_currency) = ?', [mb_strtoupper((string) $conversion->commission_currency)])
             ->where('payer_reference', (string) $conversion->payer_reference);

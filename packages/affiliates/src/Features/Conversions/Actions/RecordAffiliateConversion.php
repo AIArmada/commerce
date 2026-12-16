@@ -154,7 +154,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
         $attribution = $frozenAttribution ?? $this->resolveAttribution($cart, $payload);
         $affiliate = $this->resolveAffiliate($payload, $attribution);
 
-        if ($affiliate === null && $hasCustomerIdentity) {
+        if ($affiliate === null && $frozenAttribution === null && ! isset($payload['affiliate_id']) && ! isset($payload['affiliate_code']) && $hasCustomerIdentity) {
             $programHint = $payload['affiliate_program_id'] ?? $attribution?->affiliateProgramId;
             $assignmentRecord = app(CustomerAssignmentReader::class)->activeFor(
                 $customerType,
@@ -182,7 +182,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
 
         $customerAssignment = null;
 
-        if (! isset($payload['affiliate_id']) && $hasCustomerIdentity) {
+        if ($frozenAttribution === null && ! isset($payload['affiliate_id']) && ! isset($payload['affiliate_code']) && $hasCustomerIdentity) {
             $customerAssignment = app(CustomerAssignmentReader::class)->activeFor(
                 $customerType,
                 $customerId,
@@ -249,63 +249,82 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
             throw new InvalidArgumentException('Explicit conversion idempotency keys must be non-empty strings up to 64 characters.');
         }
 
-        $primaryAffiliateId = (string) $affiliate->reference->id;
-        $primaryIdempotencyKey = is_string($explicitIdempotencyKey)
-            ? hash('sha256', implode('|', [
-                'affiliate-conversion',
-                $affiliate->reference->ownerType ?? 'global',
-                $affiliate->reference->ownerId ?? 'global',
-                $primaryAffiliateId,
-                mb_trim($explicitIdempotencyKey),
-            ]))
-            : $this->resolveIdempotencyKey(
-                $externalReference,
-                $primaryAffiliateId,
-                $conversionType,
-                $channel,
-                $affiliate->reference->ownerType,
-                $affiliate->reference->ownerId,
-                $cart,
-                $subtotalMinor,
-                $totalMinor,
-            );
-
-        $primaryAlreadyRecorded = AffiliateConversion::query()
-            ->forOwner(includeGlobal: true)
-            ->where('idempotency_key', $primaryIdempotencyKey)
-            ->exists();
-
-        $pricingContext = [];
-        $primaryResolved = ['commission_minor' => 0, 'calculation' => null, 'mode' => 'existing', 'mode_params' => [], 'line_commissions' => null];
-
-        if (! $primaryAlreadyRecorded) {
-            $pricingContext = $this->buildPricingContext(
-                $affiliate,
-                $payload,
-                $conversionType,
-                $eventType,
-                $customerType,
-                $customerId,
-                is_string($programId) ? $programId : null,
-                $occurredAt,
-            );
+        if ($customerType !== null && $customerId !== null) {
+            ConversionCustomerLock::acquire($connection, $affiliate->reference->ownerType, $affiliate->reference->ownerId, $customerType, $customerId);
         }
 
         $ids = array_values(array_unique([$affiliate->reference->id, ...array_map('strval', array_keys($weights))]));
         $locked = app(ConversionBeneficiaryReader::class)->lock($ids, spl_object_id($connection), includeGlobal: true);
         $affiliate = $locked[$affiliate->reference->id];
+        $recorded = [];
 
-        if (! $primaryAlreadyRecorded) {
-            $primaryResolved = $this->resolveCommission(
-                $affiliate,
-                $eligibleLineBasis ?? $subtotalMinor ?? $totalMinor ?? 0,
-                $payload,
-                $attribution,
-                $policySnapshot,
-                $lineCalculation,
-                $pricingContext,
-            );
+        foreach (array_keys($weights) as $weightAffiliateId) {
+            $beneficiary = $locked[(string) $weightAffiliateId];
+            $reference = $beneficiary->reference;
+            $key = is_string($explicitIdempotencyKey)
+                ? hash('sha256', implode('|', [
+                    'affiliate-conversion',
+                    $reference->ownerType ?? 'global',
+                    $reference->ownerId ?? 'global',
+                    $reference->id,
+                    mb_trim($explicitIdempotencyKey),
+                ]))
+                : $this->resolveIdempotencyKey(
+                    $externalReference,
+                    $reference->id,
+                    $conversionType,
+                    $channel,
+                    $reference->ownerType,
+                    $reference->ownerId,
+                    $cart,
+                    $subtotalMinor,
+                    $totalMinor,
+                );
+
+            $owner = OwnerContext::fromTypeAndId($reference->ownerType, $reference->ownerId);
+            $existing = OwnerContext::withOwner($owner, fn () => AffiliateConversion::query()->forOwner(includeGlobal: false)
+                ->where('idempotency_key', $key)->first());
+
+            if ($existing instanceof AffiliateConversion) {
+                $recorded[] = $existing->toData();
+            }
         }
+
+        if ($recorded !== []) {
+            if (count($recorded) !== count($weights)) {
+                throw new LogicException('Incomplete conversion allocation requires reconciliation before replay.');
+            }
+
+            foreach ($recorded as $existingData) {
+                $connection->afterCommit(function () use ($existingData): void {
+                    if ($this->shouldDispatch('dispatch_conversion')) {
+                        $this->events->dispatch(new AffiliateConversionRecorded($existingData));
+                    }
+                });
+            }
+
+            return $recorded[0];
+        }
+
+        $pricingContext = $this->buildPricingContext(
+            $affiliate,
+            $payload,
+            $conversionType,
+            $eventType,
+            $customerType,
+            $customerId,
+            is_string($programId) ? $programId : null,
+            $occurredAt,
+        );
+        $primaryResolved = $this->resolveCommission(
+            $affiliate,
+            $eligibleLineBasis ?? $subtotalMinor ?? $totalMinor ?? 0,
+            $payload,
+            $attribution,
+            $policySnapshot,
+            $lineCalculation,
+            $pricingContext,
+        );
 
         $weightKeys = array_map(static fn (mixed $key): string => (string) $key, array_keys($weights));
         $weightValues = array_map(static fn (mixed $weight): float => max(0.0, (float) $weight), array_values($weights));
@@ -482,7 +501,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
                     $candidate = (new AffiliateConversion)->forceFill($conversionAttributes);
 
                     if (app(ConversionPolicyGate::class)->approvalBlockReason($candidate, CarbonImmutable::now()) !== null) {
-                        $conversionAttributes['status'] = QualifiedConversion::class;
+                        $conversionAttributes['status'] = $policySnapshot->qualificationEvent !== null ? PendingConversion::class : QualifiedConversion::class;
                         $conversionAttributes['approved_at'] = null;
                     }
                 }
@@ -513,7 +532,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
 
                 $budgetReservation = ['commitment_id' => null, 'committed_minor' => 0, 'committed_count' => 0, 'exhausted' => false, 'currency' => mb_strtoupper((string) ($payload['commission_currency'] ?? $affiliate->currency)), 'rate' => null, 'requested_minor' => 0, 'requested_count' => 0, 'shortfall_minor' => 0, 'shortfall_count' => 0];
 
-                if ($beneficiary->commercial && $policySnapshot !== null && $policySnapshot->budgetTerms() !== []) {
+                if ($beneficiary->commercial && $resolved['mode'] !== 'non_commercial' && $policySnapshot !== null && $policySnapshot->budgetTerms() !== []) {
                     $budgetReservation = app(BudgetCommitmentGuard::class)->commitForConversion(
                         $policySnapshot->programId,
                         $affiliateId,

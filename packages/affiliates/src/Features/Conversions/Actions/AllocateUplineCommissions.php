@@ -53,6 +53,13 @@ final readonly class AllocateUplineCommissions
                 $owner = OwnerContext::fromTypeAndId($ownerType, $ownerId);
 
                 OwnerContext::withOwner($owner, function () use ($conversionData, $autoApprove, $statusEnum, $attributionId, $levels, $connectionIdentity, $profiles, $connection, $owner, $ownerType, $ownerId): void {
+                    $base = AffiliateConversion::query()->forOwner(includeGlobal: false)->whereKey($conversionData->id)->first();
+
+                    if ($base === null || $base->affiliate_id !== $conversionData->affiliateId
+                        || $base->commission_currency !== $conversionData->commissionCurrency
+                        || $base->owner_type !== $ownerType || (string) $base->owner_id !== (string) $ownerId) {
+                        return;
+                    }
                     $affiliate = $profiles->lock($conversionData->affiliateId, $connectionIdentity, includeGlobal: $owner === null);
 
                     if (! $affiliate || ! $affiliate->commercial) {
@@ -106,11 +113,15 @@ final readonly class AllocateUplineCommissions
                                 $current->reference->ownerId === null ? null : (string) $current->reference->ownerId,
                             );
 
-                            $uplineData = OwnerContext::withOwner($uplineOwner, function () use ($current, $conversionData, $attributionId, $autoApprove, $statusEnum, $depth, $levelConfig, $portion): AffiliateConversionData {
+                            $uplineData = OwnerContext::withOwner($uplineOwner, function () use ($current, $conversionData, $attributionId, $autoApprove, $statusEnum, $depth, $levelConfig, $portion, $base): AffiliateConversionData {
                                 $model = new AffiliateConversion([
                                     'affiliate_id' => $current->reference->id,
                                     'affiliate_code' => $current->code,
                                     'affiliate_attribution_id' => $attributionId,
+                                    'affiliate_program_id' => $base->program_policy_version_id !== null ? $base->affiliate_program_id : null,
+                                    'program_policy_version_id' => $base->program_policy_version_id,
+                                    'mature_at' => $base->program_policy_version_id !== null ? $base->mature_at : null,
+                                    'qualified_at' => $base->program_policy_version_id !== null ? $base->qualified_at : null,
                                     'subject_type' => $conversionData->subjectType,
                                     'subject_key' => $conversionData->subjectKey,
                                     'subject_instance' => $conversionData->subjectInstance,
@@ -122,22 +133,25 @@ final readonly class AllocateUplineCommissions
                                     'value_minor' => 0,
                                     'commission_minor' => $portion,
                                     'commission_currency' => $conversionData->commissionCurrency,
-                                    'status' => $autoApprove ? ApprovedConversion::class : $statusEnum::class,
+                                    'status' => $base->program_policy_version_id !== null ? $base->status::class : ($autoApprove ? ApprovedConversion::class : $statusEnum::class),
                                     'channel' => 'upline',
                                     'metadata' => [
                                         'upline_of' => $conversionData->affiliateId,
                                         'level' => $depth,
                                         'weight' => self::resolveWeight($levelConfig),
                                         'base_conversion' => $conversionData->id,
+                                        'qualification_event' => $base->metadata['qualification_event'] ?? null,
                                     ],
-                                    'occurred_at' => CarbonImmutable::now(),
-                                    'approved_at' => $autoApprove ? CarbonImmutable::now() : null,
+                                    'occurred_at' => $base->program_policy_version_id !== null ? $base->occurred_at : CarbonImmutable::now(),
+                                    'approved_at' => $base->program_policy_version_id !== null ? $base->approved_at : ($autoApprove ? CarbonImmutable::now() : null),
                                 ]);
                                 $model->forceFill([
                                     'owner_type' => $current->reference->ownerType,
                                     'owner_id' => $current->reference->ownerId,
                                 ]);
-                                $model->save();
+                                if (! $model->save()) {
+                                    throw new \LogicException('Upline conversion persistence was cancelled.');
+                                }
 
                                 $this->accounting->handle($model);
 

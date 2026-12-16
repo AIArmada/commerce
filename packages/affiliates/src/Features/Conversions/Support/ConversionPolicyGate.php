@@ -10,6 +10,7 @@ use AIArmada\Affiliates\Features\Conversions\States\PaidConversion;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicyReader;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Str;
 
 final readonly class ConversionPolicyGate
 {
@@ -52,6 +53,28 @@ final readonly class ConversionPolicyGate
      */
     public function approvalBlockReason(AffiliateConversion $conversion, CarbonImmutable $at): ?string
     {
+        if ($conversion->channel === 'upline' && $conversion->program_policy_version_id !== null) {
+            $baseId = $conversion->metadata['base_conversion'] ?? null;
+            $base = is_string($baseId) && Str::isUuid($baseId)
+                ? AffiliateConversion::query()->forOwner(includeGlobal: false)->whereKey($baseId)->first()
+                : null;
+
+            if ($base === null || $base->channel === 'upline' || $base->parent_conversion_id !== null
+                || $base->program_policy_version_id !== $conversion->program_policy_version_id
+                || $base->affiliate_program_id !== $conversion->affiliate_program_id
+                || $base->payer_reference !== $conversion->payer_reference || $base->commission_currency !== $conversion->commission_currency
+                || $base->owner_type !== $conversion->owner_type || (string) $base->owner_id !== (string) $conversion->owner_id
+                || (! $base->status->equals(ApprovedConversion::class) && ! $base->status->equals(PaidConversion::class))) {
+                return 'upline original obligation not approved';
+            }
+
+            $baseBlock = $this->approvalBlockReason($base, $at);
+
+            if ($baseBlock !== null) {
+                return $baseBlock;
+            }
+        }
+
         $hold = $conversion->metadata['maturity_hold_reason'] ?? null;
 
         if (is_string($hold) && mb_trim($hold) !== '') {

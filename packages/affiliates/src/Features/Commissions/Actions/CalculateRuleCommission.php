@@ -359,7 +359,7 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
         $lineResults = [];
         $appliedRules = [];
         $fixedApplied = [];
-        $defaultFixedApplied = false;
+        $remainingFixedDefault = $defaultType === CommissionType::Fixed ? $defaultValue : 0;
         $eventBase = 0;
         $eventVolume = 0;
 
@@ -394,15 +394,16 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
             $volume = 0;
 
             if ($tierRate !== null) {
+                $tierMinor = self::pricePercentage($tierRate, $basis);
                 $defaultPrice = $defaultType === CommissionType::Percentage
                     ? self::pricePercentage($defaultValue, $basis)
-                    : ($defaultFixedApplied ? 0 : $defaultValue);
+                    : min($tierMinor, $remainingFixedDefault);
 
                 if ($defaultType === CommissionType::Fixed) {
-                    $defaultFixedApplied = true;
+                    $remainingFixedDefault -= $defaultPrice;
                 }
 
-                $volume = max(0, self::pricePercentage($tierRate, $basis) - $defaultPrice);
+                $volume = max(0, $tierMinor - $defaultPrice);
             }
 
             $eventBase += $base;

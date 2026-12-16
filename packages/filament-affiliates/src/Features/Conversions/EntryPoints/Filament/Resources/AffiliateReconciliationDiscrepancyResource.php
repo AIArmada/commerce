@@ -6,6 +6,7 @@ namespace AIArmada\FilamentAffiliates\Features\Conversions\EntryPoints\Filament\
 
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionReconciliation;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateReconciliationDiscrepancy;
+use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\FilamentAffiliates\Features\Conversions\EntryPoints\Filament\Resources\AffiliateReconciliationDiscrepancyResource\Pages\ListAffiliateReconciliationDiscrepancies;
 use AIArmada\FilamentAffiliates\Features\Conversions\EntryPoints\Filament\Resources\AffiliateReconciliationDiscrepancyResource\Pages\ViewAffiliateReconciliationDiscrepancy;
@@ -20,6 +21,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use LogicException;
 use UnitEnum;
@@ -35,6 +37,11 @@ final class AffiliateReconciliationDiscrepancyResource extends Resource
     protected static ?string $modelLabel = 'reconciliation discrepancy';
 
     protected static ?string $pluralModelLabel = 'reconciliation discrepancies';
+
+    public static function getEloquentQuery(): Builder
+    {
+        return OwnerUiScope::apply(parent::getEloquentQuery(), includeGlobal: false);
+    }
 
     public static function getNavigationGroup(): string | UnitEnum | null
     {
@@ -113,7 +120,13 @@ final class AffiliateReconciliationDiscrepancyResource extends Resource
                         abort_unless(FilamentPermission::hasAbility('affiliate.update'), 403);
 
                         try {
-                            app(ConversionReconciliation::class)->resolve((string) $record->getKey());
+                            $result = app(ConversionReconciliation::class)->resolve((string) $record->getKey());
+
+                            if (($result['action'] ?? null) === 'unresolved') {
+                                Notification::make()->title('Could not resolve')->body((string) ($result['reason'] ?? 'Insufficient evidence'))->warning()->send();
+
+                                return;
+                            }
 
                             Notification::make()->title('Discrepancy resolved')->success()->send();
                         } catch (LogicException $exception) {

@@ -58,7 +58,23 @@ final readonly class ReverseAffiliateConversion
 
             $previousStatus = $locked->status;
 
-            $netCommission = (int) $locked->commission_minor + (int) AffiliateConversion::query()->where('parent_conversion_id', $locked->getKey())->where('conversion_type', 'adjustment')->sum('commission_minor');
+            $children = AffiliateConversion::query()
+                ->where('parent_conversion_id', $locked->getKey())
+                ->where('conversion_type', 'adjustment')
+                ->whereIn('status', ['pending', 'qualified', 'approved', 'paid'])
+                ->where('owner_type', $locked->owner_type)
+                ->where('owner_id', $locked->owner_id)
+                ->where('payer_reference', $locked->payer_reference)
+                ->where('commission_currency', $locked->commission_currency)
+                ->where('affiliate_id', $locked->affiliate_id)
+                ->lockForUpdate()
+                ->get();
+
+            foreach ($children as $child) {
+                $child->assertNotReservedByOpenPayout();
+            }
+
+            $netCommission = (int) $locked->commission_minor + (int) $children->sum('commission_minor');
 
             if ($netCommission === 0) {
                 if (! $locked->update(['status' => ReversedConversion::class])) {
