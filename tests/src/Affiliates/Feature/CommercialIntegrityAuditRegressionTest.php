@@ -8,8 +8,13 @@ use AIArmada\Affiliates\Features\Attribution\Api\CartAttribution;
 use AIArmada\Affiliates\Features\Attribution\Api\CustomerAssignmentAdministration;
 use AIArmada\Affiliates\Features\Commissions\Models\AffiliateCommissionRule;
 use AIArmada\Affiliates\Features\Conversions\Api\CartConversionRecording;
+use AIArmada\Affiliates\Features\Conversions\Api\ConversionClassificationEvidence;
+use AIArmada\Affiliates\Features\Conversions\Api\ConversionClassificationQuery;
+use AIArmada\Affiliates\Features\Conversions\Api\ConversionClassificationReader;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionDecisionReader;
 use AIArmada\Affiliates\Features\Conversions\Api\OrderLineRefundReversal;
+use AIArmada\Affiliates\Features\Conversions\Api\PurchaseHistoryStatus;
+use AIArmada\Affiliates\Features\Conversions\Api\RenewalEvidenceRecord;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\Support\MinorApportioner;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
@@ -313,6 +318,23 @@ test('native orders without a live cart record through customer assignments incl
         ->and($first->customer_assignment_id)->toBe($assignmentId)
         ->and($first->affiliate_id)->toBe((string) $affiliate->getKey());
 
+    app()->instance(ConversionClassificationReader::class, new class implements ConversionClassificationReader
+    {
+        public function resolve(ConversionClassificationQuery $query): ?ConversionClassificationEvidence
+        {
+            if ($query->eventReference !== 'ORD-AUD-003' || $query->claimedRenewalOf !== 'ORD-AUD-002') {
+                return null;
+            }
+
+            return new ConversionClassificationEvidence(
+                'audit-renewal-source',
+                PurchaseHistoryStatus::Repeat,
+                new RenewalEvidenceRecord('ORD-AUD-002', null, 'attested:ORD-AUD-003'),
+                'audit-renewal-evidence:ORD-AUD-003',
+            );
+        }
+    });
+
     $renewalOrder = auditOrder('ORD-AUD-003', [
         ['sku' => 'RENEW-SKU', 'unit_price' => 10000, 'total' => 10000],
     ], ['renewal_of' => 'ORD-AUD-002'], ['customer_type' => 'user', 'customer_id' => '11111111-1111-4111-8111-111111111111']);
@@ -326,7 +348,9 @@ test('native orders without a live cart record through customer assignments incl
 
     $decision = app(ConversionDecisionReader::class)->decisionFor((string) $renewal->getKey());
 
-    expect($decision->snapshot['renewal_of'] ?? null)->toBe('ORD-AUD-002');
+    expect($decision->snapshot['renewal_of'] ?? null)->toBe('ORD-AUD-002')
+        ->and($decision->snapshot['pricing_context']['is_renewal'] ?? null)->toBeTrue()
+        ->and($decision->snapshot['pricing_context']['renewal_evidence_source'] ?? null)->toBe('audit-renewal-source');
 });
 
 test('weighted apportionment conserves totals deterministically', function (): void {
