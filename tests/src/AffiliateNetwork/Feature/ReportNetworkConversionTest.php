@@ -22,6 +22,7 @@ use AIArmada\AffiliateNetwork\Features\Ledger\EntryPoints\Http\Controllers\Repor
 use AIArmada\AffiliateNetwork\Features\Ledger\EntryPoints\Http\Controllers\VoidNetworkConversionController;
 use AIArmada\AffiliateNetwork\Features\Ledger\EntryPoints\Listeners\FinalizeNetworkAttribution;
 use AIArmada\AffiliateNetwork\Features\Ledger\EntryPoints\Listeners\RecordProvisionalNetworkConversion;
+use AIArmada\AffiliateNetwork\Features\Ledger\Models\IntegrationHealthSignal;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Queries\CreatorCommercialSummaryQuery;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
@@ -631,9 +632,18 @@ describe('ReportNetworkConversionController', function (): void {
             networkClickId: $click->id,
         );
 
+        $failures = IntegrationHealthSignal::query()->where('site_id', $site->id)
+            ->where('kind', 'request')->where('status', 'failed')->where('reference', 'report:conflict');
+        $beforeFailures = $failures->count();
+        $beforeLeg = NetworkConversionLeg::query()->sole()->getAttributes();
+        $beforePosting = MerchantEventPosting::query()->sole()->getAttributes();
+
         expect(reportConversion([...$payload, 'network_click_id' => $click->id], 'site-secret')->getStatusCode())->toBe(409)
             ->and(NetworkConversionLeg::query()->count())->toBe(1)
-            ->and(AffiliateConversion::query()->exists())->toBeFalse();
+            ->and(AffiliateConversion::query()->exists())->toBeFalse()
+            ->and($failures->count())->toBe($beforeFailures + 1)
+            ->and(NetworkConversionLeg::query()->sole()->getAttributes())->toBe($beforeLeg)
+            ->and(MerchantEventPosting::query()->sole()->getAttributes())->toBe($beforePosting);
     });
 
     test('engine wins ties and supersedes the network leg without payable balance or fulfillment', function (): void {
