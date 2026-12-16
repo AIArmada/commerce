@@ -62,6 +62,7 @@ final readonly class ConversionPolicyGate
             if ($base === null || $base->channel === 'upline' || $base->parent_conversion_id !== null
                 || $base->program_policy_version_id !== $conversion->program_policy_version_id
                 || $base->affiliate_program_id !== $conversion->affiliate_program_id
+                || $base->payer_reference !== $conversion->payer_reference || $base->commission_currency !== $conversion->commission_currency
                 || $base->owner_type !== $conversion->owner_type || (string) $base->owner_id !== (string) $conversion->owner_id
                 || (! $base->status->equals(ApprovedConversion::class) && ! $base->status->equals(PaidConversion::class))) {
                 return 'upline original obligation not approved';

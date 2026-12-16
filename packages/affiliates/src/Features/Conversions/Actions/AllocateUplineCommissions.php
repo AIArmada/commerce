@@ -53,7 +53,13 @@ final readonly class AllocateUplineCommissions
                 $owner = OwnerContext::fromTypeAndId($ownerType, $ownerId);
 
                 OwnerContext::withOwner($owner, function () use ($conversionData, $autoApprove, $statusEnum, $attributionId, $levels, $connectionIdentity, $profiles, $connection, $owner, $ownerType, $ownerId): void {
-                    $base = AffiliateConversion::query()->forOwner(includeGlobal: false)->whereKey($conversionData->id)->firstOrFail();
+                    $base = AffiliateConversion::query()->forOwner(includeGlobal: false)->whereKey($conversionData->id)->first();
+
+                    if ($base === null || $base->affiliate_id !== $conversionData->affiliateId
+                        || $base->commission_currency !== $conversionData->commissionCurrency
+                        || $base->owner_type !== $ownerType || (string) $base->owner_id !== (string) $ownerId) {
+                        return;
+                    }
                     $affiliate = $profiles->lock($conversionData->affiliateId, $connectionIdentity, includeGlobal: $owner === null);
 
                     if (! $affiliate || ! $affiliate->commercial) {
