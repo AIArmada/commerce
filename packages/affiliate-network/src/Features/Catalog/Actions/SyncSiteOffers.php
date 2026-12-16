@@ -83,7 +83,6 @@ final class SyncSiteOffers
     public function syncAll(SiteRecord $site): array
     {
         $generation = $this->sites->beginSyncGeneration($site->id);
-        $reader = $this->readerFor($site);
         $total = ['programs' => 0, 'created' => 0, 'updated' => 0, 'skipped' => 0, 'locked' => 0, 'failed' => 0, 'archived' => 0, 'incomplete' => false, 'pages' => 0];
         $maxPrograms = max(1, (int) config('affiliate-network.sync.max_programs', 100));
         $maxPages = max(1, (int) config('affiliate-network.sync.max_pages', 100));
@@ -93,8 +92,10 @@ final class SyncSiteOffers
         $lastPageComplete = false;
 
         try {
+            $reader = $this->readerFor($site);
             $cursor = null;
             $pages = 0;
+            $seenCursors = [];
 
             do {
                 if ($pages >= $maxPages) {
@@ -113,30 +114,35 @@ final class SyncSiteOffers
                     break;
                 }
 
+                if ($cursor !== null) {
+                    if (isset($seenCursors[$cursor])) {
+                        throw new InvalidArgumentException('Catalog program continuation cursor repeated across pages.');
+                    }
+
+                    $seenCursors[$cursor] = true;
+                }
+
                 $page = $reader->programIdsPage($site->toCatalogEndpoint(), $cursor, $remaining);
                 $pages++;
                 $lastPageComplete = $page->complete;
 
-                if ($page->revision !== null) {
-                    if ($listRevision !== null && $listRevision !== $page->revision) {
-                        throw new InvalidArgumentException('Catalog program list revision changed across pages.');
-                    }
-
+                if ($pages === 1) {
                     $listRevision = $page->revision;
+                    $listTotal = $page->total;
+                } elseif ($listRevision !== $page->revision || $listTotal !== $page->total) {
+                    throw new InvalidArgumentException('Catalog program list evidence changed across pages.');
                 }
 
-                if ($page->total !== null) {
-                    if ($listTotal !== null && $listTotal !== $page->total) {
-                        throw new InvalidArgumentException('Catalog program list total changed across pages.');
-                    }
-
-                    $listTotal = $page->total;
+                if (count($page->programIds) > $remaining) {
+                    throw new InvalidArgumentException('Catalog program page exceeds the requested limit.');
                 }
 
                 foreach ($page->programIds as $programId) {
-                    if (! in_array($programId, $programIds, true)) {
-                        $programIds[] = $programId;
+                    if (in_array($programId, $programIds, true)) {
+                        throw new InvalidArgumentException('Catalog program list contains duplicate program identity.');
                     }
+
+                    $programIds[] = $programId;
                 }
 
                 if ($page->truncated) {
@@ -271,6 +277,7 @@ final class SyncSiteOffers
         $incomplete = false;
         $seenCursors = [];
         $revision = null;
+        $subjectTotal = null;
 
         do {
             if ($pages >= $maxPages) {
@@ -305,9 +312,12 @@ final class SyncSiteOffers
 
             $pageRevision = $payload['revision'] ?? $payload['catalog_revision'] ?? null;
 
-            if ($revision === null) {
+            $pageTotal = $payload['subjects_total'] ?? null;
+
+            if ($pages === 1) {
                 $revision = $pageRevision;
-            } elseif ($pageRevision !== null && $pageRevision !== $revision) {
+                $subjectTotal = $pageTotal;
+            } elseif ($pageRevision !== $revision || $pageTotal !== $subjectTotal) {
                 throw new InvalidArgumentException('Catalog revision changed across pages.');
             }
 
@@ -316,6 +326,11 @@ final class SyncSiteOffers
             }
 
             $pageSubjects = $payload['subjects'];
+
+            if (count($pageSubjects) > min($pageSize, $remaining)) {
+                throw new InvalidArgumentException('Catalog subject page exceeds the requested limit.');
+            }
+
             $snapshot ??= $payload;
             $subjects = array_merge($subjects, $pageSubjects);
 
