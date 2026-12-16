@@ -26,6 +26,7 @@ final readonly class AffiliatesPayoutEvidenceReader implements CreatorPayoutEvid
         }
 
         $root = null;
+        $rootSeen = false;
         $adjustments = [];
 
         foreach ($rows as $row) {
@@ -53,6 +54,20 @@ final readonly class AffiliatesPayoutEvidenceReader implements CreatorPayoutEvid
             }
 
             $type = (string) ($row['conversion_type'] ?? 'purchase');
+            $isRoot = ! in_array($type, ['adjustment', 'reversal'], true);
+
+            if ($isRoot) {
+                if ($rootSeen) {
+                    return null;
+                }
+
+                $rootSeen = true;
+            }
+
+            if (($row['allocation_linked'] ?? false) === true && ($row['allocation_valid'] ?? false) !== true) {
+                return null;
+            }
+
             $verified = $row['verified_paid_minor'] ?? null;
 
             if (! is_int($verified)) {
@@ -60,10 +75,6 @@ final readonly class AffiliatesPayoutEvidenceReader implements CreatorPayoutEvid
             }
 
             if ($verified === 0) {
-                if ($type !== 'adjustment' && $type !== 'reversal' && $root === null) {
-                    $root = false;
-                }
-
                 continue;
             }
 
@@ -92,18 +103,14 @@ final readonly class AffiliatesPayoutEvidenceReader implements CreatorPayoutEvid
             if ($type === 'adjustment' || $type === 'reversal') {
                 $adjustments[$conversionId . '|' . $payoutId . '|' . $confirmation] = $evidence;
             } else {
-                if ($root !== null && $root !== false) {
-                    return null;
-                }
-
                 $root = $evidence;
             }
         }
 
-        if ($root === null) {
-            return [];
+        if (! $rootSeen) {
+            return $adjustments === [] ? [] : null;
         }
 
-        return $root === false ? array_values($adjustments) : [$root, ...array_values($adjustments)];
+        return $root === null ? array_values($adjustments) : [$root, ...array_values($adjustments)];
     }
 }
