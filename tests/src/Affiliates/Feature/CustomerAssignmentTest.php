@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Affiliates\Features\Attribution\Api\AttributionDistribution;
 use AIArmada\Affiliates\Features\Attribution\Api\CustomerAssignmentAdministration;
 use AIArmada\Affiliates\Features\Attribution\Api\CustomerAssignmentReader;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateCustomerAssignment;
@@ -191,4 +192,33 @@ test('recorded customer posting replays after its final assignment use and rejec
 
     $second = $recorder->recordForOrderPayload(array_replace($payload, ['external_reference' => 'CUSTOMER-POSTING-2']));
     expect($second?->affiliateId)->toBe((string) $fallback->getKey());
+});
+
+
+test('exact replay never redistributes an accepted commercial posting to disjoint beneficiaries', function (): void {
+    $primary = assignmentAffiliate('CUST-DISTRIBUTION-PRIMARY');
+    $first = assignmentAffiliate('CUST-DISTRIBUTION-FIRST');
+    $second = assignmentAffiliate('CUST-DISTRIBUTION-SECOND');
+    $distribution = Mockery::mock(AttributionDistribution::class);
+    $distribution->shouldReceive('distribute')->once()->andReturn([$first->id => 1.0]);
+    app()->instance(AttributionDistribution::class, $distribution);
+    $payload = [
+        'affiliate_id' => $primary->id,
+        'external_reference' => 'DISJOINT-POSTING',
+        'subtotal' => 10000,
+        'total' => 10000,
+        'commission_currency' => 'USD',
+    ];
+    $recorded = app(CartConversionRecording::class)->recordForOrderPayload($payload);
+    expect($recorded?->affiliateId)->toBe($first->id);
+
+    $changed = Mockery::mock(AttributionDistribution::class);
+    $changed->shouldReceive('distribute')->once()->andReturn([$second->id => 1.0]);
+    app()->instance(AttributionDistribution::class, $changed);
+    app()->forgetInstance(CartConversionRecording::class);
+    $recorder = app(CartConversionRecording::class);
+
+    expect($recorder->recordForOrderPayload($payload)?->id)->toBe($recorded?->id)
+        ->and($recorder->recordForOrderPayload(array_replace($payload, ['external_reference' => 'DISJOINT-NEW']))?->affiliateId)->toBe($second->id)
+        ->and(AffiliateConversion::query()->where('external_reference', 'DISJOINT-POSTING')->count())->toBe(1);
 });

@@ -36,7 +36,7 @@ final readonly class ProcessConversionMaturity implements ConversionMaturity
                 return false;
             }
 
-            if (app(ConversionPolicyGate::class)->approvalBlockReason($conversion, CarbonImmutable::now()) !== null) {
+            if (app(ConversionPolicyGate::class)->approvalBlockReason($conversion, CarbonImmutable::now(), lockRoot: true) !== null) {
                 return false;
             }
 

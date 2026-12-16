@@ -10,6 +10,8 @@ use AIArmada\Affiliates\Exceptions\PayoutCompletionBlockedException;
 use AIArmada\Affiliates\Features\Conversions\Actions\ApplyConversionAccounting;
 use AIArmada\Affiliates\Features\Conversions\Actions\ReverseAffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\Actions\VoidAffiliateConversion;
+use AIArmada\Affiliates\Features\Conversions\Api\ConversionAdministration;
+use AIArmada\Affiliates\Features\Conversions\Api\ConversionQualification;
 use AIArmada\Affiliates\Features\Conversions\Api\PayoutConversionIntegrity;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateBalance;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
@@ -29,6 +31,8 @@ use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayoutEvent;
 use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayoutOperation;
 use AIArmada\Affiliates\Features\Payouts\States\CompletedPayout;
 use AIArmada\Affiliates\Features\Payouts\States\PendingPayout;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicyAdministration;
+use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\States\Active;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
@@ -926,3 +930,98 @@ test('a reservation cannot discard or substitute its recorded provider identity'
         ->and($payout->fresh()->status->equals(PendingPayout::class))->toBeTrue()
         ->and($conversion->fresh()->affiliate_payout_id)->toBe($payout->id);
 })->with([null, 'different-provider-reference']);
+
+
+function versionedUplineGuardPair(): array
+{
+    $program = AffiliateProgram::create([
+        'name' => 'Upline Guard',
+        'slug' => 'upline-guard-' . uniqid(),
+        'status' => 'active',
+        'commission_type' => 'percentage',
+        'default_commission_rate_basis_points' => 1000,
+        'currency' => 'USD',
+    ]);
+    $admin = app(ProgramPolicyAdministration::class);
+    $version = $admin->createDraft($program->id, [
+        'commission_type' => 'percentage',
+        'commission_value' => 1000,
+        'maturity_days' => 0,
+    ]);
+    $admin->activate($version, CarbonImmutable::now()->subDays(90));
+
+    $baseAffiliate = createCompletionGuardAffiliate();
+    $uplineAffiliate = createCompletionGuardAffiliate();
+    $attributes = [
+        'affiliate_program_id' => $program->id,
+        'program_policy_version_id' => $version,
+        'external_reference' => 'UPLINE-GUARD-' . uniqid(),
+        'value_minor' => 50000,
+        'commission_currency' => 'USD',
+        'status' => ApprovedConversion::class,
+        'occurred_at' => CarbonImmutable::now()->subDays(60),
+        'mature_at' => CarbonImmutable::now()->subDays(60),
+    ];
+    $base = AffiliateConversion::create($attributes + [
+        'affiliate_id' => $baseAffiliate->id,
+        'affiliate_code' => $baseAffiliate->code,
+        'commission_minor' => 5000,
+    ]);
+    $upline = AffiliateConversion::create($attributes + [
+        'affiliate_id' => $uplineAffiliate->id,
+        'affiliate_code' => $uplineAffiliate->code,
+        'commission_minor' => 1000,
+        'channel' => 'upline',
+        'metadata' => ['base_conversion' => $base->id],
+    ]);
+    app(ApplyConversionAccounting::class)->handle($base);
+    app(ApplyConversionAccounting::class)->handle($upline);
+
+    return [$base, $upline];
+}
+
+test('base hold blocks upline reservation and open upline payout blocks base mutation', function (): void {
+    [$base, $upline] = versionedUplineGuardPair();
+    $qualification = app(ConversionQualification::class);
+    $qualification->placeHold($base->id, 'investigation');
+
+    expect(fn () => app(CreatePayout::class)->handle([$upline->id]))->toThrow(InvalidArgumentException::class);
+    $qualification->releaseHold($base->id);
+    $payout = app(CreatePayout::class)->handle([$upline->id]);
+
+    expect(fn () => $qualification->placeHold($base->id, 'investigation'))->toThrow(InvalidArgumentException::class, 'reserved by open payout')
+        ->and(fn () => app(ReverseAffiliateConversion::class)->handle($base, 'chargeback'))->toThrow(InvalidArgumentException::class, 'reserved by open payout')
+        ->and(fn () => app(VoidAffiliateConversion::class)->handle($base, 'fraud'))->toThrow(InvalidArgumentException::class, 'reserved by open payout')
+        ->and(fn () => app(ConversionAdministration::class)->transition($base->id, 'rejected'))->toThrow(InvalidArgumentException::class, 'reserved by open payout')
+        ->and($base->fresh()->status->equals(ApprovedConversion::class))->toBeTrue()
+        ->and($upline->fresh()->affiliate_payout_id)->toBe($payout->id);
+
+    app(UpdatePayoutStatus::class)->handle($payout, 'cancelled');
+    app(ConversionAdministration::class)->transition($base->id, 'rejected');
+
+    expect($base->fresh()->status->equals(RejectedConversion::class))->toBeTrue()
+        ->and($upline->fresh()->status->equals(ReversedConversion::class))->toBeTrue()
+        ->and(AffiliateBalance::query()->where('affiliate_id', $upline->affiliate_id)->where('currency', 'USD')->sole()->available_minor)->toBe(0);
+});
+
+test('payout completion rechecks a versioned upline obligation and paid upline reversal claws back once', function (): void {
+    [$base, $upline] = versionedUplineGuardPair();
+    $payout = app(CreatePayout::class)->handle([$upline->id]);
+
+    DB::table($base->getTable())->where('id', $base->id)->update([
+        'metadata' => json_encode(['maturity_hold_reason' => 'out of band'], JSON_THROW_ON_ERROR),
+    ]);
+    expect(fn () => app(UpdatePayoutStatus::class)->handle($payout, 'completed'))->toThrow(PayoutCompletionBlockedException::class, 'maturity hold')
+        ->and($upline->fresh()->status->equals(ApprovedConversion::class))->toBeTrue();
+
+    DB::table($base->getTable())->where('id', $base->id)->update(['metadata' => null]);
+    app(UpdatePayoutStatus::class)->handle($payout, 'completed');
+    expect($upline->fresh()->status->equals(PaidConversion::class))->toBeTrue();
+
+    app(ReverseAffiliateConversion::class)->handle($base, 'chargeback');
+    app(ReverseAffiliateConversion::class)->handle($base, 'retry');
+
+    expect($upline->fresh()->status->equals(ReversedConversion::class))->toBeTrue()
+        ->and(AffiliateConversion::query()->where('parent_conversion_id', $upline->id)->where('conversion_type', 'reversal')->count())->toBe(1)
+        ->and(AffiliateBalance::query()->where('affiliate_id', $upline->affiliate_id)->where('currency', 'USD')->sole()->available_minor)->toBe(-1000);
+});

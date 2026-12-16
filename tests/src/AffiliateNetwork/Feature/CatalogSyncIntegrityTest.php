@@ -426,3 +426,35 @@ it('never removes published offers when remote completeness evidence is malforme
     expect(fn () => app(SyncSiteOffers::class)->execute($site->toRecord(), 'prog-1'))->toThrow(OfferNotFoundException::class);
     expect($offer->fresh()->status)->toBe(OfferStatus::Published);
 });
+
+it('never archives published offers on a terminal page without affirmative completeness', function (): void {
+    $site = remoteSyncSite();
+    bindRemoteCatalog();
+    $phase = 0;
+    Http::fake(['*' => function ($request) use (&$phase) {
+        if (str_ends_with((string) parse_url($request->url(), PHP_URL_PATH), '/programs')) {
+            return Http::response(['data' => [], 'has_more' => false]);
+        }
+
+        if ($phase === 0) {
+            return Http::response(catalogPage([catalogSubject('UNATTESTED', 'https://merchant.test/unattested')]));
+        }
+
+        $payload = catalogPage([]);
+        unset($payload['complete']);
+
+        return Http::response($payload);
+    }]);
+
+    app(SyncSiteOffers::class)->execute($site->toRecord(), 'prog-1');
+    $offer = AffiliateOffer::query()->where('subject_key', 'UNATTESTED')->firstOrFail();
+    $offer->update(['status' => OfferStatus::Published]);
+    $phase = 1;
+
+    foreach ([null, 'prog-1'] as $programId) {
+        $result = app(SyncSiteOffers::class)->execute($site->toRecord(), $programId);
+        expect($result['incomplete'])->toBeTrue()
+            ->and($result['archived'])->toBe(0)
+            ->and($offer->fresh()->status)->toBe(OfferStatus::Published);
+    }
+});

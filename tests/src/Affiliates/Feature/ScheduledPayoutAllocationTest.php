@@ -252,7 +252,7 @@ test('cancelled scheduled payout writes roll back the claim and permit an exact 
         ->and($balance->payout_sequence)->toBe(1);
 })->with(['claim', 'payout', 'event', 'reservation']);
 
-test('released allocations remain provable at their original historical cutoff after reallocation', function (): void {
+test('released allocations remain provable at their original historical cutoff after reallocation', function (string $terminalStatus): void {
     $start = CarbonImmutable::now()->startOfSecond();
     CarbonImmutable::setTestNow($start);
 
@@ -269,7 +269,7 @@ test('released allocations remain provable at their original historical cutoff a
         expect($evidence->forConversion((string) $conversion->id, $before)['allocated_minor'])->toBe(6_000);
 
         CarbonImmutable::setTestNow($start->addSeconds(2));
-        app(UpdatePayoutStatus::class)->handle($firstPayout, 'cancelled');
+        app(UpdatePayoutStatus::class)->handle($firstPayout, $terminalStatus);
 
         expect($conversion->refresh()->affiliate_payout_id)->toBeNull()
             ->and($conversion->released_payout_ids)->toBe([(string) $firstPayout->id])
@@ -286,4 +286,4 @@ test('released allocations remain provable at their original historical cutoff a
     } finally {
         CarbonImmutable::setTestNow();
     }
-});
+})->with(['cancelled', 'failed']);
