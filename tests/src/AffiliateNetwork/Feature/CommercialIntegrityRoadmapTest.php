@@ -740,3 +740,48 @@ it('blocks direct site edits to prepaid balance and funding currency', function 
     expect($site->fresh()->prepaid_balance_minor)->toBe(1000)
         ->and($site->fresh()->budget_currency)->toBe('MYR');
 });
+
+it('credits only funded exposure when correcting a postpaid obligation after a verified deposit', function (): void {
+    $site = roadmapSite(['prepaid_balance_minor' => null, 'budget_currency' => null]);
+    $offer = roadmapOffer($site, ['currency' => null]);
+    $leg = roadmapLeg($offer, 'MIXED-FUNDING', 1000);
+
+    app()->instance(MerchantFundingVerifier::class, new class implements MerchantFundingVerifier
+    {
+        public function verify(string $siteId, string $reference): ?VerifiedMerchantDeposit
+        {
+            return new VerifiedMerchantDeposit($siteId, 'bank', 'TX-MIXED-FUNDING', $reference, 500, 'MYR', CarbonImmutable::now()->subSecond());
+        }
+    });
+    app(RecordMerchantFundingDeposit::class)->execute($site->id, 'DEP-MIXED-FUNDING');
+
+    $adjust = app(AdjustConversionLeg::class);
+    $first = $adjust->execute($leg->id, 'MIXED-DOWN-1', -100, 'correction', null, 900, 'EVID-MIXED-DOWN-1');
+    $replay = $adjust->execute($leg->id, 'MIXED-DOWN-1', -100, 'correction', null, 900, 'EVID-MIXED-DOWN-1');
+
+    expect($replay->id)->toBe($first->id)
+        ->and($site->fresh()->prepaid_balance_minor)->toBe(500)
+        ->and(MerchantFundingMovement::query()->withoutOwnerScope()->where('leg_id', $first->id)->where('type', 'adjustment')->exists())->toBeFalse();
+
+    $up = $adjust->execute($leg->id, 'MIXED-UP', 400, 'correction', null, 1300, 'EVID-MIXED-UP');
+
+    expect($site->fresh()->prepaid_balance_minor)->toBe(100)
+        ->and(MerchantFundingReservation::query()->withoutOwnerScope()->where('leg_id', $up->id)->sole()->funded_minor)->toBe(400);
+
+    $down = $adjust->execute($leg->id, 'MIXED-DOWN-2', -1000, 'correction', null, 300, 'EVID-MIXED-DOWN-2');
+
+    expect($site->fresh()->prepaid_balance_minor)->toBe(200)
+        ->and(MerchantFundingMovement::query()->withoutOwnerScope()->where('leg_id', $down->id)->where('type', 'adjustment')->sole()->amount_minor)->toBe(100);
+
+    $final = $adjust->execute($leg->id, 'MIXED-DOWN-3', -300, 'correction', null, 0, 'EVID-MIXED-DOWN-3');
+
+    expect($site->fresh()->prepaid_balance_minor)->toBe(500)
+        ->and(MerchantFundingMovement::query()->withoutOwnerScope()->where('leg_id', $final->id)->where('type', 'adjustment')->sole()->amount_minor)->toBe(300);
+
+    $reversed = app(ReverseConversionLeg::class)->execute($leg->id, 'refund');
+    $duplicate = app(ReverseConversionLeg::class)->execute($leg->id, 'refund');
+
+    expect($duplicate->id)->toBe($reversed->id)
+        ->and($site->fresh()->prepaid_balance_minor)->toBe(500)
+        ->and(MerchantFundingMovement::query()->withoutOwnerScope()->where('site_id', $site->id)->sum('amount_minor'))->toBe(500);
+});

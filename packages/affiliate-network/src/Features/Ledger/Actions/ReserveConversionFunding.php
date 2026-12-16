@@ -81,7 +81,7 @@ final readonly class ReserveConversionFunding
         $this->recordMovement($siteId, $commissionCurrency, 'reservation', -$commissionMinor, $balance, $legId, $reference, $occurredAt);
     }
 
-    public function adjust(string $offerId, string $siteId, int $commissionDelta, int $payoutDelta, string $commissionCurrency, CarbonImmutable $at, int $connectionIdentity, ?string $reference = null, ?string $legId = null): void
+    public function adjust(string $offerId, string $siteId, int $commissionDelta, int $payoutDelta, string $commissionCurrency, CarbonImmutable $at, int $connectionIdentity, string $rootLegId, ?string $reference = null, ?string $legId = null): void
     {
         $offer = $this->catalog->lockOfferUnscoped($offerId, $connectionIdentity);
         $site = $this->sites->lockSiteUnscoped($siteId, $connectionIdentity);
@@ -114,6 +114,21 @@ final readonly class ReserveConversionFunding
             return;
         }
 
+        if ($commissionDelta < 0) {
+            if ($legId === null) {
+                throw new LogicException('Funding adjustment requires a canonical leg identity.');
+            }
+
+            $credit = $this->refundableFundingMinor($rootLegId, $siteId, $offerId, $commissionCurrency, $commissionDelta);
+
+            if ($credit > 0) {
+                $balance = $this->sites->adjustPrepaidBalance($siteId, $credit);
+                $this->recordMovement($siteId, $commissionCurrency, 'adjustment', $credit, $balance, $legId, $reference, $at);
+            }
+
+            return;
+        }
+
         if ($site->prepaidBalanceMinor === null) {
             if ($commissionDelta > 0 && $legId !== null) {
                 $this->createReservation($siteId, $legId, $commissionCurrency, $commissionDelta, $reference ?? ('adjust:' . $legId), $at, 0);
@@ -132,6 +147,41 @@ final readonly class ReserveConversionFunding
         if ($commissionDelta > 0 && $legId !== null) {
             $this->createReservation($siteId, $legId, $commissionCurrency, $commissionDelta, $reference ?? ('adjust:' . $legId), $at, $commissionDelta);
         }
+    }
+
+    private function refundableFundingMinor(string $rootLegId, string $siteId, string $offerId, string $currency, int $commissionDelta): int
+    {
+        $legs = NetworkConversionLeg::query()->withoutGlobalScopes()
+            ->where('site_id', $siteId)
+            ->where('offer_id', $offerId)
+            ->where('commission_currency', $currency)
+            ->whereIn('status', [LegStatus::Pending->value, LegStatus::Posted->value])
+            ->where(static fn ($query) => $query->whereKey($rootLegId)->orWhere('parent_leg_id', $rootLegId))
+            ->lockForUpdate()
+            ->get(['id', 'parent_leg_id', 'commission_minor']);
+
+        if (! $legs->contains(static fn (NetworkConversionLeg $leg): bool => (string) $leg->getKey() === $rootLegId && $leg->parent_leg_id === null)) {
+            throw new InvalidArgumentException('Funding adjustment requires the original active obligation.');
+        }
+
+        $ids = $legs->modelKeys();
+        $funded = (int) MerchantFundingReservation::query()->withoutOwnerScope()
+            ->where('site_id', $siteId)
+            ->where('currency', $currency)
+            ->whereIn('leg_id', $ids)
+            ->whereIn('status', ['reserved', 'consumed'])
+            ->sum('funded_minor');
+        $credited = (int) MerchantFundingMovement::query()->withoutOwnerScope()
+            ->where('site_id', $siteId)
+            ->where('currency', $currency)
+            ->whereIn('leg_id', $ids)
+            ->where('type', 'adjustment')
+            ->where('amount_minor', '>', 0)
+            ->sum('amount_minor');
+        $remainingFunded = max(0, $funded - $credited);
+        $targetCommission = max(0, (int) $legs->sum('commission_minor') + $commissionDelta);
+
+        return min(abs($commissionDelta), max(0, $remainingFunded - $targetCommission));
     }
 
     public function consume(string $legId, int $connectionIdentity): void
@@ -248,16 +298,27 @@ final readonly class ReserveConversionFunding
             throw new InvalidArgumentException('Commission currency does not match merchant funding currency.');
         }
 
-        $credited = MerchantFundingMovement::query()->withoutOwnerScope()
-            ->where('site_id', $siteId)->where('leg_id', $legId)->where('type', 'adjustment')
-            ->where('amount_minor', abs($commissionMinor))->exists();
+        $movements = MerchantFundingMovement::query()->withoutOwnerScope()
+            ->where('site_id', $siteId)
+            ->where('currency', $currency)
+            ->where('leg_id', $legId);
 
-        if (! $credited) {
+        if ((clone $movements)->where('type', 'adjustment_reversal')->exists()) {
             return;
         }
 
-        $balance = $this->sites->adjustPrepaidBalance($siteId, $commissionMinor);
-        $this->recordMovement($siteId, $currency, 'adjustment_reversal', $commissionMinor, $balance, $legId, 'release-adjustment:' . $legId, $at);
+        $credited = (int) (clone $movements)->where('type', 'adjustment')->where('amount_minor', '>', 0)->sum('amount_minor');
+
+        if ($credited === 0) {
+            return;
+        }
+
+        if ($credited > abs($commissionMinor)) {
+            throw new LogicException('Funding adjustment credit exceeds the original adjustment.');
+        }
+
+        $balance = $this->sites->adjustPrepaidBalance($siteId, -$credited);
+        $this->recordMovement($siteId, $currency, 'adjustment_reversal', -$credited, $balance, $legId, 'release-adjustment:' . $legId, $at);
     }
 
     private function createReservation(string $siteId, ?string $legId, string $currency, int $amountMinor, string $reference, CarbonImmutable $at, int $fundedMinor = 0): void

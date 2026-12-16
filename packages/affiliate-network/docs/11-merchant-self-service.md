@@ -177,3 +177,7 @@ stats, and postback integration settings (catalog URL + token).
 > `aiarmada/filament-affiliates` ships the *affiliate*-facing `Portal*` pages —
 > a different actor from a network merchant. The admin-only
 > `MerchantStatementResource` is not a merchant surface.
+
+### Funding corrections
+
+A verified deposit activates prepaid funding for subsequent obligations; it does not retroactively fund existing postpaid obligations. Positive corrections reserve new funding according to the current funding mode. Negative corrections reduce unfunded exposure first and release prepaid funds only when the corrected net obligation is smaller than the remaining amount actually funded. The original reservation and signed movements are retained, and a full reversal returns only the remaining net prepaid funding. Replayed corrections or reversals cannot create additional prepaid credits.

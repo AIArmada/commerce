@@ -233,6 +233,7 @@ final class AdjustConversionLeg
                 $original->commission_currency,
                 $occurredAt,
                 spl_object_id($connection),
+                (string) $original->getKey(),
                 $adjustmentReference,
                 $adjustmentId,
             );

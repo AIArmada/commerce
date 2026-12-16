@@ -212,7 +212,7 @@ final class ReverseConversionLeg
                     $funding->release((string) $locked->getKey(), $site->id, $locked->commission_currency, (int) $locked->commission_minor, CarbonImmutable::now(), spl_object_id($locked->getConnection()));
                 }
 
-                foreach ($adjustments as $adjustment) {
+                foreach ($adjustments->sortByDesc('commission_minor') as $adjustment) {
                     if ((int) $adjustment->commission_minor !== 0) {
                         $funding->releaseAdjustment((string) $adjustment->getKey(), $site->id, $locked->commission_currency, (int) $adjustment->commission_minor, CarbonImmutable::now(), spl_object_id($locked->getConnection()));
                     }
