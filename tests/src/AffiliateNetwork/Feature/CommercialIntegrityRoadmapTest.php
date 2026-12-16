@@ -890,3 +890,40 @@ it('refuses inconsistent custom ledger receipts for both current and historical 
         ->and(fn () => $query->statementForPeriod((string) $affiliate->getKey(), 'MYR', $leg->occurred_at->subSecond(), CarbonImmutable::now()))
         ->toThrow(RuntimeException::class, 'cannot be attested');
 })->with(['leg', 'reference', 'currency', 'chronology']);
+
+it('reports actual outstanding merchant funding in every statement currency', function (): void {
+    $site = roadmapSite(['prepaid_balance_minor' => 0]);
+
+    foreach ([['MYR', 1000, 1000], ['USD', 1800, 300]] as [$currency, $amount, $received]) {
+        MerchantStatement::create([
+            'owner_type' => $site->owner_type,
+            'owner_id' => $site->owner_id,
+            'site_id' => $site->id,
+            'statement_number' => 'MS-MULTI-' . $currency . '-' . uniqid(),
+            'status' => SettlementStatus::Issued,
+            'currency' => $currency,
+            'period_start' => CarbonImmutable::now()->subMonth(),
+            'period_end' => CarbonImmutable::now()->subDays(10),
+            'leg_count' => 1,
+            'gross_revenue_minor' => $amount * 10,
+            'commission_minor' => $amount,
+            'received_minor' => $received,
+            'fee_minor' => 0,
+            'payout_minor' => $amount,
+            'issued_at' => CarbonImmutable::now()->subDays(10),
+            'due_at' => CarbonImmutable::now()->subDays(5),
+        ]);
+    }
+
+    $summaries = app(MerchantFundingSummaryQuery::class)->execute();
+    $myr = $summaries[$site->id . '|MYR'];
+    $usd = $summaries[$site->id . '|USD'];
+
+    expect($myr['overdue_minor'])->toBe(0)
+        ->and($myr['unresolved_statements'])->toBe(0)
+        ->and($myr['exposure_minor'])->toBe(0)
+        ->and($usd['overdue_minor'])->toBe(1500)
+        ->and($usd['unresolved_statements'])->toBe(1)
+        ->and($usd['exposure_minor'])->toBe(1500)
+        ->and($usd['prepaid_balance_minor'])->toBeNull();
+});
