@@ -190,27 +190,17 @@ final class ApplicationStatusQuery
             ->keyBy(static fn (AffiliateOfferAgreement $agreement): string => (string) $agreement->getKey());
 
         foreach ($agreements as $agreement) {
-            if (! $agreement->isEffectiveAt($at)) {
+            $start = $agreement->effectiveStart();
+
+            if ($start === null || $start->gt($at)) {
                 continue;
             }
 
-            if ($agreement->superseded_by_id !== null) {
-                $next = $agreements->get($agreement->superseded_by_id);
-
-                if ($next === null || $next->accepted_at === null) {
-                    continue;
-                }
-
-                $effectiveUntil = $next->starts_at !== null && $next->starts_at->gt($next->accepted_at)
-                    ? $next->starts_at
-                    : $next->accepted_at;
-
-                if ($at->gte($effectiveUntil)) {
-                    continue;
-                }
+            if ($agreement->terminated_at !== null && $agreement->terminated_at->lte($start)) {
+                continue;
             }
 
-            return $agreement->toTerms();
+            return $agreement->isEffectiveAt($at) ? $agreement->toTerms() : null;
         }
 
         return null;
