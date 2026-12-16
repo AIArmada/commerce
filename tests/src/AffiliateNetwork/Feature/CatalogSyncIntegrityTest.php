@@ -7,6 +7,7 @@ use AIArmada\AffiliateNetwork\Data\OfferStatus;
 use AIArmada\AffiliateNetwork\Data\SiteSyncStatus;
 use AIArmada\AffiliateNetwork\Drivers\RemoteCatalogHttpDriver;
 use AIArmada\AffiliateNetwork\Events\OfferCatalogChanged;
+use AIArmada\AffiliateNetwork\Exceptions\OfferNotFoundException;
 use AIArmada\AffiliateNetwork\Features\Catalog\Actions\SyncSiteOffers;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Sites\Actions\RecordSiteSyncStatus;
@@ -395,4 +396,32 @@ it('reports failed removed-program archival as a partial sync', function (): voi
         ->and($offer->fresh()->status)->toBe(OfferStatus::Draft)
         ->and($site->fresh()->sync_status)->toBe(SiteSyncStatus::Partial)
         ->and($site->fresh()->last_successful_sync_at)->toBeNull();
+});
+
+it('never removes published offers when remote completeness evidence is malformed', function (): void {
+    $site = remoteSyncSite();
+    bindRemoteCatalog();
+    $phase = 0;
+    Http::fake(['*' => function ($request) use (&$phase) {
+        if (str_ends_with($request->url(), '/programs')) {
+            return Http::response(['data' => [], 'complete' => 'false', 'has_more' => false, 'total' => '12']);
+        }
+
+        return Http::response($phase === 0
+            ? catalogPage([catalogSubject('PUBLISHED', 'https://merchant.test/published')])
+            : catalogPage([]) + ['subjects_complete' => 'false', 'subjects_total' => '1']);
+    }]);
+
+    app(SyncSiteOffers::class)->execute($site->toRecord(), 'prog-1');
+    $offer = AffiliateOffer::query()->where('subject_key', 'PUBLISHED')->firstOrFail();
+    $offer->update(['status' => OfferStatus::Published]);
+    $phase = 1;
+
+    $result = app(SyncSiteOffers::class)->execute($site->toRecord());
+    expect($result['failed'])->toBe(1)
+        ->and($result['archived'])->toBe(0)
+        ->and($offer->fresh()->status)->toBe(OfferStatus::Published);
+
+    expect(fn () => app(SyncSiteOffers::class)->execute($site->toRecord(), 'prog-1'))->toThrow(OfferNotFoundException::class);
+    expect($offer->fresh()->status)->toBe(OfferStatus::Published);
 });
