@@ -9,8 +9,10 @@ use AIArmada\Affiliates\Features\Conversions\Api\PayoutConversionSelection;
 use AIArmada\Affiliates\Features\Conversions\Api\PayoutSelectionRecord;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
+use AIArmada\Affiliates\Features\Conversions\Support\ConversionPolicyGate;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use LogicException;
@@ -36,14 +38,13 @@ final readonly class SelectPayoutConversions implements PayoutConversionSelectio
             ->where(static fn ($query) => $query->where('commission_minor', '>', 0)->orWhere(static fn ($adjustments) => $adjustments->where('conversion_type', 'adjustment')->where('commission_minor', '<', 0)))
             ->where('status', ApprovedConversion::value())
             ->whereNull('affiliate_payout_id')
-            ->select(['affiliate_id', 'owner_type', 'owner_id', 'commission_currency', 'payer_reference', 'commission_minor', 'conversion_type'])
             ->orderBy('id');
 
         if ($lockForUpdate) {
             $query->lockForUpdate();
         }
 
-        $rows = $query->toBase()->get();
+        $rows = $query->get();
 
         if ($rows->count() !== count($conversionIds)) {
             throw new InvalidArgumentException('All conversions must be approved and not already linked to a payout.');
@@ -64,6 +65,10 @@ final readonly class SelectPayoutConversions implements PayoutConversionSelectio
         $onlyRewardAwards = true;
 
         foreach ($rows as $row) {
+            if (app(ConversionPolicyGate::class)->payoutBlockReason($row, CarbonImmutable::now()) !== null) {
+                throw new InvalidArgumentException('Conversion is blocked by its accepted policy or maturity hold.');
+            }
+
             if ((string) $row->affiliate_id !== $affiliateId) {
                 throw new InvalidArgumentException('A payout operation may contain conversions for only one affiliate.');
             }
@@ -108,8 +113,7 @@ final readonly class SelectPayoutConversions implements PayoutConversionSelectio
             ->where(static fn ($query) => $query->where('commission_minor', '>', 0)->orWhere(static fn ($adjustments) => $adjustments->where('conversion_type', 'adjustment')->where('commission_minor', '<', 0)))
             ->orderByRaw('CASE WHEN commission_minor < 0 THEN 0 ELSE 1 END')
             ->orderBy('occurred_at')
-            ->orderBy('id')
-            ->select(['id', 'commission_minor']);
+            ->orderBy('id');
 
         if ($lockForUpdate) {
             $query->lockForUpdate();
@@ -118,8 +122,16 @@ final readonly class SelectPayoutConversions implements PayoutConversionSelectio
         $conversionIds = [];
         $amountMinor = 0;
 
-        foreach ($query->toBase()->lazy(1000) as $conversion) {
+        foreach ($query->lazy(1000) as $conversion) {
             $commissionMinor = (int) $conversion->commission_minor;
+
+            if (app(ConversionPolicyGate::class)->payoutBlockReason($conversion, CarbonImmutable::now()) !== null) {
+                if ($commissionMinor < 0) {
+                    return new PayoutAllocation([], 0);
+                }
+
+                continue;
+            }
 
             if ($commissionMinor > $availableMinor - $amountMinor) {
                 break;
