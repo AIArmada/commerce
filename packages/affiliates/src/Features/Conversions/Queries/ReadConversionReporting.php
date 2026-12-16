@@ -15,6 +15,7 @@ use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateReportingReader;
 use AIArmada\Affiliates\States\Active;
 use AIArmada\CommerceSupport\Support\IdentifierExpression;
+use AIArmada\CommerceSupport\Support\MoneyNormalizer;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
@@ -260,8 +261,8 @@ final readonly class ReadConversionReporting implements ConversionReportingReade
         return array_values($rows->map(static fn (stdClass $row): ConversionReportRow => new ConversionReportRow(
             currency: isset($row->currency) ? (string) $row->currency : null,
             conversions: (int) $row->conversions,
-            revenueMinor: (int) $row->revenue_minor,
-            commissionMinor: (int) $row->commission_minor,
+            revenueMinor: MoneyNormalizer::checkedMinor($row->revenue_minor),
+            commissionMinor: MoneyNormalizer::checkedMinor($row->commission_minor),
             affiliateId: isset($row->affiliate_id) ? (string) $row->affiliate_id : null,
             affiliateCode: isset($row->affiliate_code) ? (string) $row->affiliate_code : null,
             affiliateName: isset($row->affiliate_name) ? (string) $row->affiliate_name : null,

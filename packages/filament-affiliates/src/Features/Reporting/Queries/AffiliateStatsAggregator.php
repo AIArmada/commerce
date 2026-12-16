@@ -13,6 +13,7 @@ use AIArmada\Affiliates\States\Active;
 use AIArmada\Affiliates\States\AffiliateStatus;
 use AIArmada\Affiliates\States\Pending;
 use AIArmada\CommerceSupport\Support\CurrencyConverter;
+use AIArmada\CommerceSupport\Support\MoneyNormalizer;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Database\Eloquent\Builder;
@@ -80,9 +81,9 @@ final class AffiliateStatsAggregator
                 : $this->displayCurrency();
 
             $byCurrency[$currency] ??= ['pending_minor' => 0, 'paid_minor' => 0, 'total_minor' => 0];
-            $byCurrency[$currency]['pending_minor'] += (int) $row->pending_commission;
-            $byCurrency[$currency]['paid_minor'] += (int) $row->paid_commission;
-            $byCurrency[$currency]['total_minor'] += (int) $row->total_commission;
+            $byCurrency[$currency]['pending_minor'] = MoneyNormalizer::addMinor($byCurrency[$currency]['pending_minor'], $row->pending_commission);
+            $byCurrency[$currency]['paid_minor'] = MoneyNormalizer::addMinor($byCurrency[$currency]['paid_minor'], $row->paid_commission);
+            $byCurrency[$currency]['total_minor'] = MoneyNormalizer::addMinor($byCurrency[$currency]['total_minor'], $row->total_commission);
             $totalConversions += (int) $row->total;
             $approved += (int) $row->approved;
         }
@@ -128,7 +129,7 @@ final class AffiliateStatsAggregator
         }
 
         $display = $this->displayCurrency();
-        $converter = app(CurrencyConverter::class);
+        $converter = app(CurrencyConverter::class)->forReport();
         $pending = [];
         $paid = [];
         $total = [];

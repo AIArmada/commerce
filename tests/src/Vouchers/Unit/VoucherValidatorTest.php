@@ -363,6 +363,12 @@ test('fails closed for malformed targeting payloads', function (array $targetDef
             ],
         ],
     ]],
+    'negated malformed date' => [[
+        'targeting' => [
+            'mode' => 'custom',
+            'expression' => ['not' => ['type' => 'date_range', 'operator' => 'between', 'start' => 'not-a-date', 'end' => 'also-not-a-date']],
+        ],
+    ]],
     'non-scalar targeting mode' => [[
         'targeting' => [
             'mode' => ['all'],
