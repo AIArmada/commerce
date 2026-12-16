@@ -249,7 +249,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
             throw new InvalidArgumentException('Explicit conversion idempotency keys must be non-empty strings up to 64 characters.');
         }
 
-        if ($customerType !== null && $customerId !== null) {
+        if ($customerId !== null) {
             ConversionCustomerLock::acquire($connection, $affiliate->reference->ownerType, $affiliate->reference->ownerId, $customerType, $customerId);
         }
 
