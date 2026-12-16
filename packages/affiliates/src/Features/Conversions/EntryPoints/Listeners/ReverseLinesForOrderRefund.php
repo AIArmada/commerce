@@ -19,7 +19,7 @@ final readonly class ReverseLinesForOrderRefund
 
     public function handle(OrderRefundRecorded $event): void
     {
-        $refund = OrderRefund::query()->find($event->refundId);
+        $refund = OrderRefund::query()->where('order_id', $event->order->getKey())->find($event->refundId);
 
         if ($refund === null) {
             return;
@@ -46,18 +46,17 @@ final readonly class ReverseLinesForOrderRefund
         }
 
         $order = $event->order;
-        $references = array_values(array_unique(array_filter([
-            $order->order_number,
-            (string) $order->getKey(),
-        ], static fn (?string $value): bool => $value !== null && $value !== '')));
-
         $owner = OwnerContext::fromTypeAndId($event->owner_type, $event->owner_id);
 
-        OwnerContext::withOwner($owner, function () use ($references, $lines, $event): void {
+        OwnerContext::withOwner($owner, function () use ($order, $lines, $event): void {
             $conversions = AffiliateConversion::query()
                 ->forOwner(includeGlobal: true)
-                ->whereIn('external_reference', $references)
-                ->where('conversion_type', 'purchase')
+                ->where('metadata->native_order_commission', true)
+                ->where('metadata->order_id', (string) $order->getKey())
+                ->whereRaw("metadata->>'native_order_owner_type' IS NOT DISTINCT FROM ?", [$event->owner_type])
+                ->whereRaw("metadata->>'native_order_owner_id' IS NOT DISTINCT FROM ?", [$event->owner_id === null ? null : (string) $event->owner_id])
+                ->whereNull('parent_conversion_id')
+                ->whereIn('conversion_type', ['purchase', 'renewal', 'recurring', 'subscription_renewal'])
                 ->whereNotIn('status', [RejectedConversion::value(), ReversedConversion::value()])
                 ->get();
 
@@ -66,7 +65,8 @@ final readonly class ReverseLinesForOrderRefund
                     continue;
                 }
 
-                $this->lineRefunds->reverseLines((string) $conversion->getKey(), $lines, 'order-refund:' . $event->refundId);
+                $conversionOwner = OwnerContext::fromTypeAndId($conversion->owner_type, $conversion->owner_id);
+                OwnerContext::withOwner($conversionOwner, fn () => $this->lineRefunds->reverseLines((string) $conversion->getKey(), $lines, 'order-refund:' . $event->refundId));
             }
         });
     }

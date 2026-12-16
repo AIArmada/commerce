@@ -67,6 +67,10 @@ final readonly class ReverseOrderLineCommission implements OrderLineRefundRevers
 
             [$deltaBasis, $deltaCommission, $lineEvidence, $fullLineRefund] = $this->computeDeltas($locked, $priorAdjustments, $refundedLines);
 
+            if ($lineEvidence === []) {
+                return null;
+            }
+
             if ($deltaCommission > 0 || $deltaBasis > 0) {
                 throw new InvalidArgumentException('Line refund deltas must not be positive.');
             }
@@ -191,15 +195,15 @@ final readonly class ReverseOrderLineCommission implements OrderLineRefundRevers
                 throw new InvalidArgumentException("Conversion has no line [{$key}] to refund.");
             }
 
-            if (! $line->is_eligible) {
-                throw new InvalidArgumentException("Conversion line [{$key}] earned no commission and cannot be refunded.");
-            }
-
             $priorQuantity = $alreadyRefunded[$key]['quantity'] ?? 0;
             $cumulativeQuantity = $priorQuantity + $quantity;
 
             if ($cumulativeQuantity > (int) $line->quantity) {
                 throw new InvalidArgumentException("Refunded quantity for line [{$key}] exceeds the purchased quantity.");
+            }
+
+            if (! $line->is_eligible) {
+                continue;
             }
 
             $targetCommission = self::proportional((int) $line->commission_minor, $cumulativeQuantity, (int) $line->quantity);

@@ -187,6 +187,9 @@ final readonly class RecordCommissionForOrder implements OrderCommissionPipeline
             'metadata' => [
                 'order_id' => $order->id,
                 'order_number' => $order->order_number,
+                'native_order_owner_type' => $order->owner_type,
+                'native_order_owner_id' => $order->owner_id === null ? null : (string) $order->owner_id,
+                'native_order_commission' => true,
             ],
             'occurred_at' => $order->paid_at ?? CarbonImmutable::now(),
         ];
