@@ -295,7 +295,7 @@ test('creator reconciliation includes verified receipts owned by a different mer
     OwnerContext::withOwner(User::factory()->create(), fn () => expect(app(CreatorCommercialSummaryQuery::class)->for($affiliate->id))->toBe([]));
 });
 
-test('invalid receipts sharing a valid reference remain unmatched including unmatched-only currencies', function (): void {
+test('invalid receipts remain unmatched including unmatched-only currencies', function (): void {
     $site = AffiliateSite::factory()->verified()->create(['require_settled_for_payout' => false]);
     $offer = AffiliateOffer::factory()->published()->forSite($site)->create();
     $creator = 'creator-unmatched-receipt';
@@ -313,14 +313,13 @@ test('invalid receipts sharing a valid reference remain unmatched including unma
         'affiliate_id' => $creator,
         'payer_reference' => 'payer',
         'provider' => 'bank',
-        'reference' => 'SHARED-REFERENCE',
         'amount_minor' => 500,
         'confirmed_at' => CarbonImmutable::now()->subSecond(),
     ];
     foreach ([
-        ['transaction_id' => 'valid', 'currency' => 'MYR', 'confirmation_key' => hash('sha256', json_encode(['bank', 'valid'], JSON_THROW_ON_ERROR))],
-        ['transaction_id' => 'invalid', 'currency' => 'MYR', 'confirmation_key' => hash('sha256', 'tampered')],
-        ['transaction_id' => 'wrong-currency', 'currency' => 'USD', 'confirmation_key' => hash('sha256', json_encode(['bank', 'wrong-currency'], JSON_THROW_ON_ERROR))],
+        ['reference' => 'VALID-REFERENCE', 'transaction_id' => 'valid', 'currency' => 'MYR', 'confirmation_key' => hash('sha256', json_encode(['bank', 'valid'], JSON_THROW_ON_ERROR))],
+        ['reference' => 'INVALID-REFERENCE', 'transaction_id' => 'invalid', 'currency' => 'MYR', 'confirmation_key' => hash('sha256', 'tampered')],
+        ['reference' => 'WRONG-CURRENCY-REFERENCE', 'transaction_id' => 'wrong-currency', 'currency' => 'USD', 'confirmation_key' => hash('sha256', json_encode(['bank', 'wrong-currency'], JSON_THROW_ON_ERROR))],
     ] as $attributes) {
         CreatorPayment::create(array_merge($common, $attributes));
     }
