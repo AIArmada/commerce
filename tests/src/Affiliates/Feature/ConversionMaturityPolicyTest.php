@@ -91,6 +91,12 @@ test('event-based qualification and holds gate maturity until resolved', functio
     expect(fn () => $qualification->recordQualificationEvent((string) $conversion->getKey(), 'paid'))
         ->toThrow(InvalidArgumentException::class);
 
+    expect(fn () => $qualification->recordQualificationEvent((string) $conversion->getKey(), 'delivered', CarbonImmutable::now()->subDays(61)))
+        ->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $qualification->recordQualificationEvent((string) $conversion->getKey(), 'delivered', CarbonImmutable::now()->addDay()))
+        ->toThrow(InvalidArgumentException::class)
+        ->and($conversion->fresh()->qualified_at)->toBeNull();
+
     expect($qualification->recordQualificationEvent((string) $conversion->getKey(), 'delivered'))->toBeTrue()
         ->and($conversion->fresh()->qualified_at)->not->toBeNull();
 

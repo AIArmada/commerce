@@ -308,12 +308,14 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
         $weightValues = array_map(static fn (mixed $weight): float => max(0.0, (float) $weight), array_values($weights));
         $exactCommissions = [];
         $exactRevenues = [];
+        $commissionWeights = [];
+        $weightIndices = array_flip($weightKeys);
 
         foreach ($weightKeys as $index => $weightKey) {
             $candidate = $locked[$weightKey] ?? null;
-            $exactCommissions[] = $candidate !== null && $candidate->commercial
-                ? $primaryResolved['commission_minor'] * $weightValues[$index]
-                : 0.0;
+            $commissionWeight = $candidate !== null && $candidate->commercial ? $weightValues[$index] : 0.0;
+            $commissionWeights[] = $commissionWeight;
+            $exactCommissions[] = $primaryResolved['commission_minor'] * $commissionWeight;
             $exactRevenues[] = ($eligibleLineBasis ?? $totalMinor ?? 0) * $weightValues[$index];
         }
 
@@ -323,23 +325,36 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
         $portionRevenuesByAffiliate = array_combine($weightKeys, $portionRevenueList) ?: [];
 
         $portionLinesByAffiliate = [];
+        $portionBasisByAffiliate = [];
 
-        if (is_array($primaryResolved['line_commissions'] ?? null)) {
-            foreach ($primaryResolved['line_commissions'] as $lineKey => $lineCommission) {
-                $exactLines = [];
+        if ($lineCalculation !== null) {
+            $lineKeys = array_map(static fn (array $line): string => (string) $line['key'], $lineCalculation['lines']);
+            $basisWeights = array_map(static fn (array $line): int => $line['is_eligible'] ? (int) $line['basis_minor'] : 0, $lineCalculation['lines']);
+            $lineCommissions = $primaryResolved['line_commissions'];
+            $commissionLineWeights = $lineCommissions === null
+                ? $basisWeights
+                : array_map(static fn (string $key): int => $lineCommissions[$key] ?? 0, $lineKeys);
 
-                foreach ($weightKeys as $index => $weightKey) {
-                    $candidate = $locked[$weightKey] ?? null;
-                    $exactLines[] = $candidate !== null && $candidate->commercial
-                        ? $lineCommission * $weightValues[$index]
-                        : 0.0;
+            if (array_sum($commissionLineWeights) === 0 && array_sum($portionCommissionList) > 0) {
+                foreach ($lineCalculation['lines'] as $index => $line) {
+                    if ($line['is_eligible']) {
+                        $commissionLineWeights[$index] = 1;
+
+                        break;
+                    }
                 }
 
-                $apportioned = MinorApportioner::apportionWeightedTotals($exactLines);
-
-                foreach ($weightKeys as $index => $weightKey) {
-                    $portionLinesByAffiliate[$weightKey][$lineKey] = $apportioned[$index] ?? 0;
+                if (array_sum($commissionLineWeights) === 0) {
+                    throw new LogicException('A positive line commission requires an eligible order line.');
                 }
+            }
+
+            $commissionMatrix = MinorApportioner::apportionMatrix($portionCommissionList, $commissionLineWeights);
+            $basisMatrix = MinorApportioner::apportionMatrix($portionRevenueList, $basisWeights);
+
+            foreach ($weightKeys as $index => $weightKey) {
+                $portionLinesByAffiliate[$weightKey] = array_combine($lineKeys, $commissionMatrix[$index]);
+                $portionBasisByAffiliate[$weightKey] = array_combine($lineKeys, $basisMatrix[$index]);
             }
         }
 
@@ -378,7 +393,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
 
             $owner = OwnerContext::fromTypeAndId($ownerType, $ownerId);
 
-            $outcome = OwnerContext::withOwner($owner, function () use ($idempotencyKey, $affiliate, $subtotalMinor, $totalMinor, $payload, $attribution, $beneficiary, $weight, $affiliateId, $portionRevenue, $conversionType, $eventType, $externalReference, $channel, $autoApprove, $statusEnum, $explicitIdempotencyKey, $cart, $ownerType, $ownerId, $lineCalculation, $eligibleLineBasis, $policySnapshot, $occurredAt, $customerAssignment, $frozenAttribution, $maturityDays, $primaryResolved, $portionCommissionsByAffiliate, $portionLinesByAffiliate, $pricingContext, $customerType, $customerId, $programId): array {
+            $outcome = OwnerContext::withOwner($owner, function () use ($idempotencyKey, $affiliate, $subtotalMinor, $totalMinor, $payload, $attribution, $beneficiary, $weight, $affiliateId, $portionRevenue, $conversionType, $eventType, $externalReference, $channel, $autoApprove, $statusEnum, $explicitIdempotencyKey, $cart, $ownerType, $ownerId, $lineCalculation, $eligibleLineBasis, $policySnapshot, $occurredAt, $customerAssignment, $frozenAttribution, $maturityDays, $primaryResolved, $portionCommissionsByAffiliate, $portionLinesByAffiliate, $portionBasisByAffiliate, $commissionWeights, $weightIndices, $pricingContext, $customerType, $customerId, $programId): array {
                 $existing = AffiliateConversion::query()->forOwner(includeGlobal: true)
                     ->where('idempotency_key', $idempotencyKey)->first();
 
@@ -396,7 +411,8 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
                 $resolved = $primaryResolved;
                 $commissionMinor = $resolved['commission_minor'];
                 $portionCommission = $portionCommissionsByAffiliate[$affiliateId] ?? 0;
-                $portionLineCommissions = $portionLinesByAffiliate[$affiliateId] ?? null;
+                $portionLineCommissions = $portionLinesByAffiliate[$affiliateId] ?? [];
+                $portionLineBasis = $portionBasisByAffiliate[$affiliateId] ?? [];
 
                 $effectiveAutoApprove = $autoApprove
                     && ! ($policySnapshot !== null
@@ -480,7 +496,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
                 }
 
                 if ($lineCalculation !== null) {
-                    $this->persistConversionLines($conversion, $lineCalculation, $portionCommission, $portionLineCommissions);
+                    $this->persistConversionLines($conversion, $lineCalculation, $portionLineCommissions, $portionLineBasis);
                 }
 
                 $budgetReservation = ['commitment_id' => null, 'committed_minor' => 0, 'committed_count' => 0, 'exhausted' => false, 'currency' => mb_strtoupper((string) ($payload['commission_currency'] ?? $affiliate->currency)), 'rate' => null, 'requested_minor' => 0, 'requested_count' => 0, 'shortfall_minor' => 0, 'shortfall_count' => 0];
@@ -566,6 +582,8 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
                     'portion_commission_minor' => $portionCommission,
                     'currency' => mb_strtoupper((string) ($payload['commission_currency'] ?? $affiliate->currency)),
                     'weight' => $weight,
+                    'allocation_weights' => $commissionWeights,
+                    'allocation_index' => $weightIndices[$affiliateId],
                     'fx_evidence' => [
                         'rate_to_base' => $conversion->commission_rate_to_base !== null ? (string) $conversion->commission_rate_to_base : null,
                         'rate_base' => $conversion->commission_rate_base,
@@ -686,13 +704,12 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
 
     /**
      * @param  array{lines: list<array<string, mixed>>, total_basis_minor: int, eligible_basis_minor: int}  $lineCalculation
-     * @param  array<string, int>|null  $portionLineCommissions
+     * @param  array<string, int>  $portionLineCommissions
+     * @param  array<string, int>  $portionLineBasis
      */
-    private function persistConversionLines(AffiliateConversion $conversion, array $lineCalculation, int $portionCommission, ?array $portionLineCommissions = null): void
+    private function persistConversionLines(AffiliateConversion $conversion, array $lineCalculation, array $portionLineCommissions, array $portionLineBasis): void
     {
-        $lineCommissions = $portionLineCommissions ?? $this->lineBasis->distributeCommission($portionCommission, $lineCalculation['lines']);
-
-        foreach ($lineCalculation['lines'] as $index => $line) {
+        foreach ($lineCalculation['lines'] as $line) {
             (new AffiliateConversionLine)->forceFill([
                 'conversion_id' => (string) $conversion->getKey(),
                 'order_line_key' => (string) $line['key'],
@@ -705,10 +722,8 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
                 'discount_minor' => (int) $line['discount_minor'],
                 'tax_minor' => (int) $line['tax_minor'],
                 'shipping_minor' => (int) $line['shipping_minor'],
-                'basis_minor' => (int) $line['basis_minor'],
-                'commission_minor' => $portionLineCommissions !== null
-                    ? ($portionLineCommissions[(string) $line['key']] ?? 0)
-                    : ($lineCommissions[$index] ?? 0),
+                'basis_minor' => $portionLineBasis[(string) $line['key']] ?? 0,
+                'commission_minor' => $portionLineCommissions[(string) $line['key']] ?? 0,
                 'is_eligible' => (bool) $line['is_eligible'],
                 'exclusion_reason' => $line['exclusion_reason'],
                 'net_revenue_minor' => $line['net_revenue_minor'],
