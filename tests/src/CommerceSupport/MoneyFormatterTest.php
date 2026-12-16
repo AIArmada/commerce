@@ -79,3 +79,9 @@ it('formats signed integer boundaries without floating point arithmetic', functi
         ->and(MoneyFormatter::formatMajor(-1, 'USD', 3))->toBe('-$1.000');
     expect(fn (): int => MoneyFormatter::majorToMinor(PHP_INT_MAX, 'USD'))->toThrow(IntegerOverflowException::class);
 });
+
+it('does not render a negative sign when the scaled amount is zero', function (): void {
+    expect(MoneyFormatter::decimalFromMinor(-1, 'USD', 0))->toBe('0')
+        ->and(MoneyFormatter::formatMinor(-49, 'USD', 0))->toBe('$0')
+        ->and(MoneyFormatter::formatMinor(-50, 'USD', 0))->toBe('-$1');
+});

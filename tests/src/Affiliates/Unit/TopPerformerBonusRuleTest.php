@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 use AIArmada\Affiliates\Enums\CommissionRuleType;
 use AIArmada\Affiliates\Enums\CommissionType;
+use AIArmada\Affiliates\Exceptions\FinancialValuationUnavailable;
 use AIArmada\Affiliates\Features\Commissions\Api\PerformanceBonusCalculation;
+use AIArmada\Affiliates\Features\Conversions\Api\PerformanceBonusPosting;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
+use AIArmada\Affiliates\Features\Identity\Api\AffiliateBonusReader;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Settings\AffiliateBonusSettings;
 use AIArmada\Affiliates\States\Active;
@@ -166,7 +169,16 @@ it('honors the caller include global flag instead of overriding it from config',
         ->and($withGlobal)->toHaveCount(2)
         ->and($withGlobal[0]['affiliate_id'])->toBe($globalAffiliate->id)
         ->and($withGlobal[0]['currency'])->toBe('USD')
-        ->and($withGlobal[1]['currency'])->toBe('USD');
+        ->and($withGlobal[1]['currency'])->toBe('USD')
+        ->and($withGlobal[0]['metrics']['cross_scope_preview'])->toBeTrue()
+        ->and($withGlobal[1]['metrics']['cross_scope_preview'])->toBeTrue();
+
+    OwnerContext::withOwner($owner, function () use ($scopedAffiliate, $globalAffiliate, $withGlobal): void {
+        $reader = app(AffiliateBonusReader::class);
+        $ids = array_map(static fn ($candidate): string => $candidate->id, iterator_to_array($reader->candidates(true), false));
+        expect($ids)->toContain($scopedAffiliate->id, $globalAffiliate->id)
+            ->and(fn (): int => app(PerformanceBonusPosting::class)->award($withGlobal))->toThrow(FinancialValuationUnavailable::class, 'Cross-scope bonus previews cannot be posted');
+    });
 
     $suppressed = OwnerContext::withOwner($owner, fn (): mixed => OwnerScopeOverride::withoutIncludeGlobal(
         fn (): array => $engine->calculatePerformanceBonuses(CommissionRuleType::TopPerformer->value, $from, $to, true),

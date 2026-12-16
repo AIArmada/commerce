@@ -8,7 +8,7 @@ use DateTimeInterface;
 
 interface ConversionStatisticsReader
 {
-    public function revenueWindow(string $affiliateId, string $fallbackCurrency, int $connectionIdentity, DateTimeInterface $from, DateTimeInterface $until): ConversionRevenueWindow;
+    public function revenueWindow(string $affiliateId, string $fallbackCurrency, int $connectionIdentity, DateTimeInterface $from, DateTimeInterface $until, bool $includeLifetime = true): ConversionRevenueWindow;
 
     public function balanceAudit(string $affiliateId, string $currency, string $payerReference, int $connectionIdentity): ConversionBalanceAudit;
 
@@ -37,5 +37,5 @@ interface ConversionStatisticsReader
      * @param  list<string>|null  $statuses
      * @return list<ConversionCurrencyTotals>
      */
-    public function totals(string $affiliateId, string $fallbackCurrency, int $connectionIdentity, ?DateTimeInterface $from = null, ?DateTimeInterface $until = null, ?array $statuses = null, bool $includeGlobal = true, bool $inclusiveUntil = false): array;
+    public function totals(string $affiliateId, string $fallbackCurrency, int $connectionIdentity, ?DateTimeInterface $from = null, ?DateTimeInterface $until = null, ?array $statuses = null, bool $includeGlobal = true, bool $inclusiveUntil = false, bool $explicitGlobal = false): array;
 }

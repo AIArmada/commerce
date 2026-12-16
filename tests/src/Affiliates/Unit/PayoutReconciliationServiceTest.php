@@ -379,6 +379,9 @@ describe('PayoutReconciliationQueries', function (): void {
             $result = $this->service->generateReport();
 
             expect($result['summary']['total_amount_minor'])->toBeNull()
+                ->and($result['summary']['completed_amount_minor'])->toBeNull()
+                ->and($result['summary']['failed_amount_minor'])->toBeNull()
+                ->and($result['summary']['pending_amount_minor'])->toBeNull()
                 ->and($result['summary']['converted'])->toBeFalse()
                 ->and($result['by_currency'])->toHaveKeys(['USD', 'MYR']);
         });

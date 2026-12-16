@@ -409,3 +409,33 @@ describe('RankQualificationApi', function (): void {
         });
     });
 });
+
+it('qualifies recent same-currency sales without old foreign lifetime valuation and defers other affiliates', function (): void {
+    $rank = AffiliateRank::create([
+        'name' => 'Recent Sales', 'slug' => 'recent-sales', 'level' => 1,
+        'min_personal_sales' => 100, 'min_team_sales' => 0, 'min_active_downlines' => 0,
+        'commission_rate_basis_points' => 0, 'currency' => 'USD',
+    ]);
+    $other = Affiliate::create([
+        'code' => 'RANK-DEFER-' . uniqid(), 'name' => 'Deferred Affiliate',
+        'status' => Active::class, 'commission_type' => CommissionType::Percentage,
+        'commission_rate' => 1000, 'currency' => 'USD',
+    ]);
+
+    foreach ([
+        [$this->affiliate, 'JPY', CarbonImmutable::now()->subDays(60)],
+        [$this->affiliate, 'USD', CarbonImmutable::now()->subDay()],
+        [$other, 'JPY', CarbonImmutable::now()->subDay()],
+    ] as [$affiliate, $currency, $date]) {
+        AffiliateConversion::create([
+            'affiliate_id' => $affiliate->id, 'affiliate_code' => $affiliate->code,
+            'commission_currency' => $currency, 'value_minor' => 1000, 'commission_minor' => 100,
+            'status' => ApprovedConversion::class, 'occurred_at' => $date,
+        ]);
+    }
+
+    expect($this->service->evaluate((string) $this->affiliate->getKey())?->id)->toBe($rank->id)
+        ->and($this->service->processAllRankUpgrades())->toBe(1)
+        ->and($this->affiliate->fresh()->rank_id)->toBe($rank->id)
+        ->and($other->fresh()->rank_id)->toBeNull();
+});

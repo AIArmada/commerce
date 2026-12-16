@@ -29,14 +29,7 @@ final readonly class ReadAffiliateBonusCandidates implements AffiliateBonusReade
         $ids = array_values(array_unique(array_filter($ids, static fn (string $id): bool => Str::isUuid($id))));
         $currencies = [];
 
-        $query = Affiliate::query()->where('status', Active::$name)->whereCommercialPurpose();
-        $config = OwnerScopeConfigFactory::fromConfig('affiliates.owner');
-
-        if ($config->enabled) {
-            $owner = OwnerContext::resolveConfigured($config);
-            OwnerContext::assertResolvedOrExplicitGlobal($owner);
-            $query = OwnerQuery::applyToEloquentBuilder($query->withoutOwnerScope(), $owner, $includeGlobal);
-        }
+        $query = $this->eligible($includeGlobal);
 
         foreach (array_chunk($ids, 500) as $chunk) {
             foreach ((clone $query)->whereKey($chunk)->pluck('currency', 'id') as $id => $currency) {
@@ -52,7 +45,7 @@ final readonly class ReadAffiliateBonusCandidates implements AffiliateBonusReade
         $parentTable = (new Affiliate)->getTable();
         $children = static function (Builder $query) use ($from, $to, $includeGlobal, $parentTable): void {
             /** @var Builder<Affiliate> $query */
-            $query->forOwner(includeGlobal: $includeGlobal)
+            self::applyScope($query, $includeGlobal)
                 ->whereBetween('created_at', [$from, $to])
                 ->where('status', Active::$name)
                 ->whereCommercialPurpose();
@@ -84,8 +77,26 @@ final readonly class ReadAffiliateBonusCandidates implements AffiliateBonusReade
     /** @return Builder<Affiliate> */
     private function eligible(bool $includeGlobal): Builder
     {
-        return Affiliate::query()->forOwner(includeGlobal: $includeGlobal)
+        return self::applyScope(Affiliate::query(), $includeGlobal)
             ->where('status', Active::$name)
             ->whereCommercialPurpose();
+    }
+
+    /**
+     * @param  Builder<Affiliate>  $query
+     * @return Builder<Affiliate>
+     */
+    private static function applyScope(Builder $query, bool $includeGlobal): Builder
+    {
+        $config = OwnerScopeConfigFactory::fromConfig('affiliates.owner');
+
+        if (! $config->enabled) {
+            return $query;
+        }
+
+        $owner = OwnerContext::resolveConfigured($config);
+        OwnerContext::assertResolvedOrExplicitGlobal($owner);
+
+        return OwnerQuery::applyToEloquentBuilder($query->withoutOwnerScope(), $owner, $includeGlobal);
     }
 }
