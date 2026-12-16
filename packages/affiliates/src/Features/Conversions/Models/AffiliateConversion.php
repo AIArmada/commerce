@@ -316,8 +316,17 @@ class AffiliateConversion extends Model
     protected static function booted(): void
     {
         static::updating(function (self $conversion): void {
-            if ($conversion->isDirty(['released_payout_ids'])) {
+            if ($conversion->isDirty('released_payout_ids')) {
                 throw new LogicException('Released payout allocation evidence is immutable.');
+            }
+
+            if ($conversion->getRawOriginal('affiliate_payout_id') !== null && $conversion->isDirty('affiliate_payout_id')) {
+                throw new LogicException('Payout allocation can only be released by payout settlement.');
+            }
+
+            if (($conversion->getOriginal('released_payout_ids') ?? []) !== []
+                && $conversion->isDirty(['affiliate_id', 'owner_type', 'owner_id', 'payer_reference', 'commission_currency', 'commission_minor', 'occurred_at', 'external_reference', 'conversion_type', 'parent_conversion_id'])) {
+                throw new LogicException('Released payout allocation financial terms are immutable.');
             }
 
             if ($conversion->isDirty(['posting_event_key', 'posting_payload_hash', 'posting_allocation_index', 'posting_allocation_count'])) {
@@ -374,6 +383,13 @@ class AffiliateConversion extends Model
             $originalMetadata = $conversion->getOriginal('metadata') ?? [];
             $metadata = $conversion->metadata ?? [];
 
+            if ($conversion->getOriginal('program_policy_version_id') !== null
+                && ($conversion->getOriginal('channel') === 'upline' || $conversion->channel === 'upline')
+                && ($conversion->isDirty(['channel', 'affiliate_id', 'affiliate_program_id', 'owner_type', 'owner_id', 'commission_currency', 'commission_minor', 'parent_conversion_id'])
+                    || ($metadata['base_conversion'] ?? null) !== ($originalMetadata['base_conversion'] ?? null))) {
+                throw new LogicException('Versioned upline obligation identity and financial terms are immutable.');
+            }
+
             foreach (['native_order_commission', 'order_id', 'native_order_owner_type', 'native_order_owner_id'] as $key) {
                 if ((($originalMetadata['native_order_commission'] ?? false) === true || ($metadata['native_order_commission'] ?? false) === true)
                     && ($originalMetadata[$key] ?? null) !== ($metadata[$key] ?? null)) {
@@ -395,8 +411,8 @@ class AffiliateConversion extends Model
                 throw new LogicException('Recorded commercial posting allocations cannot be deleted.');
             }
 
-            if ($conversion->released_payout_ids !== null && $conversion->released_payout_ids !== []) {
-                throw new LogicException('Released payout allocation evidence cannot be deleted.');
+            if ($conversion->affiliate_payout_id !== null || ($conversion->released_payout_ids ?? []) !== []) {
+                throw new LogicException('Payout allocation evidence cannot be deleted.');
             }
 
             if ($conversion->performance_bonus_key !== null) {
