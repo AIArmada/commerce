@@ -37,7 +37,7 @@ trait DeletesAtomically
                 $this->exists = $wasExisting;
             } elseif ($wasExisting && ! $this->exists && (is_string($originalKey) || is_int($originalKey))) {
                 try {
-                    $this->exists = $this->newModelQuery()->whereKey($originalKey)->exists();
+                    $this->exists = $this->newModelQuery()->whereKey($originalKey)->getQuery()->useWritePdo()->exists();
                 } catch (Throwable) {
                 }
             }
