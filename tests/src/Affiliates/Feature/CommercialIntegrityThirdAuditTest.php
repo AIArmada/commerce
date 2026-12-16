@@ -13,6 +13,7 @@ use AIArmada\Affiliates\Features\Conversions\Api\CartConversionRecording;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionDecisionReader;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
+use AIArmada\Affiliates\Features\Conversions\States\PaidConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Payouts\Api\PayoutAllocationEvidence;
 use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayout;
@@ -489,6 +490,10 @@ test('payout allocation evidence distinguishes allocated from verified paid and 
         'paid_at' => CarbonImmutable::now()->subHour(),
         'settlement_confirmation_key' => 'THD-SETTLE-1',
         'settlement_evidence' => ['bank_ref' => 'BANK-1'],
+    ])->save();
+    $conversion->forceFill([
+        'status' => PaidConversion::class,
+        'paid_at' => CarbonImmutable::now()->subHour(),
     ])->save();
 
     $verified = $evidence->forSourceReference('THD-SRC-1');

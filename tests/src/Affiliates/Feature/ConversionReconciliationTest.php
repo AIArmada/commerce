@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use AIArmada\Affiliates\Enums\CommissionType;
+use AIArmada\Affiliates\Enums\ProgramStatus;
 use AIArmada\Affiliates\Features\Conversions\Actions\ApplyConversionAccounting;
 use AIArmada\Affiliates\Features\Conversions\Api\AuthoritativeConversionSource;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionReconciliation;
@@ -11,6 +13,7 @@ use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
 use AIArmada\Affiliates\Features\Conversions\States\PendingConversion;
 use AIArmada\Affiliates\Features\Conversions\States\QualifiedConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\States\Active;
 use Carbon\CarbonImmutable;
 
@@ -62,6 +65,14 @@ function bindReconSource(array $rows): void
 
 test('missing conversions are recorded once and recovered from evidence idempotently', function (): void {
     $affiliate = reconAffiliate('REC001');
+    $program = AffiliateProgram::create([
+        'name' => 'Reconciliation Program',
+        'slug' => 'reconciliation-program-' . uniqid(),
+        'status' => ProgramStatus::Active,
+        'commission_type' => CommissionType::Percentage,
+        'default_commission_rate_basis_points' => 1000,
+        'currency' => 'USD',
+    ]);
 
     bindReconSource([[
         'external_reference' => 'REC-MISSING-1',
@@ -69,6 +80,8 @@ test('missing conversions are recorded once and recovered from evidence idempote
         'value_minor' => 10000,
         'commission_minor' => 1000,
         'currency' => 'USD',
+        'program_id' => (string) $program->getKey(),
+        'occurred_at' => CarbonImmutable::now()->subDay()->toIso8601String(),
     ]]);
 
     $reconciliation = app(ConversionReconciliation::class);

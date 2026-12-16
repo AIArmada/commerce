@@ -18,11 +18,14 @@ See `Features/Programs/Api/MerchantCatalog::snapshotById()` for the implementati
 
 ## Endpoints
 
-- `GET /api/affiliates/programs` — active + public programs only.
+- `GET /api/affiliates/programs` — active + public programs only. Supports `limit`
+  (1–500) and opaque `cursor`, returning the paged envelope below.
 - `GET /api/affiliates/programs/{id}/catalog` — `v2` DTO: base rate,
   per-subject `effective` rate (deterministic product/category/program rules
   folded in), plus `variable_extras` (volume tiers, promotions) listed
   separately and never folded into the flat rate, and program creatives.
+  Supports `limit` and `cursor`; the response carries `next_cursor`, `has_more`,
+  `complete`, `subjects_total`, `subjects_complete`, and `revision`.
 
 > **warning**
 > The catalog routes live inside the existing API auth group (bearer token
@@ -55,17 +58,38 @@ class ProductPromotables implements PromotableProviderInterface
 {
     public function type(): string { return 'product'; }
 
-    public function list(?string $programId = null): iterable
+    public function manifest(?string $programId = null): array
     {
-        return [
-            ['subject_key' => 'SKU-1', 'title' => 'Widget', 'url' => 'https://site/x/sku-1',
-             'amount_minor' => 9900, 'context' => ['product_id' => 'SKU-1', 'category' => 'tools']],
-        ];
+        return ['revision' => hash('sha256', 'product-catalog-v1'), 'total' => 1];
+    }
+
+    public function page(?string $programId = null, ?string $afterSubjectKey = null, int $limit = 100): array
+    {
+        if ($afterSubjectKey !== null) {
+            return [];
+        }
+
+        return [[
+            'subject_key' => 'SKU-1', 'title' => 'Widget', 'url' => 'https://site/x/sku-1',
+            'amount_minor' => 9900, 'context' => ['product_id' => 'SKU-1', 'category' => 'tools'],
+        ]];
     }
 }
 
 app(PromotableRegistry::class)->register(new ProductPromotables);
 ```
+
+Provider types are unique. `manifest()` attests the full-set `revision` and
+`total`; return null values only when the source cannot attest them. `page()`
+is a bounded keyset ordered by `subject_key` strictly after `$afterSubjectKey`
+and returns at most `$limit` rows; malformed, unordered, duplicate-type or
+over-limit pages fail closed. When any provider cannot attest its manifest, the
+producer serves one bounded safe-partial page with `complete=false`,
+`has_more=false`, and no continuation cursor. Without a provider, fallback
+subjects derive from at most 500 active product/category rules and 5,000
+subjects; exceeding either bound also marks the catalog as safe-partial rather
+than silently truncating. `CallbackPromotableProvider` accepts manifest and
+page callbacks for either contract.
 
 > **warning**
 > Snapshot uses `getApplicableRules()` + base math only. It never calls
@@ -96,11 +120,20 @@ merchant's public disk; replacement/deletion takes effect on the next sync.
 
 `MerchantCatalog::availableProgramsPage(?string $cursor, int $limit)` returns keyset-paged
 programs ordered by program id (limit clamped to 1..500) with `next_cursor`, `has_more`,
-`complete` (true only on the final page), `total`, and a `revision` token that changes
-whenever the set changes. `MerchantCatalog::subjectsPage($programId, ?string $cursor, int $limit)`
+`complete` (true only on the final page), `total`, and a `revision` digest covering the
+listed program terms. `MerchantCatalog::subjectsPage($programId, ?string $cursor, int $limit)`
 pages program subjects ordered by (`subject_type`, `subject_key`) with the same envelope.
-Both reads are owner-scoped through the program owner boundary. Snapshot payloads carry
-`revision`, `subjects_total`, and `subjects_complete`; when `subjects_complete` is false,
-page subjects with `subjectsPage` instead of treating the snapshot list as exhaustive.
-Mirrors must page until `complete` is true and verify `total`/`revision` stability across
-pages instead of slicing a capped list locally.
+Both reads are owner-scoped through the program owner boundary.
+
+Snapshot and subject-page envelopes share one canonical `revision` covering the program
+terms, subject identity/content (including provider revisions), active rule definitions
+and resolved effective quotes, volume tiers, active promotions, creatives/media assets,
+and program policy version terms. `total` is the authoritative subject count when the
+source is attested. `complete` is true only on the final page of an exhaustively attested
+source. An unattestable or bounded-partial source returns `complete=false`, `has_more=false`,
+`next_cursor=null`, with `total`/`revision` describing only the bounded safe-partial sample;
+consumers must treat that response as incomplete and never archive missing offers from it.
+Snapshots carry `revision`, `subjects_total`, `subjects_complete`, `next_cursor`, `has_more`,
+and `complete`; when `subjects_complete` is false, page subjects with `subjectsPage` instead
+of treating the snapshot list as exhaustive. Mirrors must page until `complete` is true and
+verify `total`/`revision` stability across pages instead of slicing a capped list locally.

@@ -283,7 +283,23 @@ discrepancies (`missing_conversion`, `duplicate_conversion`, `incorrect_amount`,
 `missing_refund_reversal`, `overdue_processing`). Run
 `php artisan affiliates:reconcile-conversions` on a schedule; resolve discrepancies from the
 admin UI or `ConversionReconciliation::resolve($discrepancyId, $evidenceClaimId)` — recovery
-only posts evidence-backed conversions/adjustments and never invents identities.
+only posts canonical evidence-backed conversions/adjustments and never invents identities.
+
+Authoritative rows may include `program_id`, `occurred_at`, `event_type`, `conversion_type`,
+`channel`, `origin`, `source_scope`, `source_ref`, `accepted_external_leg_id`,
+`scope_reference`, and `claimant_reference` in addition to the core sale and refund amounts.
+Fresh evidence must match the stored owner tuple, affiliate, program, event and source
+identity exactly; ambiguous or conflicting rows stay unresolved. Missing-conversion recovery
+requires a program and occurrence time, records through the canonical recorder without an
+explicit commission override, checks the resulting frozen-policy pricing and identity
+against the authoritative terms before committing, and uses the same canonical event
+idempotency key as native posting. Rejected or reversed existing events are never reopened
+or duplicated. Incorrect amounts correct both commission and value deltas from the original
+basis; refund recovery qualifies only exact-identity negative adjustments and ignores
+positive corrections. Supplying `evidenceClaimId` requires the claim's latest accepted
+evidence to be corroborated for the exact event, currency, verified amount, claimant and
+merchant scope. Discrepancies hash their evidence and actual condition, so changed evidence
+or a recurring mismatch after resolution creates a new open discrepancy record.
 
 ### Direct Recording
 

@@ -91,6 +91,7 @@ return new class extends Migration
             $table->uuid('affiliate_id')->nullable()->index();
             $table->string('external_reference', 120)->nullable()->index();
             $table->char('idempotency_key', 64)->unique();
+            $table->char('evidence_hash', 64)->index();
             $table->jsonb('expected')->nullable();
             $table->jsonb('actual')->nullable();
             $table->uuid('evidence_claim_id')->nullable()->index();

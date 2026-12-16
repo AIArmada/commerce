@@ -414,6 +414,9 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
                     'upline_levels' => $payload['upline_levels'] ?? $attribution?->uplineLevels,
                     'external_reference' => $externalReference,
                     'conversion_type' => $conversionType,
+                    'event_type' => is_string($payload['event_type'] ?? null) && mb_trim($payload['event_type']) !== ''
+                        ? mb_trim($payload['event_type'])
+                        : 'purchase',
                     'subtotal_minor' => $subtotalMinor ?? 0,
                     'value_minor' => $portionRevenue,
                     'commission_minor' => $portionCommission,
@@ -1062,12 +1065,16 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
             ]);
         }
 
+        $channelSeed = is_string($externalReference) && mb_trim($externalReference) !== ''
+            ? ''
+            : (is_string($channel) ? $channel : '');
+
         return hash('sha256', implode('|', [
             $ownerType ?? '',
             $ownerId ?? '',
             $affiliateId,
             $conversionType,
-            is_string($channel) ? $channel : '',
+            $channelSeed,
             $seed,
         ]));
     }

@@ -23,6 +23,7 @@ use LogicException;
  * @property string|null $affiliate_id
  * @property string|null $external_reference
  * @property string $idempotency_key
+ * @property string|null $evidence_hash
  * @property array<string, mixed>|null $expected
  * @property array<string, mixed>|null $actual
  * @property string|null $evidence_claim_id
@@ -50,6 +51,7 @@ class AffiliateReconciliationDiscrepancy extends Model
         'affiliate_id',
         'external_reference',
         'idempotency_key',
+        'evidence_hash',
         'expected',
         'actual',
         'evidence_claim_id',

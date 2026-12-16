@@ -15,15 +15,25 @@ use AIArmada\Affiliates\Features\Conversions\States\PaidConversion;
 use AIArmada\Affiliates\Features\Conversions\States\QualifiedConversion;
 use AIArmada\Affiliates\Features\Conversions\States\RejectedConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ReversedConversion;
-use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramReferenceReader;
+use AIArmada\CommerceSupport\Support\OwnerBatchRunner;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Carbon\CarbonImmutable;
+use DateTimeInterface;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Collection;
 use InvalidArgumentException;
 use LogicException;
+use Throwable;
 
 final readonly class ReconcileAffiliateConversions implements ConversionReconciliation
 {
+    private const array EFFECTIVE_ADJUSTMENT_STATUSES = ['pending', 'qualified', 'approved', 'paid'];
+
     public function __construct(
         private AuthoritativeConversionSource $source,
         private ApplyConversionAccounting $accounting,
@@ -43,7 +53,8 @@ final readonly class ReconcileAffiliateConversions implements ConversionReconcil
             });
         }
 
-        $created += $this->reconcileOverdue();
+        $created += (int) (new OwnerBatchRunner([AffiliateConversion::class]))
+            ->run(fn (): int => $this->reconcileOverdue());
 
         return $created;
     }
@@ -57,7 +68,7 @@ final readonly class ReconcileAffiliateConversions implements ConversionReconcil
 
         return $connection->transaction(function () use ($discrepancyId, $evidenceClaimId): array {
             $discrepancy = AffiliateReconciliationDiscrepancy::query()
-                ->forOwner(includeGlobal: true)
+                ->forOwner()
                 ->whereKey($discrepancyId)
                 ->lockForUpdate()
                 ->firstOrFail();
@@ -69,17 +80,16 @@ final readonly class ReconcileAffiliateConversions implements ConversionReconcil
                     return is_array($discrepancy->resolution) ? $discrepancy->resolution : ['already_resolved' => true];
                 }
 
-                if ($evidenceClaimId !== null
-                    && ! app(ConversionEvidenceClaims::class)->existsInCurrentOwnerScope($evidenceClaimId)) {
-                    return ['action' => 'unresolved', 'reason' => 'evidence claim not found'];
-                }
-
                 $fresh = $discrepancy->kind === 'overdue_processing'
                     ? ($discrepancy->expected ?? [])
                     : $this->freshExpected($discrepancy);
 
                 if ($fresh === null) {
                     return ['action' => 'unresolved', 'reason' => 'authoritative evidence no longer reported'];
+                }
+
+                if ($evidenceClaimId !== null && ! $this->claimIsAdmissible($fresh, $evidenceClaimId)) {
+                    return ['action' => 'unresolved', 'reason' => 'evidence claim is not admissible for this discrepancy'];
                 }
 
                 $resolution = match ($discrepancy->kind) {
@@ -107,6 +117,36 @@ final readonly class ReconcileAffiliateConversions implements ConversionReconcil
         }, attempts: 3);
     }
 
+    /** @param array<string, mixed> $expected */
+    private function claimIsAdmissible(array $expected, string $claimId): bool
+    {
+        $claimant = $expected['claimant_reference'] ?? null;
+        $scope = $expected['scope_reference'] ?? null;
+        $externalReference = $expected['external_reference'] ?? null;
+        $eventType = $expected['event_type'] ?? 'purchase';
+        $currency = $expected['currency'] ?? null;
+        $verifiedMinor = $expected['value_minor'] ?? null;
+
+        if (! is_string($claimant) || $claimant === ''
+            || ! is_string($scope) || $scope === ''
+            || ! is_string($externalReference) || $externalReference === ''
+            || ! is_string($eventType) || $eventType === ''
+            || ! is_string($currency) || $currency === ''
+            || ! is_int($verifiedMinor) || $verifiedMinor < 0) {
+            return false;
+        }
+
+        return app(ConversionEvidenceClaims::class)->admissibleEvidence(
+            $claimId,
+            $externalReference,
+            $eventType,
+            $currency,
+            $verifiedMinor,
+            $claimant,
+            $scope,
+        ) !== null;
+    }
+
     /**
      * @param  array<string, mixed>  $row
      * @return array<string, mixed>
@@ -125,6 +165,43 @@ final readonly class ReconcileAffiliateConversions implements ConversionReconcil
             }
         }
 
+        $ownerType = is_string($row['owner_type'] ?? null) && mb_trim($row['owner_type']) !== ''
+            ? mb_trim($row['owner_type'])
+            : null;
+        $ownerId = null;
+
+        if (($row['owner_id'] ?? null) !== null) {
+            if (! is_string($row['owner_id']) && ! is_int($row['owner_id'])) {
+                throw new InvalidArgumentException('Authoritative conversion owner identity is invalid.');
+            }
+
+            $ownerId = mb_trim((string) $row['owner_id']);
+
+            if ($ownerId === '') {
+                throw new InvalidArgumentException('Authoritative conversion owner identity is invalid.');
+            }
+        }
+
+        if (($ownerType === null) !== ($ownerId === null)) {
+            throw new InvalidArgumentException('Authoritative conversion owner tuple is incomplete.');
+        }
+
+        $occurredAt = null;
+
+        if (array_key_exists('occurred_at', $row) && $row['occurred_at'] !== null && $row['occurred_at'] !== '') {
+            if ($row['occurred_at'] instanceof DateTimeInterface) {
+                $occurredAt = CarbonImmutable::instance($row['occurred_at'])->utc()->toIso8601String();
+            } elseif (is_string($row['occurred_at'])) {
+                $occurredAt = CarbonImmutable::parse(mb_trim($row['occurred_at']))->utc()->toIso8601String();
+            } else {
+                throw new InvalidArgumentException('Authoritative conversion occurred_at is invalid.');
+            }
+        }
+
+        $optional = fn (string $key): ?string => is_string($row[$key] ?? null) && mb_trim($row[$key]) !== ''
+            ? mb_trim($row[$key])
+            : null;
+
         return [
             'external_reference' => mb_trim($row['external_reference']),
             'affiliate_id' => mb_trim($row['affiliate_id']),
@@ -133,29 +210,41 @@ final readonly class ReconcileAffiliateConversions implements ConversionReconcil
             'currency' => mb_strtoupper(mb_trim($row['currency'])),
             'refunded_value_minor' => isset($row['refunded_value_minor']) && is_numeric($row['refunded_value_minor']) ? (int) $row['refunded_value_minor'] : null,
             'refunded_commission_minor' => isset($row['refunded_commission_minor']) && is_numeric($row['refunded_commission_minor']) ? (int) $row['refunded_commission_minor'] : null,
-            'occurred_at' => is_string($row['occurred_at'] ?? null) ? $row['occurred_at'] : null,
-            'program_id' => is_string($row['program_id'] ?? null) && mb_trim($row['program_id']) !== '' ? mb_trim($row['program_id']) : null,
-            'owner_type' => is_string($row['owner_type'] ?? null) ? $row['owner_type'] : null,
-            'owner_id' => isset($row['owner_id']) && is_numeric($row['owner_id']) ? (string) $row['owner_id'] : (is_string($row['owner_id'] ?? null) ? $row['owner_id'] : null),
+            'occurred_at' => $occurredAt,
+            'program_id' => $optional('program_id'),
+            'owner_type' => $ownerType,
+            'owner_id' => $ownerId,
+            'event_type' => $optional('event_type'),
+            'conversion_type' => $optional('conversion_type'),
+            'channel' => $optional('channel'),
+            'origin' => $optional('origin'),
+            'source_scope' => $optional('source_scope'),
+            'source_ref' => $optional('source_ref'),
+            'accepted_external_leg_id' => $optional('accepted_external_leg_id'),
+            'scope_reference' => $optional('scope_reference'),
+            'claimant_reference' => $optional('claimant_reference'),
         ];
     }
 
     /** @param array<string, mixed> $expected */
     private function reconcileRow(array $expected): int
     {
-        $purchases = AffiliateConversion::query()
-            ->forOwner(includeGlobal: true)
+        $conversionType = is_string($expected['conversion_type'] ?? null) ? $expected['conversion_type'] : 'purchase';
+        $query = $this->ownerScopedConversions($expected['owner_type'], $expected['owner_id'])
             ->where('external_reference', $expected['external_reference'])
             ->where('affiliate_id', $expected['affiliate_id'])
-            ->where('conversion_type', 'purchase')
-            ->get();
+            ->where('conversion_type', $conversionType)
+            ->orderBy('id');
 
-        $active = $purchases->filter(fn (AffiliateConversion $c): bool => ! $c->status->equals(RejectedConversion::class));
+        $purchases = $query->get();
+        $active = $purchases->filter(fn (AffiliateConversion $conversion): bool => ! $conversion->status->equals(RejectedConversion::class));
 
         if ($active->count() > 1) {
+            $ids = $active->map(static fn (AffiliateConversion $conversion): string => (string) $conversion->getKey())->sort()->values()->all();
+
             return (int) $this->recordDiscrepancy('duplicate_conversion', $expected, [
-                'conversion_ids' => $active->map(static fn (AffiliateConversion $c): string => (string) $c->getKey())->all(),
-                'count' => $active->count(),
+                'conversion_ids' => $ids,
+                'count' => count($ids),
             ], $active->first());
         }
 
@@ -165,13 +254,11 @@ final readonly class ReconcileAffiliateConversions implements ConversionReconcil
             return (int) $this->recordDiscrepancy('missing_conversion', $expected, null, null);
         }
 
-        $adjustments = AffiliateConversion::query()
-            ->where('parent_conversion_id', $conversion->getKey())
-            ->where('conversion_type', 'adjustment')
-            ->get();
-
-        $netCommission = (int) $conversion->commission_minor + (int) $adjustments->sum('commission_minor');
-        $netValue = (int) $conversion->value_minor + (int) $adjustments->sum('value_minor');
+        $adjustments = $this->effectiveAdjustments($conversion);
+        $adjustmentCommission = (int) $adjustments->sum('commission_minor');
+        $adjustmentValue = (int) $adjustments->sum('value_minor');
+        $netCommission = (int) $conversion->commission_minor + $adjustmentCommission;
+        $netValue = (int) $conversion->value_minor + $adjustmentValue;
         $isReversed = $conversion->status->equals(ReversedConversion::class);
 
         if (mb_strtoupper((string) $conversion->commission_currency) !== $expected['currency']) {
@@ -182,7 +269,7 @@ final readonly class ReconcileAffiliateConversions implements ConversionReconcil
             ], $conversion);
         }
 
-        if (($expected['program_id'] ?? null) !== null
+        if ($expected['program_id'] !== null
             && (string) $conversion->affiliate_program_id !== (string) $expected['program_id']) {
             return (int) $this->recordDiscrepancy('incorrect_amount', $expected, [
                 'program_id' => $conversion->affiliate_program_id,
@@ -191,33 +278,53 @@ final readonly class ReconcileAffiliateConversions implements ConversionReconcil
             ], $conversion);
         }
 
-        if ($netValue !== $expected['value_minor']) {
-            return (int) $this->recordDiscrepancy('incorrect_amount', $expected, [
-                'net_value_minor' => $netValue,
-                'expected_value_minor' => $expected['value_minor'],
-                'conversion_id' => (string) $conversion->getKey(),
-            ], $conversion);
-        }
-
-        if (! $isReversed && $netCommission !== $expected['commission_minor']) {
-            return (int) $this->recordDiscrepancy('incorrect_amount', $expected, [
-                'net_commission_minor' => $netCommission,
-                'conversion_id' => (string) $conversion->getKey(),
-            ], $conversion);
-        }
-
-        $expectedRefund = $expected['refunded_commission_minor'];
-
-        if (! $isReversed && $expectedRefund !== null && $expectedRefund > 0) {
-            $reversedCommission = abs((int) $adjustments->sum('commission_minor'));
-
-            if ($reversedCommission < $expectedRefund) {
-                return (int) $this->recordDiscrepancy('missing_refund_reversal', $expected, [
-                    'reversed_commission_minor' => $reversedCommission,
-                    'expected_refunded_commission_minor' => $expectedRefund,
+        foreach (['source_scope', 'source_ref', 'accepted_external_leg_id', 'event_type'] as $field) {
+            if ($expected[$field] !== null && (string) $conversion->getAttribute($field) !== (string) $expected[$field]) {
+                return (int) $this->recordDiscrepancy('incorrect_amount', $expected, [
+                    $field => $conversion->getAttribute($field),
+                    'expected_' . $field => $expected[$field],
                     'conversion_id' => (string) $conversion->getKey(),
                 ], $conversion);
             }
+        }
+
+        $qualifiedCommission = $this->qualifiedRefundMinor($conversion, 'commission_minor');
+        $qualifiedValue = $this->qualifiedRefundMinor($conversion, 'value_minor');
+        $expectedRefundCommission = max(0, (int) ($expected['refunded_commission_minor'] ?? 0));
+        $expectedRefundValue = max(0, (int) ($expected['refunded_value_minor'] ?? 0));
+
+        if (! $isReversed
+            && (($expectedRefundCommission > 0 && $qualifiedCommission < $expectedRefundCommission)
+                || ($expectedRefundValue > 0 && $qualifiedValue < $expectedRefundValue))) {
+            return (int) $this->recordDiscrepancy('missing_refund_reversal', $expected, [
+                'reversed_commission_minor' => $qualifiedCommission,
+                'reversed_value_minor' => $qualifiedValue,
+                'expected_refunded_commission_minor' => $expectedRefundCommission,
+                'expected_refunded_value_minor' => $expectedRefundValue,
+                'conversion_id' => (string) $conversion->getKey(),
+            ], $conversion);
+        }
+
+        $expectedNetValue = $isReversed
+            ? $expected['value_minor']
+            : $expected['value_minor'] - $expectedRefundValue;
+
+        if ($netValue !== $expectedNetValue) {
+            return (int) $this->recordDiscrepancy('incorrect_amount', $expected, [
+                'net_value_minor' => $netValue,
+                'expected_value_minor' => $expectedNetValue,
+                'conversion_id' => (string) $conversion->getKey(),
+            ], $conversion);
+        }
+
+        $expectedNetCommission = $expected['commission_minor'] - $expectedRefundCommission;
+
+        if (! $isReversed && $netCommission !== $expectedNetCommission) {
+            return (int) $this->recordDiscrepancy('incorrect_amount', $expected, [
+                'net_commission_minor' => $netCommission,
+                'expected_commission_minor' => $expectedNetCommission,
+                'conversion_id' => (string) $conversion->getKey(),
+            ], $conversion);
         }
 
         return 0;
@@ -248,9 +355,19 @@ final readonly class ReconcileAffiliateConversions implements ConversionReconcil
                     'currency' => (string) $conversion->commission_currency,
                     'refunded_value_minor' => null,
                     'refunded_commission_minor' => null,
-                    'occurred_at' => $conversion->occurred_at?->toIso8601String(),
+                    'occurred_at' => $conversion->occurred_at?->utc()->toIso8601String(),
+                    'program_id' => $conversion->affiliate_program_id,
                     'owner_type' => $conversion->owner_type,
                     'owner_id' => $conversion->owner_id === null ? null : (string) $conversion->owner_id,
+                    'event_type' => $conversion->event_type,
+                    'conversion_type' => $conversion->conversion_type,
+                    'channel' => $conversion->channel,
+                    'origin' => $conversion->origin,
+                    'source_scope' => $conversion->source_scope,
+                    'source_ref' => $conversion->source_ref,
+                    'accepted_external_leg_id' => $conversion->accepted_external_leg_id,
+                    'scope_reference' => null,
+                    'claimant_reference' => null,
                 ];
 
                 return (int) $this->recordDiscrepancy('overdue_processing', $expected, [
@@ -275,64 +392,108 @@ final readonly class ReconcileAffiliateConversions implements ConversionReconcil
             ? (string) $conversion->owner_id
             : ($expected['owner_id'] ?? null);
 
-        $idempotencyKey = hash('sha256', implode('|', [
-            $kind,
-            $ownerType ?? 'global',
-            $ownerId ?? 'global',
-            (string) ($expected['external_reference'] ?? ''),
-            (string) ($expected['affiliate_id'] ?? ''),
-            $conversion === null ? '' : (string) $conversion->getKey(),
-        ]));
-
-        $existing = AffiliateReconciliationDiscrepancy::query()
-            ->forOwner(includeGlobal: true)
-            ->where('idempotency_key', $idempotencyKey)
-            ->first();
-
-        if ($existing !== null) {
-            return false;
+        if ($conversion !== null && $conversion->owner_id === null && ($expected['owner_id'] ?? null) !== null) {
+            $ownerId = $expected['owner_id'];
         }
 
-        $discrepancy = new AffiliateReconciliationDiscrepancy;
-        $discrepancy->forceFill([
+        $evidenceHash = hash('sha256', $this->canonicalJson([
             'kind' => $kind,
-            'status' => 'open',
+            'owner_type' => $ownerType ?? 'global',
+            'owner_id' => $ownerId ?? 'global',
             'conversion_id' => $conversion === null ? null : (string) $conversion->getKey(),
-            'affiliate_id' => isset($expected['affiliate_id']) && is_string($expected['affiliate_id']) ? $expected['affiliate_id'] : ($conversion?->affiliate_id),
-            'external_reference' => isset($expected['external_reference']) && is_string($expected['external_reference']) ? $expected['external_reference'] : null,
-            'idempotency_key' => $idempotencyKey,
             'expected' => $expected,
             'actual' => $actual,
-            'owner_type' => $ownerType,
-            'owner_id' => $ownerId,
-        ]);
+        ]));
 
-        try {
-            $discrepancy->save();
-        } catch (QueryException $exception) {
-            if ((string) ($exception->errorInfo[0] ?? $exception->getCode()) === '23505') {
+        for ($attempt = 0; $attempt < 3; $attempt++) {
+            $existingOpen = AffiliateReconciliationDiscrepancy::query()
+                ->withoutOwnerScope()
+                ->where('evidence_hash', $evidenceHash)
+                ->where('status', 'open')
+                ->first();
+
+            if ($existingOpen !== null) {
                 return false;
             }
 
-            throw $exception;
+            $sequence = AffiliateReconciliationDiscrepancy::query()
+                ->withoutOwnerScope()
+                ->where('evidence_hash', $evidenceHash)
+                ->count() + 1;
+            $idempotencyKey = hash('sha256', implode('|', ['reconciliation-discrepancy', $evidenceHash, (string) $sequence]));
+
+            $discrepancy = new AffiliateReconciliationDiscrepancy;
+            $discrepancy->forceFill([
+                'kind' => $kind,
+                'status' => 'open',
+                'conversion_id' => $conversion === null ? null : (string) $conversion->getKey(),
+                'affiliate_id' => isset($expected['affiliate_id']) && is_string($expected['affiliate_id']) ? $expected['affiliate_id'] : ($conversion?->affiliate_id),
+                'external_reference' => isset($expected['external_reference']) && is_string($expected['external_reference']) ? $expected['external_reference'] : null,
+                'idempotency_key' => $idempotencyKey,
+                'evidence_hash' => $evidenceHash,
+                'expected' => $expected,
+                'actual' => $actual,
+                'owner_type' => $ownerType,
+                'owner_id' => $ownerId,
+            ]);
+
+            try {
+                $discrepancy->save();
+
+                return true;
+            } catch (QueryException $exception) {
+                if ((string) ($exception->errorInfo[0] ?? $exception->getCode()) !== '23505') {
+                    throw $exception;
+                }
+            }
         }
 
-        return true;
+        return false;
     }
 
     /** @return array<string, mixed>|null */
     private function freshExpected(AffiliateReconciliationDiscrepancy $discrepancy): ?array
     {
-        $affiliateId = $discrepancy->affiliate_id ?? ($discrepancy->expected['affiliate_id'] ?? null);
+        $stored = is_array($discrepancy->expected) ? $discrepancy->expected : [];
+        $identity = $this->expectedIdentity($stored);
+        $matches = [];
 
         foreach ($this->source->expectedSales() as $row) {
-            if (mb_trim((string) ($row['external_reference'] ?? '')) === (string) $discrepancy->external_reference
-                && mb_trim((string) ($row['affiliate_id'] ?? '')) === (string) $affiliateId) {
-                return $this->normalizeRow($row);
+            $normalized = $this->normalizeRow($row);
+
+            if ($this->expectedIdentity($normalized) === $identity) {
+                $matches[] = $normalized;
             }
         }
 
-        return null;
+        return count($matches) === 1 ? $matches[0] : null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     * @return array<string, mixed>
+     */
+    private function expectedIdentity(array $row): array
+    {
+        $value = static fn (string $key): ?string => is_string($row[$key] ?? null) && mb_trim($row[$key]) !== ''
+            ? mb_trim($row[$key])
+            : null;
+        $ownerId = $row['owner_id'] ?? null;
+
+        return [
+            'external_reference' => $value('external_reference'),
+            'affiliate_id' => $value('affiliate_id'),
+            'owner_type' => $value('owner_type'),
+            'owner_id' => $ownerId === null ? null : (string) $ownerId,
+            'program_id' => $value('program_id'),
+            'event_type' => $value('event_type'),
+            'conversion_type' => $value('conversion_type'),
+            'source_scope' => $value('source_scope'),
+            'source_ref' => $value('source_ref'),
+            'accepted_external_leg_id' => $value('accepted_external_leg_id'),
+            'scope_reference' => $value('scope_reference'),
+            'claimant_reference' => $value('claimant_reference'),
+        ];
     }
 
     /**
@@ -341,51 +502,213 @@ final readonly class ReconcileAffiliateConversions implements ConversionReconcil
      */
     private function recoverMissingConversion(AffiliateReconciliationDiscrepancy $discrepancy, array $expected): array
     {
-        $affiliateId = $expected['affiliate_id'] ?? $discrepancy->affiliate_id;
+        $affiliateId = $expected['affiliate_id'] ?? null;
+        $programId = $expected['program_id'] ?? null;
+        $occurredAtRaw = $expected['occurred_at'] ?? null;
+        $currency = $expected['currency'] ?? null;
+        $valueMinor = $expected['value_minor'] ?? null;
+        $commissionMinor = $expected['commission_minor'] ?? null;
+        $conversionType = is_string($expected['conversion_type'] ?? null) ? $expected['conversion_type'] : 'purchase';
+        $eventType = is_string($expected['event_type'] ?? null) && $expected['event_type'] !== '' ? $expected['event_type'] : 'purchase';
 
-        if (! is_string($affiliateId) || $affiliateId === '') {
-            return ['action' => 'unresolved', 'reason' => 'missing authoritative affiliate evidence'];
+        if (! is_string($affiliateId) || $affiliateId === ''
+            || ! is_string($currency) || $currency === ''
+            || ! is_int($valueMinor) || $valueMinor < 0
+            || ! is_int($commissionMinor) || $commissionMinor < 0) {
+            return ['action' => 'unresolved', 'reason' => 'authoritative conversion identity or commission terms are incomplete'];
         }
 
-        $existing = AffiliateConversion::query()
-            ->forOwner(includeGlobal: true)
+        if (($expected['source_scope'] ?? null) !== null || ($expected['accepted_external_leg_id'] ?? null) !== null) {
+            return ['action' => 'unresolved', 'reason' => 'canonical recorder cannot attest external source scope or accepted leg identity'];
+        }
+
+        $occurredAt = null;
+
+        if (is_string($occurredAtRaw) && $occurredAtRaw !== '') {
+            try {
+                $occurredAt = CarbonImmutable::parse($occurredAtRaw)->utc();
+            } catch (Throwable) {
+                return ['action' => 'unresolved', 'reason' => 'authoritative occurrence time is invalid'];
+            }
+
+            if ($occurredAt->greaterThan(CarbonImmutable::now())) {
+                return ['action' => 'unresolved', 'reason' => 'authoritative occurrence time is in the future'];
+            }
+        }
+
+        $existingRows = $this->ownerScopedConversions($expected['owner_type'], $expected['owner_id'])
             ->where('external_reference', $discrepancy->external_reference)
             ->where('affiliate_id', $affiliateId)
-            ->where('conversion_type', 'purchase')
-            ->where('status', '!=', RejectedConversion::value())
-            ->first();
+            ->where('conversion_type', $conversionType)
+            ->orderBy('id')
+            ->get();
+        $nonRejected = $existingRows->filter(fn (AffiliateConversion $conversion): bool => ! $conversion->status->equals(RejectedConversion::class));
 
-        if ($existing !== null) {
+        if ($nonRejected->count() > 1) {
+            return ['action' => 'unresolved', 'reason' => 'authoritative event matches multiple existing conversions'];
+        }
+
+        $existing = $nonRejected->first();
+
+        if ($existing instanceof AffiliateConversion) {
+            if ($existing->status->equals(ReversedConversion::class)) {
+                return ['action' => 'unresolved', 'reason' => 'authoritative event is bound to a reversed conversion'];
+            }
+
+            if (! $this->matchesAvailableExpectedTerms($existing, $expected, $conversionType, $currency, $valueMinor, $commissionMinor, $occurredAt, $programId)) {
+                return ['action' => 'unresolved', 'reason' => 'existing conversion conflicts with authoritative identity or terms'];
+            }
+
             return ['action' => 'already_exists', 'conversion_id' => (string) $existing->getKey()];
         }
 
-        if (Affiliate::query()->forOwner(includeGlobal: true)->whereKey($affiliateId)->doesntExist()) {
+        if ($existingRows->contains(fn (AffiliateConversion $conversion): bool => $conversion->status->equals(RejectedConversion::class))) {
+            return ['action' => 'unresolved', 'reason' => 'authoritative event is bound to a rejected conversion'];
+        }
+
+        if (! is_string($programId) || $programId === '' || $occurredAt === null) {
+            return ['action' => 'unresolved', 'reason' => 'authoritative conversion identity or commission terms are incomplete'];
+        }
+
+        $connection = (new AffiliateConversion)->getConnection();
+        $connectionId = spl_object_id($connection);
+
+        if (app(AffiliateProfileReader::class)->find($affiliateId, $connectionId, includeGlobal: OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled ? false : true) === null) {
             return ['action' => 'unresolved', 'reason' => 'authoritative affiliate is unknown'];
         }
 
-        $recorded = app(RecordAffiliateConversion::class)->recordForOrderPayload([
-            'affiliate_id' => $affiliateId,
-            'external_reference' => $discrepancy->external_reference,
-            'affiliate_program_id' => $expected['program_id'] ?? null,
-            'conversion_type' => 'purchase',
-            'origin' => 'reconciliation',
-            'idempotency_key' => 'reconciliation-recovery-' . mb_substr($discrepancy->idempotency_key, 0, 40),
-            'commission' => (int) ($expected['commission_minor'] ?? 0),
-            'subtotal' => (int) ($expected['value_minor'] ?? 0),
-            'total' => (int) ($expected['value_minor'] ?? 0),
-            'commission_currency' => (string) ($expected['currency'] ?? 'MYR'),
-            'occurred_at' => isset($expected['occurred_at']) && is_string($expected['occurred_at']) ? CarbonImmutable::parse($expected['occurred_at']) : CarbonImmutable::now(),
-            'metadata' => [
-                'reconciliation_discrepancy_id' => (string) $discrepancy->getKey(),
-                'recovered_from_evidence' => $expected,
-            ],
-        ]);
-
-        if ($recorded === null) {
-            return ['action' => 'unresolved', 'reason' => 'canonical recorder declined the recovery'];
+        if (! app(ProgramReferenceReader::class)->existsForOwner($programId, $expected['owner_type'], $expected['owner_id'], $connectionId, false)) {
+            return ['action' => 'unresolved', 'reason' => 'authoritative program is unknown'];
         }
 
-        return ['action' => 'created_conversion', 'conversion_id' => $recorded->id];
+        try {
+            $createdId = $connection->transaction(function () use ($discrepancy, $expected, $affiliateId, $programId, $occurredAt, $currency, $valueMinor, $conversionType, $eventType, $commissionMinor): string {
+                $payload = [
+                    'affiliate_id' => $affiliateId,
+                    'affiliate_program_id' => $programId,
+                    'external_reference' => $discrepancy->external_reference,
+                    'conversion_type' => $conversionType,
+                    'event_type' => $eventType,
+                    'subtotal' => $valueMinor,
+                    'total' => $valueMinor,
+                    'commission_currency' => $currency,
+                    'occurred_at' => $occurredAt,
+                    'metadata' => [
+                        'reconciliation_discrepancy_id' => (string) $discrepancy->getKey(),
+                        'recovered_from_evidence' => $expected,
+                    ],
+                ];
+
+                foreach (['channel', 'origin', 'source_ref'] as $key) {
+                    if (($expected[$key] ?? null) !== null) {
+                        $payload[$key] = $expected[$key];
+                    }
+                }
+
+                $recorded = app(RecordAffiliateConversion::class)->recordForOrderPayload($payload);
+
+                if ($recorded === null) {
+                    throw new LogicException('canonical recorder declined the recovery');
+                }
+
+                $model = AffiliateConversion::query()
+                    ->withoutOwnerScope()
+                    ->whereKey($recorded->id)
+                    ->first();
+
+                if (! $model instanceof AffiliateConversion
+                    || $model->status->equals(RejectedConversion::class)
+                    || $model->status->equals(ReversedConversion::class)
+                    || ! $this->matchesExpectedConversion($model, $expected, $programId, $conversionType, $eventType, $occurredAt, $currency, $valueMinor, $commissionMinor)) {
+                    throw new LogicException('canonical pricing or identity does not match authoritative evidence');
+                }
+
+                return (string) $model->getKey();
+            }, attempts: 1);
+        } catch (InvalidArgumentException | LogicException | ModelNotFoundException $exception) {
+            return ['action' => 'unresolved', 'reason' => 'canonical recovery rejected evidence: ' . $exception->getMessage()];
+        }
+
+        return ['action' => 'created_conversion', 'conversion_id' => $createdId];
+    }
+
+    /**
+     * @param  array<string, mixed>  $expected
+     */
+    private function matchesAvailableExpectedTerms(
+        AffiliateConversion $conversion,
+        array $expected,
+        string $conversionType,
+        string $currency,
+        int $valueMinor,
+        int $commissionMinor,
+        ?CarbonImmutable $occurredAt,
+        ?string $programId,
+    ): bool {
+        if ((string) $conversion->affiliate_id !== (string) $expected['affiliate_id']
+            || $conversion->conversion_type !== $conversionType
+            || mb_strtoupper((string) $conversion->commission_currency) !== mb_strtoupper($currency)
+            || (int) $conversion->value_minor !== $valueMinor
+            || (int) $conversion->commission_minor !== $commissionMinor
+            || ! $this->sameOwner($conversion->owner_type, $conversion->owner_id, $expected['owner_type'], $expected['owner_id'])) {
+            return false;
+        }
+
+        if ($programId !== null && (string) $conversion->affiliate_program_id !== $programId) {
+            return false;
+        }
+
+        if ($occurredAt !== null && ($conversion->occurred_at === null || ! $conversion->occurred_at->utc()->equalTo($occurredAt))) {
+            return false;
+        }
+
+        if (($expected['event_type'] ?? null) !== null && (string) $conversion->event_type !== (string) $expected['event_type']) {
+            return false;
+        }
+
+        foreach (['source_ref', 'origin'] as $field) {
+            if (($expected[$field] ?? null) !== null && (string) $conversion->getAttribute($field) !== (string) $expected[$field]) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * @param  array<string, mixed>  $expected
+     */
+    private function matchesExpectedConversion(
+        AffiliateConversion $conversion,
+        array $expected,
+        string $programId,
+        string $conversionType,
+        string $eventType,
+        CarbonImmutable $occurredAt,
+        string $currency,
+        int $valueMinor,
+        int $commissionMinor,
+    ): bool {
+        if ((string) $conversion->affiliate_id !== (string) $expected['affiliate_id']
+            || $conversion->conversion_type !== $conversionType
+            || (string) $conversion->affiliate_program_id !== $programId
+            || $conversion->event_type !== $eventType
+            || mb_strtoupper((string) $conversion->commission_currency) !== mb_strtoupper($currency)
+            || (int) $conversion->value_minor !== $valueMinor
+            || (int) $conversion->commission_minor !== $commissionMinor
+            || $conversion->occurred_at === null
+            || ! $conversion->occurred_at->utc()->equalTo($occurredAt)
+            || ! $this->sameOwner($conversion->owner_type, $conversion->owner_id, $expected['owner_type'], $expected['owner_id'])) {
+            return false;
+        }
+
+        foreach (['source_ref', 'origin'] as $field) {
+            if (($expected[$field] ?? null) !== null && (string) $conversion->getAttribute($field) !== (string) $expected[$field]) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -394,28 +717,30 @@ final readonly class ReconcileAffiliateConversions implements ConversionReconcil
      */
     private function recoverIncorrectAmount(AffiliateReconciliationDiscrepancy $discrepancy, array $expected): array
     {
-        $conversion = $this->lockedConversion($discrepancy);
-
+        $conversion = $this->lockedConversion($discrepancy, $expected);
         $guard = $this->adjustmentGuard($conversion, $expected);
 
         if ($guard !== null) {
             return $guard;
         }
 
-        $adjustments = AffiliateConversion::query()
-            ->where('parent_conversion_id', $conversion->getKey())
-            ->where('conversion_type', 'adjustment')
-            ->lockForUpdate()
-            ->get();
+        $adjustments = $this->effectiveAdjustments($conversion);
+        $currentNetCommission = (int) $conversion->commission_minor + (int) $adjustments->sum('commission_minor');
+        $currentNetValue = (int) $conversion->value_minor + (int) $adjustments->sum('value_minor');
+        $targetCommission = (int) $expected['commission_minor'] - max(0, (int) ($expected['refunded_commission_minor'] ?? 0));
+        $targetValue = (int) $expected['value_minor'] - max(0, (int) ($expected['refunded_value_minor'] ?? 0));
+        $deltaCommission = $targetCommission - $currentNetCommission;
+        $deltaValue = $targetValue - $currentNetValue;
 
-        $net = (int) $conversion->commission_minor + (int) $adjustments->sum('commission_minor');
-        $delta = (int) ($expected['commission_minor'] ?? 0) - $net;
+        if ($targetCommission < 0 || $targetValue < 0) {
+            return ['action' => 'unresolved', 'reason' => 'authoritative net terms are invalid'];
+        }
 
-        if ($delta === 0) {
+        if ($deltaCommission === 0 && $deltaValue === 0) {
             return ['action' => 'already_correct', 'conversion_id' => (string) $conversion->getKey()];
         }
 
-        return $this->createAdjustment($discrepancy, $conversion, $delta, 0, 'incorrect_amount_correction');
+        return $this->createAdjustment($discrepancy, $conversion, $deltaCommission, $deltaValue, 'incorrect_amount_correction');
     }
 
     /**
@@ -424,33 +749,25 @@ final readonly class ReconcileAffiliateConversions implements ConversionReconcil
      */
     private function recoverMissingRefund(AffiliateReconciliationDiscrepancy $discrepancy, array $expected): array
     {
-        $conversion = $this->lockedConversion($discrepancy);
-
+        $conversion = $this->lockedConversion($discrepancy, $expected);
         $guard = $this->adjustmentGuard($conversion, $expected);
 
         if ($guard !== null) {
             return $guard;
         }
 
-        $adjustments = AffiliateConversion::query()
-            ->where('parent_conversion_id', $conversion->getKey())
-            ->where('conversion_type', 'adjustment')
-            ->lockForUpdate()
-            ->get();
+        $targetCommission = max(0, (int) ($expected['refunded_commission_minor'] ?? 0));
+        $targetValue = max(0, (int) ($expected['refunded_value_minor'] ?? 0));
+        $qualifiedCommission = $this->qualifiedRefundMinor($conversion, 'commission_minor');
+        $qualifiedValue = $this->qualifiedRefundMinor($conversion, 'value_minor');
+        $deltaCommission = -max(0, $targetCommission - $qualifiedCommission);
+        $deltaValue = -max(0, $targetValue - $qualifiedValue);
 
-        $alreadyReversed = abs((int) $adjustments->sum('commission_minor'));
-        $target = (int) ($expected['refunded_commission_minor'] ?? 0);
-        $delta = -max(0, $target - $alreadyReversed);
-
-        if ($delta === 0) {
+        if ($deltaCommission === 0 && $deltaValue === 0) {
             return ['action' => 'already_reversed', 'conversion_id' => (string) $conversion->getKey()];
         }
 
-        $valueDelta = isset($expected['refunded_value_minor']) && is_numeric($expected['refunded_value_minor'])
-            ? -abs(((int) $expected['refunded_value_minor']) - abs((int) $adjustments->sum('value_minor')))
-            : 0;
-
-        return $this->createAdjustment($discrepancy, $conversion, $delta, $valueDelta, 'missing_refund_reversal');
+        return $this->createAdjustment($discrepancy, $conversion, $deltaCommission, $deltaValue, 'missing_refund_reversal');
     }
 
     /** @return array<string, mixed> */
@@ -480,6 +797,12 @@ final readonly class ReconcileAffiliateConversions implements ConversionReconcil
             return ['action' => 'unresolved', 'reason' => 'program mismatch requires manual review', 'conversion_id' => (string) $conversion->getKey()];
         }
 
+        foreach (['source_scope', 'source_ref', 'accepted_external_leg_id', 'event_type'] as $field) {
+            if (($expected[$field] ?? null) !== null && (string) $conversion->getAttribute($field) !== (string) $expected[$field]) {
+                return ['action' => 'unresolved', 'reason' => $field . ' mismatch requires manual review', 'conversion_id' => (string) $conversion->getKey()];
+            }
+        }
+
         if ($conversion->status->equals(RejectedConversion::class) || $conversion->status->equals(ReversedConversion::class)) {
             return ['action' => 'unresolved', 'reason' => 'conversion state cannot be adjusted', 'conversion_id' => (string) $conversion->getKey()];
         }
@@ -487,13 +810,16 @@ final readonly class ReconcileAffiliateConversions implements ConversionReconcil
         return null;
     }
 
-    private function lockedConversion(AffiliateReconciliationDiscrepancy $discrepancy): AffiliateConversion
+    /** @param array<string, mixed> $expected */
+    private function lockedConversion(AffiliateReconciliationDiscrepancy $discrepancy, array $expected): AffiliateConversion
     {
         if ($discrepancy->conversion_id === null) {
             throw new LogicException('Discrepancy has no linked conversion to correct.');
         }
 
-        $conversion = AffiliateConversion::forOwner()
+        $ownerType = $discrepancy->owner_type;
+        $ownerId = $discrepancy->owner_id;
+        $conversion = $this->ownerScopedConversions($ownerType, $ownerId)
             ->whereKey($discrepancy->conversion_id)
             ->lockForUpdate()
             ->firstOrFail();
@@ -554,7 +880,7 @@ final readonly class ReconcileAffiliateConversions implements ConversionReconcil
                 throw $exception;
             }
 
-            $existing = AffiliateConversion::query()->where('idempotency_key', $adjustment->idempotency_key)->firstOrFail();
+            $existing = AffiliateConversion::query()->withoutOwnerScope()->where('idempotency_key', $adjustment->idempotency_key)->firstOrFail();
 
             return ['action' => 'already_adjusted', 'conversion_id' => (string) $existing->getKey()];
         }
@@ -562,5 +888,90 @@ final readonly class ReconcileAffiliateConversions implements ConversionReconcil
         $this->accounting->applyAdjustment($adjustment, $conversion);
 
         return ['action' => 'created_adjustment', 'adjustment_id' => (string) $adjustment->getKey(), 'conversion_id' => (string) $conversion->getKey()];
+    }
+
+    /** @return Collection<int, AffiliateConversion> */
+    private function effectiveAdjustments(AffiliateConversion $conversion)
+    {
+        return $this->adjustmentChildrenQuery($conversion)->get();
+    }
+
+    private function qualifiedRefundMinor(AffiliateConversion $conversion, string $column): int
+    {
+        if (! in_array($column, ['commission_minor', 'value_minor'], true)) {
+            throw new LogicException('Unsupported refund column.');
+        }
+
+        $total = 0;
+
+        foreach ($this->adjustmentChildrenQuery($conversion)->get([$column]) as $child) {
+            $amount = (int) $child->getAttribute($column);
+
+            if ($amount < 0) {
+                $total += abs($amount);
+            }
+        }
+
+        return $total;
+    }
+
+    /** @return Builder<AffiliateConversion> */
+    private function adjustmentChildrenQuery(AffiliateConversion $conversion): Builder
+    {
+        $query = AffiliateConversion::query()
+            ->withoutOwnerScope()
+            ->where('parent_conversion_id', $conversion->getKey())
+            ->where('conversion_type', 'adjustment')
+            ->whereIn('status', self::EFFECTIVE_ADJUSTMENT_STATUSES)
+            ->whereRaw('UPPER(commission_currency) = ?', [mb_strtoupper((string) $conversion->commission_currency)])
+            ->where('payer_reference', (string) $conversion->payer_reference);
+
+        if ($conversion->owner_type === null || $conversion->owner_id === null) {
+            $query->whereNull('owner_type')->whereNull('owner_id');
+        } else {
+            $query->where('owner_type', $conversion->owner_type)->where('owner_id', (string) $conversion->owner_id);
+        }
+
+        return $query;
+    }
+
+    /** @return Builder<AffiliateConversion> */
+    private function ownerScopedConversions(?string $ownerType, string | int | null $ownerId): Builder
+    {
+        $query = AffiliateConversion::query()->withoutOwnerScope();
+
+        if ($ownerType === null || $ownerId === null) {
+            return $query->whereNull('owner_type')->whereNull('owner_id');
+        }
+
+        return $query->where('owner_type', $ownerType)->where('owner_id', (string) $ownerId);
+    }
+
+    private function sameOwner(?string $leftType, string | int | null $leftId, ?string $rightType, string | int | null $rightId): bool
+    {
+        if ($leftType !== $rightType) {
+            return false;
+        }
+
+        return ($leftId === null ? null : (string) $leftId) === ($rightId === null ? null : (string) $rightId);
+    }
+
+    private function canonicalJson(mixed $value): string
+    {
+        $normalize = static function (mixed $item) use (&$normalize): mixed {
+            if (! is_array($item)) {
+                return $item;
+            }
+
+            if (array_is_list($item)) {
+                return array_map($normalize, $item);
+            }
+
+            ksort($item, SORT_STRING);
+
+            return array_map($normalize, $item);
+        };
+
+        return json_encode($normalize($value), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
     }
 }

@@ -453,19 +453,34 @@ reconciliation (for example the Network `AffiliateLedger`):
 
 ```php
 use AIArmada\Affiliates\Features\Payouts\Api\PayoutAllocationEvidence;
+use Carbon\CarbonImmutable;
 
 $evidence = app(PayoutAllocationEvidence::class);
-$row = $evidence->forConversion($conversionId);          // ?array
-$rows = $evidence->forSourceReference($externalReference); // list<array>
+$row = $evidence->forConversion($conversionId);                          // ?array
+$rows = $evidence->forSourceReference($externalReference);               // list<array>
+$historical = $evidence->forSourceReference($externalReference, CarbonImmutable::parse('2026-06-30T23:59:59Z'));
 ```
 
-Each row reports the conversion and source reference, affiliate/program, owner tuple,
-currency, commission, allocated amount (linked non-cancelled/non-failed payout),
-`verified_paid_minor` (only for a completed payout carrying settlement confirmation
-evidence and `paid_at` — approved or fulfilled states never count as paid), reversed
-amount from adjustment children, net, and a state of `unallocated`, `allocated`,
-`verified_paid`, `partially_reversed`, or `reversed`, with `allocated_at`,
-`verified_paid_at`, and an `as_of` timestamp. Reads are owner-scoped; there is no second
-ledger and no cross-owner payout linkage is ever reported.
+Every row carries exact conversion/source identity: `conversion_id`, `conversion_type`,
+`event_type`, `origin`, `source_reference`, `accepted_external_leg_id`, `source_ref`,
+`source_scope`, `affiliate_id`, `program_id`, `payer_reference`, owner tuple and `currency`.
+Reads are exact current-owner scoped (`forOwner()`); global or cross-owner rows are never
+returned. Each row also reports `commission_minor`, signed `adjustment_minor` and
+`reversal_minor` from direct children matching the same owner, payer, currency and active
+adjustment statuses (rejected or other-currency children are ignored), `reversed_minor`,
+`net_minor`, `allocated_minor`, `verified_paid_minor`, `allocation_valid`, payout identity
+fields, `occurred_at`, and the read's `as_of`.
+
+`verified_paid_minor` is nonzero only for a completed payout carrying a non-empty
+settlement confirmation key, non-empty settlement evidence and `paid_at`, where the
+conversion itself is settled (`Paid` or later `Reversed` with `paid_at`), and the payout's
+payee, owner, affiliate, payer, currency, conversion count and total all match the full
+linked conversion allocation. Completed status alone, missing settlement proof, an
+out-of-band attached conversion, or an Approved conversion is never reported as paid.
+Historical `as_of` before `paid_at` returns `allocated` with zero verified payment.
+`state` is one of `unallocated`, `allocated`, `verified_paid`, `partially_reversed`,
+`reversed`, `rejected`, or `verified_adjustment`; negative linked adjustments are reported
+as verified adjustments rather than positive payments. Reads are owner-scoped; there is no
+second ledger and no cross-owner payout linkage is ever reported.
 
 Provider polling must independently match the operation and payout identity, destination, net amount, currency and provider reference. Stripe polling rejects reversed or partially reversed transfers and ambiguous transfer-group results. PayPal polling requires the matching single payout item and its transaction status, not merely a successful batch. Missing or conflicting proof leaves settlement unresolved. Stripe transfer confirmation establishes delivery to the connected account, not a separate bank deposit. Manual and externally reported settlement still require a distinct independent verification contract.
