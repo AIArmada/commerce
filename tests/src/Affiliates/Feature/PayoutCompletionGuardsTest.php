@@ -40,6 +40,7 @@ use AIArmada\FilamentAffiliates\Features\Conversions\EntryPoints\Filament\Resour
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 
 function createCompletionGuardAffiliate(string $status = Active::class): Affiliate
 {
@@ -982,6 +983,8 @@ function versionedUplineGuardPair(): array
 test('base hold blocks upline reservation and open upline payout blocks base mutation', function (): void {
     [$base, $upline] = versionedUplineGuardPair();
     $qualification = app(ConversionQualification::class);
+    expect(fn () => $upline->fresh()->update(['metadata' => ['base_conversion' => (string) Str::uuid()]]))
+        ->toThrow(LogicException::class, 'upline obligation identity');
     $qualification->placeHold($base->id, 'investigation');
 
     expect(fn () => app(CreatePayout::class)->handle([$upline->id]))->toThrow(InvalidArgumentException::class);

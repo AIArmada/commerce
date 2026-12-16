@@ -266,14 +266,18 @@ test('released allocations remain provable at their original historical cutoff a
         $conversion = AffiliateConversion::query()->where('affiliate_payout_id', $firstPayout->id)->orderBy('occurred_at')->firstOrFail();
         $before = $start->addSecond();
 
-        expect($evidence->forConversion((string) $conversion->id, $before)['allocated_minor'])->toBe(6_000);
+        expect($evidence->forConversion((string) $conversion->id, $before)['allocated_minor'])->toBe(6_000)
+            ->and(fn () => $conversion->fresh()->update(['affiliate_payout_id' => null]))->toThrow(LogicException::class, 'released by payout settlement')
+            ->and(fn () => $conversion->fresh()->delete())->toThrow(LogicException::class, 'allocation evidence cannot be deleted');
 
         CarbonImmutable::setTestNow($start->addSeconds(2));
         app(UpdatePayoutStatus::class)->handle($firstPayout, $terminalStatus);
 
         expect($conversion->refresh()->affiliate_payout_id)->toBeNull()
             ->and($conversion->released_payout_ids)->toBe([(string) $firstPayout->id])
-            ->and($balance->refresh()->available_minor)->toBe(10_000);
+            ->and($balance->refresh()->available_minor)->toBe(10_000)
+            ->and(fn () => $conversion->fresh()->update(['commission_minor' => 1]))->toThrow(LogicException::class, 'financial terms are immutable')
+            ->and(fn () => $conversion->fresh()->delete())->toThrow(LogicException::class, 'allocation evidence cannot be deleted');
 
         CarbonImmutable::setTestNow($start->addSeconds(4));
         $second = $claim->handle((string) $affiliate->id, 5_000, 'test-payer', 'USD');
