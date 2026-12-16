@@ -18,6 +18,7 @@ use LogicException;
  * @property string|null $leg_id
  * @property string $currency
  * @property int $amount_minor
+ * @property int $funded_minor
  * @property string $status
  * @property string|null $reference
  * @property CarbonImmutable $reserved_at
@@ -39,7 +40,7 @@ final class MerchantFundingReservation extends Model
         return 'affiliate-network.owner';
     }
 
-    protected $fillable = ['site_id', 'leg_id', 'currency', 'amount_minor', 'status', 'reference', 'reserved_at', 'consumed_at', 'released_at'];
+    protected $fillable = ['site_id', 'leg_id', 'currency', 'amount_minor', 'funded_minor', 'status', 'reference', 'reserved_at', 'consumed_at', 'released_at'];
 
     public function getTable(): string
     {
@@ -57,7 +58,7 @@ final class MerchantFundingReservation extends Model
     protected static function booted(): void
     {
         static::updating(function (self $reservation): void {
-            if ($reservation->isDirty(['site_id', 'leg_id', 'currency', 'amount_minor', 'reserved_at'])) {
+            if ($reservation->isDirty(['site_id', 'leg_id', 'currency', 'amount_minor', 'funded_minor', 'reserved_at'])) {
                 throw new LogicException('Merchant funding reservation identity and amount are immutable.');
             }
             if ($reservation->getOriginal('status') === 'released' && $reservation->isDirty(['status', 'consumed_at', 'released_at'])) {
@@ -75,6 +76,6 @@ final class MerchantFundingReservation extends Model
 
     protected function casts(): array
     {
-        return ['amount_minor' => 'integer', 'reserved_at' => 'immutable_datetime', 'consumed_at' => 'immutable_datetime', 'released_at' => 'immutable_datetime', 'created_at' => 'immutable_datetime', 'updated_at' => 'immutable_datetime'];
+        return ['amount_minor' => 'integer', 'funded_minor' => 'integer', 'reserved_at' => 'immutable_datetime', 'consumed_at' => 'immutable_datetime', 'released_at' => 'immutable_datetime', 'created_at' => 'immutable_datetime', 'updated_at' => 'immutable_datetime'];
     }
 }

@@ -539,7 +539,8 @@ describe('affiliate site power actions', function (): void {
         expect($table->getColumn('default_locking_days'))->not->toBeNull()
             ->and($table->getColumn('prepaid_balance_minor'))->not->toBeNull()
             ->and($table->getAction('verify_strategy'))->not->toBeNull()
-            ->and($table->getAction('adjust_prepaid'))->not->toBeNull()
+            ->and($table->getAction('adjust_prepaid'))->toBeNull()
+            ->and($table->getAction('record_funding_deposit'))->not->toBeNull()
             ->and($table->getAction('rotate_catalog_token'))->not->toBeNull();
     });
 
@@ -566,16 +567,14 @@ describe('affiliate site power actions', function (): void {
         expect($site->fresh()->status->value)->toBe('verified');
     });
 
-    test('adjust prepaid balance credits the merchant site', function (): void {
+    test('prepaid balance has no direct adjustment action', function (): void {
         $site = AffiliateSite::factory()->verified()->create(['prepaid_balance_minor' => 1000]);
 
         $host = new PowerFeatureHostComponent;
         $action = AffiliateSitesTable::configure(Table::make($host))->getAction('adjust_prepaid');
-        $action->livewire($host);
-        $action->record($site);
-        $action->call(['data' => ['delta_minor' => 2500]]);
 
-        expect($site->fresh()->prepaid_balance_minor)->toBe(3500);
+        expect($action)->toBeNull()
+            ->and($site->fresh()->prepaid_balance_minor)->toBe(1000);
     });
 
     test('rotate catalog token mints a new stored token', function (): void {

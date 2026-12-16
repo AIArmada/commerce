@@ -290,7 +290,6 @@ describe('site settlement & locking form', function (): void {
             'default_locking_days',
             'require_settled_for_payout',
             'monthly_spend_cap_minor',
-            'prepaid_balance_minor',
         ] as $field) {
             expect($schema->getComponent($field))->not->toBeNull();
         }

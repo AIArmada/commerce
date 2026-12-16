@@ -14,7 +14,6 @@ use AIArmada\AffiliateNetwork\Features\Sites\Actions\RotateCatalogToken;
 use AIArmada\AffiliateNetwork\Features\Sites\Actions\SuspendSite;
 use AIArmada\AffiliateNetwork\Features\Sites\Actions\VerifySite;
 use AIArmada\AffiliateNetwork\Features\Sites\Actions\VerifySiteByStrategy;
-use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Support\OwnerContext;
@@ -159,29 +158,6 @@ final class AffiliateSitesTable
                             ->title($signal->status === 'passed' ? 'Integration self-test passed' : 'Integration self-test failed')
                             ->body('Isolated test-event check; no financial obligation was created.')
                             ->{$signal->status === 'passed' ? 'success' : 'danger'}()
-                            ->send();
-                    }),
-                Actions\Action::make('adjust_prepaid')
-                    ->label('Adjust Prepaid Balance')
-                    ->icon('heroicon-o-banknotes')
-                    ->color('info')
-                    ->form([
-                        TextInput::make('delta_minor')
-                            ->label('Balance delta (minor)')
-                            ->rule('integer')
-                            ->required()
-                            ->helperText('Positive to top up, negative to debit.'),
-                    ])
-                    ->authorize(fn (): bool => NetworkAdminAccess::allows())
-                    ->action(function (AffiliateSite $record, array $data): void {
-                        abort_unless(NetworkAdminAccess::allows(), 403);
-
-                        $balance = app(SitesApi::class)->adjustPrepaidBalance((string) $record->getKey(), (int) $data['delta_minor']);
-
-                        Notification::make()
-                            ->title('Prepaid balance adjusted')
-                            ->body(MoneyFormatter::formatMinor($balance, self::currency($record)))
-                            ->success()
                             ->send();
                     }),
                 Actions\Action::make('rotate_catalog_token')

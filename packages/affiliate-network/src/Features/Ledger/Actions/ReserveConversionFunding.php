@@ -67,7 +67,7 @@ final readonly class ReserveConversionFunding
                 }
             }
 
-            $this->createReservation($siteId, $legId, $commissionCurrency, $commissionMinor, $reference, $occurredAt);
+            $this->createReservation($siteId, $legId, $commissionCurrency, $commissionMinor, $reference, $occurredAt, 0);
 
             return;
         }
@@ -77,7 +77,7 @@ final readonly class ReserveConversionFunding
         }
 
         $balance = $this->sites->adjustPrepaidBalance($siteId, -$commissionMinor);
-        $this->createReservation($siteId, $legId, $commissionCurrency, $commissionMinor, $reference, $occurredAt);
+        $this->createReservation($siteId, $legId, $commissionCurrency, $commissionMinor, $reference, $occurredAt, $commissionMinor);
         $this->recordMovement($siteId, $commissionCurrency, 'reservation', -$commissionMinor, $balance, $legId, $reference, $occurredAt);
     }
 
@@ -110,7 +110,15 @@ final readonly class ReserveConversionFunding
             }
         }
 
-        if ($site->prepaidBalanceMinor === null || $commissionDelta === 0) {
+        if ($commissionDelta === 0) {
+            return;
+        }
+
+        if ($site->prepaidBalanceMinor === null) {
+            if ($commissionDelta > 0 && $legId !== null) {
+                $this->createReservation($siteId, $legId, $commissionCurrency, $commissionDelta, $reference ?? ('adjust:' . $legId), $at, 0);
+            }
+
             return;
         }
 
@@ -122,7 +130,7 @@ final readonly class ReserveConversionFunding
         $this->recordMovement($siteId, $commissionCurrency, 'adjustment', -$commissionDelta, $balance, $legId, $reference, $at);
 
         if ($commissionDelta > 0 && $legId !== null) {
-            $this->createReservation($siteId, $legId, $commissionCurrency, $commissionDelta, $reference ?? ('adjust:' . $legId), $at);
+            $this->createReservation($siteId, $legId, $commissionCurrency, $commissionDelta, $reference ?? ('adjust:' . $legId), $at, $commissionDelta);
         }
     }
 
@@ -182,14 +190,15 @@ final readonly class ReserveConversionFunding
             throw new InvalidArgumentException('Funding release requires an existing merchant site.');
         }
 
+        $fundedMinor = (int) $reservation->funded_minor;
         $balance = $site->prepaidBalanceMinor;
 
-        if ($balance !== null) {
-            $balance = $this->sites->adjustPrepaidBalance($siteId, $amountMinor);
+        if ($fundedMinor > 0) {
+            $balance = $this->sites->adjustPrepaidBalance($siteId, $fundedMinor);
         }
 
         $this->withSiteOwner($siteId, fn () => $reservation->forceFill(['status' => 'released', 'released_at' => $at])->save());
-        $this->recordMovement($siteId, $currency, 'release', $balance === null ? 0 : $amountMinor, $balance, $legId, 'release:' . $legId, $at);
+        $this->recordMovement($siteId, $currency, 'release', $fundedMinor, $balance, $legId, 'release:' . $legId, $at);
     }
 
     public function releaseAdjustment(string $legId, string $siteId, string $currency, int $commissionMinor, CarbonImmutable $at, int $connectionIdentity): void
@@ -235,26 +244,31 @@ final readonly class ReserveConversionFunding
             throw new InvalidArgumentException('Funding adjustment reversal requires an existing merchant site.');
         }
 
-        if ($site->prepaidBalanceMinor === null) {
-            return;
-        }
-
         if ($site->budgetCurrency !== null && mb_strtoupper($site->budgetCurrency) !== $currency) {
             throw new InvalidArgumentException('Commission currency does not match merchant funding currency.');
+        }
+
+        $credited = MerchantFundingMovement::query()->withoutOwnerScope()
+            ->where('site_id', $siteId)->where('leg_id', $legId)->where('type', 'adjustment')
+            ->where('amount_minor', abs($commissionMinor))->exists();
+
+        if (! $credited) {
+            return;
         }
 
         $balance = $this->sites->adjustPrepaidBalance($siteId, $commissionMinor);
         $this->recordMovement($siteId, $currency, 'adjustment_reversal', $commissionMinor, $balance, $legId, 'release-adjustment:' . $legId, $at);
     }
 
-    private function createReservation(string $siteId, ?string $legId, string $currency, int $amountMinor, string $reference, CarbonImmutable $at): void
+    private function createReservation(string $siteId, ?string $legId, string $currency, int $amountMinor, string $reference, CarbonImmutable $at, int $fundedMinor = 0): void
     {
-        $this->withSiteOwner($siteId, function () use ($siteId, $legId, $currency, $amountMinor, $reference, $at): void {
+        $this->withSiteOwner($siteId, function () use ($siteId, $legId, $currency, $amountMinor, $reference, $at, $fundedMinor): void {
             $reservation = MerchantFundingReservation::create([
                 'site_id' => $siteId,
                 'leg_id' => $legId,
                 'currency' => $currency,
                 'amount_minor' => $amountMinor,
+                'funded_minor' => $fundedMinor,
                 'status' => 'reserved',
                 'reference' => $reference,
                 'reserved_at' => $at,

@@ -44,8 +44,6 @@ trait ValidatesSiteInput
             'catalog_url' => ['nullable', 'url:http,https', 'max:255'],
             'catalog_token' => ['nullable', 'string', 'max:512'],
             'default_locking_days' => ['nullable', 'integer', 'min:0', 'max:365'],
-            'prepaid_balance_minor' => ['nullable', 'integer'],
-            'budget_currency' => ['nullable', 'string', 'size:3'],
             'monthly_spend_cap_minor' => ['nullable', 'integer', 'min:0'],
             'require_settled_for_payout' => ['nullable', 'boolean'],
             'exposure_limit_minor' => ['nullable', 'integer', 'min:0'],

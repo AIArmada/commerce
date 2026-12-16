@@ -66,7 +66,7 @@ empty to keep).
 | Sync catalog | always | `Actions\SyncSiteCatalog` pulls offers now (confirmation) |
 | Verify | `isPending()` | Runs inside the site owner context |
 | **Verify by Strategy** | `isPending()` | Choose `dns`, `meta_tag`, or `file`; `VerifySiteByStrategy` inside the site owner context |
-| **Adjust Prepaid Balance** | always | `AdjustMerchantPrepaidBalance` with an integer minor-unit delta; success toast shows the new balance |
+| **Record Verified Deposit** | verifier bound | `RecordMerchantFundingDeposit` with an independently verified reference; success toast shows the credited amount. Direct prepaid adjustments are not exposed |
 | **Rotate Catalog Token** | `isVerified()` | `RotateCatalogToken` inside the site owner context; plaintext token shown once in a persistent notification |
 | Reject | `isPending()` | Reject |
 | Suspend | `isVerified()` | Suspend (keeps `verified_at`) |

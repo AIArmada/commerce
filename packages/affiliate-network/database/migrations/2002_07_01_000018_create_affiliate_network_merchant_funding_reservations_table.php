@@ -19,6 +19,7 @@ return new class extends Migration
             $table->uuid('leg_id')->nullable()->unique();
             $table->string('currency', 3);
             $table->bigInteger('amount_minor');
+            $table->bigInteger('funded_minor')->default(0);
             $table->string('status', 16)->default('reserved');
             $table->string('reference')->nullable();
             $table->timestampTz('reserved_at');

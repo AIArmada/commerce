@@ -37,6 +37,7 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Queries\CreatorCommercialSummaryQuery;
 use AIArmada\AffiliateNetwork\Features\Ledger\Queries\IntegrationHealthQuery;
 use AIArmada\AffiliateNetwork\Features\Ledger\Queries\MerchantFundingSummaryQuery;
+use AIArmada\AffiliateNetwork\Features\Sites\Actions\UpdateSite;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\Affiliates\Features\Programs\Api\MerchantCatalog;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramSnapshot;
@@ -678,4 +679,64 @@ it('keeps host-manual cash paid visible in its period after a later reversal', f
         ->and($reversalPeriod->closingOverpaidMinor)->toBe(1000)
         ->and($reversalPeriod->openingOutstandingMinor - $reversalPeriod->openingOverpaidMinor + $reversalPeriod->earnedMinor - $reversalPeriod->reversedMinor - $reversalPeriod->verifiedPaidInPeriodMinor)
         ->toBe($reversalPeriod->closingOutstandingMinor - $reversalPeriod->closingOverpaidMinor);
+});
+
+it('never credits phantom funding for postpaid obligations reversed after a later deposit', function (): void {
+    $site = roadmapSite(['prepaid_balance_minor' => null, 'budget_currency' => null]);
+    $offer = roadmapOffer($site, ['currency' => null]);
+    $affiliateId = (string) createTestAffiliate()->getKey();
+    $leg = roadmapLeg($offer, 'PHANTOM-1', 1000, $affiliateId);
+
+    expect(MerchantFundingReservation::query()->withoutOwnerScope()->where('leg_id', $leg->id)->sole()->funded_minor)->toBe(0);
+
+    app()->instance(MerchantFundingVerifier::class, new class implements MerchantFundingVerifier
+    {
+        public function verify(string $siteId, string $reference): ?VerifiedMerchantDeposit
+        {
+            return new VerifiedMerchantDeposit($siteId, 'bank', 'TX-PHANTOM', $reference, 500, 'MYR', CarbonImmutable::now()->subSecond());
+        }
+    });
+    app(RecordMerchantFundingDeposit::class)->execute($site->id, 'DEP-PHANTOM-1');
+    expect($site->fresh()->prepaid_balance_minor)->toBe(500);
+
+    app(ReverseConversionLeg::class)->execute($leg->id, 'refund');
+
+    expect($site->fresh()->prepaid_balance_minor)->toBe(500)
+        ->and(MerchantFundingReservation::query()->withoutOwnerScope()->where('leg_id', $leg->id)->sole()->status)->toBe('released')
+        ->and(MerchantFundingMovement::query()->withoutOwnerScope()->where('site_id', $site->id)->where('type', 'release')->sum('amount_minor'))->toBe(0);
+});
+
+it('releases only frozen funded amounts across prepaid adjustments, mode transition and duplicate reversal', function (): void {
+    $site = roadmapSite(['prepaid_balance_minor' => 5000]);
+    $offer = roadmapOffer($site);
+    $affiliateId = (string) createTestAffiliate()->getKey();
+    $leg = roadmapLeg($offer, 'FROZEN-1', 1000, $affiliateId);
+
+    $up = app(AdjustConversionLeg::class)->execute($leg->id, 'FROZEN-UP', 400, 'correction', null, 1400, 'EVID-FROZEN-UP');
+    $down = app(AdjustConversionLeg::class)->execute($leg->id, 'FROZEN-DOWN', -300, 'correction', null, 1100, 'EVID-FROZEN-DOWN');
+
+    expect($site->fresh()->prepaid_balance_minor)->toBe(3900)
+        ->and(MerchantFundingReservation::query()->withoutOwnerScope()->where('leg_id', $leg->id)->sole()->funded_minor)->toBe(1000)
+        ->and(MerchantFundingReservation::query()->withoutOwnerScope()->where('leg_id', $up->id)->sole()->funded_minor)->toBe(400);
+
+    $first = app(ReverseConversionLeg::class)->execute($leg->id, 'refund');
+    $second = app(ReverseConversionLeg::class)->execute($leg->id, 'refund');
+
+    expect($second->id)->toBe($first->id)
+        ->and($site->fresh()->prepaid_balance_minor)->toBe(5000)
+        ->and(MerchantFundingReservation::query()->withoutOwnerScope()->where('leg_id', $down->id)->exists())->toBeFalse();
+});
+
+it('blocks direct site edits to prepaid balance and funding currency', function (): void {
+    $site = roadmapSite(['prepaid_balance_minor' => 1000]);
+
+    app(UpdateSite::class)->execute($site, [
+        'name' => $site->name,
+        'domain' => $site->domain,
+        'prepaid_balance_minor' => 999999,
+        'budget_currency' => 'USD',
+    ]);
+
+    expect($site->fresh()->prepaid_balance_minor)->toBe(1000)
+        ->and($site->fresh()->budget_currency)->toBe('MYR');
 });
