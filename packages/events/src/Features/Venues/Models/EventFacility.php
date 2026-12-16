@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace AIArmada\Events\Features\Venues\Models;
 
 use AIArmada\Addressing\Features\AddressLifecycle\Traits\HasAddresses;
+use AIArmada\CommerceSupport\Persistence\SavesAtomically;
 use AIArmada\Events\Database\Factories\EventFacilityFactory;
+use AIArmada\Events\Features\Venues\Actions\GuardEventFacilityLocationReferenceAction;
 use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\Events\Platform\ScopesByEventOwner;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -44,6 +46,7 @@ final class EventFacility extends Model
     use HasAddresses;
     use HasFactory;
     use HasUuids;
+    use SavesAtomically;
     use ScopesByEventOwner;
 
     protected $fillable = [
@@ -110,6 +113,11 @@ final class EventFacility extends Model
     public function eventLocation(): BelongsTo
     {
         return $this->belongsTo(EventLocation::class);
+    }
+
+    protected function prepareAtomicSave(): void
+    {
+        app(GuardEventFacilityLocationReferenceAction::class)->handle($this);
     }
 
     protected static function newFactory(): EventFacilityFactory

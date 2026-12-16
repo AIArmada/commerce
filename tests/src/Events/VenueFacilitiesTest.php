@@ -1233,3 +1233,57 @@ it('preserves event scope when location deletion is vetoed', function (): void {
         ->and(Event::query()->whereKey($event)->exists())->toBeTrue()
         ->and(EventLocation::query()->whereKey($location)->exists())->toBeTrue();
 });
+
+it('rejects facility references to missing locations and locations of another event', function (): void {
+    $event = Event::factory()->create();
+    $otherEvent = Event::factory()->create();
+    $location = EventLocation::factory()->create(['event_id' => $event->id]);
+    $type = createVenueFacilityType();
+
+    foreach ([$location->id, (string) Str::uuid()] as $locationId) {
+        expect(fn (): EventFacility => EventFacility::factory()->create([
+            'event_id' => $otherEvent->id,
+            'event_location_id' => $locationId,
+            'facility_type_id' => $type->id,
+        ]))->toThrow(ValidationException::class);
+    }
+
+    $facility = EventFacility::factory()->create([
+        'event_id' => $event->id,
+        'event_location_id' => $location->id,
+        'facility_type_id' => $type->id,
+    ]);
+
+    $facility->event_location_id = (string) Str::uuid();
+
+    expect(fn (): bool => $facility->saveQuietly())->toThrow(ValidationException::class)
+        ->and($facility->fresh()->event_location_id)->toBe($location->id);
+});
+
+it('rejects quiet cross-owner location deletion', function (): void {
+    $owner = User::factory()->create();
+    $other = User::factory()->create();
+    $location = OwnerContext::withOwner($owner, function (): EventLocation {
+        $event = Event::factory()->create();
+
+        return EventLocation::factory()->create(['event_id' => $event->id]);
+    });
+
+    expect(fn (): mixed => OwnerContext::withOwner($other, fn (): mixed => $location->deleteQuietly()))
+        ->toThrow(AuthorizationException::class)
+        ->and(OwnerContext::withOwner($owner, fn (): bool => EventLocation::query()->whereKey($location)->exists()))->toBeTrue();
+});
+
+it('uses persisted location scope for native deletion observers', function (): void {
+    $event = Event::factory()->create();
+    $location = EventLocation::factory()->create(['event_id' => $event->id, 'label' => 'old']);
+    $current = EventLocation::query()->whereKey($location)->sole();
+    $current->update(['label' => 'persisted']);
+    $observed = null;
+    EventLocation::deleted(static function (EventLocation $deleted) use (&$observed): void {
+        $observed = $deleted->label;
+    });
+
+    expect($location->delete())->toBeTrue()
+        ->and($observed)->toBe('persisted');
+});
