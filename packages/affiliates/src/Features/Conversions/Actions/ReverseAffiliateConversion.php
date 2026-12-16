@@ -9,6 +9,7 @@ use AIArmada\Affiliates\Features\Conversions\Api\AcceptedExternalConversionAutho
 use AIArmada\Affiliates\Features\Conversions\Api\BudgetCommitmentGuard;
 use AIArmada\Affiliates\Features\Conversions\Api\VerifiedServicePosting;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
+use AIArmada\Affiliates\Features\Conversions\States\RejectedConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ReversedConversion;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
@@ -59,6 +60,16 @@ final readonly class ReverseAffiliateConversion
                 }
 
                 app(AcceptedExternalConversionAuthorization::class)->assertReversal($locked->accepted_external_leg_id, (string) $locked->affiliate_id, spl_object_id($locked->getConnection()));
+            }
+
+            $locked->assertNoOpenDependentPayouts();
+
+            if ($locked->program_policy_version_id !== null && $locked->channel !== 'upline') {
+                foreach ($locked->dependentUplines()->orderBy('id')->lockForUpdate()->get() as $upline) {
+                    if (! $upline->status->equals(RejectedConversion::class) && ! $upline->status->equals(ReversedConversion::class)) {
+                        $this->handle($upline, $reason);
+                    }
+                }
             }
 
             $previousStatus = $locked->status;

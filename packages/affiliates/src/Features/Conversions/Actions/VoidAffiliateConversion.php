@@ -68,6 +68,16 @@ final readonly class VoidAffiliateConversion
                 app(AcceptedExternalConversionAuthorization::class)->assertReversal($locked->accepted_external_leg_id, (string) $locked->affiliate_id, spl_object_id($locked->getConnection()));
             }
 
+            $locked->assertNoOpenDependentPayouts();
+
+            if ($locked->program_policy_version_id !== null && $locked->channel !== 'upline') {
+                foreach ($locked->dependentUplines()->orderBy('id')->lockForUpdate()->get() as $upline) {
+                    if (! $upline->status->equals(RejectedConversion::class) && ! $upline->status->equals(ReversedConversion::class)) {
+                        $this->reverser->handle($upline, $reason);
+                    }
+                }
+            }
+
             $previousStatus = $locked->status;
             if (! $locked->update(['status' => RejectedConversion::class])) {
                 throw new RuntimeException('Conversion void was cancelled.');

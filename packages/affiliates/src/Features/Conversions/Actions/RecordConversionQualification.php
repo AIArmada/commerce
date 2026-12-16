@@ -115,6 +115,7 @@ final readonly class RecordConversionQualification implements ConversionQualific
             }
 
             $conversion->assertNotReservedByOpenPayout();
+            $conversion->assertNoOpenDependentPayouts();
 
             foreach ($conversion->children()->where('conversion_type', 'adjustment')->get() as $adjustment) {
                 $adjustment->assertNotReservedByOpenPayout();

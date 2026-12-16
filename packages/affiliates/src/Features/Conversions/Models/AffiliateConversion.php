@@ -268,6 +268,37 @@ class AffiliateConversion extends Model
         ));
     }
 
+    /** @return Builder<self> */
+    public function dependentUplines(): Builder
+    {
+        return self::query()->withoutOwnerScope()
+            ->where('channel', 'upline')
+            ->whereNotNull('program_policy_version_id')
+            ->where('program_policy_version_id', $this->program_policy_version_id)
+            ->where('affiliate_program_id', $this->affiliate_program_id)
+            ->where('metadata->base_conversion', (string) $this->getKey())
+            ->where('owner_type', $this->owner_type)
+            ->where('owner_id', $this->owner_id)
+            ->where('payer_reference', $this->payer_reference)
+            ->where('commission_currency', $this->commission_currency)
+            ->whereNull('parent_conversion_id');
+    }
+
+    public function assertNoOpenDependentPayouts(): void
+    {
+        if ($this->program_policy_version_id === null || $this->channel === 'upline') {
+            return;
+        }
+
+        foreach ($this->dependentUplines()->orderBy('id')->lockForUpdate()->get() as $upline) {
+            $upline->assertNotReservedByOpenPayout();
+
+            foreach ($upline->children()->where('conversion_type', 'adjustment')->orderBy('id')->lockForUpdate()->get() as $adjustment) {
+                $adjustment->assertNotReservedByOpenPayout();
+            }
+        }
+    }
+
     public function scopeForOwner(Builder $query, Model | string | null $owner = OwnerContext::CURRENT, bool $includeGlobal = false): Builder
     {
         if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
