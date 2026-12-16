@@ -7,6 +7,7 @@ namespace AIArmada\Affiliates\Features\Conversions\Actions;
 use AIArmada\Affiliates\Events\AffiliateConversionReversed;
 use AIArmada\Affiliates\Features\Conversions\Api\AcceptedExternalConversionAuthorization;
 use AIArmada\Affiliates\Features\Conversions\Api\BudgetCommitmentGuard;
+use AIArmada\Affiliates\Features\Conversions\Api\VerifiedServicePosting;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ReversedConversion;
 use Carbon\CarbonImmutable;
@@ -40,6 +41,10 @@ final readonly class ReverseAffiliateConversion
 
             if ($locked->conversion_type === 'adjustment') {
                 throw new InvalidArgumentException('Reverse the original conversion, not its adjustment.');
+            }
+
+            if ($locked->origin === VerifiedServicePosting::SOURCE) {
+                throw new InvalidArgumentException('Verified service refunds require the independent correction API.');
             }
 
             $locked->assertNotReservedByOpenPayout();

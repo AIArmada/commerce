@@ -23,6 +23,7 @@ use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use AIArmada\Affiliates\Features\Attribution\Models\MerchantEventPosting;
 use AIArmada\Affiliates\Features\Commissions\Models\AffiliateVolumeTier;
 use AIArmada\Affiliates\Features\Conversions\Api\AuthoritativeConversionSource;
+use AIArmada\Affiliates\Features\Conversions\Api\ConversionAdministration;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionMaturity;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionReconciliation;
 use AIArmada\Affiliates\Features\Conversions\Api\VerifiedServicePosting;
@@ -229,6 +230,13 @@ test('standalone verified service posting calculates native program commission a
                 ->and($conversion->refresh()->status->equals(PaidConversion::class))->toBeTrue()
                 ->and($conversion->affiliate_payout_id)->toBe($payout->id);
         }
+
+        $administration = app(ConversionAdministration::class);
+        expect(fn () => $administration->reverse($first->id, 'unverified'))->toThrow(InvalidArgumentException::class, 'independent correction API')
+            ->and(fn () => $administration->voidConversion($first->id, 'unverified'))->toThrow(InvalidArgumentException::class, 'independent correction API')
+            ->and(fn () => $administration->transition($first->id, 'reversed'))->toThrow(InvalidArgumentException::class, 'independent correction API')
+            ->and(fn () => $administration->transition($first->id, 'rejected'))->toThrow(InvalidArgumentException::class, 'independent correction API')
+            ->and(AffiliateConversion::query()->count())->toBe(1);
 
         $correctionAt = CarbonImmutable::now()->startOfSecond();
         $refund = new VerifiedMerchantCorrection('pos', 'refund-event-1', 'pos', 'event-1', 'merchant-1', 'payment-1', 'installment_paid', 'refund-1', 'adjust', 4000, 3000, 'MYR', $correctionAt);
