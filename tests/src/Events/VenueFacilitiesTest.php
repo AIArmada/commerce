@@ -1104,3 +1104,73 @@ it('rejects space deletion before cascading facilities when an event location re
     expect($space->delete())->toBeTrue()
         ->and(VenueFacility::query()->whereKey($facility)->exists())->toBeFalse();
 });
+
+it('deletes event locations and their facilities atomically with native model events', function (): void {
+    $event = Event::factory()->create();
+    $location = EventLocation::factory()->create(['event_id' => $event->id]);
+    $facility = EventFacility::factory()->create([
+        'event_id' => $event->id,
+        'event_location_id' => $location->id,
+        'facility_type_id' => createVenueFacilityType()->id,
+    ]);
+    $level = $location->getConnection()->transactionLevel();
+    EventLocation::deleted(static function (EventLocation $deleted) use ($location, $level): void {
+        if ($deleted->is($location)) {
+            expect($deleted->getConnection()->transactionLevel())->toBeGreaterThan($level);
+        }
+    });
+
+    expect($location->delete())->toBeTrue()
+        ->and(EventLocation::query()->whereKey($location)->exists())->toBeFalse()
+        ->and(EventFacility::query()->whereKey($facility)->exists())->toBeFalse()
+        ->and(Event::query()->whereKey($event)->exists())->toBeTrue();
+});
+
+it('rolls back the event location cascade when a parent deleting listener vetoes deletion', function (): void {
+    $event = Event::factory()->create();
+    $location = EventLocation::factory()->create(['event_id' => $event->id]);
+    $facility = EventFacility::factory()->create([
+        'event_id' => $event->id,
+        'event_location_id' => $location->id,
+        'facility_type_id' => createVenueFacilityType()->id,
+    ]);
+    EventLocation::deleting(static fn (EventLocation $deleting): ?bool => $deleting->is($location) ? false : null);
+
+    expect($location->delete())->toBeFalse()
+        ->and(EventLocation::query()->whereKey($location)->exists())->toBeTrue()
+        ->and(EventFacility::query()->whereKey($facility)->exists())->toBeTrue();
+});
+
+it('rolls back the event location cascade when a facility deletion is vetoed', function (): void {
+    $event = Event::factory()->create();
+    $location = EventLocation::factory()->create(['event_id' => $event->id]);
+    $facility = EventFacility::factory()->create([
+        'event_id' => $event->id,
+        'event_location_id' => $location->id,
+        'facility_type_id' => createVenueFacilityType()->id,
+    ]);
+    EventFacility::deleting(static fn (EventFacility $deleting): ?bool => $deleting->is($facility) ? false : null);
+
+    expect(fn (): mixed => $location->delete())->toThrow(RuntimeException::class, 'Event location facility deletion was vetoed.');
+    expect(EventLocation::query()->whereKey($location)->exists())->toBeTrue()
+        ->and(EventFacility::query()->whereKey($facility)->exists())->toBeTrue();
+});
+
+it('rolls back event location and facility deletion when a deleted observer fails', function (): void {
+    $event = Event::factory()->create();
+    $location = EventLocation::factory()->create(['event_id' => $event->id]);
+    $facility = EventFacility::factory()->create([
+        'event_id' => $event->id,
+        'event_location_id' => $location->id,
+        'facility_type_id' => createVenueFacilityType()->id,
+    ]);
+    EventLocation::deleted(static function (EventLocation $deleted) use ($location): void {
+        if ($deleted->is($location)) {
+            throw new RuntimeException('Location observer failed.');
+        }
+    });
+
+    expect(fn (): mixed => $location->delete())->toThrow(RuntimeException::class, 'Location observer failed.');
+    expect(EventLocation::query()->whereKey($location)->exists())->toBeTrue()
+        ->and(EventFacility::query()->whereKey($facility)->exists())->toBeTrue();
+});

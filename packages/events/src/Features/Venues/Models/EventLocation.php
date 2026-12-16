@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Events\Features\Venues\Models;
 
 use AIArmada\Addressing\Features\AddressLifecycle\Traits\HasAddresses;
+use AIArmada\CommerceSupport\Persistence\DeletesAtomically;
 use AIArmada\CommerceSupport\Persistence\SavesAtomically;
 use AIArmada\Events\Database\Factories\EventLocationFactory;
 use AIArmada\Events\Features\Venues\Actions\DeleteEventLocationDependents;
@@ -71,6 +72,7 @@ use Illuminate\Support\Carbon;
  */
 final class EventLocation extends Model
 {
+    use DeletesAtomically;
     use HasAddresses;
     use HasFactory;
     use HasUuids;
