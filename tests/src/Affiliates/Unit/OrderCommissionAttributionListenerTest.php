@@ -187,7 +187,9 @@ it('uses the explicit checkout idempotency key for frozen commercial conversions
     expect($first?->id)->toBe($retry?->id)
         ->and(AffiliateConversion::query()->count())->toBe(1)
         ->and(AffiliateConversion::query()->sole()->idempotency_key)->toBe($storedIdempotencyKey)
-        ->and(AffiliateConversion::query()->sole()->metadata['caller_idempotency_key'])->toBe('stable-ticket-registration-key');
+        ->and(AffiliateConversion::query()->sole()->metadata['caller_idempotency_key'])->toBe('stable-ticket-registration-key')
+        ->and(fn () => $action->recordFrozen($cart, (string) $attribution->getKey(), array_replace($payload, ['total' => 20_000])))
+        ->toThrow(InvalidArgumentException::class, 'different recorded terms');
 });
 
 it('namespaces explicit idempotency keys by affiliate', function (): void {

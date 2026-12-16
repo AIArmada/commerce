@@ -167,7 +167,11 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
         $metadata = $payload['metadata'] ?? [];
         $nativeOrderId = is_array($metadata) && ($metadata['native_order_commission'] ?? false) === true
             && is_string($metadata['order_id'] ?? null) ? $metadata['order_id'] : null;
+        $frozen = $frozenAttributionId !== null && $cart !== null
+            ? $this->attributions->frozen($frozenAttributionId, spl_object_id($connection))
+            : null;
         $identity = match (true) {
+            $frozen !== null && is_string($explicit) => ['frozen-explicit', $frozen->affiliateId, mb_trim($explicit)],
             is_string($explicit) => ['explicit', mb_trim($explicit)],
             $nativeOrderId !== null => ['native-order', $nativeOrderId, $this->normalizeConversionType($payload['conversion_type'] ?? null), $this->normalizeEventType($payload['event_type'] ?? null)],
             is_string($externalReference) && mb_trim($externalReference) !== '' => ['reference', $externalReference, $this->normalizeConversionType($payload['conversion_type'] ?? null), $this->normalizeEventType($payload['event_type'] ?? null)],
@@ -210,10 +214,10 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
             return $recorded->firstOrFail()->toData();
         }
 
-        if ($frozenAttributionId !== null && $cart !== null) {
+        if ($frozen !== null && $cart !== null) {
             return $this->recordCommercialForFrozenAttribution(
                 $cart,
-                $this->attributions->frozen($frozenAttributionId, spl_object_id($connection)),
+                $frozen,
                 $payload,
                 $eventKey,
                 $payloadHash,
@@ -451,7 +455,15 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
             $ownerType = $beneficiary->reference->ownerType;
             $ownerId = $beneficiary->reference->ownerId;
 
-            $idempotencyKey = hash('sha256', json_encode([$eventKey, $ownerType, $ownerId, $affiliateId], JSON_THROW_ON_ERROR));
+            $idempotencyKey = $frozenAttribution !== null && is_string($explicitIdempotencyKey)
+                ? hash('sha256', implode('|', [
+                    'affiliate-conversion',
+                    $ownerType ?? 'global',
+                    $ownerId ?? 'global',
+                    $affiliateId,
+                    mb_trim($explicitIdempotencyKey),
+                ]))
+                : hash('sha256', json_encode([$eventKey, $ownerType, $ownerId, $affiliateId], JSON_THROW_ON_ERROR));
 
             $owner = OwnerContext::fromTypeAndId($ownerType, $ownerId);
 
