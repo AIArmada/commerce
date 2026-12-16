@@ -53,7 +53,7 @@ final readonly class ReadReportExport implements ReportExportRead
     }
 
     /**
-     * Revalidates requester permissions, owner/property access, export validity, and published artifact identity immediately before opening the storage stream without holding database locks during streaming; a stream already opened and transmitting bytes before a concurrent withdrawal may finish, while any not-yet-started stream fails closed with zero bytes decrypted.
+     * Revalidates requester permissions, owner/property access, export validity, and published artifact identity before opening the storage stream and again immediately after opening the storage handle before the first decryption or output. That post-readStream() checkpoint is the stream authorization linearization point without holding database locks during streaming; a stream authorized at that final checkpoint may finish streaming after a concurrent withdrawal, while any stream invalidated while storage I/O was in flight closes the handle with zero decrypted bytes emitted.
      *
      * @return array{format: string, stream: Closure}
      */
@@ -113,39 +113,17 @@ final readonly class ReadReportExport implements ReportExportRead
             $requesterId,
             $self,
         ): void {
-            $freshRequester = $self->revalidateRequester($requesterClass, $requesterType, $requesterId);
-            $freshRecord = $self->find($exportId, $freshRequester);
-
-            if ($freshRecord->status !== 'ready'
-                || $freshRecord->invalidated_at !== null
-                || $freshRecord->storage_path !== $expectedStoragePath
-                || $freshRecord->owner_type !== $expectedOwnerType
-                || $freshRecord->owner_id !== $expectedOwnerId) {
-                throw new ModelNotFoundException;
-            }
-
-            $artifactQuery = SignalReportExportArtifact::query()->withoutOwnerScope()
-                ->whereKey($expectedArtifactId)
-                ->where('export_id', $exportId)
-                ->where('storage_path', $expectedStoragePath)
-                ->where('status', ReportExportArtifactStatus::Published);
-
-            if ($expectedOwnerType === null) {
-                $artifactQuery->whereNull('owner_type')->whereNull('owner_id');
-            } else {
-                $artifactQuery->where('owner_type', $expectedOwnerType)->where('owner_id', $expectedOwnerId);
-            }
-
-            if (! $artifactQuery->exists()) {
-                throw new ModelNotFoundException;
-            }
-
+            $freshRecord = $self->authorizeStream(
+                $exportId,
+                $expectedArtifactId,
+                $expectedStoragePath,
+                $expectedOwnerType,
+                $expectedOwnerId,
+                $requesterClass,
+                $requesterType,
+                $requesterId,
+            );
             $recordOwner = OwnerReference::fromTypeAndId($freshRecord->owner_type, $freshRecord->owner_id);
-
-            if (! OwnerFilesystem::exists($recordOwner, $expectedStoragePath)) {
-                throw new ModelNotFoundException;
-            }
-
             $fullPath = OwnerFilesystem::path($recordOwner, $expectedStoragePath);
 
             try {
@@ -159,6 +137,17 @@ final readonly class ReadReportExport implements ReportExportRead
             }
 
             try {
+                $self->authorizeStream(
+                    $exportId,
+                    $expectedArtifactId,
+                    $expectedStoragePath,
+                    $expectedOwnerType,
+                    $expectedOwnerId,
+                    $requesterClass,
+                    $requesterType,
+                    $requesterId,
+                );
+
                 while (($line = fgets($handle)) !== false) {
                     $line = mb_trim($line);
 
@@ -174,6 +163,46 @@ final readonly class ReadReportExport implements ReportExportRead
         };
 
         return ['format' => $record->format, 'stream' => $stream];
+    }
+
+    private function authorizeStream(
+        string $exportId,
+        string $expectedArtifactId,
+        string $expectedStoragePath,
+        ?string $expectedOwnerType,
+        int | string | null $expectedOwnerId,
+        string $requesterClass,
+        string $requesterType,
+        string $requesterId,
+    ): SignalReportExport {
+        $freshRequester = $this->revalidateRequester($requesterClass, $requesterType, $requesterId);
+        $freshRecord = $this->find($exportId, $freshRequester);
+
+        if ($freshRecord->status !== 'ready'
+            || $freshRecord->invalidated_at !== null
+            || $freshRecord->storage_path !== $expectedStoragePath
+            || $freshRecord->owner_type !== $expectedOwnerType
+            || $freshRecord->owner_id !== $expectedOwnerId) {
+            throw new ModelNotFoundException;
+        }
+
+        $artifactQuery = SignalReportExportArtifact::query()->withoutOwnerScope()
+            ->whereKey($expectedArtifactId)
+            ->where('export_id', $exportId)
+            ->where('storage_path', $expectedStoragePath)
+            ->where('status', ReportExportArtifactStatus::Published);
+
+        if ($expectedOwnerType === null) {
+            $artifactQuery->whereNull('owner_type')->whereNull('owner_id');
+        } else {
+            $artifactQuery->where('owner_type', $expectedOwnerType)->where('owner_id', $expectedOwnerId);
+        }
+
+        if (! $artifactQuery->exists()) {
+            throw new ModelNotFoundException;
+        }
+
+        return $freshRecord;
     }
 
     private function find(string $id, Model $requester): SignalReportExport

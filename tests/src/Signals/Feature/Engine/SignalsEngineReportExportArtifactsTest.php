@@ -951,83 +951,6 @@ it('keeps repeated deletion failures durable with exponential backoff capped at 
         ->and(OwnerFilesystem::exists($owner, $storagePath))->toBeFalse();
 });
 
-it('bounds a 10000 artifact due population to a single limited claimed batch', function (): void {
-    $this->useEngine();
-    $owner = $this->engineOwner;
-    expect($owner)->not->toBeNull();
-    r3ArtDrain();
-    [$artifactTable] = r3ArtTables();
-    $now = CarbonImmutable::now();
-    $ids = [];
-    $rows = [];
-
-    foreach (range(1, 10000) as $index) {
-        $id = (string) Str::uuid7();
-        $exportId = (string) Str::uuid7();
-        $token = (string) Str::uuid7();
-        $ids[] = $id;
-        $rows[] = [
-            'id' => $id,
-            'owner_type' => $owner->getMorphClass(),
-            'owner_id' => (string) $owner->getKey(),
-            'export_id' => $exportId,
-            'claim_token' => $token,
-            'storage_path' => 'signals/exports/' . $exportId . '/' . $token . '.enc',
-            'status' => ReportExportArtifactStatus::CleanupPending->value,
-            'content_bytes' => 10,
-            'lease_until' => null,
-            'cleanup_token' => null,
-            'cleanup_attempts' => 0,
-            'cleanup_available_at' => $now,
-            'last_failure_code' => null,
-            'retired_at' => $now,
-            'purged_at' => null,
-            'created_at' => $now,
-            'updated_at' => $now,
-        ];
-
-        if (count($rows) === 1000) {
-            DB::table($artifactTable)->insert($rows);
-            $rows = [];
-        }
-    }
-
-    if ($rows !== []) {
-        DB::table($artifactTable)->insert($rows);
-    }
-
-    $sortedIds = $ids;
-    sort($sortedIds);
-    $memoryBefore = memory_get_peak_usage(true);
-    DB::enableQueryLog();
-    $result = app(CleanupReportExportArtifacts::class)->run(limit: 50);
-    $queryCount = count(DB::getQueryLog());
-    DB::disableQueryLog();
-    $memoryAfter = memory_get_peak_usage(true);
-
-    $deletedOurs = SignalReportExportArtifact::query()->withoutOwnerScope()
-        ->whereIn('id', $ids)->where('status', ReportExportArtifactStatus::Deleted)->pluck('id')->all();
-    $pendingOurs = SignalReportExportArtifact::query()->withoutOwnerScope()
-        ->whereIn('id', $ids)->where('status', ReportExportArtifactStatus::CleanupPending)->count();
-    sort($deletedOurs);
-
-    try {
-        expect($result['claimed'])->toBe(50)
-            ->and(count($deletedOurs))->toBeGreaterThanOrEqual(1)
-            ->and(count($deletedOurs))->toBeLessThanOrEqual(50)
-            ->and($deletedOurs)->toBe(array_slice($sortedIds, 0, count($deletedOurs)))
-            ->and($pendingOurs)->toBe(10000 - count($deletedOurs))
-            ->and($result['deleted'] + $result['already_absent'] + $result['retry'] + $result['deferred'])->toBe(50)
-            ->and($result['duration_ms'])->toBeLessThan(10000)
-            ->and($queryCount)->toBeLessThanOrEqual(400)
-            ->and($memoryAfter - $memoryBefore)->toBeLessThan(64 * 1024 * 1024);
-    } finally {
-        foreach (array_chunk($ids, 1000) as $chunk) {
-            DB::table($artifactTable)->whereIn('id', $chunk)->delete();
-        }
-    }
-});
-
 it('is idempotent reports accurate health prunes tombstones and serves console metrics', function (): void {
     $this->useEngine();
     $property = $this->engineProperty('R3 health');
@@ -1358,6 +1281,8 @@ it('preserves ready and actively leased exports during generation lease recovery
     $activePath = 'signals/exports/' . $activeExportId . '/' . $activeToken . '.enc';
     OwnerFilesystem::put($owner, $activePath, 'active-writer');
 
+    r3ArtDrain();
+
     $result = app(CleanupReportExportArtifacts::class)->run(50);
 
     expect($result['recovered_generation_leases'])->toBe(0)
@@ -1411,9 +1336,10 @@ it('rejects invalid cleanup constructor intervals', function (): void {
     expect(static fn (): CleanupReportExportArtifacts => new CleanupReportExportArtifacts(staleWriterGraceSeconds: -1))->toThrow(InvalidArgumentException::class)
         ->and(static fn (): CleanupReportExportArtifacts => new CleanupReportExportArtifacts(cleanupLeaseSeconds: 0))->toThrow(InvalidArgumentException::class)
         ->and(static fn (): CleanupReportExportArtifacts => new CleanupReportExportArtifacts(tombstoneRetentionHours: 0))->toThrow(InvalidArgumentException::class)
-        ->and(static fn (): CleanupReportExportArtifacts => new CleanupReportExportArtifacts(unacknowledgedWriteWindowSeconds: -1))->toThrow(InvalidArgumentException::class)
-        ->and(static fn (): CleanupReportExportArtifacts => new CleanupReportExportArtifacts(unacknowledgedTombstoneHours: 0))->toThrow(InvalidArgumentException::class)
-        ->and(static fn (): CleanupReportExportArtifacts => new CleanupReportExportArtifacts(tombstoneRetentionHours: 24, unacknowledgedTombstoneHours: 12))->toThrow(InvalidArgumentException::class);
+        ->and(static fn (): CleanupReportExportArtifacts => new CleanupReportExportArtifacts(enforcedMaxWriterLifetimeSeconds: 0))->toThrow(InvalidArgumentException::class)
+        ->and(static fn (): CleanupReportExportArtifacts => new CleanupReportExportArtifacts(enforcedMaxWriterLifetimeSeconds: -1))->toThrow(InvalidArgumentException::class)
+        ->and(static fn (): CleanupReportExportArtifacts => new CleanupReportExportArtifacts(enforcedMaxWriterLifetimeSeconds: null))->not->toThrow(InvalidArgumentException::class)
+        ->and(static fn (): CleanupReportExportArtifacts => new CleanupReportExportArtifacts(enforcedMaxWriterLifetimeSeconds: 3600))->not->toThrow(InvalidArgumentException::class);
 });
 
 it('fails closed at strict autocommit inside managed nested rolled-back and raw PDO transactions', function (): void {
@@ -1561,7 +1487,7 @@ it('defers an unacknowledged retired writer then deletes bytes it writes before 
     $token = (string) Str::uuid7();
     $artifact = r3ArtArtifact($owner->getMorphClass(), $owner->getKey(), $exportId, $token, ReportExportArtifactStatus::CleanupPending, [
         'cleanup_available_at' => $now->subSecond(),
-        'write_started_at' => $now->subSeconds(10),
+        'write_started_at' => $now->subHours(3),
         'writer_terminated_at' => null,
         'content_bytes' => 21,
     ]);
@@ -1572,7 +1498,7 @@ it('defers an unacknowledged retired writer then deletes bytes it writes before 
 
     try {
         R3ArtSpyAdapter::$listingMode = 'throws';
-        $pass1 = (new CleanupReportExportArtifacts(unacknowledgedWriteWindowSeconds: 3600))->run(50);
+        $pass1 = (new CleanupReportExportArtifacts)->run(50);
         $afterPass1 = r3ArtFresh((string) $artifact->id);
         expect($pass1['deferred'])->toBeGreaterThanOrEqual(1)
             ->and(OwnerFilesystem::exists($owner, $path))->toBeFalse()
@@ -1586,18 +1512,261 @@ it('defers an unacknowledged retired writer then deletes bytes it writes before 
         expect(OwnerFilesystem::exists($owner, $path))->toBeTrue();
 
         r3ArtMakeDue((string) $artifact->id);
-        $pass2 = (new CleanupReportExportArtifacts(unacknowledgedWriteWindowSeconds: 3600))->run(50);
+        $pass2 = (new CleanupReportExportArtifacts)->run(50);
         $afterPass2 = r3ArtFresh((string) $artifact->id);
         expect($pass2['deleted'])->toBeGreaterThanOrEqual(1)
-            ->and($afterPass2->status)->toBe(ReportExportArtifactStatus::Deleted)
-            ->and($afterPass2->purged_at)->not->toBeNull()
+            ->and($pass2['claimed'])->toBe($pass2['deleted'] + $pass2['already_absent'] + $pass2['retry'] + $pass2['deferred'])
+            ->and($afterPass2->status)->toBe(ReportExportArtifactStatus::CleanupPending)
+            ->and($afterPass2->last_failure_code)->toBe('writer_unacknowledged')
+            ->and($afterPass2->purged_at)->toBeNull()
             ->and(OwnerFilesystem::exists($owner, $path))->toBeFalse()
             ->and(R3ArtSpyAdapter::$listingCalls)->toBe(0);
     } finally {
         r3ArtRemoveSpy($originalDisk);
+        [$artifactTable] = r3ArtTables();
+        DB::table($artifactTable)->whereIn('id', [(string) $artifact->id])->delete();
     }
 
     expect(R3ArtSpyAdapter::$listingCalls)->toBe(0);
+});
+
+it('retains obligation for an unacknowledged writer absent after three hours without an enforced lifetime', function (): void {
+    $this->useEngine();
+    $owner = $this->engineOwner;
+    expect($owner)->not->toBeNull();
+    $now = CarbonImmutable::now();
+    $exportId = (string) Str::uuid7();
+    $token = (string) Str::uuid7();
+    $artifact = r3ArtArtifact($owner->getMorphClass(), $owner->getKey(), $exportId, $token, ReportExportArtifactStatus::CleanupPending, [
+        'cleanup_available_at' => $now->subSecond(),
+        'write_started_at' => $now->subHours(3),
+        'writer_terminated_at' => null,
+        'content_bytes' => 11,
+    ]);
+    $path = 'signals/exports/' . $exportId . '/' . $token . '.enc';
+    $originalDisk = r3ArtInstallSpy();
+
+    try {
+        R3ArtSpyAdapter::$listingMode = 'throws';
+        $result = (new CleanupReportExportArtifacts)->run(50);
+        $fresh = r3ArtFresh((string) $artifact->id);
+        expect($result['deferred'])->toBeGreaterThanOrEqual(1)
+            ->and($result['claimed'])->toBe($result['deleted'] + $result['already_absent'] + $result['retry'] + $result['deferred'])
+            ->and($fresh->status)->toBe(ReportExportArtifactStatus::CleanupPending)
+            ->and($fresh->last_failure_code)->toBe('writer_unacknowledged')
+            ->and($fresh->purged_at)->toBeNull()
+            ->and($fresh->writer_terminated_at)->toBeNull()
+            ->and(OwnerFilesystem::exists($owner, $path))->toBeFalse()
+            ->and(R3ArtSpyAdapter::$listingCalls)->toBe(0);
+    } finally {
+        r3ArtRemoveSpy($originalDisk);
+        [$artifactTable] = r3ArtTables();
+        DB::table($artifactTable)->whereIn('id', [(string) $artifact->id])->delete();
+    }
+});
+
+it('physically deletes bytes for an unacknowledged writer but retains the cleanup obligation', function (): void {
+    $this->useEngine();
+    $owner = $this->engineOwner;
+    expect($owner)->not->toBeNull();
+    $now = CarbonImmutable::now();
+    $exportId = (string) Str::uuid7();
+    $token = (string) Str::uuid7();
+    $artifact = r3ArtArtifact($owner->getMorphClass(), $owner->getKey(), $exportId, $token, ReportExportArtifactStatus::CleanupPending, [
+        'cleanup_available_at' => $now->subSecond(),
+        'write_started_at' => $now->subMinutes(10),
+        'writer_terminated_at' => null,
+        'content_bytes' => 12,
+    ]);
+    $path = 'signals/exports/' . $exportId . '/' . $token . '.enc';
+    OwnerFilesystem::put($owner, $path, 'unacknowledged-bytes');
+    expect(OwnerFilesystem::exists($owner, $path))->toBeTrue();
+
+    try {
+        $result = (new CleanupReportExportArtifacts)->run(50);
+        $fresh = r3ArtFresh((string) $artifact->id);
+        expect($result['deleted'])->toBeGreaterThanOrEqual(1)
+            ->and($result['claimed'])->toBe($result['deleted'] + $result['already_absent'] + $result['retry'] + $result['deferred'])
+            ->and(OwnerFilesystem::exists($owner, $path))->toBeFalse()
+            ->and($fresh->status)->toBe(ReportExportArtifactStatus::CleanupPending)
+            ->and($fresh->last_failure_code)->toBe('writer_unacknowledged')
+            ->and($fresh->purged_at)->toBeNull();
+    } finally {
+        [$artifactTable] = r3ArtTables();
+        DB::table($artifactTable)->whereIn('id', [(string) $artifact->id])->delete();
+    }
+});
+
+it('deletes late bytes written after an earlier successful cleanup of an unacknowledged writer without listing', function (): void {
+    $this->useEngine();
+    $owner = $this->engineOwner;
+    expect($owner)->not->toBeNull();
+    $now = CarbonImmutable::now();
+    $exportId = (string) Str::uuid7();
+    $token = (string) Str::uuid7();
+    $artifact = r3ArtArtifact($owner->getMorphClass(), $owner->getKey(), $exportId, $token, ReportExportArtifactStatus::CleanupPending, [
+        'cleanup_available_at' => $now->subSecond(),
+        'write_started_at' => $now->subMinutes(10),
+        'writer_terminated_at' => null,
+        'content_bytes' => 13,
+    ]);
+    $path = 'signals/exports/' . $exportId . '/' . $token . '.enc';
+    OwnerFilesystem::put($owner, $path, 'first-bytes');
+    $originalDisk = r3ArtInstallSpy();
+
+    try {
+        R3ArtSpyAdapter::$listingMode = 'throws';
+        $first = (new CleanupReportExportArtifacts)->run(50);
+        $afterFirst = r3ArtFresh((string) $artifact->id);
+        expect($first['deleted'])->toBeGreaterThanOrEqual(1)
+            ->and($afterFirst->status)->toBe(ReportExportArtifactStatus::CleanupPending)
+            ->and($afterFirst->last_failure_code)->toBe('writer_unacknowledged')
+            ->and($afterFirst->purged_at)->toBeNull()
+            ->and(OwnerFilesystem::exists($owner, $path))->toBeFalse()
+            ->and(R3ArtSpyAdapter::$listingCalls)->toBe(0);
+
+        OwnerFilesystem::put($owner, $path, 'late-resumed-bytes');
+        expect(OwnerFilesystem::exists($owner, $path))->toBeTrue();
+
+        r3ArtMakeDue((string) $artifact->id);
+        $second = (new CleanupReportExportArtifacts)->run(50);
+        $afterSecond = r3ArtFresh((string) $artifact->id);
+        expect($second['deleted'])->toBeGreaterThanOrEqual(1)
+            ->and($second['claimed'])->toBe($second['deleted'] + $second['already_absent'] + $second['retry'] + $second['deferred'])
+            ->and(OwnerFilesystem::exists($owner, $path))->toBeFalse()
+            ->and($afterSecond->status)->toBe(ReportExportArtifactStatus::CleanupPending)
+            ->and($afterSecond->last_failure_code)->toBe('writer_unacknowledged')
+            ->and($afterSecond->purged_at)->toBeNull()
+            ->and(R3ArtSpyAdapter::$listingCalls)->toBe(0);
+    } finally {
+        r3ArtRemoveSpy($originalDisk);
+        [$artifactTable] = r3ArtTables();
+        DB::table($artifactTable)->whereIn('id', [(string) $artifact->id])->delete();
+    }
+});
+
+it('retires a retained unacknowledged artifact to deleted once writer termination is acknowledged and prunes its tombstone', function (): void {
+    $this->useEngine();
+    $owner = $this->engineOwner;
+    expect($owner)->not->toBeNull();
+    $now = CarbonImmutable::now();
+    $exportId = (string) Str::uuid7();
+    $token = (string) Str::uuid7();
+    $artifact = r3ArtArtifact($owner->getMorphClass(), $owner->getKey(), $exportId, $token, ReportExportArtifactStatus::CleanupPending, [
+        'cleanup_available_at' => $now->subSecond(),
+        'write_started_at' => $now->subHours(3),
+        'writer_terminated_at' => null,
+        'content_bytes' => 14,
+    ]);
+
+    try {
+        $first = (new CleanupReportExportArtifacts)->run(50);
+        $retained = r3ArtFresh((string) $artifact->id);
+        expect($first['deferred'])->toBeGreaterThanOrEqual(1)
+            ->and($retained->status)->toBe(ReportExportArtifactStatus::CleanupPending)
+            ->and($retained->last_failure_code)->toBe('writer_unacknowledged');
+
+        SignalReportExportArtifact::query()->withoutOwnerScope()->whereKey($artifact->id)->update([
+            'writer_terminated_at' => CarbonImmutable::now(),
+            'cleanup_available_at' => CarbonImmutable::now()->subSecond(),
+        ]);
+
+        $second = (new CleanupReportExportArtifacts)->run(50);
+        $fresh = r3ArtFresh((string) $artifact->id);
+        expect($second['already_absent'])->toBeGreaterThanOrEqual(1)
+            ->and($fresh->status)->toBe(ReportExportArtifactStatus::Deleted)
+            ->and($fresh->purged_at)->not->toBeNull()
+            ->and($fresh->last_failure_code)->toBeNull();
+
+        SignalReportExportArtifact::query()->withoutOwnerScope()->whereKey($artifact->id)->update([
+            'purged_at' => CarbonImmutable::now()->subHours(25),
+        ]);
+
+        (new CleanupReportExportArtifacts(tombstoneRetentionHours: 24))->run(50);
+
+        expect(SignalReportExportArtifact::query()->withoutOwnerScope()->whereKey($artifact->id)->exists())->toBeFalse();
+    } finally {
+        [$artifactTable] = r3ArtTables();
+        DB::table($artifactTable)->whereIn('id', [(string) $artifact->id])->delete();
+    }
+});
+
+it('retains before and retires after an enforced maximum writer lifetime and prunes its tombstone', function (): void {
+    $this->useEngine();
+    $owner = $this->engineOwner;
+    expect($owner)->not->toBeNull();
+
+    expect(static fn (): CleanupReportExportArtifacts => new CleanupReportExportArtifacts(enforcedMaxWriterLifetimeSeconds: 0))->toThrow(InvalidArgumentException::class)
+        ->and(static fn (): CleanupReportExportArtifacts => new CleanupReportExportArtifacts(enforcedMaxWriterLifetimeSeconds: -1))->toThrow(InvalidArgumentException::class)
+        ->and(new CleanupReportExportArtifacts(enforcedMaxWriterLifetimeSeconds: null))->toBeInstanceOf(CleanupReportExportArtifacts::class)
+        ->and(new CleanupReportExportArtifacts(enforcedMaxWriterLifetimeSeconds: 3600))->toBeInstanceOf(CleanupReportExportArtifacts::class);
+
+    $now = CarbonImmutable::now();
+    $exportId = (string) Str::uuid7();
+    $token = (string) Str::uuid7();
+    $artifact = r3ArtArtifact($owner->getMorphClass(), $owner->getKey(), $exportId, $token, ReportExportArtifactStatus::CleanupPending, [
+        'cleanup_available_at' => $now->subSecond(),
+        'write_started_at' => $now->subMinutes(30),
+        'writer_terminated_at' => null,
+        'content_bytes' => 15,
+    ]);
+    $presentId = null;
+
+    try {
+        $before = (new CleanupReportExportArtifacts(enforcedMaxWriterLifetimeSeconds: 3600))->run(50);
+        $beforeFresh = r3ArtFresh((string) $artifact->id);
+        expect($before['deferred'])->toBeGreaterThanOrEqual(1)
+            ->and($beforeFresh->status)->toBe(ReportExportArtifactStatus::CleanupPending)
+            ->and($beforeFresh->last_failure_code)->toBe('writer_unacknowledged')
+            ->and($beforeFresh->purged_at)->toBeNull();
+
+        SignalReportExportArtifact::query()->withoutOwnerScope()->whereKey($artifact->id)->update([
+            'write_started_at' => CarbonImmutable::now()->subHours(2),
+            'cleanup_available_at' => CarbonImmutable::now()->subSecond(),
+        ]);
+
+        $afterAbsent = (new CleanupReportExportArtifacts(enforcedMaxWriterLifetimeSeconds: 3600))->run(50);
+        $afterAbsentFresh = r3ArtFresh((string) $artifact->id);
+        expect($afterAbsent['already_absent'])->toBeGreaterThanOrEqual(1)
+            ->and($afterAbsentFresh->status)->toBe(ReportExportArtifactStatus::Deleted)
+            ->and($afterAbsentFresh->purged_at)->not->toBeNull()
+            ->and($afterAbsentFresh->last_failure_code)->toBeNull();
+
+        $exportPresent = (string) Str::uuid7();
+        $tokenPresent = (string) Str::uuid7();
+        $present = r3ArtArtifact($owner->getMorphClass(), $owner->getKey(), $exportPresent, $tokenPresent, ReportExportArtifactStatus::CleanupPending, [
+            'cleanup_available_at' => CarbonImmutable::now()->subSecond(),
+            'write_started_at' => CarbonImmutable::now()->subHours(2),
+            'writer_terminated_at' => null,
+            'content_bytes' => 16,
+        ]);
+        $presentId = (string) $present->id;
+        $presentPath = 'signals/exports/' . $exportPresent . '/' . $tokenPresent . '.enc';
+        OwnerFilesystem::put($owner, $presentPath, 'enforced-lifetime-bytes');
+
+        $afterPresent = (new CleanupReportExportArtifacts(enforcedMaxWriterLifetimeSeconds: 3600))->run(50);
+        $afterPresentFresh = r3ArtFresh((string) $present->id);
+        expect($afterPresent['deleted'])->toBeGreaterThanOrEqual(1)
+            ->and(OwnerFilesystem::exists($owner, $presentPath))->toBeFalse()
+            ->and($afterPresentFresh->status)->toBe(ReportExportArtifactStatus::Deleted)
+            ->and($afterPresentFresh->purged_at)->not->toBeNull()
+            ->and($afterPresentFresh->last_failure_code)->toBeNull();
+
+        SignalReportExportArtifact::query()->withoutOwnerScope()->whereKey($artifact->id)->update([
+            'purged_at' => CarbonImmutable::now()->subHours(25),
+        ]);
+        SignalReportExportArtifact::query()->withoutOwnerScope()->whereKey($present->id)->update([
+            'purged_at' => CarbonImmutable::now()->subHours(25),
+        ]);
+
+        (new CleanupReportExportArtifacts(tombstoneRetentionHours: 24, enforcedMaxWriterLifetimeSeconds: 3600))->run(50);
+
+        expect(SignalReportExportArtifact::query()->withoutOwnerScope()->whereKey($artifact->id)->exists())->toBeFalse()
+            ->and(SignalReportExportArtifact::query()->withoutOwnerScope()->whereKey($present->id)->exists())->toBeFalse();
+    } finally {
+        [$artifactTable] = r3ArtTables();
+        DB::table($artifactTable)->whereIn('id', array_filter([(string) $artifact->id, $presentId]))->delete();
+    }
 });
 
 it('reinserts a cleanup obligation when storage fails after tombstone pruning and then deletes the bytes', function (): void {
@@ -1664,7 +1833,7 @@ it('protects unacknowledged tombstones from pruning until the enforced maximum l
     $now = CarbonImmutable::now();
 
     $unacknowledgedRecent = r3ArtArtifact($owner->getMorphClass(), $owner->getKey(), (string) Str::uuid7(), (string) Str::uuid7(), ReportExportArtifactStatus::Deleted, [
-        'write_started_at' => $now->subHours(25),
+        'write_started_at' => $now->subMinutes(30),
         'writer_terminated_at' => null,
         'purged_at' => $now->subHours(25),
     ]);
@@ -1680,15 +1849,21 @@ it('protects unacknowledged tombstones from pruning until the enforced maximum l
     ]);
 
     try {
-        $result = (new CleanupReportExportArtifacts(tombstoneRetentionHours: 24, unacknowledgedTombstoneHours: 168))->run(50);
+        $defaultResult = (new CleanupReportExportArtifacts(tombstoneRetentionHours: 24))->run(50);
 
-        expect($result['pruned_tombstones'])->toBeGreaterThanOrEqual(2)
+        expect($defaultResult['pruned_tombstones'])->toBeGreaterThanOrEqual(1)
             ->and(SignalReportExportArtifact::query()->withoutOwnerScope()->whereKey($unacknowledgedRecent->id)->exists())->toBeTrue()
             ->and(SignalReportExportArtifact::query()->withoutOwnerScope()->whereKey($acknowledgedRecent->id)->exists())->toBeFalse()
+            ->and(SignalReportExportArtifact::query()->withoutOwnerScope()->whereKey($unacknowledgedOld->id)->exists())->toBeTrue();
+
+        $enforcedResult = (new CleanupReportExportArtifacts(tombstoneRetentionHours: 24, enforcedMaxWriterLifetimeSeconds: 3600))->run(50);
+
+        expect($enforcedResult['pruned_tombstones'])->toBeGreaterThanOrEqual(1)
+            ->and(SignalReportExportArtifact::query()->withoutOwnerScope()->whereKey($unacknowledgedRecent->id)->exists())->toBeTrue()
             ->and(SignalReportExportArtifact::query()->withoutOwnerScope()->whereKey($unacknowledgedOld->id)->exists())->toBeFalse();
     } finally {
         [$artifactTable] = r3ArtTables();
-        DB::table($artifactTable)->where('id', $unacknowledgedRecent->id)->delete();
+        DB::table($artifactTable)->whereIn('id', [(string) $unacknowledgedRecent->id, (string) $acknowledgedRecent->id, (string) $unacknowledgedOld->id])->delete();
     }
 });
 

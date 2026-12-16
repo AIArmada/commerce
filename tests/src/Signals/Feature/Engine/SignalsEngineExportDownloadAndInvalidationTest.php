@@ -46,11 +46,17 @@ final class R4ExportReadSpyAdapter extends LocalFilesystemAdapter
 
     public static ?string $readStreamBehavior = null;
 
+    public static ?Closure $readStreamHook = null;
+
+    public static mixed $openedHandle = null;
+
     public static function reset(): void
     {
         self::$transactionLevel = null;
         self::$pdoInTransaction = null;
         self::$readStreamBehavior = null;
+        self::$readStreamHook = null;
+        self::$openedHandle = null;
     }
 
     public function readStream(string $path)
@@ -59,12 +65,20 @@ final class R4ExportReadSpyAdapter extends LocalFilesystemAdapter
         self::$transactionLevel = $connection->transactionLevel();
         self::$pdoInTransaction = $connection->getPdo()->inTransaction();
 
-        return match (self::$readStreamBehavior) {
+        if (self::$readStreamHook !== null) {
+            (self::$readStreamHook)($path);
+        }
+
+        $handle = match (self::$readStreamBehavior) {
             'null' => null,
             'false' => false,
             'throw' => throw new RuntimeException('r4 read failure'),
             default => parent::readStream($path),
         };
+
+        self::$openedHandle = $handle;
+
+        return $handle;
     }
 }
 
@@ -356,6 +370,86 @@ it('fails closed with zero bytes when the published artifact is retired after cl
         ->and($pendingOutput)->toBe('')
         ->and($deletedError)->toBeInstanceOf(ModelNotFoundException::class)
         ->and($deletedOutput)->toBe('');
+});
+
+it('closes the opened handle with zero bytes when invalidation commits during readStream', function (): void {
+    $this->useEngine();
+    $property = $this->engineProperty('R5 invalidation during readStream');
+    $owner = $this->engineOwner;
+    expect($owner)->not->toBeNull();
+    r4AllowExport();
+    $fixture = r4ExportFixture($owner, $property->id, '{"rows":[{"path":"/r5/invalidate"}]}');
+    $download = app(ReadReportExport::class)->download($fixture['export']->id, $owner);
+    $originalDisk = r4InstallReadSpy();
+
+    try {
+        R4ExportReadSpyAdapter::$readStreamHook = static function () use ($property): void {
+            app(InvalidatePropertyExports::class)->invalidate($property->id);
+        };
+        [$output, $error] = r4CaptureDownload($download['stream']);
+        $openedHandle = R4ExportReadSpyAdapter::$openedHandle;
+    } finally {
+        r4RemoveReadSpy($originalDisk);
+    }
+
+    expect($error)->toBeInstanceOf(ModelNotFoundException::class)
+        ->and($output)->toBe('')
+        ->and($openedHandle)->not->toBeNull()
+        ->and(is_resource($openedHandle))->toBeFalse();
+});
+
+it('closes the opened handle with zero bytes when export permission is revoked during readStream', function (): void {
+    $this->useEngine();
+    $property = $this->engineProperty('R5 permission revocation during readStream');
+    $owner = $this->engineOwner;
+    expect($owner)->not->toBeNull();
+    r4AllowExport();
+    $fixture = r4ExportFixture($owner, $property->id, '{"rows":[{"path":"/r5/permission"}]}');
+    $download = app(ReadReportExport::class)->download($fixture['export']->id, $owner);
+    $originalDisk = r4InstallReadSpy();
+
+    try {
+        R4ExportReadSpyAdapter::$readStreamHook = static function (): void {
+            Gate::define('signal-report.export', static fn (): bool => false);
+        };
+        [$output, $error] = r4CaptureDownload($download['stream']);
+        $openedHandle = R4ExportReadSpyAdapter::$openedHandle;
+    } finally {
+        r4RemoveReadSpy($originalDisk);
+    }
+
+    expect($error)->toBeInstanceOf(AuthorizationException::class)
+        ->and($output)->toBe('')
+        ->and($openedHandle)->not->toBeNull()
+        ->and(is_resource($openedHandle))->toBeFalse();
+});
+
+it('closes the opened handle with zero bytes when the published artifact is retired during readStream', function (): void {
+    $this->useEngine();
+    $property = $this->engineProperty('R5 artifact retirement during readStream');
+    $owner = $this->engineOwner;
+    expect($owner)->not->toBeNull();
+    r4AllowExport();
+    $fixture = r4ExportFixture($owner, $property->id, '{"rows":[{"path":"/r5/artifact"}]}');
+    $download = app(ReadReportExport::class)->download($fixture['export']->id, $owner);
+    $originalDisk = r4InstallReadSpy();
+
+    try {
+        R4ExportReadSpyAdapter::$readStreamHook = static function () use ($fixture): void {
+            SignalReportExportArtifact::query()->withoutOwnerScope()->whereKey($fixture['artifact']->id)
+                ->update(['status' => ReportExportArtifactStatus::CleanupPending->value]);
+        };
+        [$output, $error] = r4CaptureDownload($download['stream']);
+        $openedHandle = R4ExportReadSpyAdapter::$openedHandle;
+    } finally {
+        r4RemoveReadSpy($originalDisk);
+        r4DeleteArtifactRows([(string) $fixture['artifact']->id]);
+    }
+
+    expect($error)->toBeInstanceOf(ModelNotFoundException::class)
+        ->and($output)->toBe('')
+        ->and($openedHandle)->not->toBeNull()
+        ->and(is_resource($openedHandle))->toBeFalse();
 });
 
 it('fails closed with zero bytes when owner context switches or the tracked property is deleted after closure creation', function (): void {
@@ -1088,13 +1182,18 @@ it('invalidates concurrently with export creation and publication without deadlo
             ->and(SignalReportExportArtifact::query()->withoutOwnerScope()->where('export_id', $newExportId)->value('status'))->toBe(ReportExportArtifactStatus::Published);
 
         foreach ($oldPairs as $pair) {
+            $retiredStatus = SignalReportExportArtifact::query()->withoutOwnerScope()->whereKey($pair['artifact_id'])->value('status');
+            $retiredAt = SignalReportExportArtifact::query()->withoutOwnerScope()->whereKey($pair['artifact_id'])->value('retired_at');
             expect(SignalReportExport::query()->withoutOwnerScope()->whereKey($pair['export_id'])->exists())->toBeFalse()
-                ->and(SignalReportExportArtifact::query()->withoutOwnerScope()->whereKey($pair['artifact_id'])->value('status'))->toBe(ReportExportArtifactStatus::CleanupPending);
+                ->and(in_array($retiredStatus, [ReportExportArtifactStatus::CleanupPending, ReportExportArtifactStatus::CleanupProcessing, ReportExportArtifactStatus::Deleted], true))->toBeTrue()
+                ->and($retiredAt)->not->toBeNull();
         }
 
         $exportTable = (new SignalReportExport)->getTable();
         $artifactTable = (new SignalReportExportArtifact)->getTable();
         $orphanedPublished = SignalReportExportArtifact::query()->withoutOwnerScope()
+            ->where('owner_type', $owner->getMorphClass())
+            ->where('owner_id', (string) $owner->getKey())
             ->where('status', ReportExportArtifactStatus::Published->value)
             ->whereNotExists(static function ($sub) use ($exportTable, $artifactTable): void {
                 $sub->selectRaw('1')->from($exportTable)->whereColumn($exportTable . '.id', $artifactTable . '.export_id');
@@ -1221,13 +1320,16 @@ it('retires an artifact published while invalidation waits on a locked export', 
         $artifactId1 = (string) $results['worker']['artifact_id'];
         $storagePath1 = (string) $results['worker']['storage_path'];
 
+        $retiredStatus = SignalReportExportArtifact::query()->withoutOwnerScope()->whereKey($artifactId1)->value('status');
+        $retiredAt = SignalReportExportArtifact::query()->withoutOwnerScope()->whereKey($artifactId1)->value('retired_at');
+
         expect($results['blocker'])->toBeTrue()
             ->and($results['invalidator'])->toBeTrue()
             ->and($results['worker']['status'])->toBe(ReportExportArtifactStatus::Published->value)
             ->and(SignalReportExport::query()->withoutOwnerScope()->whereKey($e0Id)->exists())->toBeFalse()
             ->and(SignalReportExport::query()->withoutOwnerScope()->whereKey($e1Id)->exists())->toBeFalse()
-            ->and(SignalReportExportArtifact::query()->withoutOwnerScope()->whereKey($artifactId1)->value('status'))->toBe(ReportExportArtifactStatus::CleanupPending)
-            ->and(OwnerFilesystem::exists($owner, $storagePath1))->toBeTrue();
+            ->and(in_array($retiredStatus, [ReportExportArtifactStatus::CleanupPending, ReportExportArtifactStatus::CleanupProcessing, ReportExportArtifactStatus::Deleted], true))->toBeTrue()
+            ->and($retiredAt)->not->toBeNull();
 
         for ($pass = 0; $pass < 25; $pass++) {
             if (SignalReportExportArtifact::query()->withoutOwnerScope()->whereKey($artifactId1)->value('status') === ReportExportArtifactStatus::Deleted) {

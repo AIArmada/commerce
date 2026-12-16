@@ -23,10 +23,14 @@ final class CleanupReportExportArtifacts
         private int $staleWriterGraceSeconds = 60,
         private int $cleanupLeaseSeconds = 300,
         private int $tombstoneRetentionHours = 24,
-        private int $unacknowledgedWriteWindowSeconds = 3600,
-        private int $unacknowledgedTombstoneHours = 168,
+        private ?int $enforcedMaxWriterLifetimeSeconds = null,
     ) {
-        if ($staleWriterGraceSeconds < 0 || $cleanupLeaseSeconds < 1 || $tombstoneRetentionHours < 1 || $unacknowledgedWriteWindowSeconds < 0 || $unacknowledgedTombstoneHours < 1 || $unacknowledgedTombstoneHours < $tombstoneRetentionHours) {
+        if (
+            $staleWriterGraceSeconds < 0
+            || $cleanupLeaseSeconds < 1
+            || $tombstoneRetentionHours < 1
+            || ($enforcedMaxWriterLifetimeSeconds !== null && $enforcedMaxWriterLifetimeSeconds < 1)
+        ) {
             throw new InvalidArgumentException('Report export artifact cleanup intervals are invalid.');
         }
     }
@@ -61,9 +65,9 @@ final class CleanupReportExportArtifacts
                 continue;
             }
 
-            [$outcome, $failureCode] = $this->deleteClaimedArtifact($artifact);
+            [$outcome, $failureCode, $retainObligation] = $this->deleteClaimedArtifact($artifact);
 
-            if (! $this->acknowledge($artifact, $outcome, $failureCode)) {
+            if (! $this->acknowledge($artifact, $outcome, $failureCode, $retainObligation)) {
                 $deferred++;
 
                 continue;
@@ -251,49 +255,74 @@ final class CleanupReportExportArtifacts
         });
     }
 
-    /** @return array{0: string, 1: string|null} */
+    private function shouldRetainObligation(SignalReportExportArtifact $artifact, CarbonImmutable $now): bool
+    {
+        if ($artifact->write_started_at === null || $artifact->writer_terminated_at !== null) {
+            return false;
+        }
+
+        if ($this->enforcedMaxWriterLifetimeSeconds !== null && $artifact->write_started_at->addSeconds($this->enforcedMaxWriterLifetimeSeconds)->lessThanOrEqualTo($now)) {
+            return false;
+        }
+
+        return true;
+    }
+
+    /** @return array{0: string, 1: string|null, 2: bool} */
     private function deleteClaimedArtifact(SignalReportExportArtifact $artifact): array
     {
         $expectedPath = 'signals/exports/' . $artifact->export_id . '/' . $artifact->claim_token . '.enc';
 
         if ($artifact->storage_path !== $expectedPath) {
-            return ['deferred', 'invalid_storage_path'];
+            return ['deferred', 'invalid_storage_path', true];
         }
 
         try {
             $ownerReference = OwnerReference::fromTypeAndId($artifact->owner_type, $artifact->owner_id);
         } catch (InvalidArgumentException) {
-            return ['deferred', 'invalid_owner_tuple'];
+            return ['deferred', 'invalid_owner_tuple', true];
         }
+
+        $existsStartedAt = CarbonImmutable::now();
 
         try {
             $exists = OwnerFilesystem::exists($ownerReference, $artifact->storage_path);
         } catch (Throwable) {
-            return ['retry', 'storage_exists_failed'];
+            return ['retry', 'storage_exists_failed', true];
         }
 
         if (! $exists) {
-            if ($artifact->write_started_at !== null && $artifact->writer_terminated_at === null && $artifact->write_started_at->addSeconds($this->unacknowledgedWriteWindowSeconds)->greaterThan(CarbonImmutable::now())) {
-                return ['deferred', 'writer_unacknowledged'];
+            if ($this->shouldRetainObligation($artifact, $existsStartedAt)) {
+                return ['deferred', 'writer_unacknowledged', true];
             }
 
-            return ['already_absent', null];
+            return ['already_absent', null, false];
         }
+
+        $deleteStartedAt = CarbonImmutable::now();
 
         try {
             $deleted = OwnerFilesystem::delete($ownerReference, $artifact->storage_path);
         } catch (Throwable) {
-            return ['retry', 'storage_delete_failed'];
+            return ['retry', 'storage_delete_failed', true];
         }
 
-        return $deleted ? ['deleted', null] : ['retry', 'storage_delete_failed'];
+        if (! $deleted) {
+            return ['retry', 'storage_delete_failed', true];
+        }
+
+        if ($this->shouldRetainObligation($artifact, $deleteStartedAt)) {
+            return ['deleted', 'writer_unacknowledged', true];
+        }
+
+        return ['deleted', null, false];
     }
 
-    private function acknowledge(SignalReportExportArtifact $artifact, string $outcome, ?string $failureCode): bool
+    private function acknowledge(SignalReportExportArtifact $artifact, string $outcome, ?string $failureCode, bool $retainObligation): bool
     {
         $connection = (new SignalReportExportArtifact)->getConnection();
 
-        return $connection->transaction(function () use ($artifact, $outcome, $failureCode): bool {
+        return $connection->transaction(function () use ($artifact, $outcome, $failureCode, $retainObligation): bool {
             $ackNow = CarbonImmutable::now();
             $query = SignalReportExportArtifact::query()->withoutOwnerScope()
                 ->whereKey($artifact->id)
@@ -301,7 +330,7 @@ final class CleanupReportExportArtifacts
                 ->where('cleanup_token', $artifact->cleanup_token)
                 ->where('lease_until', '>', $ackNow);
 
-            if ($outcome === 'deleted' || $outcome === 'already_absent') {
+            if (! $retainObligation && ($outcome === 'deleted' || $outcome === 'already_absent')) {
                 $updated = $query->update([
                     'status' => ReportExportArtifactStatus::Deleted->value,
                     'cleanup_token' => null,
@@ -331,16 +360,17 @@ final class CleanupReportExportArtifacts
         $now = CarbonImmutable::now();
         $connection = (new SignalReportExportArtifact)->getConnection();
 
-        $unacknowledgedCutoff = $now->subHours($this->unacknowledgedTombstoneHours);
-
-        return $connection->transaction(function () use ($limit, $now, $unacknowledgedCutoff): int {
+        return $connection->transaction(function () use ($limit, $now): int {
             $rows = SignalReportExportArtifact::query()->withoutOwnerScope()
                 ->where('status', ReportExportArtifactStatus::Deleted)
                 ->where('purged_at', '<=', $now->subHours($this->tombstoneRetentionHours))
-                ->where(static function (Builder $query) use ($unacknowledgedCutoff): void {
+                ->where(function (Builder $query) use ($now): void {
                     $query->whereNull('write_started_at')
-                        ->orWhereNotNull('writer_terminated_at')
-                        ->orWhere('purged_at', '<=', $unacknowledgedCutoff);
+                        ->orWhereNotNull('writer_terminated_at');
+
+                    if ($this->enforcedMaxWriterLifetimeSeconds !== null) {
+                        $query->orWhere('write_started_at', '<=', $now->subSeconds($this->enforcedMaxWriterLifetimeSeconds));
+                    }
                 })
                 ->orderBy('purged_at')->orderBy('id')->limit($limit)
                 ->lock('FOR UPDATE SKIP LOCKED')->get(['id']);
