@@ -194,7 +194,6 @@ test('recorded customer posting replays after its final assignment use and rejec
     expect($second?->affiliateId)->toBe((string) $fallback->getKey());
 });
 
-
 test('exact replay never redistributes an accepted commercial posting to disjoint beneficiaries', function (): void {
     $primary = assignmentAffiliate('CUST-DISTRIBUTION-PRIMARY');
     $first = assignmentAffiliate('CUST-DISTRIBUTION-FIRST');

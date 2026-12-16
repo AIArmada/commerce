@@ -931,7 +931,6 @@ test('a reservation cannot discard or substitute its recorded provider identity'
         ->and($conversion->fresh()->affiliate_payout_id)->toBe($payout->id);
 })->with([null, 'different-provider-reference']);
 
-
 function versionedUplineGuardPair(): array
 {
     $program = AffiliateProgram::create([
