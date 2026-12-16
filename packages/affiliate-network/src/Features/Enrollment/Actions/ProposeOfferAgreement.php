@@ -84,6 +84,12 @@ final class ProposeOfferAgreement
                 }
             }
 
+            if ($renewedFromId !== null && (! \Illuminate\Support\Str::isUuid($renewedFromId)
+                || ! AffiliateOfferAgreement::query()->withoutOwnerScope()->whereKey($renewedFromId)
+                    ->where('offer_id', $offerId)->where('affiliate_id', $affiliateId)->whereNotNull('accepted_at')->exists())) {
+                throw ValidationException::withMessages(['renewed_from_id' => 'Renewal requires an accepted agreement for the same offer and affiliate.']);
+            }
+
             $version = (int) AffiliateOfferAgreement::query()
                 ->withoutOwnerScope()
                 ->where('offer_id', $offerId)
