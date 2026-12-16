@@ -246,10 +246,27 @@ $admin->assign($affiliateId, $programId, 'user', (string) $user->id, [
 ```
 
 Assignments expire by duration or conversion count, can be terminated or explicitly
-reassigned, and conflict while one is active. Recording a conversion with
-`customer_type`/`customer_id` in the payload resolves the assignment server-side (explicit
-`affiliate_id` in the payload still wins) and consumes one use. Affiliates stores only the
-assignment reference — customer and billing records stay in their owning packages.
+reassigned, and conflict while one is active. Assignment writes validate that the affiliate
+and program exist in the assignment owner scope and that the affiliate holds an active
+program membership when a program is set. When customer attribution consent is required,
+consent evidence must include a non-empty source and a `given_at` timestamp at or before the
+assignment or conversion event. Eligibility is evaluated at the event occurrence time:
+`assigned_at` must not be after the event, termination or expiry must not have taken effect
+by then, and count limits must remain. Deterministic conflict selection prefers the exact
+requested program and owner-scoped assignment, then the latest `assigned_at` and lowest ID.
+A delayed event can therefore use an assignment that has since been terminated, while an
+exhausted or terminated-before-event assignment is never revived. Recording a conversion
+with `customer_type`/`customer_id` in the payload resolves the assignment server-side
+(explicit `affiliate_id` in the payload still wins), stores the customer identity on the
+conversion, and consumes one use only when the conversion row is newly created. Affiliates
+stores only the assignment reference — customer and billing records stay in their owning
+packages. Native commission rules receive the authoritative event classification in their
+pricing context (`conversion_type`, `event_type`, `is_first_purchase`, `is_repeat_purchase`,
+`is_renewal`, `is_recurring`, `purchase_type`, and `renewal_of`). First, repeat, and renewal
+pricing is derived from the stored customer identity, prior conversions in the same owner
+and program scope, and validated `renewal_of` references; `first_purchase` and `recurring`
+rule types only match their respective classification. Caller-supplied booleans do not
+override that evidence.
 
 ### Qualification, Maturity, and Budgets
 
@@ -262,11 +279,19 @@ matures held or unqualified conversions.
 Policy `budgets` terms commit liability transactionally per conversion after the conversion
 is created: monetary ceilings (`program_minor`, `member_minor`, `campaigns`) and count
 ceilings (`program_count`, `member_count`, `campaign_counts`) per `period` (`daily`,
-`monthly`, `annual`, or `lifetime`), versioned with the accepted policy. When any binding
-ceiling cannot cover the full commission, nothing is partially committed: the conversion
-keeps its full earned commission and records `budget_exhausted` /
-`budget_shortfall_minor` metadata plus decision evidence. Rejection, reversal, and line
-refunds release commitments (count ceilings release on full release).
+`monthly`, `annual`, or `lifetime`), versioned with the accepted policy. The agreed budget
+`currency` is authoritative: a conversion in another commission currency is converted at
+`occurred_at` through the bound `FinancialRevenueRateProvider`, failing closed before
+persisting the conversion when no approved rate exists. Count-only zero-commission events
+still consume and exhaust count ceilings, and full release restores the consumed count.
+Each budget row records the effective policy version and effective time; a newer version
+updates monetary and count ceilings, including explicit `null` removal of a ceiling, while
+a delayed event carrying an older version never overwrites a newer limit. When any binding
+ceiling cannot cover the full request, nothing is partially committed: the conversion keeps
+its full earned commission and records `budget_exhausted`, `budget_currency`,
+`budget_requested_minor`, `budget_committed_minor`, and `budget_shortfall_minor` metadata
+plus decision evidence. Rejection, reversal, and line refunds release commitments (count
+ceilings release on full release).
 
 ### Decision Records and Reconciliation
 

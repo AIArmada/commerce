@@ -475,12 +475,20 @@ fields, `occurred_at`, and the read's `as_of`.
 settlement confirmation key, non-empty settlement evidence and `paid_at`, where the
 conversion itself is settled (`Paid` or later `Reversed` with `paid_at`), and the payout's
 payee, owner, affiliate, payer, currency, conversion count and total all match the full
-linked conversion allocation. Completed status alone, missing settlement proof, an
-out-of-band attached conversion, or an Approved conversion is never reported as paid.
-Historical `as_of` before `paid_at` returns `allocated` with zero verified payment.
-`state` is one of `unallocated`, `allocated`, `verified_paid`, `partially_reversed`,
-`reversed`, `rejected`, or `verified_adjustment`; negative linked adjustments are reported
-as verified adjustments rather than positive payments. Reads are owner-scoped; there is no
-second ledger and no cross-owner payout linkage is ever reported.
+linked conversion allocation. Owner and payer comparisons use PostgreSQL null-safe tuple
+comparison, so global rows or partial owner tuples can never be mixed into a tenant payout
+even when the aggregate count and total happen to match. Completed status alone, missing
+settlement proof, an out-of-band attached conversion, or an Approved conversion is never
+reported as paid. `forConversion($id, $asOf)` and `forSourceReference($reference, $asOf)`
+both enforce the event occurrence cutoff; a conversion or linked allocation conversion that
+occurred after `asOf` is excluded, and allocation validation requires the payout to have
+existed by `asOf`. Historical `as_of` before `paid_at` returns `allocated` with zero
+verified payment; cancellation, failure, and rejection timestamps after `asOf` do not
+retroactively change the historical state, and `payout_status` is reported only once the
+terminal timestamp is proven by `as_of`. `state` is one of `unallocated`, `allocated`,
+`verified_paid`, `partially_reversed`, `reversed`, `rejected`, or `verified_adjustment`;
+negative linked adjustments are reported as verified adjustments rather than positive
+payments. Reads are owner-scoped; there is no second ledger and no cross-owner payout
+linkage is ever reported.
 
 Provider polling must independently match the operation and payout identity, destination, net amount, currency and provider reference. Stripe polling rejects reversed or partially reversed transfers and ambiguous transfer-group results. PayPal polling requires the matching single payout item and its transaction status, not merely a successful batch. Missing or conflicting proof leaves settlement unresolved. Stripe transfer confirmation establishes delivery to the connected account, not a separate bank deposit. Manual and externally reported settlement still require a distinct independent verification contract.

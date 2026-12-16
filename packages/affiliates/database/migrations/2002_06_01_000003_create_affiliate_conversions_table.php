@@ -23,8 +23,11 @@ return new class extends Migration
             $table->uuid('accepted_external_leg_id')->nullable()->index();
             $table->uuid('program_policy_version_id')->nullable()->index();
             $table->uuid('customer_assignment_id')->nullable()->index();
+            $table->string('customer_type', 120)->nullable();
+            $table->string('customer_id', 191)->nullable();
             $table->uuid('budget_commitment_id')->nullable()->index();
             $table->bigInteger('budget_committed_minor')->default(0);
+            $table->integer('budget_committed_count')->default(0);
             $table->string('subject_type', 64)->nullable();
             $table->string('subject_key')->nullable();
             $table->uuid('subject_id')->nullable();
@@ -72,6 +75,7 @@ return new class extends Migration
             $table->index(['status', 'occurred_at'], 'affiliate_conversions_status_date_idx');
             $table->index(['subject_key', 'subject_instance'], 'affiliate_conversions_subject_idx');
             $table->index('external_reference', 'affiliate_conversions_external_ref_idx');
+            $table->index(['customer_type', 'customer_id', 'occurred_at'], 'affiliate_conversions_customer_date_idx');
             $table->index('conversion_type', 'affiliate_conversions_type_idx');
             $table->index(['subject_type', 'subject_key'], 'affiliate_conversions_subject_type_idx');
             $table->index(['subject_type', 'subject_id'], 'affiliate_conversions_subject_id_idx');

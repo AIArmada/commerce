@@ -24,7 +24,13 @@ final readonly class ReadPayoutAllocationEvidence implements PayoutAllocationEvi
     public function forConversion(string $conversionId, ?CarbonImmutable $asOf = null): ?array
     {
         $at = ($asOf ?? CarbonImmutable::now())->utc();
-        $conversion = AffiliateConversion::query()->forOwner()->whereKey($conversionId)->first();
+        $conversion = AffiliateConversion::query()
+            ->forOwner()
+            ->whereKey($conversionId)
+            ->where(function ($query) use ($at): void {
+                $query->whereNull('occurred_at')->orWhere('occurred_at', '<=', $at);
+            })
+            ->first();
 
         return $conversion === null ? null : $this->evidenceFor($conversion, $at);
     }
@@ -53,8 +59,8 @@ final readonly class ReadPayoutAllocationEvidence implements PayoutAllocationEvi
         $payout = $conversion->affiliate_payout_id !== null
             ? $this->payoutFor($conversion)
             : null;
-        $allocationValid = $payout instanceof AffiliatePayout && $this->allocationIsValid($conversion, $payout);
-        $payoutStatus = $payout?->status?->getValue();
+        $allocationValid = $payout instanceof AffiliatePayout && $this->allocationIsValid($conversion, $payout, $asOf);
+        $payoutStatus = $payout instanceof AffiliatePayout ? $this->payoutStatusAsOf($payout, $asOf) : null;
         $payoutCreatedAt = $payout?->created_at;
         $payoutPaidAt = $payout?->paid_at;
         $createdByAsOf = $payoutCreatedAt !== null && $payoutCreatedAt->lessThanOrEqualTo($asOf);
@@ -66,8 +72,7 @@ final readonly class ReadPayoutAllocationEvidence implements PayoutAllocationEvi
         if ($payout instanceof AffiliatePayout) {
             $allocationOpen = $allocationValid
                 && $createdByAsOf
-                && ! $payout->status->equals(CancelledPayout::class)
-                && ! $payout->status->equals(FailedPayout::class);
+                && ! $this->payoutClosedByAsOf($payout, $asOf);
 
             $settledConversion = $allocationValid
                 && ($conversion->status->equals(PaidConversion::class) || $conversion->status->equals(ReversedConversion::class))
@@ -95,9 +100,11 @@ final readonly class ReadPayoutAllocationEvidence implements PayoutAllocationEvi
         $allocatedMinor = $allocationOpen ? $commissionMinor : 0;
         $verifiedPaidMinor = $verified ? $commissionMinor : 0;
         $verifiedPaidAt = $verified ? $payoutPaidAt : null;
+        $rejectedAsOf = $conversion->status->equals(RejectedConversion::class)
+            && ($conversion->rejected_at === null || $conversion->rejected_at->lessThanOrEqualTo($asOf));
 
         $state = match (true) {
-            $conversion->status->equals(RejectedConversion::class) => 'rejected',
+            $rejectedAsOf => 'rejected',
             $conversion->conversion_type === 'adjustment' && $verified && $commissionMinor < 0 => 'verified_adjustment',
             $commissionMinor > 0 && $netMinor <= 0 => 'reversed',
             $reversedMinor > 0 => 'partially_reversed',
@@ -147,30 +154,40 @@ final readonly class ReadPayoutAllocationEvidence implements PayoutAllocationEvi
             return null;
         }
 
-        $query = AffiliatePayout::query()
+        if (($conversion->owner_type === null) !== ($conversion->owner_id === null)) {
+            return null;
+        }
+
+        $payout = AffiliatePayout::query()
             ->withoutOwnerScope()
             ->whereKey($conversion->affiliate_payout_id);
 
-        if ($conversion->owner_type === null || $conversion->owner_id === null) {
-            $query->whereNull('owner_type')->whereNull('owner_id');
-        } else {
-            $query->where('owner_type', $conversion->owner_type)->where('owner_id', (string) $conversion->owner_id);
-        }
+        $ownerId = $conversion->owner_id === null ? null : (string) $conversion->owner_id;
 
-        return $query->first();
+        return $payout
+            ->whereRaw('owner_type IS NOT DISTINCT FROM ?', [$conversion->owner_type])
+            ->whereRaw('owner_id::text IS NOT DISTINCT FROM ?', [$ownerId])
+            ->first();
     }
 
-    private function allocationIsValid(AffiliateConversion $conversion, AffiliatePayout $payout): bool
+    private function allocationIsValid(AffiliateConversion $conversion, AffiliatePayout $payout, CarbonImmutable $asOf): bool
     {
+        if ($payout->created_at === null || $payout->created_at->greaterThan($asOf)) {
+            return false;
+        }
+
         if (! $this->sameOwner($conversion->owner_type, $conversion->owner_id, $payout->owner_type, $payout->owner_id)) {
             return false;
         }
 
-        if (mb_strtoupper((string) $conversion->commission_currency) !== mb_strtoupper((string) $payout->currency)) {
+        $conversionCurrency = mb_strtoupper(mb_trim((string) $conversion->commission_currency));
+        $payoutCurrency = mb_strtoupper(mb_trim((string) $payout->currency));
+
+        if ($conversionCurrency === '' || $conversionCurrency !== $payoutCurrency) {
             return false;
         }
 
-        if ((string) $conversion->payer_reference !== (string) $payout->payer_reference) {
+        if (! $this->sameNullableString($conversion->payer_reference, $payout->payer_reference)) {
             return false;
         }
 
@@ -182,14 +199,17 @@ final readonly class ReadPayoutAllocationEvidence implements PayoutAllocationEvi
 
         $base = static fn () => AffiliateConversion::query()
             ->withoutOwnerScope()
-            ->where('affiliate_payout_id', $payout->getKey());
+            ->where('affiliate_payout_id', $payout->getKey())
+            ->where(static function ($query) use ($asOf): void {
+                $query->whereNull('occurred_at')->orWhere('occurred_at', '<=', $asOf);
+            });
 
         $aggregate = $base()
             ->selectRaw('COUNT(*) AS aggregate_count, COALESCE(SUM(commission_minor), 0) AS aggregate_total')
             ->selectRaw('COUNT(DISTINCT affiliate_id) AS affiliate_count')
-            ->selectRaw('SUM(CASE WHEN UPPER(commission_currency) <> ? OR payer_reference <> ? THEN 1 ELSE 0 END) AS mismatch_count', [
-                mb_strtoupper((string) $payout->currency),
-                (string) $payout->payer_reference,
+            ->selectRaw('COALESCE(SUM(CASE WHEN UPPER(commission_currency) IS DISTINCT FROM ? OR payer_reference IS DISTINCT FROM ? THEN 1 ELSE 0 END), 0) AS mismatch_count', [
+                $payoutCurrency,
+                $payout->payer_reference,
             ])
             ->toBase()
             ->first();
@@ -204,14 +224,55 @@ final readonly class ReadPayoutAllocationEvidence implements PayoutAllocationEvi
         }
 
         $ownerMismatch = $base()
-            ->when(
-                $payout->owner_type === null || $payout->owner_id === null,
-                fn ($inner) => $inner->where(static fn ($q) => $q->whereNotNull('owner_type')->orWhereNotNull('owner_id')),
-                fn ($inner) => $inner->where(static fn ($q) => $q->where('owner_type', '<>', $payout->owner_type)->orWhere('owner_id', '<>', (string) $payout->owner_id)),
-            )
+            ->where(function ($query) use ($payout): void {
+                $query->whereRaw('owner_type IS DISTINCT FROM ?', [$payout->owner_type])
+                    ->orWhereRaw('owner_id::text IS DISTINCT FROM ?', [$payout->owner_id === null ? null : (string) $payout->owner_id]);
+            })
             ->exists();
 
         return ! $ownerMismatch;
+    }
+
+    private function payoutStatusAsOf(AffiliatePayout $payout, CarbonImmutable $asOf): ?string
+    {
+        $status = $payout->status->getValue();
+
+        if ($payout->status->equals(CompletedPayout::class)) {
+            return $payout->paid_at !== null && $payout->paid_at->lessThanOrEqualTo($asOf) ? $status : null;
+        }
+
+        if ($payout->status->equals(CancelledPayout::class)) {
+            return $payout->cancelled_at !== null && $payout->cancelled_at->lessThanOrEqualTo($asOf) ? $status : null;
+        }
+
+        if ($payout->status->equals(FailedPayout::class)) {
+            return $payout->failed_at !== null && $payout->failed_at->lessThanOrEqualTo($asOf) ? $status : null;
+        }
+
+        if ($payout->created_at === null || $payout->created_at->greaterThan($asOf)) {
+            return null;
+        }
+
+        return $status;
+    }
+
+    private function payoutClosedByAsOf(AffiliatePayout $payout, CarbonImmutable $asOf): bool
+    {
+        if ($payout->status->equals(CancelledPayout::class)
+            && ($payout->cancelled_at === null || $payout->cancelled_at->lessThanOrEqualTo($asOf))) {
+            return true;
+        }
+
+        if ($payout->status->equals(FailedPayout::class)
+            && ($payout->failed_at === null || $payout->failed_at->lessThanOrEqualTo($asOf))) {
+            return true;
+        }
+
+        if ($payout->cancelled_at !== null && $payout->cancelled_at->lessThanOrEqualTo($asOf)) {
+            return true;
+        }
+
+        return $payout->failed_at !== null && $payout->failed_at->lessThanOrEqualTo($asOf);
     }
 
     /** @return array{int, int} */
@@ -224,10 +285,17 @@ final readonly class ReadPayoutAllocationEvidence implements PayoutAllocationEvi
         $query = AffiliateConversion::query()
             ->withoutOwnerScope()
             ->where('parent_conversion_id', $conversion->getKey())
-            ->where(function ($query): void {
-                $query->where(function ($adjustments): void {
+            ->where(function ($query) use ($asOf): void {
+                $query->where(function ($adjustments) use ($asOf): void {
                     $adjustments->where('conversion_type', 'adjustment')
-                        ->whereIn('status', self::ACTIVE_ADJUSTMENT_STATUSES);
+                        ->where(function ($states) use ($asOf): void {
+                            $states->whereIn('status', self::ACTIVE_ADJUSTMENT_STATUSES)
+                                ->orWhere(function ($rejectedAfter) use ($asOf): void {
+                                    $rejectedAfter->where('status', RejectedConversion::value())
+                                        ->whereNotNull('rejected_at')
+                                        ->where('rejected_at', '>', $asOf);
+                                });
+                        });
                 })->orWhere(function ($reversals): void {
                     $reversals->where('conversion_type', 'reversal')
                         ->where('status', ReversedConversion::value());
@@ -236,14 +304,17 @@ final readonly class ReadPayoutAllocationEvidence implements PayoutAllocationEvi
             ->where(function ($query) use ($asOf): void {
                 $query->whereNull('occurred_at')->orWhere('occurred_at', '<=', $asOf);
             })
-            ->whereRaw('UPPER(commission_currency) = ?', [mb_strtoupper((string) $conversion->commission_currency)])
-            ->where('payer_reference', (string) $conversion->payer_reference);
+            ->whereRaw('UPPER(commission_currency) = ?', [mb_strtoupper((string) $conversion->commission_currency)]);
 
         if ($conversion->owner_type === null || $conversion->owner_id === null) {
-            $query->whereNull('owner_type')->whereNull('owner_id');
+            $query->whereRaw('owner_type IS NOT DISTINCT FROM ?', [null])
+                ->whereRaw('owner_id::text IS NOT DISTINCT FROM ?', [null]);
         } else {
-            $query->where('owner_type', $conversion->owner_type)->where('owner_id', (string) $conversion->owner_id);
+            $query->whereRaw('owner_type IS NOT DISTINCT FROM ?', [$conversion->owner_type])
+                ->whereRaw('owner_id::text IS NOT DISTINCT FROM ?', [(string) $conversion->owner_id]);
         }
+
+        $query->whereRaw('payer_reference IS NOT DISTINCT FROM ?', [$conversion->payer_reference]);
 
         $adjustmentMinor = 0;
         $reversalMinor = 0;
@@ -266,5 +337,13 @@ final readonly class ReadPayoutAllocationEvidence implements PayoutAllocationEvi
         }
 
         return ($leftId === null ? null : (string) $leftId) === ($rightId === null ? null : (string) $rightId);
+    }
+
+    private function sameNullableString(mixed $left, mixed $right): bool
+    {
+        $left = $left === null ? null : (string) $left;
+        $right = $right === null ? null : (string) $right;
+
+        return $left === $right;
     }
 }

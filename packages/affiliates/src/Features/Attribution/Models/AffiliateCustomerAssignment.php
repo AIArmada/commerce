@@ -9,11 +9,13 @@ use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use Carbon\CarbonImmutable;
+use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use LogicException;
+use Throwable;
 
 /**
  * @property string $id
@@ -92,7 +94,19 @@ class AffiliateCustomerAssignment extends Model
 
     public function isUsableAt(CarbonImmutable $at): bool
     {
-        if ($this->status !== 'active') {
+        if ($this->assigned_at->greaterThan($at)) {
+            return false;
+        }
+
+        if ($this->status === 'terminated') {
+            if ($this->terminated_at === null || ! $this->terminated_at->greaterThan($at)) {
+                return false;
+            }
+        } elseif ($this->status !== 'active') {
+            return false;
+        }
+
+        if ($this->terminated_at !== null && ! $this->terminated_at->greaterThan($at)) {
             return false;
         }
 
@@ -101,6 +115,61 @@ class AffiliateCustomerAssignment extends Model
         }
 
         return $this->conversion_limit === null || $this->conversions_used < $this->conversion_limit;
+    }
+
+    public function hasValidConsentAt(CarbonImmutable $at): bool
+    {
+        return self::consentIsValid($this->consent, $at);
+    }
+
+    public static function consentIsValid(mixed $consent, CarbonImmutable $at): bool
+    {
+        if (! (bool) config('affiliates.customer_attribution.require_consent', true)) {
+            return true;
+        }
+
+        if (! is_array($consent) || $consent === []) {
+            return false;
+        }
+
+        $givenAt = self::parseConsentTime($consent['given_at'] ?? null);
+
+        if ($givenAt === null || $givenAt->greaterThan($at)) {
+            return false;
+        }
+
+        $source = $consent['source'] ?? null;
+
+        if (! is_string($source) || mb_trim($source) === '') {
+            return false;
+        }
+
+        if (array_key_exists('withdrawn_at', $consent) && $consent['withdrawn_at'] !== null) {
+            $withdrawnAt = self::parseConsentTime($consent['withdrawn_at']);
+
+            if ($withdrawnAt === null || ! $withdrawnAt->greaterThan($at)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static function parseConsentTime(mixed $value): ?CarbonImmutable
+    {
+        if ($value instanceof DateTimeInterface) {
+            return CarbonImmutable::instance($value);
+        }
+
+        if (! is_string($value) || mb_trim($value) === '') {
+            return null;
+        }
+
+        try {
+            return CarbonImmutable::parse($value);
+        } catch (Throwable) {
+            return null;
+        }
     }
 
     protected static function booted(): void
