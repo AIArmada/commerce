@@ -166,7 +166,7 @@ final class AffiliateProgramPolicyVersionResource extends Resource
         return [
             Select::make('program_id')
                 ->label('Program')
-                ->options(fn (): array => app(ProgramReferenceReader::class)->options())
+                ->options(fn (): array => app(ProgramReferenceReader::class)->options(includeGlobal: false))
                 ->required()
                 ->searchable(),
             Select::make('commission_type')
