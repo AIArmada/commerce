@@ -6,6 +6,7 @@ namespace AIArmada\Affiliates\Features\Upline\Actions;
 
 use AIArmada\Affiliates\Enums\RankQualificationReason;
 use AIArmada\Affiliates\Events\AffiliateRankChanged;
+use AIArmada\Affiliates\Exceptions\FinancialValuationUnavailable;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateAccessGuard;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfile;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
@@ -40,7 +41,11 @@ final readonly class QualifyAffiliateRank implements RankQualificationApi
         $changed = 0;
 
         foreach (app(AffiliateReportingReader::class)->scopedIds(spl_object_id($this->connection()), commercialOnly: true) as $id) {
-            $changed += (int) $this->process($id, $dryRun);
+            try {
+                $changed += (int) $this->process($id, $dryRun);
+            } catch (FinancialValuationUnavailable $exception) {
+                logger()->warning('Affiliate rank valuation deferred.', ['affiliate_id' => $id, 'message' => $exception->getMessage()]);
+            }
         }
 
         return $changed;
@@ -55,7 +60,11 @@ final readonly class QualifyAffiliateRank implements RankQualificationApi
     public function processBatch(iterable $affiliateIds): void
     {
         foreach ($affiliateIds as $affiliateId) {
-            $this->processRankChange($affiliateId);
+            try {
+                $this->processRankChange($affiliateId);
+            } catch (FinancialValuationUnavailable $exception) {
+                logger()->warning('Affiliate rank valuation deferred.', ['affiliate_id' => $affiliateId, 'message' => $exception->getMessage()]);
+            }
         }
     }
 

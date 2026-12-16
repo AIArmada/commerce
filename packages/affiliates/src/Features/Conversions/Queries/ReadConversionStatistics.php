@@ -138,12 +138,13 @@ final readonly class ReadConversionStatistics implements ConversionStatisticsRea
         return array_values($totals);
     }
 
-    public function revenueWindow(string $affiliateId, string $fallbackCurrency, int $connectionIdentity, DateTimeInterface $from, DateTimeInterface $until): ConversionRevenueWindow
+    public function revenueWindow(string $affiliateId, string $fallbackCurrency, int $connectionIdentity, DateTimeInterface $from, DateTimeInterface $until, bool $includeLifetime = true): ConversionRevenueWindow
     {
-        $rows = $this->query($connectionIdentity, null, $until, null, true, true)
+        $rows = $this->query($connectionIdentity, $includeLifetime ? null : $from, $until, null, true, true)
             ->where('affiliate_id', $affiliateId)
             ->toBase()
-            ->selectRaw('commission_currency AS currency, COALESCE(SUM(value_minor), 0) AS lifetime, COALESCE(SUM(CASE WHEN occurred_at >= ? THEN COALESCE(value_minor, 0) ELSE 0 END), 0) AS personal', [$from])
+            ->selectRaw('commission_currency AS currency, COALESCE(SUM(CASE WHEN occurred_at >= ? THEN COALESCE(value_minor, 0) ELSE 0 END), 0) AS personal', [$from])
+            ->selectRaw($includeLifetime ? 'COALESCE(SUM(value_minor), 0) AS lifetime' : '0 AS lifetime')
             ->groupBy('commission_currency')
             ->get();
 
@@ -154,7 +155,9 @@ final readonly class ReadConversionStatistics implements ConversionStatisticsRea
             $currency = mb_strtoupper(mb_trim((string) $row->currency));
             $currency = $currency === '' ? $fallbackCurrency : $currency;
             $personal[$currency] = RevenueVolume::addMinor($personal[$currency] ?? 0, $row->personal);
-            $lifetime[$currency] = RevenueVolume::addMinor($lifetime[$currency] ?? 0, $row->lifetime);
+            if ($includeLifetime) {
+                $lifetime[$currency] = RevenueVolume::addMinor($lifetime[$currency] ?? 0, $row->lifetime);
+            }
         }
 
         return new ConversionRevenueWindow($personal, $lifetime);

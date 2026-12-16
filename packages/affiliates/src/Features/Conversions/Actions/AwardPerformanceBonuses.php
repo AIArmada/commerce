@@ -141,7 +141,7 @@ final readonly class AwardPerformanceBonuses implements PerformanceBonusPosting
 
                 $currency = $bonus['currency'];
 
-                $conversion = AffiliateConversion::firstOrCreate(
+                $conversion = AffiliateConversion::query()->forOwner($owner)->firstOrNew(
                     ['performance_bonus_key' => $performanceBonusKey],
                     [
                         'affiliate_id' => $affiliate->reference->id,
@@ -162,6 +162,17 @@ final readonly class AwardPerformanceBonuses implements PerformanceBonusPosting
                         ],
                     ],
                 );
+
+                if (! $conversion->exists) {
+                    $conversion->forceFill([
+                        'owner_type' => $owner?->getMorphClass(),
+                        'owner_id' => $owner === null ? null : (string) $owner->getKey(),
+                    ]);
+
+                    if (! $conversion->save()) {
+                        throw new FinancialValuationUnavailable('Bonus conversion creation was cancelled.');
+                    }
+                }
 
                 if ($ranked && ! $conversion->wasRecentlyCreated) {
                     throw new FinancialValuationUnavailable('Ranked award identity conflicts with the accepted batch.');
