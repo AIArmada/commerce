@@ -250,21 +250,22 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
         $total = $converter->totalMinor($amounts, $default, $asOf);
         $completedAmount = $converter->totalMinor($this->amountsByCurrency($completed), $default, $asOf);
         $failedAmount = $converter->totalMinor($this->amountsByCurrency($failed), $default, $asOf);
-        $converted = $total !== null && $completedAmount !== null && $failedAmount !== null;
-
-        if (! $converted) {
+        if ($total === null || $completedAmount === null || $failedAmount === null) {
             $total = null;
             $completedAmount = null;
             $failedAmount = null;
+            $pending = null;
+            $converted = false;
+        } else {
+            $pending = MoneyNormalizer::subtractMinor($total, $completedAmount, $failedAmount);
+            $converted = true;
         }
 
         return [
             'total' => $total,
             'completed' => $completedAmount,
             'failed' => $failedAmount,
-            'pending' => $total !== null && $completedAmount !== null && $failedAmount !== null
-                ? MoneyNormalizer::subtractMinor($total, $completedAmount, $failedAmount)
-                : null,
+            'pending' => $pending,
             'currency' => $default,
             'converted' => $converted,
             'conversion' => $converted ? $converter->conversionDisclosure($default, array_keys($amounts), $asOf) : null,
