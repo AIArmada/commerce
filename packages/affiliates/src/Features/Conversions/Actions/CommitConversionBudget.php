@@ -9,7 +9,10 @@ use AIArmada\Affiliates\Features\Conversions\Models\AffiliateBudgetCommitment;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Support\RevenueVolume;
 use AIArmada\CommerceSupport\Support\CurrencyMinorMath;
+use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
 use InvalidArgumentException;
 use LogicException;
@@ -57,10 +60,19 @@ final readonly class CommitConversionBudget implements BudgetCommitmentGuard
 
         $periodType = (string) ($budgetTerms['period'] ?? 'monthly');
         $period = $this->periodFor($occurredAt, $periodType);
-        $scopes = $this->scopes($programId, $affiliateId, $campaignKey, $budgetTerms);
+        $config = OwnerScopeConfigFactory::fromConfig('affiliates.owner');
+        $owner = $config->enabled ? OwnerContext::resolveConfigured($config) : null;
+
+        if ($config->enabled) {
+            OwnerContext::assertResolvedOrExplicitGlobal($owner);
+        }
+
+        $ownerType = $config->autoAssignOnCreate ? $owner?->getMorphClass() : null;
+        $ownerId = $ownerType === null ? null : (string) $owner->getKey();
+        $scopes = $this->scopes($programId, $affiliateId, $campaignKey, $budgetTerms, $ownerType, $ownerId);
         $connection = (new AffiliateBudgetCommitment)->getConnection();
 
-        return $connection->transaction(function () use ($scopes, $budgetCurrency, $period, $periodType, $requestedMinor, $rate, $policyVersionId, $policyEffectiveFrom, $policyVersionNumber): array {
+        return $connection->transaction(function () use ($scopes, $budgetCurrency, $period, $periodType, $requestedMinor, $rate, $policyVersionId, $policyEffectiveFrom, $policyVersionNumber, $ownerType, $ownerId): array {
             $rows = [];
 
             foreach ($scopes as $scope) {
@@ -72,6 +84,8 @@ final readonly class CommitConversionBudget implements BudgetCommitmentGuard
                     $policyVersionId,
                     $policyEffectiveFrom,
                     $policyVersionNumber,
+                    $ownerType,
+                    $ownerId,
                 );
             }
 
@@ -475,30 +489,24 @@ final readonly class CommitConversionBudget implements BudgetCommitmentGuard
             ? CarbonImmutable::instance($conversion->occurred_at)
             : CarbonImmutable::now();
         $campaignKey = is_string($conversion->metadata['campaign_key'] ?? null) ? $conversion->metadata['campaign_key'] : null;
-        $primary = AffiliateBudgetCommitment::query()
-            ->forOwner(includeGlobal: true)
+        $primary = $this->ownerRows($conversion->owner_type, $conversion->owner_id)
             ->whereKey($conversion->budget_commitment_id)
             ->lockForUpdate()
             ->first();
-        $budgetCurrency = $conversion->budget_currency !== null
-            ? $this->normalizeCurrency((string) $conversion->budget_currency)
-            : ($primary !== null
-                ? (string) $primary->currency
-                : $this->normalizeCurrency((string) $conversion->commission_currency));
-        $periodType = $primary !== null && $primary->period_type !== ''
-            ? (string) $primary->period_type
-            : ($primary !== null && $primary->period_start === '2000-01-01' ? 'lifetime' : 'monthly');
-        $period = $this->periodFor($occurredAt, $periodType);
-        $scopes = $this->scopes($conversion->affiliate_program_id, (string) $conversion->affiliate_id, $campaignKey, []);
-        $scopeRows = [];
-
-        if ($primary !== null) {
-            $scopeRows[] = $primary;
+        if ($primary === null) {
+            throw new LogicException('Original budget commitment is unavailable in the conversion owner scope.');
         }
 
+        $budgetCurrency = $conversion->budget_currency !== null
+            ? $this->normalizeCurrency((string) $conversion->budget_currency)
+            : (string) $primary->currency;
+        $periodType = $primary->period_type;
+        $period = $this->periodFor($occurredAt, $periodType);
+        $scopes = $this->scopes($conversion->affiliate_program_id, (string) $conversion->affiliate_id, $campaignKey, [], $conversion->owner_type, $conversion->owner_id);
+        $scopeRows = [$primary];
+
         foreach ($scopes as $scope) {
-            $row = AffiliateBudgetCommitment::query()
-                ->forOwner(includeGlobal: true)
+            $row = $this->ownerRows($conversion->owner_type, $conversion->owner_id)
                 ->where('scope_type', $scope['scope_type'])
                 ->where('scope_key', $scope['scope_key'])
                 ->where('currency', $budgetCurrency)
@@ -547,7 +555,7 @@ final readonly class CommitConversionBudget implements BudgetCommitmentGuard
      * @param  array<string, mixed>  $budgetTerms
      * @return list<array{scope_type: string, scope_key: string, program_id: string|null, affiliate_id: string|null, campaign_key: string|null, ceiling_minor: int|null, count_ceiling: int|null}>
      */
-    private function scopes(?string $programId, string $affiliateId, ?string $campaignKey, array $budgetTerms): array
+    private function scopes(?string $programId, string $affiliateId, ?string $campaignKey, array $budgetTerms, ?string $ownerType, ?string $ownerId): array
     {
         $campaigns = is_array($budgetTerms['campaigns'] ?? null) ? $budgetTerms['campaigns'] : [];
         $campaignCounts = is_array($budgetTerms['campaign_counts'] ?? null) ? $budgetTerms['campaign_counts'] : [];
@@ -555,7 +563,7 @@ final readonly class CommitConversionBudget implements BudgetCommitmentGuard
         return [
             [
                 'scope_type' => 'program',
-                'scope_key' => $this->scopeKey('program', $programId, null, null),
+                'scope_key' => $this->scopeKey('program', $programId, null, null, $ownerType, $ownerId),
                 'program_id' => $programId,
                 'affiliate_id' => null,
                 'campaign_key' => null,
@@ -564,7 +572,7 @@ final readonly class CommitConversionBudget implements BudgetCommitmentGuard
             ],
             [
                 'scope_type' => 'member',
-                'scope_key' => $this->scopeKey('member', $programId, $affiliateId, null),
+                'scope_key' => $this->scopeKey('member', $programId, $affiliateId, null, $ownerType, $ownerId),
                 'program_id' => $programId,
                 'affiliate_id' => $affiliateId,
                 'campaign_key' => null,
@@ -573,7 +581,7 @@ final readonly class CommitConversionBudget implements BudgetCommitmentGuard
             ],
             [
                 'scope_type' => 'campaign',
-                'scope_key' => $this->scopeKey('campaign', $programId, null, $campaignKey),
+                'scope_key' => $this->scopeKey('campaign', $programId, null, $campaignKey, $ownerType, $ownerId),
                 'program_id' => $programId,
                 'affiliate_id' => null,
                 'campaign_key' => $campaignKey,
@@ -583,14 +591,17 @@ final readonly class CommitConversionBudget implements BudgetCommitmentGuard
         ];
     }
 
-    private function scopeKey(string $scopeType, ?string $programId, ?string $affiliateId, ?string $campaignKey): string
+    private function scopeKey(string $scopeType, ?string $programId, ?string $affiliateId, ?string $campaignKey, ?string $ownerType, ?string $ownerId): string
     {
-        return hash('sha256', implode('|', [
-            $scopeType,
-            $programId ?? '',
-            $affiliateId ?? '',
-            $campaignKey ?? '',
-        ]));
+        return hash('sha256', json_encode([$ownerType, $ownerId, $scopeType, $programId, $affiliateId, $campaignKey], JSON_THROW_ON_ERROR));
+    }
+
+    /** @return Builder<AffiliateBudgetCommitment> */
+    private function ownerRows(?string $ownerType, ?string $ownerId): Builder
+    {
+        return AffiliateBudgetCommitment::query()->forOwner(includeGlobal: false)
+            ->where('owner_type', $ownerType)
+            ->where('owner_id', $ownerId);
     }
 
     /** @return array{string, string} */
@@ -617,9 +628,11 @@ final readonly class CommitConversionBudget implements BudgetCommitmentGuard
         ?string $policyVersionId,
         ?CarbonImmutable $policyEffectiveFrom,
         ?int $policyVersionNumber,
+        ?string $ownerType,
+        ?string $ownerId,
+        int $attempt = 1,
     ): AffiliateBudgetCommitment {
-        $row = AffiliateBudgetCommitment::query()
-            ->forOwner(includeGlobal: true)
+        $row = $this->ownerRows($ownerType, $ownerId)
             ->where('scope_type', $scope['scope_type'])
             ->where('scope_key', $scope['scope_key'])
             ->where('currency', $currency)
@@ -641,9 +654,11 @@ final readonly class CommitConversionBudget implements BudgetCommitmentGuard
         $connection = (new AffiliateBudgetCommitment)->getConnection();
 
         try {
-            $row = $connection->transaction(function () use ($scope, $currency, $period, $periodType, $policyVersionId, $policyEffectiveFrom, $policyVersionNumber): AffiliateBudgetCommitment {
+            $row = $connection->transaction(function () use ($scope, $currency, $period, $periodType, $policyVersionId, $policyEffectiveFrom, $policyVersionNumber, $ownerType, $ownerId): AffiliateBudgetCommitment {
                 $row = new AffiliateBudgetCommitment;
                 $row->forceFill([
+                    'owner_type' => $ownerType,
+                    'owner_id' => $ownerId,
                     'scope_type' => $scope['scope_type'],
                     'scope_key' => $scope['scope_key'],
                     'program_id' => $scope['program_id'],
@@ -670,11 +685,11 @@ final readonly class CommitConversionBudget implements BudgetCommitmentGuard
                 return $row;
             }, attempts: 1);
         } catch (QueryException $exception) {
-            if ((string) ($exception->errorInfo[0] ?? $exception->getCode()) !== '23505') {
+            if ((string) ($exception->errorInfo[0] ?? $exception->getCode()) !== '23505' || $attempt >= 2) {
                 throw $exception;
             }
 
-            return $this->lockScopeRow($scope, $currency, $period, $periodType, $policyVersionId, $policyEffectiveFrom, $policyVersionNumber);
+            return $this->lockScopeRow($scope, $currency, $period, $periodType, $policyVersionId, $policyEffectiveFrom, $policyVersionNumber, $ownerType, $ownerId, $attempt + 1);
         }
 
         return $row;

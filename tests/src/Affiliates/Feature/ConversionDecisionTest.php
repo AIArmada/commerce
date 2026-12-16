@@ -5,6 +5,7 @@ declare(strict_types=1);
 use AIArmada\Affiliates\Enums\ProgramStatus;
 use AIArmada\Affiliates\Features\Conversions\Api\CartConversionRecording;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionDecisionReader;
+use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicyAdministration;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
@@ -56,6 +57,8 @@ test('decision records capture inputs and replay deterministically', function ()
 
     $reader = app(ConversionDecisionReader::class);
     $decision = $reader->decisionFor($data->id, (string) $affiliate->getKey());
+
+    expect(AffiliateConversion::query()->findOrFail($data->id)->decision?->getKey())->toBe($decision?->id);
 
     expect($decision)->not->toBeNull()
         ->and($decision->programPolicyVersionId)->toBe($versionId)

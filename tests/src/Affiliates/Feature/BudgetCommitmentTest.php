@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Affiliates\Enums\ProgramStatus;
 use AIArmada\Affiliates\Features\Conversions\Actions\ReverseAffiliateConversion;
+use AIArmada\Affiliates\Features\Conversions\Api\BudgetCommitmentGuard;
 use AIArmada\Affiliates\Features\Conversions\Api\CartConversionRecording;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateBudgetCommitment;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
@@ -11,6 +12,8 @@ use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicyAdministration;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\States\Active;
+use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
 
 function budgetAffiliate(string $code): Affiliate
@@ -113,4 +116,36 @@ test('reversing a conversion releases its budget commitment', function (): void 
 
     expect($second->budget_committed_minor)->toBe(1000)
         ->and($second->metadata['budget_exhausted'] ?? false)->toBeFalse();
+});
+
+test('programless budgets are independently committed for tenants and global records', function (): void {
+    config(['affiliates.owner.enabled' => true, 'affiliates.owner.include_global' => true, 'affiliates.owner.auto_assign_on_create' => true]);
+    $first = User::factory()->create();
+    $second = User::factory()->create();
+    $at = CarbonImmutable::now();
+    $terms = ['currency' => 'USD', 'program_minor' => 1000, 'campaigns' => ['shared-campaign' => 1000]];
+    $commit = function (?User $owner, string $code) use ($at, $terms): array {
+        return OwnerContext::withOwner($owner, function () use ($code, $at, $terms): array {
+            $affiliate = budgetAffiliate($code);
+
+            return app(BudgetCommitmentGuard::class)->commitForConversion(null, (string) $affiliate->getKey(), 'shared-campaign', 'USD', 1000, $at, $terms);
+        });
+    };
+
+    $global = $commit(null, 'BUD-GLOBAL');
+    $a = $commit($first, 'BUD-TENANT-A');
+    $b = $commit($second, 'BUD-TENANT-B');
+
+    expect($global['committed_minor'])->toBe(1000)
+        ->and($a['committed_minor'])->toBe(1000)
+        ->and($b['committed_minor'])->toBe(1000)
+        ->and(array_unique([$global['commitment_id'], $a['commitment_id'], $b['commitment_id']]))->toHaveCount(3);
+
+    foreach ([[$first, $a], [$second, $b]] as [$owner, $result]) {
+        OwnerContext::withOwner($owner, function () use ($result): void {
+            $commitment = AffiliateBudgetCommitment::query()->forOwner()->findOrFail($result['commitment_id']);
+            expect($commitment->outstandingMinor())->toBe(1000)
+                ->and(AffiliateBudgetCommitment::query()->forOwner()->where('scope_type', 'campaign')->sole()->outstandingMinor())->toBe(1000);
+        });
+    }
 });

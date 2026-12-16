@@ -36,6 +36,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use LogicException;
 use Spatie\ModelStates\HasStates;
 
@@ -195,10 +196,10 @@ class AffiliateConversion extends Model
         return $this->hasMany(AffiliateConversionLine::class, 'conversion_id');
     }
 
-    /** @return BelongsTo<AffiliateConversionDecision, $this> */
-    public function decision(): BelongsTo
+    /** @return HasOne<AffiliateConversionDecision, $this> */
+    public function decision(): HasOne
     {
-        return $this->belongsTo(AffiliateConversionDecision::class, 'conversion_id');
+        return $this->hasOne(AffiliateConversionDecision::class, 'conversion_id');
     }
 
     public function toData(): AffiliateConversionData

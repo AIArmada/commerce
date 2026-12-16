@@ -78,8 +78,8 @@ final readonly class ProcessConversionMaturity implements ConversionMaturity
             ->where(function ($ready) use ($now): void {
                 $ready->where(function ($persisted) use ($now): void {
                     $persisted->whereNotNull('mature_at')->where('mature_at', '<=', $now);
-                })->orWhere(function ($legacy) use ($now): void {
-                    $legacy->whereNull('mature_at')->where('occurred_at', '<=', $now->subDays($this->maturityDays()));
+                })->orWhere(function ($unversioned) use ($now): void {
+                    $unversioned->whereNull('program_policy_version_id')->whereNull('mature_at')->where('occurred_at', '<=', $now->subDays($this->maturityDays()));
                 });
             })
             ->whereIn($model->qualifyColumn('affiliate_id'), CommercialAffiliateCandidates::query($model->getConnection(), requirePayoutEligibility: true));
@@ -107,7 +107,7 @@ final readonly class ProcessConversionMaturity implements ConversionMaturity
             return CarbonImmutable::instance($conversion->mature_at);
         }
 
-        if ($conversion->occurred_at === null) {
+        if ($conversion->program_policy_version_id !== null || $conversion->occurred_at === null) {
             return null;
         }
 

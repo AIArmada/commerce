@@ -86,8 +86,23 @@ class AffiliateProgramPolicyVersion extends Model
                 throw new LogicException('Program policy version identity is immutable.');
             }
 
-            if ($version->getOriginal('status') === 'active' && $version->isDirty(['commission_type', 'commission_value', 'terms_snapshot'])) {
-                throw new LogicException('Active program policy terms are immutable; publish a new version instead.');
+            if (! in_array($version->getOriginal('status'), ['active', 'superseded'], true)) {
+                return;
+            }
+
+            if ($version->isDirty(['commission_type', 'commission_value', 'cookie_lifetime_days', 'maturity_days', 'qualification_event', 'terms_snapshot', 'effective_from', 'published_at'])) {
+                throw new LogicException('Published program policy terms are immutable; publish a new version instead.');
+            }
+
+            if ($version->isDirty(['status', 'effective_until']) && ! (
+                $version->getOriginal('status') === 'active'
+                && $version->status === 'superseded'
+                && $version->getOriginal('effective_until') === null
+                && $version->effective_until !== null
+                && $version->effective_from !== null
+                && $version->effective_until->greaterThan($version->effective_from)
+            )) {
+                throw new LogicException('Published policy intervals can only be closed once by supersession.');
             }
         });
 

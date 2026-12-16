@@ -5,12 +5,16 @@ declare(strict_types=1);
 use AIArmada\Affiliates\Features\Attribution\Api\CartAttribution;
 use AIArmada\Affiliates\Features\Conversions\Api\OrderLineRefundReversal;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
+use AIArmada\Affiliates\Features\Conversions\States\RejectedConversion;
+use AIArmada\Affiliates\Features\Conversions\States\ReversedConversion;
 use AIArmada\Affiliates\Features\Conversions\Support\OrderLineBasisCalculator;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\States\Active;
 use AIArmada\Orders\Events\CommissionAttributionRequired;
+use AIArmada\Orders\Events\OrderRefundRecorded;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Orders\Models\OrderItem;
+use AIArmada\Orders\Models\OrderRefund;
 
 function lineAffiliate(string $code): Affiliate
 {
@@ -154,3 +158,25 @@ test('partial line refunds reverse proportional commission from the original bas
         ['order_line_key' => (string) $line->order_line_key, 'quantity' => 1],
     ], 'refund-003'))->toThrow(InvalidArgumentException::class);
 });
+
+test('rejected and reversed conversions never generate line clawbacks from order refunds', function (string $status): void {
+    $order = lineOrderWithItems('ORD-NO-CLAWBACK', [['sku' => 'NO-CLAWBACK']]);
+    $conversion = dispatchLineOrder('LINE-TERMINAL', $order);
+    $conversion->forceFill(['status' => $status])->save();
+    $lines = [['order_line_key' => (string) $conversion->lines->firstOrFail()->order_line_key, 'quantity' => 1]];
+
+    expect(fn () => app(OrderLineRefundReversal::class)->reverseLines((string) $conversion->getKey(), $lines, 'terminal-refund'))
+        ->toThrow(InvalidArgumentException::class);
+
+    $refund = OrderRefund::create([
+        'order_id' => $order->getKey(),
+        'gateway' => 'manual',
+        'amount' => 100,
+        'currency' => $order->currency,
+        'reason' => 'refund',
+        'metadata' => ['affiliate_lines' => $lines],
+    ]);
+    event(new OrderRefundRecorded($order, 100, 'refund', (string) $refund->getKey(), now()->toIso8601String()));
+
+    expect($conversion->children()->count())->toBe(0);
+})->with([RejectedConversion::class, ReversedConversion::class]);
