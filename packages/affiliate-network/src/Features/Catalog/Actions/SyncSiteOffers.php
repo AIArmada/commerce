@@ -318,6 +318,25 @@ final class SyncSiteOffers
 
             $pageTotal = $payload['subjects_total'] ?? null;
 
+            foreach (['complete', 'subjects_complete', 'has_more', 'truncated', 'incomplete'] as $flag) {
+                if (array_key_exists($flag, $payload) && ! is_bool($payload[$flag])) {
+                    throw new InvalidArgumentException('Invalid catalog subject completeness flag.');
+                }
+            }
+
+            if (($pageRevision !== null && (! is_string($pageRevision) || mb_trim($pageRevision) === ''))
+                || ($pageTotal !== null && (! is_int($pageTotal) || $pageTotal < 0))
+                || (isset($payload['revision'], $payload['catalog_revision']) && $payload['revision'] !== $payload['catalog_revision'])
+                || ($page->nextCursor !== null && (($payload['complete'] ?? false) === true || ($payload['subjects_complete'] ?? false) === true || ($payload['has_more'] ?? true) === false))
+                || ($page->nextCursor === null && ($payload['has_more'] ?? false) === true)) {
+                throw new InvalidArgumentException('Invalid catalog subject completeness evidence.');
+            }
+
+            if (($payload['truncated'] ?? false) === true || ($payload['incomplete'] ?? false) === true
+                || ($page->nextCursor === null && (($payload['complete'] ?? true) === false || ($payload['subjects_complete'] ?? true) === false))) {
+                $incomplete = true;
+            }
+
             if ($pages === 1) {
                 $revision = $pageRevision;
                 $subjectTotal = $pageTotal;
