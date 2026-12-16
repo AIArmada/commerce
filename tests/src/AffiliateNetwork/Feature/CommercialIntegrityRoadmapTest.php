@@ -995,3 +995,88 @@ it('authorizes merchant funding before calling the verifier and rejects malforme
             ->and(MerchantFundingMovement::query()->where('site_id', $site->id)->count())->toBe(0);
     });
 });
+
+it('allows new commitments with overdue zero and credit statements but rejects actual arrears', function (): void {
+    $site = roadmapSite(['prepaid_balance_minor' => null]);
+    $offer = roadmapOffer($site);
+    $affiliateId = (string) createTestAffiliate()->getKey();
+    $at = CarbonImmutable::now()->startOfSecond();
+    config()->set('affiliate-network.funding.block_new_commitments_when_overdue', true);
+
+    $issue = function (string $reference, int $commission) use ($site, $at): void {
+        MerchantStatement::create([
+            'owner_type' => $site->owner_type,
+            'owner_id' => $site->owner_id,
+            'site_id' => $site->id,
+            'statement_number' => $reference,
+            'status' => SettlementStatus::Issued,
+            'currency' => 'MYR',
+            'period_start' => $at->subMonth(),
+            'period_end' => $at->subDays(10),
+            'commission_minor' => $commission,
+            'payout_minor' => $commission,
+            'issued_at' => $at->subDays(10),
+            'due_at' => $at->subDays(5),
+        ]);
+    };
+
+    $issue('MS-ZERO-OVERDUE', 0);
+    $issue('MS-CREDIT-OVERDUE', -1000);
+    expect(roadmapLeg($offer, 'ZERO-CREDIT-ALLOWED', 500, $affiliateId)->commission_minor)->toBe(500);
+
+    $issue('MS-DEBT-OVERDUE', 1000);
+    expect(fn () => roadmapLeg($offer, 'DEBT-BLOCKED', 500, $affiliateId))->toThrow(CapExceededException::class);
+});
+
+it('includes unstatemented reversal credit in postpaid exposure before the next statement', function (): void {
+    $site = roadmapSite(['prepaid_balance_minor' => null, 'exposure_limit_minor' => 1000]);
+    $offer = roadmapOffer($site);
+    $affiliateId = (string) createTestAffiliate()->getKey();
+    $at = CarbonImmutable::now()->startOfSecond();
+    $leg = roadmapLeg($offer, 'EXPOSURE-REVERSED-1', 1000, $affiliateId, $at->subHour());
+    $statement = app(GenerateMerchantStatement::class)->execute($site->id, 'MYR', $at->subDay(), $at->addDay());
+    app(IssueMerchantStatement::class)->execute($statement->id);
+    $funding = app(ReserveConversionFunding::class);
+
+    expect($funding->openExposureMinor($site->id, 'MYR'))->toBe(1000);
+
+    app(ReverseConversionLeg::class)->execute($leg->id, 'refund');
+
+    expect($funding->openExposureMinor($site->id, 'MYR'))->toBe(0)
+        ->and(roadmapLeg($offer, 'EXPOSURE-REVERSED-2', 500, $affiliateId)->commission_minor)->toBe(500)
+        ->and($funding->openExposureMinor($site->id, 'MYR'))->toBe(500);
+});
+
+it('isolates integration health by site owner and historical cutoff', function (): void {
+    config(['affiliate-network.owner.enabled' => true, 'affiliate-network.owner.include_global' => false]);
+    $owner = User::factory()->create();
+    $other = User::factory()->create();
+    $site = OwnerContext::withOwner($owner, fn (): AffiliateSite => AffiliateSite::factory()->verified()->forOwner($owner)->create());
+    $at = CarbonImmutable::now()->subHours(2)->startOfSecond();
+
+    OwnerContext::withOwner($other, function () use ($site): void {
+        expect(fn () => app(IntegrationHealthQuery::class)->forSite($site->id))->toThrow(InvalidArgumentException::class)
+            ->and(fn () => app(RunSiteIntegrationHealth::class)->execute($site->id))->toThrow(InvalidArgumentException::class);
+    });
+
+    OwnerContext::withOwner($owner, function () use ($site, $at): void {
+        expect(IntegrationHealthSignal::query()->where('site_id', $site->id)->count())->toBe(0);
+        $signals = app(RecordIntegrationSignal::class);
+
+        try {
+            CarbonImmutable::setTestNow($at->subHour());
+            $signals->execute($site->id, 'request', 'failed', 'before-cutoff');
+            CarbonImmutable::setTestNow($at->addHour());
+            $signals->execute($site->id, 'request', 'failed', 'after-cutoff');
+            $signals->execute($site->id, 'request', 'success', 'after-success');
+        } finally {
+            CarbonImmutable::setTestNow();
+        }
+
+        $historical = app(IntegrationHealthQuery::class)->forSite($site->id, $at);
+        expect($historical['recent_failure_count'])->toBe(1)
+            ->and($historical['last_activity_at'])->toBe($at->subHour()->toIso8601String())
+            ->and($historical['last_genuine_activity_at'])->toBeNull()
+            ->and($historical['inactive'])->toBeTrue();
+    });
+});
