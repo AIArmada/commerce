@@ -41,6 +41,61 @@ it('processes report exports from the scheduler without an owner when scoping is
         ->and(OwnerContext::hasOverride())->toBeFalse();
 })->with([[false], [null]]);
 
+it('generates and delivers a populated scheduled report through an ownerless disabled batch', function (?bool $enabled): void {
+    config()->set('commerce-support.owner.enabled', false);
+    config()->set('signals.owner.enabled', $enabled);
+    config()->set('signals.http.exports_enabled', true);
+    CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-10-01T12:00:00Z'));
+
+    $property = TrackedProperty::query()->create(['name' => 'Global Schedule', 'slug' => 'global-schedule', 'timezone' => 'UTC']);
+    $report = SavedSignalReport::query()->create([
+        'tracked_property_id' => $property->id, 'name' => 'Events', 'slug' => 'global-schedule-events',
+        'report_type' => 'event_explorer', 'settings' => ['metric' => 'count', 'dimensions' => []],
+    ]);
+    $user = User::query()->firstOrFail();
+    $destination = ['owner_type' => null, 'owner_id' => null, 'to' => 'reports@example.com'];
+    config()->set('signals.reporting.notifications.destinations.email.operations', $destination);
+    foreach (['view', 'export', 'schedule', 'deliver.email'] as $ability) {
+        Gate::define('signal-report.' . $ability, static fn (): bool => true);
+    }
+
+    $id = $this->actingAs($user)->postJson('/api/signals/analytics/schedules', [
+        'report_id' => $report->id, 'cadence' => 'daily', 'format' => 'json',
+        'notification_channel' => 'email', 'notification_destination' => 'operations',
+    ])->assertCreated()->json('id');
+
+    OwnerContext::flushState();
+    app()->instance(OwnerResolverInterface::class, new NullOwnerResolver);
+    $transport = Mockery::mock(ReportReadyTransport::class);
+    $transport->shouldReceive('sendReportReady')->once()->with('email', $destination, Mockery::type('string'));
+    app()->instance(ReportReadyTransport::class, $transport);
+
+    CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-10-02T00:01:00Z'));
+    $this->artisan('signals:process-report-exports')
+        ->expectsOutput('{"scheduled":1,"schedule_retry":0,"schedule_disabled":0,"ready":1,"retry":0,"failed":0,"expired":0,"notification_sent":1,"notification_retry":0,"notification_failed":0}')
+        ->assertSuccessful();
+
+    $schedule = SignalReportSchedule::query()->findOrFail($id);
+    $export = SignalReportExport::query()->findOrFail($schedule->last_export_id);
+    expect($schedule->owner_type)->toBeNull()
+        ->and($schedule->owner_id)->toBeNull()
+        ->and($export->owner_type)->toBeNull()
+        ->and($export->owner_id)->toBeNull()
+        ->and($export->status)->toBe('ready')
+        ->and($export->notification_status)->toBe('sent')
+        ->and($export->notification_attempts)->toBe(1)
+        ->and(OwnerContext::hasOverride())->toBeFalse()
+        ->and(OwnerContext::resolve())->toBeNull();
+    $transport->shouldHaveReceived('sendReportReady')->with('email', $destination, $export->id)->once();
+
+    $this->artisan('signals:process-report-exports')
+        ->expectsOutput('{"scheduled":0,"schedule_retry":0,"schedule_disabled":0,"ready":0,"retry":0,"failed":0,"expired":0,"notification_sent":0,"notification_retry":0,"notification_failed":0}')
+        ->assertSuccessful();
+
+    expect(SignalReportExport::query()->count())->toBe(1)
+        ->and(OwnerContext::hasOverride())->toBeFalse();
+})->with([[false], [null]]);
+
 it('delivers a scheduled local-calendar report once and stops when permission is revoked', function (): void {
     CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-10-01T12:00:00Z'));
     $property = TrackedProperty::query()->create(['name' => 'Schedule', 'slug' => 'schedule', 'timezone' => 'Asia/Kuala_Lumpur']);
