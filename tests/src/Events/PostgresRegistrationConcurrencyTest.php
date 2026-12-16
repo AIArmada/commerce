@@ -562,6 +562,56 @@ it('serializes location deletion and facility writers and preserves native commi
                 DB::setDefaultConnection('events_location_first');
             }
 
+            $moveFrom = EventOccurrence::factory()->create(['event_id' => $event->id]);
+            $moveTo = EventOccurrence::factory()->create(['event_id' => $event->id]);
+            $moving = EventLocation::factory()->create(['event_id' => $event->id, 'event_occurrence_id' => $moveFrom->id]);
+
+            $first->transaction(function () use ($moving, $moveFrom, $moveTo): void {
+                expect($moving->update(['event_occurrence_id' => $moveTo->id]))->toBeTrue();
+
+                DB::setDefaultConnection('events_location_second');
+
+                try {
+                    expect(fn () => EventOccurrence::query()->findOrFail($moveFrom->id)->delete())->toThrow(QueryException::class, '55P03');
+                } finally {
+                    DB::setDefaultConnection('events_location_first');
+                }
+            });
+
+            DB::setDefaultConnection('events_location_second');
+
+            try {
+                expect(EventOccurrence::query()->findOrFail($moveFrom->id)->delete())->toBeTrue()
+                    ->and(EventLocation::query()->findOrFail($moving->id)->event_occurrence_id)->toBe($moveTo->id);
+            } finally {
+                DB::setDefaultConnection('events_location_first');
+            }
+
+            $destination = EventOccurrence::factory()->create(['event_id' => $event->id]);
+
+            $first->transaction(function () use ($destination, $moving): void {
+                expect($destination->delete())->toBeTrue();
+
+                DB::setDefaultConnection('events_location_second');
+
+                try {
+                    $contender = EventLocation::query()->findOrFail($moving->id);
+                    expect(fn () => $contender->update(['event_occurrence_id' => $destination->id]))->toThrow(QueryException::class, '55P03');
+                } finally {
+                    DB::setDefaultConnection('events_location_first');
+                }
+            });
+
+            DB::setDefaultConnection('events_location_second');
+
+            try {
+                $contender = EventLocation::query()->findOrFail($moving->id);
+                expect(fn () => $contender->updateQuietly(['event_occurrence_id' => $destination->id]))->toThrow(ValidationException::class)
+                    ->and($contender->fresh()->event_occurrence_id)->toBe($moveTo->id);
+            } finally {
+                DB::setDefaultConnection('events_location_first');
+            }
+
             $retry = EventLocation::factory()->create(['event_id' => $event->id]);
             $afterCommitCalls = 0;
             $failBeforeCommit = true;

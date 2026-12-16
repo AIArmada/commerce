@@ -34,6 +34,7 @@ final class DeleteVenuesScopeDependents
             foreach ([EventLocation::class, EventFacility::class] as $modelClass) {
                 $modelClass::query()
                     ->where($column, $scopeId)
+                    ->lockForUpdate()
                     ->chunkById(200, function (iterable $children): void {
                         foreach ($children as $child) {
                             if ($child->delete() !== true) {

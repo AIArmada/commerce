@@ -7,6 +7,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Data\FacilityAvailability;
 use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Features\Catalog\Models\EventAttribute;
+use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Venues\Actions\SeedFacilityTypesAction;
 use AIArmada\Events\Features\Venues\Actions\SyncVenueFacilitiesAction;
 use AIArmada\Events\Features\Venues\Models\EventFacility;
@@ -1324,4 +1325,46 @@ it('uses persisted location scope for native deletion observers', function (): v
 
     expect($location->delete())->toBeTrue()
         ->and($observed)->toBe('persisted');
+});
+
+it('rejects location event reassignment through native and quiet saves', function (): void {
+    $event = Event::factory()->create();
+    $other = Event::factory()->create();
+    $location = EventLocation::factory()->create(['event_id' => $event->id]);
+    $facility = EventFacility::factory()->create([
+        'event_id' => $event->id,
+        'event_location_id' => $location->id,
+        'facility_type_id' => createVenueFacilityType()->id,
+    ]);
+
+    foreach ([false, true] as $quiet) {
+        $location->event_id = $other->id;
+
+        expect(fn (): bool => $quiet ? $location->saveQuietly() : $location->save())
+            ->toThrow(AuthorizationException::class)
+            ->and($location->fresh()->event_id)->toBe($event->id)
+            ->and($facility->fresh()->event_location_id)->toBe($location->id);
+    }
+});
+
+it('rejects stale scope writes and unavailable occurrence destinations', function (): void {
+    $event = Event::factory()->create();
+    $other = Event::factory()->create();
+    $first = EventOccurrence::factory()->create(['event_id' => $event->id]);
+    $second = EventOccurrence::factory()->create(['event_id' => $event->id]);
+    $foreign = EventOccurrence::factory()->create(['event_id' => $other->id]);
+    $location = EventLocation::factory()->create(['event_id' => $event->id, 'event_occurrence_id' => $first->id]);
+    $stale = EventLocation::query()->findOrFail($location->id);
+
+    expect($location->update(['event_occurrence_id' => $second->id]))->toBeTrue();
+
+    $stale->label = 'stale';
+    expect(fn (): bool => $stale->saveQuietly())->toThrow(AuthorizationException::class);
+
+    foreach ([$foreign->id, (string) Str::uuid()] as $id) {
+        $location->event_occurrence_id = $id;
+        expect(fn (): bool => $location->save())->toThrow(ValidationException::class);
+    }
+
+    expect($location->fresh()->event_occurrence_id)->toBe($second->id);
 });
