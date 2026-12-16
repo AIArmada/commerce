@@ -37,7 +37,7 @@ final readonly class ReverseOrderLineCommission implements OrderLineRefundRevers
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            if ($locked->conversion_type === 'adjustment' || $locked->status->equals(ReversedConversion::class)) {
+            if ($locked->conversion_type === 'adjustment' || $locked->status->equals(ReversedConversion::class) || $locked->status->equals(RejectedConversion::class)) {
                 throw new InvalidArgumentException('Line refunds apply to the original conversion, not its adjustments or reversals.');
             }
 
@@ -106,7 +106,7 @@ final readonly class ReverseOrderLineCommission implements OrderLineRefundRevers
                 'value_minor' => $deltaBasis,
                 'commission_minor' => $deltaCommission,
                 'commission_currency' => $locked->commission_currency,
-                'status' => $locked->status->equals(PaidConversion::class) || $locked->status->equals(RejectedConversion::class)
+                'status' => $locked->status->equals(PaidConversion::class)
                     ? ApprovedConversion::class
                     : $locked->status::class,
                 'channel' => $locked->channel,

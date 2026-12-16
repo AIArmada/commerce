@@ -6,6 +6,8 @@ namespace AIArmada\Affiliates\Features\Conversions\EntryPoints\Listeners;
 
 use AIArmada\Affiliates\Features\Conversions\Api\OrderLineRefundReversal;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
+use AIArmada\Affiliates\Features\Conversions\States\RejectedConversion;
+use AIArmada\Affiliates\Features\Conversions\States\ReversedConversion;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Orders\Events\OrderRefundRecorded;
 use AIArmada\Orders\Models\OrderRefund;
@@ -56,6 +58,7 @@ final readonly class ReverseLinesForOrderRefund
                 ->forOwner(includeGlobal: true)
                 ->whereIn('external_reference', $references)
                 ->where('conversion_type', 'purchase')
+                ->whereNotIn('status', [RejectedConversion::value(), ReversedConversion::value()])
                 ->get();
 
             foreach ($conversions as $conversion) {

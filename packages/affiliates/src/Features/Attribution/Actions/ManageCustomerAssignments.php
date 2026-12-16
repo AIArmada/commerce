@@ -79,9 +79,11 @@ final readonly class ManageCustomerAssignments implements CustomerAssignmentAdmi
             }
         }
 
-        return $connection->transaction(function () use ($affiliateId, $programId, $customerType, $customerId, $options, $consent, $now, $conversionLimit, $expiresAt): string {
+        return $connection->transaction(function () use ($affiliateId, $programId, $customerType, $customerId, $options, $consent, $now, $conversionLimit, $expiresAt, $ownerType, $ownerId): string {
             $existing = AffiliateCustomerAssignment::query()
-                ->forOwner(includeGlobal: true)
+                ->forOwner(includeGlobal: false)
+                ->where('owner_type', $ownerType)
+                ->where('owner_id', $ownerId)
                 ->where('customer_type', $customerType)
                 ->where('customer_id', $customerId)
                 ->when($programId !== null, fn ($query) => $query->where('program_id', $programId), fn ($query) => $query->whereNull('program_id'))
@@ -91,6 +93,10 @@ final readonly class ManageCustomerAssignments implements CustomerAssignmentAdmi
 
             if ($existing !== null && $existing->isUsableAt($now)) {
                 throw new LogicException('Customer already has an active assignment; terminate or reassign explicitly.');
+            }
+
+            if ($existing !== null && ! $existing->forceFill(['status' => 'expired'])->save()) {
+                throw new LogicException('Customer assignment expiration was cancelled.');
             }
 
             $assignment = new AffiliateCustomerAssignment;
@@ -130,7 +136,7 @@ final readonly class ManageCustomerAssignments implements CustomerAssignmentAdmi
 
         $connection->transaction(function () use ($assignmentId, $reason): void {
             $assignment = AffiliateCustomerAssignment::query()
-                ->forOwner(includeGlobal: true)
+                ->forOwner(includeGlobal: false)
                 ->whereKey($assignmentId)
                 ->lockForUpdate()
                 ->firstOrFail();
@@ -153,7 +159,7 @@ final readonly class ManageCustomerAssignments implements CustomerAssignmentAdmi
 
         return $connection->transaction(function () use ($customerType, $customerId, $programId, $affiliateId, $options): string {
             $current = AffiliateCustomerAssignment::query()
-                ->forOwner(includeGlobal: true)
+                ->forOwner(includeGlobal: false)
                 ->where('customer_type', $customerType)
                 ->where('customer_id', $customerId)
                 ->when($programId !== null, fn ($query) => $query->where('program_id', $programId), fn ($query) => $query->whereNull('program_id'))
@@ -179,7 +185,7 @@ final readonly class ManageCustomerAssignments implements CustomerAssignmentAdmi
 
         $connection->transaction(function () use ($assignmentId, $expiresAt): void {
             $assignment = AffiliateCustomerAssignment::query()
-                ->forOwner(includeGlobal: true)
+                ->forOwner(includeGlobal: false)
                 ->whereKey($assignmentId)
                 ->lockForUpdate()
                 ->firstOrFail();

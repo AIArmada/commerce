@@ -35,9 +35,8 @@ return new class extends Migration
         });
 
         DB::statement(sprintf(
-            'CREATE UNIQUE INDEX affiliate_customer_assignments_active_unique ON %s (owner_type, owner_id, (COALESCE(program_id::text, %s)), customer_type, customer_id) WHERE status = %s',
+            'CREATE UNIQUE INDEX affiliate_customer_assignments_active_unique ON %s (owner_type, owner_id, program_id, customer_type, customer_id) NULLS NOT DISTINCT WHERE status = %s',
             $tableName,
-            "'__global__'",
             "'active'",
         ));
     }

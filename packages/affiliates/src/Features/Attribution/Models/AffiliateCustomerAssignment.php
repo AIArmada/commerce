@@ -102,7 +102,7 @@ class AffiliateCustomerAssignment extends Model
             if ($this->terminated_at === null || ! $this->terminated_at->greaterThan($at)) {
                 return false;
             }
-        } elseif ($this->status !== 'active') {
+        } elseif ($this->status !== 'active' && ! ($this->status === 'expired' && $this->expires_at !== null && $this->expires_at->greaterThan($at))) {
             return false;
         }
 
