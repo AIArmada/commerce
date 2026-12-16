@@ -1150,7 +1150,38 @@ it('rolls back the event location cascade when a parent deleting listener vetoes
         ->and(EventFacility::query()->whereKey($facility)->exists())->toBeTrue();
 });
 
-it('rolls back the event location cascade when a facility deletion is vetoed', function (): void {
+it('rolls back the entire event location cascade when a later facility deletion is vetoed', function (): void {
+    $event = Event::factory()->create();
+    $location = EventLocation::factory()->create(['event_id' => $event->id]);
+    $attributes = [
+        'event_id' => $event->id,
+        'event_location_id' => $location->id,
+        'facility_type_id' => createVenueFacilityType()->id,
+    ];
+    $first = EventFacility::factory()->create($attributes);
+    $second = EventFacility::factory()->create(array_replace($attributes, ['facility_type_id' => createVenueFacilityType()->id]));
+    $facilities = $location->facilities()->orderBy('id')->get();
+    $vetoed = $facilities->last();
+    $deletedFacilities = [];
+    $locationDeletes = 0;
+    EventFacility::deleted(static function (EventFacility $deleted) use (&$deletedFacilities): void {
+        $deletedFacilities[] = $deleted->id;
+    });
+    EventFacility::deleting(static fn (EventFacility $deleting): ?bool => $deleting->is($vetoed) ? false : null);
+    EventLocation::deleted(static function () use (&$locationDeletes): void {
+        $locationDeletes++;
+    });
+
+    expect(fn (): mixed => $location->delete())->toThrow(RuntimeException::class, 'Event location facility deletion was vetoed.');
+    expect($location->exists)->toBeTrue()
+        ->and($deletedFacilities)->toBe([$facilities->first()->id])
+        ->and($locationDeletes)->toBe(0)
+        ->and(EventLocation::query()->whereKey($location)->exists())->toBeTrue()
+        ->and(EventFacility::query()->whereKey($first)->exists())->toBeTrue()
+        ->and(EventFacility::query()->whereKey($second)->exists())->toBeTrue();
+});
+
+it('cascades a quiet event location deletion without dispatching native deletion events', function (): void {
     $event = Event::factory()->create();
     $location = EventLocation::factory()->create(['event_id' => $event->id]);
     $facility = EventFacility::factory()->create([
@@ -1158,11 +1189,18 @@ it('rolls back the event location cascade when a facility deletion is vetoed', f
         'event_location_id' => $location->id,
         'facility_type_id' => createVenueFacilityType()->id,
     ]);
-    EventFacility::deleting(static fn (EventFacility $deleting): ?bool => $deleting->is($facility) ? false : null);
+    $deletions = 0;
+    EventLocation::deleted(static function () use (&$deletions): void {
+        $deletions++;
+    });
+    EventFacility::deleted(static function () use (&$deletions): void {
+        $deletions++;
+    });
 
-    expect(fn (): mixed => $location->delete())->toThrow(RuntimeException::class, 'Event location facility deletion was vetoed.');
-    expect(EventLocation::query()->whereKey($location)->exists())->toBeTrue()
-        ->and(EventFacility::query()->whereKey($facility)->exists())->toBeTrue();
+    expect($location->deleteQuietly())->toBeTrue()
+        ->and($deletions)->toBe(0)
+        ->and(EventLocation::query()->whereKey($location)->exists())->toBeFalse()
+        ->and(EventFacility::query()->whereKey($facility)->exists())->toBeFalse();
 });
 
 it('rolls back event location and facility deletion when a deleted observer fails', function (): void {
