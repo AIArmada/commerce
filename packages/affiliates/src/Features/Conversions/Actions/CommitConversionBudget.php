@@ -67,7 +67,7 @@ final readonly class CommitConversionBudget implements BudgetCommitmentGuard
             OwnerContext::assertResolvedOrExplicitGlobal($owner);
         }
 
-        $ownerType = $config->autoAssignOnCreate ? $owner?->getMorphClass() : null;
+        $ownerType = $owner?->getMorphClass();
         $ownerId = $ownerType === null ? null : (string) $owner->getKey();
         $scopes = $this->scopes($programId, $affiliateId, $campaignKey, $budgetTerms, $ownerType, $ownerId);
         $connection = (new AffiliateBudgetCommitment)->getConnection();
@@ -485,9 +485,6 @@ final readonly class CommitConversionBudget implements BudgetCommitmentGuard
     /** @return array{rows: list<AffiliateBudgetCommitment>, currency: string} */
     private function lockCommitmentRows(AffiliateConversion $conversion): array
     {
-        $occurredAt = $conversion->occurred_at !== null
-            ? CarbonImmutable::instance($conversion->occurred_at)
-            : CarbonImmutable::now();
         $campaignKey = is_string($conversion->metadata['campaign_key'] ?? null) ? $conversion->metadata['campaign_key'] : null;
         $primary = $this->ownerRows($conversion->owner_type, $conversion->owner_id)
             ->whereKey($conversion->budget_commitment_id)
@@ -500,8 +497,7 @@ final readonly class CommitConversionBudget implements BudgetCommitmentGuard
         $budgetCurrency = $conversion->budget_currency !== null
             ? $this->normalizeCurrency((string) $conversion->budget_currency)
             : (string) $primary->currency;
-        $periodType = $primary->period_type;
-        $period = $this->periodFor($occurredAt, $periodType);
+        $period = [$primary->period_start, $primary->period_end];
         $scopes = $this->scopes($conversion->affiliate_program_id, (string) $conversion->affiliate_id, $campaignKey, [], $conversion->owner_type, $conversion->owner_id);
         $scopeRows = [$primary];
 
@@ -607,6 +603,8 @@ final readonly class CommitConversionBudget implements BudgetCommitmentGuard
     /** @return array{string, string} */
     private function periodFor(CarbonImmutable $at, string $period): array
     {
+        $at = $at->utc();
+
         return match ($period) {
             'lifetime' => ['2000-01-01', '2999-12-31'],
             'daily' => [$at->startOfDay()->toDateString(), $at->endOfDay()->toDateString()],
