@@ -7,6 +7,7 @@ use AIArmada\Affiliates\Enums\ProgramStatus;
 use AIArmada\Affiliates\Enums\ProgramVisibility;
 use AIArmada\Affiliates\Features\Programs\EntryPoints\Http\ProgramCatalogController;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
+use AIArmada\Affiliates\Support\Catalog\CatalogCursor;
 
 beforeEach(function (): void {
     $this->controller = app(ProgramCatalogController::class);
@@ -62,6 +63,12 @@ describe('ProgramCatalogController', function (): void {
 
         expect($this->controller->index()->getStatusCode())->toBe(404);
         expect($this->controller->show((string) $this->program->getKey())->getStatusCode())->toBe(404);
+    });
+
+    test('rejects a structurally valid cursor containing a non UUID program identity', function (): void {
+        request()->query->set('cursor', CatalogCursor::encode(['id' => 'not-a-uuid']));
+
+        expect($this->controller->index()->getStatusCode())->toBe(422);
     });
 
     test('index and show expose paged envelopes with revision and completeness', function (): void {

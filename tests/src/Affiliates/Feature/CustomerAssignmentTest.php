@@ -9,6 +9,7 @@ use AIArmada\Affiliates\Features\Conversions\Api\CartConversionRecording;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\States\Active;
+use AIArmada\Affiliates\States\Disabled;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 
@@ -142,4 +143,21 @@ test('the active assignment index rejects duplicate global owner and program tup
 
     expect(fn () => (new AffiliateCustomerAssignment)->getConnection()->transaction(fn () => AffiliateCustomerAssignment::create($attributes)))
         ->toThrow(QueryException::class, '23505');
+});
+
+test('disabled affiliates cannot claim or consume an existing customer assignment', function (): void {
+    $affiliate = assignmentAffiliate('CUST-DISABLED');
+    $id = app(CustomerAssignmentAdministration::class)->assign((string) $affiliate->getKey(), null, 'user', 'disabled-customer', [
+        'consent' => consentEvidence(),
+        'conversion_limit' => 2,
+    ]);
+    $reader = app(CustomerAssignmentReader::class);
+
+    expect($reader->activeFor('user', 'disabled-customer', null)?->id)->toBe($id);
+
+    $affiliate->forceFill(['status' => Disabled::class])->save();
+
+    expect($reader->activeFor('user', 'disabled-customer', null))->toBeNull()
+        ->and($reader->consume($id))->toBeFalse()
+        ->and(AffiliateCustomerAssignment::query()->findOrFail($id)->conversions_used)->toBe(0);
 });
