@@ -13,6 +13,7 @@ use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicySnapshot;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
+use LogicException;
 
 final readonly class RecordConversionQualification implements ConversionQualification
 {
@@ -28,6 +29,8 @@ final readonly class RecordConversionQualification implements ConversionQualific
             $conversion = AffiliateConversion::forOwner()->whereKey($conversionId)->lockForUpdate()->first();
 
             if ($conversion === null || $conversion->parent_conversion_id !== null
+                || in_array($conversion->conversion_type, ['adjustment', 'reversal'], true)
+                || ($conversion->channel === 'upline' && $conversion->program_policy_version_id !== null)
                 || (! $conversion->status->equals(PendingConversion::class) && ! $conversion->status->equals(QualifiedConversion::class))) {
                 return false;
             }
@@ -59,7 +62,7 @@ final readonly class RecordConversionQualification implements ConversionQualific
                 throw new InvalidArgumentException('Qualification must occur between conversion occurrence and the present.');
             }
 
-            return $conversion->forceFill([
+            $saved = $conversion->forceFill([
                 'status' => QualifiedConversion::class,
                 'qualified_at' => $qualifiedAt,
                 'mature_at' => $snapshot !== null ? $qualifiedAt->addDays($snapshot->maturityDays ?? 0) : $conversion->mature_at,
@@ -67,6 +70,32 @@ final readonly class RecordConversionQualification implements ConversionQualific
                     'qualification_event' => mb_trim($event),
                 ]),
             ])->save();
+
+            if (! $saved) {
+                return false;
+            }
+
+            if ($conversion->program_policy_version_id !== null) {
+                $uplines = AffiliateConversion::forOwner(includeGlobal: false)
+                    ->where('channel', 'upline')
+                    ->where('metadata->base_conversion', (string) $conversion->getKey())
+                    ->where('program_policy_version_id', $conversion->program_policy_version_id)
+                    ->whereIn('status', [PendingConversion::value(), QualifiedConversion::value()])
+                    ->lockForUpdate()->get();
+
+                foreach ($uplines as $upline) {
+                    if (! $upline->forceFill([
+                        'status' => QualifiedConversion::class,
+                        'qualified_at' => $qualifiedAt,
+                        'mature_at' => $conversion->mature_at,
+                        'metadata' => array_merge($upline->metadata ?? [], ['qualification_event' => mb_trim($event)]),
+                    ])->save()) {
+                        throw new LogicException('Upline qualification persistence was cancelled.');
+                    }
+                }
+            }
+
+            return true;
         }, attempts: 3);
     }
 
