@@ -467,7 +467,7 @@ it('separates creator breakdown currencies and marks AffiliateLedger paid eviden
     $ledgerSite = roadmapSite(['prepaid_balance_minor' => null]);
     $ledgerOffer = roadmapOffer($ledgerSite, ['payout_operator' => PayoutOperator::AffiliateLedger]);
     $ledgerLeg = roadmapLeg($ledgerOffer, 'LEDGER-EVID-1', 1000, (string) $affiliate->getKey());
-    app()->instance(\AIArmada\AffiliateNetwork\Contracts\CreatorPayoutEvidenceReader::class, new class implements \AIArmada\AffiliateNetwork\Contracts\CreatorPayoutEvidenceReader
+    app()->instance(CreatorPayoutEvidenceReader::class, new class implements CreatorPayoutEvidenceReader
     {
         public function payoutsForObligation(string $affiliateId, string $legId, string $externalReference, string $currency, ?string $sourceReference = null, ?string $managedProgramId = null): ?array
         {
@@ -546,7 +546,7 @@ it('reconciles AffiliateLedger statements with reader-verified paid evidence as 
     $affiliate = createTestAffiliate();
     $site = roadmapSite(['prepaid_balance_minor' => null]);
     $offer = roadmapOffer($site, ['payout_operator' => PayoutOperator::AffiliateLedger]);
-    $leg = app(\AIArmada\AffiliateNetwork\Features\Ledger\Actions\PostConversionLeg::class)->execute(
+    $leg = app(PostConversionLeg::class)->execute(
         offerId: $offer->id,
         affiliateId: (string) $affiliate->getKey(),
         revenueMinor: 10000,
@@ -554,13 +554,13 @@ it('reconciles AffiliateLedger statements with reader-verified paid evidence as 
         externalReference: 'LEDGER-STMT-1',
         externalCommission: new ExternalCommissionOutcome((string) $site->id, 'LEDGER-STMT-1', 'purchase', 1000, 'MYR', 'EVID-LEDGER-STMT-1'),
     );
-    app()->instance(\AIArmada\AffiliateNetwork\Contracts\CreatorPayoutEvidenceReader::class, new class($leg->id) implements \AIArmada\AffiliateNetwork\Contracts\CreatorPayoutEvidenceReader
+    app()->instance(CreatorPayoutEvidenceReader::class, new class($leg->id) implements CreatorPayoutEvidenceReader
     {
         public function __construct(private readonly string $legId) {}
 
         public function payoutsForObligation(string $affiliateId, string $legId, string $externalReference, string $currency, ?string $sourceReference = null, ?string $managedProgramId = null): ?array
         {
-            return $legId === $this->legId ? [new \AIArmada\AffiliateNetwork\Data\CreatorPayoutEvidence($this->legId, $externalReference, 400, 'MYR', CarbonImmutable::now()->subMinute(), 'LEDGER-CONFIRM-1')] : [];
+            return $legId === $this->legId ? [new CreatorPayoutEvidence($this->legId, $externalReference, 400, 'MYR', CarbonImmutable::now()->subMinute(), 'LEDGER-CONFIRM-1')] : [];
         }
     });
 

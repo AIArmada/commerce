@@ -10,6 +10,7 @@ use AIArmada\AffiliateNetwork\Events\OfferCatalogChanged;
 use AIArmada\AffiliateNetwork\Features\Catalog\Actions\SyncSiteOffers;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Sites\Actions\RecordSiteSyncStatus;
+use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\CommerceSupport\Support\PublicHttpUrlGuard;
 use Carbon\CarbonImmutable;
@@ -275,7 +276,7 @@ it('fails closed when a newer sync generation supersedes an in-flight snapshot',
     bindRemoteCatalog();
     Http::fake([
         'https://merchant.test/api/catalog/programs/prog-1/catalog*' => function () use ($site): mixed {
-            app(\AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi::class)->beginSyncGeneration($site->id);
+            app(SitesApi::class)->beginSyncGeneration($site->id);
 
             return Http::response(catalogPage([catalogSubject('STALE-1', 'https://merchant.test/stale')]));
         },

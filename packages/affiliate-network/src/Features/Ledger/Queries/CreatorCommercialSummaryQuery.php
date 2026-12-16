@@ -15,6 +15,7 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Models\CreatorPayment;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Platform\LedgerSourceRef;
 use Carbon\CarbonImmutable;
+use RuntimeException;
 
 final readonly class CreatorCommercialSummaryQuery
 {
@@ -318,7 +319,7 @@ final readonly class CreatorCommercialSummaryQuery
                     $readerEvidence = $this->payoutEvidence->payoutsForObligation($affiliateId, (string) $root->getKey(), (string) $root->external_reference, $currency, $sourceReference, $root->managed_program_id);
 
                     if ($readerEvidence === null) {
-                        throw new \RuntimeException('AffiliateLedger payout evidence cannot be attested for statement period edges.');
+                        throw new RuntimeException('AffiliateLedger payout evidence cannot be attested for statement period edges.');
                     }
 
                     foreach ($readerEvidence as $evidence) {
@@ -410,7 +411,7 @@ final readonly class CreatorCommercialSummaryQuery
             $readerEvidence = $this->payoutEvidence?->payoutsForObligation($affiliateId, (string) $root->getKey(), (string) $root->external_reference, $currency, $sourceReference, $root->managed_program_id);
 
             if ($readerEvidence === null) {
-                throw new \RuntimeException('AffiliateLedger payout evidence cannot be attested for statement period.');
+                throw new RuntimeException('AffiliateLedger payout evidence cannot be attested for statement period.');
             }
 
             foreach ($readerEvidence as $evidence) {
