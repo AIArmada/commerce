@@ -14,6 +14,8 @@ use AIArmada\CashierChip\Features\Subscriptions\Models\SubscriptionItem;
 use AIArmada\CashierChip\Testing\FakeChipClient;
 use AIArmada\Commerce\Tests\CashierChip\CashierChipTestCase;
 use AIArmada\Commerce\Tests\CashierChip\Fixtures\User;
+use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
+use AIArmada\CommerceSupport\Support\NullOwnerResolver;
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -47,6 +49,7 @@ describe('RenewSubscriptionsCommand', function (): void {
         ]);
 
         $user->delete();
+        app()->instance(OwnerResolverInterface::class, new NullOwnerResolver);
 
         $this->artisan('cashier-chip:renew-subscriptions')
             ->assertSuccessful();
