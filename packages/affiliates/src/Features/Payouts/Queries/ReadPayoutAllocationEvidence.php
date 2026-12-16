@@ -105,6 +105,8 @@ final readonly class ReadPayoutAllocationEvidence implements PayoutAllocationEvi
 
         $state = match (true) {
             $rejectedAsOf => 'rejected',
+            $conversion->conversion_type === 'reversal' && $conversion->status->equals(ReversedConversion::class)
+                && ($conversion->reversed_at === null || $conversion->reversed_at->lessThanOrEqualTo($asOf)) => 'reversed',
             $conversion->conversion_type === 'adjustment' && $verified && $commissionMinor < 0 => 'verified_adjustment',
             $commissionMinor > 0 && $netMinor <= 0 => 'reversed',
             $reversedMinor > 0 => 'partially_reversed',
@@ -286,10 +288,11 @@ final readonly class ReadPayoutAllocationEvidence implements PayoutAllocationEvi
         $query = AffiliateConversion::query()
             ->withoutOwnerScope()
             ->where('parent_conversion_id', $conversion->getKey())
-            ->where(function ($query) use ($asOf): void {
-                $query->where(function ($adjustments) use ($asOf): void {
+            ->where('affiliate_id', $conversion->affiliate_id)
+            ->where(function ($query) use ($asOf, $conversion): void {
+                $query->where(function ($adjustments) use ($asOf, $conversion): void {
                     $adjustments->where('conversion_type', 'adjustment')
-                        ->where(function ($states) use ($asOf): void {
+                        ->where(function ($states) use ($asOf, $conversion): void {
                             $states->whereIn('status', self::ACTIVE_ADJUSTMENT_STATUSES)
                                 ->orWhere(function ($rejectedAfter) use ($asOf): void {
                                     $rejectedAfter->where('status', RejectedConversion::value())
@@ -298,7 +301,13 @@ final readonly class ReadPayoutAllocationEvidence implements PayoutAllocationEvi
                                 })->orWhere(function ($reversedAfter) use ($asOf): void {
                                     $reversedAfter->where('status', ReversedConversion::value())
                                         ->whereNotNull('reversed_at')
-                                        ->where('reversed_at', '>', $asOf);
+                                        ->where(function ($cutoff) use ($asOf, $conversion): void {
+                                            $cutoff->where('reversed_at', '>', $asOf);
+
+                                            if ($conversion->status->equals(ReversedConversion::class) && $conversion->reversed_at !== null) {
+                                                $cutoff->orWhere('reversed_at', $conversion->reversed_at);
+                                            }
+                                        });
                                 });
                         });
                 })->orWhere(function ($reversals): void {
