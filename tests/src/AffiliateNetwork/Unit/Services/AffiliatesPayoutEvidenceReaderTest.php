@@ -16,6 +16,8 @@ function allocationRow(array $overrides = []): array
         'currency' => 'MYR',
         'commission_minor' => 1000,
         'verified_paid_minor' => 1000,
+        'allocation_linked' => true,
+        'allocation_valid' => true,
         'state' => 'verified_paid',
         'payout_id' => 'payout-1',
         'payout_status' => 'completed',
@@ -60,7 +62,7 @@ it('requires leg, source and program identity for AffiliateLedger payout evidenc
     $source->rows = [allocationRow(['state' => 'allocated', 'verified_paid_minor' => 0, 'verified_paid_at' => null, 'settlement_confirmation_key' => null, 'payout_status' => 'approved'])];
     expect($reader->payoutsForObligation('aff-1', 'leg-1', 'EXT-1', 'MYR', 'offer-1', 'program-1'))->toBe([]);
 
-    $unpaid = allocationRow(['conversion_id' => 'conv-unpaid', 'verified_paid_minor' => 0]);
+    $unpaid = allocationRow(['conversion_id' => 'conv-unpaid', 'verified_paid_minor' => 0, 'allocation_linked' => false, 'allocation_valid' => false, 'payout_status' => null]);
     $source->rows = [allocationRow(), $unpaid];
     expect($reader->payoutsForObligation('aff-1', 'leg-1', 'EXT-1', 'MYR', 'offer-1', 'program-1'))->toBeNull();
 

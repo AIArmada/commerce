@@ -64,13 +64,13 @@ final readonly class AffiliatesPayoutEvidenceReader implements CreatorPayoutEvid
                 $rootSeen = true;
             }
 
-            if (($row['allocation_linked'] ?? false) === true && ($row['allocation_valid'] ?? false) !== true) {
-                return null;
-            }
-
+            $linked = $row['allocation_linked'] ?? null;
+            $valid = $row['allocation_valid'] ?? null;
             $verified = $row['verified_paid_minor'] ?? null;
 
-            if (! is_int($verified)) {
+            if (! is_bool($linked) || ! is_bool($valid) || ($linked && ! $valid)
+                || ! is_int($verified) || ($verified !== 0 && (! $linked || ! $valid))
+                || ($linked && ($row['payout_status'] ?? null) === 'completed' && $verified === 0 && ($row['commission_minor'] ?? null) !== 0)) {
                 return null;
             }
 
@@ -101,7 +101,13 @@ final readonly class AffiliatesPayoutEvidenceReader implements CreatorPayoutEvid
             );
 
             if ($type === 'adjustment' || $type === 'reversal') {
-                $adjustments[$conversionId . '|' . $payoutId . '|' . $confirmation] = $evidence;
+                $key = $conversionId . '|' . $payoutId . '|' . $confirmation;
+
+                if (isset($adjustments[$key])) {
+                    return null;
+                }
+
+                $adjustments[$key] = $evidence;
             } else {
                 $root = $evidence;
             }

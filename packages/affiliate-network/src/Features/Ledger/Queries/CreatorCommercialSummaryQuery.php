@@ -233,15 +233,18 @@ final readonly class CreatorCommercialSummaryQuery
         $status = $root->status;
         $net = (int) $root->payout_minor;
         $reversed = false;
+        $hasReversal = false;
 
         foreach ($children as $child) {
+            $isReversal = $child->adjustment_sequence === null && $child->status === LegStatus::Reversed;
+            $hasReversal = $hasReversal || $isReversal;
             if ($child->occurred_at->lte($cutoff)) {
                 $net += (int) $child->payout_minor;
-                $reversed = $reversed || ($child->adjustment_sequence === null && $child->status === LegStatus::Reversed);
+                $reversed = $reversed || $isReversal;
             }
         }
 
-        if ($status === LegStatus::Reversed && ! $reversed) {
+        if ($status === LegStatus::Reversed && $hasReversal && ! $reversed) {
             $status = $root->locked_at === null ? LegStatus::Pending : LegStatus::Posted;
         }
 
