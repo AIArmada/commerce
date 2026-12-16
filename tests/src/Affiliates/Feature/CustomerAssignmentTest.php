@@ -161,3 +161,34 @@ test('disabled affiliates cannot claim or consume an existing customer assignmen
         ->and($reader->consume($id))->toBeFalse()
         ->and(AffiliateCustomerAssignment::query()->findOrFail($id)->conversions_used)->toBe(0);
 });
+
+test('recorded customer posting replays after its final assignment use and rejects changed terms', function (): void {
+    $affiliate = assignmentAffiliate('CUST-POSTING');
+    $fallback = assignmentAffiliate('CUST-FALLBACK');
+    $assignment = app(CustomerAssignmentAdministration::class)->assign((string) $affiliate->getKey(), null, 'user', 'posting-customer', [
+        'consent' => consentEvidence(),
+        'conversion_limit' => 1,
+    ]);
+    $payload = [
+        'customer_type' => 'user',
+        'customer_id' => 'posting-customer',
+        'external_reference' => 'CUSTOMER-POSTING-1',
+        'conversion_type' => 'purchase',
+        'subtotal' => 10000,
+        'total' => 10000,
+        'commission_currency' => 'USD',
+    ];
+    $recorder = app(CartConversionRecording::class);
+    $first = $recorder->recordForOrderPayload($payload);
+    expect($first?->affiliateId)->toBe((string) $affiliate->getKey())
+        ->and($recorder->recordForOrderPayload($payload)?->id)->toBe($first?->id)
+        ->and(AffiliateCustomerAssignment::query()->findOrFail($assignment)->conversions_used)->toBe(1);
+
+    app(CustomerAssignmentAdministration::class)->reassign('user', 'posting-customer', null, (string) $fallback->getKey(), ['consent' => consentEvidence()]);
+    expect($recorder->recordForOrderPayload($payload)?->id)->toBe($first?->id)
+        ->and(fn () => $recorder->recordForOrderPayload(array_replace($payload, ['total' => 20000])))->toThrow(InvalidArgumentException::class)
+        ->and(AffiliateConversion::query()->where('external_reference', 'CUSTOMER-POSTING-1')->count())->toBe(1);
+
+    $second = $recorder->recordForOrderPayload(array_replace($payload, ['external_reference' => 'CUSTOMER-POSTING-2']));
+    expect($second?->affiliateId)->toBe((string) $fallback->getKey());
+});

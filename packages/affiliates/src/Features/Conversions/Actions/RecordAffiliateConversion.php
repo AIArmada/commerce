@@ -42,6 +42,7 @@ use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicySnapshot;
 use AIArmada\Affiliates\Features\Webhooks\Api\WebhookApi;
 use AIArmada\Cart\Cart;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Contracts\Events\Dispatcher;
@@ -70,18 +71,14 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
 
     public function record(Cart $cart, array $payload = []): ?AffiliateConversionData
     {
-        return (new AffiliateConversion)->getConnection()->transaction(fn (): ?AffiliateConversionData => $this->recordConversion($cart, $payload));
+        return (new AffiliateConversion)->getConnection()->transaction(fn (): ?AffiliateConversionData => $this->recordPosting($cart, $payload));
     }
 
     public function recordFrozen(Cart $cart, string $attributionId, array $payload = []): ?AffiliateConversionData
     {
         $connection = (new AffiliateConversion)->getConnection();
 
-        return $connection->transaction(fn (): ?AffiliateConversionData => $this->recordCommercialForFrozenAttribution(
-            $cart,
-            $this->attributions->frozen($attributionId, spl_object_id($connection)),
-            $payload,
-        ));
+        return $connection->transaction(fn (): ?AffiliateConversionData => $this->recordPosting($cart, $payload, $attributionId));
     }
 
     public function attributionTouchFor(Cart $cart): ?CarbonImmutable
@@ -102,7 +99,9 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
     private function recordCommercialForFrozenAttribution(
         Cart $cart,
         AttributionConversionRecord $attribution,
-        array $payload = [],
+        array $payload,
+        string $eventKey,
+        string $payloadHash,
     ): ?AffiliateConversionData {
         $affiliate = app(ConversionBeneficiaryReader::class)->find($attribution->affiliateId, $this->connectionIdentity(), includeGlobal: true);
 
@@ -127,17 +126,126 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
 
         $payload['affiliate_attribution_id'] = (string) $attribution->id;
 
-        return $this->recordConversion($cart, $payload, $attribution);
+        return $this->recordConversion($cart, $payload, $eventKey, $payloadHash, $attribution);
     }
 
     /** @param array<string, mixed> $payload */
     public function recordForOrderPayload(array $payload = []): ?AffiliateConversionData
     {
-        return (new AffiliateConversion)->getConnection()->transaction(fn (): ?AffiliateConversionData => $this->recordConversion(null, $payload));
+        return (new AffiliateConversion)->getConnection()->transaction(fn (): ?AffiliateConversionData => $this->recordPosting(null, $payload));
     }
 
     /** @param array<string, mixed> $payload */
-    private function recordConversion(?Cart $cart, array $payload = [], ?AttributionConversionRecord $frozenAttribution = null): ?AffiliateConversionData
+    private function recordPosting(?Cart $cart, array $payload, ?string $frozenAttributionId = null): ?AffiliateConversionData
+    {
+        $connection = (new AffiliateConversion)->getConnection();
+        $scope = OwnerScopeConfigFactory::fromConfig('affiliates.owner');
+        $owner = $scope->enabled ? OwnerContext::resolveConfigured($scope) : null;
+
+        if ($scope->enabled) {
+            OwnerContext::assertResolvedOrExplicitGlobal($owner);
+        }
+
+        $ownerType = $owner?->getMorphClass();
+        $ownerId = $owner === null ? null : (string) $owner->getKey();
+        $explicit = $payload['idempotency_key'] ?? null;
+
+        if ($explicit !== null && (! is_string($explicit) || mb_trim($explicit) === '' || mb_strlen($explicit) > 64)) {
+            throw new InvalidArgumentException('Explicit conversion idempotency keys must be non-empty strings up to 64 characters.');
+        }
+
+        $customerType = $this->resolveCustomerIdentityPart($payload['customer_type'] ?? null);
+        $customerId = $this->resolveCustomerIdentityPart($payload['customer_id'] ?? null);
+
+        if ($customerType !== null && $customerId !== null) {
+            ConversionCustomerLock::acquire($connection, $ownerType, $ownerId, $customerType, $customerId);
+        }
+
+        $subtotal = $this->resolveMinorAmount($payload['subtotal'] ?? null, fn () => $cart !== null ? $cart->subtotal()->getAmount() : 0);
+        $total = $this->resolveMinorAmount($payload['total'] ?? null, fn () => $cart !== null ? $cart->total()->getAmount() : 0);
+        $externalReference = $payload['external_reference'] ?? null;
+        $metadata = $payload['metadata'] ?? [];
+        $nativeOrderId = is_array($metadata) && ($metadata['native_order_commission'] ?? false) === true
+            && is_string($metadata['order_id'] ?? null) ? $metadata['order_id'] : null;
+        $identity = match (true) {
+            is_string($explicit) => ['explicit', mb_trim($explicit)],
+            $nativeOrderId !== null => ['native-order', $nativeOrderId, $this->normalizeConversionType($payload['conversion_type'] ?? null), $this->normalizeEventType($payload['event_type'] ?? null)],
+            is_string($externalReference) && mb_trim($externalReference) !== '' => ['reference', $externalReference, $this->normalizeConversionType($payload['conversion_type'] ?? null), $this->normalizeEventType($payload['event_type'] ?? null)],
+            default => ['cart', $cart?->getIdentifier(), $cart?->instance(), $subtotal, $total, $customerType, $customerId, $payload['channel'] ?? null, $this->normalizeConversionType($payload['conversion_type'] ?? null), $this->normalizeEventType($payload['event_type'] ?? null)],
+        };
+
+        $eventKey = hash('sha256', json_encode([$ownerType, $ownerId, $identity], JSON_THROW_ON_ERROR));
+        ConversionCustomerLock::acquire($connection, $ownerType, $ownerId, 'posting-event', $eventKey);
+
+        $fingerprint = $payload;
+        $fingerprint['subtotal'] = $subtotal;
+        $fingerprint['total'] = $total;
+
+        if (isset($fingerprint['occurred_at'])) {
+            $fingerprint['occurred_at'] = $this->resolveOccurredAt($payload)->utc()->format('Y-m-d\\TH:i:s.uP');
+        }
+
+        $payloadHash = hash('sha256', json_encode(self::canonicalPostingValue([$fingerprint, $frozenAttributionId]), JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION));
+        $recorded = AffiliateConversion::query()->forOwner(includeGlobal: true)
+            ->where('posting_event_key', $eventKey)->orderBy('posting_allocation_index')->get();
+
+        if ($recorded->isNotEmpty()) {
+            foreach ($recorded as $index => $conversion) {
+                if ($conversion->posting_payload_hash !== $payloadHash) {
+                    throw new InvalidArgumentException('Commercial posting identity already has different recorded terms.');
+                }
+
+                if ($conversion->posting_allocation_count !== $recorded->count() || $conversion->posting_allocation_index !== $index) {
+                    throw new LogicException('Incomplete conversion allocation requires reconciliation before replay.');
+                }
+
+                $data = $conversion->toData();
+                $connection->afterCommit(function () use ($data): void {
+                    if ($this->shouldDispatch('dispatch_conversion')) {
+                        $this->events->dispatch(new AffiliateConversionRecorded($data));
+                    }
+                });
+            }
+
+            return $recorded->firstOrFail()->toData();
+        }
+
+        if ($frozenAttributionId !== null && $cart !== null) {
+            return $this->recordCommercialForFrozenAttribution(
+                $cart,
+                $this->attributions->frozen($frozenAttributionId, spl_object_id($connection)),
+                $payload,
+                $eventKey,
+                $payloadHash,
+            );
+        }
+
+        return $this->recordConversion($cart, $payload, $eventKey, $payloadHash);
+    }
+
+    private static function canonicalPostingValue(mixed $value): mixed
+    {
+        if ($value instanceof DateTimeInterface) {
+            return CarbonImmutable::instance($value)->utc()->format('Y-m-d\\TH:i:s.uP');
+        }
+
+        if (is_object($value)) {
+            $value = json_decode(json_encode($value, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION), true, flags: JSON_THROW_ON_ERROR);
+        }
+
+        if (is_array($value)) {
+            if (! array_is_list($value)) {
+                ksort($value);
+            }
+
+            return array_map(self::canonicalPostingValue(...), $value);
+        }
+
+        return $value;
+    }
+
+    /** @param array<string, mixed> $payload */
+    private function recordConversion(?Cart $cart, array $payload, string $eventKey, string $payloadHash, ?AttributionConversionRecord $frozenAttribution = null): ?AffiliateConversionData
     {
         $occurredAt = $this->resolveOccurredAt($payload);
         $conversionType = $this->normalizeConversionType($payload['conversion_type'] ?? null);
@@ -256,56 +364,6 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
         $ids = array_values(array_unique([$affiliate->reference->id, ...array_map('strval', array_keys($weights))]));
         $locked = app(ConversionBeneficiaryReader::class)->lock($ids, spl_object_id($connection), includeGlobal: true);
         $affiliate = $locked[$affiliate->reference->id];
-        $recorded = [];
-
-        foreach (array_keys($weights) as $weightAffiliateId) {
-            $beneficiary = $locked[(string) $weightAffiliateId];
-            $reference = $beneficiary->reference;
-            $key = is_string($explicitIdempotencyKey)
-                ? hash('sha256', implode('|', [
-                    'affiliate-conversion',
-                    $reference->ownerType ?? 'global',
-                    $reference->ownerId ?? 'global',
-                    $reference->id,
-                    mb_trim($explicitIdempotencyKey),
-                ]))
-                : $this->resolveIdempotencyKey(
-                    $externalReference,
-                    $reference->id,
-                    $conversionType,
-                    $channel,
-                    $reference->ownerType,
-                    $reference->ownerId,
-                    $cart,
-                    $subtotalMinor,
-                    $totalMinor,
-                );
-
-            $owner = OwnerContext::fromTypeAndId($reference->ownerType, $reference->ownerId);
-            $existing = OwnerContext::withOwner($owner, fn () => AffiliateConversion::query()->forOwner(includeGlobal: false)
-                ->where('idempotency_key', $key)->first());
-
-            if ($existing instanceof AffiliateConversion) {
-                $recorded[] = $existing->toData();
-            }
-        }
-
-        if ($recorded !== []) {
-            if (count($recorded) !== count($weights)) {
-                throw new LogicException('Incomplete conversion allocation requires reconciliation before replay.');
-            }
-
-            foreach ($recorded as $existingData) {
-                $connection->afterCommit(function () use ($existingData): void {
-                    if ($this->shouldDispatch('dispatch_conversion')) {
-                        $this->events->dispatch(new AffiliateConversionRecorded($existingData));
-                    }
-                });
-            }
-
-            return $recorded[0];
-        }
-
         $pricingContext = $this->buildPricingContext(
             $affiliate,
             $payload,
@@ -393,29 +451,11 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
             $ownerType = $beneficiary->reference->ownerType;
             $ownerId = $beneficiary->reference->ownerId;
 
-            $idempotencyKey = is_string($explicitIdempotencyKey)
-                ? hash('sha256', implode('|', [
-                    'affiliate-conversion',
-                    $ownerType ?? 'global',
-                    $ownerId ?? 'global',
-                    $affiliateId,
-                    mb_trim($explicitIdempotencyKey),
-                ]))
-                : $this->resolveIdempotencyKey(
-                    $externalReference,
-                    $affiliateId,
-                    $conversionType,
-                    $channel,
-                    $ownerType,
-                    $ownerId,
-                    $cart,
-                    $subtotalMinor,
-                    $totalMinor,
-                );
+            $idempotencyKey = hash('sha256', json_encode([$eventKey, $ownerType, $ownerId, $affiliateId], JSON_THROW_ON_ERROR));
 
             $owner = OwnerContext::fromTypeAndId($ownerType, $ownerId);
 
-            $outcome = OwnerContext::withOwner($owner, function () use ($idempotencyKey, $affiliate, $subtotalMinor, $totalMinor, $payload, $attribution, $beneficiary, $weight, $affiliateId, $portionRevenue, $conversionType, $eventType, $externalReference, $channel, $autoApprove, $statusEnum, $explicitIdempotencyKey, $cart, $ownerType, $ownerId, $lineCalculation, $eligibleLineBasis, $policySnapshot, $occurredAt, $customerAssignment, $frozenAttribution, $maturityDays, $primaryResolved, $portionCommissionsByAffiliate, $portionLinesByAffiliate, $portionBasisByAffiliate, $commissionWeights, $weightValues, $weightIndices, $pricingContext, $customerType, $customerId, $programId): array {
+            $outcome = OwnerContext::withOwner($owner, function () use ($idempotencyKey, $affiliate, $subtotalMinor, $totalMinor, $payload, $attribution, $beneficiary, $weight, $affiliateId, $portionRevenue, $conversionType, $eventType, $externalReference, $channel, $autoApprove, $statusEnum, $explicitIdempotencyKey, $cart, $ownerType, $ownerId, $lineCalculation, $eligibleLineBasis, $policySnapshot, $occurredAt, $customerAssignment, $frozenAttribution, $maturityDays, $primaryResolved, $portionCommissionsByAffiliate, $portionLinesByAffiliate, $portionBasisByAffiliate, $commissionWeights, $weightValues, $weightIndices, $pricingContext, $customerType, $customerId, $programId, $eventKey, $payloadHash, $weightKeys): array {
                 $existing = AffiliateConversion::query()->forOwner(includeGlobal: true)
                     ->where('idempotency_key', $idempotencyKey)->first();
 
@@ -515,6 +555,10 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
                 }
 
                 $conversionAttributes['idempotency_key'] = $idempotencyKey;
+                $conversionAttributes['posting_event_key'] = $eventKey;
+                $conversionAttributes['posting_payload_hash'] = $payloadHash;
+                $conversionAttributes['posting_allocation_index'] = $weightIndices[$affiliateId];
+                $conversionAttributes['posting_allocation_count'] = count($weightKeys);
                 $conversion = $this->createIdempotent($conversionAttributes);
 
                 if (! $conversion->wasRecentlyCreated) {
@@ -703,8 +747,8 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
 
         try {
             $conversion = (new AffiliateConversion)->getConnection()->transaction(function () use ($attributes): AffiliateConversion {
-                $model = new AffiliateConversion(Arr::except($attributes, ['owner_type', 'owner_id']));
-                $model->forceFill(Arr::only($attributes, ['owner_type', 'owner_id']));
+                $model = new AffiliateConversion(Arr::except($attributes, ['owner_type', 'owner_id', 'posting_event_key', 'posting_payload_hash', 'posting_allocation_index', 'posting_allocation_count']));
+                $model->forceFill(Arr::only($attributes, ['owner_type', 'owner_id', 'posting_event_key', 'posting_payload_hash', 'posting_allocation_index', 'posting_allocation_count']));
                 if (! $model->save()) {
                     throw new LogicException('Affiliate conversion creation was cancelled.');
                 }
@@ -1455,42 +1499,5 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
     private function shouldDispatch(string $flag): bool
     {
         return (bool) config("affiliates.events.{$flag}", true);
-    }
-
-    private function resolveIdempotencyKey(
-        mixed $externalReference,
-        string $affiliateId,
-        string $conversionType,
-        mixed $channel,
-        ?string $ownerType,
-        ?string $ownerId,
-        ?Cart $cart,
-        ?int $subtotalMinor,
-        ?int $totalMinor,
-    ): string {
-        if (is_string($externalReference) && mb_trim($externalReference) !== '') {
-            $seed = 'ref:' . $externalReference;
-        } else {
-            $seed = implode(':', [
-                'cart',
-                $cart?->getIdentifier() ?? 'order',
-                $cart?->instance() ?? 'default',
-                $subtotalMinor ?? 0,
-                $totalMinor ?? 0,
-            ]);
-        }
-
-        $channelSeed = is_string($externalReference) && mb_trim($externalReference) !== ''
-            ? ''
-            : (is_string($channel) ? $channel : '');
-
-        return hash('sha256', implode('|', [
-            $ownerType ?? '',
-            $ownerId ?? '',
-            $affiliateId,
-            $conversionType,
-            $channelSeed,
-            $seed,
-        ]));
     }
 }
