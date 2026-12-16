@@ -30,10 +30,25 @@ final readonly class RecordMerchantFundingDeposit
         }
 
         $site = $this->sites->findByIdUnscoped($siteId);
+        if ($site !== null && OwnerScopeConfigFactory::fromConfig('affiliate-network.owner')->enabled) {
+            $owner = OwnerContext::resolve();
+            OwnerContext::assertResolvedOrExplicitGlobal($owner);
+
+            if ($site->ownerType !== $owner?->getMorphClass() || (string) $site->ownerId !== (string) $owner?->getKey()) {
+                throw new AuthorizationException('Merchant funding deposit belongs to a different owner.');
+            }
+        }
+
         $deposit = $site === null ? null : $this->verifier?->verify($site->id, $reference);
 
         if ($site === null || $this->verifier === null || $deposit === null || $deposit->siteId !== $site->id || $deposit->reference !== $reference || $deposit->amountMinor <= 0) {
             throw new InvalidArgumentException('Independent verified merchant funding deposit evidence is required.');
+        }
+
+        if (mb_trim($deposit->provider) === '' || mb_strlen($deposit->provider) > 255
+            || mb_trim($deposit->transactionId) === '' || mb_strlen($deposit->transactionId) > 255
+            || ! preg_match('/^[A-Z]{3}$/D', mb_strtoupper($deposit->currency))) {
+            throw new InvalidArgumentException('Invalid verified merchant deposit identity or currency.');
         }
 
         if ($deposit->confirmedAt->isFuture()) {
