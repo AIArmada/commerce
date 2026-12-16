@@ -9,7 +9,7 @@ use AIArmada\AffiliateNetwork\Data\CreatorPayoutEvidence;
 interface CreatorPayoutEvidenceReader
 {
     /**
-     * @return list<CreatorPayoutEvidence>
+     * @return list<CreatorPayoutEvidence>|null null when allocation identity cannot be attested for the obligation
      */
-    public function payoutsForObligation(string $affiliateId, string $legId, string $externalReference, string $currency): array;
+    public function payoutsForObligation(string $affiliateId, string $legId, string $externalReference, string $currency, ?string $sourceReference = null, ?string $managedProgramId = null): ?array;
 }

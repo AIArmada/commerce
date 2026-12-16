@@ -13,6 +13,7 @@ use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Data\PayoutOperator;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\CreatorPayment;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
+use AIArmada\AffiliateNetwork\Platform\LedgerSourceRef;
 use Carbon\CarbonImmutable;
 
 final readonly class CreatorCommercialSummaryQuery
@@ -159,12 +160,19 @@ final readonly class CreatorCommercialSummaryQuery
             }
 
             $isAffiliateLedger = $root->payout_operator === PayoutOperator::AffiliateLedger;
-            $paidUnknown = $isAffiliateLedger && $this->payoutEvidence === null;
+            $paidUnknown = false;
             $paid = 0;
             $references = [];
 
             if ($isAffiliateLedger) {
-                foreach ($this->payoutEvidence?->payoutsForObligation($affiliateId, $rootKey, (string) $root->external_reference, $currencyCode) ?? [] as $evidence) {
+                $sourceReference = LedgerSourceRef::forLeg($root->link_id, $root->coupon_code, (string) $root->offer_id, $root->site_id);
+                $readerEvidence = $this->payoutEvidence?->payoutsForObligation($affiliateId, $rootKey, (string) $root->external_reference, $currencyCode, $sourceReference, $root->managed_program_id);
+
+                if ($readerEvidence === null) {
+                    $paidUnknown = true;
+                }
+
+                foreach ($readerEvidence ?? [] as $evidence) {
                     if ($evidence->currency === $currencyCode && $evidence->legId === $rootKey) {
                         $paid += $evidence->amountMinor;
                         $references[] = $evidence->reference;
@@ -305,6 +313,23 @@ final readonly class CreatorCommercialSummaryQuery
                     }
                 }
 
+                if ($root->payout_operator === PayoutOperator::AffiliateLedger && $this->payoutEvidence !== null) {
+                    $sourceReference = LedgerSourceRef::forLeg($root->link_id, $root->coupon_code, (string) $root->offer_id, $root->site_id);
+                    $readerEvidence = $this->payoutEvidence->payoutsForObligation($affiliateId, (string) $root->getKey(), (string) $root->external_reference, $currency, $sourceReference, $root->managed_program_id);
+
+                    if ($readerEvidence === null) {
+                        throw new \RuntimeException('AffiliateLedger payout evidence cannot be attested for statement period edges.');
+                    }
+
+                    foreach ($readerEvidence as $evidence) {
+                        $isBefore = $inclusive ? $evidence->paidAt->lte($cutoff) : $evidence->paidAt->lt($cutoff);
+
+                        if ($isBefore) {
+                            $paid += $evidence->amountMinor;
+                        }
+                    }
+                }
+
                 foreach ($children->get((string) $root->getKey(), collect()) as $child) {
                     if (! $child instanceof NetworkConversionLeg) {
                         continue;
@@ -355,12 +380,42 @@ final readonly class CreatorCommercialSummaryQuery
             }
         }
 
+        $reversedByPeriodEnd = [];
+
+        foreach ($children as $group) {
+            foreach ($group as $child) {
+                if ($child instanceof NetworkConversionLeg && $child->adjustment_sequence === null && $child->status === LegStatus::Reversed
+                    && isset($child->metadata['reverses_id']) && $child->occurred_at->lte($periodEnd)) {
+                    $reversedByPeriodEnd[(string) $child->parent_leg_id] = true;
+                }
+            }
+        }
+
         $paidInPeriod = 0;
 
         foreach ($payments as $group) {
             foreach ($group as $payment) {
-                if (in_array((string) $payment->leg_id, $rootIds, true) && $payment->confirmed_at->betweenIncluded($periodStart, $periodEnd)) {
+                if (in_array((string) $payment->leg_id, $rootIds, true) && ! isset($reversedByPeriodEnd[(string) $payment->leg_id]) && $payment->confirmed_at->betweenIncluded($periodStart, $periodEnd)) {
                     $paidInPeriod += (int) $payment->amount_minor;
+                }
+            }
+        }
+
+        foreach ($roots as $root) {
+            if ($root->payout_operator !== PayoutOperator::AffiliateLedger || isset($reversedByPeriodEnd[(string) $root->getKey()])) {
+                continue;
+            }
+
+            $sourceReference = LedgerSourceRef::forLeg($root->link_id, $root->coupon_code, (string) $root->offer_id, $root->site_id);
+            $readerEvidence = $this->payoutEvidence?->payoutsForObligation($affiliateId, (string) $root->getKey(), (string) $root->external_reference, $currency, $sourceReference, $root->managed_program_id);
+
+            if ($readerEvidence === null) {
+                throw new \RuntimeException('AffiliateLedger payout evidence cannot be attested for statement period.');
+            }
+
+            foreach ($readerEvidence as $evidence) {
+                if ($evidence->paidAt->betweenIncluded($periodStart, $periodEnd)) {
+                    $paidInPeriod += $evidence->amountMinor;
                 }
             }
         }

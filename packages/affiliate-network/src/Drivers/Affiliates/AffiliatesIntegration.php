@@ -41,7 +41,8 @@ final class AffiliatesIntegration
     public static function register(Application $app): void
     {
         foreach ([MerchantIdentity::class, MerchantLedger::class, MerchantCatalog::class, AffiliateAccessGuard::class, AffiliateProfileReader::class, OrderCommissionPipeline::class, CommissionRuleCalculation::class, ProgramEnrollment::class, ProgramMembershipReader::class, ProgramReferenceReader::class, TrackingLinkAdministration::class, TrackingLinkReader::class, PromotionCodeAdministration::class, MerchantEventIdentityClaims::class] as $contract) {
-            if (! interface_exists($contract) || ! $app->bound($contract)) {
+            if (! interface_exists($contract) || ! $app->bound($contract)
+            || ($contract === MerchantCatalog::class && (! method_exists(MerchantCatalog::class, 'subjectsPage') || ! method_exists(MerchantCatalog::class, 'availableProgramsPage')))) {
                 throw AffiliatesNotInstalled::forFeature('explicit Affiliates integration');
             }
         }

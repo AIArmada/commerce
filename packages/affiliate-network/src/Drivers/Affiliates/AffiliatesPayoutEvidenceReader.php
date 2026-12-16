@@ -7,48 +7,83 @@ namespace AIArmada\AffiliateNetwork\Drivers\Affiliates;
 use AIArmada\AffiliateNetwork\Contracts\CreatorPayoutEvidenceReader;
 use AIArmada\AffiliateNetwork\Data\CreatorPayoutEvidence;
 use Carbon\CarbonImmutable;
+use InvalidArgumentException;
 
 final readonly class AffiliatesPayoutEvidenceReader implements CreatorPayoutEvidenceReader
 {
     public function __construct(private object | string $source) {}
 
-    public function payoutsForObligation(string $affiliateId, string $legId, string $externalReference, string $currency): array
+    /** @return list<CreatorPayoutEvidence>|null */
+    public function payoutsForObligation(string $affiliateId, string $legId, string $externalReference, string $currency, ?string $sourceReference = null, ?string $managedProgramId = null): ?array
     {
         if (! is_callable([$this->source, 'forSourceReference'])) {
-            return [];
+            throw new InvalidArgumentException('Payout allocation evidence reader requires forSourceReference.');
         }
 
         $rows = call_user_func([$this->source, 'forSourceReference'], $externalReference);
 
         if (! is_array($rows)) {
-            return [];
+            return null;
         }
 
-        $evidence = [];
+        $matches = [];
 
         foreach ($rows as $row) {
-            if (! is_array($row) || ($row['affiliate_id'] ?? null) !== $affiliateId
+            if (! is_array($row)) {
+                return null;
+            }
+
+            if (! isset($row['accepted_external_leg_id'], $row['source_ref'])) {
+                return null;
+            }
+
+            if ($row['accepted_external_leg_id'] !== $legId) {
+                continue;
+            }
+
+            if ($sourceReference !== null && $row['source_ref'] !== $sourceReference) {
+                continue;
+            }
+
+            if (($row['source_reference'] ?? null) !== $externalReference
+                || ($row['affiliate_id'] ?? null) !== $affiliateId
                 || mb_strtoupper((string) ($row['currency'] ?? '')) !== mb_strtoupper($currency)
-                || ($row['source_reference'] ?? null) !== $externalReference) {
+                || ($managedProgramId !== null && ($row['program_id'] ?? null) !== $managedProgramId)
+                || ($row['state'] ?? null) !== 'verified_paid') {
                 continue;
             }
 
-            $verified = $row['verified_paid_minor'] ?? 0;
+            $verified = $row['verified_paid_minor'] ?? null;
             $paidAt = $row['verified_paid_at'] ?? null;
+            $confirmation = $row['settlement_confirmation_key'] ?? null;
 
-            if (! is_int($verified) || $verified <= 0 || ! is_string($paidAt) || $paidAt === '') {
+            if (! is_int($verified) || $verified <= 0 || ! is_string($paidAt) || $paidAt === ''
+                || ! is_string($confirmation) || $confirmation === ''
+                || ($row['payout_status'] ?? null) !== 'completed') {
                 continue;
             }
 
-            $reference = $row['settlement_confirmation_key'] ?? $row['payout_reference'] ?? $row['payout_id'] ?? $externalReference;
+            $conversionId = (string) ($row['conversion_id'] ?? '');
+            $payoutId = (string) ($row['payout_id'] ?? '');
 
-            if (! is_string($reference) || $reference === '') {
-                continue;
+            if ($conversionId === '' || $payoutId === '') {
+                return null;
             }
 
-            $evidence[] = new CreatorPayoutEvidence($legId, $externalReference, $verified, mb_strtoupper($currency), CarbonImmutable::parse($paidAt), $reference);
+            $matches[$conversionId . '|' . $payoutId . '|' . $confirmation] = new CreatorPayoutEvidence(
+                $legId,
+                $externalReference,
+                $verified,
+                mb_strtoupper($currency),
+                CarbonImmutable::parse($paidAt),
+                $confirmation,
+            );
         }
 
-        return $evidence;
+        if (count($matches) > 1) {
+            return null;
+        }
+
+        return array_values($matches);
     }
 }

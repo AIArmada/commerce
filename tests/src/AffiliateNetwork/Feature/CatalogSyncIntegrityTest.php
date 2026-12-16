@@ -269,3 +269,22 @@ final class RecordSiteSyncStatusTestFixture
         return $site->fresh();
     }
 }
+
+it('fails closed when a newer sync generation supersedes an in-flight snapshot', function (): void {
+    $site = remoteSyncSite();
+    bindRemoteCatalog();
+    Http::fake([
+        'https://merchant.test/api/catalog/programs/prog-1/catalog*' => function () use ($site): mixed {
+            app(\AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi::class)->beginSyncGeneration($site->id);
+
+            return Http::response(catalogPage([catalogSubject('STALE-1', 'https://merchant.test/stale')]));
+        },
+    ]);
+
+    $result = app(SyncSiteOffers::class)->execute($site->toRecord(), 'prog-1');
+
+    expect($result['created'])->toBe(0)
+        ->and($result['failed'])->toBe(1)
+        ->and(AffiliateOffer::query()->where('subject_key', 'STALE-1')->exists())->toBeFalse()
+        ->and($site->fresh()->sync_status)->toBe(SiteSyncStatus::Partial);
+});

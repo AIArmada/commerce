@@ -476,7 +476,7 @@ it('separates creator breakdown currencies and marks AffiliateLedger paid eviden
     {
         public function __construct(private readonly string $legId) {}
 
-        public function payoutsForObligation(string $affiliateId, string $legId, string $externalReference, string $currency): array
+        public function payoutsForObligation(string $affiliateId, string $legId, string $externalReference, string $currency, ?string $sourceReference = null, ?string $managedProgramId = null): ?array
         {
             return $currency === 'MYR' && $legId === $this->legId ? [new CreatorPayoutEvidence($this->legId, 'LEDGER-EVID-1', 500, 'MYR', CarbonImmutable::now()->subMinute(), 'PAYOUT-EVID-1')] : [];
         }
@@ -487,7 +487,7 @@ it('separates creator breakdown currencies and marks AffiliateLedger paid eviden
         ->and($withReader->verifiedPaidMinor)->toBe(500);
 });
 
-it('uses the agreed optional Affiliates paged catalog seam when available', function (): void {
+it('uses the required Affiliates paged catalog seam', function (): void {
     $site = roadmapSite();
     $catalog = new class implements MerchantCatalog
     {
