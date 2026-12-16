@@ -54,6 +54,10 @@ use Spatie\ModelStates\HasStates;
  * @property string|null $customer_type
  * @property string|null $customer_id
  * @property string|null $budget_commitment_id
+ * @property string|null $budget_currency
+ * @property string|null $budget_rate
+ * @property int $budget_requested_minor
+ * @property int $budget_requested_count
  * @property int $budget_reserved_minor
  * @property int $budget_reserved_count
  * @property int $budget_committed_minor
@@ -125,6 +129,10 @@ class AffiliateConversion extends Model
         'customer_type',
         'customer_id',
         'budget_commitment_id',
+        'budget_currency',
+        'budget_rate',
+        'budget_requested_minor',
+        'budget_requested_count',
         'budget_reserved_minor',
         'budget_reserved_count',
         'budget_committed_minor',
@@ -405,6 +413,8 @@ class AffiliateConversion extends Model
             'occurred_at' => 'immutable_datetime',
             'qualified_at' => 'immutable_datetime',
             'mature_at' => 'immutable_datetime',
+            'budget_requested_minor' => 'integer',
+            'budget_requested_count' => 'integer',
             'budget_reserved_minor' => 'integer',
             'budget_reserved_count' => 'integer',
             'budget_committed_minor' => 'integer',

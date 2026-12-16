@@ -8,8 +8,7 @@ use AIArmada\Affiliates\Features\Conversions\Api\BudgetCommitmentGuard;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateBudgetCommitment;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Support\RevenueVolume;
-use Brick\Math\BigDecimal;
-use Brick\Math\RoundingMode;
+use AIArmada\CommerceSupport\Support\CurrencyMinorMath;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use InvalidArgumentException;
@@ -40,32 +39,28 @@ final readonly class CommitConversionBudget implements BudgetCommitmentGuard
         $budgetCurrency = array_key_exists('currency', $budgetTerms)
             ? $this->normalizeCurrency((string) $budgetTerms['currency'])
             : $conversionCurrency;
-        $requestedMinor = max(0, $amountMinor);
+        $requestedCommissionMinor = max(0, $amountMinor);
 
-        if ($requestedMinor > 0 && $budgetCurrency !== $conversionCurrency) {
-            $requestedMinor = max(0, RevenueVolume::convert($requestedMinor, $conversionCurrency, $budgetCurrency, $occurredAt));
+        if ($budgetCurrency === $conversionCurrency) {
+            $requestedMinor = $requestedCommissionMinor;
+            $rate = '1';
+        } else {
+            $conversion = RevenueVolume::convertWithRate(
+                $requestedCommissionMinor,
+                $conversionCurrency,
+                $budgetCurrency,
+                $occurredAt,
+            );
+            $requestedMinor = max(0, $conversion['minor']);
+            $rate = $conversion['rate'];
         }
 
         $periodType = (string) ($budgetTerms['period'] ?? 'monthly');
         $period = $this->periodFor($occurredAt, $periodType);
         $scopes = $this->scopes($programId, $affiliateId, $campaignKey, $budgetTerms);
-        $hasCountCeiling = false;
-
-        foreach ($scopes as $scope) {
-            if ($scope['count_ceiling'] !== null) {
-                $hasCountCeiling = true;
-
-                break;
-            }
-        }
-
-        if ($requestedMinor <= 0 && ! $hasCountCeiling) {
-            return $this->noCommit($budgetCurrency);
-        }
-
         $connection = (new AffiliateBudgetCommitment)->getConnection();
 
-        return $connection->transaction(function () use ($scopes, $budgetCurrency, $period, $periodType, $requestedMinor, $policyVersionId, $policyEffectiveFrom, $policyVersionNumber): array {
+        return $connection->transaction(function () use ($scopes, $budgetCurrency, $period, $periodType, $requestedMinor, $rate, $policyVersionId, $policyEffectiveFrom, $policyVersionNumber): array {
             $rows = [];
 
             foreach ($scopes as $scope) {
@@ -109,8 +104,11 @@ final readonly class CommitConversionBudget implements BudgetCommitmentGuard
                     'committed_count' => 0,
                     'exhausted' => true,
                     'currency' => $budgetCurrency,
+                    'rate' => $rate,
                     'requested_minor' => $requestedMinor,
+                    'requested_count' => 1,
                     'shortfall_minor' => $requestedMinor,
+                    'shortfall_count' => 1,
                 ];
             }
 
@@ -127,8 +125,11 @@ final readonly class CommitConversionBudget implements BudgetCommitmentGuard
                 'committed_count' => 1,
                 'exhausted' => false,
                 'currency' => $budgetCurrency,
+                'rate' => $rate,
                 'requested_minor' => $requestedMinor,
+                'requested_count' => 1,
                 'shortfall_minor' => 0,
+                'shortfall_count' => 0,
             ];
         }, attempts: 3);
     }
@@ -183,18 +184,11 @@ final readonly class CommitConversionBudget implements BudgetCommitmentGuard
                 return;
             }
 
+            ['rows' => $rows, 'currency' => $budgetCurrency] = $this->lockCommitmentRows($conversion);
             $committedMinor = max(0, (int) $conversion->budget_committed_minor);
-            $reservedMinor = max(0, (int) $conversion->budget_reserved_minor, $committedMinor);
             $committedCount = max(0, (int) $conversion->budget_committed_count);
-            $storedReservedCount = max(0, (int) $conversion->budget_reserved_count);
-            $reservedCount = $storedReservedCount > 0
-                ? $storedReservedCount
-                : (($reservedMinor > 0 || $committedMinor > 0 || $committedCount > 0) ? 1 : 0);
-
-            if ($reservedMinor <= 0 && $reservedCount <= 0) {
-                return;
-            }
-
+            $requestedMinor = max(0, (int) $conversion->budget_requested_minor);
+            $requestedCount = max(1, (int) $conversion->budget_requested_count);
             $originalCommission = max(0, (int) $conversion->commission_minor);
             $originalValue = max(0, (int) $conversion->value_minor);
             $adjustments = AffiliateConversion::query()
@@ -222,29 +216,24 @@ final readonly class CommitConversionBudget implements BudgetCommitmentGuard
                 $adjustmentValue += (int) $adjustment->value_minor;
             }
 
-            $reversedCommission = min($originalCommission, max(0, -$adjustmentCommission));
-            $reversedValue = min($originalValue, max(0, -$adjustmentValue));
-            $fullByCommission = $originalCommission > 0 && $reversedCommission >= $originalCommission;
-            $fullByValue = $originalCommission === 0 && (
-                ($originalValue > 0 && $reversedValue >= $originalValue)
-                || ($originalValue === 0 && $forceFullRelease && $adjustmentValue <= 0)
-            );
-            $fullRelease = $fullByCommission || $fullByValue;
+            $netCommission = max(0, $originalCommission + $adjustmentCommission);
+            $netValue = max(0, $originalValue + $adjustmentValue);
+            $desiredMinor = $this->budgetMinorForCommission($conversion, $netCommission, $budgetCurrency);
+            $activeCount = false;
 
-            if ($fullRelease) {
-                $desiredMinor = 0;
-                $desiredCount = 0;
-            } else {
-                $targetRelease = $originalCommission <= 0
-                    ? 0
-                    : $this->proportionalRelease($reservedMinor, $reversedCommission, $originalCommission);
-                $desiredMinor = max(0, min($reservedMinor, $reservedMinor - $targetRelease));
-                $desiredCount = $reservedCount;
+            if ($netCommission > 0) {
+                $activeCount = true;
+            } elseif ($originalCommission === 0) {
+                if ($originalValue > 0) {
+                    $activeCount = $netValue > 0;
+                } else {
+                    $activeCount = $netValue > 0 || ! ($forceFullRelease && $adjustmentValue <= 0);
+                }
             }
 
+            $desiredCount = $activeCount ? $requestedCount : 0;
             $minorDelta = $desiredMinor - $committedMinor;
             $countDelta = $desiredCount - $committedCount;
-            ['rows' => $rows, 'currency' => $budgetCurrency] = $this->lockCommitmentRows($conversion);
 
             if ($minorDelta > 0 || $countDelta > 0) {
                 $canCommit = $rows !== [];
@@ -255,7 +244,7 @@ final readonly class CommitConversionBudget implements BudgetCommitmentGuard
                             ? PHP_INT_MAX
                             : (int) $row->ceiling_minor - ((int) $row->committed_minor - (int) $row->released_minor);
 
-                        if ((int) $row->released_minor < $minorDelta || $availableMinor < $minorDelta) {
+                        if ($availableMinor < $minorDelta) {
                             $canCommit = false;
                         }
                     }
@@ -290,9 +279,18 @@ final readonly class CommitConversionBudget implements BudgetCommitmentGuard
                     $attributes = [];
 
                     if ($minorDelta > 0) {
-                        $attributes['released_minor'] = (int) $row->released_minor - $minorDelta;
+                        $restore = min((int) $row->released_minor, $minorDelta);
+                        $gross = $minorDelta - $restore;
+                        $attributes['released_minor'] = (int) $row->released_minor - $restore;
+
+                        if ($gross > 0) {
+                            $attributes['committed_minor'] = (int) $row->committed_minor + $gross;
+                        }
                     } elseif ($minorDelta < 0) {
-                        $attributes['released_minor'] = min((int) $row->released_minor + abs($minorDelta), (int) $row->committed_minor);
+                        $attributes['released_minor'] = min(
+                            (int) $row->committed_minor,
+                            (int) $row->released_minor + abs($minorDelta),
+                        );
                     }
 
                     if ($countDelta > 0) {
@@ -308,28 +306,29 @@ final readonly class CommitConversionBudget implements BudgetCommitmentGuard
             $metadata = is_array($conversion->metadata) ? $conversion->metadata : [];
             $uncoveredMinor = max(0, $desiredMinor - $actualMinor);
             $uncoveredCount = max(0, $desiredCount - $actualCount);
-            $metadataChanged = false;
 
             if ($uncoveredMinor > 0 || $uncoveredCount > 0) {
-                $uncovered = [
+                $updates = [
                     'budget_uncovered_currency' => $budgetCurrency,
                     'budget_uncovered_minor' => $uncoveredMinor,
                     'budget_uncovered_count' => $uncoveredCount,
+                    'budget_exhausted' => true,
+                    'budget_currency' => $budgetCurrency,
+                    'budget_requested_minor' => $requestedMinor,
+                    'budget_requested_count' => $requestedCount,
+                    'budget_committed_minor' => $actualMinor,
+                    'budget_committed_count' => $actualCount,
+                    'budget_shortfall_minor' => $uncoveredMinor,
+                    'budget_shortfall_count' => $uncoveredCount,
                 ];
 
-                foreach ($uncovered as $key => $value) {
+                foreach ($updates as $key => $value) {
                     if (($metadata[$key] ?? null) !== $value) {
                         $metadata[$key] = $value;
-                        $metadataChanged = true;
                     }
                 }
             } else {
-                foreach (['budget_uncovered_currency', 'budget_uncovered_minor', 'budget_uncovered_count'] as $key) {
-                    if (array_key_exists($key, $metadata)) {
-                        unset($metadata[$key]);
-                        $metadataChanged = true;
-                    }
-                }
+                $metadata = $this->clearUncoveredMetadataValues($metadata, $actualMinor, $actualCount);
             }
 
             $conversionAttributes = [];
@@ -342,7 +341,7 @@ final readonly class CommitConversionBudget implements BudgetCommitmentGuard
                 $conversionAttributes['budget_committed_count'] = $actualCount;
             }
 
-            if ($metadataChanged) {
+            if ($metadata !== (is_array($conversion->metadata) ? $conversion->metadata : [])) {
                 $conversionAttributes['metadata'] = $metadata;
             }
 
@@ -373,19 +372,15 @@ final readonly class CommitConversionBudget implements BudgetCommitmentGuard
             $row->forceFill($attributes)->save();
         }
 
+        $remainingMinor = max(0, $committedMinor - $release);
         $conversionAttributes = [
-            'budget_committed_minor' => max(0, $committedMinor - $release),
+            'budget_committed_minor' => $remainingMinor,
         ];
 
         if ($fullRelease) {
             $conversionAttributes['budget_committed_count'] = 0;
             $metadata = is_array($conversion->metadata) ? $conversion->metadata : [];
-
-            foreach (['budget_uncovered_currency', 'budget_uncovered_minor', 'budget_uncovered_count'] as $key) {
-                unset($metadata[$key]);
-            }
-
-            $conversionAttributes['metadata'] = $metadata;
+            $conversionAttributes['metadata'] = $this->clearUncoveredMetadataValues($metadata, $remainingMinor, 0);
         }
 
         $conversion->forceFill($conversionAttributes)->save();
@@ -394,18 +389,83 @@ final readonly class CommitConversionBudget implements BudgetCommitmentGuard
     private function clearUncoveredEvidence(AffiliateConversion $conversion): void
     {
         $metadata = is_array($conversion->metadata) ? $conversion->metadata : [];
-        $changed = false;
+        $cleared = $this->clearUncoveredMetadataValues($metadata, 0, 0);
 
-        foreach (['budget_uncovered_currency', 'budget_uncovered_minor', 'budget_uncovered_count'] as $key) {
+        if ($cleared !== $metadata) {
+            $conversion->forceFill(['metadata' => $cleared])->save();
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $metadata
+     * @return array<string, mixed>
+     */
+    private function clearUncoveredMetadataValues(array $metadata, int $committedMinor, int $committedCount): array
+    {
+        $hadState = false;
+
+        foreach ([
+            'budget_uncovered_currency',
+            'budget_uncovered_minor',
+            'budget_uncovered_count',
+            'budget_exhausted',
+            'budget_shortfall_minor',
+            'budget_shortfall_count',
+            'budget_committed_minor',
+            'budget_committed_count',
+        ] as $key) {
             if (array_key_exists($key, $metadata)) {
-                unset($metadata[$key]);
-                $changed = true;
+                $hadState = true;
             }
         }
 
-        if ($changed) {
-            $conversion->forceFill(['metadata' => $metadata])->save();
+        foreach ([
+            'budget_uncovered_currency',
+            'budget_uncovered_minor',
+            'budget_uncovered_count',
+            'budget_exhausted',
+            'budget_shortfall_minor',
+            'budget_shortfall_count',
+        ] as $key) {
+            unset($metadata[$key]);
         }
+
+        if ($hadState) {
+            $metadata['budget_committed_minor'] = $committedMinor;
+            $metadata['budget_committed_count'] = $committedCount;
+        }
+
+        return $metadata;
+    }
+
+    private function budgetMinorForCommission(AffiliateConversion $conversion, int $commissionMinor, string $budgetCurrency): int
+    {
+        if ($commissionMinor <= 0) {
+            return 0;
+        }
+
+        $conversionCurrency = $this->normalizeCurrency((string) $conversion->commission_currency);
+        $targetCurrency = $conversion->budget_currency !== null
+            ? $this->normalizeCurrency((string) $conversion->budget_currency)
+            : $this->normalizeCurrency($budgetCurrency);
+
+        if ($targetCurrency === $conversionCurrency) {
+            return $commissionMinor;
+        }
+
+        $rate = $conversion->budget_rate;
+
+        if (! is_string($rate) || $rate === '') {
+            throw new LogicException('Frozen budget exchange-rate evidence is unavailable.');
+        }
+
+        $converted = CurrencyMinorMath::convert($commissionMinor, $conversionCurrency, $targetCurrency, $rate);
+
+        if ($converted === null) {
+            throw new LogicException('Frozen budget exchange-rate evidence is invalid.');
+        }
+
+        return max(0, $converted);
     }
 
     /** @return array{rows: list<AffiliateBudgetCommitment>, currency: string} */
@@ -420,9 +480,11 @@ final readonly class CommitConversionBudget implements BudgetCommitmentGuard
             ->whereKey($conversion->budget_commitment_id)
             ->lockForUpdate()
             ->first();
-        $budgetCurrency = $primary !== null
-            ? (string) $primary->currency
-            : mb_strtoupper((string) $conversion->commission_currency);
+        $budgetCurrency = $conversion->budget_currency !== null
+            ? $this->normalizeCurrency((string) $conversion->budget_currency)
+            : ($primary !== null
+                ? (string) $primary->currency
+                : $this->normalizeCurrency((string) $conversion->commission_currency));
         $periodType = $primary !== null && $primary->period_type !== ''
             ? (string) $primary->period_type
             : ($primary !== null && $primary->period_start === '2000-01-01' ? 'lifetime' : 'monthly');
@@ -453,19 +515,7 @@ final readonly class CommitConversionBudget implements BudgetCommitmentGuard
         return ['rows' => $scopeRows, 'currency' => $budgetCurrency];
     }
 
-    private function proportionalRelease(int $reservedMinor, int $reversedCommission, int $originalCommission): int
-    {
-        if ($originalCommission < 1) {
-            throw new LogicException('Proportional budget release requires a positive original commission.');
-        }
-
-        return BigDecimal::of($reservedMinor)
-            ->multipliedBy($reversedCommission)
-            ->dividedBy($originalCommission, 0, RoundingMode::HalfUp)
-            ->toInt();
-    }
-
-    /** @return array{commitment_id: null, committed_minor: 0, committed_count: 0, exhausted: false, currency: string, requested_minor: 0, shortfall_minor: 0} */
+    /** @return array{commitment_id: null, committed_minor: 0, committed_count: 0, exhausted: false, currency: string, rate: null, requested_minor: 0, requested_count: 0, shortfall_minor: 0, shortfall_count: 0} */
     private function noCommit(string $currency): array
     {
         return [
@@ -474,8 +524,11 @@ final readonly class CommitConversionBudget implements BudgetCommitmentGuard
             'committed_count' => 0,
             'exhausted' => false,
             'currency' => $currency,
+            'rate' => null,
             'requested_minor' => 0,
+            'requested_count' => 0,
             'shortfall_minor' => 0,
+            'shortfall_count' => 0,
         ];
     }
 

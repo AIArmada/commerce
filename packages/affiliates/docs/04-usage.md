@@ -304,22 +304,30 @@ a delayed event carrying an older version never overwrites a newer limit. When a
 ceiling cannot cover the full request, nothing is partially committed: the conversion keeps
 its full earned commission and records `budget_exhausted`, `budget_currency`,
 `budget_requested_minor`, `budget_committed_minor`, and `budget_shortfall_minor` metadata
-plus decision evidence. Each conversion freezes its original budget-currency reservation and
-count in `budget_reserved_minor`/`budget_reserved_count`. Line refunds and other partial
-correction adjustments compute a cumulative target from that frozen reservation in budget
-currency using deterministic integer arithmetic (half-up) over the net reversed commission;
-releasing is never based on the shrinking remaining committed balance, so successive partial
-refunds reach the full reservation exactly, including under FX conversion. Full
-commission/value reversal, full line refund, rejection, void, or reversal releases any
-remaining commitment and the committed count (including zero-commission count-only events).
-Net positive corrections restore previously released commitment and count up to the frozen
-original reservation through the same committed budget scope rows, bounded by each scope's
-monetary ceiling and count ceiling. When every scope can cover the restoration it is
-re-committed exactly; otherwise no partial re-commit occurs, the conversion keeps its earned
-amounts unchanged, and metadata `budget_uncovered_currency`, `budget_uncovered_minor`, and
-`budget_uncovered_count` records the uncovered liability without exceeding any ceiling or
-inventing available budget. The uncovered evidence clears when the restoration succeeds or
-the liability is released again; replays are idempotent.
+plus decision evidence. Each conversion with budget terms freezes its original requested
+monetary and count obligation in `budget_requested_minor`/`budget_requested_count`, the
+originally committed coverage in `budget_reserved_minor`/`budget_reserved_count`, the agreed
+budget currency in `budget_currency`, and original conversion rate evidence in
+`budget_rate`; `budget_committed_minor`/`budget_committed_count` track current coverage.
+An initially exhausted event retains its requested obligation despite zero reserved and
+committed coverage, and records the exhaustion/shortfall evidence above plus canonical
+`budget_uncovered_currency`/`budget_uncovered_minor`/`budget_uncovered_count`. Line refunds,
+reconciliation or ledger adjustments, void and reversal recompute net effective
+commission/value from the original conversion plus effective adjustment children and convert
+that net liability into the agreed budget currency using the frozen original rate — never a
+live rate. Coverage and count are recalculated both down and up: releases reduce commitment
+and release count on full reversal (including zero-commission count-only full refunds);
+positive corrections restore released coverage or commit above the original reservation while
+capacity remains. Re-commit/increase is all-or-nothing and bounded by every scope's locked
+monetary ceiling and count ceiling. When capacity cannot cover the target, no partial commit
+occurs, earned entitlement stays unchanged (no speculative obligation or phantom available
+budget), and `budget_uncovered_currency`/`budget_uncovered_minor`/`budget_uncovered_count`
+and the current shortfall/committed metadata record the difference. Uncovered/shortfall
+evidence is refreshed on each recalculation and clears when the liability is refunded or
+capacity is restored (including an initially exhausted event refunded to zero or later
+committed once capacity exists). Zero-commission events retain frozen budget currency/rate
+evidence so later corrections that make them payable are accounted at the original rate;
+replays are idempotent and never double-commit.
 
 ### Decision Records and Reconciliation
 
