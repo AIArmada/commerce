@@ -136,8 +136,8 @@ final readonly class ReadPayoutAllocationEvidence implements PayoutAllocationEvi
             'reversed_minor' => $reversedMinor,
             'net_minor' => $netMinor,
             'state' => $state,
-            'payout_id' => $payout instanceof AffiliatePayout ? (string) $payout->getKey() : null,
-            'payout_reference' => $payout?->reference,
+            'payout_id' => $payout instanceof AffiliatePayout && $createdByAsOf ? (string) $payout->getKey() : null,
+            'payout_reference' => $createdByAsOf ? $payout?->reference : null,
             'payout_status' => $payoutStatus,
             'allocation_valid' => $allocationValid,
             'allocation_linked' => $conversion->affiliate_payout_id !== null && ($payout === null || $createdByAsOf),
@@ -295,6 +295,10 @@ final readonly class ReadPayoutAllocationEvidence implements PayoutAllocationEvi
                                     $rejectedAfter->where('status', RejectedConversion::value())
                                         ->whereNotNull('rejected_at')
                                         ->where('rejected_at', '>', $asOf);
+                                })->orWhere(function ($reversedAfter) use ($asOf): void {
+                                    $reversedAfter->where('status', ReversedConversion::value())
+                                        ->whereNotNull('reversed_at')
+                                        ->where('reversed_at', '>', $asOf);
                                 });
                         });
                 })->orWhere(function ($reversals): void {
