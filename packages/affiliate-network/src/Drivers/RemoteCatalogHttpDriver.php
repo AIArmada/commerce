@@ -104,6 +104,34 @@ final class RemoteCatalogHttpDriver implements CatalogReader
      */
     private function nextCursor(array $data, string $label): ?string
     {
+        foreach (['complete', 'subjects_complete', 'has_more', 'truncated', 'incomplete'] as $flag) {
+            if (array_key_exists($flag, $data) && ! is_bool($data[$flag])) {
+                throw new OfferNotFoundException('Invalid catalog completeness flag.');
+            }
+        }
+
+        foreach (['total', 'subjects_total'] as $key) {
+            if (array_key_exists($key, $data) && (! is_int($data[$key]) || $data[$key] < 0)) {
+                throw new OfferNotFoundException('Invalid catalog total.');
+            }
+        }
+
+        foreach (['revision', 'catalog_revision'] as $key) {
+            if (array_key_exists($key, $data) && (! is_string($data[$key]) || mb_trim($data[$key]) === '')) {
+                throw new OfferNotFoundException('Invalid catalog revision.');
+            }
+        }
+
+        if (isset($data['revision'], $data['catalog_revision']) && $data['revision'] !== $data['catalog_revision']) {
+            throw new OfferNotFoundException('Conflicting catalog revision evidence.');
+        }
+
+        if ((($data['complete'] ?? false) === true || ($data['subjects_complete'] ?? false) === true)
+            && (($data['truncated'] ?? false) === true || ($data['incomplete'] ?? false) === true
+                || ($data['complete'] ?? true) === false || ($data['subjects_complete'] ?? true) === false)) {
+            throw new OfferNotFoundException('Conflicting catalog completeness evidence.');
+        }
+
         $cursor = $data['next_cursor'] ?? null;
 
         if ($cursor !== null && (! is_string($cursor) || $cursor === '')) {
