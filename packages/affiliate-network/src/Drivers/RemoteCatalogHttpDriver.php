@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace AIArmada\AffiliateNetwork\Drivers;
 
 use AIArmada\AffiliateNetwork\Contracts\CatalogReader;
+use AIArmada\AffiliateNetwork\Data\CatalogProgramPage;
+use AIArmada\AffiliateNetwork\Data\CatalogSubjectPage;
 use AIArmada\AffiliateNetwork\Data\SiteCatalogEndpoint;
 use AIArmada\AffiliateNetwork\Exceptions\OfferNotFoundException;
 use AIArmada\AffiliateNetwork\Platform\BoundedHttpResponseBody;
@@ -22,18 +24,20 @@ final class RemoteCatalogHttpDriver implements CatalogReader
         private readonly PinnedHttpClient $http = new PinnedHttpClient,
     ) {}
 
-    public function snapshot(SiteCatalogEndpoint $site, string $programId): array
+    public function snapshotPage(SiteCatalogEndpoint $site, string $programId, ?string $cursor = null, int $limit = 100): CatalogSubjectPage
     {
         if ($site->catalogUrl === null || $site->catalogUrl === '') {
             throw new OfferNotFoundException('Site has no catalog_url for remote read.');
         }
 
         $base = mb_rtrim($site->catalogUrl, '/');
-        $data = $this->get(
-            $this->urlGuard->validate("{$base}/programs/" . rawurlencode($programId) . '/catalog'),
-            $this->token($site),
-            'Catalog',
-        );
+        $query = http_build_query(array_filter([
+            'limit' => max(1, $limit),
+            'cursor' => $cursor,
+        ], static fn (mixed $value): bool => $value !== null && $value !== ''));
+
+        $target = $this->urlGuard->validate("{$base}/programs/" . rawurlencode($programId) . '/catalog' . ($query !== '' ? '?' . $query : ''));
+        $data = $this->get($target, $this->token($site), 'Catalog');
 
         if (($data['version'] ?? null) !== 'v2'
             || ($data['program_id'] ?? null) !== $programId
@@ -42,21 +46,25 @@ final class RemoteCatalogHttpDriver implements CatalogReader
             throw new OfferNotFoundException('Invalid catalog payload.');
         }
 
-        return $data;
+        $nextCursor = $this->nextCursor($data, 'Catalog');
+
+        return new CatalogSubjectPage($data, $nextCursor);
     }
 
-    public function programIds(SiteCatalogEndpoint $site): array
+    public function programIdsPage(SiteCatalogEndpoint $site, ?string $cursor = null, int $limit = 100): CatalogProgramPage
     {
         if ($site->catalogUrl === null || $site->catalogUrl === '') {
             throw new OfferNotFoundException('Site has no catalog_url for remote read.');
         }
 
         $base = mb_rtrim($site->catalogUrl, '/');
-        $data = $this->get(
-            $this->urlGuard->validate("{$base}/programs"),
-            $this->token($site),
-            'Program list',
-        );
+        $query = http_build_query(array_filter([
+            'limit' => max(1, $limit),
+            'cursor' => $cursor,
+        ], static fn (mixed $value): bool => $value !== null && $value !== ''));
+
+        $target = $this->urlGuard->validate("{$base}/programs" . ($query !== '' ? '?' . $query : ''));
+        $data = $this->get($target, $this->token($site), 'Program list');
 
         $rows = $data['data'] ?? [];
         $rows = is_array($rows) ? array_values($rows) : [];
@@ -64,12 +72,36 @@ final class RemoteCatalogHttpDriver implements CatalogReader
         $ids = [];
 
         foreach ($rows as $row) {
-            if (is_array($row) && isset($row['program_id'])) {
-                $ids[] = (string) $row['program_id'];
+            if (is_array($row) && isset($row['program_id']) && is_scalar($row['program_id'])) {
+                $id = (string) $row['program_id'];
+
+                if ($id !== '') {
+                    $ids[] = $id;
+                }
             }
         }
 
-        return $ids;
+        $nextCursor = $this->nextCursor($data, 'Program list');
+
+        return new CatalogProgramPage(array_values(array_unique($ids)), $nextCursor);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function nextCursor(array $data, string $label): ?string
+    {
+        $cursor = $data['next_cursor'] ?? null;
+
+        if (is_string($cursor) && $cursor !== '') {
+            return $cursor;
+        }
+
+        if (($data['has_more'] ?? false) === true) {
+            throw new OfferNotFoundException(sprintf('%s payload indicates more records without a continuation cursor.', $label));
+        }
+
+        return null;
     }
 
     private function token(SiteCatalogEndpoint $site): ?string

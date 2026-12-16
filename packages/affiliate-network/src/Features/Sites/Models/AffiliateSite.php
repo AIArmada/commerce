@@ -35,6 +35,7 @@ use Throwable;
  * @property string|null $verification_token
  * @property CarbonImmutable|null $verified_at
  * @property CarbonImmutable|null $last_synced_at
+ * @property CarbonImmutable|null $last_successful_sync_at
  * @property CarbonImmutable|null $catalog_token_issued_at
  * @property string|null $catalog_url
  * @property string|null $catalog_token_encrypted
@@ -43,6 +44,8 @@ use Throwable;
  * @property string|null $budget_currency
  * @property int|null $monthly_spend_cap_minor
  * @property bool $require_settled_for_payout
+ * @property int|null $exposure_limit_minor
+ * @property CarbonImmutable|null $new_commitments_blocked_at
  * @property array<string, mixed>|null $settings
  * @property array<string, mixed>|null $metadata
  */
@@ -83,11 +86,14 @@ class AffiliateSite extends Model implements Auditable
         'catalog_token_issued_at',
         'sync_status',
         'last_synced_at',
+        'last_successful_sync_at',
         'default_locking_days',
         'prepaid_balance_minor',
         'budget_currency',
         'monthly_spend_cap_minor',
         'require_settled_for_payout',
+        'exposure_limit_minor',
+        'new_commitments_blocked_at',
     ];
 
     public function getTable(): string
@@ -129,9 +135,12 @@ class AffiliateSite extends Model implements Auditable
             'default_locking_days' => 'integer',
             'prepaid_balance_minor' => 'integer',
             'monthly_spend_cap_minor' => 'integer',
+            'exposure_limit_minor' => 'integer',
             'require_settled_for_payout' => 'boolean',
             'verified_at' => 'immutable_datetime',
             'last_synced_at' => 'immutable_datetime',
+            'last_successful_sync_at' => 'immutable_datetime',
+            'new_commitments_blocked_at' => 'immutable_datetime',
             'catalog_token_issued_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
@@ -158,6 +167,14 @@ class AffiliateSite extends Model implements Auditable
     public function isRejected(): bool
     {
         return $this->status === SiteStatus::Rejected;
+    }
+
+    public function isCatalogStale(?CarbonImmutable $at = null, ?int $staleAfterHours = null): bool
+    {
+        $at ??= CarbonImmutable::now();
+        $hours = max(1, $staleAfterHours ?? (int) config('affiliate-network.sync.stale_after_hours', 48));
+
+        return $this->last_successful_sync_at === null || $this->last_successful_sync_at->lt($at->subHours($hours));
     }
 
     public function hasCatalogToken(): bool
@@ -203,6 +220,9 @@ class AffiliateSite extends Model implements Auditable
             budgetCurrency: $this->budget_currency,
             monthlySpendCapMinor: $this->monthly_spend_cap_minor,
             requireSettledForPayout: (bool) $this->require_settled_for_payout,
+            lastSuccessfulSyncAt: $this->last_successful_sync_at,
+            exposureLimitMinor: $this->exposure_limit_minor,
+            newCommitmentsBlockedAt: $this->new_commitments_blocked_at,
             ownerType: $ownerType === null ? null : (string) $ownerType,
             ownerId: $ownerId === null || is_int($ownerId) ? $ownerId : (string) $ownerId,
         );

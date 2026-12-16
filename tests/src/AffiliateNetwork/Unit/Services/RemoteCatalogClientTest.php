@@ -49,7 +49,7 @@ describe('RemoteCatalogHttpDriver', function (): void {
             ]),
         ]);
 
-        $snapshot = $this->client->snapshot($this->endpoint, 'prog-1');
+        $snapshot = $this->client->snapshotPage($this->endpoint, 'prog-1')->snapshot;
 
         expect($snapshot['program_id'])->toBe('prog-1');
         expect($snapshot['subjects'][0]['effective']['rate_bp'])->toBe(1500);
@@ -64,18 +64,18 @@ describe('RemoteCatalogHttpDriver', function (): void {
             ]]),
         ]);
 
-        expect($this->client->programIds($this->endpoint))->toBe(['prog-1', 'prog-2']);
+        expect($this->client->programIdsPage($this->endpoint)->programIds)->toBe(['prog-1', 'prog-2']);
     });
 
     test('rejects invalid payloads and failed statuses', function (): void {
         Http::fake(['*' => Http::response(['nope' => true])]);
 
-        expect(fn (): array => $this->client->snapshot($this->endpoint, 'prog-1'))
+        expect(fn () => $this->client->snapshotPage($this->endpoint, 'prog-1'))
             ->toThrow(OfferNotFoundException::class);
 
         Http::fake(['*' => Http::response(['message' => 'Unauthorized'], 401)]);
 
-        expect(fn (): array => $this->client->snapshot($this->endpoint, 'prog-1'))
+        expect(fn () => $this->client->snapshotPage($this->endpoint, 'prog-1'))
             ->toThrow(OfferNotFoundException::class);
     });
 
@@ -89,7 +89,7 @@ describe('RemoteCatalogHttpDriver', function (): void {
             catalogTokenEncrypted: null,
         );
 
-        expect(fn (): array => $this->client->snapshot($endpoint, 'prog-1'))
+        expect(fn () => $this->client->snapshotPage($endpoint, 'prog-1'))
             ->toThrow(OfferNotFoundException::class);
     });
 
@@ -97,7 +97,7 @@ describe('RemoteCatalogHttpDriver', function (): void {
         config(['affiliate-network.http.max_response_bytes' => 8]);
         Http::fake(['*' => Http::response('123456789', 200)]);
 
-        expect(fn (): array => $this->client->snapshot($this->endpoint, 'prog-1'))
+        expect(fn () => $this->client->snapshotPage($this->endpoint, 'prog-1'))
             ->toThrow(OfferNotFoundException::class, 'exceeded the configured size limit');
     });
 
@@ -111,7 +111,7 @@ describe('RemoteCatalogHttpDriver', function (): void {
             catalogTokenEncrypted: 'not-a-valid-ciphertext',
         );
 
-        expect(fn (): array => $this->client->snapshot($endpoint, 'prog-1'))
+        expect(fn () => $this->client->snapshotPage($endpoint, 'prog-1'))
             ->toThrow(OfferNotFoundException::class, 'cannot be decrypted');
 
         Http::assertNothingSent();
@@ -125,7 +125,7 @@ describe('RemoteCatalogHttpDriver', function (): void {
             'subjects' => [],
         ])]);
 
-        $this->client->snapshot($this->endpoint, 'a/b?c=d');
+        $this->client->snapshotPage($this->endpoint, 'a/b?c=d');
 
         Http::assertSent(fn ($request): bool => str_contains($request->url(), 'programs/a%2Fb%3Fc%3Dd/catalog'));
     });
@@ -138,6 +138,6 @@ test('remote catalogs require version two and a complete creative list', functio
         ['version' => 'v2', 'program_id' => 'prog-1', 'subjects' => [], 'creatives' => null],
     ] as $payload) {
         Http::fake(['*' => Http::response($payload)]);
-        expect(fn () => $this->client->snapshot($this->endpoint, 'prog-1'))->toThrow(OfferNotFoundException::class);
+        expect(fn () => $this->client->snapshotPage($this->endpoint, 'prog-1'))->toThrow(OfferNotFoundException::class);
     }
 });

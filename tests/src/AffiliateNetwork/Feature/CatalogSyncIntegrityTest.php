@@ -1,0 +1,185 @@
+<?php
+
+declare(strict_types=1);
+
+use AIArmada\AffiliateNetwork\Contracts\CatalogReader;
+use AIArmada\AffiliateNetwork\Data\OfferStatus;
+use AIArmada\AffiliateNetwork\Data\SiteSyncStatus;
+use AIArmada\AffiliateNetwork\Drivers\RemoteCatalogHttpDriver;
+use AIArmada\AffiliateNetwork\Events\OfferCatalogChanged;
+use AIArmada\AffiliateNetwork\Features\Catalog\Actions\SyncSiteOffers;
+use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
+use AIArmada\AffiliateNetwork\Features\Sites\Actions\RecordSiteSyncStatus;
+use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
+use AIArmada\CommerceSupport\Support\PublicHttpUrlGuard;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Http;
+
+function catalogPage(array $subjects, ?string $nextCursor = null, bool $hasMore = false): array
+{
+    return array_filter([
+        'version' => 'v2',
+        'program_id' => 'prog-1',
+        'currency' => 'MYR',
+        'cookie_days' => 30,
+        'creatives' => [],
+        'subjects' => $subjects,
+        'next_cursor' => $nextCursor,
+        'has_more' => $hasMore ? true : null,
+    ], static fn (mixed $value): bool => $value !== null);
+}
+
+function catalogSubject(string $key, string $url, int $rateBp = 1000): array
+{
+    return [
+        'subject_type' => 'product',
+        'subject_key' => $key,
+        'title' => 'Offer ' . $key,
+        'url' => $url,
+        'effective' => ['commission_type' => 'percentage', 'rate_bp' => $rateBp],
+    ];
+}
+
+function remoteSyncSite(): AffiliateSite
+{
+    return AffiliateSite::factory()->verified()->create([
+        'domain' => 'sync-integrity-' . uniqid() . '.example',
+        'catalog_url' => 'https://merchant.test/api/catalog',
+    ]);
+}
+
+function bindRemoteCatalog(): void
+{
+    app()->instance(CatalogReader::class, new RemoteCatalogHttpDriver(
+        new PublicHttpUrlGuard(static fn (string $host): array => ['93.184.216.34']),
+    ));
+}
+
+it('paginates a complete remote catalog and reports the page count', function (): void {
+    $site = remoteSyncSite();
+    bindRemoteCatalog();
+
+    Http::fake([
+        'https://merchant.test/api/catalog/programs/prog-1/catalog*' => function ($request) {
+            parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
+
+            return ($query['cursor'] ?? null) === 'page-2'
+                ? Http::response(catalogPage([catalogSubject('SKU-2', 'https://merchant.test/2')]))
+                : Http::response(catalogPage([catalogSubject('SKU-1', 'https://merchant.test/1')], 'page-2', true));
+        },
+    ]);
+
+    $result = app(SyncSiteOffers::class)->execute($site->toRecord(), 'prog-1');
+
+    expect($result['created'])->toBe(2)
+        ->and($result['pages'])->toBe(2)
+        ->and($result['incomplete'])->toBeFalse()
+        ->and($result['failed'])->toBe(0)
+        ->and($site->fresh()->sync_status)->toBe(SiteSyncStatus::Ok)
+        ->and($site->fresh()->last_successful_sync_at)->not->toBeNull();
+});
+
+it('never archives offers from a truncated or failing snapshot', function (): void {
+    $site = remoteSyncSite();
+    bindRemoteCatalog();
+
+    Http::fakeSequence('https://merchant.test/api/catalog/programs/prog-1/catalog*')
+        ->push(catalogPage([
+            catalogSubject('SKU-1', 'https://merchant.test/1'),
+            catalogSubject('SKU-2', 'https://merchant.test/2'),
+        ]))
+        ->push(catalogPage([catalogSubject('SKU-1', 'https://merchant.test/1')]));
+
+    app(SyncSiteOffers::class)->execute($site->toRecord(), 'prog-1');
+
+    config(['affiliate-network.sync.max_pages' => 1]);
+    $site->update(['catalog_url' => 'https://merchant.test/api/catalog-partial']);
+    Http::fake([
+        'https://merchant.test/api/catalog-partial/programs/prog-1/catalog*' => Http::response(
+            catalogPage([catalogSubject('SKU-1', 'https://merchant.test/1')], 'next-page', true),
+        ),
+    ]);
+
+    $partial = app(SyncSiteOffers::class)->execute($site->toRecord(), 'prog-1');
+
+    expect($partial['incomplete'])->toBeTrue()
+        ->and($partial['archived'])->toBe(0)
+        ->and($site->fresh()->sync_status)->toBe(SiteSyncStatus::Partial)
+        ->and(AffiliateOffer::query()->where('subject_key', 'SKU-2')->firstOrFail()->status)->toBe(OfferStatus::Draft);
+});
+
+it('archives offers absent from a complete authoritative snapshot and records material changes', function (): void {
+    $site = remoteSyncSite();
+    bindRemoteCatalog();
+
+    Http::fakeSequence('https://merchant.test/api/catalog/programs/prog-1/catalog*')
+        ->push(catalogPage([
+            catalogSubject('SKU-1', 'https://merchant.test/1'),
+            catalogSubject('SKU-2', 'https://merchant.test/2'),
+        ]))
+        ->push(catalogPage([catalogSubject('SKU-1', 'https://merchant.test/1', 2000)]));
+
+    app(SyncSiteOffers::class)->execute($site->toRecord(), 'prog-1');
+
+    Event::fake([OfferCatalogChanged::class]);
+    $result = app(SyncSiteOffers::class)->execute($site->toRecord(), 'prog-1');
+
+    $removed = AffiliateOffer::query()->where('subject_key', 'SKU-2')->firstOrFail();
+
+    expect($result['archived'])->toBe(1)
+        ->and($result['incomplete'])->toBeFalse()
+        ->and($removed->status)->toBe(OfferStatus::Archived)
+        ->and($removed->metadata['catalog_removed_at'] ?? null)->not->toBeNull();
+
+    Event::assertDispatched(OfferCatalogChanged::class, fn (OfferCatalogChanged $event): bool => $event->offerId === $removed->id && in_array('availability', $event->changes, true));
+    Event::assertDispatched(OfferCatalogChanged::class, fn (OfferCatalogChanged $event): bool => $event->changes !== [] && in_array('rate_base_bp', $event->changes, true));
+});
+
+it('rejects unsafe or invalid remote destinations without creating an offer', function (): void {
+    $site = remoteSyncSite();
+    bindRemoteCatalog();
+    Http::fake([
+        'https://merchant.test/api/catalog/programs/prog-1/catalog*' => Http::response(catalogPage([
+            catalogSubject('SAFE', 'https://merchant.test/safe'),
+            catalogSubject('UNSAFE', 'http://127.0.0.1/admin'),
+            catalogSubject('INVALID', 'javascript:alert(1)'),
+        ])),
+    ]);
+
+    $result = app(SyncSiteOffers::class)->execute($site->toRecord(), 'prog-1');
+
+    expect($result['created'])->toBe(1)
+        ->and($result['failed'])->toBe(2)
+        ->and($site->fresh()->sync_status)->toBe(SiteSyncStatus::Partial)
+        ->and(AffiliateOffer::query()->where('subject_key', 'UNSAFE')->exists())->toBeFalse()
+        ->and(AffiliateOffer::query()->where('subject_key', 'INVALID')->exists())->toBeFalse();
+});
+
+it('tracks stale catalogs without advancing success on partial sync', function (): void {
+    $site = remoteSyncSite();
+    $old = CarbonImmutable::now()->subHours(72)->startOfSecond();
+
+    RecordSiteSyncStatusTestFixture::setLastSuccess($site, $old);
+    $partial = RecordSiteSyncStatusTestFixture::partial($site);
+
+    expect($site->fresh()->isCatalogStale())->toBeTrue()
+        ->and($site->fresh()->toRecord()->isCatalogStale())->toBeTrue()
+        ->and($partial->last_successful_sync_at?->equalTo($old))->toBeTrue()
+        ->and($partial->sync_status)->toBe(SiteSyncStatus::Partial);
+});
+
+final class RecordSiteSyncStatusTestFixture
+{
+    public static function setLastSuccess(AffiliateSite $site, CarbonImmutable $at): void
+    {
+        $site->forceFill(['last_successful_sync_at' => $at])->save();
+    }
+
+    public static function partial(AffiliateSite $site): AffiliateSite
+    {
+        app(RecordSiteSyncStatus::class)->execute((string) $site->getKey(), SiteSyncStatus::Partial);
+
+        return $site->fresh();
+    }
+}

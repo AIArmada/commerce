@@ -95,6 +95,9 @@ return [
         'enabled' => env('AFFILIATE_NETWORK_SYNC_ENABLED', true),
         'max_subjects' => env('AFFILIATE_NETWORK_SYNC_MAX_SUBJECTS', 500),
         'max_programs' => env('AFFILIATE_NETWORK_SYNC_MAX_PROGRAMS', 100),
+        'max_pages' => env('AFFILIATE_NETWORK_SYNC_MAX_PAGES', 100),
+        'page_size' => env('AFFILIATE_NETWORK_SYNC_PAGE_SIZE', 100),
+        'stale_after_hours' => env('AFFILIATE_NETWORK_SYNC_STALE_AFTER_HOURS', 48),
     ],
 
     'postbacks' => [

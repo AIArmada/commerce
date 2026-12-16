@@ -14,6 +14,8 @@ use AIArmada\AffiliateNetwork\Data\NetworkConversionDraft;
 use AIArmada\AffiliateNetwork\Data\NetworkPostedConversion;
 use AIArmada\AffiliateNetwork\Data\OfferVisibility;
 use AIArmada\AffiliateNetwork\Data\PayoutOperator;
+use AIArmada\AffiliateNetwork\Data\CatalogProgramPage;
+use AIArmada\AffiliateNetwork\Data\CatalogSubjectPage;
 use AIArmada\AffiliateNetwork\Data\SiteCatalogEndpoint;
 use AIArmada\AffiliateNetwork\Drivers\Affiliates\AffiliatesCatalogDriver;
 use AIArmada\AffiliateNetwork\Drivers\Affiliates\AffiliatesIdentityDriver;
@@ -229,14 +231,14 @@ final class FakeNetworkLedger implements NetworkLedger
 
 final class FakeLocalCatalogReader implements CatalogReader
 {
-    public function snapshot(SiteCatalogEndpoint $site, string $programId): array
+    public function snapshotPage(SiteCatalogEndpoint $site, string $programId, ?string $cursor = null, int $limit = 100): CatalogSubjectPage
     {
-        return ['program_id' => $programId, 'subjects' => []];
+        return new CatalogSubjectPage(['program_id' => $programId, 'subjects' => []]);
     }
 
-    public function programIds(SiteCatalogEndpoint $site): array
+    public function programIdsPage(SiteCatalogEndpoint $site, ?string $cursor = null, int $limit = 100): CatalogProgramPage
     {
-        return [];
+        return new CatalogProgramPage([]);
     }
 }
 

@@ -17,6 +17,7 @@ use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use AIArmada\Contacting\ContactingServiceProvider;
 use AIArmada\Links\LinksServiceProvider;
 use AIArmada\Orders\Features\Lifecycle\FeatureServiceProvider as OrdersLifecycleServiceProvider;
+use AIArmada\CommerceSupport\Support\PublicHttpUrlGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Model;
@@ -52,6 +53,7 @@ abstract class AffiliateNetworkTestCase extends Orchestra
         parent::setUp();
 
         Model::reguard();
+        app()->instance(PublicHttpUrlGuard::class, new PublicHttpUrlGuard(static fn (string $host): array => ['93.184.216.34']));
 
         app()->instance(MerchantPaymentVerifier::class, new class implements MerchantPaymentVerifier
         {

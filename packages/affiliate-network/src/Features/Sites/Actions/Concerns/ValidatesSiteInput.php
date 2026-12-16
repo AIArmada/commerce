@@ -48,6 +48,8 @@ trait ValidatesSiteInput
             'budget_currency' => ['nullable', 'string', 'size:3'],
             'monthly_spend_cap_minor' => ['nullable', 'integer', 'min:0'],
             'require_settled_for_payout' => ['nullable', 'boolean'],
+            'exposure_limit_minor' => ['nullable', 'integer', 'min:0'],
+            'new_commitments_blocked_at' => ['nullable', 'date'],
             'settings' => ['nullable', 'array'],
             'metadata' => ['nullable', 'array'],
         ];
