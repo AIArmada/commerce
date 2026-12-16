@@ -277,6 +277,7 @@ it('fails closed when a newer sync generation supersedes an in-flight snapshot',
     Http::fake([
         'https://merchant.test/api/catalog/programs/prog-1/catalog*' => function () use ($site): mixed {
             app(SitesApi::class)->beginSyncGeneration($site->id);
+            app(RecordSiteSyncStatus::class)->execute($site->id, SiteSyncStatus::Ok);
 
             return Http::response(catalogPage([catalogSubject('STALE-1', 'https://merchant.test/stale')]));
         },
@@ -287,5 +288,58 @@ it('fails closed when a newer sync generation supersedes an in-flight snapshot',
     expect($result['created'])->toBe(0)
         ->and($result['failed'])->toBe(1)
         ->and(AffiliateOffer::query()->where('subject_key', 'STALE-1')->exists())->toBeFalse()
-        ->and($site->fresh()->sync_status)->toBe(SiteSyncStatus::Partial);
+        ->and($result['incomplete'])->toBeTrue()
+        ->and($site->fresh()->sync_status)->toBe(SiteSyncStatus::Ok);
+});
+
+it('fences removed-program archival and final status against a newer site-wide generation', function (): void {
+    $site = remoteSyncSite();
+    bindRemoteCatalog();
+    Http::fake([
+        'https://merchant.test/api/catalog/programs/prog-1/catalog*' => Http::response(catalogPage([catalogSubject('LIVE-PROGRAM', 'https://merchant.test/live')])),
+    ]);
+    app(SyncSiteOffers::class)->execute($site->toRecord(), 'prog-1');
+    $offer = AffiliateOffer::query()->where('subject_key', 'LIVE-PROGRAM')->firstOrFail();
+    $site->update(['catalog_url' => 'https://merchant.test/api/catalog-new']);
+
+    Http::fake([
+        'https://merchant.test/api/catalog-new/programs*' => function () use ($site): mixed {
+            app(SitesApi::class)->beginSyncGeneration($site->id);
+            app(RecordSiteSyncStatus::class)->execute($site->id, SiteSyncStatus::Ok);
+
+            return Http::response(['data' => []]);
+        },
+    ]);
+
+    $result = app(SyncSiteOffers::class)->execute($site->toRecord());
+    expect($result['archived'])->toBe(0)
+        ->and($result['failed'])->toBeGreaterThan(0)
+        ->and($result['incomplete'])->toBeTrue()
+        ->and($offer->fresh()->status)->toBe(OfferStatus::Draft)
+        ->and($site->fresh()->sync_status)->toBe(SiteSyncStatus::Ok);
+});
+
+it('reports failed removed-program archival as a partial sync', function (): void {
+    $site = remoteSyncSite();
+    bindRemoteCatalog();
+    Http::fake([
+        'https://merchant.test/api/catalog/programs/prog-1/catalog*' => Http::response(catalogPage([catalogSubject('ARCHIVE-FAILURE', 'https://merchant.test/archive')])),
+    ]);
+    app(SyncSiteOffers::class)->execute($site->toRecord(), 'prog-1');
+    $offer = AffiliateOffer::query()->where('subject_key', 'ARCHIVE-FAILURE')->firstOrFail();
+    $site->update(['catalog_url' => 'https://merchant.test/api/catalog-empty']);
+
+    Event::listen('eloquent.updating: ' . AffiliateOffer::class, function (AffiliateOffer $updating) use ($offer): void {
+        if ($updating->id === $offer->id && $updating->status === OfferStatus::Archived) {
+            throw new RuntimeException('Simulated archival failure.');
+        }
+    });
+    Http::fake(['https://merchant.test/api/catalog-empty/programs*' => Http::response(['data' => []])]);
+
+    $result = app(SyncSiteOffers::class)->execute($site->toRecord());
+    expect($result['archived'])->toBe(0)
+        ->and($result['failed'])->toBe(1)
+        ->and($offer->fresh()->status)->toBe(OfferStatus::Draft)
+        ->and($site->fresh()->sync_status)->toBe(SiteSyncStatus::Partial)
+        ->and($site->fresh()->last_successful_sync_at)->toBeNull();
 });

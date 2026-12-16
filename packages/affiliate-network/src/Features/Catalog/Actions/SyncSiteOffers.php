@@ -57,16 +57,22 @@ final class SyncSiteOffers
      */
     public function sync(SiteRecord $site, string $programId): array
     {
+        $generation = $this->sites->beginSyncGeneration($site->id);
+
         try {
-            $result = $this->syncProgram($site, $programId);
+            $result = $this->syncProgram($site, $programId, $generation);
         } catch (Throwable $exception) {
-            $this->sites->recordSyncStatus($site->id, SiteSyncStatus::Failed, siteWide: false);
+            $this->recordGenerationStatus($site, $generation, SiteSyncStatus::Failed, false);
 
             throw $exception;
         }
 
         $partial = $result['failed'] > 0 || $result['incomplete'];
-        $this->sites->recordSyncStatus($site->id, $partial ? SiteSyncStatus::Partial : SiteSyncStatus::Ok, siteWide: false);
+
+        if (! $this->recordGenerationStatus($site, $generation, $partial ? SiteSyncStatus::Partial : SiteSyncStatus::Ok, false)) {
+            $result['failed'] = max(1, $result['failed']);
+            $result['incomplete'] = true;
+        }
 
         return ['programs' => 0] + $result;
     }
@@ -76,6 +82,7 @@ final class SyncSiteOffers
      */
     public function syncAll(SiteRecord $site): array
     {
+        $generation = $this->sites->beginSyncGeneration($site->id);
         $reader = $this->readerFor($site);
         $total = ['programs' => 0, 'created' => 0, 'updated' => 0, 'skipped' => 0, 'locked' => 0, 'failed' => 0, 'archived' => 0, 'incomplete' => false, 'pages' => 0];
         $maxPrograms = max(1, (int) config('affiliate-network.sync.max_programs', 100));
@@ -163,7 +170,7 @@ final class SyncSiteOffers
             ]);
 
             $total['failed'] = 1;
-            $this->sites->recordSyncStatus($site->id, SiteSyncStatus::Failed, siteWide: true);
+            $this->recordGenerationStatus($site, $generation, SiteSyncStatus::Failed, true);
 
             return $total;
         }
@@ -174,7 +181,7 @@ final class SyncSiteOffers
             $attempted++;
 
             try {
-                $result = $this->syncProgram($site, $programId);
+                $result = $this->syncProgram($site, $programId, $generation);
             } catch (Throwable $exception) {
                 Log::warning('affiliate-network.sync.program_failed', [
                     'site_id' => $site->id,
@@ -207,7 +214,9 @@ final class SyncSiteOffers
                 ->whereNotIn($column, $programIds === [] ? ['00000000-0000-0000-0000-000000000000'] : $programIds)
                 ->get()
                 ->all();
-            $total['archived'] += $this->archiveOffers($site, $obsolete, 'program_catalog_removed')['archived'];
+            $archiveResult = $this->archiveOffers($site, $obsolete, 'program_catalog_removed', $generation);
+            $total['archived'] += $archiveResult['archived'];
+            $total['failed'] += $archiveResult['failed'];
         }
 
         $status = match (true) {
@@ -216,15 +225,39 @@ final class SyncSiteOffers
             default => SiteSyncStatus::Ok,
         };
 
-        $this->sites->recordSyncStatus($site->id, $status, siteWide: true);
+        if (! $this->recordGenerationStatus($site, $generation, $status, true)) {
+            $total['failed'] = max(1, $total['failed']);
+            $total['incomplete'] = true;
+        }
 
         return $total;
+    }
+
+    private function recordGenerationStatus(SiteRecord $site, int $generation, SiteSyncStatus $status, bool $siteWide): bool
+    {
+        $connection = (new AffiliateOffer)->getConnection();
+
+        try {
+            $connection->transaction(function () use ($site, $generation, $status, $siteWide, $connection): void {
+                $this->sites->assertSyncGeneration($site->id, $generation, spl_object_id($connection));
+                $this->sites->recordSyncStatus($site->id, $status, $siteWide);
+            });
+        } catch (Throwable $exception) {
+            Log::warning('affiliate-network.sync.status_failed', [
+                'site_id' => $site->id,
+                'message' => $exception->getMessage(),
+            ]);
+
+            return false;
+        }
+
+        return true;
     }
 
     /**
      * @return array{created: int, updated: int, skipped: int, locked: int, failed: int, archived: int, incomplete: bool, pages: int}
      */
-    private function syncProgram(SiteRecord $site, string $programId): array
+    private function syncProgram(SiteRecord $site, string $programId, int $generation): array
     {
         $reader = $this->readerFor($site);
         $source = $site->catalogUrl !== null && $site->catalogUrl !== '' ? 'remote' : 'local';
@@ -238,7 +271,6 @@ final class SyncSiteOffers
         $incomplete = false;
         $seenCursors = [];
         $revision = null;
-        $generation = $this->sites->beginSyncGeneration($site->id);
 
         do {
             if ($pages >= $maxPages) {
@@ -367,7 +399,7 @@ final class SyncSiteOffers
 
         if (! $incomplete && $failed === 0) {
             $obsolete = array_values(array_diff_key($existingBySubject, $seen));
-            $archiveResult = $this->archiveOffers($site, $obsolete, 'catalog_removed', $programId, $generation);
+            $archiveResult = $this->archiveOffers($site, $obsolete, 'catalog_removed', $generation, $programId);
             $archived += $archiveResult['archived'];
             $failed += $archiveResult['failed'];
         }
@@ -389,7 +421,7 @@ final class SyncSiteOffers
      * @param  array<int, AffiliateOffer>  $offers
      * @return array{archived: int, failed: int}
      */
-    private function archiveOffers(SiteRecord $site, array $offers, string $reason, ?string $programId = null, ?int $generation = null): array
+    private function archiveOffers(SiteRecord $site, array $offers, string $reason, int $generation, ?string $programId = null): array
     {
         $archived = 0;
         $failed = 0;
@@ -401,9 +433,7 @@ final class SyncSiteOffers
 
             try {
                 $removed = (new AffiliateOffer)->getConnection()->transaction(function () use ($offer, $programId, $site, $reason, $generation): AffiliateOffer {
-                    if ($generation !== null) {
-                        $this->sites->assertSyncGeneration($site->id, $generation, spl_object_id((new AffiliateOffer)->getConnection()));
-                    }
+                    $this->sites->assertSyncGeneration($site->id, $generation, spl_object_id((new AffiliateOffer)->getConnection()));
 
                     $lockedOffer = AffiliateOffer::query()->whereKey($offer->getKey())->lockForUpdate()->firstOrFail();
 
