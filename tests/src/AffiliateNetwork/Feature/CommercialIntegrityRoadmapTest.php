@@ -65,7 +65,7 @@ function roadmapOffer(AffiliateSite $site, array $attributes = []): AffiliateOff
     ], $attributes));
 }
 
-function roadmapLeg(AffiliateOffer $offer, string $reference, int $commissionMinor = 1000, ?string $affiliateId = null): NetworkConversionLeg
+function roadmapLeg(AffiliateOffer $offer, string $reference, int $commissionMinor = 1000, ?string $affiliateId = null, ?CarbonImmutable $occurredAt = null): NetworkConversionLeg
 {
     $affiliateId ??= (string) createTestAffiliate()->getKey();
 
@@ -76,6 +76,7 @@ function roadmapLeg(AffiliateOffer $offer, string $reference, int $commissionMin
         currency: 'MYR',
         externalReference: $reference,
         externalCommission: new ExternalCommissionOutcome((string) $offer->site_id, $reference, 'purchase', $commissionMinor, 'MYR', 'EVID-' . $reference),
+        occurredAt: $occurredAt,
     );
 }
 
@@ -495,7 +496,7 @@ it('separates creator breakdown currencies and marks AffiliateLedger paid eviden
 
     $ledgerSite = roadmapSite(['prepaid_balance_minor' => null]);
     $ledgerOffer = roadmapOffer($ledgerSite, ['payout_operator' => PayoutOperator::AffiliateLedger]);
-    $ledgerLeg = roadmapLeg($ledgerOffer, 'LEDGER-EVID-1', 1000, (string) $affiliate->getKey());
+    $ledgerLeg = roadmapLeg($ledgerOffer, 'LEDGER-EVID-1', 1000, (string) $affiliate->getKey(), CarbonImmutable::now()->subMinutes(5));
     app()->instance(CreatorPayoutEvidenceReader::class, new class implements CreatorPayoutEvidenceReader
     {
         public function payoutsForObligation(string $affiliateId, string $legId, string $externalReference, string $currency, ?string $sourceReference = null, ?string $managedProgramId = null, ?CarbonImmutable $asOf = null): ?array
@@ -582,6 +583,7 @@ it('reconciles AffiliateLedger statements with reader-verified paid evidence as 
         currency: 'MYR',
         externalReference: 'LEDGER-STMT-1',
         externalCommission: new ExternalCommissionOutcome((string) $site->id, 'LEDGER-STMT-1', 'purchase', 1000, 'MYR', 'EVID-LEDGER-STMT-1'),
+        occurredAt: CarbonImmutable::now()->subMinutes(5),
     );
     app()->instance(CreatorPayoutEvidenceReader::class, new class($leg->id) implements CreatorPayoutEvidenceReader
     {
@@ -616,6 +618,7 @@ it('conserves cash across paid-then-partially-refunded and paid-then-fully-rever
         currency: 'MYR',
         externalReference: $ref,
         externalCommission: new ExternalCommissionOutcome((string) $site->id, $ref, 'purchase', 1000, 'MYR', 'EVID-' . $ref),
+        occurredAt: CarbonImmutable::now()->subMinutes(5),
     );
     $partial = $make('LEDGER-PARTIAL-REFUND');
     $full = $make('LEDGER-FULL-REFUND');
@@ -701,6 +704,10 @@ it('keeps host-manual cash paid visible in its period after a later reversal', f
         ->and($summary->outstandingMinor)->toBe(0)
         ->and($paidPeriod->verifiedPaidInPeriodMinor)->toBe(1000)
         ->and($paidPeriod->closingOutstandingMinor)->toBe(0)
+        ->and($paidPeriod->obligations[0]->statusBucket)->toBe('payable')
+        ->and($paidPeriod->obligations[0]->netPayoutMinor)->toBe(1000)
+        ->and($paidPeriod->obligations[0]->verifiedPaidMinor)->toBe(1000)
+        ->and($paidPeriod->obligations[0]->overpaidMinor)->toBe(0)
         ->and($reversalPeriod->reversedMinor)->toBe(1000)
         ->and($reversalPeriod->verifiedPaidInPeriodMinor)->toBe(0)
         ->and($reversalPeriod->closingOutstandingMinor)->toBe(0)
@@ -850,3 +857,36 @@ it('preserves old postpaid currency refunds after prepaid funding is established
         ->and($site->fresh()->prepaid_balance_minor)->toBe(500)
         ->and($leg->fresh()->status)->toBe(LegStatus::Reversed);
 });
+
+it('refuses inconsistent custom ledger receipts for both current and historical reconciliation', function (string $mismatch): void {
+    $affiliate = createTestAffiliate();
+    $site = roadmapSite(['prepaid_balance_minor' => null]);
+    $offer = roadmapOffer($site, ['payout_operator' => PayoutOperator::AffiliateLedger]);
+    $leg = roadmapLeg($offer, 'INVALID-READER', 1000, (string) $affiliate->getKey(), CarbonImmutable::now()->subHour());
+    $at = $leg->occurred_at->addMinute();
+
+    app()->instance(CreatorPayoutEvidenceReader::class, new class($mismatch, $at) implements CreatorPayoutEvidenceReader
+    {
+        public function __construct(private readonly string $mismatch, private readonly CarbonImmutable $at) {}
+
+        public function payoutsForObligation(string $affiliateId, string $legId, string $externalReference, string $currency, ?string $sourceReference = null, ?string $managedProgramId = null, ?CarbonImmutable $asOf = null): ?array
+        {
+            return [new CreatorPayoutEvidence(
+                $this->mismatch === 'leg' ? 'other-leg' : $legId,
+                $this->mismatch === 'reference' ? 'other-reference' : $externalReference,
+                500,
+                $this->mismatch === 'currency' ? 'USD' : $currency,
+                $this->mismatch === 'chronology' ? $this->at->subMinutes(2) : $this->at,
+                'INDEPENDENT-PAYMENT',
+            )];
+        }
+    });
+
+    $query = app(CreatorCommercialSummaryQuery::class);
+    $summary = $query->for((string) $affiliate->getKey())['MYR'];
+
+    expect($summary->paidEvidenceUnknown)->toBeTrue()
+        ->and($summary->verifiedPaidMinor)->toBe(0)
+        ->and(fn () => $query->statementForPeriod((string) $affiliate->getKey(), 'MYR', $leg->occurred_at->subSecond(), CarbonImmutable::now()))
+        ->toThrow(RuntimeException::class, 'cannot be attested');
+})->with(['leg', 'reference', 'currency', 'chronology']);

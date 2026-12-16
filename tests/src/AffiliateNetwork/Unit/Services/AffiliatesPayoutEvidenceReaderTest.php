@@ -59,4 +59,14 @@ it('requires leg, source and program identity for AffiliateLedger payout evidenc
 
     $source->rows = [allocationRow(['state' => 'allocated', 'verified_paid_minor' => 0, 'verified_paid_at' => null, 'settlement_confirmation_key' => null, 'payout_status' => 'approved'])];
     expect($reader->payoutsForObligation('aff-1', 'leg-1', 'EXT-1', 'MYR', 'offer-1', 'program-1'))->toBe([]);
+
+    $unpaid = allocationRow(['conversion_id' => 'conv-unpaid', 'verified_paid_minor' => 0]);
+    $source->rows = [allocationRow(), $unpaid];
+    expect($reader->payoutsForObligation('aff-1', 'leg-1', 'EXT-1', 'MYR', 'offer-1', 'program-1'))->toBeNull();
+
+    $source->rows = [$unpaid, allocationRow()];
+    expect($reader->payoutsForObligation('aff-1', 'leg-1', 'EXT-1', 'MYR', 'offer-1', 'program-1'))->toBeNull();
+
+    $source->rows = [allocationRow(['verified_paid_minor' => 0, 'allocation_linked' => true, 'allocation_valid' => false])];
+    expect($reader->payoutsForObligation('aff-1', 'leg-1', 'EXT-1', 'MYR', 'offer-1', 'program-1'))->toBeNull();
 });
