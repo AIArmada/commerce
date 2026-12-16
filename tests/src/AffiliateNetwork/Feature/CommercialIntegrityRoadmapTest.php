@@ -783,5 +783,5 @@ it('credits only funded exposure when correcting a postpaid obligation after a v
 
     expect($duplicate->id)->toBe($reversed->id)
         ->and($site->fresh()->prepaid_balance_minor)->toBe(500)
-        ->and(MerchantFundingMovement::query()->withoutOwnerScope()->where('site_id', $site->id)->sum('amount_minor'))->toBe(500);
+        ->and((int) MerchantFundingMovement::query()->withoutOwnerScope()->where('site_id', $site->id)->sum('amount_minor'))->toBe(500);
 });
