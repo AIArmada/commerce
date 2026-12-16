@@ -6,12 +6,16 @@ namespace AIArmada\Affiliates\Features\Conversions\Queries;
 
 use AIArmada\Affiliates\Contracts\MerchantIdentity;
 use AIArmada\Affiliates\Enums\CommissionRuleType;
+use AIArmada\Affiliates\Exceptions\FinancialValuationUnavailable;
 use AIArmada\Affiliates\Features\Commissions\Api\PerformanceBonusCalculation;
 use AIArmada\Affiliates\Features\Conversions\Api\PerformanceBonusQueries;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
 use AIArmada\Affiliates\States\Active;
+use AIArmada\Affiliates\Support\RevenueVolume;
+use AIArmada\CommerceSupport\Support\CurrencyConverter;
 use AIArmada\CommerceSupport\Support\IdentifierExpression;
+use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
@@ -77,7 +81,7 @@ final readonly class QueryPerformanceBonuses implements PerformanceBonusQueries
         int $limit = 10
     ): array {
         $from = $from ?? CarbonImmutable::now()->startOfMonth();
-        $to = $to ?? CarbonImmutable::now()->endOfMonth();
+        $to = ($to ?? $from->endOfMonth())->min(CarbonImmutable::now());
 
         $conversion = new AffiliateConversion;
         $reference = app(MerchantIdentity::class)->ownerTable();
@@ -107,10 +111,10 @@ final readonly class QueryPerformanceBonuses implements PerformanceBonusQueries
                 "{$affiliatesTable}.id as affiliate_id",
                 "{$affiliatesTable}.name as affiliate_name",
                 "{$affiliatesTable}.code as affiliate_code",
+                "{$conversionsTable}.commission_currency as currency",
                 new IdentifierExpression('SUM(COALESCE(%s, 0)) as total_revenue', ["{$conversionsTable}.value_minor"]),
                 new IdentifierExpression('COUNT(CASE WHEN %s IS NULL THEN 1 END) as total_conversions', ["{$conversionsTable}.parent_conversion_id"]),
                 new IdentifierExpression('SUM(%s) as total_commissions', ["{$conversionsTable}.commission_minor"]),
-                new IdentifierExpression('COALESCE(1.0 * SUM(COALESCE(%s, 0)) / NULLIF(COUNT(CASE WHEN %s IS NULL THEN 1 END), 0), 0) as avg_order_value', ["{$conversionsTable}.value_minor", "{$conversionsTable}.parent_conversion_id"]),
             ])
             ->whereBetween("{$conversionsTable}.occurred_at", [$from, $to])
             ->where("{$conversionsTable}.status", ApprovedConversion::value())
@@ -119,10 +123,7 @@ final readonly class QueryPerformanceBonuses implements PerformanceBonusQueries
                 $query->whereNull("{$affiliatesTable}.purpose")
                     ->orWhereRaw("LOWER(TRIM({$purposeColumn})) = ?", ['general']);
             })
-            ->groupBy("{$affiliatesTable}.id", "{$affiliatesTable}.name", "{$affiliatesTable}.code")
-            ->orderByDesc('total_revenue')
-            ->orderBy("{$affiliatesTable}.id")
-            ->limit($limit);
+            ->groupBy("{$affiliatesTable}.id", "{$affiliatesTable}.name", "{$affiliatesTable}.code", "{$conversionsTable}.commission_currency");
 
         if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             $owner = OwnerContext::resolve();
@@ -149,19 +150,62 @@ final readonly class QueryPerformanceBonuses implements PerformanceBonusQueries
             );
         }
 
-        return array_values($query
-            ->get()
-            ->map(function ($row, $index) {
-                return [
-                    'rank' => $index + 1,
-                    'affiliate_id' => (string) $row->affiliate_id,
-                    'affiliate_name' => (string) $row->affiliate_name,
-                    'affiliate_code' => (string) $row->affiliate_code,
-                    'total_revenue' => (int) $row->total_revenue,
-                    'total_conversions' => (int) $row->total_conversions,
-                    'total_commissions' => (int) $row->total_commissions,
-                    'avg_order_value' => round((float) $row->avg_order_value, 2),
-                ];
-            })->all());
+        $entries = [];
+        $currencies = [];
+
+        foreach ($query->get() as $row) {
+            $id = (string) $row->affiliate_id;
+            $currency = MoneyFormatter::normalizeCurrency(is_string($row->currency) ? $row->currency : RevenueVolume::default());
+            $currencies[$currency] = true;
+            $entries[$id] ??= [
+                'affiliate_id' => $id,
+                'affiliate_name' => (string) $row->affiliate_name,
+                'affiliate_code' => (string) $row->affiliate_code,
+                'total_conversions' => 0,
+                'revenue' => [],
+                'commissions' => [],
+            ];
+            $entries[$id]['total_conversions'] = RevenueVolume::addMinor($entries[$id]['total_conversions'], $row->total_conversions);
+            $entries[$id]['revenue'][$currency] = RevenueVolume::addMinor($entries[$id]['revenue'][$currency] ?? 0, $row->total_revenue);
+            $entries[$id]['commissions'][$currency] = RevenueVolume::addMinor($entries[$id]['commissions'][$currency] ?? 0, $row->total_commissions);
+        }
+
+        $display = count($currencies) === 1 ? (string) array_key_first($currencies) : RevenueVolume::default();
+        $converter = app(CurrencyConverter::class)->forReport();
+        $results = [];
+
+        foreach ($entries as $entry) {
+            $revenue = $converter->totalMinor($entry['revenue'], $display, $to);
+            $commissions = $converter->totalMinor($entry['commissions'], $display, $to);
+
+            if ($revenue === null || $commissions === null) {
+                throw new FinancialValuationUnavailable('Reporting leaderboard requires complete currency valuation.');
+            }
+
+            $results[] = [
+                'rank' => 0,
+                'affiliate_id' => $entry['affiliate_id'],
+                'affiliate_name' => $entry['affiliate_name'],
+                'affiliate_code' => $entry['affiliate_code'],
+                'total_revenue' => $revenue,
+                'total_conversions' => $entry['total_conversions'],
+                'total_commissions' => $commissions,
+                'avg_order_value' => $entry['total_conversions'] > 0 ? round($revenue / $entry['total_conversions'], 2) : 0.0,
+                'currency' => $display,
+                'converted' => count($currencies) > 1,
+            ];
+        }
+
+        usort($results, static fn (array $left, array $right): int => [$right['total_revenue'], $left['affiliate_id']] <=> [$left['total_revenue'], $right['affiliate_id']]);
+
+        $results = array_slice($results, 0, max(0, $limit));
+
+        foreach ($results as $index => &$entry) {
+            $entry['rank'] = $index + 1;
+        }
+
+        unset($entry);
+
+        return $results;
     }
 }

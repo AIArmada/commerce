@@ -577,3 +577,16 @@ it('cannot post a stale partial-month preview even after that month closes', fun
     expect($posting->award([$bonus]))->toBe(1)
         ->and($posting->award([$bonus]))->toBe(0);
 })->with(['top_performer', 'recruitment', 'consistency', 'growth']);
+
+it('refuses a mixed-currency reporting leaderboard without complete historical evidence', function (): void {
+    foreach (['USD', 'JPY'] as $currency) {
+        AffiliateConversion::create([
+            'affiliate_id' => $this->affiliate->id, 'affiliate_code' => $this->affiliate->code,
+            'commission_currency' => $currency, 'value_minor' => 1000, 'commission_minor' => 100,
+            'status' => ApprovedConversion::class, 'occurred_at' => CarbonImmutable::now()->subDays(60),
+        ]);
+    }
+
+    expect(fn (): array => $this->service->getLeaderboard(CarbonImmutable::now()->subDays(61), CarbonImmutable::now()->subDays(59)))
+        ->toThrow(FinancialValuationUnavailable::class);
+});

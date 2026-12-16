@@ -15,6 +15,7 @@ use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Support\MoneyNormalizer;
 use BackedEnum;
+use Brick\Math\Exception\IntegerOverflowException;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Forms;
@@ -142,8 +143,8 @@ final class PerformanceBonusesPage extends Page implements HasForms, HasTable
                     try {
                         $bonuses = $this->calculate($from, $to);
                         $awarded = app(PerformanceBonusPosting::class)->award($bonuses);
-                    } catch (FinancialValuationUnavailable) {
-                        $this->valuationUnavailableNotification();
+                    } catch (FinancialValuationUnavailable $exception) {
+                        $this->valuationUnavailableNotification($exception->getMessage());
 
                         return;
                     }
@@ -220,21 +221,24 @@ final class PerformanceBonusesPage extends Page implements HasForms, HasTable
 
         try {
             $bonuses = $this->calculate($from, $to);
-        } catch (FinancialValuationUnavailable) {
-            $this->valuationUnavailableNotification();
+            $preview = [];
+
+            foreach ($bonuses as $bonus) {
+                $type = $bonus['bonus_type'];
+                $currency = $bonus['currency'];
+
+                $preview[$type] ??= ['count' => 0, 'totals' => []];
+                $preview[$type]['count']++;
+                $preview[$type]['totals'][$currency] = MoneyNormalizer::addMinor($preview[$type]['totals'][$currency] ?? 0, $bonus['amount_minor']);
+            }
+        } catch (FinancialValuationUnavailable $exception) {
+            $this->valuationUnavailableNotification($exception->getMessage());
 
             return null;
-        }
+        } catch (IntegerOverflowException) {
+            $this->valuationUnavailableNotification('Bonus preview totals exceed the supported integer range.');
 
-        $preview = [];
-
-        foreach ($bonuses as $bonus) {
-            $type = $bonus['bonus_type'];
-            $currency = $bonus['currency'];
-
-            $preview[$type] ??= ['count' => 0, 'totals' => []];
-            $preview[$type]['count']++;
-            $preview[$type]['totals'][$currency] = MoneyNormalizer::addMinor($preview[$type]['totals'][$currency] ?? 0, $bonus['amount_minor']);
+            return null;
         }
 
         $this->preview = $preview;
@@ -271,14 +275,14 @@ final class PerformanceBonusesPage extends Page implements HasForms, HasTable
         return BonusMonth::parse($state['month'] ?? null);
     }
 
-    private function valuationUnavailableNotification(): void
+    private function valuationUnavailableNotification(string $message): void
     {
         $this->preview = [];
         $this->previewMonth = null;
 
         Notification::make()
             ->title('Financial valuation unavailable')
-            ->body('Approved rates are required for all relevant currencies before calculating bonuses.')
+            ->body($message)
             ->warning()
             ->send();
     }

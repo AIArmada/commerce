@@ -216,6 +216,12 @@ final class PerformanceOverviewWidget extends StatsOverviewWidget
         $thisCommissionTotal = $converter->totalMinor($thisCommission, $display, $thisEnd);
         $lastRevenueTotal = $converter->totalMinor($lastRevenue, $display, $lastEnd);
 
+        if ($thisRevenueTotal === null || $thisCommissionTotal === null || $lastRevenueTotal === null) {
+            $thisRevenueTotal = null;
+            $thisCommissionTotal = null;
+            $lastRevenueTotal = null;
+        }
+
         return [
             'this_revenue' => $thisRevenueTotal,
             'this_commission' => $thisCommissionTotal,

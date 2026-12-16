@@ -252,6 +252,12 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
         $failedAmount = $converter->totalMinor($this->amountsByCurrency($failed), $default, $asOf);
         $converted = $total !== null && $completedAmount !== null && $failedAmount !== null;
 
+        if (! $converted) {
+            $total = null;
+            $completedAmount = null;
+            $failedAmount = null;
+        }
+
         return [
             'total' => $total,
             'completed' => $completedAmount,

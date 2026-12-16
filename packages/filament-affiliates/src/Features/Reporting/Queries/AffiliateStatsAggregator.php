@@ -144,6 +144,12 @@ final class AffiliateStatsAggregator
         $paidTotal = $converter->totalMinor($paid, $display);
         $grandTotal = $converter->totalMinor($total, $display);
 
+        if ($pendingTotal === null || $paidTotal === null || $grandTotal === null) {
+            $pendingTotal = null;
+            $paidTotal = null;
+            $grandTotal = null;
+        }
+
         return [
             'pending' => $pendingTotal,
             'paid' => $paidTotal,
