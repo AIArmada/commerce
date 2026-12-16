@@ -17,6 +17,7 @@ return new class extends Migration
             $table->string('payer_reference', 120)->index();
             $table->foreignUuid('affiliate_attribution_id')->nullable()->index();
             $table->foreignUuid('affiliate_payout_id')->nullable()->index();
+            $table->jsonb('released_payout_ids')->nullable();
             $table->string('affiliate_code', 64)->index();
             $table->uuid('affiliate_program_id')->nullable()->index();
             $table->uuid('participation_grant_id')->nullable()->index();
@@ -44,6 +45,11 @@ return new class extends Migration
             $table->jsonb('upline_levels')->nullable();
             $table->string('external_reference', 120)->nullable();
             $table->string('idempotency_key', 64)->nullable()->unique();
+            $table->char('posting_event_key', 64)->nullable();
+            $table->char('posting_payload_hash', 64)->nullable();
+            $table->integer('posting_allocation_index')->nullable();
+            $table->integer('posting_allocation_count')->nullable();
+            $table->unique(['posting_event_key', 'posting_allocation_index'], 'affiliate_conversions_posting_allocation_unique');
             $table->string('verified_correction_key', 64)->nullable()->unique('affiliate_conversions_verified_correction_unique');
             $table->string('conversion_type', 64)->nullable();
             $table->string('event_type', 64)->default('purchase')->index();

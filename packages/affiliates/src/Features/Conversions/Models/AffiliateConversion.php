@@ -46,6 +46,7 @@ use Spatie\ModelStates\HasStates;
  * @property string $payer_reference
  * @property string|null $affiliate_attribution_id
  * @property string|null $affiliate_payout_id
+ * @property list<string>|null $released_payout_ids
  * @property string $affiliate_code
  * @property string|null $affiliate_program_id
  * @property string|null $participation_grant_id
@@ -73,6 +74,10 @@ use Spatie\ModelStates\HasStates;
  * @property list<array<string, mixed>>|null $upline_levels
  * @property string|null $external_reference
  * @property string|null $verified_correction_key
+ * @property string|null $posting_event_key
+ * @property string|null $posting_payload_hash
+ * @property int|null $posting_allocation_index
+ * @property int|null $posting_allocation_count
  * @property string|null $idempotency_key
  * @property string|null $performance_bonus_key
  * @property string $event_type
@@ -263,6 +268,37 @@ class AffiliateConversion extends Model
         ));
     }
 
+    /** @return Builder<self> */
+    public function dependentUplines(): Builder
+    {
+        return self::query()->withoutOwnerScope()
+            ->where('channel', 'upline')
+            ->whereNotNull('program_policy_version_id')
+            ->where('program_policy_version_id', $this->program_policy_version_id)
+            ->where('affiliate_program_id', $this->affiliate_program_id)
+            ->where('metadata->base_conversion', (string) $this->getKey())
+            ->where('owner_type', $this->owner_type)
+            ->where('owner_id', $this->owner_id)
+            ->where('payer_reference', $this->payer_reference)
+            ->where('commission_currency', $this->commission_currency)
+            ->whereNull('parent_conversion_id');
+    }
+
+    public function assertNoOpenDependentPayouts(): void
+    {
+        if ($this->program_policy_version_id === null || $this->channel === 'upline') {
+            return;
+        }
+
+        foreach ($this->dependentUplines()->orderBy('id')->lockForUpdate()->get() as $upline) {
+            $upline->assertNotReservedByOpenPayout();
+
+            foreach ($upline->children()->where('conversion_type', 'adjustment')->orderBy('id')->lockForUpdate()->get() as $adjustment) {
+                $adjustment->assertNotReservedByOpenPayout();
+            }
+        }
+    }
+
     public function scopeForOwner(Builder $query, Model | string | null $owner = OwnerContext::CURRENT, bool $includeGlobal = false): Builder
     {
         if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
@@ -280,6 +316,14 @@ class AffiliateConversion extends Model
     protected static function booted(): void
     {
         static::updating(function (self $conversion): void {
+            if ($conversion->isDirty(['released_payout_ids'])) {
+                throw new LogicException('Released payout allocation evidence is immutable.');
+            }
+
+            if ($conversion->isDirty(['posting_event_key', 'posting_payload_hash', 'posting_allocation_index', 'posting_allocation_count'])) {
+                throw new LogicException('Recorded posting allocation identity is immutable.');
+            }
+
             if ($conversion->isDirty('performance_bonus_key')) {
                 throw new LogicException('Performance bonus identity is immutable.');
             }
@@ -347,6 +391,10 @@ class AffiliateConversion extends Model
         });
 
         static::deleting(function (self $conversion): void {
+            if ($conversion->released_payout_ids !== null && $conversion->released_payout_ids !== []) {
+                throw new LogicException('Released payout allocation evidence cannot be deleted.');
+            }
+
             if ($conversion->performance_bonus_key !== null) {
                 throw new LogicException('Accepted performance bonus records require financial correction, not deletion.');
             }
@@ -434,6 +482,9 @@ class AffiliateConversion extends Model
     {
         return [
             'metadata' => 'array',
+            'released_payout_ids' => 'array',
+            'posting_allocation_index' => 'integer',
+            'posting_allocation_count' => 'integer',
             'commission_override' => 'array',
             'upline_levels' => 'array',
             'occurred_at' => 'immutable_datetime',

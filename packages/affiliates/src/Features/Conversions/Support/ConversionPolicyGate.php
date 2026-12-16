@@ -43,7 +43,7 @@ final readonly class ConversionPolicyGate
 
         $owner = OwnerContext::fromTypeAndId($conversion->owner_type, $conversion->owner_id);
 
-        return OwnerContext::withOwner($owner, fn (): ?string => $this->approvalBlockReason($conversion, $at));
+        return OwnerContext::withOwner($owner, fn (): ?string => $this->approvalBlockReason($conversion, $at, $lockRoot));
     }
 
     /**
@@ -51,13 +51,21 @@ final readonly class ConversionPolicyGate
      * A referenced but missing policy version blocks explicitly instead of
      * silently bypassing accepted terms.
      */
-    public function approvalBlockReason(AffiliateConversion $conversion, CarbonImmutable $at): ?string
+    public function approvalBlockReason(AffiliateConversion $conversion, CarbonImmutable $at, bool $lockRoot = false): ?string
     {
         if ($conversion->channel === 'upline' && $conversion->program_policy_version_id !== null) {
             $baseId = $conversion->metadata['base_conversion'] ?? null;
-            $base = is_string($baseId) && Str::isUuid($baseId)
-                ? AffiliateConversion::query()->forOwner(includeGlobal: false)->whereKey($baseId)->first()
-                : null;
+            $base = null;
+
+            if (is_string($baseId) && Str::isUuid($baseId)) {
+                $query = AffiliateConversion::query()->forOwner(includeGlobal: false)->whereKey($baseId);
+
+                if ($lockRoot) {
+                    $query->lockForUpdate();
+                }
+
+                $base = $query->first();
+            }
 
             if ($base === null || $base->channel === 'upline' || $base->parent_conversion_id !== null
                 || $base->program_policy_version_id !== $conversion->program_policy_version_id
@@ -68,7 +76,7 @@ final readonly class ConversionPolicyGate
                 return 'upline original obligation not approved';
             }
 
-            $baseBlock = $this->approvalBlockReason($base, $at);
+            $baseBlock = $this->approvalBlockReason($base, $at, $lockRoot);
 
             if ($baseBlock !== null) {
                 return $baseBlock;
