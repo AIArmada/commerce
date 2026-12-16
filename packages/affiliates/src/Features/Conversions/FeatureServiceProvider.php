@@ -63,7 +63,6 @@ final class FeatureServiceProvider extends ServiceProvider
 
         if (
             config('affiliates.features.commission_tracking.enabled', true)
-            && (bool) config('affiliates.commissions.line_pricing.enabled', true)
             && \class_exists(OrderRefundRecorded::class)
         ) {
             Event::listen(OrderRefundRecorded::class, EntryPoints\Listeners\ReverseLinesForOrderRefund::class);
