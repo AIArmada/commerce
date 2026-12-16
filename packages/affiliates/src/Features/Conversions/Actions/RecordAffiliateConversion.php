@@ -18,12 +18,17 @@ use AIArmada\Affiliates\Features\Commissions\Api\CommissionPricing;
 use AIArmada\Affiliates\Features\Commissions\Api\CommissionRuleCalculation;
 use AIArmada\Affiliates\Features\Conversions\Api\BudgetCommitmentGuard;
 use AIArmada\Affiliates\Features\Conversions\Api\CartConversionRecording;
+use AIArmada\Affiliates\Features\Conversions\Api\ConversionClassificationEvidence;
+use AIArmada\Affiliates\Features\Conversions\Api\ConversionClassificationQuery;
+use AIArmada\Affiliates\Features\Conversions\Api\ConversionClassificationReader;
+use AIArmada\Affiliates\Features\Conversions\Api\PurchaseHistoryStatus;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversionLine;
 use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ConversionStatus;
 use AIArmada\Affiliates\Features\Conversions\States\PendingConversion;
 use AIArmada\Affiliates\Features\Conversions\States\RejectedConversion;
+use AIArmada\Affiliates\Features\Conversions\Support\ConversionCustomerLock;
 use AIArmada\Affiliates\Features\Conversions\Support\MinorApportioner;
 use AIArmada\Affiliates\Features\Conversions\Support\OrderLineBasisCalculator;
 use AIArmada\Affiliates\Features\Fraud\Api\FraudApi;
@@ -232,10 +237,6 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
 
         $connection = (new AffiliateConversion)->getConnection();
 
-        $ids = array_values(array_unique([$affiliate->reference->id, ...array_map('strval', array_keys($weights))]));
-        $locked = app(ConversionBeneficiaryReader::class)->lock($ids, spl_object_id($connection), includeGlobal: true);
-        $affiliate = $locked[$affiliate->reference->id];
-
         $explicitIdempotencyKey = $payload['idempotency_key'] ?? null;
 
         if ($explicitIdempotencyKey !== null
@@ -271,19 +272,28 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
             ->where('idempotency_key', $primaryIdempotencyKey)
             ->exists();
 
-        $pricingContext = $this->buildPricingContext(
-            $affiliate,
-            $payload,
-            $conversionType,
-            $eventType,
-            $customerType,
-            $customerId,
-            is_string($programId) ? $programId : null,
-            $occurredAt,
-        );
-        $primaryResolved = $primaryAlreadyRecorded
-            ? ['commission_minor' => 0, 'calculation' => null, 'mode' => 'existing', 'mode_params' => [], 'line_commissions' => null]
-            : $this->resolveCommission(
+        $pricingContext = [];
+        $primaryResolved = ['commission_minor' => 0, 'calculation' => null, 'mode' => 'existing', 'mode_params' => [], 'line_commissions' => null];
+
+        if (! $primaryAlreadyRecorded) {
+            $pricingContext = $this->buildPricingContext(
+                $affiliate,
+                $payload,
+                $conversionType,
+                $eventType,
+                $customerType,
+                $customerId,
+                is_string($programId) ? $programId : null,
+                $occurredAt,
+            );
+        }
+
+        $ids = array_values(array_unique([$affiliate->reference->id, ...array_map('strval', array_keys($weights))]));
+        $locked = app(ConversionBeneficiaryReader::class)->lock($ids, spl_object_id($connection), includeGlobal: true);
+        $affiliate = $locked[$affiliate->reference->id];
+
+        if (! $primaryAlreadyRecorded) {
+            $primaryResolved = $this->resolveCommission(
                 $affiliate,
                 $eligibleLineBasis ?? $subtotalMinor ?? $totalMinor ?? 0,
                 $payload,
@@ -292,6 +302,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
                 $lineCalculation,
                 $pricingContext,
             );
+        }
 
         $weightKeys = array_map(static fn (mixed $key): string => (string) $key, array_keys($weights));
         $weightValues = array_map(static fn (mixed $weight): float => max(0.0, (float) $weight), array_values($weights));
@@ -409,6 +420,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
                     'customer_type' => $customerType,
                     'customer_id' => $customerId,
                     'budget_commitment_id' => null,
+                    'budget_reserved_minor' => 0,
                     'budget_committed_minor' => 0,
                     'budget_committed_count' => 0,
                     'mature_at' => $policySnapshot !== null && $policySnapshot->qualificationEvent !== null
@@ -495,6 +507,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
                     if ($budgetReservation['commitment_id'] !== null || $budgetReservation['exhausted']) {
                         $conversion->forceFill([
                             'budget_commitment_id' => $budgetReservation['commitment_id'],
+                            'budget_reserved_minor' => $budgetReservation['committed_minor'],
                             'budget_committed_minor' => $budgetReservation['committed_minor'],
                             'budget_committed_count' => $budgetReservation['committed_count'],
                             'metadata' => $budgetMetadata,
@@ -1053,58 +1066,133 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
         $ownerType = $affiliate->reference->ownerType;
         $ownerId = $affiliate->reference->ownerId;
         $eventTypeLower = mb_strtolower($eventType);
-        $renewalOf = is_string($payload['renewal_of'] ?? null) && mb_trim($payload['renewal_of']) !== ''
-            ? mb_trim($payload['renewal_of'])
-            : null;
-        $renewalRequested = $renewalOf !== null
+        $customerIdentified = $customerType !== null && $customerId !== null;
+        $claimedRenewalOf = $this->payloadString($payload, 'renewal_of');
+        $claimedSubscriptionReference = $this->payloadString($payload, 'subscription_reference')
+            ?? $this->payloadString($payload, 'subscription_id');
+        $renewalClaimed = $claimedRenewalOf !== null
+            || $claimedSubscriptionReference !== null
             || in_array($conversionType, ['renewal', 'recurring', 'subscription_renewal'], true)
             || in_array($eventTypeLower, ['renewal', 'recurring', 'subscription_renewal'], true);
-        $verifiedRenewalOf = null;
-        $isRenewal = false;
+        $purchaseEvent = in_array($conversionType, ['purchase', 'renewal', 'recurring', 'subscription_renewal'], true)
+            || $eventTypeLower === 'purchase';
+        $providedEvidence = $this->payloadClassificationEvidence($payload);
+        $resolvedEvidence = null;
+        $query = null;
 
-        if ($renewalRequested) {
-            if ($renewalOf !== null) {
-                $prior = $this->priorRenewalConversionQuery($ownerType, $ownerId, $renewalOf, $occurredAt);
+        if ($customerIdentified) {
+            ConversionCustomerLock::acquire(
+                (new AffiliateConversion)->getConnection(),
+                $ownerType,
+                $ownerId,
+                $customerType,
+                $customerId,
+            );
 
-                if ($prior !== null
-                    && ($customerType === null
-                        ? $prior->customer_type === null && $prior->customer_id === null
-                        : $prior->customer_type === $customerType && $prior->customer_id === $customerId)
-                    && ($programId === null || $prior->affiliate_program_id === $programId)) {
-                    $isRenewal = true;
-                    $verifiedRenewalOf = $renewalOf;
-                }
-            } elseif ($customerType !== null
-                && $customerId !== null
-                && $this->priorCustomerConversionQuery($ownerType, $ownerId, $customerType, $customerId, $programId)
-                    ->where(function (Builder $query) use ($occurredAt): void {
-                        $query->whereNull('occurred_at')->orWhere('occurred_at', '<=', $occurredAt);
-                    })
-                    ->exists()) {
-                $isRenewal = true;
+            $query = new ConversionClassificationQuery(
+                ownerType: $ownerType,
+                ownerId: $ownerId,
+                customerType: $customerType,
+                customerId: $customerId,
+                occurredAt: $occurredAt,
+                conversionType: $conversionType,
+                eventType: $eventType,
+                eventReference: $this->payloadString($payload, 'external_reference'),
+                sourceEventId: $this->payloadString($payload, 'event_id')
+                    ?? (is_array($payload['metadata'] ?? null) ? $this->payloadString($payload['metadata'], 'order_id') : null),
+                programId: $programId !== null && $programId !== '' ? $programId : null,
+                claimedRenewalOf: $claimedRenewalOf,
+                claimedSubscriptionReference: $claimedSubscriptionReference,
+            );
+
+            if ($providedEvidence === null || ($renewalClaimed && $providedEvidence->renewal === null)) {
+                $resolvedEvidence = $this->resolveClassificationEvidence($query);
+            }
+
+            if ($providedEvidence === null) {
+                $providedEvidence = $resolvedEvidence;
             }
         }
 
-        $isFirstPurchase = false;
-        $isRepeatPurchase = false;
-        $classification = 'other';
+        $renewalRecord = $providedEvidence?->renewal;
+        $renewalSource = $providedEvidence?->source;
+        $renewalEvidenceReference = $renewalRecord !== null
+            ? ($renewalRecord->evidenceReference ?? $providedEvidence->evidenceReference)
+            : $providedEvidence?->evidenceReference;
 
-        if ($isRenewal) {
-            $classification = 'renewal';
-        } elseif (in_array($conversionType, ['purchase', 'renewal', 'recurring', 'subscription_renewal'], true)
-            || $eventTypeLower === 'purchase') {
-            if ($customerType !== null && $customerId !== null) {
-                $hasPrior = $this->priorCustomerConversionQuery($ownerType, $ownerId, $customerType, $customerId, $programId)
-                    ->where(function (Builder $query) use ($occurredAt): void {
-                        $query->whereNull('occurred_at')->orWhere('occurred_at', '<=', $occurredAt);
-                    })
-                    ->exists();
-                $isFirstPurchase = ! $hasPrior;
-                $isRepeatPurchase = $hasPrior;
-                $classification = $hasPrior ? 'repeat' : 'first';
-            } else {
-                $classification = 'unattributed';
+        if ($renewalRecord === null && $resolvedEvidence?->renewal !== null) {
+            $renewalRecord = $resolvedEvidence->renewal;
+            $renewalSource = $resolvedEvidence->source;
+            $renewalEvidenceReference = $renewalRecord->evidenceReference ?? $resolvedEvidence->evidenceReference;
+        }
+
+        $renewalClaimed = $renewalClaimed || $renewalRecord !== null;
+        $verifiedRenewal = null;
+
+        if ($renewalClaimed
+            && $renewalRecord !== null
+            && ($claimedRenewalOf === null || $renewalRecord->renewalOf === $claimedRenewalOf)
+            && ($claimedSubscriptionReference === null || $renewalRecord->subscriptionReference === $claimedSubscriptionReference)) {
+            $verifiedRenewal = $renewalRecord;
+        }
+
+        $isFirstPurchase = null;
+        $isRepeatPurchase = null;
+        $isRenewal = null;
+        $isRecurring = null;
+        $classification = 'unknown';
+
+        if ($renewalClaimed) {
+            if ($verifiedRenewal !== null) {
+                $isFirstPurchase = false;
+                $isRepeatPurchase = false;
+                $isRenewal = true;
+                $isRecurring = true;
+                $classification = 'renewal';
             }
+        } elseif ($purchaseEvent) {
+            $purchaseHistory = $customerIdentified && $providedEvidence !== null
+                ? $providedEvidence->purchaseHistory
+                : PurchaseHistoryStatus::Unknown;
+
+            if ($purchaseHistory === PurchaseHistoryStatus::First) {
+                $isFirstPurchase = true;
+                $isRepeatPurchase = false;
+                $isRenewal = false;
+                $isRecurring = false;
+                $classification = 'first';
+            } elseif ($purchaseHistory === PurchaseHistoryStatus::Repeat) {
+                $isFirstPurchase = false;
+                $isRepeatPurchase = true;
+                $isRenewal = false;
+                $isRecurring = true;
+                $classification = 'repeat';
+            }
+        } else {
+            $isRenewal = false;
+            $isRecurring = false;
+            $classification = 'other';
+        }
+
+        $affiliateFirst = null;
+        $affiliateRepeat = null;
+        $affiliateClassification = 'unknown';
+
+        if ($customerIdentified) {
+            $hasPriorAffiliatePurchase = $this->priorAffiliatePurchaseQuery(
+                $ownerType,
+                $ownerId,
+                $customerType,
+                $customerId,
+                $programId,
+            )
+                ->where(function (Builder $query) use ($occurredAt): void {
+                    $query->whereNull('occurred_at')->orWhere('occurred_at', '<=', $occurredAt);
+                })
+                ->exists();
+            $affiliateFirst = ! $hasPriorAffiliatePurchase;
+            $affiliateRepeat = $hasPriorAffiliatePurchase;
+            $affiliateClassification = $hasPriorAffiliatePurchase ? 'repeat' : 'first';
         }
 
         return [
@@ -1113,22 +1201,73 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
             'is_first_purchase' => $isFirstPurchase,
             'is_repeat_purchase' => $isRepeatPurchase,
             'is_renewal' => $isRenewal,
-            'is_recurring' => $isRenewal || $isRepeatPurchase,
+            'is_recurring' => $isRecurring,
             'first_purchase' => $isFirstPurchase,
             'repeat_purchase' => $isRepeatPurchase,
             'renewal' => $isRenewal,
-            'recurring' => $isRenewal || $isRepeatPurchase,
+            'recurring' => $isRecurring,
             'is_first' => $isFirstPurchase,
             'is_repeat' => $isRepeatPurchase,
             'purchase_classification' => $classification,
             'purchase_type' => $classification,
-            'renewal_of' => $verifiedRenewalOf,
-            'customer_identified' => $customerType !== null && $customerId !== null,
+            'renewal_of' => $verifiedRenewal?->renewalOf,
+            'renewal_subscription_reference' => $verifiedRenewal?->subscriptionReference,
+            'renewal_evidence_reference' => $verifiedRenewal !== null ? $renewalEvidenceReference : null,
+            'renewal_evidence_source' => $verifiedRenewal !== null ? $renewalSource : null,
+            'claimed_renewal_of' => $claimedRenewalOf,
+            'claimed_subscription_reference' => $claimedSubscriptionReference,
+            'classification_source' => $customerIdentified ? $providedEvidence?->source : null,
+            'classification_evidence_reference' => $customerIdentified ? $providedEvidence?->evidenceReference : null,
+            'customer_identified' => $customerIdentified,
+            'is_first_affiliate_conversion' => $affiliateFirst,
+            'is_repeat_affiliate_conversion' => $affiliateRepeat,
+            'affiliate_conversion_classification' => $affiliateClassification,
         ];
     }
 
+    private function resolveClassificationEvidence(ConversionClassificationQuery $query): ?ConversionClassificationEvidence
+    {
+        $owner = OwnerContext::fromTypeAndId($query->ownerType, $query->ownerId);
+        $resolved = OwnerContext::withOwner(
+            $owner,
+            fn (): ?ConversionClassificationEvidence => app(ConversionClassificationReader::class)->resolve($query),
+        );
+
+        return $resolved instanceof ConversionClassificationEvidence ? $resolved : null;
+    }
+
+    /** @param array<string, mixed> $payload */
+    private function payloadClassificationEvidence(array $payload): ?ConversionClassificationEvidence
+    {
+        if (! array_key_exists('conversion_classification', $payload) || $payload['conversion_classification'] === null) {
+            return null;
+        }
+
+        $evidence = $payload['conversion_classification'];
+
+        if (! $evidence instanceof ConversionClassificationEvidence) {
+            throw new InvalidArgumentException('Conversion classification evidence must implement the authoritative classification contract.');
+        }
+
+        return $evidence;
+    }
+
+    /** @param array<string, mixed> $payload */
+    private function payloadString(array $payload, string $key): ?string
+    {
+        $value = $payload[$key] ?? null;
+
+        if (! is_string($value)) {
+            return null;
+        }
+
+        $value = mb_trim($value);
+
+        return $value === '' ? null : $value;
+    }
+
     /** @return Builder<AffiliateConversion> */
-    private function priorCustomerConversionQuery(
+    private function priorAffiliatePurchaseQuery(
         ?string $ownerType,
         ?string $ownerId,
         string $customerType,
@@ -1136,6 +1275,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
         ?string $programId,
     ): Builder {
         $query = $this->priorConversionQuery($ownerType, $ownerId)
+            ->whereIn('conversion_type', ['purchase', 'renewal', 'recurring', 'subscription_renewal'])
             ->where('customer_type', $customerType)
             ->where('customer_id', $customerId);
 
@@ -1144,21 +1284,6 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
         }
 
         return $query;
-    }
-
-    private function priorRenewalConversionQuery(
-        ?string $ownerType,
-        ?string $ownerId,
-        string $renewalReference,
-        CarbonImmutable $occurredAt,
-    ): ?AffiliateConversion {
-        return $this->priorConversionQuery($ownerType, $ownerId)
-            ->where('external_reference', $renewalReference)
-            ->where(function (Builder $query) use ($occurredAt): void {
-                $query->whereNull('occurred_at')->orWhere('occurred_at', '<=', $occurredAt);
-            })
-            ->orderBy('id')
-            ->first();
     }
 
     /** @return Builder<AffiliateConversion> */

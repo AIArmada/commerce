@@ -262,11 +262,18 @@ conversion, and consumes one use only when the conversion row is newly created. 
 stores only the assignment reference — customer and billing records stay in their owning
 packages. Native commission rules receive the authoritative event classification in their
 pricing context (`conversion_type`, `event_type`, `is_first_purchase`, `is_repeat_purchase`,
-`is_renewal`, `is_recurring`, `purchase_type`, and `renewal_of`). First, repeat, and renewal
-pricing is derived from the stored customer identity, prior conversions in the same owner
-and program scope, and validated `renewal_of` references; `first_purchase` and `recurring`
-rule types only match their respective classification. Caller-supplied booleans do not
-override that evidence.
+`is_renewal`, `is_recurring`, `purchase_type`, `renewal_of`, classification source/evidence,
+and explicitly named first/repeat *affiliate-conversion* fields). First, repeat, and renewal
+pricing is resolved through the `ConversionClassificationReader` contract and authoritative
+`ConversionClassificationEvidence`: the native Orders integration derives purchase history
+from qualifying paid owner/customer orders before the event (excluding the same order) and
+validates `renewal_of` against a prior qualifying order for that customer. Generic events use
+the fail-closed null reader by default, leaving the classification `unknown` and the
+first/repeat/renewal flags unset so first-purchase and recurring rules do not match without
+authoritative evidence. Leads or other non-purchase events, prior `AffiliateConversion` rows,
+unattributed orders, and unverified subscription/renewal claims never establish a first
+merchant purchase or renewal; `first_purchase` and `recurring` rule types only match their
+respective validated classification, and caller-supplied booleans do not override evidence.
 
 ### Qualification, Maturity, and Budgets
 
@@ -290,8 +297,14 @@ a delayed event carrying an older version never overwrites a newer limit. When a
 ceiling cannot cover the full request, nothing is partially committed: the conversion keeps
 its full earned commission and records `budget_exhausted`, `budget_currency`,
 `budget_requested_minor`, `budget_committed_minor`, and `budget_shortfall_minor` metadata
-plus decision evidence. Rejection, reversal, and line refunds release commitments (count
-ceilings release on full release).
+plus decision evidence. Each conversion freezes its original budget-currency reservation in
+`budget_reserved_minor`. Line refunds and other partial correction adjustments compute a
+cumulative release target from that frozen reservation in budget currency using deterministic
+integer arithmetic (half-up) over the net reversed commission; releasing is never based on
+the shrinking remaining committed balance, so successive partial refunds reach the full
+reservation exactly, including under FX conversion. Full commission/value reversal, full line
+refund, rejection, void, or reversal releases any remaining commitment and the committed count
+(including zero-commission count-only events); replays are idempotent.
 
 ### Decision Records and Reconciliation
 

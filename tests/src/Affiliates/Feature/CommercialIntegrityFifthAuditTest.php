@@ -17,7 +17,12 @@ use AIArmada\Affiliates\Features\Commissions\Models\AffiliateCommissionRule;
 use AIArmada\Affiliates\Features\Conversions\Actions\ApplyConversionAccounting;
 use AIArmada\Affiliates\Features\Conversions\Api\CartConversionRecording;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionAdministration;
+use AIArmada\Affiliates\Features\Conversions\Api\ConversionClassificationEvidence;
+use AIArmada\Affiliates\Features\Conversions\Api\ConversionClassificationQuery;
+use AIArmada\Affiliates\Features\Conversions\Api\ConversionClassificationReader;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionDecisionReader;
+use AIArmada\Affiliates\Features\Conversions\Api\PurchaseHistoryStatus;
+use AIArmada\Affiliates\Features\Conversions\Api\RenewalEvidenceRecord;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateBudgetCommitment;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
@@ -199,6 +204,24 @@ test('native rule pricing classifies first repeat and renewal purchases from eve
         'is_active' => true,
     ]);
 
+    app()->instance(ConversionClassificationReader::class, new class implements ConversionClassificationReader
+    {
+        public function resolve(ConversionClassificationQuery $query): ?ConversionClassificationEvidence
+        {
+            return match ($query->eventReference) {
+                'FIFTH-CLS-1' => new ConversionClassificationEvidence('fifth-history', PurchaseHistoryStatus::First, evidenceReference: 'history:1'),
+                'FIFTH-CLS-2' => new ConversionClassificationEvidence('fifth-history', PurchaseHistoryStatus::Repeat, evidenceReference: 'history:2'),
+                'FIFTH-CLS-3' => new ConversionClassificationEvidence(
+                    'fifth-history',
+                    PurchaseHistoryStatus::Repeat,
+                    new RenewalEvidenceRecord('FIFTH-CLS-1', 'sub-fifth', 'renewal:1'),
+                    'history:3',
+                ),
+                default => new ConversionClassificationEvidence('fifth-history', PurchaseHistoryStatus::First, evidenceReference: 'history:4'),
+            };
+        }
+    });
+
     $base = CarbonImmutable::parse('2026-06-01T10:00:00Z');
     $payload = ['customer_type' => 'user', 'customer_id' => 'fifth-cust', 'occurred_at' => $base];
     $first = fifthAuditRecord($affiliate, $program, 'FIFTH-CLS-1', $payload);
@@ -223,16 +246,19 @@ test('native rule pricing classifies first repeat and renewal purchases from eve
     expect($first?->commissionMinor)->toBe(2000)
         ->and($repeat?->commissionMinor)->toBe(2500)
         ->and($renewal?->commissionMinor)->toBe(3000)
-        ->and($spoofed?->commissionMinor)->toBe(2000);
+        ->and($spoofed?->commissionMinor)->toBe(1000);
 
     $stored = AffiliateConversion::query()->findOrFail($first->id);
     $decision = app(ConversionDecisionReader::class)->decisionFor((string) $renewal->id);
+    $spoofedDecision = app(ConversionDecisionReader::class)->decisionFor((string) $spoofed->id);
 
     expect($stored->customer_type)->toBe('user')
         ->and($stored->customer_id)->toBe('fifth-cust')
         ->and($decision->snapshot['pricing_context']['is_renewal'] ?? null)->toBeTrue()
         ->and($decision->snapshot['pricing_context']['is_first_purchase'] ?? null)->toBeFalse()
-        ->and($decision->snapshot['renewal_of'] ?? null)->toBe('FIFTH-CLS-1');
+        ->and($decision->snapshot['renewal_of'] ?? null)->toBe('FIFTH-CLS-1')
+        ->and($spoofedDecision->snapshot['pricing_context']['purchase_classification'] ?? null)->toBe('unknown')
+        ->and($spoofedDecision->snapshot['pricing_context']['is_renewal'] ?? null)->toBeNull();
 });
 
 test('first purchase rule types only price genuine first purchases', function (): void {
@@ -249,6 +275,18 @@ test('first purchase rule types only price genuine first purchases', function ()
         'commission_value' => 4000,
         'is_active' => true,
     ]);
+
+    app()->instance(ConversionClassificationReader::class, new class implements ConversionClassificationReader
+    {
+        public function resolve(ConversionClassificationQuery $query): ?ConversionClassificationEvidence
+        {
+            return new ConversionClassificationEvidence(
+                'fifth-history',
+                $query->eventReference === 'FIFTH-TYPED-1' ? PurchaseHistoryStatus::First : PurchaseHistoryStatus::Repeat,
+                evidenceReference: 'typed-history',
+            );
+        }
+    });
 
     $first = fifthAuditRecord($affiliate, $program, 'FIFTH-TYPED-1', [
         'customer_type' => 'user',

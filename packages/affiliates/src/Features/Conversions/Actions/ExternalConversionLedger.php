@@ -21,6 +21,7 @@ use AIArmada\Affiliates\Features\Attribution\Api\VerifiedMerchantEvent;
 use AIArmada\Affiliates\Features\Commissions\Api\CommissionRuleCalculation;
 use AIArmada\Affiliates\Features\Commissions\Api\CommissionSchedule;
 use AIArmada\Affiliates\Features\Conversions\Api\AcceptedExternalConversionAuthorization;
+use AIArmada\Affiliates\Features\Conversions\Api\BudgetCommitmentGuard;
 use AIArmada\Affiliates\Features\Conversions\Api\VerifiedServicePosting;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateBalance;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
@@ -593,6 +594,7 @@ final readonly class ExternalConversionLedger implements MerchantLedger, Verifie
 
             if ($adjustment->wasRecentlyCreated) {
                 $this->accounting->applyAdjustment($adjustment, $locked);
+                app(BudgetCommitmentGuard::class)->syncAdjustmentRelease((string) $locked->getKey());
             }
 
             return self::toPostedConversion($adjustment->refresh());

@@ -8,6 +8,8 @@ use AIArmada\Affiliates\Features\Conversions\Api\BudgetCommitmentGuard;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateBudgetCommitment;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Support\RevenueVolume;
+use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use InvalidArgumentException;
@@ -15,6 +17,8 @@ use LogicException;
 
 final readonly class CommitConversionBudget implements BudgetCommitmentGuard
 {
+    private const array EFFECTIVE_ADJUSTMENT_STATUSES = ['pending', 'qualified', 'approved', 'paid'];
+
     public function commitForConversion(
         ?string $programId,
         string $affiliateId,
@@ -160,67 +164,165 @@ final readonly class CommitConversionBudget implements BudgetCommitmentGuard
                 return;
             }
 
-            $occurredAt = $conversion->occurred_at !== null
-                ? CarbonImmutable::instance($conversion->occurred_at)
-                : CarbonImmutable::now();
-            $campaignKey = is_string($conversion->metadata['campaign_key'] ?? null) ? $conversion->metadata['campaign_key'] : null;
-            $primary = AffiliateBudgetCommitment::query()
+            $this->applyRelease($conversion, $release, $fullRelease, $committedMinor, $committedCount);
+        }, attempts: 3);
+    }
+
+    public function syncAdjustmentRelease(string $conversionId, bool $forceFullRelease = false): void
+    {
+        $connection = (new AffiliateConversion)->getConnection();
+
+        $connection->transaction(function () use ($conversionId, $forceFullRelease): void {
+            $conversion = AffiliateConversion::forOwner()->whereKey($conversionId)->lockForUpdate()->first();
+
+            if ($conversion === null || $conversion->budget_commitment_id === null) {
+                return;
+            }
+
+            $committedMinor = max(0, (int) $conversion->budget_committed_minor);
+            $committedCount = max(0, (int) ($conversion->budget_committed_count ?? 0));
+
+            if ($committedCount === 0 && $committedMinor > 0) {
+                $committedCount = 1;
+            }
+
+            if ($committedMinor <= 0 && $committedCount <= 0) {
+                return;
+            }
+
+            $originalCommission = max(0, (int) $conversion->commission_minor);
+            $originalReserved = max(0, (int) $conversion->budget_reserved_minor, $committedMinor);
+            $originalValue = max(0, (int) $conversion->value_minor);
+            $adjustments = AffiliateConversion::query()
+                ->withoutOwnerScope()
+                ->where('parent_conversion_id', $conversion->getKey())
+                ->where('conversion_type', 'adjustment')
+                ->whereIn('status', self::EFFECTIVE_ADJUSTMENT_STATUSES)
+                ->whereRaw('UPPER(commission_currency) = ?', [mb_strtoupper((string) $conversion->commission_currency)]);
+
+            if ($conversion->owner_type === null || $conversion->owner_id === null) {
+                $adjustments->whereNull('owner_type')->whereNull('owner_id');
+            } else {
+                $adjustments->where('owner_type', $conversion->owner_type)
+                    ->where('owner_id', (string) $conversion->owner_id);
+            }
+
+            $adjustments = $adjustments
+                ->whereRaw('payer_reference IS NOT DISTINCT FROM ?', [$conversion->payer_reference])
+                ->get(['commission_minor', 'value_minor']);
+            $adjustmentCommission = 0;
+            $adjustmentValue = 0;
+
+            foreach ($adjustments as $adjustment) {
+                $adjustmentCommission += (int) $adjustment->commission_minor;
+                $adjustmentValue += (int) $adjustment->value_minor;
+            }
+
+            $reversedCommission = min($originalCommission, max(0, -$adjustmentCommission));
+            $reversedValue = min($originalValue, max(0, -$adjustmentValue));
+            $fullByCommission = $originalCommission > 0 && $reversedCommission >= $originalCommission;
+            $fullByValue = $originalCommission === 0
+                && ($forceFullRelease
+                    || ($originalValue > 0 && $reversedValue >= $originalValue));
+            $fullRelease = $forceFullRelease || $fullByCommission || $fullByValue;
+
+            if ($fullRelease) {
+                $release = $committedMinor;
+            } else {
+                $targetRelease = $originalCommission <= 0
+                    ? 0
+                    : $this->proportionalRelease($originalReserved, $reversedCommission, $originalCommission);
+                $alreadyReleased = max(0, $originalReserved - $committedMinor);
+                $release = min($committedMinor, max(0, $targetRelease - $alreadyReleased));
+            }
+
+            if (! $fullRelease && $release <= 0) {
+                return;
+            }
+
+            $this->applyRelease($conversion, $release, $fullRelease, $committedMinor, $committedCount);
+        }, attempts: 3);
+    }
+
+    private function applyRelease(
+        AffiliateConversion $conversion,
+        int $release,
+        bool $fullRelease,
+        int $committedMinor,
+        int $committedCount,
+    ): void {
+        $occurredAt = $conversion->occurred_at !== null
+            ? CarbonImmutable::instance($conversion->occurred_at)
+            : CarbonImmutable::now();
+        $campaignKey = is_string($conversion->metadata['campaign_key'] ?? null) ? $conversion->metadata['campaign_key'] : null;
+        $primary = AffiliateBudgetCommitment::query()
+            ->forOwner(includeGlobal: true)
+            ->whereKey($conversion->budget_commitment_id)
+            ->lockForUpdate()
+            ->first();
+        $budgetCurrency = $primary !== null
+            ? (string) $primary->currency
+            : mb_strtoupper((string) $conversion->commission_currency);
+        $periodType = $primary !== null && $primary->period_type !== ''
+            ? (string) $primary->period_type
+            : ($primary !== null && $primary->period_start === '2000-01-01' ? 'lifetime' : 'monthly');
+        $period = $this->periodFor($occurredAt, $periodType);
+        $scopes = $this->scopes($conversion->affiliate_program_id, (string) $conversion->affiliate_id, $campaignKey, []);
+        $scopeRows = [];
+
+        if ($primary !== null) {
+            $scopeRows[] = $primary;
+        }
+
+        foreach ($scopes as $scope) {
+            $row = AffiliateBudgetCommitment::query()
                 ->forOwner(includeGlobal: true)
-                ->whereKey($conversion->budget_commitment_id)
+                ->where('scope_type', $scope['scope_type'])
+                ->where('scope_key', $scope['scope_key'])
+                ->where('currency', $budgetCurrency)
+                ->where('period_start', $period[0])
+                ->where('period_end', $period[1])
                 ->lockForUpdate()
                 ->first();
-            $budgetCurrency = $primary !== null
-                ? (string) $primary->currency
-                : mb_strtoupper((string) $conversion->commission_currency);
-            $periodType = $primary !== null && $primary->period_type !== ''
-                ? (string) $primary->period_type
-                : ($primary !== null && $primary->period_start === '2000-01-01' ? 'lifetime' : 'monthly');
-            $period = $this->periodFor($occurredAt, $periodType);
-            $scopes = $this->scopes($conversion->affiliate_program_id, (string) $conversion->affiliate_id, $campaignKey, []);
-            $scopeRows = [];
 
-            if ($primary !== null) {
-                $scopeRows[] = $primary;
+            if ($row !== null && ! in_array((string) $row->getKey(), array_map(static fn (AffiliateBudgetCommitment $r): string => (string) $r->getKey(), $scopeRows), true)) {
+                $scopeRows[] = $row;
             }
+        }
 
-            foreach ($scopes as $scope) {
-                $row = AffiliateBudgetCommitment::query()
-                    ->forOwner(includeGlobal: true)
-                    ->where('scope_type', $scope['scope_type'])
-                    ->where('scope_key', $scope['scope_key'])
-                    ->where('currency', $budgetCurrency)
-                    ->where('period_start', $period[0])
-                    ->where('period_end', $period[1])
-                    ->lockForUpdate()
-                    ->first();
-
-                if ($row !== null && ! in_array((string) $row->getKey(), array_map(static fn (AffiliateBudgetCommitment $r): string => (string) $r->getKey(), $scopeRows), true)) {
-                    $scopeRows[] = $row;
-                }
-            }
-
-            foreach ($scopeRows as $row) {
-                $attributes = [
-                    'released_minor' => min((int) $row->released_minor + $release, (int) $row->committed_minor),
-                ];
-
-                if ($fullRelease) {
-                    $attributes['committed_count'] = max(0, (int) $row->committed_count - $committedCount);
-                }
-
-                $row->forceFill($attributes)->save();
-            }
-
-            $conversionAttributes = [
-                'budget_committed_minor' => max(0, $committedMinor - $release),
+        foreach ($scopeRows as $row) {
+            $attributes = [
+                'released_minor' => min((int) $row->released_minor + $release, (int) $row->committed_minor),
             ];
 
             if ($fullRelease) {
-                $conversionAttributes['budget_committed_count'] = 0;
+                $attributes['committed_count'] = max(0, (int) $row->committed_count - $committedCount);
             }
 
-            $conversion->forceFill($conversionAttributes)->save();
-        }, attempts: 3);
+            $row->forceFill($attributes)->save();
+        }
+
+        $conversionAttributes = [
+            'budget_committed_minor' => max(0, $committedMinor - $release),
+        ];
+
+        if ($fullRelease) {
+            $conversionAttributes['budget_committed_count'] = 0;
+        }
+
+        $conversion->forceFill($conversionAttributes)->save();
+    }
+
+    private function proportionalRelease(int $reservedMinor, int $reversedCommission, int $originalCommission): int
+    {
+        if ($originalCommission < 1) {
+            throw new LogicException('Proportional budget release requires a positive original commission.');
+        }
+
+        return BigDecimal::of($reservedMinor)
+            ->multipliedBy($reversedCommission)
+            ->dividedBy($originalCommission, 0, RoundingMode::HalfUp)
+            ->toInt();
     }
 
     /** @return array{commitment_id: null, committed_minor: 0, committed_count: 0, exhausted: false, currency: string, requested_minor: 0, shortfall_minor: 0} */
