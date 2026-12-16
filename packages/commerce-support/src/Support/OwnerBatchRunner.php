@@ -26,10 +26,6 @@ final class OwnerBatchRunner
 
     public function run(callable $callback): mixed
     {
-        if ($this->isOwnerDisabled()) {
-            return $callback();
-        }
-
         if (OwnerContext::isExplicitGlobal()) {
             return $callback();
         }
@@ -39,7 +35,7 @@ final class OwnerBatchRunner
             return $callback();
         }
 
-        $owners = $this->discoverOwners();
+        $owners = $this->isOwnerDisabled() ? collect() : $this->discoverOwners();
 
         if ($owners->isEmpty()) {
             return OwnerContext::withOwner(null, $callback);
@@ -53,10 +49,6 @@ final class OwnerBatchRunner
      */
     public function forEach(callable $callback): Collection
     {
-        if ($this->isOwnerDisabled()) {
-            return collect([$callback()]);
-        }
-
         if (OwnerContext::isExplicitGlobal()) {
             return collect([$callback()]);
         }
