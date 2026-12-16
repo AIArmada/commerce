@@ -322,6 +322,21 @@ class AffiliateConversion extends Model
                 throw new LogicException('Conversion accepted policy and customer assignment references are immutable.');
             }
 
+            if ($conversion->getOriginal('program_policy_version_id') !== null && $conversion->getOriginal('mature_at') !== null
+                && $conversion->isDirty('mature_at') && ! ($conversion->getOriginal('qualified_at') === null && $conversion->qualified_at !== null)) {
+                throw new LogicException('Accepted conversion maturity time is immutable.');
+            }
+
+            $originalMetadata = $conversion->getOriginal('metadata') ?? [];
+            $metadata = $conversion->metadata ?? [];
+
+            foreach (['native_order_commission', 'order_id', 'native_order_owner_type', 'native_order_owner_id'] as $key) {
+                if ((($originalMetadata['native_order_commission'] ?? false) === true || ($metadata['native_order_commission'] ?? false) === true)
+                    && ($originalMetadata[$key] ?? null) !== ($metadata[$key] ?? null)) {
+                    throw new LogicException('Native order commission identity is immutable.');
+                }
+            }
+
             if ($conversion->getOriginal('qualified_at') !== null && $conversion->isDirty('qualified_at')) {
                 throw new LogicException('Conversion qualification time is immutable once recorded.');
             }
@@ -377,9 +392,14 @@ class AffiliateConversion extends Model
 
             $status = self::resolveStatus($conversion);
 
-            if (($status->equals(ApprovedConversion::class) || $status->equals(PaidConversion::class))
-                && ($reason = app(ConversionPolicyGate::class)->payoutBlockReason($conversion, CarbonImmutable::now())) !== null) {
-                throw new LogicException('Conversion approval blocked by accepted policy: ' . $reason);
+            if ($status->equals(ApprovedConversion::class) || $status->equals(PaidConversion::class)) {
+                $reason = app(ConversionPolicyGate::class)->payoutBlockReason($conversion, CarbonImmutable::now());
+                $recordingHeldAdjustment = $conversion->conversion_type === 'adjustment' && ! $conversion->exists
+                    && $status->equals(ApprovedConversion::class) && is_string($reason) && str_starts_with($reason, 'maturity hold:');
+
+                if ($reason !== null && ! $recordingHeldAdjustment) {
+                    throw new LogicException('Conversion approval blocked by accepted policy: ' . $reason);
+                }
             }
 
             if ($status->equals(ApprovedConversion::class)) {
