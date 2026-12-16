@@ -19,36 +19,40 @@ final readonly class ReverseLinesForOrderRefund
 
     public function handle(OrderRefundRecorded $event): void
     {
-        $refund = OrderRefund::query()->where('order_id', $event->order->getKey())->find($event->refundId);
-
-        if ($refund === null) {
-            return;
-        }
-
-        $metadata = is_array($refund->metadata) ? $refund->metadata : [];
-        $rawLines = $metadata['affiliate_lines'] ?? null;
-
-        if (! is_array($rawLines) || $rawLines === []) {
-            return;
-        }
-
-        $lines = [];
-
-        foreach ($rawLines as $line) {
-            if (! is_array($line) || ! is_string($line['order_line_key'] ?? null) || ! is_int($line['quantity'] ?? null)) {
-                throw new InvalidArgumentException('Refund line evidence requires order_line_key and quantity.');
-            }
-
-            $lines[] = [
-                'order_line_key' => $line['order_line_key'],
-                'quantity' => $line['quantity'],
-            ];
-        }
-
         $order = $event->order;
         $owner = OwnerContext::fromTypeAndId($event->owner_type, $event->owner_id);
 
-        OwnerContext::withOwner($owner, function () use ($order, $lines, $event): void {
+        OwnerContext::withOwner($owner, function () use ($order, $event): void {
+            $refund = OrderRefund::query()
+                ->where('order_id', $order->getKey())
+                ->whereRaw('owner_type IS NOT DISTINCT FROM ?', [$event->owner_type])
+                ->whereRaw('owner_id IS NOT DISTINCT FROM ?', [$event->owner_id])
+                ->find($event->refundId);
+
+            if ($refund === null) {
+                return;
+            }
+
+            $metadata = is_array($refund->metadata) ? $refund->metadata : [];
+            $rawLines = $metadata['affiliate_lines'] ?? null;
+
+            if (! is_array($rawLines) || $rawLines === []) {
+                return;
+            }
+
+            $lines = [];
+
+            foreach ($rawLines as $line) {
+                if (! is_array($line) || ! is_string($line['order_line_key'] ?? null) || ! is_int($line['quantity'] ?? null)) {
+                    throw new InvalidArgumentException('Refund line evidence requires order_line_key and quantity.');
+                }
+
+                $lines[] = [
+                    'order_line_key' => $line['order_line_key'],
+                    'quantity' => $line['quantity'],
+                ];
+            }
+
             $conversions = AffiliateConversion::query()
                 ->forOwner(includeGlobal: true)
                 ->where('metadata->native_order_commission', true)
