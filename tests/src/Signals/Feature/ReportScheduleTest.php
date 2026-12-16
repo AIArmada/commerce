@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\Signals\SignalsTransactionTestCase;
+use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
+use AIArmada\CommerceSupport\Exceptions\NoCurrentOwnerException;
+use AIArmada\CommerceSupport\Support\NullOwnerResolver;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Signals\Contracts\ReportReadyTransport;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Reporting\Actions\ProcessReportExports;
@@ -18,6 +22,24 @@ use Illuminate\Support\Facades\Gate;
 uses(SignalsTransactionTestCase::class);
 
 afterEach(fn () => CarbonImmutable::setTestNow());
+
+it('processes report exports from the scheduler without an owner when scoping is disabled', function (?bool $enabled): void {
+    config()->set('commerce-support.owner.enabled', false);
+    config()->set('signals.owner.enabled', $enabled);
+    OwnerContext::flushState();
+    app()->instance(OwnerResolverInterface::class, new NullOwnerResolver);
+
+    expect(OwnerContext::resolve())->toBeNull()
+        ->and(OwnerContext::hasOverride())->toBeFalse()
+        ->and(fn () => app(ProcessReportSchedules::class)->run())->toThrow(NoCurrentOwnerException::class);
+
+    $this->artisan('signals:process-report-exports')
+        ->expectsOutput('{"scheduled":0,"schedule_retry":0,"schedule_disabled":0,"ready":0,"retry":0,"failed":0,"expired":0,"notification_sent":0,"notification_retry":0,"notification_failed":0}')
+        ->assertSuccessful();
+
+    expect(OwnerContext::resolve())->toBeNull()
+        ->and(OwnerContext::hasOverride())->toBeFalse();
+})->with([[false], [null]]);
 
 it('delivers a scheduled local-calendar report once and stops when permission is revoked', function (): void {
     CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-10-01T12:00:00Z'));
