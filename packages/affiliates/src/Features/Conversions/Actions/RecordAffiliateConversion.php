@@ -396,7 +396,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
 
             $owner = OwnerContext::fromTypeAndId($ownerType, $ownerId);
 
-            $outcome = OwnerContext::withOwner($owner, function () use ($idempotencyKey, $affiliate, $subtotalMinor, $totalMinor, $payload, $attribution, $beneficiary, $weight, $affiliateId, $portionRevenue, $conversionType, $eventType, $externalReference, $channel, $autoApprove, $statusEnum, $explicitIdempotencyKey, $cart, $ownerType, $ownerId, $lineCalculation, $eligibleLineBasis, $policySnapshot, $occurredAt, $customerAssignment, $frozenAttribution, $maturityDays, $primaryResolved, $portionCommissionsByAffiliate, $portionLinesByAffiliate, $portionBasisByAffiliate, $commissionWeights, $weightIndices, $pricingContext, $customerType, $customerId, $programId): array {
+            $outcome = OwnerContext::withOwner($owner, function () use ($idempotencyKey, $affiliate, $subtotalMinor, $totalMinor, $payload, $attribution, $beneficiary, $weight, $affiliateId, $portionRevenue, $conversionType, $eventType, $externalReference, $channel, $autoApprove, $statusEnum, $explicitIdempotencyKey, $cart, $ownerType, $ownerId, $lineCalculation, $eligibleLineBasis, $policySnapshot, $occurredAt, $customerAssignment, $frozenAttribution, $maturityDays, $primaryResolved, $portionCommissionsByAffiliate, $portionLinesByAffiliate, $portionBasisByAffiliate, $commissionWeights, $weightValues, $weightIndices, $pricingContext, $customerType, $customerId, $programId): array {
                 $existing = AffiliateConversion::query()->forOwner(includeGlobal: true)
                     ->where('idempotency_key', $idempotencyKey)->first();
 
@@ -595,6 +595,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
                     'currency' => mb_strtoupper((string) ($payload['commission_currency'] ?? $affiliate->currency)),
                     'weight' => $weight,
                     'allocation_weights' => $commissionWeights,
+                    'revenue_allocation_weights' => $weightValues,
                     'allocation_index' => $weightIndices[$affiliateId],
                     'fx_evidence' => [
                         'rate_to_base' => $conversion->commission_rate_to_base !== null ? (string) $conversion->commission_rate_to_base : null,
@@ -884,7 +885,11 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
         foreach ($lineCalculation['lines'] as $line) {
             $key = (string) $line['key'];
             $keys[] = $key;
-            $basis = (bool) ($line['is_eligible'] ?? false) ? (int) ($line['basis_minor'] ?? 0) : 0;
+            if (! $line['is_eligible']) {
+                continue;
+            }
+
+            $basis = (int) $line['basis_minor'];
 
             $engineLines[] = [
                 'key' => $key,
@@ -896,6 +901,10 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
                     'category' => $line['category'] ?? null,
                 ],
             ];
+        }
+
+        if ($engineLines === []) {
+            return ['commission_minor' => 0, 'calculation' => null, 'mode' => 'non_commercial', 'mode_params' => [], 'line_commissions' => null];
         }
 
         $components = $this->ruleEngine->calculateLineComponents(
@@ -947,7 +956,11 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
                 $largestBasis = -1;
 
                 foreach ($lineCalculation['lines'] as $index => $line) {
-                    $basis = (bool) ($line['is_eligible'] ?? false) ? (int) ($line['basis_minor'] ?? 0) : 0;
+                    if (! $line['is_eligible']) {
+                        continue;
+                    }
+
+                    $basis = (int) $line['basis_minor'];
 
                     if ($basis > $largestBasis) {
                         $largestBasis = $basis;

@@ -415,6 +415,7 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
                 'volume_minor' => $volume,
                 'rule_id' => $ruleId,
                 'commission_type' => $baseType->value,
+                'commission_value' => $baseValue,
             ];
         }
 
