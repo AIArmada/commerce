@@ -43,6 +43,13 @@ $tables = [
     'credentials' => $tablePrefix . 'credentials',
     'ownership_capabilities' => $tablePrefix . 'ownership_capabilities',
     'claims' => $tablePrefix . 'claims',
+    'program_policy_versions' => $tablePrefix . 'program_policy_versions',
+    'policy_acceptances' => $tablePrefix . 'policy_acceptances',
+    'customer_assignments' => $tablePrefix . 'customer_assignments',
+    'conversion_lines' => $tablePrefix . 'conversion_lines',
+    'budget_commitments' => $tablePrefix . 'budget_commitments',
+    'conversion_decisions' => $tablePrefix . 'conversion_decisions',
+    'reconciliation_discrepancies' => $tablePrefix . 'reconciliation_discrepancies',
 ];
 
 return [
@@ -134,6 +141,16 @@ return [
         'default_rate' => env('AFFILIATES_DEFAULT_COMMISSION_RATE', 1000),
         'minimum_minor' => env('AFFILIATES_MINIMUM_COMMISSION_MINOR', 0),
         'maximum_minor' => env('AFFILIATES_MAXIMUM_COMMISSION_MINOR'),
+        'line_pricing' => [
+            'enabled' => env('AFFILIATES_LINE_PRICING_ENABLED', true),
+            'include_discount' => true,
+            'include_tax' => false,
+            'include_shipping' => false,
+        ],
+    ],
+
+    'customer_attribution' => [
+        'require_consent' => env('AFFILIATES_CUSTOMER_ATTRIBUTION_REQUIRE_CONSENT', true),
     ],
 
     'payouts' => [

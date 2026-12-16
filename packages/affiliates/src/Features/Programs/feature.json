@@ -7,7 +7,9 @@
     "table:affiliate_programs",
     "table:affiliate_program_tiers",
     "table:affiliate_program_creatives",
-    "table:affiliate_creative_asset_cleanups"
+    "table:affiliate_creative_asset_cleanups",
+    "table:affiliate_program_policy_versions",
+    "table:affiliate_policy_acceptances"
   ],
   "exports": [
     "FeatureServiceProvider.php",

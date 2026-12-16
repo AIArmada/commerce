@@ -48,6 +48,10 @@ use Spatie\ModelStates\HasStates;
  * @property string|null $affiliate_program_id
  * @property string|null $participation_grant_id
  * @property string|null $accepted_external_leg_id
+ * @property string|null $program_policy_version_id
+ * @property string|null $customer_assignment_id
+ * @property string|null $budget_commitment_id
+ * @property int $budget_committed_minor
  * @property string|null $subject_type
  * @property string|null $subject_key
  * @property string|null $subject_id
@@ -87,6 +91,8 @@ use Spatie\ModelStates\HasStates;
  * @property CarbonInterface|null $rejected_at
  * @property CarbonInterface|null $reversed_at
  * @property CarbonInterface|null $paid_at
+ * @property CarbonInterface|null $qualified_at
+ * @property CarbonInterface|null $mature_at
  * @property CarbonInterface|null $created_at
  * @property CarbonInterface|null $updated_at
  */
@@ -108,6 +114,10 @@ class AffiliateConversion extends Model
         'affiliate_attribution_id',
         'affiliate_payout_id',
         'affiliate_program_id',
+        'program_policy_version_id',
+        'customer_assignment_id',
+        'budget_commitment_id',
+        'budget_committed_minor',
         'subject_type',
         'subject_key',
         'subject_id',
@@ -140,6 +150,8 @@ class AffiliateConversion extends Model
         'channel',
         'metadata',
         'occurred_at',
+        'qualified_at',
+        'mature_at',
         'approved_at',
         'rejected_at',
         'reversed_at',
@@ -156,6 +168,18 @@ class AffiliateConversion extends Model
     public function children(): HasMany
     {
         return $this->hasMany(self::class, 'parent_conversion_id');
+    }
+
+    /** @return HasMany<AffiliateConversionLine, $this> */
+    public function lines(): HasMany
+    {
+        return $this->hasMany(AffiliateConversionLine::class, 'conversion_id');
+    }
+
+    /** @return BelongsTo<AffiliateConversionDecision, $this> */
+    public function decision(): BelongsTo
+    {
+        return $this->belongsTo(AffiliateConversionDecision::class, 'conversion_id');
     }
 
     public function toData(): AffiliateConversionData
@@ -274,6 +298,14 @@ class AffiliateConversion extends Model
                 throw new LogicException('Conversion legal payer is immutable.');
             }
 
+            if ($conversion->isDirty(['program_policy_version_id', 'customer_assignment_id'])) {
+                throw new LogicException('Conversion accepted policy and customer assignment references are immutable.');
+            }
+
+            if ($conversion->getOriginal('qualified_at') !== null && $conversion->isDirty('qualified_at')) {
+                throw new LogicException('Conversion qualification time is immutable once recorded.');
+            }
+
             if ($conversion->isDirty(['participation_grant_id', 'accepted_external_leg_id']) || ($conversion->accepted_external_leg_id !== null && $conversion->isDirty(['affiliate_id', 'affiliate_program_id', 'affiliate_link_id', 'affiliate_promotion_code_id', 'source_scope', 'source_ref', 'external_reference', 'event_type', 'origin', 'idempotency_key', 'owner_id', 'owner_type', 'occurred_at']))) {
                 throw new LogicException('Accepted external participation identity is immutable.');
             }
@@ -333,6 +365,10 @@ class AffiliateConversion extends Model
             } elseif ($status->equals(ReversedConversion::class)) {
                 $conversion->reversed_at ??= CarbonImmutable::now();
             }
+
+            if ($status->equals(QualifiedConversion::class)) {
+                $conversion->qualified_at ??= CarbonImmutable::now();
+            }
         });
     }
 
@@ -357,6 +393,9 @@ class AffiliateConversion extends Model
             'commission_override' => 'array',
             'upline_levels' => 'array',
             'occurred_at' => 'immutable_datetime',
+            'qualified_at' => 'immutable_datetime',
+            'mature_at' => 'immutable_datetime',
+            'budget_committed_minor' => 'integer',
             'approved_at' => 'immutable_datetime',
             'rejected_at' => 'immutable_datetime',
             'reversed_at' => 'immutable_datetime',

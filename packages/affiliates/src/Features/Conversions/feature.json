@@ -3,7 +3,11 @@
   "name": "Conversions",
   "owns": [
     "table:affiliate_conversions",
-    "table:affiliate_balances"
+    "table:affiliate_balances",
+    "table:affiliate_conversion_lines",
+    "table:affiliate_budget_commitments",
+    "table:affiliate_conversion_decisions",
+    "table:affiliate_reconciliation_discrepancies"
   ],
   "exports": [
     "FeatureServiceProvider.php",
