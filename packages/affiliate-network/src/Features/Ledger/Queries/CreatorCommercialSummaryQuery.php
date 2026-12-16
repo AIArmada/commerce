@@ -57,8 +57,7 @@ final readonly class CreatorCommercialSummaryQuery
         $unknown = [];
         $overpaidTotals = [];
         $paid = [];
-        $visibleRoots = [];
-        $verifiedReferences = [];
+        $visibleRoots = (clone $legs)->whereNull('parent_leg_id')->get()->keyBy('id');
         $duplicateCounts = [];
 
         foreach ($obligations as $obligation) {
@@ -68,13 +67,11 @@ final readonly class CreatorCommercialSummaryQuery
             $partialPaid[$currency] = ($partialPaid[$currency] ?? 0) + ($obligation->partialPaid ? $obligation->verifiedPaidMinor : 0);
             $unknown[$currency] = ($unknown[$currency] ?? false) || $obligation->paidEvidenceUnknown;
             $overpaidTotals[$currency] = ($overpaidTotals[$currency] ?? 0) + $obligation->overpaidMinor;
-            $visibleRoots[$obligation->legId] = $obligation;
 
             if ($obligation->payoutOperator === PayoutOperator::HostManual) {
                 $paid[$currency] = ($paid[$currency] ?? 0) + $obligation->verifiedPaidMinor;
 
                 $references = array_count_values($obligation->paymentReferences);
-                $verifiedReferences[$obligation->legId] = $references;
 
                 foreach ($references as $count) {
                     if ($count > 1) {
@@ -85,30 +82,31 @@ final readonly class CreatorCommercialSummaryQuery
         }
 
         foreach (CreatorPayment::query()->where('affiliate_id', $affiliateId)->lazyById(500) as $payment) {
-            $root = $visibleRoots[$payment->leg_id] ?? null;
+            $root = $visibleRoots->get($payment->leg_id);
             $paymentCurrency = mb_strtoupper($payment->currency);
 
-            if ($root === null || $root->payoutOperator !== PayoutOperator::HostManual
-                || $root->siteId !== $payment->site_id || $root->currency !== $paymentCurrency
-                || ! isset($verifiedReferences[$payment->leg_id][$payment->reference])) {
+            if (! $root instanceof NetworkConversionLeg || ! $payment->matchesLeg($root)) {
                 $unmatched[$paymentCurrency] = ($unmatched[$paymentCurrency] ?? 0) + $payment->amount_minor;
             }
         }
 
         $summaries = [];
 
-        foreach ($rows as $row) {
-            $currency = mb_strtoupper((string) $row->currency);
+        $rowsByCurrency = $rows->keyBy('currency');
+        $currencies = array_unique([...$rowsByCurrency->keys()->all(), ...array_keys($unmatched)]);
+
+        foreach ($currencies as $currency) {
+            $row = $rowsByCurrency->get($currency);
             $summaries[$currency] = new CreatorCommercialSummary(
                 currency: $currency,
-                pendingMinor: (int) $row->pending_minor,
-                unfulfilledMinor: (int) $row->unfulfilled_minor,
-                recordedFulfillmentMinor: (int) $row->recorded_fulfillment_minor,
-                reversedMinor: (int) $row->reversed_minor,
+                pendingMinor: (int) ($row?->pending_minor ?? 0),
+                unfulfilledMinor: (int) ($row?->unfulfilled_minor ?? 0),
+                recordedFulfillmentMinor: (int) ($row?->recorded_fulfillment_minor ?? 0),
+                reversedMinor: (int) ($row?->reversed_minor ?? 0),
                 postFulfillmentReversalMinor: (int) ($reversals[$currency] ?? 0),
                 verifiedHostPaidMinor: (int) ($paid[$currency] ?? 0),
-                payableMinor: (int) $row->unfulfilled_minor,
-                ledgerFulfilledMinor: (int) $row->recorded_fulfillment_minor,
+                payableMinor: (int) ($row?->unfulfilled_minor ?? 0),
+                ledgerFulfilledMinor: (int) ($row?->recorded_fulfillment_minor ?? 0),
                 verifiedPaidMinor: (int) ($verifiedPaid[$currency] ?? 0),
                 outstandingMinor: (int) ($outstanding[$currency] ?? 0),
                 partialPaidMinor: (int) ($partialPaid[$currency] ?? 0),
