@@ -10,6 +10,7 @@ use AIArmada\Affiliates\Features\Conversions\Actions\RecordConversionDecision;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionDecisionReader;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionDecisionRecord;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversionDecision;
+use AIArmada\Affiliates\Features\Conversions\Support\MinorApportioner;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
@@ -61,7 +62,18 @@ final readonly class ReadConversionDecision implements ConversionDecisionReader
     {
         $mode = $snapshot['mode'] ?? null;
         $params = is_array($snapshot['mode_params'] ?? null) ? $snapshot['mode_params'] : [];
-        $weight = is_numeric($snapshot['weight'] ?? null) ? (float) $snapshot['weight'] : 1.0;
+        $weights = $snapshot['allocation_weights'] ?? null;
+        $index = $snapshot['allocation_index'] ?? null;
+
+        if (! is_array($weights) || ! array_is_list($weights) || ! is_int($index) || ! array_key_exists($index, $weights)) {
+            return null;
+        }
+
+        foreach ($weights as $weight) {
+            if (! is_numeric($weight) || (float) $weight < 0.0) {
+                return null;
+            }
+        }
 
         $full = match ($mode) {
             'non_commercial' => 0,
@@ -72,7 +84,13 @@ final readonly class ReadConversionDecision implements ConversionDecisionReader
             default => null,
         };
 
-        return $full === null ? null : (int) round($full * $weight);
+        if ($full === null) {
+            return null;
+        }
+
+        $shares = MinorApportioner::apportionWeightedTotals(array_map(static fn (mixed $weight): float => $full * (float) $weight, $weights));
+
+        return $shares[$index];
     }
 
     /** @param array<string, mixed> $params */

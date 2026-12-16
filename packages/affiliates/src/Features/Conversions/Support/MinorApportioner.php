@@ -69,6 +69,29 @@ final class MinorApportioner
     }
 
     /**
+     * @param list<int> $rowTotals
+     * @param list<int> $columnWeights
+     * @return list<list<int>>
+     */
+    public static function apportionMatrix(array $rowTotals, array $columnWeights): array
+    {
+        $columns = self::apportion(array_sum($rowTotals), $columnWeights);
+        $remaining = $rowTotals;
+        $matrix = array_fill(0, count($rowTotals), []);
+
+        foreach ($columns as $column) {
+            $shares = self::apportion($column, $remaining);
+
+            foreach ($shares as $index => $share) {
+                $matrix[$index][] = $share;
+                $remaining[$index] -= $share;
+            }
+        }
+
+        return $matrix;
+    }
+
+    /**
      * Convert exact weighted amounts to integers conserving the rounded total.
      *
      * Floors every amount, then hands leftover units to the largest fractional

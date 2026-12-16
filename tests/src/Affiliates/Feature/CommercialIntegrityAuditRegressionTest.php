@@ -359,3 +359,78 @@ test('weighted apportionment conserves totals deterministically', function (): v
         ->and(MinorApportioner::apportionWeightedTotals([0.5, 0.5]))->toBe([1, 0])
         ->and(MinorApportioner::apportionWeightedTotals([1000.0]))->toBe([1000]);
 });
+
+test('multi-touch line allocations conserve both beneficiary totals and line totals and replay exact rounding', function (): void {
+    $first = auditAffiliate('AUD-MATRIX-A');
+    $second = auditAffiliate('AUD-MATRIX-B');
+    $program = auditProgram('audit-matrix', 10000);
+    $distribution = Mockery::mock(\AIArmada\Affiliates\Features\Attribution\Api\AttributionDistribution::class);
+    $distribution->shouldReceive('distribute')->andReturn([(string) $first->getKey() => 0.5, (string) $second->getKey() => 0.5]);
+    app()->instance(\AIArmada\Affiliates\Features\Attribution\Api\AttributionDistribution::class, $distribution);
+
+    $cart = app('cart')->getCurrentCart();
+    app(CartConversionRecording::class)->record($cart, [
+        'affiliate_id' => (string) $first->getKey(),
+        'affiliate_program_id' => (string) $program->getKey(),
+        'external_reference' => 'AUD-MATRIX',
+        'conversion_type' => 'purchase',
+        'subtotal' => 2,
+        'total' => 2,
+        'commission_currency' => 'USD',
+        'lines' => [
+            ['key' => 'a', 'quantity' => 1, 'unit_price_minor' => 1],
+            ['key' => 'b', 'quantity' => 1, 'unit_price_minor' => 1],
+        ],
+    ]);
+
+    $conversions = AffiliateConversion::query()->where('external_reference', 'AUD-MATRIX')->get();
+    expect($conversions)->toHaveCount(2);
+    $reader = app(ConversionDecisionReader::class);
+
+    foreach ($conversions as $conversion) {
+        expect($conversion->commission_minor)->toBe(1)
+            ->and($conversion->lines->sum('commission_minor'))->toBe(1)
+            ->and($conversion->value_minor)->toBe(1)
+            ->and($conversion->lines->sum('basis_minor'))->toBe(1)
+            ->and($reader->replay((string) $conversion->getKey())['commission_matches'])->toBeTrue();
+
+        $refund = app(OrderLineRefundReversal::class)->reverseLines((string) $conversion->getKey(), [
+            ['order_line_key' => 'a', 'quantity' => 1],
+            ['order_line_key' => 'b', 'quantity' => 1],
+        ], 'AUD-MATRIX-REFUND');
+
+        expect($refund->commission_minor)->toBe(-1)
+            ->and($refund->value_minor)->toBe(-1);
+    }
+
+    foreach (['a', 'b'] as $key) {
+        expect($conversions->sum(fn (AffiliateConversion $conversion): int => (int) $conversion->lines->where('order_line_key', $key)->sum('commission_minor')))->toBe(1)
+            ->and($conversions->sum(fn (AffiliateConversion $conversion): int => (int) $conversion->lines->where('order_line_key', $key)->sum('basis_minor')))->toBe(1);
+    }
+});
+
+test('one minor unit across equal commercial weights replays the original remainder winner', function (): void {
+    $first = auditAffiliate('AUD-REPLAY-A');
+    $second = auditAffiliate('AUD-REPLAY-B');
+    $distribution = Mockery::mock(\AIArmada\Affiliates\Features\Attribution\Api\AttributionDistribution::class);
+    $distribution->shouldReceive('distribute')->andReturn([(string) $first->getKey() => 0.5, (string) $second->getKey() => 0.5]);
+    app()->instance(\AIArmada\Affiliates\Features\Attribution\Api\AttributionDistribution::class, $distribution);
+
+    app(CartConversionRecording::class)->record(app('cart')->getCurrentCart(), [
+        'affiliate_id' => (string) $first->getKey(),
+        'external_reference' => 'AUD-REPLAY',
+        'conversion_type' => 'purchase',
+        'subtotal' => 10,
+        'total' => 10,
+        'commission' => 1,
+        'commission_currency' => 'USD',
+    ]);
+
+    $conversions = AffiliateConversion::query()->where('external_reference', 'AUD-REPLAY')->get();
+    expect($conversions)->toHaveCount(2)
+        ->and($conversions->pluck('commission_minor')->sort()->values()->all())->toBe([0, 1]);
+
+    foreach ($conversions as $conversion) {
+        expect(app(ConversionDecisionReader::class)->replay((string) $conversion->getKey())['commission_matches'])->toBeTrue();
+    }
+});
