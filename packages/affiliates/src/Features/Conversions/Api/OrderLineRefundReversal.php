@@ -11,7 +11,7 @@ interface OrderLineRefundReversal
     /**
      * Reverse commission for refunded order lines against the original line basis.
      *
-     * @param  list<array{order_line_key: string, quantity: int}>  $refundedLines
+     * @param  list<array<string, mixed>>  $refundedLines
      */
     public function reverseLines(string $conversionId, array $refundedLines, string $refundReference): ?AffiliateConversion;
 }

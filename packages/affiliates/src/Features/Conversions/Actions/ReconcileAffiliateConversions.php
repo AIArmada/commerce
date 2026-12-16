@@ -90,11 +90,14 @@ final readonly class ReconcileAffiliateConversions implements ConversionReconcil
         }, attempts: 3);
     }
 
-    /** @param array<string, mixed> $row */
+    /**
+     * @param  array<string, mixed>  $row
+     * @return array<string, mixed>
+     */
     private function normalizeRow(array $row): array
     {
         foreach (['external_reference', 'affiliate_id', 'currency'] as $required) {
-            if (! is_string($row[$required] ?? null) || trim($row[$required]) === '') {
+            if (! is_string($row[$required] ?? null) || mb_trim($row[$required]) === '') {
                 throw new InvalidArgumentException("Authoritative conversion evidence requires [{$required}].");
             }
         }
@@ -106,11 +109,11 @@ final readonly class ReconcileAffiliateConversions implements ConversionReconcil
         }
 
         return [
-            'external_reference' => trim($row['external_reference']),
-            'affiliate_id' => trim($row['affiliate_id']),
+            'external_reference' => mb_trim($row['external_reference']),
+            'affiliate_id' => mb_trim($row['affiliate_id']),
             'value_minor' => (int) $row['value_minor'],
             'commission_minor' => (int) $row['commission_minor'],
-            'currency' => mb_strtoupper(trim($row['currency'])),
+            'currency' => mb_strtoupper(mb_trim($row['currency'])),
             'refunded_value_minor' => isset($row['refunded_value_minor']) && is_numeric($row['refunded_value_minor']) ? (int) $row['refunded_value_minor'] : null,
             'refunded_commission_minor' => isset($row['refunded_commission_minor']) && is_numeric($row['refunded_commission_minor']) ? (int) $row['refunded_commission_minor'] : null,
             'occurred_at' => is_string($row['occurred_at'] ?? null) ? $row['occurred_at'] : null,
@@ -223,7 +226,7 @@ final readonly class ReconcileAffiliateConversions implements ConversionReconcil
      */
     private function recordDiscrepancy(string $kind, array $expected, ?array $actual, ?AffiliateConversion $conversion): bool
     {
-        $ownerType = $conversion?->owner_type ?? ($expected['owner_type'] ?? null);
+        $ownerType = $conversion !== null ? $conversion->owner_type : ($expected['owner_type'] ?? null);
         $ownerId = $conversion !== null && $conversion->owner_id !== null
             ? (string) $conversion->owner_id
             : ($expected['owner_id'] ?? null);

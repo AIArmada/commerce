@@ -9,8 +9,9 @@ use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicyAdministration;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramReferenceReader;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramPolicyVersion;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\FilamentAffiliates\Features\Programs\EntryPoints\Filament\Resources\AffiliateProgramPolicyVersionResource\Pages\ListAffiliateProgramPolicyVersions;
+use AIArmada\FilamentAffiliates\Features\Programs\EntryPoints\Filament\Resources\AffiliateProgramPolicyVersionResource\Pages\ViewAffiliateProgramPolicyVersion;
 use BackedEnum;
-use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DateTimePicker;
@@ -84,7 +85,9 @@ final class AffiliateProgramPolicyVersionResource extends Resource
             ->columns([
                 Tables\Columns\TextColumn::make('program_id')
                     ->label('Program')
-                    ->formatStateUsing(fn ($state): string => app(ProgramReferenceReader::class)->label(is_string($state) ? [$state] : [])[is_string($state) ? $state : ''] ?? (string) $state),
+                    ->formatStateUsing(fn ($state): string => is_string($state) && $state !== ''
+                        ? app(ProgramReferenceReader::class)->label($state) ?? $state
+                        : (string) $state),
                 Tables\Columns\TextColumn::make('version_number')->label('Version')->sortable(),
                 Tables\Columns\TextColumn::make('status')->badge(),
                 Tables\Columns\TextColumn::make('commission_type')->label('Type'),
@@ -145,8 +148,8 @@ final class AffiliateProgramPolicyVersionResource extends Resource
     public static function getPages(): array
     {
         return [
-            'index' => Pages\ListAffiliateProgramPolicyVersions::route('/'),
-            'view' => Pages\ViewAffiliateProgramPolicyVersion::route('/{record}'),
+            'index' => ListAffiliateProgramPolicyVersions::route('/'),
+            'view' => ViewAffiliateProgramPolicyVersion::route('/{record}'),
         ];
     }
 

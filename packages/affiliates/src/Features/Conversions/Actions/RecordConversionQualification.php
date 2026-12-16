@@ -15,7 +15,7 @@ final readonly class RecordConversionQualification implements ConversionQualific
 {
     public function recordQualificationEvent(string $conversionId, string $event, ?CarbonImmutable $occurredAt = null): bool
     {
-        if (! Str::isUuid($conversionId) || trim($event) === '') {
+        if (! Str::isUuid($conversionId) || mb_trim($event) === '') {
             return false;
         }
 
@@ -30,7 +30,7 @@ final readonly class RecordConversionQualification implements ConversionQualific
 
             $expectedEvent = $this->expectedQualificationEvent($conversion);
 
-            if ($expectedEvent !== null && $expectedEvent !== trim($event)) {
+            if ($expectedEvent !== null && $expectedEvent !== mb_trim($event)) {
                 throw new InvalidArgumentException("Qualification event [{$event}] does not satisfy policy event [{$expectedEvent}].");
             }
 
@@ -41,7 +41,7 @@ final readonly class RecordConversionQualification implements ConversionQualific
             return $conversion->forceFill([
                 'qualified_at' => $occurredAt ?? CarbonImmutable::now(),
                 'metadata' => array_merge($conversion->metadata ?? [], [
-                    'qualification_event' => trim($event),
+                    'qualification_event' => mb_trim($event),
                 ]),
             ])->save();
         }, attempts: 3);
@@ -49,7 +49,7 @@ final readonly class RecordConversionQualification implements ConversionQualific
 
     public function placeHold(string $conversionId, string $reason): bool
     {
-        if (! Str::isUuid($conversionId) || trim($reason) === '') {
+        if (! Str::isUuid($conversionId) || mb_trim($reason) === '') {
             throw new InvalidArgumentException('Maturity holds require a conversion and a reason.');
         }
 
@@ -60,7 +60,7 @@ final readonly class RecordConversionQualification implements ConversionQualific
 
             return $conversion->forceFill([
                 'metadata' => array_merge($conversion->metadata ?? [], [
-                    'maturity_hold_reason' => trim($reason),
+                    'maturity_hold_reason' => mb_trim($reason),
                     'maturity_hold_placed_at' => CarbonImmutable::now()->toIso8601String(),
                 ]),
             ])->save();

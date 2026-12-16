@@ -25,7 +25,7 @@ final readonly class ReverseOrderLineCommission implements OrderLineRefundRevers
 
     public function reverseLines(string $conversionId, array $refundedLines, string $refundReference): ?AffiliateConversion
     {
-        if ($refundedLines === [] || trim($refundReference) === '') {
+        if ($refundedLines === [] || mb_trim($refundReference) === '') {
             throw new InvalidArgumentException('Line refunds require at least one refunded line and a refund reference.');
         }
 
@@ -46,7 +46,7 @@ final readonly class ReverseOrderLineCommission implements OrderLineRefundRevers
             $idempotencyKey = hash('sha256', implode('|', [
                 'line-refund',
                 (string) $locked->getKey(),
-                trim($refundReference),
+                mb_trim($refundReference),
             ]));
 
             $existing = AffiliateConversion::query()->where('idempotency_key', $idempotencyKey)->first();
@@ -114,7 +114,7 @@ final readonly class ReverseOrderLineCommission implements OrderLineRefundRevers
                 'owner_id' => $locked->owner_id,
                 'occurred_at' => CarbonImmutable::now(),
                 'metadata' => array_merge($locked->metadata ?? [], [
-                    'line_refund_reference' => trim($refundReference),
+                    'line_refund_reference' => mb_trim($refundReference),
                     'line_refunds' => $lineEvidence,
                 ]),
             ]);
@@ -153,7 +153,7 @@ final readonly class ReverseOrderLineCommission implements OrderLineRefundRevers
 
     /**
      * @param  iterable<AffiliateConversion>  $priorAdjustments
-     * @param  list<array{order_line_key: string, quantity: int}>  $refundedLines
+     * @param  list<array<string, mixed>>  $refundedLines
      * @return array{int, int, list<array<string, mixed>>}
      */
     private function computeDeltas(AffiliateConversion $locked, iterable $priorAdjustments, array $refundedLines): array

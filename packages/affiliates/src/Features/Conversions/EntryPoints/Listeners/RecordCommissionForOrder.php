@@ -145,7 +145,7 @@ final readonly class RecordCommissionForOrder implements OrderCommissionPipeline
     {
         $items = $order->items;
 
-        if ($items === null || $items->isEmpty()) {
+        if ($items->isEmpty()) {
             return [];
         }
 

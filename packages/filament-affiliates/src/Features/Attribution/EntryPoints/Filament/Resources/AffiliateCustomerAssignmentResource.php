@@ -7,6 +7,8 @@ namespace AIArmada\FilamentAffiliates\Features\Attribution\EntryPoints\Filament\
 use AIArmada\Affiliates\Features\Attribution\Api\CustomerAssignmentAdministration;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateCustomerAssignment;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\FilamentAffiliates\Features\Attribution\EntryPoints\Filament\Resources\AffiliateCustomerAssignmentResource\Pages\ListAffiliateCustomerAssignments;
+use AIArmada\FilamentAffiliates\Features\Attribution\EntryPoints\Filament\Resources\AffiliateCustomerAssignmentResource\Pages\ViewAffiliateCustomerAssignment;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
@@ -143,8 +145,8 @@ final class AffiliateCustomerAssignmentResource extends Resource
     public static function getPages(): array
     {
         return [
-            'index' => Pages\ListAffiliateCustomerAssignments::route('/'),
-            'view' => Pages\ViewAffiliateCustomerAssignment::route('/{record}'),
+            'index' => ListAffiliateCustomerAssignments::route('/'),
+            'view' => ViewAffiliateCustomerAssignment::route('/{record}'),
         ];
     }
 }

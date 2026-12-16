@@ -29,7 +29,7 @@ final class OrderLineBasisCalculator
      */
     public function calculate(array $lines, int $orderDiscountMinor, int $orderShippingMinor, array $options = []): array
     {
-        if ($lines === [] || ! array_is_list($lines)) {
+        if ($lines === []) {
             throw new InvalidArgumentException('Order-line basis requires at least one line.');
         }
 
@@ -154,8 +154,10 @@ final class OrderLineBasisCalculator
         return MinorApportioner::apportion($commissionMinor, $weights);
     }
 
-    /** @param array<string, mixed> $line */
-    /** @param array<string, mixed> $options */
+    /**
+     * @param  array<string, mixed>  $line
+     * @param  array<string, mixed>  $options
+     */
     private function exclusionReason(array $line, array $options): ?string
     {
         $sku = isset($line['sku']) && is_string($line['sku']) ? $line['sku'] : null;
@@ -214,7 +216,6 @@ final class OrderLineBasisCalculator
     }
 
     /**
-     * @param  mixed  $values
      * @return list<string>
      */
     private function stringList(mixed $values): array

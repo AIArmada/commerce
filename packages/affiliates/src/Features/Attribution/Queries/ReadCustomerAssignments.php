@@ -14,7 +14,7 @@ final readonly class ReadCustomerAssignments implements CustomerAssignmentReader
 {
     public function activeFor(string $customerType, string $customerId, ?string $programId): ?CustomerAssignmentRecord
     {
-        if (trim($customerType) === '' || trim($customerId) === '') {
+        if (mb_trim($customerType) === '' || mb_trim($customerId) === '') {
             return null;
         }
 

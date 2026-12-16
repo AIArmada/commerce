@@ -9,7 +9,14 @@ use Carbon\CarbonImmutable;
 
 final readonly class ConversionDecisionRecord
 {
-    /** @param array<string, mixed>|null $snapshot */
+    /**
+     * @param  array<string, mixed>|null  $appliedRules
+     * @param  array<string, mixed>|null  $excludedRules
+     * @param  array<string, mixed>|null  $fxEvidence
+     * @param  array<string, mixed>|null  $maturityEvidence
+     * @param  array<string, mixed>|null  $budgetEvidence
+     * @param  array<string, mixed>|null  $snapshot
+     */
     public function __construct(
         public string $id,
         public string $conversionId,

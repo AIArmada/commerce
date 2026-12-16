@@ -20,7 +20,7 @@ final class MinorApportioner
      */
     public static function apportion(int $totalMinor, array $weights): array
     {
-        if ($weights === [] || ! array_is_list($weights)) {
+        if ($weights === []) {
             throw new InvalidArgumentException('Apportionment weights must be a non-empty list.');
         }
 
@@ -65,6 +65,6 @@ final class MinorApportioner
             }
         }
 
-        return array_map(static fn (int $share): int => $sign * $share, $shares);
+        return array_values(array_map(static fn (int $share): int => $sign * $share, $shares));
     }
 }

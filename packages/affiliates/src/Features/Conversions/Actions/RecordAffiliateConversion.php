@@ -20,11 +20,11 @@ use AIArmada\Affiliates\Features\Conversions\Api\BudgetCommitmentGuard;
 use AIArmada\Affiliates\Features\Conversions\Api\CartConversionRecording;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversionLine;
-use AIArmada\Affiliates\Features\Conversions\Support\OrderLineBasisCalculator;
 use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ConversionStatus;
 use AIArmada\Affiliates\Features\Conversions\States\PendingConversion;
 use AIArmada\Affiliates\Features\Conversions\States\RejectedConversion;
+use AIArmada\Affiliates\Features\Conversions\Support\OrderLineBasisCalculator;
 use AIArmada\Affiliates\Features\Fraud\Api\FraudApi;
 use AIArmada\Affiliates\Features\Identity\Api\ConversionBeneficiary;
 use AIArmada\Affiliates\Features\Identity\Api\ConversionBeneficiaryReader;
@@ -184,9 +184,17 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
             }
         }
 
-        $lineCalculation = isset($payload['lines']) && is_array($payload['lines']) && $payload['lines'] !== []
+        $payloadLines = isset($payload['lines']) && is_array($payload['lines'])
+            ? array_values(array_filter($payload['lines'], static fn (mixed $line): bool => is_array($line)))
+            : [];
+
+        $maturityDays = $policySnapshot !== null && $policySnapshot->maturityDays !== null
+            ? $policySnapshot->maturityDays
+            : max(0, (int) config('affiliates.payouts.maturity_days', 30));
+
+        $lineCalculation = $payloadLines !== []
             ? $this->lineBasis->calculate(
-                $payload['lines'],
+                $payloadLines,
                 max(0, (int) ($payload['order_discount_minor'] ?? 0)),
                 max(0, (int) ($payload['order_shipping_minor'] ?? 0)),
                 $this->linePricingOptions($payload, $policySnapshot),
@@ -264,7 +272,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
 
             $owner = OwnerContext::fromTypeAndId($ownerType, $ownerId);
 
-            $outcome = OwnerContext::withOwner($owner, function () use ($idempotencyKey, $affiliate, $subtotalMinor, $totalMinor, $payload, $attribution, $beneficiary, $weight, $affiliateId, $portionRevenue, $conversionType, $externalReference, $channel, $autoApprove, $statusEnum, $explicitIdempotencyKey, $cart, $ownerType, $ownerId, $lineCalculation, $eligibleLineBasis, $policySnapshot, $occurredAt, $customerAssignment, $frozenAttribution): array {
+            $outcome = OwnerContext::withOwner($owner, function () use ($idempotencyKey, $affiliate, $subtotalMinor, $totalMinor, $payload, $attribution, $beneficiary, $weight, $affiliateId, $portionRevenue, $conversionType, $externalReference, $channel, $autoApprove, $statusEnum, $explicitIdempotencyKey, $cart, $ownerType, $ownerId, $lineCalculation, $eligibleLineBasis, $policySnapshot, $occurredAt, $customerAssignment, $frozenAttribution, $maturityDays): array {
                 $existing = AffiliateConversion::query()->forOwner(includeGlobal: true)
                     ->where('idempotency_key', $idempotencyKey)->first();
 
@@ -321,7 +329,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
                     'customer_assignment_id' => $customerAssignment?->id,
                     'budget_commitment_id' => $budgetReservation['commitment_id'],
                     'budget_committed_minor' => $budgetReservation['committed_minor'],
-                    'mature_at' => $occurredAt->addDays($policySnapshot?->maturityDays ?? max(0, (int) config('affiliates.payouts.maturity_days', 30))),
+                    'mature_at' => $occurredAt->addDays($maturityDays),
                     'subject_type' => $payload['subject_type'] ?? $attribution?->subjectType,
                     'subject_key' => $payload['subject_key'] ?? $attribution->subjectKey ?? $cart->getIdentifier(),
                     'subject_id' => $payload['subject_id'] ?? $attribution?->subjectId,
@@ -412,8 +420,8 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
                         'rate_base' => $conversion->commission_rate_base,
                     ],
                     'maturity_evidence' => [
-                        'mature_at' => $occurredAt->addDays($policySnapshot?->maturityDays ?? max(0, (int) config('affiliates.payouts.maturity_days', 30)))->toIso8601String(),
-                        'maturity_days' => $policySnapshot?->maturityDays ?? max(0, (int) config('affiliates.payouts.maturity_days', 30)),
+                        'mature_at' => $occurredAt->addDays($maturityDays)->toIso8601String(),
+                        'maturity_days' => $maturityDays,
                         'qualification_event' => $policySnapshot?->qualificationEvent,
                     ],
                     'budget_evidence' => $budgetReservation,

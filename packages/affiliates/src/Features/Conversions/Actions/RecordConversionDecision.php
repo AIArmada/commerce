@@ -6,6 +6,7 @@ namespace AIArmada\Affiliates\Features\Conversions\Actions;
 
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversionDecision;
+use LogicException;
 
 final readonly class RecordConversionDecision
 {
@@ -38,7 +39,7 @@ final readonly class RecordConversionDecision
         ]);
 
         if (! $decision->save()) {
-            throw new \LogicException('Conversion decision record creation was cancelled.');
+            throw new LogicException('Conversion decision record creation was cancelled.');
         }
     }
 
@@ -48,12 +49,6 @@ final readonly class RecordConversionDecision
         return hash('sha256', (string) json_encode(self::canonicalize($snapshot), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
     }
 
-    /**
-     * @template T
-     *
-     * @param  T  $value
-     * @return T
-     */
     public static function canonicalize(mixed $value): mixed
     {
         if (! is_array($value)) {

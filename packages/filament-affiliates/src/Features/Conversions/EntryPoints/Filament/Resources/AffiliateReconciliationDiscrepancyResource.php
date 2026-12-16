@@ -7,6 +7,8 @@ namespace AIArmada\FilamentAffiliates\Features\Conversions\EntryPoints\Filament\
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionReconciliation;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateReconciliationDiscrepancy;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\FilamentAffiliates\Features\Conversions\EntryPoints\Filament\Resources\AffiliateReconciliationDiscrepancyResource\Pages\ListAffiliateReconciliationDiscrepancies;
+use AIArmada\FilamentAffiliates\Features\Conversions\EntryPoints\Filament\Resources\AffiliateReconciliationDiscrepancyResource\Pages\ViewAffiliateReconciliationDiscrepancy;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
@@ -153,8 +155,8 @@ final class AffiliateReconciliationDiscrepancyResource extends Resource
     public static function getPages(): array
     {
         return [
-            'index' => Pages\ListAffiliateReconciliationDiscrepancies::route('/'),
-            'view' => Pages\ViewAffiliateReconciliationDiscrepancy::route('/{record}'),
+            'index' => ListAffiliateReconciliationDiscrepancies::route('/'),
+            'view' => ViewAffiliateReconciliationDiscrepancy::route('/{record}'),
         ];
     }
 }

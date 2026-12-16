@@ -21,12 +21,12 @@ final class ListAffiliateProgramPolicyVersions extends ListRecords
             Action::make('createDraft')
                 ->label('New draft version')
                 ->icon('heroicon-o-plus')
-                ->schema(self::draftSchema())
+                ->schema(AffiliateProgramPolicyVersionResource::draftFormSchema())
                 ->action(function (array $data): void {
                     $terms = [
                         'commission_type' => $data['commission_type'],
                         'commission_value' => (int) $data['commission_value'],
-                        'maturity_days' => isset($data['maturity_days']) && $data['maturity_days'] !== null ? (int) $data['maturity_days'] : null,
+                        'maturity_days' => is_numeric($data['maturity_days'] ?? null) ? (int) $data['maturity_days'] : null,
                         'qualification_event' => $data['qualification_event'] ?: null,
                         'require_acceptance' => (bool) ($data['require_acceptance'] ?? false),
                         'effective_from' => isset($data['effective_from']) ? CarbonImmutable::instance($data['effective_from'])->toIso8601String() : null,
@@ -39,10 +39,5 @@ final class ListAffiliateProgramPolicyVersions extends ListRecords
                     Notification::make()->title('Draft policy version created')->success()->send();
                 }),
         ];
-    }
-
-    protected static function draftSchema(): array
-    {
-        return AffiliateProgramPolicyVersionResource::draftFormSchema();
     }
 }

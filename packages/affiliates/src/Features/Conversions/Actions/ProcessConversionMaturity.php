@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace AIArmada\Affiliates\Features\Conversions\Actions;
 
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionMaturity;
-use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicyReader;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\Queries\CommercialAffiliateCandidates;
 use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
 use AIArmada\Affiliates\Features\Conversions\States\QualifiedConversion;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateAccessGuard;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicyReader;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 use LogicException;
@@ -122,7 +122,7 @@ final readonly class ProcessConversionMaturity implements ConversionMaturity
     {
         $reason = $conversion->metadata['maturity_hold_reason'] ?? null;
 
-        return is_string($reason) && trim($reason) !== '' ? $reason : null;
+        return is_string($reason) && mb_trim($reason) !== '' ? $reason : null;
     }
 
     private function requiresQualificationEvent(AffiliateConversion $conversion): bool

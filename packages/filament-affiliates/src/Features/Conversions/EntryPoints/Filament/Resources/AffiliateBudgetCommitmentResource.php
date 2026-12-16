@@ -6,6 +6,8 @@ namespace AIArmada\FilamentAffiliates\Features\Conversions\EntryPoints\Filament\
 
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateBudgetCommitment;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\FilamentAffiliates\Features\Conversions\EntryPoints\Filament\Resources\AffiliateBudgetCommitmentResource\Pages\ListAffiliateBudgetCommitments;
+use AIArmada\FilamentAffiliates\Features\Conversions\EntryPoints\Filament\Resources\AffiliateBudgetCommitmentResource\Pages\ViewAffiliateBudgetCommitment;
 use BackedEnum;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Resource;
@@ -114,8 +116,8 @@ final class AffiliateBudgetCommitmentResource extends Resource
     public static function getPages(): array
     {
         return [
-            'index' => Pages\ListAffiliateBudgetCommitments::route('/'),
-            'view' => Pages\ViewAffiliateBudgetCommitment::route('/{record}'),
+            'index' => ListAffiliateBudgetCommitments::route('/'),
+            'view' => ViewAffiliateBudgetCommitment::route('/{record}'),
         ];
     }
 }

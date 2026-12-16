@@ -20,7 +20,7 @@ final readonly class CommitConversionBudget implements BudgetCommitmentGuard
             return ['commitment_id' => null, 'committed_minor' => 0, 'exhausted' => false];
         }
 
-        $currency = mb_strtoupper(trim($currency));
+        $currency = mb_strtoupper(mb_trim($currency));
         $period = $this->periodFor($occurredAt, (string) ($budgetTerms['period'] ?? 'monthly'));
         $scopes = $this->scopes($programId, $affiliateId, $campaignKey, $budgetTerms);
 
@@ -49,7 +49,7 @@ final readonly class CommitConversionBudget implements BudgetCommitmentGuard
             }
 
             if ($committed <= 0) {
-                return ['commitment_id' => $primaryId, 'committed_minor' => 0, 'exhausted' => $amountMinor > 0];
+                return ['commitment_id' => $primaryId, 'committed_minor' => 0, 'exhausted' => true];
             }
 
             foreach ($scopes as $scope) {
@@ -180,10 +180,7 @@ final readonly class CommitConversionBudget implements BudgetCommitmentGuard
         ]));
     }
 
-    /**
-     * @param  array{scope_type: string, scope_key: string, program_id: string|null, affiliate_id: string|null, campaign_key: string|null, ceiling_minor: int|null}  $scope
-     * @return array{string, string}
-     */
+    /** @return array{string, string} */
     private function periodFor(CarbonImmutable $at, string $period): array
     {
         if ($period === 'lifetime') {
@@ -202,7 +199,7 @@ final readonly class CommitConversionBudget implements BudgetCommitmentGuard
 
     /**
      * @param  array{scope_type: string, scope_key: string, program_id: string|null, affiliate_id: string|null, campaign_key: string|null, ceiling_minor: int|null}  $scope
-     * @return array{string, string}
+     * @param  array{string, string}  $period
      */
     private function lockScopeRow(array $scope, string $currency, array $period): AffiliateBudgetCommitment
     {
