@@ -22,4 +22,18 @@ interface ConversionEvidenceClaims
 
     /** @return list<ConversionEvidenceClaimRecord> */
     public function history(string $scopeReference, string $claimId): array;
+
+    /**
+     * Current-owner corroborated evidence matching the exact event, currency,
+     * verified amount, claimant and merchant scope.
+     */
+    public function admissibleEvidence(
+        string $claimId,
+        string $externalReference,
+        string $eventType,
+        string $currency,
+        int $verifiedMinor,
+        ?string $claimantReference = null,
+        ?string $scopeReference = null,
+    ): ?ConversionEvidenceClaimRecord;
 }

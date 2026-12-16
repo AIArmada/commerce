@@ -6,6 +6,7 @@ namespace AIArmada\Affiliates\Features\Conversions\Actions;
 
 use AIArmada\Affiliates\Events\AffiliateConversionReversed;
 use AIArmada\Affiliates\Features\Conversions\Api\AcceptedExternalConversionAuthorization;
+use AIArmada\Affiliates\Features\Conversions\Api\BudgetCommitmentGuard;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ReversedConversion;
 use Carbon\CarbonImmutable;
@@ -64,6 +65,7 @@ final readonly class ReverseAffiliateConversion
                     throw new RuntimeException('Conversion reversal was cancelled.');
                 }
                 $this->accounting->handle($locked, $previousStatus);
+                app(BudgetCommitmentGuard::class)->releaseForConversion((string) $locked->getKey());
                 $this->dispatchReversed($locked, $reason);
 
                 return $locked->refresh();
@@ -76,6 +78,7 @@ final readonly class ReverseAffiliateConversion
             }
 
             $this->accounting->handle($locked, $previousStatus);
+            app(BudgetCommitmentGuard::class)->releaseForConversion((string) $locked->getKey());
             $this->dispatchReversed($locked, $reason);
 
             return $reversal;

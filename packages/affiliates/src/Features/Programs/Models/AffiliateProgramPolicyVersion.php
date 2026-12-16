@@ -1,0 +1,100 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AIArmada\Affiliates\Features\Programs\Models;
+
+use AIArmada\Affiliates\Enums\CommissionType;
+use AIArmada\Affiliates\Models\Concerns\ScopesByProgramOwner;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
+use LogicException;
+
+/**
+ * @property string $id
+ * @property string $program_id
+ * @property int $version_number
+ * @property string $status
+ * @property CommissionType $commission_type
+ * @property int $commission_value
+ * @property int|null $cookie_lifetime_days
+ * @property int|null $maturity_days
+ * @property string|null $qualification_event
+ * @property array<string, mixed>|null $terms_snapshot
+ * @property CarbonImmutable|null $effective_from
+ * @property CarbonImmutable|null $effective_until
+ * @property CarbonImmutable|null $published_at
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ */
+class AffiliateProgramPolicyVersion extends Model
+{
+    use HasUuids;
+    use ScopesByProgramOwner;
+
+    protected $fillable = [
+        'program_id',
+        'version_number',
+        'status',
+        'commission_type',
+        'commission_value',
+        'cookie_lifetime_days',
+        'maturity_days',
+        'qualification_event',
+        'terms_snapshot',
+        'effective_from',
+        'effective_until',
+        'published_at',
+    ];
+
+    protected $casts = [
+        'version_number' => 'integer',
+        'commission_type' => CommissionType::class,
+        'commission_value' => 'integer',
+        'cookie_lifetime_days' => 'integer',
+        'maturity_days' => 'integer',
+        'terms_snapshot' => 'array',
+        'effective_from' => 'immutable_datetime',
+        'effective_until' => 'immutable_datetime',
+        'published_at' => 'immutable_datetime',
+    ];
+
+    public function getTable(): string
+    {
+        return config('affiliates.database.tables.program_policy_versions', 'affiliate_program_policy_versions');
+    }
+
+    public function isEffectiveAt(CarbonImmutable $at): bool
+    {
+        if ($this->status !== 'active') {
+            return false;
+        }
+
+        if ($this->effective_from !== null && $this->effective_from->greaterThan($at)) {
+            return false;
+        }
+
+        return $this->effective_until === null || ! $this->effective_until->lessThanOrEqualTo($at);
+    }
+
+    protected static function booted(): void
+    {
+        static::updating(function (self $version): void {
+            if ($version->isDirty(['program_id', 'version_number'])) {
+                throw new LogicException('Program policy version identity is immutable.');
+            }
+
+            if ($version->getOriginal('status') === 'active' && $version->isDirty(['commission_type', 'commission_value', 'terms_snapshot'])) {
+                throw new LogicException('Active program policy terms are immutable; publish a new version instead.');
+            }
+        });
+
+        static::deleting(function (self $version): void {
+            if ($version->status === 'active' || $version->published_at !== null) {
+                throw new LogicException('Published program policy versions cannot be deleted.');
+            }
+        });
+    }
+}

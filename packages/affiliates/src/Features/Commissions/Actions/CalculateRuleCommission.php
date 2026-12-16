@@ -7,6 +7,7 @@ namespace AIArmada\Affiliates\Features\Commissions\Actions;
 use AIArmada\Affiliates\Enums\CommissionType;
 use AIArmada\Affiliates\Features\Attribution\Api\TrackingLinkReader;
 use AIArmada\Affiliates\Features\Commissions\Api\CommissionCalculationResult;
+use AIArmada\Affiliates\Features\Commissions\Api\CommissionLineCalculationResult;
 use AIArmada\Affiliates\Features\Commissions\Api\CommissionRuleCalculation;
 use AIArmada\Affiliates\Features\Commissions\Api\CommissionSchedule;
 use AIArmada\Affiliates\Features\Commissions\Models\AffiliateCommissionPromotion;
@@ -20,9 +21,12 @@ use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramParticipationEligibility;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramParticipationReader;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramParticipationScope;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicyReader;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramReferenceReader;
 use AIArmada\Affiliates\Support\RevenueVolume;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
@@ -97,19 +101,27 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
         ]);
 
         [$defaultType, $defaultValue] = $authorization === null
-            ? $this->defaultTerms($context, $occurredAt)
+            ? $this->defaultTerms($context, $occurredAt, $authorization)
             : [$authorization->terms->type, $authorization->terms->value];
-        $rules = $this->withProgramConfiguration($authorization, fn () => $this->rules->matchingRules($context, $occurredAt));
+        $frozen = $this->frozenRatePolicy($context, $authorization);
+        $rules = $frozen !== null
+            ? $this->matchingFrozenRules($frozen, $context, $occurredAt)
+            : $this->withProgramConfiguration($authorization, fn () => $this->rules->matchingRules($context, $occurredAt));
         $rule = $rules->first();
-        $maximum = config('affiliates.commissions.maximum_minor');
+        $configuredMaximum = config('affiliates.commissions.maximum_minor');
+        $maximum = $frozen !== null
+            ? ($frozen['maximum_minor'] ?? null)
+            : ($configuredMaximum === null ? null : (int) $configuredMaximum);
         $schedule = new CommissionSchedule(
             defaultType: $defaultType,
             defaultValue: $defaultValue,
             baseType: $rule->commission_type ?? $defaultType,
             baseValue: $rule->commission_value ?? $defaultValue,
-            tierRate: $this->selectVolumeRate($affiliate, $context, $occurredAt, $authorization),
-            promotions: $this->selectPromotions($affiliate, $context, $consumePromotions, $occurredAt, $authorization),
-            minimum: max(0, (int) config('affiliates.commissions.minimum_minor', 0)),
+            tierRate: $frozen !== null
+                ? $this->tierRateFromTiers($affiliate, $context, $occurredAt, $authorization, $this->frozenTierModels($frozen))
+                : $this->selectVolumeRate($affiliate, $context, $occurredAt, $authorization),
+            promotions: $this->selectPromotions($affiliate, $context, $consumePromotions, $occurredAt, $authorization, $frozen !== null ? $this->frozenPromotionModels($frozen) : null),
+            minimum: $frozen !== null ? (int) ($frozen['minimum_minor'] ?? 0) : max(0, (int) config('affiliates.commissions.minimum_minor', 0)),
             maximum: $maximum === null ? null : (int) $maximum,
         );
         $amounts = $schedule->evaluate($orderAmountMinor);
@@ -125,6 +137,8 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
                 'occurred_at' => $occurredAt->toIso8601String(),
                 'context' => $context,
                 'schedule' => $schedule->toArray(),
+                'rate_policy_frozen' => $frozen !== null,
+                'rate_policy_captured_at' => $frozen['captured_at'] ?? null,
                 'participation_grant_id' => $authorization?->grantId,
             ]
         );
@@ -168,7 +182,7 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
      * @param  array<string, mixed>  $context
      * @return array{CommissionType, int}
      */
-    private function defaultTerms(array $context, CarbonImmutable $occurredAt): array
+    private function defaultTerms(array $context, CarbonImmutable $occurredAt, ?ProgramParticipationEligibility $authorization = null): array
     {
         $programId = $context['program_id'] ?? null;
 
@@ -178,6 +192,18 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
 
         if (! is_string($programId)) {
             throw new LogicException('A program ID must be a UUID string.');
+        }
+
+        $policyVersionId = $context['policy_version_id'] ?? null;
+        $snapshot = $this->withProgramConfiguration(
+            $authorization,
+            fn () => is_string($policyVersionId) && $policyVersionId !== ''
+                ? app(ProgramPolicyReader::class)->snapshotById($policyVersionId)
+                : app(ProgramPolicyReader::class)->effectiveAt($programId, $occurredAt),
+        );
+
+        if ($snapshot !== null) {
+            return [$snapshot->commissionType, $snapshot->commissionValue];
         }
 
         $terms = app(ProgramReferenceReader::class)->commissionTerms(
@@ -191,6 +217,19 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
 
     /** @param array<string, mixed> $context */
     private function selectVolumeRate(AffiliateProfile $affiliate, array $context, CarbonImmutable $occurredAt, ?ProgramParticipationEligibility $authorization): ?int
+    {
+        $programId = $context['program_id'] ?? null;
+
+        $tiers = $this->withProgramConfiguration($authorization, fn () => $this->volumeTiersForProgram($programId));
+
+        return $this->tierRateFromTiers($affiliate, $context, $occurredAt, $authorization, $tiers);
+    }
+
+    /**
+     * @param  array<string, mixed>  $context
+     * @param  Collection<int, AffiliateVolumeTier>  $tiers
+     */
+    private function tierRateFromTiers(AffiliateProfile $affiliate, array $context, CarbonImmutable $occurredAt, ?ProgramParticipationEligibility $authorization, Collection $tiers): ?int
     {
         $programId = $context['program_id'] ?? null;
 
@@ -218,7 +257,7 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
             return $volumeIn[$currency] ??= $this->withProgramConfiguration($authorization, fn (): int => RevenueVolume::measurableIn($folded, $currency, $occurredAt));
         };
 
-        $eligible = $this->withProgramConfiguration($authorization, fn () => $this->volumeTiersForProgram($programId))
+        $eligible = $tiers
             ->filter(fn (AffiliateVolumeTier $candidate): bool => $candidate->containsVolume($volumeFor($candidate->currencyCode())));
         $comparisonCurrency = $eligible->map(fn (AffiliateVolumeTier $candidate): string => $candidate->currencyCode())->unique()->count() === 1
             ? $eligible->first()?->currencyCode() ?? $reference
@@ -239,13 +278,14 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
 
     /**
      * @param  array<string, mixed>  $context
+     * @param  Collection<int, AffiliateCommissionPromotion>|null  $candidates
      * @return list<array{type: string, value: int}>
      */
-    private function selectPromotions(AffiliateProfile $affiliate, array $context, bool $consumePromotions, CarbonImmutable $occurredAt, ?ProgramParticipationEligibility $authorization): array
+    private function selectPromotions(AffiliateProfile $affiliate, array $context, bool $consumePromotions, CarbonImmutable $occurredAt, ?ProgramParticipationEligibility $authorization, ?Collection $candidates = null): array
     {
         $programId = $context['program_id'] ?? null;
 
-        $promotions = $this->withProgramConfiguration($authorization, fn () => $this->promotionsForProgram($programId, $occurredAt))
+        $promotions = ($candidates ?? $this->withProgramConfiguration($authorization, fn () => $this->promotionsForProgram($programId, $occurredAt)))
             ->filter(fn (AffiliateCommissionPromotion $promo) => $promo->appliesToAffiliate($affiliate->reference->id, $occurredAt));
 
         $selected = [];
@@ -257,6 +297,310 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
         }
 
         return $selected;
+    }
+
+    /**
+     * @param  list<array{key: string, basis_minor: int, context: array<string, mixed>}>  $lines
+     * @param  array<string, mixed>  $context
+     */
+    public function calculateLineComponents(string $affiliateId, array $lines, array $context = [], ?CarbonImmutable $occurredAt = null, ?ProgramParticipationScope $participation = null): CommissionLineCalculationResult
+    {
+        $occurredAt ??= CarbonImmutable::now();
+        $connection = (new AffiliateCommissionPromotion)->getConnection();
+        app(AffiliateAccessGuard::class)->assertConnection(spl_object_id($connection));
+        $this->statistics->assertConnection(spl_object_id($connection));
+
+        return $connection->transaction(function () use ($affiliateId, $lines, $context, $occurredAt, $participation, $connection): CommissionLineCalculationResult {
+            $affiliate = app(AffiliateProfileReader::class)->lock($affiliateId, spl_object_id($connection))
+                ?? throw new ModelNotFoundException('Affiliate not found.');
+
+            $authorization = null;
+
+            if ($participation !== null) {
+                $programId = $context['program_id'] ?? null;
+
+                if (! is_string($programId)) {
+                    throw new LogicException('Delegated commission calculation requires an exact program ID.');
+                }
+
+                $authorization = app(ProgramParticipationReader::class)->lockEligible($affiliateId, $programId, $participation, $occurredAt, spl_object_id($connection));
+            }
+
+            return $this->lineComponentsForAffiliate($affiliate, $lines, $context, $occurredAt, $authorization);
+        });
+    }
+
+    /**
+     * @param  list<array{key: string, basis_minor: int, context: array<string, mixed>}>  $lines
+     * @param  array<string, mixed>  $context
+     */
+    private function lineComponentsForAffiliate(AffiliateProfile $affiliate, array $lines, array $context, CarbonImmutable $occurredAt, ?ProgramParticipationEligibility $authorization): CommissionLineCalculationResult
+    {
+        $totalBasis = 0;
+
+        foreach ($lines as $line) {
+            $totalBasis += max(0, (int) $line['basis_minor']);
+        }
+
+        $context = array_merge($context, [
+            'affiliate_id' => $affiliate->reference->id,
+            'order_amount_minor' => $totalBasis,
+        ]);
+
+        [$defaultType, $defaultValue] = $authorization === null
+            ? $this->defaultTerms($context, $occurredAt, $authorization)
+            : [$authorization->terms->type, $authorization->terms->value];
+        $frozen = $this->frozenRatePolicy($context, $authorization);
+        $tierRate = $frozen !== null
+            ? $this->tierRateFromTiers($affiliate, $context, $occurredAt, $authorization, $this->frozenTierModels($frozen))
+            : $this->selectVolumeRate($affiliate, $context, $occurredAt, $authorization);
+        $promotions = $this->selectPromotions($affiliate, $context, true, $occurredAt, $authorization, $frozen !== null ? $this->frozenPromotionModels($frozen) : null);
+
+        $lineResults = [];
+        $appliedRules = [];
+        $fixedApplied = [];
+        $defaultFixedApplied = false;
+        $eventBase = 0;
+        $eventVolume = 0;
+
+        foreach ($lines as $line) {
+            $basis = max(0, (int) $line['basis_minor']);
+            $lineContext = array_merge($context, $line['context']);
+            $rules = $frozen !== null
+                ? $this->matchingFrozenRules($frozen, $lineContext, $occurredAt)
+                : $this->withProgramConfiguration($authorization, fn () => $this->rules->matchingRules($lineContext, $occurredAt));
+            $rule = $rules->first();
+            $baseType = $rule->commission_type ?? $defaultType;
+            $baseValue = $rule->commission_value ?? $defaultValue;
+            $ruleId = $rule !== null ? (string) $rule->getKey() : null;
+
+            if ($ruleId !== null && ! in_array($ruleId, $appliedRules, true)) {
+                $appliedRules[] = $ruleId;
+            }
+
+            if ($baseType === CommissionType::Fixed) {
+                $fixedKey = $ruleId ?? '__default__';
+
+                if (isset($fixedApplied[$fixedKey])) {
+                    $base = 0;
+                } else {
+                    $fixedApplied[$fixedKey] = true;
+                    $base = $baseValue;
+                }
+            } else {
+                $base = self::pricePercentage($baseValue, $basis);
+            }
+
+            $volume = 0;
+
+            if ($tierRate !== null) {
+                $defaultPrice = $defaultType === CommissionType::Percentage
+                    ? self::pricePercentage($defaultValue, $basis)
+                    : ($defaultFixedApplied ? 0 : $defaultValue);
+
+                if ($defaultType === CommissionType::Fixed) {
+                    $defaultFixedApplied = true;
+                }
+
+                $volume = max(0, self::pricePercentage($tierRate, $basis) - $defaultPrice);
+            }
+
+            $eventBase += $base;
+            $eventVolume += $volume;
+
+            $lineResults[] = [
+                'key' => (string) $line['key'],
+                'basis_minor' => $basis,
+                'base_minor' => $base,
+                'volume_minor' => $volume,
+                'rule_id' => $ruleId,
+                'commission_type' => $baseType->value,
+            ];
+        }
+
+        $promotionTotal = 0;
+
+        foreach ($promotions as $promotion) {
+            $promotionTotal += match ($promotion['type']) {
+                'percentage' => self::pricePercentage($promotion['value'], $eventBase),
+                'flat' => $promotion['value'],
+                'multiplier' => BigDecimal::of($eventBase)->multipliedBy(BigDecimal::of($promotion['value'])->minus(100))->dividedBy(100, 0, RoundingMode::HalfUp)->toInt(),
+                default => 0,
+            };
+        }
+
+        $configuredMaximum = config('affiliates.commissions.maximum_minor');
+        $maximum = $frozen !== null
+            ? ($frozen['maximum_minor'] ?? null)
+            : ($configuredMaximum === null ? null : (int) $configuredMaximum);
+        $minimum = $frozen !== null ? (int) ($frozen['minimum_minor'] ?? 0) : max(0, (int) config('affiliates.commissions.minimum_minor', 0));
+        $amount = $eventBase + $eventVolume + $promotionTotal;
+        $bounded = $amount < 0 ? 0 : $amount;
+
+        if ($maximum !== null && $bounded > (int) $maximum) {
+            $bounded = (int) $maximum;
+        }
+
+        $final = $amount === 0 ? 0 : max($minimum, $bounded);
+
+        return new CommissionLineCalculationResult(
+            lines: $lineResults,
+            promotionTotalMinor: $promotionTotal,
+            finalTotalMinor: $final,
+            appliedRules: $appliedRules,
+            metadata: [
+                'order_amount_minor' => $totalBasis,
+                'occurred_at' => $occurredAt->toIso8601String(),
+                'context' => $context,
+                'default_type' => $defaultType->value,
+                'default_value' => $defaultValue,
+                'tier_rate' => $tierRate,
+                'promotions' => $promotions,
+                'minimum_minor' => $minimum,
+                'maximum_minor' => $maximum === null ? null : (int) $maximum,
+                'fixed_applied_rule_ids' => array_keys($fixedApplied),
+                'rate_policy_frozen' => $frozen !== null,
+                'rate_policy_captured_at' => $frozen['captured_at'] ?? null,
+                'participation_grant_id' => $authorization?->grantId,
+            ],
+        );
+    }
+
+    private static function pricePercentage(int $value, int $amountMinor): int
+    {
+        return BigDecimal::of($amountMinor)->multipliedBy($value)->dividedBy(10000, 0, RoundingMode::HalfUp)->toInt();
+    }
+
+    /**
+     * @param  array<string, mixed>  $context
+     * @return array<string, mixed>|null
+     */
+    private function frozenRatePolicy(array $context, ?ProgramParticipationEligibility $authorization): ?array
+    {
+        if ($authorization !== null) {
+            return null;
+        }
+
+        $policyVersionId = $context['policy_version_id'] ?? null;
+
+        if (! is_string($policyVersionId) || $policyVersionId === '') {
+            return null;
+        }
+
+        $snapshot = app(ProgramPolicyReader::class)->snapshotById($policyVersionId);
+        $ratePolicy = $snapshot?->termsSnapshot['rate_policy'] ?? null;
+
+        if (! is_array($ratePolicy)
+            || ! is_array($ratePolicy['rules'] ?? null)
+            || ! is_array($ratePolicy['volume_tiers'] ?? null)
+            || ! is_array($ratePolicy['promotions'] ?? null)) {
+            return null;
+        }
+
+        return $ratePolicy;
+    }
+
+    /**
+     * @param  array<string, mixed>  $frozen
+     * @param  array<string, mixed>  $context
+     * @return Collection<int, AffiliateCommissionRule>
+     */
+    private function matchingFrozenRules(array $frozen, array $context, CarbonImmutable $occurredAt): Collection
+    {
+        return $this->frozenRuleModels($frozen)
+            ->filter(static fn (AffiliateCommissionRule $rule): bool => $rule->matches($context, $occurredAt))
+            ->values();
+    }
+
+    /**
+     * @param  array<string, mixed>  $frozen
+     * @return Collection<int, AffiliateCommissionRule>
+     */
+    private function frozenRuleModels(array $frozen): Collection
+    {
+        $models = collect();
+
+        foreach (is_array($frozen['rules'] ?? null) ? $frozen['rules'] : [] as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+
+            $rule = new AffiliateCommissionRule;
+            $rule->forceFill([
+                'id' => is_string($row['id'] ?? null) ? $row['id'] : null,
+                'program_id' => $row['program_id'] ?? null,
+                'rule_type' => $row['rule_type'] ?? null,
+                'conditions' => is_array($row['conditions'] ?? null) ? $row['conditions'] : [],
+                'commission_type' => $row['commission_type'] ?? null,
+                'commission_value' => isset($row['commission_value']) && is_numeric($row['commission_value']) ? (int) $row['commission_value'] : 0,
+                'priority' => isset($row['priority']) && is_numeric($row['priority']) ? (int) $row['priority'] : 0,
+                'is_active' => (bool) ($row['is_active'] ?? true),
+                'starts_at' => is_string($row['starts_at'] ?? null) ? CarbonImmutable::parse($row['starts_at']) : null,
+                'ends_at' => is_string($row['ends_at'] ?? null) ? CarbonImmutable::parse($row['ends_at']) : null,
+            ]);
+            $models->push($rule);
+        }
+
+        return $models;
+    }
+
+    /**
+     * @param  array<string, mixed>  $frozen
+     * @return Collection<int, AffiliateVolumeTier>
+     */
+    private function frozenTierModels(array $frozen): Collection
+    {
+        $models = collect();
+
+        foreach (is_array($frozen['volume_tiers'] ?? null) ? $frozen['volume_tiers'] : [] as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+
+            $tier = new AffiliateVolumeTier;
+            $tier->forceFill([
+                'id' => is_string($row['id'] ?? null) ? $row['id'] : null,
+                'program_id' => $row['program_id'] ?? null,
+                'min_volume_minor' => isset($row['min_volume_minor']) && is_numeric($row['min_volume_minor']) ? (int) $row['min_volume_minor'] : 0,
+                'max_volume_minor' => isset($row['max_volume_minor']) && is_numeric($row['max_volume_minor']) ? (int) $row['max_volume_minor'] : null,
+                'currency' => is_string($row['currency'] ?? null) ? $row['currency'] : null,
+                'commission_rate_basis_points' => isset($row['commission_rate_basis_points']) && is_numeric($row['commission_rate_basis_points']) ? (int) $row['commission_rate_basis_points'] : 0,
+            ]);
+            $models->push($tier);
+        }
+
+        return $models;
+    }
+
+    /**
+     * @param  array<string, mixed>  $frozen
+     * @return Collection<int, AffiliateCommissionPromotion>
+     */
+    private function frozenPromotionModels(array $frozen): Collection
+    {
+        $models = collect();
+
+        foreach (is_array($frozen['promotions'] ?? null) ? $frozen['promotions'] : [] as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+
+            $promotion = new AffiliateCommissionPromotion;
+            $promotion->forceFill([
+                'id' => is_string($row['id'] ?? null) ? $row['id'] : null,
+                'program_id' => $row['program_id'] ?? null,
+                'bonus_type' => is_string($row['bonus_type'] ?? null) ? $row['bonus_type'] : 'flat',
+                'bonus_value' => isset($row['bonus_value']) && is_numeric($row['bonus_value']) ? (int) $row['bonus_value'] : 0,
+                'affiliate_ids' => is_array($row['affiliate_ids'] ?? null) ? $row['affiliate_ids'] : null,
+                'starts_at' => is_string($row['starts_at'] ?? null) ? CarbonImmutable::parse($row['starts_at']) : CarbonImmutable::now()->subYear(),
+                'ends_at' => is_string($row['ends_at'] ?? null) ? CarbonImmutable::parse($row['ends_at']) : CarbonImmutable::now()->addYear(),
+                'max_uses' => isset($row['max_uses']) && is_numeric($row['max_uses']) ? (int) $row['max_uses'] : null,
+                'current_uses' => 0,
+            ]);
+            $models->push($promotion);
+        }
+
+        return $models;
     }
 
     /**

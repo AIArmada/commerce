@@ -132,6 +132,58 @@ final class ManageConversionEvidenceClaims implements ConversionEvidenceClaims
         return array_values($this->events($claim)->orderBy('version')->get()->map(fn (ConversionEvidenceClaimEvent $event): ConversionEvidenceClaimRecord => $this->record($claim, $event))->all());
     }
 
+    public function admissibleEvidence(
+        string $claimId,
+        string $externalReference,
+        string $eventType,
+        string $currency,
+        int $verifiedMinor,
+        ?string $claimantReference = null,
+        ?string $scopeReference = null,
+    ): ?ConversionEvidenceClaimRecord {
+        if (! Str::isUuid($claimId)
+            || $verifiedMinor < 0
+            || $claimantReference === null
+            || $claimantReference === ''
+            || $scopeReference === null
+            || $scopeReference === ''
+            || preg_match('/^[A-Z]{3}$/D', mb_strtoupper($currency)) !== 1) {
+            return null;
+        }
+
+        $owner = $this->owner();
+        $claimQuery = ConversionEvidenceClaim::query()->withoutOwnerScope()->whereKey($claimId);
+
+        if ($owner === null) {
+            $claimQuery->whereNull('owner_type')->whereNull('owner_id');
+        } else {
+            $claimQuery->where('owner_type', $owner->getMorphClass())->where('owner_id', $owner->getKey());
+        }
+
+        $claim = $claimQuery->first();
+
+        if (! $claim instanceof ConversionEvidenceClaim
+            || $claim->scope_reference !== $scopeReference
+            || $claim->claimant_reference !== $claimantReference
+            || $claim->external_reference !== $externalReference
+            || $claim->event_type !== $eventType
+            || mb_strtoupper((string) $claim->currency) !== mb_strtoupper($currency)) {
+            return null;
+        }
+
+        $latest = $this->events($claim)->orderByDesc('version')->first();
+
+        if (! $latest instanceof ConversionEvidenceClaimEvent
+            || $latest->status !== 'corroborated'
+            || $latest->action !== 'corroborate'
+            || $latest->verified_revenue_minor !== $verifiedMinor
+            || $latest->verified_evidence_hash === null) {
+            return null;
+        }
+
+        return $this->record($claim, $latest);
+    }
+
     public function transition(string $scopeReference, string $claimId, ConversionEvidenceClaimAction $action, string $actionReference, int $expectedVersion, ?string $evidenceReference = null, ?string $reasonCode = null, ?CarbonImmutable $appealDeadline = null): ConversionEvidenceClaimRecord
     {
         $claim = $this->find($scopeReference, $claimId);

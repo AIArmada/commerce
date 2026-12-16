@@ -7,27 +7,16 @@ namespace AIArmada\Affiliates\Support\Catalog;
 use AIArmada\Affiliates\Contracts\PromotableProviderInterface;
 use Closure;
 
-/**
- * Promotable provider backed by a callback.
- *
- * Lets merchants expose catalog items without writing a provider class:
- *
- *     $registry->register(new CallbackPromotableProvider('product',
- *         fn (?string $programId): iterable => [[
- *             'subject_key' => 'SKU-1',
- *             'title' => 'Example product',
- *             'url' => 'https://example.com/products/sku-1',
- *         }],
- *     ));
- */
 final class CallbackPromotableProvider implements PromotableProviderInterface
 {
     /**
-     * @param  Closure(?string): iterable<int, array{subject_key: string, title: string, url: string, amount_minor?: int|null, currency?: string|null, context?: array<string, mixed>}>  $list
+     * @param  Closure(?string): array{revision: string|null, total: int|null}  $manifest
+     * @param  Closure(?string, ?string, int): list<array{subject_key: string, title: string, url: string, amount_minor?: int|null, currency?: string|null, context?: array<string, mixed>}>  $page
      */
     public function __construct(
         private readonly string $type,
-        private readonly Closure $list,
+        private readonly Closure $manifest,
+        private readonly Closure $page,
     ) {}
 
     public function type(): string
@@ -35,9 +24,15 @@ final class CallbackPromotableProvider implements PromotableProviderInterface
         return $this->type;
     }
 
-    /** @return iterable<int, array{subject_key: string, title: string, url: string, amount_minor?: int|null, currency?: string|null, context?: array<string, mixed>}> */
-    public function list(?string $programId = null): iterable
+    /** @return array{revision: string|null, total: int|null} */
+    public function manifest(?string $programId = null): array
     {
-        return ($this->list)($programId);
+        return ($this->manifest)($programId);
+    }
+
+    /** @return list<array{subject_key: string, title: string, url: string, amount_minor?: int|null, currency?: string|null, context?: array<string, mixed>}> */
+    public function page(?string $programId = null, ?string $afterSubjectKey = null, int $limit = 100): array
+    {
+        return ($this->page)($programId, $afterSubjectKey, $limit);
     }
 }

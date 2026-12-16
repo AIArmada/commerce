@@ -1,0 +1,156 @@
+<?php
+
+declare(strict_types=1);
+
+use AIArmada\Affiliates\Features\Attribution\Api\CartAttribution;
+use AIArmada\Affiliates\Features\Conversions\Api\OrderLineRefundReversal;
+use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
+use AIArmada\Affiliates\Features\Conversions\Support\OrderLineBasisCalculator;
+use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\Affiliates\States\Active;
+use AIArmada\Orders\Events\CommissionAttributionRequired;
+use AIArmada\Orders\Models\Order;
+use AIArmada\Orders\Models\OrderItem;
+
+function lineAffiliate(string $code): Affiliate
+{
+    return Affiliate::create([
+        'code' => $code,
+        'name' => "Line Test {$code}",
+        'status' => Active::class,
+        'commission_type' => 'percentage',
+        'commission_rate' => 1000,
+        'currency' => 'USD',
+    ]);
+}
+
+function lineOrderWithItems(string $number, array $items, int $discountTotal = 0, int $shippingTotal = 0): Order
+{
+    $order = Order::factory()->paid()->create([
+        'order_number' => $number,
+        'discount_total' => $discountTotal,
+        'shipping_total' => $shippingTotal,
+        'metadata' => [],
+    ]);
+
+    foreach ($items as $item) {
+        OrderItem::create(array_merge([
+            'order_id' => $order->getKey(),
+            'name' => 'Line item',
+            'quantity' => 1,
+            'unit_price' => 10000,
+            'discount_amount' => 0,
+            'tax_amount' => 0,
+            'total' => 10000,
+            'currency' => 'USD',
+        ], $item));
+    }
+
+    return $order->fresh();
+}
+
+function dispatchLineOrder(string $code, Order $order): AffiliateConversion
+{
+    $affiliate = lineAffiliate($code);
+    $cart = app('cart')->getCurrentCart();
+    app(CartAttribution::class)->attach((string) $affiliate->getKey(), $cart);
+    $cart->add('line-item-' . $code, 'Line item', 10.00, 1);
+
+    $order->forceFill(['metadata' => ['cart_id' => $cart->getId()]])->save();
+
+    event(new CommissionAttributionRequired($order->fresh()));
+
+    return AffiliateConversion::query()->where('external_reference', $order->order_number)->firstOrFail();
+}
+
+test('order lines drive the commission basis and excluded lines earn nothing', function (): void {
+    config()->set('affiliates.commissions.line_pricing.excluded', ['skus' => ['EXCLUDED-SKU']]);
+
+    $order = lineOrderWithItems('ORD-LINE-001', [
+        ['sku' => 'GOOD-SKU', 'unit_price' => 20000, 'total' => 20000],
+        ['sku' => 'EXCLUDED-SKU', 'unit_price' => 10000, 'total' => 10000],
+    ]);
+
+    $conversion = dispatchLineOrder('LINE001', $order);
+
+    expect($conversion->value_minor)->toBe(20000)
+        ->and($conversion->commission_minor)->toBe(2000)
+        ->and($conversion->lines)->toHaveCount(2);
+
+    $excluded = $conversion->lines->firstWhere('sku', 'EXCLUDED-SKU');
+
+    expect($excluded->is_eligible)->toBeFalse()
+        ->and($excluded->exclusion_reason)->toBe('excluded_sku')
+        ->and($excluded->commission_minor)->toBe(0)
+        ->and($conversion->lines->sum('commission_minor'))->toBe(2000);
+});
+
+test('order-level discount is apportioned across lines deterministically', function (): void {
+    $order = lineOrderWithItems('ORD-LINE-002', [
+        ['sku' => 'A-SKU', 'unit_price' => 10001, 'total' => 10001],
+        ['sku' => 'B-SKU', 'unit_price' => 10001, 'total' => 10001],
+    ], discountTotal: 101);
+
+    $conversion = dispatchLineOrder('LINE002', $order);
+
+    expect($conversion->lines->sum('discount_minor'))->toBe(101)
+        ->and($conversion->lines->map->discount_minor->all())->toBe([51, 50])
+        ->and($conversion->value_minor)->toBe((10001 - 51) + (10001 - 50));
+});
+
+test('line basis calculator honours tax shipping and net revenue options', function (): void {
+    $calculator = new OrderLineBasisCalculator;
+
+    $lines = [[
+        'key' => 'l1', 'sku' => 'S1', 'quantity' => 2, 'unit_price_minor' => 5000,
+        'discount_minor' => 1000, 'tax_minor' => 540, 'net_revenue_minor' => 4000, 'margin_minor' => 1500,
+    ]];
+
+    $withTaxAndShipping = $calculator->calculate($lines, 0, 200, [
+        'include_discount' => true, 'include_tax' => true, 'include_shipping' => true,
+    ]);
+
+    expect($withTaxAndShipping['eligible_basis_minor'])->toBe(10000 - 1000 + 540 + 200)
+        ->and($withTaxAndShipping['lines'][0]['net_revenue_minor'])->toBe(4000)
+        ->and($withTaxAndShipping['lines'][0]['margin_minor'])->toBe(1500);
+
+    $netRevenue = $calculator->calculate($lines, 0, 0, ['basis_source' => 'net_revenue']);
+
+    expect($netRevenue['eligible_basis_minor'])->toBe(4000);
+});
+
+test('partial line refunds reverse proportional commission from the original basis idempotently', function (): void {
+    $order = lineOrderWithItems('ORD-LINE-003', [
+        ['sku' => 'REFUND-SKU', 'quantity' => 2, 'unit_price' => 10000, 'total' => 20000],
+    ]);
+
+    $conversion = dispatchLineOrder('LINE003', $order);
+    $line = $conversion->lines->first();
+
+    expect($conversion->commission_minor)->toBe(2000)
+        ->and($line->commission_minor)->toBe(2000);
+
+    $reversal = app(OrderLineRefundReversal::class)->reverseLines((string) $conversion->getKey(), [
+        ['order_line_key' => (string) $line->order_line_key, 'quantity' => 1],
+    ], 'refund-001');
+
+    expect($reversal->commission_minor)->toBe(-1000)
+        ->and($reversal->value_minor)->toBe(-10000);
+
+    $replay = app(OrderLineRefundReversal::class)->reverseLines((string) $conversion->getKey(), [
+        ['order_line_key' => (string) $line->order_line_key, 'quantity' => 1],
+    ], 'refund-001');
+
+    expect((string) $replay->getKey())->toBe((string) $reversal->getKey())
+        ->and(AffiliateConversion::query()->where('parent_conversion_id', $conversion->getKey())->where('conversion_type', 'adjustment')->count())->toBe(1);
+
+    $second = app(OrderLineRefundReversal::class)->reverseLines((string) $conversion->getKey(), [
+        ['order_line_key' => (string) $line->order_line_key, 'quantity' => 1],
+    ], 'refund-002');
+
+    expect($second->commission_minor)->toBe(-1000);
+
+    expect(fn () => app(OrderLineRefundReversal::class)->reverseLines((string) $conversion->getKey(), [
+        ['order_line_key' => (string) $line->order_line_key, 'quantity' => 1],
+    ], 'refund-003'))->toThrow(InvalidArgumentException::class);
+});

@@ -21,6 +21,10 @@ return new class extends Migration
             $table->uuid('affiliate_program_id')->nullable()->index();
             $table->uuid('participation_grant_id')->nullable()->index();
             $table->uuid('accepted_external_leg_id')->nullable()->index();
+            $table->uuid('program_policy_version_id')->nullable()->index();
+            $table->uuid('customer_assignment_id')->nullable()->index();
+            $table->uuid('budget_commitment_id')->nullable()->index();
+            $table->bigInteger('budget_committed_minor')->default(0);
             $table->string('subject_type', 64)->nullable();
             $table->string('subject_key')->nullable();
             $table->uuid('subject_id')->nullable();
@@ -59,6 +63,8 @@ return new class extends Migration
             $table->timestampTz('rejected_at')->nullable();
             $table->timestampTz('reversed_at')->nullable();
             $table->timestampTz('paid_at')->nullable();
+            $table->timestampTz('qualified_at')->nullable();
+            $table->timestampTz('mature_at')->nullable()->index();
             $table->timestampsTz();
 
             $table->index(['affiliate_id', 'status'], 'affiliate_conversions_affiliate_status_idx');

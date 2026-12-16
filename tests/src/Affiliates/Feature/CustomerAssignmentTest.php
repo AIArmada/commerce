@@ -1,0 +1,107 @@
+<?php
+
+declare(strict_types=1);
+
+use AIArmada\Affiliates\Features\Attribution\Api\CustomerAssignmentAdministration;
+use AIArmada\Affiliates\Features\Attribution\Api\CustomerAssignmentReader;
+use AIArmada\Affiliates\Features\Conversions\Api\CartConversionRecording;
+use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
+use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\Affiliates\States\Active;
+use Carbon\CarbonImmutable;
+
+function assignmentAffiliate(string $code): Affiliate
+{
+    return Affiliate::create([
+        'code' => $code,
+        'name' => "Assignment Test {$code}",
+        'status' => Active::class,
+        'commission_type' => 'percentage',
+        'commission_rate' => 1000,
+        'currency' => 'USD',
+    ]);
+}
+
+function consentEvidence(): array
+{
+    return ['given_at' => '2026-01-01T00:00:00Z', 'source' => 'checkout'];
+}
+
+test('customer assignments require consent evidence and reject conflicts', function (): void {
+    $admin = app(CustomerAssignmentAdministration::class);
+    $affiliate = assignmentAffiliate('CUST01');
+
+    expect(fn () => $admin->assign((string) $affiliate->getKey(), null, 'user', 'cust-1'))
+        ->toThrow(InvalidArgumentException::class);
+
+    $id = $admin->assign((string) $affiliate->getKey(), null, 'user', 'cust-1', ['consent' => consentEvidence()]);
+
+    expect($id)->not->toBeEmpty()
+        ->and(fn () => $admin->assign((string) $affiliate->getKey(), null, 'user', 'cust-1', ['consent' => consentEvidence()]))
+        ->toThrow(LogicException::class);
+});
+
+test('authoritative customer assignments drive conversions without a cart attribution', function (): void {
+    $assigned = assignmentAffiliate('CUST02');
+    $admin = app(CustomerAssignmentAdministration::class);
+    $assignmentId = $admin->assign((string) $assigned->getKey(), null, 'user', 'cust-2', ['consent' => consentEvidence()]);
+
+    $cart = app('cart')->getCurrentCart();
+    $data = app(CartConversionRecording::class)->record($cart, [
+        'customer_type' => 'user',
+        'customer_id' => 'cust-2',
+        'external_reference' => 'CUST-002',
+        'conversion_type' => 'purchase',
+        'subtotal' => 10000,
+        'total' => 10000,
+        'commission_currency' => 'USD',
+    ]);
+
+    $conversion = AffiliateConversion::query()->findOrFail($data->id);
+
+    expect($conversion->affiliate_id)->toBe((string) $assigned->getKey())
+        ->and($conversion->customer_assignment_id)->toBe($assignmentId);
+});
+
+test('fixed-count assignments expire after the configured conversions', function (): void {
+    $affiliate = assignmentAffiliate('CUST03');
+    $admin = app(CustomerAssignmentAdministration::class);
+    $id = $admin->assign((string) $affiliate->getKey(), null, 'user', 'cust-3', [
+        'consent' => consentEvidence(),
+        'conversion_limit' => 1,
+    ]);
+
+    $reader = app(CustomerAssignmentReader::class);
+
+    expect($reader->activeFor('user', 'cust-3', null)?->id)->toBe($id);
+
+    expect($reader->consume($id))->toBeTrue()
+        ->and($reader->activeFor('user', 'cust-3', null))->toBeNull();
+});
+
+test('duration expiry termination and explicit reassignment are enforced', function (): void {
+    $first = assignmentAffiliate('CUST04');
+    $second = assignmentAffiliate('CUST05');
+    $admin = app(CustomerAssignmentAdministration::class);
+    $reader = app(CustomerAssignmentReader::class);
+
+    $expiredId = $admin->assign((string) $first->getKey(), null, 'user', 'cust-4', [
+        'consent' => consentEvidence(),
+        'expires_at' => CarbonImmutable::now()->subDay(),
+    ]);
+
+    expect($reader->activeFor('user', 'cust-4', null))->toBeNull();
+
+    $admin->terminate($expiredId, 'test cleanup');
+
+    $newId = $admin->reassign('user', 'cust-4', null, (string) $second->getKey(), ['consent' => consentEvidence()]);
+
+    expect($reader->activeFor('user', 'cust-4', null)?->affiliateId)->toBe((string) $second->getKey())
+        ->and($reader->activeFor('user', 'cust-4', null)?->id)->toBe($newId);
+
+    // Reassignment terminates the prior active assignment explicitly.
+    $third = assignmentAffiliate('CUST06');
+    $admin->reassign('user', 'cust-4', null, (string) $third->getKey(), ['consent' => consentEvidence()]);
+
+    expect($reader->activeFor('user', 'cust-4', null)?->affiliateId)->toBe((string) $third->getKey());
+});

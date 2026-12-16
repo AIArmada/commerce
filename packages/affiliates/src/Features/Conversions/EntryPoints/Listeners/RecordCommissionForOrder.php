@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Affiliates\Features\Conversions\EntryPoints\Listeners;
 
 use AIArmada\Affiliates\Features\Attribution\Api\AttributionDecision;
+use AIArmada\Affiliates\Features\Attribution\Api\CustomerAssignmentReader;
 use AIArmada\Affiliates\Features\Conversions\Api\CartConversionRecording;
 use AIArmada\Affiliates\Features\Conversions\Api\OrderCommissionPipeline;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
@@ -87,36 +88,81 @@ final readonly class RecordCommissionForOrder implements OrderCommissionPipeline
         }
 
         OwnerContext::withOwner($owner, function () use ($cartId, $order, $reference, $networkPresent, $networkTouch): void {
-            if (! is_string($cartId) || $cartId === '') {
-                $this->writeAbstention($order, $networkPresent, $networkTouch);
+            $connection = $order->getConnection();
 
-                return;
-            }
+            $connection->transaction(function () use ($cartId, $order, $reference, $networkPresent, $networkTouch): void {
+                $order->refresh();
+                $metadata = is_array($order->metadata) ? $order->metadata : [];
 
-            $cart = $this->cartManager->getById($cartId);
+                if (($metadata['attribution_winner'] ?? null) !== null) {
+                    return;
+                }
 
-            if ($cart === null || ! $cart->exists()) {
-                $this->writeAbstention($order, $networkPresent, $networkTouch);
+                $programHint = is_string($metadata['affiliate_program_id'] ?? null) ? $metadata['affiliate_program_id'] : null;
+                $assignment = null;
 
-                return;
-            }
+                if (is_string($order->customer_type) && $order->customer_type !== ''
+                    && $order->customer_id !== null && (string) $order->customer_id !== '') {
+                    $assignment = app(CustomerAssignmentReader::class)->activeFor(
+                        $order->customer_type,
+                        (string) $order->customer_id,
+                        $programHint,
+                    );
+                }
 
-            $engineTouch = $this->recordAffiliateConversion->attributionTouchFor($cart)?->startOfSecond();
+                $cart = is_string($cartId) && $cartId !== '' ? $this->cartManager->getById($cartId) : null;
 
-            $decision = AttributionDecision::resolve($engineTouch, $networkTouch, $networkPresent);
-            $this->writeDecision($order, $engineTouch, $decision->winner, $decision->reason);
+                if ($cart !== null && ! $cart->exists()) {
+                    $cart = null;
+                }
 
-            if ($decision->winner === 'engine') {
-                $this->record($order, $cart, $reference);
-            }
+                $cartTouch = $cart !== null ? $this->recordAffiliateConversion->attributionTouchFor($cart) : null;
+                $engineTouch = $assignment !== null ? $assignment->assignedAt : $cartTouch;
+                $decision = AttributionDecision::resolve($engineTouch?->startOfSecond(), $networkTouch, $networkPresent);
+
+                if ($decision->winner === 'engine') {
+                    $posted = $assignment !== null || $cart === null
+                        ? $this->postFromOrderIdentity($order, $reference)
+                        : $this->record($order, $cart, $reference);
+
+                    if ($posted === false) {
+                        $decision = AttributionDecision::resolve(null, $networkTouch, $networkPresent);
+                        $engineTouch = null;
+                    }
+                }
+
+                if ($decision->winner !== null || $networkPresent || $engineTouch !== null) {
+                    $this->writeDecision($order, $engineTouch?->startOfSecond(), $decision->winner, $decision->reason);
+                }
+            });
         });
     }
 
-    private function record(Order $order, mixed $cart, mixed $reference): void
+    private function postFromOrderIdentity(Order $order, mixed $reference): bool
     {
-        $this->recordAffiliateConversion->record($cart, [
+        if (! is_string($order->customer_type) || $order->customer_type === ''
+            || $order->customer_id === null || (string) $order->customer_id === '') {
+            return false;
+        }
+
+        return $this->recordAffiliateConversion->recordForOrderPayload($this->orderPayload($order, $reference, cartLess: true)) !== null;
+    }
+
+    private function record(Order $order, mixed $cart, mixed $reference): bool
+    {
+        $this->recordAffiliateConversion->record($cart, $this->orderPayload($order, $reference));
+
+        return true;
+    }
+
+    /** @return array<string, mixed> */
+    private function orderPayload(Order $order, mixed $reference, bool $cartLess = false): array
+    {
+        $metadata = is_array($order->metadata) ? $order->metadata : [];
+
+        $payload = [
             'external_reference' => $reference,
-            'conversion_type' => 'purchase',
+            'conversion_type' => $cartLess ? ($metadata['affiliate_conversion_type'] ?? 'purchase') : 'purchase',
             'subtotal' => $order->subtotal,
             'total' => $order->grand_total,
             'commission_currency' => $order->currency,
@@ -125,7 +171,71 @@ final readonly class RecordCommissionForOrder implements OrderCommissionPipeline
                 'order_number' => $order->order_number,
             ],
             'occurred_at' => $order->paid_at ?? CarbonImmutable::now(),
-        ]);
+        ];
+
+        if ($cartLess) {
+            $payload['subject_key'] = 'order:' . $order->getKey();
+            $payload['subject_instance'] = 'order';
+        }
+
+        if (is_string($order->customer_type) && $order->customer_type !== '' && $order->customer_id !== null && (string) $order->customer_id !== '') {
+            $payload['customer_type'] = $order->customer_type;
+            $payload['customer_id'] = (string) $order->customer_id;
+        }
+
+        if (is_string($metadata['affiliate_program_id'] ?? null)) {
+            $payload['affiliate_program_id'] = $metadata['affiliate_program_id'];
+        }
+
+        if ($cartLess && is_string($metadata['renewal_of'] ?? null)) {
+            $payload['renewal_of'] = $metadata['renewal_of'];
+            $payload['conversion_type'] = $metadata['affiliate_conversion_type'] ?? 'renewal';
+        }
+
+        if ((bool) config('affiliates.commissions.line_pricing.enabled', true)) {
+            $lines = $this->orderLines($order);
+
+            if ($lines !== []) {
+                $payload['lines'] = $lines;
+                $payload['order_discount_minor'] = (int) $order->discount_total;
+                $payload['order_shipping_minor'] = (int) $order->shipping_total;
+            }
+        }
+
+        return $payload;
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function orderLines(Order $order): array
+    {
+        $items = $order->items;
+
+        if ($items->isEmpty()) {
+            return [];
+        }
+
+        $lines = [];
+
+        foreach ($items as $item) {
+            $metadata = is_array($item->metadata) ? $item->metadata : [];
+            $options = is_array($item->options) ? $item->options : [];
+
+            $lines[] = [
+                'key' => (string) $item->getKey(),
+                'sku' => $item->sku,
+                'purchasable_type' => $item->purchasable_type,
+                'purchasable_id' => $item->purchasable_id !== null ? (string) $item->purchasable_id : null,
+                'category' => $metadata['category'] ?? $options['category'] ?? null,
+                'quantity' => (int) $item->quantity,
+                'unit_price_minor' => (int) $item->unit_price,
+                'discount_minor' => (int) $item->discount_amount,
+                'tax_minor' => (int) $item->tax_amount,
+                'net_revenue_minor' => $metadata['affiliate_net_revenue_minor'] ?? null,
+                'margin_minor' => $metadata['affiliate_margin_minor'] ?? null,
+            ];
+        }
+
+        return $lines;
     }
 
     private static function parseTouch(mixed $value): ?CarbonImmutable
@@ -139,16 +249,6 @@ final readonly class RecordCommissionForOrder implements OrderCommissionPipeline
         } catch (Throwable) {
             return null;
         }
-    }
-
-    private function writeAbstention(Order $order, bool $networkPresent, ?CarbonImmutable $networkTouch): void
-    {
-        if (! $networkPresent) {
-            return;
-        }
-
-        $decision = AttributionDecision::resolve(null, $networkTouch, $networkPresent);
-        $this->writeDecision($order, null, $decision->winner, $decision->reason);
     }
 
     private function writeDecision(Order $order, ?CarbonImmutable $engineTouch, ?string $winner, string $reason): void

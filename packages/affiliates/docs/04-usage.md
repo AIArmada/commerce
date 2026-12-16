@@ -179,6 +179,128 @@ sole commission source. Use a stable per-child `idempotency_key` and
 apply. Dawah/share-purpose affiliates are impact-only and must never be used
 for paid commissions.
 
+### Order-Line Commissions
+
+When `commissions.line_pricing.enabled` is on (the default) and the order has item rows, the
+orders listener prices commission from eligible order lines instead of the whole-order total.
+Each line is persisted on the conversion (`affiliate_conversion_lines`) with its basis,
+apportioned discounts/shipping, and commission share, so partial refunds can reverse exactly
+the refunded lines against the original basis.
+
+Basis components are configurable per program policy version (falling back to
+`commissions.line_pricing`): discounts are included by default, tax and shipping are excluded
+by default. Order-level discount and shipping totals are apportioned across lines by gross
+weight with deterministic integer remainders. Line eligibility rules (`eligible` /
+`excluded` with `skus`, `purchasables` as `type:id`, and `categories` from item metadata)
+decide which lines earn. Item metadata may carry authoritative `affiliate_net_revenue_minor`
+and `affiliate_margin_minor` values; with `basis_source: net_revenue` the net revenue becomes
+the line basis. Affiliates never computes costs itself.
+
+Partial line refunds are posted with `OrderLineRefundReversal::reverseLines($conversionId, [['order_line_key' => ..., 'quantity' => ...]], $refundReference)`.
+The reversal is cumulative-rounded against the original line basis and idempotent per refund
+reference. Recording an `OrderRefundRecorded` event whose refund row metadata carries
+`affiliate_lines` applies the same reversal automatically.
+
+### Versioned Program Policies
+
+Program terms can be versioned with `ProgramPolicyAdministration`:
+
+```php
+use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicyAdministration;
+
+$admin = app(ProgramPolicyAdministration::class);
+$versionId = $admin->createDraft($programId, [
+    'commission_type' => 'percentage',
+    'commission_value' => 2500,
+    'maturity_days' => 14,
+    'qualification_event' => 'delivered',
+    'require_acceptance' => true,
+    'line_pricing' => ['include_tax' => true],
+    'budgets' => ['currency' => 'MYR', 'period' => 'monthly', 'program_minor' => 500000],
+]);
+$admin->activate($versionId);
+$admin->accept($programId, $versionId, $affiliateId, $affiliateId, 'portal');
+```
+
+Activating a version supersedes the previously open version from the effective date; earlier
+conversions keep their historical terms. Conversions stamp `program_policy_version_id` and
+`mature_at` from the version effective at `occurred_at`. When a version requires acceptance,
+commission recording fails until the affiliate accepts that version. Published terms are
+immutable — publish a new version instead of editing.
+
+### Persistent Customer Attribution
+
+`CustomerAssignmentAdministration` binds an authoritative customer identity
+(`customer_type` + `customer_id`) to an affiliate for an owner/program scope, independent of
+any live cart:
+
+```php
+use AIArmada\Affiliates\Features\Attribution\Api\CustomerAssignmentAdministration;
+
+$admin = app(CustomerAssignmentAdministration::class);
+$admin->assign($affiliateId, $programId, 'user', (string) $user->id, [
+    'consent' => ['given_at' => now()->toIso8601String(), 'source' => 'checkout'],
+    'expires_at' => now()->addDays(365), // omit for lifetime
+    'conversion_limit' => 12,            // omit for unlimited
+]);
+```
+
+Assignments expire by duration or conversion count, can be terminated or explicitly
+reassigned, and conflict while one is active. Recording a conversion with
+`customer_type`/`customer_id` in the payload resolves the assignment server-side (explicit
+`affiliate_id` in the payload still wins) and consumes one use. Affiliates stores only the
+assignment reference — customer and billing records stay in their owning packages.
+
+### Qualification, Maturity, and Budgets
+
+`ConversionQualification::recordQualificationEvent($conversionId, 'delivered')` records the
+authoritative event a policy version requires before maturity; `placeHold` / `releaseHold`
+manage explicit unresolved holds. `ProcessConversionMaturity` honors the persisted
+`mature_at` (policy `maturity_days`, falling back to `payouts.maturity_days`) and never
+matures held or unqualified conversions.
+
+Policy `budgets` terms commit liability transactionally per conversion after the conversion
+is created: monetary ceilings (`program_minor`, `member_minor`, `campaigns`) and count
+ceilings (`program_count`, `member_count`, `campaign_counts`) per `period` (`daily`,
+`monthly`, `annual`, or `lifetime`), versioned with the accepted policy. When any binding
+ceiling cannot cover the full commission, nothing is partially committed: the conversion
+keeps its full earned commission and records `budget_exhausted` /
+`budget_shortfall_minor` metadata plus decision evidence. Rejection, reversal, and line
+refunds release commitments (count ceilings release on full release).
+
+### Decision Records and Reconciliation
+
+Every recorded conversion writes an immutable decision record (attribution reason, accepted
+policy, applied/excluded rules, basis, schedule or pricing inputs, FX evidence, maturity and
+budget evidence). `ConversionDecisionReader::decisionFor($conversionId, $affiliateId)`
+returns it only to the owning affiliate (or internal callers), and
+`ConversionDecisionReader::replay($conversionId)` deterministically recomputes the
+commission from the stored snapshot.
+
+`ConversionReconciliation` compares recorded conversions against an
+`AuthoritativeConversionSource` bound by the host merchant system and records durable
+discrepancies (`missing_conversion`, `duplicate_conversion`, `incorrect_amount`,
+`missing_refund_reversal`, `overdue_processing`). Run
+`php artisan affiliates:reconcile-conversions` on a schedule; resolve discrepancies from the
+admin UI or `ConversionReconciliation::resolve($discrepancyId, $evidenceClaimId)` — recovery
+only posts canonical evidence-backed conversions/adjustments and never invents identities.
+
+Authoritative rows may include `program_id`, `occurred_at`, `event_type`, `conversion_type`,
+`channel`, `origin`, `source_scope`, `source_ref`, `accepted_external_leg_id`,
+`scope_reference`, and `claimant_reference` in addition to the core sale and refund amounts.
+Fresh evidence must match the stored owner tuple, affiliate, program, event and source
+identity exactly; ambiguous or conflicting rows stay unresolved. Missing-conversion recovery
+requires a program and occurrence time, records through the canonical recorder without an
+explicit commission override, checks the resulting frozen-policy pricing and identity
+against the authoritative terms before committing, and uses the same canonical event
+idempotency key as native posting. Rejected or reversed existing events are never reopened
+or duplicated. Incorrect amounts correct both commission and value deltas from the original
+basis; refund recovery qualifies only exact-identity negative adjustments and ignores
+positive corrections. Supplying `evidenceClaimId` requires the claim's latest accepted
+evidence to be corroborated for the exact event, currency, verified amount, claimant and
+merchant scope. Discrepancies hash their evidence and actual condition, so changed evidence
+or a recurring mismatch after resolution creates a new open discrepancy record.
+
 ### Direct Recording
 
 ```php
