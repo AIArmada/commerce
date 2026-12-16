@@ -42,9 +42,16 @@ final class GuardEventFacilityLocationReferenceAction
 
             $persisted = $facility->newQuery()->whereKey($id)->firstOrFail();
 
-            if ($persisted->event_id !== $eventId || $persisted->event_location_id !== $facility->getRawOriginal('event_location_id')) {
+            if ($persisted->event_id !== $eventId
+                || $persisted->event_location_id !== $facility->getRawOriginal('event_location_id')
+                || $persisted->event_occurrence_id !== $facility->getRawOriginal('event_occurrence_id')
+                || $persisted->event_session_id !== $facility->getRawOriginal('event_session_id')) {
                 throw new AuthorizationException('Event facility changed before saving.');
             }
+        }
+
+        if (! $facility->exists || $facility->isDirty(['event_occurrence_id', 'event_session_id'])) {
+            app(GuardEventVenueScopeReferenceAction::class)->handle($facility);
         }
 
         $locationId = $facility->event_location_id;

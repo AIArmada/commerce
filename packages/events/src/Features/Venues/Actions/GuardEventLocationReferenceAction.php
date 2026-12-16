@@ -33,7 +33,7 @@ final class GuardEventLocationReferenceAction
         EventWriteGuard::findOrFail($eventId, lockForUpdate: true);
 
         if (! $location->exists || $location->isDirty(['event_occurrence_id', 'event_session_id'])) {
-            $this->validateScope($location);
+            app(GuardEventVenueScopeReferenceAction::class)->handle($location);
         }
 
         if ($location->venue_space_id !== null && (! $location->exists || $location->isDirty('venue_space_id'))) {
@@ -64,38 +64,6 @@ final class GuardEventLocationReferenceAction
             || $persisted->event_occurrence_id !== $location->getRawOriginal('event_occurrence_id')
             || $persisted->event_session_id !== $location->getRawOriginal('event_session_id')) {
             throw new AuthorizationException('Event location scope changed before saving.');
-        }
-    }
-
-    private function validateScope(EventLocation $location): void
-    {
-        $connection = $location->getConnection();
-        $occurrenceId = $location->event_occurrence_id;
-        $sessionId = $location->event_session_id;
-
-        if ($occurrenceId !== null) {
-            $occurrence = $location->occurrence();
-
-            if ($occurrence->getRelated()->getConnection() !== $connection) {
-                throw new LogicException('Event location and occurrence must share an active database transaction.');
-            }
-
-            if (! Str::isUuid($occurrenceId) || ! $occurrence->where('event_id', $location->event_id)->exists()) {
-                throw ValidationException::withMessages(['event_occurrence_id' => 'The selected occurrence is unavailable.']);
-            }
-        }
-
-        if ($sessionId !== null) {
-            $session = $location->session();
-
-            if ($session->getRelated()->getConnection() !== $connection) {
-                throw new LogicException('Event location and session must share an active database transaction.');
-            }
-
-            if (! Str::isUuid($sessionId) || ! $session->where('event_id', $location->event_id)
-                ->when($occurrenceId !== null, fn ($query) => $query->where('event_occurrence_id', $occurrenceId))->exists()) {
-                throw ValidationException::withMessages(['event_session_id' => 'The selected session is unavailable.']);
-            }
         }
     }
 }

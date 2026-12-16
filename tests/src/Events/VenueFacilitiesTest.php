@@ -8,6 +8,7 @@ use AIArmada\Events\Data\FacilityAvailability;
 use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Features\Catalog\Models\EventAttribute;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
+use AIArmada\Events\Features\Catalog\Models\EventSession;
 use AIArmada\Events\Features\Venues\Actions\SeedFacilityTypesAction;
 use AIArmada\Events\Features\Venues\Actions\SyncVenueFacilitiesAction;
 use AIArmada\Events\Features\Venues\Models\EventFacility;
@@ -1384,4 +1385,62 @@ it('retains a location and its facilities when its previous occurrence is delete
         ->and($previous->delete())->toBeTrue()
         ->and($location->fresh()->event_occurrence_id)->toBe($current->id)
         ->and($facility->fresh()->event_location_id)->toBe($location->id);
+});
+
+it('rejects invalid and stale facility scope references including quiet saves', function (): void {
+    $event = Event::factory()->create();
+    $other = Event::factory()->create();
+    $first = EventOccurrence::factory()->create(['event_id' => $event->id]);
+    $second = EventOccurrence::factory()->create(['event_id' => $event->id]);
+    $foreign = EventOccurrence::factory()->create(['event_id' => $other->id]);
+    $session = EventSession::factory()->create(['event_id' => $event->id, 'event_occurrence_id' => $second->id]);
+    $attributes = ['event_id' => $event->id, 'facility_type_id' => createVenueFacilityType()->id];
+    $facility = EventFacility::factory()->create(array_replace($attributes, ['event_occurrence_id' => $first->id]));
+    $stale = EventFacility::query()->whereKey($facility)->sole();
+
+    expect($facility->update(['event_occurrence_id' => $second->id, 'event_session_id' => $session->id]))->toBeTrue();
+
+    $stale->notes = 'stale';
+    expect(fn (): bool => $stale->saveQuietly())->toThrow(AuthorizationException::class);
+
+    foreach ([
+        ['event_occurrence_id' => $foreign->id],
+        ['event_occurrence_id' => (string) Str::uuid()],
+        ['event_occurrence_id' => $first->id, 'event_session_id' => $session->id],
+        ['event_session_id' => (string) Str::uuid()],
+    ] as $invalid) {
+        expect(fn (): EventFacility => EventFacility::factory()->create(array_replace($attributes, $invalid)))->toThrow(ValidationException::class);
+        expect(fn (): bool => (new EventFacility(array_replace($attributes, $invalid)))->saveQuietly())->toThrow(ValidationException::class);
+    }
+
+    expect($facility->fresh()->event_occurrence_id)->toBe($second->id)
+        ->and($facility->fresh()->event_session_id)->toBe($session->id);
+});
+
+it('rolls back location deletion when a deleting listener changes the locked identity', function (): void {
+    $event = Event::factory()->create();
+    $location = EventLocation::factory()->create(['event_id' => $event->id]);
+    $other = EventLocation::factory()->create(['event_id' => $event->id]);
+    $first = EventFacility::factory()->create([
+        'event_id' => $event->id,
+        'event_location_id' => $location->id,
+        'facility_type_id' => createVenueFacilityType()->id,
+    ]);
+    $second = EventFacility::factory()->create([
+        'event_id' => $event->id,
+        'event_location_id' => $other->id,
+        'facility_type_id' => createVenueFacilityType()->id,
+    ]);
+    $originalId = $location->id;
+    EventLocation::deleting(static function (EventLocation $deleting) use ($originalId, $other): void {
+        if ($deleting->id === $originalId) {
+            $deleting->id = $other->id;
+        }
+    });
+
+    expect(fn (): mixed => $location->delete())->toThrow(AuthorizationException::class)
+        ->and(EventLocation::query()->whereKey($originalId)->exists())->toBeTrue()
+        ->and(EventLocation::query()->whereKey($other)->exists())->toBeTrue()
+        ->and(EventFacility::query()->whereKey($first)->exists())->toBeTrue()
+        ->and(EventFacility::query()->whereKey($second)->exists())->toBeTrue();
 });

@@ -596,15 +596,17 @@ it('serializes location deletion and facility writers and preserves native commi
             }
 
             $destination = EventOccurrence::factory()->create(['event_id' => $event->id]);
+            $destinationFacility = ['event_id' => $event->id, 'event_occurrence_id' => $destination->id, 'facility_type_id' => $type->id];
 
-            $first->transaction(function () use ($destination, $moving, $deleteScope): void {
+            $first->transaction(function () use ($destination, $moving, $deleteScope, $destinationFacility): void {
                 expect($deleteScope($destination->id))->toBeTrue();
 
                 DB::setDefaultConnection('events_location_second');
 
                 try {
                     $contender = EventLocation::query()->findOrFail($moving->id);
-                    expect(fn () => $contender->update(['event_occurrence_id' => $destination->id]))->toThrow(QueryException::class, '55P03');
+                    expect(fn () => $contender->update(['event_occurrence_id' => $destination->id]))->toThrow(QueryException::class, '55P03')
+                        ->and(fn () => EventFacility::factory()->create($destinationFacility))->toThrow(QueryException::class, '55P03');
                 } finally {
                     DB::setDefaultConnection('events_location_first');
                 }
@@ -615,7 +617,8 @@ it('serializes location deletion and facility writers and preserves native commi
             try {
                 $contender = EventLocation::query()->findOrFail($moving->id);
                 expect(fn () => $contender->updateQuietly(['event_occurrence_id' => $destination->id]))->toThrow(ValidationException::class)
-                    ->and($contender->fresh()->event_occurrence_id)->toBe($moveTo->id);
+                    ->and($contender->fresh()->event_occurrence_id)->toBe($moveTo->id)
+                    ->and(fn () => EventFacility::factory()->create($destinationFacility))->toThrow(ValidationException::class);
             } finally {
                 DB::setDefaultConnection('events_location_first');
             }

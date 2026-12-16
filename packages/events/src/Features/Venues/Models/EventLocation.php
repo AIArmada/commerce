@@ -153,6 +153,11 @@ final class EventLocation extends Model
 
     protected function performDeleteOnModel(): void
     {
+        if ($this->getRawOriginal($this->getKeyName()) !== $this->getKey()
+            || $this->getRawOriginal('event_id') !== $this->event_id) {
+            throw new AuthorizationException('Event location deletion identity changed during model events.');
+        }
+
         app(DeleteEventLocationDependents::class)->handle($this);
         parent::performDeleteOnModel();
     }
