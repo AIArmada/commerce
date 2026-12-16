@@ -104,7 +104,7 @@ describe('PerformanceBonusQueries', function (): void {
                     'amount_minor' => 5000,
                     'currency' => 'USD',
                     'reason' => 'Test bonus',
-                    'metrics' => ['period' => '2026-07'],
+                    'metrics' => ['period' => '2026-07', 'observed_from' => CarbonImmutable::parse('2026-07-01')->startOfMonth()->format('Y-m-d\TH:i:s.uP'), 'observed_until' => CarbonImmutable::parse('2026-07-01')->endOfMonth()->format('Y-m-d\TH:i:s.uP')],
                 ],
             ];
 
@@ -122,7 +122,7 @@ describe('PerformanceBonusQueries', function (): void {
                     'amount_minor' => 5000,
                     'currency' => 'USD',
                     'reason' => 'Test bonus',
-                    'metrics' => ['period' => '2026-07'],
+                    'metrics' => ['period' => '2026-07', 'observed_from' => CarbonImmutable::parse('2026-07-01')->startOfMonth()->format('Y-m-d\TH:i:s.uP'), 'observed_until' => CarbonImmutable::parse('2026-07-01')->endOfMonth()->format('Y-m-d\TH:i:s.uP')],
                 ],
             ];
 
@@ -140,7 +140,7 @@ describe('PerformanceBonusQueries', function (): void {
                     'amount_minor' => 5000,
                     'currency' => 'USD',
                     'reason' => 'Test bonus',
-                    'metrics' => ['period' => '2026-07'],
+                    'metrics' => ['period' => '2026-07', 'observed_from' => CarbonImmutable::parse('2026-07-01')->startOfMonth()->format('Y-m-d\TH:i:s.uP'), 'observed_until' => CarbonImmutable::parse('2026-07-01')->endOfMonth()->format('Y-m-d\TH:i:s.uP')],
                 ],
             ];
 
@@ -555,14 +555,25 @@ it('rolls back the full ranked batch when a recipient becomes ineligible and sto
     expect(fn () => $first->update(['metadata' => array_replace($first->metadata, ['ranking_outcome' => []])]))->toThrow(LogicException::class);
 });
 
-it('cannot post a stale partial-month preview even after that month closes', function (): void {
+it('cannot post a stale partial-month preview even after that month closes', function (string $type): void {
     $from = CarbonImmutable::parse('2026-07-01')->startOfMonth();
     $to = $from->endOfMonth();
     $bonus = [
-        'affiliate_id' => $this->affiliate->id, 'bonus_type' => 'top_performer', 'amount_minor' => 5000, 'currency' => 'USD', 'reason' => 'Provisional',
+        'affiliate_id' => $this->affiliate->id, 'bonus_type' => $type, 'amount_minor' => 5000, 'currency' => 'USD', 'reason' => 'Provisional',
         'metrics' => ['period' => '2026-07', 'position' => 1, 'observed_from' => $from->format('Y-m-d\TH:i:s.uP'), 'observed_until' => $to->subDay()->format('Y-m-d\TH:i:s.uP')],
     ];
 
     expect(fn (): int => app(PerformanceBonusPosting::class)->award([$bonus]))->toThrow(FinancialValuationUnavailable::class)
         ->and(AffiliateConversion::query()->whereNotNull('performance_bonus_key')->count())->toBe(0);
-});
+
+    unset($bonus['metrics']['observed_until']);
+
+    expect(fn (): int => app(PerformanceBonusPosting::class)->award([$bonus]))->toThrow(FinancialValuationUnavailable::class)
+        ->and(AffiliateConversion::query()->whereNotNull('performance_bonus_key')->count())->toBe(0);
+
+    $bonus['metrics']['observed_until'] = $to->format('Y-m-d\TH:i:s.uP');
+    $posting = app(PerformanceBonusPosting::class);
+
+    expect($posting->award([$bonus]))->toBe(1)
+        ->and($posting->award([$bonus]))->toBe(0);
+})->with(['top_performer', 'recruitment', 'consistency', 'growth']);

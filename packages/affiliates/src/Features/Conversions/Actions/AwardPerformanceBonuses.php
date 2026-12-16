@@ -207,9 +207,9 @@ final readonly class AwardPerformanceBonuses implements PerformanceBonusPosting
             throw new FinancialValuationUnavailable('Monthly bonuses can only be posted for closed periods.');
         }
 
-        if ($type === 'top_performer' && (($metrics['observed_from'] ?? null) !== $range[0]->format('Y-m-d\TH:i:s.uP')
-            || ($metrics['observed_until'] ?? null) !== $range[1]->format('Y-m-d\TH:i:s.uP'))) {
-            throw new FinancialValuationUnavailable('Ranked bonuses require a complete closed-month observation.');
+        if (($metrics['observed_from'] ?? null) !== $range[0]->format('Y-m-d\TH:i:s.uP')
+            || ($metrics['observed_until'] ?? null) !== $range[1]->format('Y-m-d\TH:i:s.uP')) {
+            throw new FinancialValuationUnavailable('Monthly bonuses require a complete closed-month observation.');
         }
 
         if (! is_int($amount) || $amount < 0) {
