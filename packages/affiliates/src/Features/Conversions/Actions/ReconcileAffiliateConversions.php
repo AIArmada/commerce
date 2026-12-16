@@ -9,6 +9,7 @@ use AIArmada\Affiliates\Features\Conversions\Api\AuthoritativeConversionSource;
 use AIArmada\Affiliates\Features\Conversions\Api\BudgetCommitmentGuard;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionMaturity;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionReconciliation;
+use AIArmada\Affiliates\Features\Conversions\Api\VerifiedServicePosting;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateReconciliationDiscrepancy;
 use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
@@ -522,7 +523,7 @@ final readonly class ReconcileAffiliateConversions implements ConversionReconcil
             return ['action' => 'unresolved', 'reason' => 'authoritative conversion identity or commission terms are incomplete'];
         }
 
-        if (($expected['source_scope'] ?? null) !== null || ($expected['accepted_external_leg_id'] ?? null) !== null) {
+        if (($expected['source_scope'] ?? null) !== null || ($expected['accepted_external_leg_id'] ?? null) !== null || ($expected['origin'] ?? null) === VerifiedServicePosting::SOURCE) {
             return ['action' => 'unresolved', 'reason' => 'canonical recorder cannot attest external source scope or accepted leg identity'];
         }
 
@@ -798,7 +799,7 @@ final readonly class ReconcileAffiliateConversions implements ConversionReconcil
      */
     private function adjustmentGuard(AffiliateConversion $conversion, array $expected): ?array
     {
-        if ($conversion->accepted_external_leg_id !== null || $conversion->participation_grant_id !== null) {
+        if ($conversion->accepted_external_leg_id !== null || $conversion->participation_grant_id !== null || $conversion->origin === VerifiedServicePosting::SOURCE) {
             return ['action' => 'unresolved', 'reason' => 'external posting requires authoritative correction', 'conversion_id' => (string) $conversion->getKey()];
         }
 
