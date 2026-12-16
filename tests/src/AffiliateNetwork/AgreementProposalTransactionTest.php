@@ -247,7 +247,32 @@ it('rejects expired proposals and keeps prior accepted terms until a future vers
         'rate_base_bp' => 500,
         'starts_at' => CarbonImmutable::now()->subDays(5),
     ], actorReference: 'merchant-actor');
-    app(AcceptOfferAgreement::class)->execute((string) $retro->getKey(), 'creator-actor');
-    expect(app(EnrollmentApi::class)->activeAgreementFor($offer->id, $affiliateId, CarbonImmutable::now()->subDays(4)))->toBeNull()
-        ->and(app(EnrollmentApi::class)->activeAgreementFor($offer->id, $affiliateId, CarbonImmutable::now()->addHour())?->agreementId)->toBe((string) $retro->getKey());
+    expect(fn () => app(AcceptOfferAgreement::class)->execute((string) $retro->getKey(), 'creator-actor'))->toThrow(InvalidArgumentException::class)
+        ->and(app(EnrollmentApi::class)->activeAgreementFor($offer->id, $affiliateId, CarbonImmutable::now()->subDays(4)))->toBeNull()
+        ->and(app(EnrollmentApi::class)->activeAgreementFor($offer->id, $affiliateId, CarbonImmutable::now()->addHour())?->agreementId)->toBe((string) $v1->getKey())
+        ->and(app(EnrollmentApi::class)->activeAgreementFor($offer->id, $affiliateId, CarbonImmutable::now()->addDays(3))?->agreementId)->toBe((string) $v2->getKey());
+});
+
+it('never resurrects superseded terms in gaps between accepted commercial agreements', function (): void {
+    $offer = agreementOffer();
+    $affiliateId = (string) Str::uuid();
+    $now = CarbonImmutable::now()->startOfSecond();
+    $propose = app(ProposeOfferAgreement::class);
+    $accept = app(AcceptOfferAgreement::class);
+    $first = $propose->execute($offer->id, $affiliateId, ['rate_base_bp' => 1000], actorReference: 'merchant-actor');
+    $accept->execute($first->id, 'creator-actor');
+    $second = $propose->execute($offer->id, $affiliateId, [
+        'rate_base_bp' => 2000, 'starts_at' => $now->addDays(2), 'ends_at' => $now->addDays(4),
+    ], actorReference: 'merchant-actor');
+    $accept->execute($second->id, 'creator-actor');
+    $third = $propose->execute($offer->id, $affiliateId, [
+        'rate_base_bp' => 3000, 'starts_at' => $now->addDays(6),
+    ], actorReference: 'merchant-actor');
+    $accept->execute($third->id, 'creator-actor');
+
+    $enrollment = app(EnrollmentApi::class);
+    expect($enrollment->activeAgreementFor($offer->id, $affiliateId, $now->addDay())?->agreementId)->toBe($first->id)
+        ->and($enrollment->activeAgreementFor($offer->id, $affiliateId, $now->addDays(3))?->agreementId)->toBe($second->id)
+        ->and($enrollment->activeAgreementFor($offer->id, $affiliateId, $now->addDays(5)))->toBeNull()
+        ->and($enrollment->activeAgreementFor($offer->id, $affiliateId, $now->addDays(7))?->agreementId)->toBe($third->id);
 });

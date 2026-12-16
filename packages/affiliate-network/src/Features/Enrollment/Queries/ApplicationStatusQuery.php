@@ -195,30 +195,17 @@ final class ApplicationStatusQuery
             }
 
             if ($agreement->superseded_by_id !== null) {
-                $terminal = $agreement;
-                $seen = [];
+                $next = $agreements->get($agreement->superseded_by_id);
 
-                while ($terminal->superseded_by_id !== null && ! isset($seen[(string) $terminal->getKey()])) {
-                    $seen[(string) $terminal->getKey()] = true;
-                    $next = $agreements->get($terminal->superseded_by_id);
-
-                    if ($next === null) {
-                        break;
-                    }
-
-                    $terminal = $next;
-                }
-
-                $next = $terminal->getKey() === $agreement->getKey() ? null : $terminal;
-                $effectiveUntil = $next !== null && $next->accepted_at !== null
-                    ? ($next->starts_at !== null && $next->starts_at->gt($next->accepted_at) ? $next->starts_at : $next->accepted_at)
-                    : null;
-
-                if ($effectiveUntil !== null && $at->gte($effectiveUntil)) {
+                if ($next === null || $next->accepted_at === null) {
                     continue;
                 }
 
-                if ($effectiveUntil === null && $next !== null) {
+                $effectiveUntil = $next->starts_at !== null && $next->starts_at->gt($next->accepted_at)
+                    ? $next->starts_at
+                    : $next->accepted_at;
+
+                if ($at->gte($effectiveUntil)) {
                     continue;
                 }
             }

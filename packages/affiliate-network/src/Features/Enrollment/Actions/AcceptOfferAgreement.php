@@ -54,6 +54,23 @@ final class AcceptOfferAgreement
                 throw new InvalidArgumentException('Expired commercial agreements cannot be accepted.');
             }
 
+            $latest = AffiliateOfferAgreement::query()
+                ->where('offer_id', $agreement->offer_id)
+                ->where('affiliate_id', $agreement->affiliate_id)
+                ->whereNotNull('accepted_at')
+                ->orderByDesc('version')
+                ->first();
+
+            if ($latest !== null && $latest->accepted_at !== null) {
+                $latestStart = $latest->starts_at !== null && $latest->starts_at->gt($latest->accepted_at)
+                    ? $latest->starts_at
+                    : $latest->accepted_at;
+
+                if ($agreement->version <= $latest->version || $effectiveStart->lt($latestStart)) {
+                    throw new InvalidArgumentException('Commercial agreements must be accepted in version and effective-time order.');
+                }
+            }
+
             $prior = AffiliateOfferAgreement::query()
                 ->where('offer_id', $agreement->offer_id)
                 ->where('affiliate_id', $agreement->affiliate_id)
