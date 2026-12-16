@@ -9,6 +9,7 @@ use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\Affiliates\Enums\CommissionType;
 use AIArmada\Affiliates\Enums\ProgramStatus;
 use AIArmada\Affiliates\Enums\ProgramVisibility;
+use AIArmada\Affiliates\Features\Programs\Api\MerchantCatalog;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
@@ -131,3 +132,24 @@ describe('AffiliatesCatalogDriver', function (): void {
             ->and($ids)->toContain((string) $programA->getKey(), (string) $programB->getKey());
     });
 });
+
+test('native program reader rejects malformed and contradictory completeness evidence', function (array $flags): void {
+    $owner = User::factory()->create();
+    $site = createOwnedSite($owner, 'invalid-envelope');
+    $catalog = Mockery::mock(MerchantCatalog::class);
+    $catalog->shouldReceive('availableProgramsPage')->once()->andReturn($flags + [
+        'data' => [],
+        'next_cursor' => null,
+        'has_more' => false,
+        'complete' => true,
+        'revision' => 'revision',
+        'total' => 0,
+    ]);
+
+    expect(fn () => (new AffiliatesCatalogDriver($catalog))->programIdsPage(catalogEndpoint($site)))
+        ->toThrow(OfferNotFoundException::class);
+})->with([
+    'string continuation' => [['has_more' => 'false']],
+    'string completeness' => [['complete' => 'true']],
+    'contradictory cursor' => [['next_cursor' => 'more', 'has_more' => false, 'complete' => false]],
+]);

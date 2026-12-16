@@ -35,24 +35,28 @@ final class AffiliatesCatalogDriver implements CatalogReader
 
         $next = $envelope['next_cursor'] ?? null;
 
-        if ($next !== null && (! is_string($next) || $next === '')) {
+        if ($next !== null && (! is_string($next) || mb_trim($next) === '')) {
             throw new OfferNotFoundException('Invalid Affiliates subjects continuation cursor.');
         }
 
-        $hasMore = ($envelope['has_more'] ?? false) === true;
-        $complete = ($envelope['complete'] ?? false) === true;
+        if (! is_bool($envelope['has_more'] ?? null) || ! is_bool($envelope['complete'] ?? null)) {
+            throw new OfferNotFoundException('Invalid Affiliates catalog completeness flags.');
+        }
+
+        $hasMore = $envelope['has_more'];
+        $complete = $envelope['complete'];
         $revision = $envelope['revision'] ?? null;
         $total = $envelope['total'] ?? null;
 
-        if ($hasMore && $next === null) {
-            throw new OfferNotFoundException('Affiliates subjects payload indicates more records without a cursor.');
+        if ($hasMore !== ($next !== null)) {
+            throw new OfferNotFoundException('Affiliates subjects payload has inconsistent continuation evidence.');
         }
 
         if ($complete && $next !== null) {
             throw new OfferNotFoundException('Affiliates subjects payload is complete but has a continuation cursor.');
         }
 
-        if (! is_string($revision) || $revision === '' || ! is_int($total) || $total < 0) {
+        if (! is_string($revision) || mb_trim($revision) === '' || ! is_int($total) || $total < 0) {
             throw new OfferNotFoundException('Affiliates subjects payload does not attest revision and total.');
         }
 
@@ -100,24 +104,28 @@ final class AffiliatesCatalogDriver implements CatalogReader
 
         $next = $envelope['next_cursor'] ?? null;
 
-        if ($next !== null && (! is_string($next) || $next === '')) {
+        if ($next !== null && (! is_string($next) || mb_trim($next) === '')) {
             throw new OfferNotFoundException('Invalid program list continuation cursor.');
         }
 
-        $hasMore = ($envelope['has_more'] ?? false) === true;
-        $complete = ($envelope['complete'] ?? false) === true;
+        if (! is_bool($envelope['has_more'] ?? null) || ! is_bool($envelope['complete'] ?? null)) {
+            throw new OfferNotFoundException('Invalid Affiliates catalog completeness flags.');
+        }
+
+        $hasMore = $envelope['has_more'];
+        $complete = $envelope['complete'];
         $revision = $envelope['revision'] ?? null;
         $total = $envelope['total'] ?? null;
 
-        if ($hasMore && $next === null) {
-            throw new OfferNotFoundException('Program list indicates more records without a cursor.');
+        if ($hasMore !== ($next !== null)) {
+            throw new OfferNotFoundException('Program list has inconsistent continuation evidence.');
         }
 
         if ($complete && $next !== null) {
             throw new OfferNotFoundException('Program list is complete but has a continuation cursor.');
         }
 
-        if (! is_string($revision) || $revision === '' || ! is_int($total) || $total < 0) {
+        if (! is_string($revision) || mb_trim($revision) === '' || ! is_int($total) || $total < 0) {
             throw new OfferNotFoundException('Program list payload does not attest revision and total.');
         }
 

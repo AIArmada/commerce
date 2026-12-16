@@ -126,7 +126,9 @@ final class SyncSiteOffers
                 $pages++;
                 $lastPageComplete = $page->complete;
 
-                if (($page->complete && ($page->nextCursor !== null || $page->truncated))
+                if (! array_is_list($page->programIds)
+                    || ($page->nextCursor !== null && mb_trim($page->nextCursor) === '')
+                    || ($page->complete && ($page->nextCursor !== null || $page->truncated))
                     || ($page->revision !== null && mb_trim($page->revision) === '')
                     || ($page->total !== null && $page->total < 0)) {
                     throw new InvalidArgumentException('Invalid catalog program completeness evidence.');
@@ -144,6 +146,10 @@ final class SyncSiteOffers
                 }
 
                 foreach ($page->programIds as $programId) {
+                    if (! is_string($programId) || mb_trim($programId) === '') {
+                        throw new InvalidArgumentException('Invalid catalog program identity.');
+                    }
+
                     if (in_array($programId, $programIds, true)) {
                         throw new InvalidArgumentException('Catalog program list contains duplicate program identity.');
                     }
@@ -333,6 +339,7 @@ final class SyncSiteOffers
             if (($pageRevision !== null && (! is_string($pageRevision) || mb_trim($pageRevision) === ''))
                 || ($pageTotal !== null && (! is_int($pageTotal) || $pageTotal < 0))
                 || (isset($payload['revision'], $payload['catalog_revision']) && $payload['revision'] !== $payload['catalog_revision'])
+                || ($page->nextCursor !== null && mb_trim($page->nextCursor) === '')
                 || ($page->nextCursor !== null && (($payload['complete'] ?? false) === true || ($payload['subjects_complete'] ?? false) === true || ($payload['has_more'] ?? true) === false))
                 || ($page->nextCursor === null && ($payload['has_more'] ?? false) === true)) {
                 throw new InvalidArgumentException('Invalid catalog subject completeness evidence.');

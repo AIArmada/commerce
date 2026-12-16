@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\AffiliateNetwork\Contracts\CatalogReader;
+use AIArmada\AffiliateNetwork\Data\CatalogProgramPage;
 use AIArmada\AffiliateNetwork\Data\OfferStatus;
 use AIArmada\AffiliateNetwork\Data\SiteSyncStatus;
 use AIArmada\AffiliateNetwork\Drivers\RemoteCatalogHttpDriver;
@@ -457,4 +458,26 @@ it('never archives published offers on a terminal page without affirmative compl
             ->and($result['archived'])->toBe(0)
             ->and($offer->fresh()->status)->toBe(OfferStatus::Published);
     }
+});
+
+it('fails closed for malformed custom program pages before destructive archival', function (): void {
+    $site = remoteSyncSite();
+    bindRemoteCatalog();
+    Http::fake([
+        'https://merchant.test/api/catalog/programs/prog-1/catalog*' => Http::response(catalogPage([catalogSubject('CUSTOM-READER', 'https://merchant.test/custom')])),
+    ]);
+    app(SyncSiteOffers::class)->execute($site->toRecord(), 'prog-1');
+    $offer = AffiliateOffer::query()->where('subject_key', 'CUSTOM-READER')->firstOrFail();
+    $offer->update(['status' => OfferStatus::Published]);
+
+    $reader = Mockery::mock(CatalogReader::class);
+    $reader->shouldReceive('programIdsPage')->once()->andReturn(new CatalogProgramPage([''], complete: true));
+    $reader->shouldNotReceive('snapshotPage');
+    app()->instance(CatalogReader::class, $reader);
+
+    $result = app(SyncSiteOffers::class)->execute($site->toRecord());
+
+    expect($result['failed'])->toBe(1)
+        ->and($result['archived'])->toBe(0)
+        ->and($offer->fresh()->status)->toBe(OfferStatus::Published);
 });
