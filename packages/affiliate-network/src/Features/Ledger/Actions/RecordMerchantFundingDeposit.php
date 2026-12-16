@@ -30,6 +30,7 @@ final readonly class RecordMerchantFundingDeposit
         }
 
         $site = $this->sites->findByIdUnscoped($siteId);
+
         if ($site !== null && OwnerScopeConfigFactory::fromConfig('affiliate-network.owner')->enabled) {
             $owner = OwnerContext::resolve();
             OwnerContext::assertResolvedOrExplicitGlobal($owner);
