@@ -432,13 +432,13 @@ final class SyncSiteOffers
             }
 
             try {
-                $removed = (new AffiliateOffer)->getConnection()->transaction(function () use ($offer, $programId, $site, $reason, $generation): AffiliateOffer {
+                $removed = (new AffiliateOffer)->getConnection()->transaction(function () use ($offer, $programId, $site, $reason, $generation): ?AffiliateOffer {
                     $this->sites->assertSyncGeneration($site->id, $generation, spl_object_id((new AffiliateOffer)->getConnection()));
 
                     $lockedOffer = AffiliateOffer::query()->whereKey($offer->getKey())->lockForUpdate()->firstOrFail();
 
-                    if ($lockedOffer->source->value === 'manual') {
-                        return $lockedOffer;
+                    if ($lockedOffer->source->value === 'manual' || $lockedOffer->status === OfferStatus::Archived) {
+                        return null;
                     }
 
                     $metadata = is_array($lockedOffer->metadata) ? $lockedOffer->metadata : [];
@@ -456,7 +456,7 @@ final class SyncSiteOffers
                     ], fromCatalogSync: true);
                 });
 
-                if ($removed->status === OfferStatus::Archived && (bool) ($removed->metadata['catalog_removed_at'] ?? false)) {
+                if ($removed !== null && $removed->status === OfferStatus::Archived && (bool) ($removed->metadata['catalog_removed_at'] ?? false)) {
                     $archived++;
                     $this->dispatchChanged($site, $removed, ['status', 'availability']);
                 }
@@ -608,15 +608,22 @@ final class SyncSiteOffers
             ? AffiliateOffer::query()->whereKey($existingBySubject[$subjectKey]->getKey())->lockForUpdate()->firstOrFail()
             : null;
 
+        $restoreStatus = null;
+
+        if ($existing instanceof AffiliateOffer && $existing->source->value !== 'manual' && $existing->status === OfferStatus::Archived && is_array($existing->metadata) && isset($existing->metadata['catalog_removed_at'])) {
+            $previousStatus = OfferStatus::tryFrom((string) ($existing->metadata['catalog_previous_status'] ?? ''));
+            $restoreStatus = $previousStatus === OfferStatus::Published ? OfferStatus::Published : OfferStatus::Draft;
+        }
+
         if ($existing instanceof AffiliateOffer && $existing->source_checksum === $checksum) {
             $restored = null;
 
-            if ($existing->source->value !== 'manual' && $existing->status === OfferStatus::Archived && is_array($existing->metadata) && isset($existing->metadata['catalog_removed_at'])) {
-                $metadata = $existing->metadata;
-                $previousStatus = OfferStatus::tryFrom((string) ($metadata['catalog_previous_status'] ?? '')) ?? OfferStatus::Draft;
+            if ($restoreStatus !== null) {
+                $metadata = (array) $existing->metadata;
                 unset($metadata['catalog_removed_at'], $metadata['catalog_removed_reason'], $metadata['catalog_previous_status'], $metadata['catalog_program_id']);
                 $existing = $this->updateOffer->execute($existing, [
-                    'status' => $previousStatus,
+                    'status' => $restoreStatus,
+                    'archived_at' => null,
                     'metadata' => $metadata,
                 ], fromCatalogSync: true);
                 $restored = ['status', 'availability'];
@@ -675,6 +682,11 @@ final class SyncSiteOffers
             $before->setRawAttributes($existing->getRawOriginal(), true);
             unset($data['status'], $data['visibility'], $data['slug'], $data['description']);
 
+            if ($restoreStatus !== null) {
+                $data['status'] = $restoreStatus;
+                $data['archived_at'] = null;
+            }
+
             if ($existing->source->value === 'manual') {
                 unset($data['source']);
 
@@ -692,8 +704,13 @@ final class SyncSiteOffers
 
             $offer = $this->updateOffer->execute($existing, $data, fromCatalogSync: true);
             $this->syncCreatives->execute($offer, $creatives);
+            $changed = $this->changedFields($before, $offer);
 
-            return ['status' => 'updated', 'changed' => $this->changedFields($before, $offer), 'offer' => $offer];
+            if ($restoreStatus !== null) {
+                $changed[] = 'availability';
+            }
+
+            return ['status' => 'updated', 'changed' => $changed, 'offer' => $offer];
         }
 
         $data['payout_operator'] = $source === 'local' ? PayoutOperator::AffiliateLedger : PayoutOperator::HostManual;

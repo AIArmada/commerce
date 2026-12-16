@@ -216,6 +216,60 @@ it('archives removed programs only on a complete list, skips manual offers, and 
         ->and($offer->fresh()->status)->toBe(OfferStatus::Draft);
 });
 
+
+it('keeps catalog removal idempotent and restores changed returning subjects without reviving manually archived offers', function (): void {
+    $site = remoteSyncSite();
+    bindRemoteCatalog();
+    $phase = 1;
+
+    Http::fake([
+        '*' => function ($request) use (&$phase) {
+            if (str_contains($request->url(), '/catalog')) {
+                $subjects = match ($phase) {
+                    1 => [catalogSubject('RETURN', 'https://merchant.test/return'), catalogSubject('ADMIN', 'https://merchant.test/admin')],
+                    2, 3 => [],
+                    default => [catalogSubject('RETURN', 'https://merchant.test/return', 2000), catalogSubject('ADMIN', 'https://merchant.test/admin', 3000)],
+                };
+
+                return Http::response(catalogPage($subjects));
+            }
+
+            return Http::response('ok');
+        },
+    ]);
+
+    app(SyncSiteOffers::class)->execute($site->toRecord(), 'prog-1');
+    $returning = AffiliateOffer::query()->where('subject_key', 'RETURN')->firstOrFail();
+    $adminArchived = AffiliateOffer::query()->where('subject_key', 'ADMIN')->firstOrFail();
+    $returning->update(['status' => OfferStatus::Published]);
+    $adminArchived->update(['status' => OfferStatus::Archived]);
+
+    $phase = 2;
+    $removed = app(SyncSiteOffers::class)->execute($site->toRecord(), 'prog-1');
+    $removalMetadata = $returning->fresh()->metadata;
+    expect($removed['archived'])->toBe(1)
+        ->and($removalMetadata['catalog_previous_status'])->toBe(OfferStatus::Published->value)
+        ->and($adminArchived->fresh()->metadata['catalog_removed_at'] ?? null)->toBeNull();
+
+    $phase = 3;
+    Event::fake([OfferCatalogChanged::class]);
+    $repeated = app(SyncSiteOffers::class)->execute($site->toRecord(), 'prog-1');
+    expect($repeated['archived'])->toBe(0)
+        ->and($returning->fresh()->metadata)->toBe($removalMetadata);
+    Event::assertNotDispatched(OfferCatalogChanged::class);
+
+    $phase = 4;
+    $restored = app(SyncSiteOffers::class)->execute($site->toRecord(), 'prog-1');
+
+    expect($restored['updated'])->toBe(2)
+        ->and($returning->fresh()->status)->toBe(OfferStatus::Published)
+        ->and($returning->fresh()->rate_base_bp)->toBe(2000)
+        ->and($returning->fresh()->archived_at)->toBeNull()
+        ->and($returning->fresh()->metadata['catalog_removed_at'] ?? null)->toBeNull()
+        ->and($adminArchived->fresh()->status)->toBe(OfferStatus::Archived);
+    Event::assertDispatched(OfferCatalogChanged::class, fn (OfferCatalogChanged $event): bool => $event->offerId === $returning->id && in_array('availability', $event->changes, true));
+});
+
 it('detects a broken remote destination with a bounded safe health check', function (): void {
     config(['affiliate-network.sync.verify_destinations' => true]);
     $site = remoteSyncSite();
