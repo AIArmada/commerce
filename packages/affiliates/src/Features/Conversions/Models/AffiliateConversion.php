@@ -535,12 +535,12 @@ class AffiliateConversion extends Model
     private static function resolvePayer(self $conversion): string
     {
         $parentId = match (true) {
-            $conversion->conversion_type === 'adjustment' => $conversion->parent_conversion_id,
+            in_array($conversion->conversion_type, ['adjustment', 'reversal'], true) => $conversion->parent_conversion_id,
             $conversion->channel === 'upline' => $conversion->metadata['base_conversion'] ?? null,
             default => null,
         };
 
-        if ($conversion->conversion_type === 'adjustment' || $conversion->channel === 'upline') {
+        if (in_array($conversion->conversion_type, ['adjustment', 'reversal'], true) || $conversion->channel === 'upline') {
             if (! is_string($parentId) || $parentId === '') {
                 throw new LogicException('Derived commission requires its original payer obligation.');
             }
@@ -550,7 +550,7 @@ class AffiliateConversion extends Model
             if ($parent->commission_currency !== $conversion->commission_currency
                 || $parent->owner_type !== $conversion->owner_type
                 || (string) $parent->owner_id !== (string) $conversion->owner_id
-                || ($conversion->conversion_type === 'adjustment' && $parent->affiliate_id !== $conversion->affiliate_id)) {
+                || (in_array($conversion->conversion_type, ['adjustment', 'reversal'], true) && $parent->affiliate_id !== $conversion->affiliate_id)) {
                 throw new LogicException('Derived commission payer obligation does not match the original posting.');
             }
 
