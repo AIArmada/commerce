@@ -37,5 +37,5 @@ interface ConversionStatisticsReader
      * @param  list<string>|null  $statuses
      * @return list<ConversionCurrencyTotals>
      */
-    public function totals(string $affiliateId, string $fallbackCurrency, int $connectionIdentity, ?DateTimeInterface $from = null, ?DateTimeInterface $until = null, ?array $statuses = null, bool $includeGlobal = true, bool $inclusiveUntil = false): array;
+    public function totals(string $affiliateId, string $fallbackCurrency, int $connectionIdentity, ?DateTimeInterface $from = null, ?DateTimeInterface $until = null, ?array $statuses = null, bool $includeGlobal = true, bool $inclusiveUntil = false, bool $explicitGlobal = false): array;
 }

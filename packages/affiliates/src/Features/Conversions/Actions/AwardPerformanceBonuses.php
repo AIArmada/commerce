@@ -206,6 +206,10 @@ final readonly class AwardPerformanceBonuses implements PerformanceBonusPosting
             throw new InvalidArgumentException('Bonus identity and metrics are required.');
         }
 
+        if (($metrics['cross_scope_preview'] ?? false) !== false) {
+            throw new FinancialValuationUnavailable('Cross-scope bonus previews cannot be posted. Recalculate in the exact award owner scope.');
+        }
+
         $period = $metrics['period'] ?? null;
 
         if (! is_string($period) || ! preg_match('/^\\d{4}-(0[1-9]|1[0-2])$/D', $period) || ! is_string($currency) || ! preg_match('/^[A-Z]{3}$/D', $currency)) {

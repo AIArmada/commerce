@@ -13,6 +13,9 @@ use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
 use AIArmada\Affiliates\Features\Conversions\States\PaidConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ReversedConversion;
 use AIArmada\Affiliates\Support\RevenueVolume;
+use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerQuery;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -48,7 +51,7 @@ final readonly class ReadConversionStatistics implements ConversionStatisticsRea
                 $bindings[] = $index;
             }
 
-            $rows = $this->query($connectionIdentity, $chunk[0]['from'], $chunk[array_key_last($chunk)]['until'], $statuses, $includeGlobal, true)
+            $rows = $this->query($connectionIdentity, $chunk[0]['from'], $chunk[array_key_last($chunk)]['until'], $statuses, $includeGlobal, true, explicitGlobal: true)
                 ->whereNull('parent_conversion_id')
                 ->toBase()
                 ->select('affiliate_id')
@@ -70,9 +73,9 @@ final readonly class ReadConversionStatistics implements ConversionStatisticsRea
         return $qualifying;
     }
 
-    public function totals(string $affiliateId, string $fallbackCurrency, int $connectionIdentity, ?DateTimeInterface $from = null, ?DateTimeInterface $until = null, ?array $statuses = null, bool $includeGlobal = true, bool $inclusiveUntil = false): array
+    public function totals(string $affiliateId, string $fallbackCurrency, int $connectionIdentity, ?DateTimeInterface $from = null, ?DateTimeInterface $until = null, ?array $statuses = null, bool $includeGlobal = true, bool $inclusiveUntil = false, bool $explicitGlobal = false): array
     {
-        $rows = $this->query($connectionIdentity, $from, $until, $statuses, $includeGlobal, $inclusiveUntil)
+        $rows = $this->query($connectionIdentity, $from, $until, $statuses, $includeGlobal, $inclusiveUntil, $explicitGlobal)
             ->where('affiliate_id', $affiliateId)
             ->toBase()
             ->selectRaw('commission_currency AS currency, COUNT(CASE WHEN parent_conversion_id IS NULL THEN 1 END) AS conversion_count, COALESCE(SUM(value_minor), 0) AS revenue_minor, COALESCE(SUM(commission_minor), 0) AS commission_minor')
@@ -209,10 +212,19 @@ final readonly class ReadConversionStatistics implements ConversionStatisticsRea
      * @param  list<string>|null  $statuses
      * @return Builder<AffiliateConversion>
      */
-    private function query(int $connectionIdentity, ?DateTimeInterface $from, ?DateTimeInterface $until, ?array $statuses, bool $includeGlobal, bool $inclusiveUntil): Builder
+    private function query(int $connectionIdentity, ?DateTimeInterface $from, ?DateTimeInterface $until, ?array $statuses, bool $includeGlobal, bool $inclusiveUntil, bool $explicitGlobal = false): Builder
     {
         $this->assertConnection($connectionIdentity);
-        $query = AffiliateConversion::query()->forOwner(includeGlobal: $includeGlobal);
+        $config = OwnerScopeConfigFactory::fromConfig('affiliates.owner');
+        $query = AffiliateConversion::query();
+
+        if ($explicitGlobal && $config->enabled) {
+            $owner = OwnerContext::resolveConfigured($config);
+            OwnerContext::assertResolvedOrExplicitGlobal($owner);
+            $query = OwnerQuery::applyToEloquentBuilder($query->withoutOwnerScope(), $owner, $includeGlobal);
+        } else {
+            $query->forOwner(includeGlobal: $includeGlobal);
+        }
 
         if ($statuses !== null) {
             $query->whereIn('status', $statuses);

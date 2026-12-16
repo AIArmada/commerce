@@ -15,6 +15,9 @@ use AIArmada\Affiliates\Features\Conversions\Api\ConversionStatisticsReader;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramEnrollment;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramMembershipReader;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramTierManagement;
 use AIArmada\Affiliates\Features\Programs\Api\TierQualificationReader;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramTier;
@@ -360,4 +363,40 @@ it('rank metrics exclude revenue beyond the captured observation cutoff', functi
 
     expect($metrics['personal_sales'])->toBe(1000)
         ->and($metrics['lifetime_value'])->toBe(1000);
+});
+
+it('defers unavailable program tier valuations without preventing another membership upgrade', function (): void {
+    $program = AffiliateProgram::create([
+        'name' => 'Sweep Program', 'slug' => 'sweep-program',
+        'status' => ProgramStatus::Active, 'requires_approval' => false,
+        'commission_type' => CommissionType::Percentage, 'cookie_lifetime_days' => 30,
+    ]);
+    $bronze = AffiliateProgramTier::create([
+        'program_id' => $program->id, 'name' => 'Bronze', 'level' => 1,
+        'min_conversions' => 0, 'min_revenue' => 0, 'min_revenue_currency' => 'USD',
+        'commission_rate_basis_points' => 1000,
+    ]);
+    $silver = AffiliateProgramTier::create([
+        'program_id' => $program->id, 'name' => 'Silver', 'level' => 2,
+        'min_conversions' => 1, 'min_revenue' => 100, 'min_revenue_currency' => 'USD',
+        'commission_rate_basis_points' => 2000,
+    ]);
+    $deferred = makeThresholdAffiliate('TIER-DEFER');
+    $eligible = makeThresholdAffiliate('TIER-ELIGIBLE');
+    $enrollment = app(ProgramEnrollment::class);
+
+    foreach ([[$deferred, 'JPY'], [$eligible, 'USD']] as [$affiliate, $currency]) {
+        $enrollment->join($affiliate->id, $program->id);
+        $link = AffiliateLink::create([
+            'affiliate_id' => $affiliate->id, 'program_id' => $program->id,
+            'destination_url' => 'https://example.com/landing',
+            'tracking_url' => 'https://example.com/landing?ref=' . $affiliate->code,
+        ]);
+        recordThresholdConversion($affiliate, 1000, $currency, 'SWEEP-' . $currency, CarbonImmutable::now()->subDay(), $link->id);
+    }
+
+    $reader = app(ProgramMembershipReader::class);
+    expect(app(ProgramTierManagement::class)->processUpgrades($program->id))->toBe(1)
+        ->and($reader->find($deferred->id, $program->id)->tierId)->toBe($bronze->id)
+        ->and($reader->find($eligible->id, $program->id)->tierId)->toBe($silver->id);
 });

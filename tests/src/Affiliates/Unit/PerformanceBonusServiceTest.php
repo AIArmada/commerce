@@ -16,6 +16,8 @@ use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Settings\AffiliateBonusSettings;
 use AIArmada\Affiliates\States\Active;
 use AIArmada\Affiliates\States\Paused;
+use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Artisan;
 
@@ -589,4 +591,40 @@ it('refuses a mixed-currency reporting leaderboard without complete historical e
 
     expect(fn (): array => $this->service->getLeaderboard(CarbonImmutable::now()->subDays(61), CarbonImmutable::now()->subDays(59)))
         ->toThrow(FinancialValuationUnavailable::class);
+});
+
+it('posts and replays tenant bonuses when automatic owner assignment is disabled', function (): void {
+    config([
+        'affiliates.owner.enabled' => true,
+        'affiliates.owner.include_global' => false,
+        'affiliates.owner.auto_assign_on_create' => false,
+    ]);
+    $owner = User::factory()->create();
+
+    OwnerContext::withOwner($owner, function () use ($owner): void {
+        $affiliate = new Affiliate([
+            'code' => 'PERF-EXACT-' . uniqid(), 'name' => 'Exact Owner',
+            'status' => Active::class, 'commission_type' => CommissionType::Percentage,
+            'commission_rate' => 1000, 'currency' => 'USD',
+        ]);
+        $affiliate->forceFill(['owner_type' => $owner->getMorphClass(), 'owner_id' => $owner->getKey()])->save();
+        $from = CarbonImmutable::now()->startOfMonth()->subMonth();
+        $bonus = [
+            'affiliate_id' => $affiliate->id, 'bonus_type' => 'top_performer', 'amount_minor' => 5000,
+            'currency' => 'USD', 'reason' => 'Exact owner', 'metrics' => [
+                'period' => $from->format('Y-m'), 'position' => 1,
+                'observed_from' => $from->format('Y-m-d\TH:i:s.uP'),
+                'observed_until' => $from->endOfMonth()->format('Y-m-d\TH:i:s.uP'),
+            ],
+        ];
+
+        $posting = app(PerformanceBonusPosting::class);
+        expect($posting->award([$bonus]))->toBe(1)
+            ->and($posting->award([$bonus]))->toBe(0);
+
+        $conversion = AffiliateConversion::query()->whereNotNull('performance_bonus_key')->sole();
+        expect($conversion->owner_type)->toBe($owner->getMorphClass())
+            ->and((string) $conversion->owner_id)->toBe((string) $owner->getKey())
+            ->and(AffiliateBalance::query()->where('affiliate_id', $affiliate->id)->sole()->available_minor)->toBe(5000);
+    });
 });
