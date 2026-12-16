@@ -51,6 +51,9 @@ return new class extends Migration
             $table->date('period_start');
             $table->date('period_end');
             $table->string('period_type', 16);
+            $table->uuid('policy_version_id')->nullable()->index();
+            $table->integer('policy_version_number')->nullable();
+            $table->timestampTz('policy_effective_from')->nullable();
             $table->bigInteger('ceiling_minor')->nullable();
             $table->bigInteger('committed_minor')->default(0);
             $table->bigInteger('released_minor')->default(0);

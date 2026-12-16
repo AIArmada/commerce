@@ -6,7 +6,13 @@ namespace AIArmada\Affiliates\Features\Attribution\Actions;
 
 use AIArmada\Affiliates\Features\Attribution\Api\CustomerAssignmentAdministration;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateCustomerAssignment;
+use AIArmada\Affiliates\Features\Identity\Api\AffiliateLifecycleReader;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramMembershipReader;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramReferenceReader;
+use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Carbon\CarbonImmutable;
+use DateTimeInterface;
 use Illuminate\Database\QueryException;
 use InvalidArgumentException;
 use LogicException;
@@ -15,16 +21,65 @@ final readonly class ManageCustomerAssignments implements CustomerAssignmentAdmi
 {
     public function assign(string $affiliateId, ?string $programId, string $customerType, string $customerId, array $options = []): string
     {
+        $customerType = mb_trim($customerType);
+        $customerId = mb_trim($customerId);
+        $programId = $programId === null ? null : mb_trim($programId);
+
+        if ($programId === '') {
+            $programId = null;
+        }
+
+        if ($customerType === '' || $customerId === '') {
+            throw new InvalidArgumentException('Customer attribution assignment requires a customer type and customer ID.');
+        }
+
         $consent = $options['consent'] ?? null;
+        $now = CarbonImmutable::now()->utc();
 
         if ((bool) config('affiliates.customer_attribution.require_consent', true)
-            && (! is_array($consent) || $consent === [])) {
+            && ! AffiliateCustomerAssignment::consentIsValid($consent, $now)) {
             throw new InvalidArgumentException('Customer attribution assignment requires consent evidence.');
         }
 
-        $connection = (new AffiliateCustomerAssignment)->getConnection();
+        $conversionLimit = $options['conversion_limit'] ?? null;
 
-        return $connection->transaction(function () use ($affiliateId, $programId, $customerType, $customerId, $options, $consent): string {
+        if ($conversionLimit !== null && (! is_int($conversionLimit) || $conversionLimit < 1)) {
+            throw new InvalidArgumentException('Customer assignment conversion limits must be a positive integer or null.');
+        }
+
+        $expiresAt = $options['expires_at'] ?? null;
+
+        if ($expiresAt !== null && ! $expiresAt instanceof DateTimeInterface && ! is_string($expiresAt)) {
+            throw new InvalidArgumentException('Customer assignment expiry must be a date or null.');
+        }
+
+        $config = OwnerScopeConfigFactory::fromConfig('affiliates.owner');
+        $owner = $config->enabled ? OwnerContext::resolve() : null;
+        $ownerType = $config->enabled && $owner !== null && $config->autoAssignOnCreate ? $owner->getMorphClass() : null;
+        $ownerId = $config->enabled && $owner !== null && $config->autoAssignOnCreate ? (string) $owner->getKey() : null;
+
+        $identity = app(AffiliateLifecycleReader::class)->findById($affiliateId);
+
+        if ($identity === null
+            || ! $identity->canBeAttributed
+            || ! $this->sameOwner($identity->reference->ownerType, $identity->reference->ownerId, $ownerType, $ownerId)) {
+            throw new InvalidArgumentException('Customer assignment affiliate is unavailable in the assignment owner scope.');
+        }
+
+        $connection = (new AffiliateCustomerAssignment)->getConnection();
+        $connectionIdentity = spl_object_id($connection);
+
+        if ($programId !== null) {
+            if (! app(ProgramReferenceReader::class)->existsForOwner($programId, $ownerType, $ownerId, $connectionIdentity, false)) {
+                throw new InvalidArgumentException('Customer assignment program is unavailable in the assignment owner scope.');
+            }
+
+            if (! app(ProgramMembershipReader::class)->isActiveAt($affiliateId, $programId, $now)) {
+                throw new InvalidArgumentException('Customer assignment requires an active program membership.');
+            }
+        }
+
+        return $connection->transaction(function () use ($affiliateId, $programId, $customerType, $customerId, $options, $consent, $now, $conversionLimit, $expiresAt): string {
             $existing = AffiliateCustomerAssignment::query()
                 ->forOwner(includeGlobal: true)
                 ->where('customer_type', $customerType)
@@ -34,7 +89,7 @@ final readonly class ManageCustomerAssignments implements CustomerAssignmentAdmi
                 ->lockForUpdate()
                 ->first();
 
-            if ($existing !== null && $existing->isUsableAt(CarbonImmutable::now())) {
+            if ($existing !== null && $existing->isUsableAt($now)) {
                 throw new LogicException('Customer already has an active assignment; terminate or reassign explicitly.');
             }
 
@@ -45,9 +100,9 @@ final readonly class ManageCustomerAssignments implements CustomerAssignmentAdmi
                 'customer_type' => $customerType,
                 'customer_id' => $customerId,
                 'status' => 'active',
-                'assigned_at' => CarbonImmutable::now(),
-                'expires_at' => $options['expires_at'] ?? null,
-                'conversion_limit' => $options['conversion_limit'] ?? null,
+                'assigned_at' => $now,
+                'expires_at' => $expiresAt,
+                'conversion_limit' => $conversionLimit,
                 'conversions_used' => 0,
                 'consent' => is_array($consent) ? $consent : null,
                 'metadata' => is_array($options['metadata'] ?? null) ? $options['metadata'] : null,
@@ -135,5 +190,11 @@ final readonly class ManageCustomerAssignments implements CustomerAssignmentAdmi
 
             $assignment->forceFill(['expires_at' => $expiresAt])->save();
         }, attempts: 3);
+    }
+
+    private function sameOwner(?string $leftType, string | int | null $leftId, ?string $rightType, string | int | null $rightId): bool
+    {
+        return $leftType === $rightType
+            && ($leftId === null ? null : (string) $leftId) === ($rightId === null ? null : (string) $rightId);
     }
 }

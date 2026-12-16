@@ -7,6 +7,7 @@ namespace AIArmada\Affiliates\Features\Conversions\Actions;
 use AIArmada\Affiliates\Features\Conversions\Api\BudgetCommitmentGuard;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateBudgetCommitment;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
+use AIArmada\Affiliates\Support\RevenueVolume;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use InvalidArgumentException;
@@ -14,33 +15,79 @@ use LogicException;
 
 final readonly class CommitConversionBudget implements BudgetCommitmentGuard
 {
-    public function commitForConversion(?string $programId, string $affiliateId, ?string $campaignKey, string $currency, int $amountMinor, CarbonImmutable $occurredAt, array $budgetTerms): array
-    {
-        if ($amountMinor <= 0 || $budgetTerms === []) {
-            return ['commitment_id' => null, 'committed_minor' => 0, 'exhausted' => false];
+    public function commitForConversion(
+        ?string $programId,
+        string $affiliateId,
+        ?string $campaignKey,
+        string $currency,
+        int $amountMinor,
+        CarbonImmutable $occurredAt,
+        array $budgetTerms,
+        ?string $policyVersionId = null,
+        ?CarbonImmutable $policyEffectiveFrom = null,
+        ?int $policyVersionNumber = null,
+    ): array {
+        $conversionCurrency = $this->normalizeCurrency($currency);
+
+        if ($budgetTerms === []) {
+            return $this->noCommit($conversionCurrency);
         }
 
-        $currency = mb_strtoupper(mb_trim($currency));
+        $budgetCurrency = array_key_exists('currency', $budgetTerms)
+            ? $this->normalizeCurrency((string) $budgetTerms['currency'])
+            : $conversionCurrency;
+        $requestedMinor = max(0, $amountMinor);
+
+        if ($requestedMinor > 0 && $budgetCurrency !== $conversionCurrency) {
+            $requestedMinor = max(0, RevenueVolume::convert($requestedMinor, $conversionCurrency, $budgetCurrency, $occurredAt));
+        }
+
         $periodType = (string) ($budgetTerms['period'] ?? 'monthly');
         $period = $this->periodFor($occurredAt, $periodType);
         $scopes = $this->scopes($programId, $affiliateId, $campaignKey, $budgetTerms);
+        $hasCountCeiling = false;
 
-        if ($scopes === []) {
-            return ['commitment_id' => null, 'committed_minor' => 0, 'exhausted' => false];
+        foreach ($scopes as $scope) {
+            if ($scope['count_ceiling'] !== null) {
+                $hasCountCeiling = true;
+
+                break;
+            }
+        }
+
+        if ($requestedMinor <= 0 && ! $hasCountCeiling) {
+            return $this->noCommit($budgetCurrency);
         }
 
         $connection = (new AffiliateBudgetCommitment)->getConnection();
 
-        return $connection->transaction(function () use ($scopes, $currency, $period, $periodType, $amountMinor): array {
-            $primaryId = null;
-            $exhausted = false;
+        return $connection->transaction(function () use ($scopes, $budgetCurrency, $period, $periodType, $requestedMinor, $policyVersionId, $policyEffectiveFrom, $policyVersionNumber): array {
+            $rows = [];
 
             foreach ($scopes as $scope) {
-                $row = $this->lockScopeRow($scope, $currency, $period, $periodType);
+                $rows[] = $this->lockScopeRow(
+                    $scope,
+                    $budgetCurrency,
+                    $period,
+                    $periodType,
+                    $policyVersionId,
+                    $policyEffectiveFrom,
+                    $policyVersionNumber,
+                );
+            }
 
+            $primary = $rows[0] ?? null;
+
+            if (! $primary instanceof AffiliateBudgetCommitment) {
+                throw new LogicException('Budget commitment scopes are unavailable.');
+            }
+
+            $exhausted = false;
+
+            foreach ($rows as $row) {
                 $remaining = $row->remainingMinor();
 
-                if ($remaining !== null && $remaining < $amountMinor) {
+                if ($remaining !== null && $remaining < $requestedMinor) {
                     $exhausted = true;
                 }
 
@@ -49,28 +96,35 @@ final readonly class CommitConversionBudget implements BudgetCommitmentGuard
                 if ($remainingCount !== null && $remainingCount < 1) {
                     $exhausted = true;
                 }
-
-                if ($primaryId === null) {
-                    $primaryId = (string) $row->getKey();
-                }
             }
 
             if ($exhausted) {
-                return ['commitment_id' => $primaryId, 'committed_minor' => 0, 'exhausted' => true];
+                return [
+                    'commitment_id' => (string) $primary->getKey(),
+                    'committed_minor' => 0,
+                    'committed_count' => 0,
+                    'exhausted' => true,
+                    'currency' => $budgetCurrency,
+                    'requested_minor' => $requestedMinor,
+                    'shortfall_minor' => $requestedMinor,
+                ];
             }
 
-            foreach ($scopes as $scope) {
-                $row = $this->lockScopeRow($scope, $currency, $period, $periodType);
+            foreach ($rows as $row) {
                 $row->forceFill([
-                    'committed_minor' => (int) $row->committed_minor + $amountMinor,
+                    'committed_minor' => (int) $row->committed_minor + $requestedMinor,
                     'committed_count' => (int) $row->committed_count + 1,
                 ])->save();
             }
 
             return [
-                'commitment_id' => $primaryId,
-                'committed_minor' => $amountMinor,
+                'commitment_id' => (string) $primary->getKey(),
+                'committed_minor' => $requestedMinor,
+                'committed_count' => 1,
                 'exhausted' => false,
+                'currency' => $budgetCurrency,
+                'requested_minor' => $requestedMinor,
+                'shortfall_minor' => 0,
             ];
         }, attempts: 3);
     }
@@ -82,15 +136,27 @@ final readonly class CommitConversionBudget implements BudgetCommitmentGuard
         $connection->transaction(function () use ($conversionId, $amountMinor): void {
             $conversion = AffiliateConversion::forOwner()->whereKey($conversionId)->lockForUpdate()->first();
 
-            if ($conversion === null || (int) $conversion->budget_committed_minor <= 0 || $conversion->budget_commitment_id === null) {
+            if ($conversion === null || $conversion->budget_commitment_id === null) {
+                return;
+            }
+
+            $committedMinor = max(0, (int) $conversion->budget_committed_minor);
+            $committedCount = max(0, (int) ($conversion->budget_committed_count ?? 0));
+
+            if ($committedCount === 0 && $committedMinor > 0) {
+                $committedCount = 1;
+            }
+
+            if ($committedMinor <= 0 && $committedCount <= 0) {
                 return;
             }
 
             $release = $amountMinor === null
-                ? (int) $conversion->budget_committed_minor
-                : min($amountMinor, (int) $conversion->budget_committed_minor);
+                ? $committedMinor
+                : min(max(0, $amountMinor), $committedMinor);
+            $fullRelease = $amountMinor === null || $amountMinor >= $committedMinor;
 
-            if ($release <= 0) {
+            if (! $fullRelease && $release <= 0) {
                 return;
             }
 
@@ -98,21 +164,19 @@ final readonly class CommitConversionBudget implements BudgetCommitmentGuard
                 ? CarbonImmutable::instance($conversion->occurred_at)
                 : CarbonImmutable::now();
             $campaignKey = is_string($conversion->metadata['campaign_key'] ?? null) ? $conversion->metadata['campaign_key'] : null;
-
             $primary = AffiliateBudgetCommitment::query()
                 ->forOwner(includeGlobal: true)
                 ->whereKey($conversion->budget_commitment_id)
                 ->lockForUpdate()
                 ->first();
-
+            $budgetCurrency = $primary !== null
+                ? (string) $primary->currency
+                : mb_strtoupper((string) $conversion->commission_currency);
             $periodType = $primary !== null && $primary->period_type !== ''
                 ? (string) $primary->period_type
                 : ($primary !== null && $primary->period_start === '2000-01-01' ? 'lifetime' : 'monthly');
-            $fullRelease = $release >= (int) $conversion->budget_committed_minor;
             $period = $this->periodFor($occurredAt, $periodType);
-
             $scopes = $this->scopes($conversion->affiliate_program_id, (string) $conversion->affiliate_id, $campaignKey, []);
-
             $scopeRows = [];
 
             if ($primary !== null) {
@@ -124,7 +188,7 @@ final readonly class CommitConversionBudget implements BudgetCommitmentGuard
                     ->forOwner(includeGlobal: true)
                     ->where('scope_type', $scope['scope_type'])
                     ->where('scope_key', $scope['scope_key'])
-                    ->where('currency', (string) $conversion->commission_currency)
+                    ->where('currency', $budgetCurrency)
                     ->where('period_start', $period[0])
                     ->where('period_end', $period[1])
                     ->lockForUpdate()
@@ -136,16 +200,52 @@ final readonly class CommitConversionBudget implements BudgetCommitmentGuard
             }
 
             foreach ($scopeRows as $row) {
-                $row->forceFill([
+                $attributes = [
                     'released_minor' => min((int) $row->released_minor + $release, (int) $row->committed_minor),
-                    'committed_count' => $fullRelease ? max(0, (int) $row->committed_count - 1) : (int) $row->committed_count,
-                ])->save();
+                ];
+
+                if ($fullRelease) {
+                    $attributes['committed_count'] = max(0, (int) $row->committed_count - $committedCount);
+                }
+
+                $row->forceFill($attributes)->save();
             }
 
-            $conversion->forceFill([
-                'budget_committed_minor' => max(0, (int) $conversion->budget_committed_minor - $release),
-            ])->save();
+            $conversionAttributes = [
+                'budget_committed_minor' => max(0, $committedMinor - $release),
+            ];
+
+            if ($fullRelease) {
+                $conversionAttributes['budget_committed_count'] = 0;
+            }
+
+            $conversion->forceFill($conversionAttributes)->save();
         }, attempts: 3);
+    }
+
+    /** @return array{commitment_id: null, committed_minor: 0, committed_count: 0, exhausted: false, currency: string, requested_minor: 0, shortfall_minor: 0} */
+    private function noCommit(string $currency): array
+    {
+        return [
+            'commitment_id' => null,
+            'committed_minor' => 0,
+            'committed_count' => 0,
+            'exhausted' => false,
+            'currency' => $currency,
+            'requested_minor' => 0,
+            'shortfall_minor' => 0,
+        ];
+    }
+
+    private function normalizeCurrency(string $currency): string
+    {
+        $normalized = mb_strtoupper(mb_trim($currency));
+
+        if (! preg_match('/^[A-Z]{3}$/D', $normalized)) {
+            throw new InvalidArgumentException('Budget currency must be a three-letter currency code.');
+        }
+
+        return $normalized;
     }
 
     /**
@@ -214,8 +314,15 @@ final readonly class CommitConversionBudget implements BudgetCommitmentGuard
      * @param  array{scope_type: string, scope_key: string, program_id: string|null, affiliate_id: string|null, campaign_key: string|null, ceiling_minor: int|null, count_ceiling: int|null}  $scope
      * @param  array{string, string}  $period
      */
-    private function lockScopeRow(array $scope, string $currency, array $period, string $periodType): AffiliateBudgetCommitment
-    {
+    private function lockScopeRow(
+        array $scope,
+        string $currency,
+        array $period,
+        string $periodType,
+        ?string $policyVersionId,
+        ?CarbonImmutable $policyEffectiveFrom,
+        ?int $policyVersionNumber,
+    ): AffiliateBudgetCommitment {
         $row = AffiliateBudgetCommitment::query()
             ->forOwner(includeGlobal: true)
             ->where('scope_type', $scope['scope_type'])
@@ -227,16 +334,7 @@ final readonly class CommitConversionBudget implements BudgetCommitmentGuard
             ->first();
 
         if ($row !== null) {
-            $updates = [];
-
-            if ($scope['ceiling_minor'] !== null && (int) $row->ceiling_minor !== $scope['ceiling_minor']) {
-                $updates['ceiling_minor'] = $scope['ceiling_minor'];
-            }
-
-            if ($scope['count_ceiling'] !== null
-                && ($row->count_ceiling === null || (int) $row->count_ceiling !== $scope['count_ceiling'])) {
-                $updates['count_ceiling'] = $scope['count_ceiling'];
-            }
+            $updates = $this->policyCapUpdates($row, $scope, $policyVersionId, $policyEffectiveFrom, $policyVersionNumber);
 
             if ($updates !== []) {
                 $row->forceFill($updates)->save();
@@ -248,7 +346,7 @@ final readonly class CommitConversionBudget implements BudgetCommitmentGuard
         $connection = (new AffiliateBudgetCommitment)->getConnection();
 
         try {
-            $row = $connection->transaction(function () use ($scope, $currency, $period, $periodType): AffiliateBudgetCommitment {
+            $row = $connection->transaction(function () use ($scope, $currency, $period, $periodType, $policyVersionId, $policyEffectiveFrom, $policyVersionNumber): AffiliateBudgetCommitment {
                 $row = new AffiliateBudgetCommitment;
                 $row->forceFill([
                     'scope_type' => $scope['scope_type'],
@@ -260,6 +358,9 @@ final readonly class CommitConversionBudget implements BudgetCommitmentGuard
                     'period_start' => $period[0],
                     'period_end' => $period[1],
                     'period_type' => $periodType,
+                    'policy_version_id' => $policyVersionId,
+                    'policy_version_number' => $policyVersionNumber,
+                    'policy_effective_from' => $policyEffectiveFrom,
                     'ceiling_minor' => $scope['ceiling_minor'],
                     'committed_minor' => 0,
                     'released_minor' => 0,
@@ -278,9 +379,73 @@ final readonly class CommitConversionBudget implements BudgetCommitmentGuard
                 throw $exception;
             }
 
-            return $this->lockScopeRow($scope, $currency, $period, $periodType);
+            return $this->lockScopeRow($scope, $currency, $period, $periodType, $policyVersionId, $policyEffectiveFrom, $policyVersionNumber);
         }
 
         return $row;
+    }
+
+    /**
+     * @param  array{scope_type: string, scope_key: string, program_id: string|null, affiliate_id: string|null, campaign_key: string|null, ceiling_minor: int|null, count_ceiling: int|null}  $scope
+     * @return array<string, mixed>
+     */
+    private function policyCapUpdates(
+        AffiliateBudgetCommitment $row,
+        array $scope,
+        ?string $policyVersionId,
+        ?CarbonImmutable $policyEffectiveFrom,
+        ?int $policyVersionNumber,
+    ): array {
+        $metadataProvided = $policyVersionId !== null || $policyEffectiveFrom !== null || $policyVersionNumber !== null;
+        $rowHasMetadata = $row->policy_version_id !== null || $row->policy_effective_from !== null || $row->policy_version_number !== null;
+
+        if ($metadataProvided && ! $this->incomingPolicyApplies($row, $policyVersionId, $policyEffectiveFrom, $policyVersionNumber)) {
+            return [];
+        }
+
+        if (! $metadataProvided && $rowHasMetadata) {
+            return [];
+        }
+
+        return [
+            'ceiling_minor' => $scope['ceiling_minor'],
+            'count_ceiling' => $scope['count_ceiling'],
+            'policy_version_id' => $policyVersionId ?? $row->policy_version_id,
+            'policy_version_number' => $policyVersionNumber ?? $row->policy_version_number,
+            'policy_effective_from' => $policyEffectiveFrom ?? $row->policy_effective_from,
+        ];
+    }
+
+    private function incomingPolicyApplies(
+        AffiliateBudgetCommitment $row,
+        ?string $policyVersionId,
+        ?CarbonImmutable $policyEffectiveFrom,
+        ?int $policyVersionNumber,
+    ): bool {
+        if ($policyVersionId !== null && $row->policy_version_id === $policyVersionId) {
+            return true;
+        }
+
+        if ($row->policy_version_id === null && $row->policy_effective_from === null && $row->policy_version_number === null) {
+            return true;
+        }
+
+        if ($policyEffectiveFrom !== null && $row->policy_effective_from !== null && ! $policyEffectiveFrom->equalTo($row->policy_effective_from)) {
+            return $policyEffectiveFrom->greaterThan($row->policy_effective_from);
+        }
+
+        if ($policyEffectiveFrom !== null && $row->policy_effective_from === null) {
+            return true;
+        }
+
+        if ($policyEffectiveFrom === null && $row->policy_effective_from !== null) {
+            return false;
+        }
+
+        if ($policyVersionNumber !== null && $row->policy_version_number !== null) {
+            return $policyVersionNumber > $row->policy_version_number;
+        }
+
+        return $policyVersionNumber !== null;
     }
 }

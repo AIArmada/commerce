@@ -100,6 +100,7 @@ final readonly class RecordCommissionForOrder implements OrderCommissionPipeline
 
                 $programHint = is_string($metadata['affiliate_program_id'] ?? null) ? $metadata['affiliate_program_id'] : null;
                 $assignment = null;
+                $occurredAt = $order->paid_at !== null ? CarbonImmutable::instance($order->paid_at) : CarbonImmutable::now();
 
                 if (is_string($order->customer_type) && $order->customer_type !== ''
                     && $order->customer_id !== null && (string) $order->customer_id !== '') {
@@ -107,6 +108,7 @@ final readonly class RecordCommissionForOrder implements OrderCommissionPipeline
                         $order->customer_type,
                         (string) $order->customer_id,
                         $programHint,
+                        $occurredAt,
                     );
                 }
 
@@ -150,9 +152,7 @@ final readonly class RecordCommissionForOrder implements OrderCommissionPipeline
 
     private function record(Order $order, mixed $cart, mixed $reference): bool
     {
-        $this->recordAffiliateConversion->record($cart, $this->orderPayload($order, $reference));
-
-        return true;
+        return $this->recordAffiliateConversion->record($cart, $this->orderPayload($order, $reference)) !== null;
     }
 
     /** @return array<string, mixed> */

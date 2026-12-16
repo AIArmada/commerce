@@ -8,7 +8,7 @@ use Carbon\CarbonImmutable;
 
 interface CustomerAssignmentReader
 {
-    public function activeFor(string $customerType, string $customerId, ?string $programId): ?CustomerAssignmentRecord;
+    public function activeFor(string $customerType, string $customerId, ?string $programId, ?CarbonImmutable $at = null): ?CustomerAssignmentRecord;
 
-    public function consume(string $assignmentId, ?CarbonImmutable $at = null): bool;
+    public function consume(string $assignmentId, ?CarbonImmutable $at = null, ?string $programId = null): bool;
 }

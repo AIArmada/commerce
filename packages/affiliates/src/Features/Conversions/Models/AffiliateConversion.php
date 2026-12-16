@@ -51,8 +51,11 @@ use Spatie\ModelStates\HasStates;
  * @property string|null $accepted_external_leg_id
  * @property string|null $program_policy_version_id
  * @property string|null $customer_assignment_id
+ * @property string|null $customer_type
+ * @property string|null $customer_id
  * @property string|null $budget_commitment_id
  * @property int $budget_committed_minor
+ * @property int $budget_committed_count
  * @property string|null $subject_type
  * @property string|null $subject_key
  * @property string|null $subject_id
@@ -117,8 +120,11 @@ class AffiliateConversion extends Model
         'affiliate_program_id',
         'program_policy_version_id',
         'customer_assignment_id',
+        'customer_type',
+        'customer_id',
         'budget_commitment_id',
         'budget_committed_minor',
+        'budget_committed_count',
         'subject_type',
         'subject_key',
         'subject_id',
@@ -396,6 +402,7 @@ class AffiliateConversion extends Model
             'qualified_at' => 'immutable_datetime',
             'mature_at' => 'immutable_datetime',
             'budget_committed_minor' => 'integer',
+            'budget_committed_count' => 'integer',
             'approved_at' => 'immutable_datetime',
             'rejected_at' => 'immutable_datetime',
             'reversed_at' => 'immutable_datetime',

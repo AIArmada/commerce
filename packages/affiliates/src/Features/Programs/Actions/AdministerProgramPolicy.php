@@ -316,8 +316,9 @@ final readonly class AdministerProgramPolicy implements ProgramPolicyAdministrat
             }
 
             foreach ($budgets['campaign_counts'] as $campaign => $ceiling) {
-                if (! is_string($campaign) || $campaign === '' || ! is_int($ceiling) || $ceiling < 0) {
-                    throw new InvalidArgumentException('Budgets campaign_counts must map non-empty keys to non-negative integer ceilings.');
+                if (! is_string($campaign) || $campaign === ''
+                    || ($ceiling !== null && (! is_int($ceiling) || $ceiling < 0))) {
+                    throw new InvalidArgumentException('Budgets campaign_counts must map non-empty keys to non-negative integer ceilings or null.');
                 }
             }
         }
@@ -335,8 +336,9 @@ final readonly class AdministerProgramPolicy implements ProgramPolicyAdministrat
             }
 
             foreach ($budgets['campaigns'] as $campaign => $ceiling) {
-                if (! is_string($campaign) || $campaign === '' || ! is_int($ceiling) || $ceiling < 0) {
-                    throw new InvalidArgumentException('Budgets campaigns must map non-empty keys to non-negative integer ceilings.');
+                if (! is_string($campaign) || $campaign === ''
+                    || ($ceiling !== null && (! is_int($ceiling) || $ceiling < 0))) {
+                    throw new InvalidArgumentException('Budgets campaigns must map non-empty keys to non-negative integer ceilings or null.');
                 }
             }
         }

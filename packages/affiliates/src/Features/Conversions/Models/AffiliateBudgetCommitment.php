@@ -24,6 +24,9 @@ use Illuminate\Support\Carbon;
  * @property string $period_start
  * @property string $period_end
  * @property string $period_type
+ * @property string|null $policy_version_id
+ * @property int|null $policy_version_number
+ * @property Carbon|null $policy_effective_from
  * @property int|null $ceiling_minor
  * @property int $committed_minor
  * @property int $released_minor
@@ -54,6 +57,9 @@ class AffiliateBudgetCommitment extends Model
         'period_start',
         'period_end',
         'period_type',
+        'policy_version_id',
+        'policy_version_number',
+        'policy_effective_from',
         'ceiling_minor',
         'committed_minor',
         'released_minor',
@@ -62,6 +68,8 @@ class AffiliateBudgetCommitment extends Model
     ];
 
     protected $casts = [
+        'policy_version_number' => 'integer',
+        'policy_effective_from' => 'immutable_datetime',
         'ceiling_minor' => 'integer',
         'committed_minor' => 'integer',
         'released_minor' => 'integer',

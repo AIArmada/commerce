@@ -37,6 +37,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Contracts\Events\Dispatcher;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Stringable;
@@ -130,25 +131,32 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
     /** @param array<string, mixed> $payload */
     private function recordConversion(?Cart $cart, array $payload = [], ?AttributionConversionRecord $frozenAttribution = null): ?AffiliateConversionData
     {
+        $occurredAt = $this->resolveOccurredAt($payload);
+        $conversionType = $this->normalizeConversionType($payload['conversion_type'] ?? null);
+        $eventType = $this->normalizeEventType($payload['event_type'] ?? null);
+        $customerType = $this->resolveCustomerIdentityPart($payload['customer_type'] ?? null);
+        $customerId = $this->resolveCustomerIdentityPart($payload['customer_id'] ?? null);
+        $hasCustomerIdentity = $customerType !== null && $customerId !== null;
+
+        if (! $hasCustomerIdentity) {
+            $customerType = null;
+            $customerId = null;
+        }
+
         $attribution = $frozenAttribution ?? $this->resolveAttribution($cart, $payload);
         $affiliate = $this->resolveAffiliate($payload, $attribution);
 
-        if ($affiliate === null
-            && is_string($payload['customer_type'] ?? null)
-            && is_string($payload['customer_id'] ?? null)) {
+        if ($affiliate === null && $hasCustomerIdentity) {
             $programHint = $payload['affiliate_program_id'] ?? $attribution?->affiliateProgramId;
             $assignmentRecord = app(CustomerAssignmentReader::class)->activeFor(
-                $payload['customer_type'],
-                $payload['customer_id'],
+                $customerType,
+                $customerId,
                 is_string($programHint) ? $programHint : null,
+                $occurredAt,
             );
 
             if ($assignmentRecord !== null) {
-                $affiliate = app(ConversionBeneficiaryReader::class)->find(
-                    $assignmentRecord->affiliateId,
-                    $this->connectionIdentity(),
-                    includeGlobal: true,
-                );
+                $affiliate = $this->beneficiaryForAssignment($assignmentRecord);
             }
         }
 
@@ -159,7 +167,6 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
         $subtotalMinor = $this->resolveMinorAmount($payload['subtotal'] ?? null, fn () => $cart !== null ? $cart->subtotal()->getAmount() : 0);
         $totalMinor = $this->resolveMinorAmount($payload['total'] ?? null, fn () => $cart !== null ? $cart->total()->getAmount() : 0);
 
-        $occurredAt = $this->resolveOccurredAt($payload);
         $programId = $payload['affiliate_program_id'] ?? $attribution?->affiliateProgramId;
         $policySnapshot = is_string($programId) && $programId !== ''
             ? app(ProgramPolicyReader::class)->effectiveAt($programId, $occurredAt)
@@ -167,21 +174,16 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
 
         $customerAssignment = null;
 
-        if (! isset($payload['affiliate_id'])
-            && is_string($payload['customer_type'] ?? null)
-            && is_string($payload['customer_id'] ?? null)) {
+        if (! isset($payload['affiliate_id']) && $hasCustomerIdentity) {
             $customerAssignment = app(CustomerAssignmentReader::class)->activeFor(
-                $payload['customer_type'],
-                $payload['customer_id'],
+                $customerType,
+                $customerId,
                 is_string($programId) ? $programId : null,
+                $occurredAt,
             );
 
             if ($customerAssignment !== null) {
-                $assignedAffiliate = app(ConversionBeneficiaryReader::class)->find(
-                    $customerAssignment->affiliateId,
-                    $this->connectionIdentity(),
-                    includeGlobal: true,
-                );
+                $assignedAffiliate = $this->beneficiaryForAssignment($customerAssignment);
 
                 if ($assignedAffiliate !== null) {
                     $affiliate = $assignedAffiliate;
@@ -223,7 +225,6 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
             $weights = [$affiliate->reference->id => 1.0];
         }
 
-        $conversionType = (string) ($payload['conversion_type'] ?? 'purchase');
         $externalReference = $payload['external_reference'] ?? null;
         $channel = $payload['channel'] ?? $attribution?->channel;
         $conversions = [];
@@ -270,6 +271,16 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
             ->where('idempotency_key', $primaryIdempotencyKey)
             ->exists();
 
+        $pricingContext = $this->buildPricingContext(
+            $affiliate,
+            $payload,
+            $conversionType,
+            $eventType,
+            $customerType,
+            $customerId,
+            is_string($programId) ? $programId : null,
+            $occurredAt,
+        );
         $primaryResolved = $primaryAlreadyRecorded
             ? ['commission_minor' => 0, 'calculation' => null, 'mode' => 'existing', 'mode_params' => [], 'line_commissions' => null]
             : $this->resolveCommission(
@@ -279,6 +290,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
                 $attribution,
                 $policySnapshot,
                 $lineCalculation,
+                $pricingContext,
             );
 
         $weightKeys = array_map(static fn (mixed $key): string => (string) $key, array_keys($weights));
@@ -355,7 +367,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
 
             $owner = OwnerContext::fromTypeAndId($ownerType, $ownerId);
 
-            $outcome = OwnerContext::withOwner($owner, function () use ($idempotencyKey, $affiliate, $subtotalMinor, $totalMinor, $payload, $attribution, $beneficiary, $weight, $affiliateId, $portionRevenue, $conversionType, $externalReference, $channel, $autoApprove, $statusEnum, $explicitIdempotencyKey, $cart, $ownerType, $ownerId, $lineCalculation, $eligibleLineBasis, $policySnapshot, $occurredAt, $customerAssignment, $frozenAttribution, $maturityDays, $primaryResolved, $portionCommissionsByAffiliate, $portionLinesByAffiliate): array {
+            $outcome = OwnerContext::withOwner($owner, function () use ($idempotencyKey, $affiliate, $subtotalMinor, $totalMinor, $payload, $attribution, $beneficiary, $weight, $affiliateId, $portionRevenue, $conversionType, $eventType, $externalReference, $channel, $autoApprove, $statusEnum, $explicitIdempotencyKey, $cart, $ownerType, $ownerId, $lineCalculation, $eligibleLineBasis, $policySnapshot, $occurredAt, $customerAssignment, $frozenAttribution, $maturityDays, $primaryResolved, $portionCommissionsByAffiliate, $portionLinesByAffiliate, $pricingContext, $customerType, $customerId, $programId): array {
                 $existing = AffiliateConversion::query()->forOwner(includeGlobal: true)
                     ->where('idempotency_key', $idempotencyKey)->first();
 
@@ -368,11 +380,6 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
                     && $beneficiary->commercial
                     && ! app(ProgramPolicyReader::class)->hasAccepted($affiliateId, $policySnapshot->id, $occurredAt)) {
                     throw new LogicException('Program policy [' . $policySnapshot->id . '] acceptance is required before commission can be earned.');
-                }
-
-                if ($customerAssignment !== null
-                    && ! app(CustomerAssignmentReader::class)->consume($customerAssignment->id, $occurredAt)) {
-                    throw new LogicException('Customer assignment [' . $customerAssignment->id . '] is no longer claimable at the conversion time.');
                 }
 
                 $resolved = $primaryResolved;
@@ -399,8 +406,11 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
                     'affiliate_program_id' => $payload['affiliate_program_id'] ?? $attribution?->affiliateProgramId,
                     'program_policy_version_id' => $policySnapshot?->id,
                     'customer_assignment_id' => $customerAssignment?->id,
+                    'customer_type' => $customerType,
+                    'customer_id' => $customerId,
                     'budget_commitment_id' => null,
                     'budget_committed_minor' => 0,
+                    'budget_committed_count' => 0,
                     'mature_at' => $policySnapshot !== null && $policySnapshot->qualificationEvent !== null
                         ? null
                         : $occurredAt->addDays($maturityDays),
@@ -414,9 +424,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
                     'upline_levels' => $payload['upline_levels'] ?? $attribution?->uplineLevels,
                     'external_reference' => $externalReference,
                     'conversion_type' => $conversionType,
-                    'event_type' => is_string($payload['event_type'] ?? null) && mb_trim($payload['event_type']) !== ''
-                        ? mb_trim($payload['event_type'])
-                        : 'purchase',
+                    'event_type' => $eventType,
                     'subtotal_minor' => $subtotalMinor ?? 0,
                     'value_minor' => $portionRevenue,
                     'commission_minor' => $portionCommission,
@@ -430,7 +438,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
                     'metadata' => $conversionMetadata,
                     'owner_type' => $ownerType,
                     'owner_id' => $ownerId,
-                    'occurred_at' => $payload['occurred_at'] ?? CarbonImmutable::now(),
+                    'occurred_at' => $occurredAt,
                     'approved_at' => $effectiveAutoApprove ? CarbonImmutable::now() : null,
                 ];
 
@@ -449,13 +457,18 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
                     return ['existing' => $conversion->toData()];
                 }
 
+                if ($customerAssignment !== null
+                    && ! app(CustomerAssignmentReader::class)->consume($customerAssignment->id, $occurredAt, is_string($programId) ? $programId : null)) {
+                    throw new LogicException('Customer assignment [' . $customerAssignment->id . '] is no longer claimable at the conversion time.');
+                }
+
                 if ($lineCalculation !== null) {
                     $this->persistConversionLines($conversion, $lineCalculation, $portionCommission, $portionLineCommissions);
                 }
 
-                $budgetReservation = ['commitment_id' => null, 'committed_minor' => 0, 'exhausted' => false];
+                $budgetReservation = ['commitment_id' => null, 'committed_minor' => 0, 'committed_count' => 0, 'exhausted' => false, 'currency' => mb_strtoupper((string) ($payload['commission_currency'] ?? $affiliate->currency)), 'requested_minor' => 0, 'shortfall_minor' => 0];
 
-                if ($beneficiary->commercial && $portionCommission > 0 && $policySnapshot !== null && $policySnapshot->budgetTerms() !== []) {
+                if ($beneficiary->commercial && $policySnapshot !== null && $policySnapshot->budgetTerms() !== []) {
                     $budgetReservation = app(BudgetCommitmentGuard::class)->commitForConversion(
                         $policySnapshot->programId,
                         $affiliateId,
@@ -464,21 +477,29 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
                         $portionCommission,
                         $occurredAt,
                         $policySnapshot->budgetTerms(),
+                        $policySnapshot->id,
+                        $policySnapshot->effectiveFrom,
+                        $policySnapshot->versionNumber,
                     );
 
                     $budgetMetadata = $conversion->metadata ?? [];
 
                     if ($budgetReservation['exhausted']) {
                         $budgetMetadata['budget_exhausted'] = true;
+                        $budgetMetadata['budget_currency'] = $budgetReservation['currency'];
+                        $budgetMetadata['budget_requested_minor'] = $budgetReservation['requested_minor'];
                         $budgetMetadata['budget_committed_minor'] = $budgetReservation['committed_minor'];
-                        $budgetMetadata['budget_shortfall_minor'] = max(0, $portionCommission - $budgetReservation['committed_minor']);
+                        $budgetMetadata['budget_shortfall_minor'] = $budgetReservation['shortfall_minor'];
                     }
 
-                    $conversion->forceFill([
-                        'budget_commitment_id' => $budgetReservation['commitment_id'],
-                        'budget_committed_minor' => $budgetReservation['committed_minor'],
-                        'metadata' => $budgetMetadata,
-                    ])->save();
+                    if ($budgetReservation['commitment_id'] !== null || $budgetReservation['exhausted']) {
+                        $conversion->forceFill([
+                            'budget_commitment_id' => $budgetReservation['commitment_id'],
+                            'budget_committed_minor' => $budgetReservation['committed_minor'],
+                            'budget_committed_count' => $budgetReservation['committed_count'],
+                            'metadata' => $budgetMetadata,
+                        ])->save();
+                    }
                 }
 
                 if (! $this->fraud->analyzeConversion((string) $conversion->getKey())->allowed
@@ -494,7 +515,8 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
 
                 app(RecordConversionDecision::class)->record($conversion, [
                     'conversion_type' => $conversionType,
-                    'renewal_of' => $payload['renewal_of'] ?? null,
+                    'renewal_of' => $pricingContext['renewal_of'],
+                    'pricing_context' => $pricingContext,
                     'external_reference' => $externalReference,
                     'occurred_at' => $occurredAt->toIso8601String(),
                     'attribution_reason' => $this->attributionReason($payload, $attribution, $frozenAttribution, $customerAssignment),
@@ -721,6 +743,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
     /**
      * @param  array<string, mixed>  $payload
      * @param  array{lines: list<array<string, mixed>>, total_basis_minor: int, eligible_basis_minor: int}|null  $lineCalculation
+     * @param  array<string, mixed>  $pricingContext
      * @return array{commission_minor: int, calculation: CommissionCalculationResult|null, mode: string, mode_params: array<string, mixed>, line_commissions: array<string, int>|null}
      */
     private function resolveCommission(
@@ -730,6 +753,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
         ?AttributionConversionRecord $attribution,
         ?ProgramPolicySnapshot $policySnapshot = null,
         ?array $lineCalculation = null,
+        array $pricingContext = [],
     ): array {
         if (! $affiliate->commercial) {
             return ['commission_minor' => 0, 'calculation' => null, 'mode' => 'non_commercial', 'mode_params' => [], 'line_commissions' => null];
@@ -763,7 +787,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
                 ? CarbonImmutable::instance($at)
                 : (is_string($at) ? CarbonImmutable::parse($at) : CarbonImmutable::now());
 
-            $context = ['program_id' => $programId];
+            $context = array_merge($pricingContext, ['program_id' => $programId]);
 
             if ($policySnapshot !== null) {
                 $context['policy_version_id'] = $policySnapshot->id;
@@ -989,6 +1013,198 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
         }
 
         return $attribution === null ? null : $reader->find($attribution->affiliateId, $connectionIdentity, includeGlobal: true);
+    }
+
+    private function beneficiaryForAssignment(CustomerAssignmentRecord $assignment): ?ConversionBeneficiary
+    {
+        $beneficiary = app(ConversionBeneficiaryReader::class)->find(
+            $assignment->affiliateId,
+            $this->connectionIdentity(),
+            includeGlobal: true,
+        );
+
+        if ($beneficiary === null
+            || ! $this->sameOwner(
+                $assignment->ownerType,
+                $assignment->ownerId,
+                $beneficiary->reference->ownerType,
+                $beneficiary->reference->ownerId,
+            )) {
+            return null;
+        }
+
+        return $beneficiary;
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return array<string, mixed>
+     */
+    private function buildPricingContext(
+        ConversionBeneficiary $affiliate,
+        array $payload,
+        string $conversionType,
+        string $eventType,
+        ?string $customerType,
+        ?string $customerId,
+        ?string $programId,
+        CarbonImmutable $occurredAt,
+    ): array {
+        $ownerType = $affiliate->reference->ownerType;
+        $ownerId = $affiliate->reference->ownerId;
+        $eventTypeLower = mb_strtolower($eventType);
+        $renewalOf = is_string($payload['renewal_of'] ?? null) && mb_trim($payload['renewal_of']) !== ''
+            ? mb_trim($payload['renewal_of'])
+            : null;
+        $renewalRequested = $renewalOf !== null
+            || in_array($conversionType, ['renewal', 'recurring', 'subscription_renewal'], true)
+            || in_array($eventTypeLower, ['renewal', 'recurring', 'subscription_renewal'], true);
+        $verifiedRenewalOf = null;
+        $isRenewal = false;
+
+        if ($renewalRequested) {
+            if ($renewalOf !== null) {
+                $prior = $this->priorRenewalConversionQuery($ownerType, $ownerId, $renewalOf, $occurredAt);
+
+                if ($prior !== null
+                    && ($customerType === null
+                        ? $prior->customer_type === null && $prior->customer_id === null
+                        : $prior->customer_type === $customerType && $prior->customer_id === $customerId)
+                    && ($programId === null || $prior->affiliate_program_id === $programId)) {
+                    $isRenewal = true;
+                    $verifiedRenewalOf = $renewalOf;
+                }
+            } elseif ($customerType !== null
+                && $customerId !== null
+                && $this->priorCustomerConversionQuery($ownerType, $ownerId, $customerType, $customerId, $programId)
+                    ->where(function (Builder $query) use ($occurredAt): void {
+                        $query->whereNull('occurred_at')->orWhere('occurred_at', '<=', $occurredAt);
+                    })
+                    ->exists()) {
+                $isRenewal = true;
+            }
+        }
+
+        $isFirstPurchase = false;
+        $isRepeatPurchase = false;
+        $classification = 'other';
+
+        if ($isRenewal) {
+            $classification = 'renewal';
+        } elseif (in_array($conversionType, ['purchase', 'renewal', 'recurring', 'subscription_renewal'], true)
+            || $eventTypeLower === 'purchase') {
+            if ($customerType !== null && $customerId !== null) {
+                $hasPrior = $this->priorCustomerConversionQuery($ownerType, $ownerId, $customerType, $customerId, $programId)
+                    ->where(function (Builder $query) use ($occurredAt): void {
+                        $query->whereNull('occurred_at')->orWhere('occurred_at', '<=', $occurredAt);
+                    })
+                    ->exists();
+                $isFirstPurchase = ! $hasPrior;
+                $isRepeatPurchase = $hasPrior;
+                $classification = $hasPrior ? 'repeat' : 'first';
+            } else {
+                $classification = 'unattributed';
+            }
+        }
+
+        return [
+            'conversion_type' => $conversionType,
+            'event_type' => $eventType,
+            'is_first_purchase' => $isFirstPurchase,
+            'is_repeat_purchase' => $isRepeatPurchase,
+            'is_renewal' => $isRenewal,
+            'is_recurring' => $isRenewal || $isRepeatPurchase,
+            'first_purchase' => $isFirstPurchase,
+            'repeat_purchase' => $isRepeatPurchase,
+            'renewal' => $isRenewal,
+            'recurring' => $isRenewal || $isRepeatPurchase,
+            'is_first' => $isFirstPurchase,
+            'is_repeat' => $isRepeatPurchase,
+            'purchase_classification' => $classification,
+            'purchase_type' => $classification,
+            'renewal_of' => $verifiedRenewalOf,
+            'customer_identified' => $customerType !== null && $customerId !== null,
+        ];
+    }
+
+    /** @return Builder<AffiliateConversion> */
+    private function priorCustomerConversionQuery(
+        ?string $ownerType,
+        ?string $ownerId,
+        string $customerType,
+        string $customerId,
+        ?string $programId,
+    ): Builder {
+        $query = $this->priorConversionQuery($ownerType, $ownerId)
+            ->where('customer_type', $customerType)
+            ->where('customer_id', $customerId);
+
+        if ($programId !== null && $programId !== '') {
+            $query->where('affiliate_program_id', $programId);
+        }
+
+        return $query;
+    }
+
+    private function priorRenewalConversionQuery(
+        ?string $ownerType,
+        ?string $ownerId,
+        string $renewalReference,
+        CarbonImmutable $occurredAt,
+    ): ?AffiliateConversion {
+        return $this->priorConversionQuery($ownerType, $ownerId)
+            ->where('external_reference', $renewalReference)
+            ->where(function (Builder $query) use ($occurredAt): void {
+                $query->whereNull('occurred_at')->orWhere('occurred_at', '<=', $occurredAt);
+            })
+            ->orderBy('id')
+            ->first();
+    }
+
+    /** @return Builder<AffiliateConversion> */
+    private function priorConversionQuery(?string $ownerType, ?string $ownerId): Builder
+    {
+        $query = AffiliateConversion::query()
+            ->withoutOwnerScope()
+            ->whereNotIn('conversion_type', ['adjustment', 'reversal'])
+            ->where('status', '!=', RejectedConversion::value());
+
+        if ($ownerType === null || $ownerId === null) {
+            $query->whereNull('owner_type')->whereNull('owner_id');
+        } else {
+            $query->where('owner_type', $ownerType)->where('owner_id', $ownerId);
+        }
+
+        return $query;
+    }
+
+    private function normalizeConversionType(mixed $value): string
+    {
+        $type = is_string($value) ? mb_strtolower(mb_trim($value)) : '';
+
+        return $type === '' ? 'purchase' : $type;
+    }
+
+    private function normalizeEventType(mixed $value): string
+    {
+        return is_string($value) && mb_trim($value) !== '' ? mb_trim($value) : 'purchase';
+    }
+
+    private function resolveCustomerIdentityPart(mixed $value): ?string
+    {
+        if (! is_string($value)) {
+            return null;
+        }
+
+        $normalized = mb_trim($value);
+
+        return $normalized === '' ? null : $normalized;
+    }
+
+    private function sameOwner(?string $leftType, string | int | null $leftId, ?string $rightType, string | int | null $rightId): bool
+    {
+        return $leftType === $rightType
+            && ($leftId === null ? null : (string) $leftId) === ($rightId === null ? null : (string) $rightId);
     }
 
     private function connectionIdentity(): int
