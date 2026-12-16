@@ -90,7 +90,7 @@ final readonly class ReserveConversionFunding
             throw new InvalidArgumentException('Commercial adjustment requires an existing merchant site and matching offer.');
         }
 
-        if ($commissionDelta !== 0 && $site->budgetCurrency !== null && mb_strtoupper($site->budgetCurrency) !== $commissionCurrency) {
+        if ($commissionDelta > 0 && $site->budgetCurrency !== null && mb_strtoupper($site->budgetCurrency) !== $commissionCurrency) {
             throw new InvalidArgumentException('Commission currency does not match merchant funding currency.');
         }
 
@@ -122,6 +122,10 @@ final readonly class ReserveConversionFunding
             $credit = $this->refundableFundingMinor($rootLegId, $siteId, $offerId, $commissionCurrency, $commissionDelta);
 
             if ($credit > 0) {
+                if ($site->budgetCurrency !== null && mb_strtoupper($site->budgetCurrency) !== $commissionCurrency) {
+                    throw new InvalidArgumentException('Actual funding credit currency does not match merchant funding currency.');
+                }
+
                 $balance = $this->sites->adjustPrepaidBalance($siteId, $credit);
                 $this->recordMovement($siteId, $commissionCurrency, 'adjustment', $credit, $balance, $legId, $reference, $at);
             }
@@ -202,7 +206,9 @@ final readonly class ReserveConversionFunding
         $this->withSiteOwner($reservation->site_id, function () use ($reservation, $legId): void {
             $reservation->forceFill(['status' => 'consumed', 'consumed_at' => CarbonImmutable::now()])->save();
             $site = $this->sites->findByIdUnscoped($reservation->site_id);
-            $balance = $site?->prepaidBalanceMinor;
+            $balance = $site !== null && ($site->budgetCurrency === null || mb_strtoupper($site->budgetCurrency) === $reservation->currency)
+                ? $site->prepaidBalanceMinor
+                : null;
             $this->recordMovement($reservation->site_id, $reservation->currency, 'consumption', 0, $balance, $legId, 'consume:' . $legId, CarbonImmutable::now());
         });
     }
@@ -241,9 +247,14 @@ final readonly class ReserveConversionFunding
         }
 
         $fundedMinor = (int) $reservation->funded_minor;
-        $balance = $site->prepaidBalanceMinor;
+        $currencyMatches = $site->budgetCurrency === null || mb_strtoupper($site->budgetCurrency) === $currency;
+        $balance = $currencyMatches ? $site->prepaidBalanceMinor : null;
 
         if ($fundedMinor > 0) {
+            if (! $currencyMatches) {
+                throw new InvalidArgumentException('Actual funding release currency does not match merchant funding currency.');
+            }
+
             $balance = $this->sites->adjustPrepaidBalance($siteId, $fundedMinor);
         }
 
@@ -294,10 +305,6 @@ final readonly class ReserveConversionFunding
             throw new InvalidArgumentException('Funding adjustment reversal requires an existing merchant site.');
         }
 
-        if ($site->budgetCurrency !== null && mb_strtoupper($site->budgetCurrency) !== $currency) {
-            throw new InvalidArgumentException('Commission currency does not match merchant funding currency.');
-        }
-
         $movements = MerchantFundingMovement::query()->withoutOwnerScope()
             ->where('site_id', $siteId)
             ->where('currency', $currency)
@@ -315,6 +322,10 @@ final readonly class ReserveConversionFunding
 
         if ($credited > abs($commissionMinor)) {
             throw new LogicException('Funding adjustment credit exceeds the original adjustment.');
+        }
+
+        if ($site->budgetCurrency !== null && mb_strtoupper($site->budgetCurrency) !== $currency) {
+            throw new InvalidArgumentException('Actual funding reversal currency does not match merchant funding currency.');
         }
 
         $balance = $this->sites->adjustPrepaidBalance($siteId, -$credited);

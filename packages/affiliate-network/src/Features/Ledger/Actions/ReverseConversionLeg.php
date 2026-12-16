@@ -202,10 +202,6 @@ final class ReverseConversionLeg
             $site = $locked->site_id === null ? null : $this->sites->lockSiteUnscoped($locked->site_id, spl_object_id($locked->getConnection()));
 
             if ($site !== null) {
-                if ($site->budgetCurrency !== null && mb_strtoupper($site->budgetCurrency) !== $locked->commission_currency) {
-                    throw new InvalidArgumentException('Commission currency does not match merchant funding currency.');
-                }
-
                 $funding = app(ReserveConversionFunding::class);
 
                 if ((int) $locked->commission_minor > 0 && MerchantFundingReservation::query()->withoutOwnerScope()->where('leg_id', $locked->getKey())->exists()) {

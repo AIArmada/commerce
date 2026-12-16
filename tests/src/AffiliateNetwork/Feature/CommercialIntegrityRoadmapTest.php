@@ -785,3 +785,40 @@ it('credits only funded exposure when correcting a postpaid obligation after a v
         ->and($site->fresh()->prepaid_balance_minor)->toBe(500)
         ->and((int) MerchantFundingMovement::query()->withoutOwnerScope()->where('site_id', $site->id)->sum('amount_minor'))->toBe(500);
 });
+
+it('preserves old postpaid currency refunds after prepaid funding is established in another currency', function (): void {
+    $site = roadmapSite(['prepaid_balance_minor' => null, 'budget_currency' => null]);
+    $offer = roadmapOffer($site, ['currency' => 'USD']);
+    $affiliateId = (string) createTestAffiliate()->getKey();
+    $leg = app(PostConversionLeg::class)->execute(
+        offerId: $offer->id,
+        affiliateId: $affiliateId,
+        revenueMinor: 10000,
+        currency: 'USD',
+        externalReference: 'OLD-USD',
+        externalCommission: new ExternalCommissionOutcome((string) $site->id, 'OLD-USD', 'purchase', 1000, 'USD', 'EVID-OLD-USD'),
+    );
+
+    app()->instance(MerchantFundingVerifier::class, new class implements MerchantFundingVerifier
+    {
+        public function verify(string $siteId, string $reference): ?VerifiedMerchantDeposit
+        {
+            return new VerifiedMerchantDeposit($siteId, 'bank', 'TX-OLD-USD', $reference, 500, 'MYR', CarbonImmutable::now()->subSecond());
+        }
+    });
+    app(RecordMerchantFundingDeposit::class)->execute($site->id, 'DEP-OLD-USD');
+    $adjustment = app(AdjustConversionLeg::class)->execute($leg->id, 'USD-PARTIAL', -100, 'refund', null, 900, 'EVID-USD-PARTIAL');
+
+    expect($adjustment->commission_minor)->toBe(-100)
+        ->and($site->fresh()->prepaid_balance_minor)->toBe(500)
+        ->and($site->fresh()->budget_currency)->toBe('MYR');
+
+    app(ReverseConversionLeg::class)->execute($leg->id, 'refund');
+    $release = MerchantFundingMovement::query()->withoutOwnerScope()->where('leg_id', $leg->id)->where('type', 'release')->sole();
+
+    expect($release->currency)->toBe('USD')
+        ->and($release->amount_minor)->toBe(0)
+        ->and($release->balance_after_minor)->toBeNull()
+        ->and($site->fresh()->prepaid_balance_minor)->toBe(500)
+        ->and($leg->fresh()->status)->toBe(LegStatus::Reversed);
+});
