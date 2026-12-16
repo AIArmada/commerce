@@ -165,3 +165,24 @@ test('overdue qualified conversions surface as discrepancies and resolve by matu
 
     expect($conversion->fresh()->status->equals(ApprovedConversion::class))->toBeTrue();
 });
+
+test('overdue reconciliation retains one open discrepancy across later sweeps', function (): void {
+    $affiliate = reconAffiliate('REC-STABLE');
+    $conversion = reconConversion($affiliate, 'REC-STABLE-1', 1000, QualifiedConversion::class);
+    $now = CarbonImmutable::now()->startOfSecond();
+    $conversion->forceFill(['mature_at' => $now->subDay()])->save();
+    bindReconSource([]);
+    $reconciliation = app(ConversionReconciliation::class);
+
+    CarbonImmutable::setTestNow($now);
+
+    try {
+        $reconciliation->run();
+        CarbonImmutable::setTestNow($now->addSeconds(10));
+        $reconciliation->run();
+
+        expect(AffiliateReconciliationDiscrepancy::query()->where('conversion_id', $conversion->id)->where('kind', 'overdue_processing')->where('status', 'open')->count())->toBe(1);
+    } finally {
+        CarbonImmutable::setTestNow();
+    }
+});
