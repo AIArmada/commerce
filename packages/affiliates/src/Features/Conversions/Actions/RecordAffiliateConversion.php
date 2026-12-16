@@ -214,7 +214,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
             return $recorded->firstOrFail()->toData();
         }
 
-        if ($frozen !== null && $cart !== null) {
+        if ($frozen !== null) {
             return $this->recordCommercialForFrozenAttribution(
                 $cart,
                 $frozen,
