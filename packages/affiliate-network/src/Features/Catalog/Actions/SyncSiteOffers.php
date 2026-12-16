@@ -178,6 +178,10 @@ final class SyncSiteOffers
             $total['failed'] = 1;
             $this->recordGenerationStatus($site, $generation, SiteSyncStatus::Failed, true);
 
+            if ($exception instanceof AffiliatesNotInstalled) {
+                throw $exception;
+            }
+
             return $total;
         }
 

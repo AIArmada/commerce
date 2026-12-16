@@ -293,3 +293,35 @@ it('renews managed agreements without copying canonical program pricing', functi
         ->and($renewed->rate_base_bp)->toBeNull()
         ->and(fn () => app(RenewOfferAgreement::class)->execute($agreement->id, ['currency' => 'USD'], 'merchant-actor'))->toThrow(ValidationException::class);
 });
+
+it('distinguishes same-instant termination from cancellation of a future agreement', function (): void {
+    $offer = agreementOffer();
+    $affiliateId = (string) Str::uuid();
+    $at = CarbonImmutable::now()->startOfSecond();
+    $propose = app(ProposeOfferAgreement::class);
+    $accept = app(AcceptOfferAgreement::class);
+    $terminate = app(TerminateOfferAgreement::class);
+    $enrollment = app(EnrollmentApi::class);
+    CarbonImmutable::setTestNow($at);
+
+    try {
+        $first = $propose->execute($offer->id, $affiliateId, ['rate_base_bp' => 1000], actorReference: 'merchant-actor');
+        $accept->execute($first->id, 'creator-actor');
+        $future = $propose->execute($offer->id, $affiliateId, ['rate_base_bp' => 2000, 'starts_at' => $at->addDays(2)], actorReference: 'merchant-actor');
+        $accept->execute($future->id, 'creator-actor');
+        $terminate->execute($future->id, 'cancelled', 'merchant-actor');
+
+        expect($enrollment->activeAgreementFor($offer->id, $affiliateId, $at->addDays(3))?->agreementId)->toBe($first->id);
+
+        $replacement = $propose->execute($offer->id, $affiliateId, ['rate_base_bp' => 3000], actorReference: 'merchant-actor');
+        $accept->execute($replacement->id, 'creator-actor');
+        $terminate->execute($replacement->id, 'ended', 'merchant-actor');
+
+        expect($replacement->fresh()->wasCancelledBeforeStart())->toBeFalse()
+            ->and($future->fresh()->wasCancelledBeforeStart())->toBeTrue()
+            ->and($enrollment->activeAgreementFor($offer->id, $affiliateId, $at->addDay()))->toBeNull()
+            ->and(fn () => $terminate->execute($first->id, 'superseded', 'merchant-actor'))->toThrow(InvalidArgumentException::class);
+    } finally {
+        CarbonImmutable::setTestNow();
+    }
+});

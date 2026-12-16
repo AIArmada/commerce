@@ -68,7 +68,7 @@ final class AcceptOfferAgreement
 
                 $acceptedStart = $acceptedVersion->effectiveStart();
 
-                if ($acceptedStart !== null && ($acceptedVersion->terminated_at === null || $acceptedVersion->terminated_at->gt($acceptedStart))
+                if ($acceptedStart !== null && ! $acceptedVersion->wasCancelledBeforeStart()
                     && $effectiveStart->lt($acceptedStart)) {
                     throw new InvalidArgumentException('Commercial agreements must be accepted in version and effective-time order.');
                 }

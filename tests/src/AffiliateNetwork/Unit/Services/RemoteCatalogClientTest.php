@@ -148,18 +148,20 @@ test('remote catalogs require version two and a complete creative list', functio
 });
 
 test('explicit remote partial envelopes cannot attest a complete catalog', function (): void {
-    foreach (['complete', 'subjects_complete'] as $field) {
-        Http::fake(['*' => Http::response(['version' => 'v2', 'program_id' => 'prog-1', 'subjects' => [], 'creatives' => [], $field => false])]);
-        expect($this->client->snapshotPage($this->endpoint, 'prog-1')->truncated)->toBeTrue();
-    }
+    Http::fake(['*' => Http::sequence()
+        ->push(['version' => 'v2', 'program_id' => 'prog-1', 'subjects' => [], 'creatives' => [], 'complete' => false])
+        ->push(['version' => 'v2', 'program_id' => 'prog-1', 'subjects' => [], 'creatives' => [], 'subjects_complete' => false])
+        ->push(['data' => [], 'complete' => false])
+        ->push(['data' => [], 'complete' => true, 'next_cursor' => 'more'])
+        ->push(['version' => 'v2', 'program_id' => 'prog-1', 'subjects' => [], 'creatives' => [], 'complete' => true, 'next_cursor' => 'more'])]);
 
-    Http::fake(['*' => Http::response(['data' => [], 'complete' => false])]);
+    expect($this->client->snapshotPage($this->endpoint, 'prog-1')->truncated)->toBeTrue()
+        ->and($this->client->snapshotPage($this->endpoint, 'prog-1')->truncated)->toBeTrue();
+
     $page = $this->client->programIdsPage($this->endpoint);
-    expect($page->truncated)->toBeTrue()->and($page->complete)->toBeFalse();
+    expect($page->truncated)->toBeTrue()->and($page->complete)->toBeFalse()
+        ->and(fn () => $this->client->programIdsPage($this->endpoint))->toThrow(OfferNotFoundException::class, 'Catalog continuation contradicts completeness evidence.')
+        ->and(fn () => $this->client->snapshotPage($this->endpoint, 'prog-1'))->toThrow(OfferNotFoundException::class, 'Catalog continuation contradicts completeness evidence.');
 
-    Http::fake(['*' => Http::response(['data' => [], 'complete' => true, 'next_cursor' => 'more'])]);
-    expect(fn () => $this->client->programIdsPage($this->endpoint))->toThrow(OfferNotFoundException::class);
-
-    Http::fake(['*' => Http::response(['version' => 'v2', 'program_id' => 'prog-1', 'subjects' => [], 'creatives' => [], 'complete' => true, 'next_cursor' => 'more'])]);
-    expect(fn () => $this->client->snapshotPage($this->endpoint, 'prog-1'))->toThrow(OfferNotFoundException::class);
+    Http::assertSentCount(5);
 });

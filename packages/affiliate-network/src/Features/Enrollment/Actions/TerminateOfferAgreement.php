@@ -48,7 +48,7 @@ final class TerminateOfferAgreement
             foreach ($successors as $successor) {
                 $start = $successor->effectiveStart();
 
-                if ($start !== null && $start->lte($now) && ($successor->terminated_at === null || $successor->terminated_at->gt($start))) {
+                if ($start !== null && $start->lte($now) && ! $successor->wasCancelledBeforeStart()) {
                     throw new InvalidArgumentException('Superseded commercial agreements cannot be terminated.');
                 }
             }

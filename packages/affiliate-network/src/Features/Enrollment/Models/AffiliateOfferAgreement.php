@@ -184,6 +184,12 @@ class AffiliateOfferAgreement extends Model implements Auditable
         return $this->starts_at !== null && $this->starts_at->gt($this->accepted_at) ? $this->starts_at : $this->accepted_at;
     }
 
+    public function wasCancelledBeforeStart(): bool
+    {
+        return $this->accepted_at !== null && $this->starts_at !== null && $this->starts_at->gt($this->accepted_at)
+            && $this->terminated_at !== null && $this->terminated_at->lt($this->starts_at);
+    }
+
     public function isEffectiveAt(CarbonImmutable $at): bool
     {
         if ($this->accepted_at === null || in_array($this->status, [AgreementStatus::Proposed, AgreementStatus::Rejected], true)) {

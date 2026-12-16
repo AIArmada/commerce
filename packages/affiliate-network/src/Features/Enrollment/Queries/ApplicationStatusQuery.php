@@ -186,8 +186,7 @@ final class ApplicationStatusQuery
             ->where('affiliate_id', $affiliateId)
             ->whereNotIn('status', [AgreementStatus::Proposed->value, AgreementStatus::Rejected->value])
             ->orderByDesc('version')
-            ->get()
-            ->keyBy(static fn (AffiliateOfferAgreement $agreement): string => (string) $agreement->getKey());
+            ->get();
 
         foreach ($agreements as $agreement) {
             $start = $agreement->effectiveStart();
@@ -196,7 +195,7 @@ final class ApplicationStatusQuery
                 continue;
             }
 
-            if ($agreement->terminated_at !== null && $agreement->terminated_at->lte($start)) {
+            if ($agreement->wasCancelledBeforeStart()) {
                 continue;
             }
 
