@@ -26,9 +26,12 @@ use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversionLine;
 use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ConversionStatus;
+use AIArmada\Affiliates\Features\Conversions\States\PaidConversion;
 use AIArmada\Affiliates\Features\Conversions\States\PendingConversion;
+use AIArmada\Affiliates\Features\Conversions\States\QualifiedConversion;
 use AIArmada\Affiliates\Features\Conversions\States\RejectedConversion;
 use AIArmada\Affiliates\Features\Conversions\Support\ConversionCustomerLock;
+use AIArmada\Affiliates\Features\Conversions\Support\ConversionPolicyGate;
 use AIArmada\Affiliates\Features\Conversions\Support\MinorApportioner;
 use AIArmada\Affiliates\Features\Conversions\Support\OrderLineBasisCalculator;
 use AIArmada\Affiliates\Features\Fraud\Api\FraudApi;
@@ -474,6 +477,15 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
                     'occurred_at' => $occurredAt,
                     'approved_at' => $effectiveAutoApprove ? CarbonImmutable::now() : null,
                 ];
+
+                if ($policySnapshot !== null && ($statusEnum->equals(ApprovedConversion::class) || $statusEnum->equals(PaidConversion::class) || $effectiveAutoApprove)) {
+                    $candidate = (new AffiliateConversion)->forceFill($conversionAttributes);
+
+                    if (app(ConversionPolicyGate::class)->approvalBlockReason($candidate, CarbonImmutable::now()) !== null) {
+                        $conversionAttributes['status'] = QualifiedConversion::class;
+                        $conversionAttributes['approved_at'] = null;
+                    }
+                }
 
                 if (is_string($payload['campaign_key'] ?? null)) {
                     $conversionAttributes['metadata']['campaign_key'] = $payload['campaign_key'];
@@ -966,6 +978,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
                 'commission_minor' => $subtotals[$key],
                 'rule_id' => $component['rule_id'] ?? null,
                 'commission_type' => $component['commission_type'] ?? null,
+                'commission_value' => $component['commission_value'] ?? null,
                 'schedule' => $components->metadata,
             ];
         }

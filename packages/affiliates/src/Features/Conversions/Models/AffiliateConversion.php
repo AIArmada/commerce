@@ -377,6 +377,11 @@ class AffiliateConversion extends Model
 
             $status = self::resolveStatus($conversion);
 
+            if (($status->equals(ApprovedConversion::class) || $status->equals(PaidConversion::class))
+                && ($reason = app(ConversionPolicyGate::class)->payoutBlockReason($conversion, CarbonImmutable::now())) !== null) {
+                throw new LogicException('Conversion approval blocked by accepted policy: ' . $reason);
+            }
+
             if ($status->equals(ApprovedConversion::class)) {
                 $conversion->approved_at ??= CarbonImmutable::now();
                 $conversion->rejected_at = null;

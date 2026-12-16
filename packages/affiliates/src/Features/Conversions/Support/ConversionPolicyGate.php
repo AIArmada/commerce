@@ -12,6 +12,27 @@ final readonly class ConversionPolicyGate
 {
     public function __construct(private ProgramPolicyReader $policies) {}
 
+    public function payoutBlockReason(AffiliateConversion $conversion, CarbonImmutable $at): ?string
+    {
+        if ($conversion->conversion_type === 'adjustment') {
+            $root = AffiliateConversion::query()->withoutOwnerScope()->find($conversion->parent_conversion_id);
+
+            if ($root === null || $root->affiliate_id !== $conversion->affiliate_id
+                || $root->owner_type !== $conversion->owner_type || (string) $root->owner_id !== (string) $conversion->owner_id
+                || $root->commission_currency !== $conversion->commission_currency) {
+                return 'adjustment original obligation unavailable';
+            }
+
+            $conversion = $root;
+        }
+
+        if ($conversion->program_policy_version_id === null && ! isset($conversion->metadata['maturity_hold_reason'])) {
+            return null;
+        }
+
+        return $this->approvalBlockReason($conversion, $at);
+    }
+
     /**
      * Return the reason approval is blocked, or null when approval may proceed.
      * A referenced but missing policy version blocks explicitly instead of
@@ -55,13 +76,18 @@ final readonly class ConversionPolicyGate
                 return 'qualification is future-dated';
             }
 
-            if ($conversion->mature_at === null && $snapshot->maturityDays !== null) {
+            if ($snapshot->maturityDays !== null) {
                 $maturesAt = $conversion->qualified_at->addDays($snapshot->maturityDays);
 
                 if ($maturesAt->greaterThan($at)) {
                     return 'conversion not yet mature';
                 }
             }
+        }
+
+        if ($snapshot !== null && $snapshot->qualificationEvent === null && $snapshot->maturityDays !== null
+            && ($conversion->occurred_at === null || $conversion->occurred_at->addDays($snapshot->maturityDays)->greaterThan($at))) {
+            return 'conversion not yet mature';
         }
 
         if ($conversion->mature_at !== null && $conversion->mature_at->greaterThan($at)) {
