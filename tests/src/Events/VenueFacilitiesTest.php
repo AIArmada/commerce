@@ -1218,7 +1218,7 @@ it('rejects a changed location primary key before deleting dependents', function
     $id = $location->id;
     $location->id = $other->id;
 
-    expect(fn (): mixed => $location->delete())->toThrow(\\Illuminate\\Auth\\Access\\AuthorizationException::class)
+    expect(fn (): mixed => $location->delete())->toThrow(AuthorizationException::class)
         ->and(EventLocation::query()->whereKey($id)->exists())->toBeTrue()
         ->and(EventLocation::query()->whereKey($other)->exists())->toBeTrue()
         ->and(EventFacility::query()->whereKey($facility)->exists())->toBeTrue();
