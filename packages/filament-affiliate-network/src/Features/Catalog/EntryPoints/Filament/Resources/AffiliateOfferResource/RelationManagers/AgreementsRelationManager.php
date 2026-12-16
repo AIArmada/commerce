@@ -27,10 +27,16 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 final class AgreementsRelationManager extends RelationManager
 {
     protected static string $relationship = 'agreements';
+
+    public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
+    {
+        return NetworkAdminAccess::allows();
+    }
 
     public function form(Schema $schema): Schema
     {
