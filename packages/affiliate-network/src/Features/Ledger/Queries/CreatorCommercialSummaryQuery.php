@@ -453,8 +453,8 @@ final readonly class CreatorCommercialSummaryQuery
             }
         }
 
-        foreach ($children as $group) {
-            foreach ($group as $child) {
+        foreach ($roots as $root) {
+            foreach ($children->get((string) $root->getKey(), collect()) as $child) {
                 if (! $child->occurred_at->betweenIncluded($periodStart, $periodEnd)) {
                     continue;
                 }
