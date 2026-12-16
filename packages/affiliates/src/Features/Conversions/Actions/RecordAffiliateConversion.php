@@ -421,6 +421,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
                     'customer_id' => $customerId,
                     'budget_commitment_id' => null,
                     'budget_reserved_minor' => 0,
+                    'budget_reserved_count' => 0,
                     'budget_committed_minor' => 0,
                     'budget_committed_count' => 0,
                     'mature_at' => $policySnapshot !== null && $policySnapshot->qualificationEvent !== null
@@ -508,6 +509,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
                         $conversion->forceFill([
                             'budget_commitment_id' => $budgetReservation['commitment_id'],
                             'budget_reserved_minor' => $budgetReservation['committed_minor'],
+                            'budget_reserved_count' => $budgetReservation['committed_count'],
                             'budget_committed_minor' => $budgetReservation['committed_minor'],
                             'budget_committed_count' => $budgetReservation['committed_count'],
                             'metadata' => $budgetMetadata,

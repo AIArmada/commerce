@@ -152,6 +152,10 @@ final readonly class CommitConversionBudget implements BudgetCommitmentGuard
             }
 
             if ($committedMinor <= 0 && $committedCount <= 0) {
+                if ($amountMinor === null) {
+                    $this->clearUncoveredEvidence($conversion);
+                }
+
                 return;
             }
 
@@ -180,18 +184,18 @@ final readonly class CommitConversionBudget implements BudgetCommitmentGuard
             }
 
             $committedMinor = max(0, (int) $conversion->budget_committed_minor);
-            $committedCount = max(0, (int) ($conversion->budget_committed_count ?? 0));
+            $reservedMinor = max(0, (int) $conversion->budget_reserved_minor, $committedMinor);
+            $committedCount = max(0, (int) $conversion->budget_committed_count);
+            $storedReservedCount = max(0, (int) $conversion->budget_reserved_count);
+            $reservedCount = $storedReservedCount > 0
+                ? $storedReservedCount
+                : (($reservedMinor > 0 || $committedMinor > 0 || $committedCount > 0) ? 1 : 0);
 
-            if ($committedCount === 0 && $committedMinor > 0) {
-                $committedCount = 1;
-            }
-
-            if ($committedMinor <= 0 && $committedCount <= 0) {
+            if ($reservedMinor <= 0 && $reservedCount <= 0) {
                 return;
             }
 
             $originalCommission = max(0, (int) $conversion->commission_minor);
-            $originalReserved = max(0, (int) $conversion->budget_reserved_minor, $committedMinor);
             $originalValue = max(0, (int) $conversion->value_minor);
             $adjustments = AffiliateConversion::query()
                 ->withoutOwnerScope()
@@ -221,26 +225,130 @@ final readonly class CommitConversionBudget implements BudgetCommitmentGuard
             $reversedCommission = min($originalCommission, max(0, -$adjustmentCommission));
             $reversedValue = min($originalValue, max(0, -$adjustmentValue));
             $fullByCommission = $originalCommission > 0 && $reversedCommission >= $originalCommission;
-            $fullByValue = $originalCommission === 0
-                && ($forceFullRelease
-                    || ($originalValue > 0 && $reversedValue >= $originalValue));
-            $fullRelease = $forceFullRelease || $fullByCommission || $fullByValue;
+            $fullByValue = $originalCommission === 0 && (
+                ($originalValue > 0 && $reversedValue >= $originalValue)
+                || ($originalValue === 0 && $forceFullRelease && $adjustmentValue <= 0)
+            );
+            $fullRelease = $fullByCommission || $fullByValue;
 
             if ($fullRelease) {
-                $release = $committedMinor;
+                $desiredMinor = 0;
+                $desiredCount = 0;
             } else {
                 $targetRelease = $originalCommission <= 0
                     ? 0
-                    : $this->proportionalRelease($originalReserved, $reversedCommission, $originalCommission);
-                $alreadyReleased = max(0, $originalReserved - $committedMinor);
-                $release = min($committedMinor, max(0, $targetRelease - $alreadyReleased));
+                    : $this->proportionalRelease($reservedMinor, $reversedCommission, $originalCommission);
+                $desiredMinor = max(0, min($reservedMinor, $reservedMinor - $targetRelease));
+                $desiredCount = $reservedCount;
             }
 
-            if (! $fullRelease && $release <= 0) {
-                return;
+            $minorDelta = $desiredMinor - $committedMinor;
+            $countDelta = $desiredCount - $committedCount;
+            ['rows' => $rows, 'currency' => $budgetCurrency] = $this->lockCommitmentRows($conversion);
+
+            if ($minorDelta > 0 || $countDelta > 0) {
+                $canCommit = $rows !== [];
+
+                foreach ($rows as $row) {
+                    if ($minorDelta > 0) {
+                        $availableMinor = $row->ceiling_minor === null
+                            ? PHP_INT_MAX
+                            : (int) $row->ceiling_minor - ((int) $row->committed_minor - (int) $row->released_minor);
+
+                        if ((int) $row->released_minor < $minorDelta || $availableMinor < $minorDelta) {
+                            $canCommit = false;
+                        }
+                    }
+
+                    if ($countDelta > 0) {
+                        $availableCount = $row->count_ceiling === null
+                            ? PHP_INT_MAX
+                            : (int) $row->count_ceiling - (int) $row->committed_count;
+
+                        if ($availableCount < $countDelta) {
+                            $canCommit = false;
+                        }
+                    }
+                }
+
+                if (! $canCommit) {
+                    if ($minorDelta > 0) {
+                        $minorDelta = 0;
+                    }
+
+                    if ($countDelta > 0) {
+                        $countDelta = 0;
+                    }
+                }
             }
 
-            $this->applyRelease($conversion, $release, $fullRelease, $committedMinor, $committedCount);
+            $actualMinor = $committedMinor + $minorDelta;
+            $actualCount = $committedCount + $countDelta;
+
+            if ($minorDelta !== 0 || $countDelta !== 0) {
+                foreach ($rows as $row) {
+                    $attributes = [];
+
+                    if ($minorDelta > 0) {
+                        $attributes['released_minor'] = (int) $row->released_minor - $minorDelta;
+                    } elseif ($minorDelta < 0) {
+                        $attributes['released_minor'] = min((int) $row->released_minor + abs($minorDelta), (int) $row->committed_minor);
+                    }
+
+                    if ($countDelta > 0) {
+                        $attributes['committed_count'] = (int) $row->committed_count + $countDelta;
+                    } elseif ($countDelta < 0) {
+                        $attributes['committed_count'] = max(0, (int) $row->committed_count - abs($countDelta));
+                    }
+
+                    $row->forceFill($attributes)->save();
+                }
+            }
+
+            $metadata = is_array($conversion->metadata) ? $conversion->metadata : [];
+            $uncoveredMinor = max(0, $desiredMinor - $actualMinor);
+            $uncoveredCount = max(0, $desiredCount - $actualCount);
+            $metadataChanged = false;
+
+            if ($uncoveredMinor > 0 || $uncoveredCount > 0) {
+                $uncovered = [
+                    'budget_uncovered_currency' => $budgetCurrency,
+                    'budget_uncovered_minor' => $uncoveredMinor,
+                    'budget_uncovered_count' => $uncoveredCount,
+                ];
+
+                foreach ($uncovered as $key => $value) {
+                    if (($metadata[$key] ?? null) !== $value) {
+                        $metadata[$key] = $value;
+                        $metadataChanged = true;
+                    }
+                }
+            } else {
+                foreach (['budget_uncovered_currency', 'budget_uncovered_minor', 'budget_uncovered_count'] as $key) {
+                    if (array_key_exists($key, $metadata)) {
+                        unset($metadata[$key]);
+                        $metadataChanged = true;
+                    }
+                }
+            }
+
+            $conversionAttributes = [];
+
+            if ($actualMinor !== $committedMinor) {
+                $conversionAttributes['budget_committed_minor'] = $actualMinor;
+            }
+
+            if ($actualCount !== $committedCount) {
+                $conversionAttributes['budget_committed_count'] = $actualCount;
+            }
+
+            if ($metadataChanged) {
+                $conversionAttributes['metadata'] = $metadata;
+            }
+
+            if ($conversionAttributes !== []) {
+                $conversion->forceFill($conversionAttributes)->save();
+            }
         }, attempts: 3);
     }
 
@@ -251,6 +359,58 @@ final readonly class CommitConversionBudget implements BudgetCommitmentGuard
         int $committedMinor,
         int $committedCount,
     ): void {
+        ['rows' => $scopeRows] = $this->lockCommitmentRows($conversion);
+
+        foreach ($scopeRows as $row) {
+            $attributes = [
+                'released_minor' => min((int) $row->released_minor + $release, (int) $row->committed_minor),
+            ];
+
+            if ($fullRelease) {
+                $attributes['committed_count'] = max(0, (int) $row->committed_count - $committedCount);
+            }
+
+            $row->forceFill($attributes)->save();
+        }
+
+        $conversionAttributes = [
+            'budget_committed_minor' => max(0, $committedMinor - $release),
+        ];
+
+        if ($fullRelease) {
+            $conversionAttributes['budget_committed_count'] = 0;
+            $metadata = is_array($conversion->metadata) ? $conversion->metadata : [];
+
+            foreach (['budget_uncovered_currency', 'budget_uncovered_minor', 'budget_uncovered_count'] as $key) {
+                unset($metadata[$key]);
+            }
+
+            $conversionAttributes['metadata'] = $metadata;
+        }
+
+        $conversion->forceFill($conversionAttributes)->save();
+    }
+
+    private function clearUncoveredEvidence(AffiliateConversion $conversion): void
+    {
+        $metadata = is_array($conversion->metadata) ? $conversion->metadata : [];
+        $changed = false;
+
+        foreach (['budget_uncovered_currency', 'budget_uncovered_minor', 'budget_uncovered_count'] as $key) {
+            if (array_key_exists($key, $metadata)) {
+                unset($metadata[$key]);
+                $changed = true;
+            }
+        }
+
+        if ($changed) {
+            $conversion->forceFill(['metadata' => $metadata])->save();
+        }
+    }
+
+    /** @return array{rows: list<AffiliateBudgetCommitment>, currency: string} */
+    private function lockCommitmentRows(AffiliateConversion $conversion): array
+    {
         $occurredAt = $conversion->occurred_at !== null
             ? CarbonImmutable::instance($conversion->occurred_at)
             : CarbonImmutable::now();
@@ -290,27 +450,7 @@ final readonly class CommitConversionBudget implements BudgetCommitmentGuard
             }
         }
 
-        foreach ($scopeRows as $row) {
-            $attributes = [
-                'released_minor' => min((int) $row->released_minor + $release, (int) $row->committed_minor),
-            ];
-
-            if ($fullRelease) {
-                $attributes['committed_count'] = max(0, (int) $row->committed_count - $committedCount);
-            }
-
-            $row->forceFill($attributes)->save();
-        }
-
-        $conversionAttributes = [
-            'budget_committed_minor' => max(0, $committedMinor - $release),
-        ];
-
-        if ($fullRelease) {
-            $conversionAttributes['budget_committed_count'] = 0;
-        }
-
-        $conversion->forceFill($conversionAttributes)->save();
+        return ['rows' => $scopeRows, 'currency' => $budgetCurrency];
     }
 
     private function proportionalRelease(int $reservedMinor, int $reversedCommission, int $originalCommission): int

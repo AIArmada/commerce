@@ -10,7 +10,6 @@ use AIArmada\Affiliates\Features\Conversions\Api\CartConversionRecording;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionClassificationEvidence;
 use AIArmada\Affiliates\Features\Conversions\Api\OrderCommissionPipeline;
 use AIArmada\Affiliates\Features\Conversions\Api\PurchaseHistoryStatus;
-use AIArmada\Affiliates\Features\Conversions\Api\RenewalEvidenceRecord;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\Support\ConversionCustomerLock;
 use AIArmada\Cart\Runtime\CartManagerInterface;
@@ -26,7 +25,6 @@ use AIArmada\Orders\States\Processing;
 use AIArmada\Orders\States\Shipped;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Str;
 use InvalidArgumentException;
 use LogicException;
 use Throwable;
@@ -215,12 +213,7 @@ final readonly class RecordCommissionForOrder implements OrderCommissionPipeline
             $payload['subscription_reference'] = $subscriptionReference;
         }
 
-        $payload['conversion_classification'] = $this->classificationEvidence(
-            $order,
-            $conversionType,
-            $renewalOf,
-            $subscriptionReference,
-        );
+        $payload['conversion_classification'] = $this->classificationEvidence($order);
 
         if ((bool) config('affiliates.commissions.line_pricing.enabled', true)) {
             $lines = $this->orderLines($order);
@@ -235,23 +228,14 @@ final readonly class RecordCommissionForOrder implements OrderCommissionPipeline
         return $payload;
     }
 
-    private function classificationEvidence(
-        Order $order,
-        string $conversionType,
-        ?string $renewalOf,
-        ?string $subscriptionReference,
-    ): ConversionClassificationEvidence {
+    private function classificationEvidence(Order $order): ConversionClassificationEvidence
+    {
         $ownerType = $order->owner_type;
         $ownerId = $order->owner_id === null ? null : (string) $order->owner_id;
         $customerType = $this->metadataString(['customer_type' => $order->customer_type], 'customer_type');
         $customerId = $this->metadataString(['customer_id' => $order->customer_id === null ? null : (string) $order->customer_id], 'customer_id');
         $occurredAt = $order->paid_at !== null ? CarbonImmutable::instance($order->paid_at)->utc() : CarbonImmutable::now()->utc();
-        $conversionTypeLower = mb_strtolower($conversionType);
-        $renewalClaimed = $renewalOf !== null
-            || $subscriptionReference !== null
-            || in_array($conversionTypeLower, ['renewal', 'recurring', 'subscription_renewal'], true);
         $purchaseHistory = PurchaseHistoryStatus::Unknown;
-        $renewal = null;
 
         if ($customerType !== null && $customerId !== null) {
             ConversionCustomerLock::acquire($order->getConnection(), $ownerType, $ownerId, $customerType, $customerId);
@@ -265,28 +249,11 @@ final readonly class RecordCommissionForOrder implements OrderCommissionPipeline
             )->exists()
                 ? PurchaseHistoryStatus::Repeat
                 : PurchaseHistoryStatus::First;
-
-            if ($renewalClaimed && $subscriptionReference === null && $renewalOf !== null) {
-                $prior = $this->priorRenewalOrderQuery(
-                    $order,
-                    $ownerType,
-                    $ownerId,
-                    $customerType,
-                    $customerId,
-                    $occurredAt,
-                    $renewalOf,
-                );
-
-                if ($prior !== null) {
-                    $renewal = new RenewalEvidenceRecord($renewalOf, null, 'order:' . $prior->getKey());
-                }
-            }
         }
 
         return new ConversionClassificationEvidence(
             source: 'orders',
             purchaseHistory: $purchaseHistory,
-            renewal: $renewal,
             evidenceReference: 'order:' . $order->getKey(),
         );
     }
@@ -322,28 +289,6 @@ final readonly class RecordCommissionForOrder implements OrderCommissionPipeline
         }
 
         return $query;
-    }
-
-    private function priorRenewalOrderQuery(
-        Order $order,
-        ?string $ownerType,
-        ?string $ownerId,
-        string $customerType,
-        string $customerId,
-        CarbonImmutable $occurredAt,
-        string $renewalOf,
-    ): ?Order {
-        return $this->priorQualifyingOrderQuery($order, $ownerType, $ownerId, $customerType, $customerId, $occurredAt)
-            ->where(function (Builder $query) use ($renewalOf): void {
-                $query->where('order_number', $renewalOf);
-
-                if (Str::isUuid($renewalOf)) {
-                    $query->orWhere('id', $renewalOf);
-                }
-            })
-            ->orderBy('paid_at')
-            ->orderBy('id')
-            ->first();
     }
 
     /** @param array<string, mixed> $metadata */

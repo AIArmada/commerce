@@ -10,6 +10,7 @@ use AIArmada\Affiliates\Enums\ProgramVisibility;
 use AIArmada\Affiliates\Features\Attribution\Api\CustomerAssignmentAdministration;
 use AIArmada\Affiliates\Features\Commissions\Models\AffiliateCommissionRule;
 use AIArmada\Affiliates\Features\Conversions\Api\AuthoritativeConversionSource;
+use AIArmada\Affiliates\Features\Conversions\Api\BudgetCommitmentGuard;
 use AIArmada\Affiliates\Features\Conversions\Api\CartConversionRecording;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionAdministration;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionClassificationEvidence;
@@ -168,6 +169,19 @@ function sixthAuditCommitment(AffiliateProgram $program): AffiliateBudgetCommitm
         ->sole();
 }
 
+function sixthAuditBindSource(array $rows): void
+{
+    app()->instance(AuthoritativeConversionSource::class, new class($rows) implements AuthoritativeConversionSource
+    {
+        public function __construct(private array $rows) {}
+
+        public function expectedSales(): iterable
+        {
+            return $this->rows;
+        }
+    });
+}
+
 test('native orders derive purchase classification from paid order history and verify renewals', function (): void {
     $program = sixthAuditProgram('sixth-history');
     $affiliate = sixthAuditAffiliate('SIX-HIST');
@@ -176,7 +190,7 @@ test('native orders derive purchase classification from paid order history and v
 
     foreach ([
         ['First purchase', 'product', 100, ['is_first_purchase' => true], 2000],
-        ['Repeat purchase', 'product', 60, ['is_repeat_purchase' => true], 2500],
+        ['Repeat purchase', 'recurring', 60, [], 2500],
         ['Renewal', 'product', 80, ['is_renewal' => true, 'conversion_type' => 'renewal'], 3000],
     ] as [$name, $type, $priority, $conditions, $commission]) {
         AffiliateCommissionRule::create([
@@ -190,6 +204,31 @@ test('native orders derive purchase classification from paid order history and v
             'is_active' => true,
         ]);
     }
+
+    $readerState = new stdClass;
+    $readerState->events = [];
+    app()->instance(ConversionClassificationReader::class, new class($readerState) implements ConversionClassificationReader
+    {
+        public function __construct(private object $state) {}
+
+        public function resolve(ConversionClassificationQuery $query): ?ConversionClassificationEvidence
+        {
+            $this->state->events[] = $query->eventReference;
+
+            if ($query->eventReference !== 'ORD-SIX-REN-1'
+                || $query->claimedRenewalOf !== 'ORD-SIX-HIST-1'
+                || $query->claimedSubscriptionReference !== 'sub-sixth') {
+                return null;
+            }
+
+            return new ConversionClassificationEvidence(
+                'sixth-renewal-source',
+                PurchaseHistoryStatus::Repeat,
+                new RenewalEvidenceRecord('ORD-SIX-HIST-1', 'sub-sixth', 'attested:ORD-SIX-REN-1'),
+                'renewal-evidence:ORD-SIX-REN-1',
+            );
+        }
+    });
 
     $base = CarbonImmutable::now()->addMinute();
     $programMetadata = ['affiliate_program_id' => (string) $program->getKey()];
@@ -251,6 +290,7 @@ test('native orders derive purchase classification from paid order history and v
         'metadata' => [
             ...$programMetadata,
             'renewal_of' => 'ORD-SIX-HIST-1',
+            'subscription_reference' => 'sub-sixth',
         ],
     ]);
     event(new CommissionAttributionRequired($renewalOrder));
@@ -261,7 +301,28 @@ test('native orders derive purchase classification from paid order history and v
     expect($renewal->commission_minor)->toBe(3000)
         ->and($renewalDecision->snapshot['pricing_context']['is_renewal'] ?? null)->toBeTrue()
         ->and($renewalDecision->snapshot['pricing_context']['renewal_of'] ?? null)->toBe('ORD-SIX-HIST-1')
+        ->and($renewalDecision->snapshot['pricing_context']['renewal_subscription_reference'] ?? null)->toBe('sub-sixth')
+        ->and($renewalDecision->snapshot['pricing_context']['renewal_evidence_source'] ?? null)->toBe('sixth-renewal-source')
         ->and($renewalDecision->snapshot['renewal_of'] ?? null)->toBe('ORD-SIX-HIST-1');
+
+    $unrelatedSameCustomerOrder = sixthAuditOrder('ORD-SIX-REN-UNRELATED', '11111111-1111-4111-8111-111111111111', [
+        'paid_at' => $base->addHours(3)->addMinutes(30),
+        'metadata' => [
+            ...$programMetadata,
+            'renewal_of' => 'ORD-SIX-HIST-0',
+        ],
+    ]);
+    event(new CommissionAttributionRequired($unrelatedSameCustomerOrder));
+
+    $unrelated = AffiliateConversion::query()->where('external_reference', 'ORD-SIX-REN-UNRELATED')->sole();
+    $unrelatedDecision = app(ConversionDecisionReader::class)->decisionFor((string) $unrelated->getKey());
+
+    expect($unrelated->commission_minor)->toBe(1000)
+        ->and($unrelatedDecision->snapshot['pricing_context']['purchase_classification'] ?? null)->toBe('unknown')
+        ->and($unrelatedDecision->snapshot['pricing_context']['is_renewal'] ?? null)->toBeNull()
+        ->and($unrelatedDecision->snapshot['pricing_context']['is_first_purchase'] ?? null)->toBeNull()
+        ->and($unrelatedDecision->snapshot['renewal_of'] ?? null)->toBeNull()
+        ->and($readerState->events)->toContain('ORD-SIX-REN-1', 'ORD-SIX-REN-UNRELATED');
 
     $forgedOrder = sixthAuditOrder('ORD-SIX-REN-FORGED', '11111111-1111-4111-8111-111111111111', [
         'paid_at' => $base->addHours(4),
@@ -780,4 +841,271 @@ test('reconciliation partial refund corrections release budget cumulatively and 
         ->and($commitment->fresh()->released_minor)->toBe(1000)
         ->and($commitment->fresh()->committed_count)->toBe(0)
         ->and($reconciliation->run())->toBe(0);
+});
+
+test('positive correction restores partial refund budget commitment and is idempotent', function (): void {
+    $program = sixthAuditProgram('sixth-restore-partial');
+    sixthAuditActivate($program, [
+        'budgets' => [
+            'currency' => 'USD',
+            'period' => 'monthly',
+            'program_minor' => 10000,
+            'program_count' => 5,
+        ],
+    ], CarbonImmutable::parse('2026-01-01T00:00:00Z'));
+    $affiliate = sixthAuditAffiliate('SIX-RESTORE-PARTIAL');
+    $occurredAt = CarbonImmutable::parse('2026-06-05T10:00:00Z');
+
+    $recorded = sixthAuditRecord($affiliate, $program, 'SIX-RESTORE-1', [
+        'occurred_at' => $occurredAt,
+        'lines' => [[
+            'key' => 'restore-line',
+            'sku' => 'RESTORE-SKU',
+            'quantity' => 2,
+            'unit_price_minor' => 5000,
+            'discount_minor' => 0,
+            'tax_minor' => 0,
+        ]],
+        'order_discount_minor' => 0,
+        'order_shipping_minor' => 0,
+    ]);
+    $conversion = AffiliateConversion::query()->findOrFail($recorded->id);
+    $commitment = sixthAuditCommitment($program);
+
+    app(OrderLineRefundReversal::class)->reverseLines((string) $conversion->getKey(), [
+        ['order_line_key' => 'restore-line', 'quantity' => 1],
+    ], 'SIX-RESTORE-REFUND');
+
+    expect($conversion->fresh()->budget_committed_minor)->toBe(500)
+        ->and($commitment->fresh()->released_minor)->toBe(500)
+        ->and($commitment->fresh()->committed_count)->toBe(1);
+
+    sixthAuditBindSource([[
+        'external_reference' => 'SIX-RESTORE-1',
+        'affiliate_id' => (string) $affiliate->getKey(),
+        'program_id' => (string) $program->getKey(),
+        'value_minor' => 15000,
+        'commission_minor' => 1500,
+        'currency' => 'USD',
+        'occurred_at' => $occurredAt->toIso8601String(),
+        'event_type' => 'purchase',
+        'conversion_type' => 'purchase',
+        'refunded_value_minor' => 5000,
+        'refunded_commission_minor' => 500,
+    ]]);
+    $reconciliation = app(ConversionReconciliation::class);
+    expect($reconciliation->run())->toBe(1);
+    $discrepancy = AffiliateReconciliationDiscrepancy::query()
+        ->where('kind', 'incorrect_amount')
+        ->where('status', 'open')
+        ->sole();
+    $resolution = $reconciliation->resolve((string) $discrepancy->getKey());
+    $adjustment = AffiliateConversion::query()->findOrFail($resolution['adjustment_id']);
+
+    expect($resolution['action'])->toBe('created_adjustment')
+        ->and($adjustment->commission_minor)->toBe(500)
+        ->and($adjustment->value_minor)->toBe(5000)
+        ->and($conversion->fresh()->commission_minor)->toBe(1000)
+        ->and($conversion->fresh()->budget_committed_minor)->toBe(1000)
+        ->and($conversion->fresh()->budget_committed_count)->toBe(1)
+        ->and($commitment->fresh()->released_minor)->toBe(0)
+        ->and($commitment->fresh()->committed_count)->toBe(1)
+        ->and($commitment->fresh()->outstandingMinor())->toBe(1000)
+        ->and($conversion->fresh()->metadata)->not->toHaveKey('budget_uncovered_minor');
+
+    app(BudgetCommitmentGuard::class)->syncAdjustmentRelease((string) $conversion->getKey());
+    app(BudgetCommitmentGuard::class)->syncAdjustmentRelease((string) $conversion->getKey());
+
+    expect($conversion->fresh()->budget_committed_minor)->toBe(1000)
+        ->and($commitment->fresh()->released_minor)->toBe(0)
+        ->and($commitment->fresh()->outstandingMinor())->toBe(1000)
+        ->and($reconciliation->run())->toBe(0);
+});
+
+test('positive correction reinstates count and FX reservation after full refund and replays idempotently', function (): void {
+    $program = sixthAuditProgram('sixth-restore-full');
+    sixthAuditActivate($program, [
+        'budgets' => [
+            'currency' => 'USD',
+            'period' => 'monthly',
+            'program_minor' => 10000,
+            'program_count' => 5,
+        ],
+    ], CarbonImmutable::parse('2026-01-01T00:00:00Z'));
+    $affiliate = sixthAuditAffiliate('SIX-RESTORE-FULL');
+    $occurredAt = CarbonImmutable::parse('2026-06-05T10:00:00Z');
+
+    $provider = new class implements FinancialRevenueRateProvider
+    {
+        public function rate(string $from, string $to, DateTimeInterface $asOf, ?RecordReference $owner): ?string
+        {
+            return $from === 'EUR' && $to === 'USD' ? '1.25' : null;
+        }
+    };
+    app()->instance(FinancialRevenueRateProvider::class, $provider);
+
+    try {
+        $recorded = sixthAuditRecord($affiliate, $program, 'SIX-RESTORE-FULL-1', [
+            'commission_currency' => 'EUR',
+            'occurred_at' => $occurredAt,
+            'lines' => [[
+                'key' => 'restore-full-line',
+                'sku' => 'RESTORE-FULL-SKU',
+                'quantity' => 1,
+                'unit_price_minor' => 10000,
+                'discount_minor' => 0,
+                'tax_minor' => 0,
+            ]],
+            'order_discount_minor' => 0,
+            'order_shipping_minor' => 0,
+        ]);
+        $conversion = AffiliateConversion::query()->findOrFail($recorded->id);
+        $commitment = sixthAuditCommitment($program);
+
+        app(OrderLineRefundReversal::class)->reverseLines((string) $conversion->getKey(), [
+            ['order_line_key' => 'restore-full-line', 'quantity' => 1],
+        ], 'SIX-RESTORE-FULL-REFUND');
+
+        expect($conversion->fresh()->budget_committed_minor)->toBe(0)
+            ->and($conversion->fresh()->budget_committed_count)->toBe(0)
+            ->and($commitment->fresh()->released_minor)->toBe(1250)
+            ->and($commitment->fresh()->committed_count)->toBe(0);
+
+        sixthAuditBindSource([[
+            'external_reference' => 'SIX-RESTORE-FULL-1',
+            'affiliate_id' => (string) $affiliate->getKey(),
+            'program_id' => (string) $program->getKey(),
+            'value_minor' => 20000,
+            'commission_minor' => 2000,
+            'currency' => 'EUR',
+            'occurred_at' => $occurredAt->toIso8601String(),
+            'event_type' => 'purchase',
+            'conversion_type' => 'purchase',
+            'refunded_value_minor' => 10000,
+            'refunded_commission_minor' => 1000,
+        ]]);
+        $reconciliation = app(ConversionReconciliation::class);
+        expect($reconciliation->run())->toBe(1);
+        $discrepancy = AffiliateReconciliationDiscrepancy::query()
+            ->where('kind', 'incorrect_amount')
+            ->where('status', 'open')
+            ->sole();
+        $resolution = $reconciliation->resolve((string) $discrepancy->getKey());
+
+        expect($resolution['action'])->toBe('created_adjustment')
+            ->and($conversion->fresh()->commission_minor)->toBe(1000)
+            ->and($conversion->fresh()->commission_currency)->toBe('EUR')
+            ->and($conversion->fresh()->budget_reserved_minor)->toBe(1250)
+            ->and($conversion->fresh()->budget_committed_minor)->toBe(1250)
+            ->and($conversion->fresh()->budget_committed_count)->toBe(1)
+            ->and($commitment->fresh()->released_minor)->toBe(0)
+            ->and($commitment->fresh()->committed_count)->toBe(1)
+            ->and($commitment->fresh()->outstandingMinor())->toBe(1250)
+            ->and($conversion->fresh()->metadata)->not->toHaveKey('budget_uncovered_minor');
+
+        app(BudgetCommitmentGuard::class)->syncAdjustmentRelease((string) $conversion->getKey());
+        app(BudgetCommitmentGuard::class)->syncAdjustmentRelease((string) $conversion->getKey());
+
+        expect($conversion->fresh()->budget_committed_minor)->toBe(1250)
+            ->and($conversion->fresh()->budget_committed_count)->toBe(1)
+            ->and($commitment->fresh()->released_minor)->toBe(0)
+            ->and($commitment->fresh()->committed_count)->toBe(1)
+            ->and($commitment->fresh()->outstandingMinor())->toBe(1250)
+            ->and($reconciliation->run())->toBe(0);
+    } finally {
+        app()->forgetInstance(FinancialRevenueRateProvider::class);
+    }
+});
+
+test('positive correction records uncovered liability when the cap is exhausted without phantom budget', function (): void {
+    $program = sixthAuditProgram('sixth-restore-cap');
+    sixthAuditActivate($program, [
+        'budgets' => [
+            'currency' => 'USD',
+            'period' => 'monthly',
+            'program_minor' => 1000,
+            'program_count' => 2,
+        ],
+    ], CarbonImmutable::parse('2026-01-01T00:00:00Z'));
+    $affiliate = sixthAuditAffiliate('SIX-RESTORE-CAP');
+    $occurredAt = CarbonImmutable::parse('2026-06-05T10:00:00Z');
+
+    $recorded = sixthAuditRecord($affiliate, $program, 'SIX-RESTORE-CAP-1', [
+        'occurred_at' => $occurredAt,
+        'lines' => [[
+            'key' => 'cap-line',
+            'sku' => 'CAP-SKU',
+            'quantity' => 2,
+            'unit_price_minor' => 5000,
+            'discount_minor' => 0,
+            'tax_minor' => 0,
+        ]],
+        'order_discount_minor' => 0,
+        'order_shipping_minor' => 0,
+    ]);
+    $conversion = AffiliateConversion::query()->findOrFail($recorded->id);
+    $commitment = sixthAuditCommitment($program);
+
+    app(OrderLineRefundReversal::class)->reverseLines((string) $conversion->getKey(), [
+        ['order_line_key' => 'cap-line', 'quantity' => 1],
+    ], 'SIX-RESTORE-CAP-REFUND');
+
+    $secondRecorded = sixthAuditRecord($affiliate, $program, 'SIX-RESTORE-CAP-2', [
+        'subtotal' => 5000,
+        'total' => 5000,
+        'occurred_at' => $occurredAt->addHour(),
+    ]);
+    $second = AffiliateConversion::query()->findOrFail($secondRecorded->id);
+
+    expect($conversion->fresh()->budget_committed_minor)->toBe(500)
+        ->and($second->budget_committed_minor)->toBe(500)
+        ->and($commitment->fresh()->outstandingMinor())->toBe(1000)
+        ->and($commitment->fresh()->committed_count)->toBe(2);
+
+    sixthAuditBindSource([[
+        'external_reference' => 'SIX-RESTORE-CAP-1',
+        'affiliate_id' => (string) $affiliate->getKey(),
+        'program_id' => (string) $program->getKey(),
+        'value_minor' => 15000,
+        'commission_minor' => 1500,
+        'currency' => 'USD',
+        'occurred_at' => $occurredAt->toIso8601String(),
+        'event_type' => 'purchase',
+        'conversion_type' => 'purchase',
+        'refunded_value_minor' => 5000,
+        'refunded_commission_minor' => 500,
+    ]]);
+    $reconciliation = app(ConversionReconciliation::class);
+    expect($reconciliation->run())->toBe(1);
+    $discrepancy = AffiliateReconciliationDiscrepancy::query()
+        ->where('kind', 'incorrect_amount')
+        ->where('status', 'open')
+        ->sole();
+    $resolution = $reconciliation->resolve((string) $discrepancy->getKey());
+
+    expect($resolution['action'])->toBe('created_adjustment')
+        ->and($conversion->fresh()->commission_minor)->toBe(1000)
+        ->and($conversion->fresh()->budget_committed_minor)->toBe(500)
+        ->and($conversion->fresh()->budget_committed_count)->toBe(1)
+        ->and($commitment->fresh()->released_minor)->toBe(500)
+        ->and($commitment->fresh()->outstandingMinor())->toBe(1000)
+        ->and($conversion->fresh()->metadata['budget_uncovered_currency'] ?? null)->toBe('USD')
+        ->and($conversion->fresh()->metadata['budget_uncovered_minor'] ?? null)->toBe(500)
+        ->and($conversion->fresh()->metadata['budget_uncovered_count'] ?? null)->toBe(0);
+
+    app(BudgetCommitmentGuard::class)->syncAdjustmentRelease((string) $conversion->getKey());
+
+    expect($conversion->fresh()->budget_committed_minor)->toBe(500)
+        ->and($commitment->fresh()->outstandingMinor())->toBe(1000)
+        ->and($conversion->fresh()->metadata['budget_uncovered_minor'] ?? null)->toBe(500);
+
+    app(ConversionAdministration::class)->voidConversion((string) $second->getKey(), 'released capacity');
+    app(BudgetCommitmentGuard::class)->syncAdjustmentRelease((string) $conversion->getKey());
+
+    expect($conversion->fresh()->budget_committed_minor)->toBe(1000)
+        ->and($commitment->fresh()->outstandingMinor())->toBe(1000)
+        ->and($commitment->fresh()->committed_count)->toBe(1)
+        ->and($conversion->fresh()->metadata)->not->toHaveKey('budget_uncovered_minor')
+        ->and($conversion->fresh()->metadata)->not->toHaveKey('budget_uncovered_count')
+        ->and($conversion->fresh()->metadata)->not->toHaveKey('budget_uncovered_currency');
 });

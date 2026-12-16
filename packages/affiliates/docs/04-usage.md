@@ -266,14 +266,21 @@ pricing context (`conversion_type`, `event_type`, `is_first_purchase`, `is_repea
 and explicitly named first/repeat *affiliate-conversion* fields). First, repeat, and renewal
 pricing is resolved through the `ConversionClassificationReader` contract and authoritative
 `ConversionClassificationEvidence`: the native Orders integration derives purchase history
-from qualifying paid owner/customer orders before the event (excluding the same order) and
-validates `renewal_of` against a prior qualifying order for that customer. Generic events use
-the fail-closed null reader by default, leaving the classification `unknown` and the
-first/repeat/renewal flags unset so first-purchase and recurring rules do not match without
-authoritative evidence. Leads or other non-purchase events, prior `AffiliateConversion` rows,
-unattributed orders, and unverified subscription/renewal claims never establish a first
-merchant purchase or renewal; `first_purchase` and `recurring` rule types only match their
-respective validated classification, and caller-supplied booleans do not override evidence.
+from qualifying paid owner/customer orders before the event (excluding the same order,
+deterministic paid_at/id ordering). Native Orders no longer treats the existence of an
+earlier same-customer paid order as renewal proof: `renewal_of`/subscription claims require an
+authoritative renewal relationship returned by the bound `ConversionClassificationReader`
+(or a verified native relation) matching the claimed renewal evidence; an ordinary second
+purchase whose metadata references an unrelated earlier purchase remains `unknown` and gets
+no renewal reward. Generic events use the fail-closed null reader by default, leaving the
+classification `unknown` and the first/repeat/renewal/recurring flags unset so first-purchase
+and recurring rules do not match without authoritative evidence. Leads or other non-purchase
+events, prior `AffiliateConversion` rows, unattributed orders, and unverified
+subscription/renewal claims never establish a first merchant purchase or renewal; ordinary
+repeat purchases still satisfy recurring pricing through `is_repeat_purchase`/`is_recurring`
+(or their explicit `is_repeat_affiliate_conversion` fields where configured), and
+`first_purchase`/`recurring` rule types only match their respective validated classification
+while caller-supplied booleans do not override evidence.
 
 ### Qualification, Maturity, and Budgets
 
@@ -297,14 +304,22 @@ a delayed event carrying an older version never overwrites a newer limit. When a
 ceiling cannot cover the full request, nothing is partially committed: the conversion keeps
 its full earned commission and records `budget_exhausted`, `budget_currency`,
 `budget_requested_minor`, `budget_committed_minor`, and `budget_shortfall_minor` metadata
-plus decision evidence. Each conversion freezes its original budget-currency reservation in
-`budget_reserved_minor`. Line refunds and other partial correction adjustments compute a
-cumulative release target from that frozen reservation in budget currency using deterministic
-integer arithmetic (half-up) over the net reversed commission; releasing is never based on
-the shrinking remaining committed balance, so successive partial refunds reach the full
-reservation exactly, including under FX conversion. Full commission/value reversal, full line
-refund, rejection, void, or reversal releases any remaining commitment and the committed count
-(including zero-commission count-only events); replays are idempotent.
+plus decision evidence. Each conversion freezes its original budget-currency reservation and
+count in `budget_reserved_minor`/`budget_reserved_count`. Line refunds and other partial
+correction adjustments compute a cumulative target from that frozen reservation in budget
+currency using deterministic integer arithmetic (half-up) over the net reversed commission;
+releasing is never based on the shrinking remaining committed balance, so successive partial
+refunds reach the full reservation exactly, including under FX conversion. Full
+commission/value reversal, full line refund, rejection, void, or reversal releases any
+remaining commitment and the committed count (including zero-commission count-only events).
+Net positive corrections restore previously released commitment and count up to the frozen
+original reservation through the same committed budget scope rows, bounded by each scope's
+monetary ceiling and count ceiling. When every scope can cover the restoration it is
+re-committed exactly; otherwise no partial re-commit occurs, the conversion keeps its earned
+amounts unchanged, and metadata `budget_uncovered_currency`, `budget_uncovered_minor`, and
+`budget_uncovered_count` records the uncovered liability without exceeding any ceiling or
+inventing available budget. The uncovered evidence clears when the restoration succeeds or
+the liability is released again; replays are idempotent.
 
 ### Decision Records and Reconciliation
 
