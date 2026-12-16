@@ -3,9 +3,9 @@
 declare(strict_types=1);
 
 use AIArmada\AffiliateNetwork\Contracts\CatalogReader;
+use AIArmada\AffiliateNetwork\Data\CatalogSubjectPage;
 use AIArmada\AffiliateNetwork\Data\OfferSource;
 use AIArmada\AffiliateNetwork\Data\OfferStatus;
-use AIArmada\AffiliateNetwork\Data\CatalogSubjectPage;
 use AIArmada\AffiliateNetwork\Drivers\RemoteCatalogHttpDriver;
 use AIArmada\AffiliateNetwork\Features\Catalog\Actions\SyncSiteOffers;
 use AIArmada\AffiliateNetwork\Features\Catalog\Actions\UpdateOffer;
