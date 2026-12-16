@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Affiliates\Enums\CommissionRuleType;
 use AIArmada\Affiliates\Enums\CommissionType;
+use AIArmada\Affiliates\Exceptions\FinancialValuationUnavailable;
 use AIArmada\Affiliates\Features\Commissions\Api\PerformanceBonusCalculation;
 use AIArmada\Affiliates\Features\Conversions\Api\PerformanceBonusPosting;
 use AIArmada\Affiliates\Features\Conversions\Api\PerformanceBonusQueries;
@@ -43,8 +44,9 @@ describe('PerformanceBonusQueries', function (): void {
                     'affiliate_name' => $this->affiliate->name,
                     'bonus_type' => 'top_performer',
                     'amount_minor' => 5000,
+                    'currency' => 'USD',
                     'reason' => 'Test bonus',
-                    'metrics' => ['period' => '2026-07'],
+                    'metrics' => ['period' => '2026-07', 'position' => 1, 'observed_from' => CarbonImmutable::parse('2026-07-01')->startOfMonth()->format('Y-m-d\TH:i:s.uP'), 'observed_until' => CarbonImmutable::parse('2026-07-01')->endOfMonth()->format('Y-m-d\TH:i:s.uP')],
                 ],
             ];
 
@@ -69,8 +71,9 @@ describe('PerformanceBonusQueries', function (): void {
                     'affiliate_name' => $this->affiliate->name,
                     'bonus_type' => 'top_performer',
                     'amount_minor' => 5000,
+                    'currency' => 'USD',
                     'reason' => 'Performance bonus',
-                    'metrics' => ['position' => 1],
+                    'metrics' => ['period' => '2026-07', 'position' => 1, 'observed_from' => CarbonImmutable::parse('2026-07-01')->startOfMonth()->format('Y-m-d\TH:i:s.uP'), 'observed_until' => CarbonImmutable::parse('2026-07-01')->endOfMonth()->format('Y-m-d\TH:i:s.uP')],
                 ],
             ];
 
@@ -99,8 +102,9 @@ describe('PerformanceBonusQueries', function (): void {
                     'affiliate_name' => $this->affiliate->name,
                     'bonus_type' => 'test',
                     'amount_minor' => 5000,
+                    'currency' => 'USD',
                     'reason' => 'Test bonus',
-                    'metrics' => [],
+                    'metrics' => ['period' => '2026-07', 'observed_from' => CarbonImmutable::parse('2026-07-01')->startOfMonth()->format('Y-m-d\TH:i:s.uP'), 'observed_until' => CarbonImmutable::parse('2026-07-01')->endOfMonth()->format('Y-m-d\TH:i:s.uP')],
                 ],
             ];
 
@@ -116,8 +120,9 @@ describe('PerformanceBonusQueries', function (): void {
                     'affiliate_name' => 'Fake',
                     'bonus_type' => 'test',
                     'amount_minor' => 5000,
+                    'currency' => 'USD',
                     'reason' => 'Test bonus',
-                    'metrics' => [],
+                    'metrics' => ['period' => '2026-07', 'observed_from' => CarbonImmutable::parse('2026-07-01')->startOfMonth()->format('Y-m-d\TH:i:s.uP'), 'observed_until' => CarbonImmutable::parse('2026-07-01')->endOfMonth()->format('Y-m-d\TH:i:s.uP')],
                 ],
             ];
 
@@ -133,8 +138,9 @@ describe('PerformanceBonusQueries', function (): void {
                     'affiliate_name' => $this->affiliate->name,
                     'bonus_type' => 'test',
                     'amount_minor' => 5000,
+                    'currency' => 'USD',
                     'reason' => 'Test bonus',
-                    'metrics' => [],
+                    'metrics' => ['period' => '2026-07', 'observed_from' => CarbonImmutable::parse('2026-07-01')->startOfMonth()->format('Y-m-d\TH:i:s.uP'), 'observed_until' => CarbonImmutable::parse('2026-07-01')->endOfMonth()->format('Y-m-d\TH:i:s.uP')],
                 ],
             ];
 
@@ -392,6 +398,7 @@ describe('PerformanceBonusQueries', function (): void {
                 'growthBonusAmount' => 7500,
                 'growthMinGrowthPercent' => 200,
                 'growthMinPreviousRevenue' => 1000,
+                'growthMinPreviousRevenueCurrency' => 'USD',
             ]);
 
             AffiliateConversion::create([
@@ -459,3 +466,114 @@ test('lists distinct awarded bonus types without including ordinary conversions'
         'top_performer' => CommissionRuleType::TopPerformer->label(),
     ]);
 });
+
+it('preserves accepted denomination when the affiliate currency changes', function (): void {
+    $bonus = [
+        'affiliate_id' => $this->affiliate->id,
+        'bonus_type' => 'top_performer',
+        'amount_minor' => 5000,
+        'currency' => 'USD',
+        'reason' => 'Accepted denomination',
+        'metrics' => ['period' => '2026-07', 'position' => 1, 'observed_from' => CarbonImmutable::parse('2026-07-01')->startOfMonth()->format('Y-m-d\TH:i:s.uP'), 'observed_until' => CarbonImmutable::parse('2026-07-01')->endOfMonth()->format('Y-m-d\TH:i:s.uP')],
+    ];
+    $this->affiliate->update(['currency' => 'JPY']);
+
+    expect(app(PerformanceBonusPosting::class)->award([$bonus]))->toBe(1)
+        ->and(AffiliateConversion::query()->whereNotNull('performance_bonus_key')->sole()->commission_currency)->toBe('USD');
+});
+
+it('refuses a new ranked award when the period already has accepted ledger evidence', function (): void {
+    $other = Affiliate::create([
+        'code' => 'PERF-FROZEN-' . uniqid(),
+        'name' => 'Second candidate',
+        'status' => Active::class,
+        'commission_type' => CommissionType::Percentage,
+        'commission_rate' => 1000,
+        'currency' => 'USD',
+    ]);
+    $original = AffiliateConversion::create([
+        'affiliate_id' => $this->affiliate->id,
+        'affiliate_code' => $this->affiliate->code,
+        'performance_bonus_key' => 'accepted-ranking-evidence',
+        'commission_minor' => 5000,
+        'commission_currency' => 'USD',
+        'status' => ApprovedConversion::class,
+        'occurred_at' => CarbonImmutable::parse('2026-07-31'),
+        'metadata' => ['type' => 'performance_bonus', 'bonus_type' => 'top_performer', 'metrics' => ['period' => '2026-07', 'position' => 1, 'observed_from' => CarbonImmutable::parse('2026-07-01')->startOfMonth()->format('Y-m-d\TH:i:s.uP'), 'observed_until' => CarbonImmutable::parse('2026-07-01')->endOfMonth()->format('Y-m-d\TH:i:s.uP')]],
+    ]);
+
+    expect(app(PerformanceBonusPosting::class)->award([[
+        'affiliate_id' => $other->id,
+        'bonus_type' => 'top_performer',
+        'currency' => 'USD',
+        'amount_minor' => 5000,
+        'reason' => 'Recalculated winner',
+        'metrics' => ['period' => '2026-07', 'position' => 1, 'observed_from' => CarbonImmutable::parse('2026-07-01')->startOfMonth()->format('Y-m-d\TH:i:s.uP'), 'observed_until' => CarbonImmutable::parse('2026-07-01')->endOfMonth()->format('Y-m-d\TH:i:s.uP')],
+    ]]))->toBe(0)
+        ->and(AffiliateConversion::query()->whereNotNull('performance_bonus_key')->sole()->id)->toBe($original->id);
+
+    expect(fn () => $original->update(['commission_minor' => 6000]))->toThrow(LogicException::class);
+    expect(fn () => $original->delete())->toThrow(LogicException::class);
+});
+
+it('rolls back the full ranked batch when a recipient becomes ineligible and stores the complete accepted outcome on retry', function (): void {
+    $other = Affiliate::create([
+        'code' => 'PERF-ATOMIC-' . uniqid(),
+        'name' => 'Second candidate',
+        'status' => Paused::class,
+        'commission_type' => CommissionType::Percentage,
+        'commission_rate' => 1000,
+        'currency' => 'JPY',
+    ]);
+    $from = CarbonImmutable::parse('2026-07-01')->startOfMonth();
+    $to = $from->endOfMonth();
+    $metrics = ['period' => '2026-07', 'observed_from' => $from->format('Y-m-d\TH:i:s.uP'), 'observed_until' => $to->format('Y-m-d\TH:i:s.uP')];
+    $batch = [
+        ['affiliate_id' => $this->affiliate->id, 'bonus_type' => 'top_performer', 'amount_minor' => 5000, 'currency' => 'USD', 'reason' => 'First', 'metrics' => $metrics + ['position' => 1]],
+        ['affiliate_id' => $other->id, 'bonus_type' => 'top_performer', 'amount_minor' => 3000, 'currency' => 'JPY', 'reason' => 'Second', 'metrics' => $metrics + ['position' => 2]],
+    ];
+    $posting = app(PerformanceBonusPosting::class);
+
+    expect(fn (): int => $posting->award($batch))->toThrow(FinancialValuationUnavailable::class)
+        ->and(AffiliateConversion::query()->whereNotNull('performance_bonus_key')->count())->toBe(0)
+        ->and(AffiliateBalance::query()->count())->toBe(0);
+
+    $other->update(['status' => Active::class]);
+
+    expect($posting->award($batch))->toBe(2)
+        ->and($posting->award($batch))->toBe(0);
+
+    $awards = AffiliateConversion::query()->whereNotNull('performance_bonus_key')->get();
+    $outcome = $awards->firstOrFail()->metadata['ranking_outcome'];
+    expect($outcome['period'])->toBe('2026-07')
+        ->and($outcome['awards'])->toHaveCount(2)
+        ->and(array_column($outcome['awards'], 'affiliate_id'))->toBe([$this->affiliate->id, $other->id])
+        ->and(array_column($outcome['awards'], 'currency'))->toBe(['USD', 'JPY'])
+        ->and($awards->last()->metadata['ranking_outcome'])->toEqual($outcome);
+
+    $first = $awards->firstOrFail();
+    expect(fn () => $first->update(['metadata' => array_replace($first->metadata, ['ranking_outcome' => []])]))->toThrow(LogicException::class);
+});
+
+it('cannot post a stale partial-month preview even after that month closes', function (string $type): void {
+    $from = CarbonImmutable::parse('2026-07-01')->startOfMonth();
+    $to = $from->endOfMonth();
+    $bonus = [
+        'affiliate_id' => $this->affiliate->id, 'bonus_type' => $type, 'amount_minor' => 5000, 'currency' => 'USD', 'reason' => 'Provisional',
+        'metrics' => ['period' => '2026-07', 'position' => 1, 'observed_from' => $from->format('Y-m-d\TH:i:s.uP'), 'observed_until' => $to->subDay()->format('Y-m-d\TH:i:s.uP')],
+    ];
+
+    expect(fn (): int => app(PerformanceBonusPosting::class)->award([$bonus]))->toThrow(FinancialValuationUnavailable::class)
+        ->and(AffiliateConversion::query()->whereNotNull('performance_bonus_key')->count())->toBe(0);
+
+    unset($bonus['metrics']['observed_until']);
+
+    expect(fn (): int => app(PerformanceBonusPosting::class)->award([$bonus]))->toThrow(FinancialValuationUnavailable::class)
+        ->and(AffiliateConversion::query()->whereNotNull('performance_bonus_key')->count())->toBe(0);
+
+    $bonus['metrics']['observed_until'] = $to->format('Y-m-d\TH:i:s.uP');
+    $posting = app(PerformanceBonusPosting::class);
+
+    expect($posting->award([$bonus]))->toBe(1)
+        ->and($posting->award([$bonus]))->toBe(0);
+})->with(['top_performer', 'recruitment', 'consistency', 'growth']);

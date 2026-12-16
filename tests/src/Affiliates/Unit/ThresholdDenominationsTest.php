@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Affiliates\Contracts\FinancialRevenueRateProvider;
 use AIArmada\Affiliates\Enums\CommissionRuleType;
 use AIArmada\Affiliates\Enums\ProgramStatus;
 use AIArmada\Affiliates\Enums\ProgramVisibility;
@@ -24,7 +25,7 @@ use AIArmada\Affiliates\Settings\AffiliateBonusSettings;
 use AIArmada\Affiliates\Settings\AffiliatePayoutSettings;
 use AIArmada\Affiliates\States\Active;
 use AIArmada\Affiliates\Support\PayoutMinimums;
-use AIArmada\CommerceSupport\Settings\ExchangeRateSettings;
+use AIArmada\CommerceSupport\Data\RecordReference;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Artisan;
 
@@ -60,7 +61,17 @@ function denominationsConversion(Affiliate $affiliate, int $valueMinor, string $
 
 function denominationsRates(): void
 {
-    (new ExchangeRateSettings(['base' => 'USD', 'rates' => ['MYR' => 4.7], 'history' => []]))->save();
+    app()->instance(FinancialRevenueRateProvider::class, new class implements FinancialRevenueRateProvider
+    {
+        public function rate(string $from, string $to, DateTimeInterface $asOf, ?RecordReference $owner): ?string
+        {
+            return match ([$from, $to]) {
+                ['USD', 'MYR'] => '4.7',
+                ['MYR', 'USD'] => '0.2127659574468085106382978723404255',
+                default => null,
+            };
+        }
+    });
 }
 
 /**
@@ -161,7 +172,10 @@ test('program eligibility honors a denominated revenue rule', function (): void 
         'eligibility_rules' => ['min_revenue' => 40000, 'min_revenue_currency' => 'MYR'],
     ]);
 
-    denominationsConversion($affiliate, 40000, 'ORD-DENOM-004');
+    denominationsConversion($affiliate, 40000, 'ORD-DENOM-004-FUTURE', ['occurred_at' => CarbonImmutable::now()->addDay()]);
+    expect(app(ProgramEligibilityReader::class)->canJoin((string) $affiliate->getKey(), (string) $program->getKey()))->toBeFalse();
+
+    denominationsConversion($affiliate, 40000, 'ORD-DENOM-004', ['occurred_at' => CarbonImmutable::now()->subSecond()]);
 
     expect(app(ProgramEligibilityReader::class)->canJoin((string) $affiliate->getKey(), (string) $program->getKey()))->toBeTrue();
 });

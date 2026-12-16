@@ -69,18 +69,18 @@ describe('ConfigExchangeRateProvider', function (): void {
             ->and($provider->rate('USD', 'MYR', new DateTimeImmutable('2026-07-01')))->toBe(4.5);
     });
 
-    it('falls back to current rates when asOf predates all history', function (): void {
+    it('returns unavailable when asOf predates all history', function (): void {
         $provider = exchangeRateProvider(
             ['MYR' => 4.7],
             'USD',
             ['2026-06-01' => ['MYR' => 4.5]],
         );
 
-        expect($provider->rate('USD', 'MYR', new DateTimeImmutable('2025-01-01')))->toBe(4.7)
+        expect($provider->rate('USD', 'MYR', new DateTimeImmutable('2025-01-01')))->toBeNull()
             ->and($provider->rate('USD', 'MYR'))->toBe(4.7);
     });
 
-    it('overlays partial snapshots onto current rates', function (): void {
+    it('does not fill partial historical snapshots with current rates', function (): void {
         $provider = exchangeRateProvider(
             ['MYR' => 4.7, 'EUR' => 0.92],
             'USD',
@@ -88,6 +88,6 @@ describe('ConfigExchangeRateProvider', function (): void {
         );
 
         expect($provider->rate('USD', 'MYR', new DateTimeImmutable('2026-03-01')))->toBe(4.2)
-            ->and($provider->rate('USD', 'EUR', new DateTimeImmutable('2026-03-01')))->toBe(0.92);
+            ->and($provider->rate('USD', 'EUR', new DateTimeImmutable('2026-03-01')))->toBeNull();
     });
 });

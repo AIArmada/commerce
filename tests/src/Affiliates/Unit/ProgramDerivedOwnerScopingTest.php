@@ -2,16 +2,20 @@
 
 declare(strict_types=1);
 
+use AIArmada\Affiliates\Contracts\FinancialRevenueRateProvider;
 use AIArmada\Affiliates\Enums\CommissionType;
 use AIArmada\Affiliates\Enums\ProgramStatus;
+use AIArmada\Affiliates\Exceptions\FinancialValuationUnavailable;
 use AIArmada\Affiliates\Features\Commissions\Models\AffiliateVolumeTier;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramCreative;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramTier;
+use AIArmada\Affiliates\Support\RevenueVolume;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -177,6 +181,36 @@ it('permits global program-derived reads without permitting tenant writes or rep
     OwnerContext::withOwner(null, function () use ($globalTier, $globalProgram): void {
         expect(AffiliateVolumeTier::query()->findOrFail($globalTier->id)->program_id)->toBe($globalProgram->id);
     });
+});
+
+it('passes the exact financial owner and never borrows another owner or implicit global rate', function (): void {
+    config()->set('affiliates.owner.enabled', true);
+    config()->set('affiliates.owner.include_global', true);
+    $ownerA = ProgramDerivedOwnerScopingTestOwner::create(['name' => 'Financial A']);
+    $ownerB = ProgramDerivedOwnerScopingTestOwner::create(['name' => 'Financial B']);
+    $referenceA = new RecordReference($ownerA->getMorphClass(), (string) $ownerA->getKey());
+
+    app()->instance(FinancialRevenueRateProvider::class, new class($referenceA) implements FinancialRevenueRateProvider
+    {
+        public function __construct(private readonly RecordReference $approvedOwner) {}
+
+        public function rate(string $from, string $to, DateTimeInterface $asOf, ?RecordReference $owner): ?string
+        {
+            return $owner?->equals($this->approvedOwner) === true && $from === 'MYR' && $to === 'USD' ? '0.25' : null;
+        }
+    });
+
+    $date = CarbonImmutable::parse('2026-01-01');
+    $convert = fn (): int => RevenueVolume::measurableIn(['MYR' => 400], 'USD', $date);
+
+    OwnerContext::withOwner($ownerA, function () use ($ownerB, $convert): void {
+        expect($convert())->toBe(100);
+        expect(fn () => OwnerContext::withOwner($ownerB, $convert))->toThrow(FinancialValuationUnavailable::class);
+        expect($convert())->toBe(100);
+    });
+
+    expect(fn () => OwnerContext::withOwner(null, $convert))->toThrow(FinancialValuationUnavailable::class);
+    expect($convert)->toThrow(FinancialValuationUnavailable::class);
 });
 
 class ProgramDerivedOwnerScopingTestOwner extends Model

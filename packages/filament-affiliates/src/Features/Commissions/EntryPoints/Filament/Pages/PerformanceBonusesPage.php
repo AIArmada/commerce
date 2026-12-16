@@ -5,14 +5,15 @@ declare(strict_types=1);
 namespace AIArmada\FilamentAffiliates\Features\Commissions\EntryPoints\Filament\Pages;
 
 use AIArmada\Affiliates\Enums\CommissionRuleType;
+use AIArmada\Affiliates\Exceptions\FinancialValuationUnavailable;
 use AIArmada\Affiliates\Features\Commissions\Api\PerformanceBonusCalculation;
 use AIArmada\Affiliates\Features\Conversions\Api\PerformanceBonusPosting;
 use AIArmada\Affiliates\Features\Conversions\Api\PerformanceBonusQueries;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
-use AIArmada\Affiliates\Features\Identity\Api\AffiliateBonusReader;
 use AIArmada\Affiliates\Support\BonusMonth;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
+use AIArmada\CommerceSupport\Support\MoneyNormalizer;
 use BackedEnum;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
@@ -81,7 +82,7 @@ final class PerformanceBonusesPage extends Page implements HasForms, HasTable
 
     public function mount(): void
     {
-        $this->data = ['month' => CarbonImmutable::now()->format('Y-m')];
+        $this->data = ['month' => CarbonImmutable::now()->startOfMonth()->subMonth()->format('Y-m')];
 
         $this->getSchema('form')?->fill($this->data);
     }
@@ -92,10 +93,10 @@ final class PerformanceBonusesPage extends Page implements HasForms, HasTable
             ->schema([
                 Forms\Components\TextInput::make('month')
                     ->label(__('Month'))
-                    ->helperText(__('YYYY-MM. Bonuses calculate over the full month.'))
+                    ->helperText(__('YYYY-MM. Open months are provisional; only closed months can be awarded.'))
                     ->required()
                     ->regex('/^\d{4}-(0[1-9]|1[0-2])$/')
-                    ->default(CarbonImmutable::now()->format('Y-m')),
+                    ->default(CarbonImmutable::now()->startOfMonth()->subMonth()->format('Y-m')),
             ])
             ->statePath('data');
     }
@@ -116,7 +117,7 @@ final class PerformanceBonusesPage extends Page implements HasForms, HasTable
                 ->icon('heroicon-o-check-badge')
                 ->color('success')
                 ->requiresConfirmation()
-                ->modalDescription('Credits the calculated bonuses as approved conversions in the current owner scope. Already-awarded bonuses are skipped automatically.')
+                ->modalDescription('Credits a complete closed-month batch in the current owner scope. Accepted rankings are immutable.')
                 ->action(function (): void {
                     $range = $this->monthRange();
 
@@ -128,9 +129,24 @@ final class PerformanceBonusesPage extends Page implements HasForms, HasTable
 
                     [$from, $to] = $range;
 
-                    $awarded = app(PerformanceBonusPosting::class)->award(
-                        $this->calculate($from, $to)
-                    );
+                    if (! BonusMonth::isClosed($to)) {
+                        Notification::make()
+                            ->title('Open bonus period')
+                            ->body('Only closed months can be awarded. Preview the current month without posting.')
+                            ->warning()
+                            ->send();
+
+                        return;
+                    }
+
+                    try {
+                        $bonuses = $this->calculate($from, $to);
+                        $awarded = app(PerformanceBonusPosting::class)->award($bonuses);
+                    } catch (FinancialValuationUnavailable) {
+                        $this->valuationUnavailableNotification();
+
+                        return;
+                    }
 
                     $this->refreshPreview();
 
@@ -201,24 +217,24 @@ final class PerformanceBonusesPage extends Page implements HasForms, HasTable
         }
 
         [$from, $to] = $range;
-        $bonuses = $this->calculate($from, $to);
 
-        $currencies = app(AffiliateBonusReader::class)->currencies(array_values(array_unique(array_column($bonuses, 'affiliate_id'))));
+        try {
+            $bonuses = $this->calculate($from, $to);
+        } catch (FinancialValuationUnavailable) {
+            $this->valuationUnavailableNotification();
 
-        $defaultCurrency = mb_strtoupper((string) config('affiliates.currency.default', 'MYR'));
+            return null;
+        }
+
         $preview = [];
 
         foreach ($bonuses as $bonus) {
-            $type = (string) $bonus['bonus_type'];
-            if (! array_key_exists($bonus['affiliate_id'], $currencies)) {
-                continue;
-            }
-
-            $currency = mb_strtoupper((string) ($currencies[$bonus['affiliate_id']] ?? $defaultCurrency));
+            $type = $bonus['bonus_type'];
+            $currency = $bonus['currency'];
 
             $preview[$type] ??= ['count' => 0, 'totals' => []];
             $preview[$type]['count']++;
-            $preview[$type]['totals'][$currency] = ($preview[$type]['totals'][$currency] ?? 0) + (int) $bonus['amount_minor'];
+            $preview[$type]['totals'][$currency] = MoneyNormalizer::addMinor($preview[$type]['totals'][$currency] ?? 0, $bonus['amount_minor']);
         }
 
         $this->preview = $preview;
@@ -228,7 +244,7 @@ final class PerformanceBonusesPage extends Page implements HasForms, HasTable
     }
 
     /**
-     * @return list<array{bonus_type: string, affiliate_id: string, affiliate_name: string, amount_minor: int, reason: string, metrics: array<string, mixed>}>
+     * @return list<array{bonus_type: string, affiliate_id: string, affiliate_name: string, amount_minor: int, currency: string, reason: string, metrics: array<string, mixed>}>
      */
     private function calculate(CarbonImmutable $from, CarbonImmutable $to): array
     {
@@ -253,6 +269,18 @@ final class PerformanceBonusesPage extends Page implements HasForms, HasTable
         $state = $this->getSchema('form')?->getState() ?? $this->data ?? [];
 
         return BonusMonth::parse($state['month'] ?? null);
+    }
+
+    private function valuationUnavailableNotification(): void
+    {
+        $this->preview = [];
+        $this->previewMonth = null;
+
+        Notification::make()
+            ->title('Financial valuation unavailable')
+            ->body('Approved rates are required for all relevant currencies before calculating bonuses.')
+            ->warning()
+            ->send();
     }
 
     private function invalidMonthNotification(): void

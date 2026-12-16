@@ -69,6 +69,7 @@ test('reconciliation report discloses conversion provenance and uses period-end 
             'currency' => 'MYR',
             'as_of' => '2026-12-31',
             'source' => 'SettingsExchangeRateProvider',
+            'rate_dates' => ['MYR' => '2026-01-01'],
         ]);
 });
 
@@ -99,6 +100,7 @@ test('report summaries disclose conversion provenance', function (): void {
             'currency' => 'MYR',
             'as_of' => '2026-06-30',
             'source' => 'SettingsExchangeRateProvider',
+            'rate_dates' => ['MYR' => '2026-01-01'],
         ]);
 });
 
@@ -137,6 +139,7 @@ test('performance leaderboard breaks revenue ties by affiliate id', function ():
         'topPerformerEnabled' => true,
         'topPerformerPositions' => [1 => 5000, 2 => 2500],
         'topPerformerMinRevenue' => 0,
+        'topPerformerMinRevenueCurrency' => 'USD',
     ]);
 
     $affiliates = [

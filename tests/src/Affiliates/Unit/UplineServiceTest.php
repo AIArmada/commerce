@@ -272,7 +272,21 @@ describe('UplineApi', function (): void {
                 'value_minor' => 6500,
                 'commission_minor' => 500,
                 'status' => ApprovedConversion::class,
+                'occurred_at' => CarbonImmutable::now()->subDay(),
             ]);
+
+            foreach ([['TEAM-FUTURE', CarbonImmutable::now()->addDay()], ['TEAM-UNDATED', null]] as [$reference, $occurredAt]) {
+                AffiliateConversion::create([
+                    'commission_currency' => 'USD',
+                    'affiliate_id' => $affiliate->id,
+                    'affiliate_code' => $affiliate->code,
+                    'order_reference' => $reference,
+                    'value_minor' => 90000,
+                    'commission_minor' => 0,
+                    'status' => ApprovedConversion::class,
+                    'occurred_at' => $occurredAt,
+                ]);
+            }
 
             $teamSales = $this->service->teamSales((string) $this->rootAffiliate->getKey());
 

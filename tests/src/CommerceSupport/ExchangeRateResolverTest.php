@@ -47,3 +47,16 @@ describe('ExchangeRateResolver', function (): void {
             ->and(ExchangeRateResolver::rate('USD', ['MYR' => 6.0], $history, 'USD', 'MYR'))->toBe(6.0);
     });
 });
+
+it('never seeds historical requests with current rates and normalizes partial snapshots', function (): void {
+    $history = [
+        '2026-01-01' => ['MYR' => 4.0],
+        '2026-02-01' => ['myr' => 5.0],
+        '2026-03-01' => ['MYR' => 0],
+    ];
+
+    expect(ExchangeRateResolver::rate('USD', ['MYR' => 6.0], $history, 'USD', 'MYR', new DateTimeImmutable('2025-12-31')))->toBeNull()
+        ->and(ExchangeRateResolver::rate('USD', ['JPY' => 150], $history, 'MYR', 'JPY', new DateTimeImmutable('2026-02-01')))->toBeNull()
+        ->and(ExchangeRateResolver::rate('USD', ['MYR' => 99.0], $history, 'USD', 'MYR', new DateTimeImmutable('2026-02-01')))->toBe(5.0)
+        ->and(ExchangeRateResolver::rate('USD', ['MYR' => 6.0], $history, 'USD', 'MYR', new DateTimeImmutable('2026-03-01')))->toBeNull();
+});

@@ -8,6 +8,7 @@ use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
 use AIArmada\Affiliates\Features\Reporting\Api\DailyStatsReader;
 use AIArmada\Affiliates\Features\Reporting\Models\AffiliateDailyStat;
 use AIArmada\CommerceSupport\Support\CurrencyConverter;
+use AIArmada\CommerceSupport\Support\MoneyNormalizer;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -53,8 +54,8 @@ final readonly class DailyStatsQuery implements DailyStatsReader
 
             $byCurrency[$currency] ??= ['conversions' => 0, 'revenue_cents' => 0, 'commission_cents' => 0];
             $byCurrency[$currency]['conversions'] += (int) $row->conversions;
-            $byCurrency[$currency]['revenue_cents'] += (int) $row->revenue_cents;
-            $byCurrency[$currency]['commission_cents'] += (int) $row->commission_cents;
+            $byCurrency[$currency]['revenue_cents'] = MoneyNormalizer::addMinor($byCurrency[$currency]['revenue_cents'], $row->revenue_cents);
+            $byCurrency[$currency]['commission_cents'] = MoneyNormalizer::addMinor($byCurrency[$currency]['commission_cents'], $row->commission_cents);
             $clicks += (int) $row->clicks;
             $uniqueClicks += (int) $row->unique_clicks;
             $attributions += (int) $row->attributions;
@@ -104,8 +105,9 @@ final readonly class DailyStatsQuery implements DailyStatsReader
             $commissionByCurrency[$currency] = $money['commission_cents'];
         }
 
-        $revenue = $this->converter->totalMinor($revenueByCurrency, $reference, $to);
-        $commission = $this->converter->totalMinor($commissionByCurrency, $reference, $to);
+        $converter = $this->converter->forReport();
+        $revenue = $converter->totalMinor($revenueByCurrency, $reference, $to);
+        $commission = $converter->totalMinor($commissionByCurrency, $reference, $to);
 
         return [
             'clicks' => $clicks,

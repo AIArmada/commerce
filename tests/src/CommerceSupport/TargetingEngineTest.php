@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 use AIArmada\Cart\Cart as BaseCart;
 use AIArmada\Cart\Testing\InMemoryStorage;
+use AIArmada\CommerceSupport\Targeting\Contracts\TargetingContextInterface;
+use AIArmada\CommerceSupport\Targeting\Contracts\TargetingRuleEvaluator;
+use AIArmada\CommerceSupport\Targeting\Exceptions\TargetingRuleEvaluationException;
 use AIArmada\CommerceSupport\Targeting\TargetingContext;
 use AIArmada\CommerceSupport\Targeting\TargetingEngine;
+use Illuminate\Support\Collection;
 
 it('allows empty targeting as an explicit no restrictions configuration', function (): void {
     $engine = new TargetingEngine;
@@ -134,7 +138,7 @@ it('fails closed and does not throw for malformed date_range rules', function ()
         ],
     ];
 
-    expect($engine->validate($targeting))->toBeEmpty()
+    expect($engine->validate($targeting))->not->toBeEmpty()
         ->and($engine->evaluate($targeting, new TargetingContext(null)))->toBeFalse();
 });
 
@@ -159,4 +163,149 @@ it('fails validation when non-custom mode provides empty rules', function (): vo
 
     expect($engine->validate($targeting))->toContain('Non-custom targeting requires at least one rule')
         ->and($engine->evaluate($targeting, new TargetingContext(null)))->toBeFalse();
+});
+
+it('does not negate invalid rule evaluations into eligibility', function (): void {
+    $engine = new TargetingEngine;
+    $context = new TargetingContext(null);
+    $invalid = ['type' => 'date_range', 'operator' => 'between', 'start' => 'not-a-date', 'end' => 'also-not-a-date'];
+    $valid = ['type' => 'cart_value', 'operator' => '>=', 'value' => 5000];
+
+    expect($engine->evaluate(['mode' => 'custom', 'expression' => ['not' => $invalid]], $context))->toBeFalse()
+        ->and($engine->evaluateExpression(['not' => ['and' => [$invalid, $valid]]], $context))->toBeFalse()
+        ->and($engine->evaluateExpression(['not' => ['type' => 'unknown']], $context))->toBeFalse()
+        ->and($engine->evaluateExpression(['not' => $valid], $context))->toBeTrue();
+});
+
+it('preserves typed evaluator failures through nested expressions and direct entry points', function (): void {
+    $engine = new TargetingEngine;
+    $context = new TargetingContext(null);
+    $engine->registerEvaluator(new class implements TargetingRuleEvaluator
+    {
+        public function supports(string $type): bool
+        {
+            return $type === $this->getType();
+        }
+
+        public function getType(): string
+        {
+            return 'unavailable_evidence';
+        }
+
+        public function validate(array $rule): array
+        {
+            return [];
+        }
+
+        public function evaluate(array $rule, TargetingContextInterface $context): bool
+        {
+            throw TargetingRuleEvaluationException::forRule($this->getType(), 'unavailable');
+        }
+    });
+    $invalid = ['type' => 'unavailable_evidence'];
+    $match = ['type' => 'cart_value', 'operator' => '=', 'value' => 0];
+    $nonMatch = ['type' => 'cart_value', 'operator' => '>', 'value' => 0];
+
+    expect($engine->evaluateExpression(['not' => ['or' => [$invalid, $nonMatch]]], $context))->toBeFalse()
+        ->and($engine->evaluateExpression(['not' => ['and' => [$invalid, $match]]], $context))->toBeFalse()
+        ->and($engine->evaluateExpression(['not' => ['not' => $invalid]], $context))->toBeFalse()
+        ->and($engine->evaluateExpression(['or' => [$match, $invalid]], $context))->toBeTrue()
+        ->and($engine->evaluateAny([$invalid, $match], $context))->toBeFalse()
+        ->and($engine->evaluateRule($invalid, $context))->toBeFalse();
+});
+
+it('rejects malformed time rules and ambiguous expression structures', function (): void {
+    $engine = new TargetingEngine;
+    $context = new TargetingContext(null);
+    $rules = [
+        ['type' => 'date_range', 'operator' => 'before', 'date' => '2026-01-01', 'timezone' => 'Not/AZone'],
+        ['type' => 'date_range', 'operator' => 'before', 'date' => '2026-02-30'],
+        ['type' => 'time_window', 'start' => ['invalid'], 'end' => '17:00'],
+        ['type' => 'day_of_week', 'days' => ['not-a-day']],
+        ['type' => 'cart_value', 'operator' => 'invalid', 'value' => 0],
+    ];
+
+    foreach ($rules as $rule) {
+        expect($engine->evaluateExpression(['not' => $rule], $context))->toBeFalse();
+    }
+
+    expect($engine->evaluateExpression(['not' => ['and' => [], 'or' => []]], $context))->toBeFalse();
+});
+
+it('rejects explicit empty operators and malformed integer operands under negation', function (): void {
+    $engine = new TargetingEngine;
+    $context = new TargetingContext(null);
+
+    foreach ([
+        ['type' => 'cart_value', 'operator' => '', 'value' => 10000],
+        ['type' => 'cart_quantity', 'operator' => null, 'value' => 1],
+        ['type' => 'cart_value', 'operator' => 'between', 'min' => 200, 'max' => 100],
+        ['type' => 'clv', 'value' => '9223372036854775808'],
+        ['type' => 'cart_quantity', 'value' => '1.5'],
+        ['type' => 'item_constraint', 'constraint' => 'invalid', 'value' => 1],
+        ['type' => 'item_attribute', 'attribute' => 'sku', 'match' => 'invalid', 'value' => 'A'],
+        ['type' => 'first_purchase', 'value' => 'false'],
+        ['type' => 'coupon_usage_limit', 'operator' => 'invalid', 'max_uses' => 1],
+        ['type' => 'product_in_cart', 'value' => [['invalid']]],
+        ['type' => 'geographic', 'countries' => false],
+    ] as $rule) {
+        expect($engine->evaluateExpression(['not' => $rule], $context))->toBeFalse();
+    }
+});
+
+it('compares integer item constraints exactly and fails closed on overflow', function (): void {
+    $cart = new class
+    {
+        /** @return Collection<int, object> */
+        public function getItems(): Collection
+        {
+            $item = new class
+            {
+                public int $quantity = 3;
+
+                public int $price = 9007199254740993;
+
+                public function getAttribute(string $key): ?string
+                {
+                    return null;
+                }
+            };
+            $overflow = clone $item;
+            $overflow->price = PHP_INT_MAX;
+
+            return collect([$item, $overflow]);
+        }
+    };
+    $engine = new TargetingEngine;
+    $context = new TargetingContext($cart);
+    $quantity = ['type' => 'item_constraint', 'constraint' => 'quantity', 'operator' => '=', 'value' => 3, 'match' => 'all'];
+
+    expect($engine->evaluateRule($quantity, $context))->toBeTrue()
+        ->and($engine->evaluateExpression(['not' => $quantity], $context))->toBeFalse()
+        ->and($engine->evaluateRule(array_replace($quantity, ['operator' => '!=']), $context))->toBeFalse()
+        ->and($engine->evaluateRule(['type' => 'item_constraint', 'constraint' => 'price', 'operator' => '>', 'value' => 9007199254740992, 'match' => 'all'], $context))->toBeTrue()
+        ->and($engine->evaluateExpression(['not' => ['type' => 'item_constraint', 'constraint' => 'total', 'operator' => '>', 'value' => 0]], $context))->toBeFalse();
+});
+
+it('rejects absent and conflicting operands before negation while preserving explicit null comparisons', function (): void {
+    $engine = new TargetingEngine;
+    $context = new TargetingContext(null);
+
+    foreach ([
+        ['type' => 'metadata', 'key' => 'membership', 'operator' => '='],
+        ['type' => 'user_attribute', 'attribute' => 'membership', 'operator' => '!='],
+        ['type' => 'item_attribute', 'attribute' => 'sku'],
+        ['type' => 'product_quantity', 'product' => ['A'], 'value' => 1],
+        ['type' => 'product_quantity', 'product' => 'A', 'products' => ['B'], 'value' => 1],
+        ['type' => 'product_quantity', 'products' => 'A', 'value' => 1],
+        ['type' => 'channel', 'operator' => '=', 'value' => 1],
+        ['type' => 'device', 'operator' => 'in', 'values' => [1]],
+        ['type' => 'referrer', 'operator' => '!=', 'value' => 1],
+        ['type' => 'metadata', 'key' => 'membership', 'operator' => 'in', 'values' => ['gold'], 'value' => 'silver'],
+    ] as $rule) {
+        expect($engine->validate(['mode' => 'custom', 'expression' => ['not' => $rule]]))->not->toBeEmpty()
+            ->and($engine->evaluateExpression(['not' => $rule], $context))->toBeFalse();
+    }
+
+    expect($engine->validate(['rules' => [['type' => 'metadata', 'key' => 'membership', 'operator' => '=', 'value' => null]]]))->toBeEmpty();
 });

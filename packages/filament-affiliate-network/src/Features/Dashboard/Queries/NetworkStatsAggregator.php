@@ -11,6 +11,7 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Api\LedgerApi;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
 use AIArmada\CommerceSupport\Support\CurrencyConverter;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
+use AIArmada\CommerceSupport\Support\MoneyNormalizer;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 
 final class NetworkStatsAggregator
@@ -76,7 +77,7 @@ final class NetworkStatsAggregator
                 ? mb_strtoupper(mb_trim($row['currency']))
                 : self::defaultCurrency();
 
-            $byCurrency[$currency] = ($byCurrency[$currency] ?? 0) + (int) $row['revenue'];
+            $byCurrency[$currency] = MoneyNormalizer::addMinor($byCurrency[$currency] ?? 0, $row['revenue']);
         }
 
         if (count($byCurrency) === 1) {

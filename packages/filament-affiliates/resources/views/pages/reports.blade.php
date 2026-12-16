@@ -12,11 +12,11 @@
                 <div class="text-sm text-gray-500">Total Revenue</div>
                 @if(($reportData['summary']['revenue_minor'] ?? null) === null)
                     <div class="text-2xl font-bold">—</div>
-                    <div class="text-xs text-gray-400">Missing exchange rate; see breakdown</div>
+                    <div class="text-xs text-gray-400">Combined valuation unavailable; see breakdown</div>
                 @else
                     <div class="text-2xl font-bold">{{ \AIArmada\CommerceSupport\Support\MoneyFormatter::formatMinor($reportData['summary']['revenue_minor'], $reportData['summary']['currency'] ?? config('affiliates.currency.default', 'MYR')) }}</div>
                     @if(! empty($reportData['summary']['converted']))
-                        <div class="text-xs text-gray-400">Converted to {{ $reportData['summary']['currency'] }}@if(! empty($reportData['summary']['conversion']['as_of'])) · rates as of {{ $reportData['summary']['conversion']['as_of'] }}@endif</div>
+                        <div class="text-xs text-gray-400">Converted to {{ $reportData['summary']['currency'] }}@if(! empty($reportData['summary']['conversion']['as_of'])) · valuation date {{ $reportData['summary']['conversion']['as_of'] }}@endif</div>
                     @endif
                 @endif
             </x-filament::card>
@@ -25,11 +25,11 @@
                 <div class="text-sm text-gray-500">Total Commission</div>
                 @if(($reportData['summary']['commission_minor'] ?? null) === null)
                     <div class="text-2xl font-bold">—</div>
-                    <div class="text-xs text-gray-400">Missing exchange rate; see breakdown</div>
+                    <div class="text-xs text-gray-400">Combined valuation unavailable; see breakdown</div>
                 @else
                     <div class="text-2xl font-bold">{{ \AIArmada\CommerceSupport\Support\MoneyFormatter::formatMinor($reportData['summary']['commission_minor'], $reportData['summary']['currency'] ?? config('affiliates.currency.default', 'MYR')) }}</div>
                     @if(! empty($reportData['summary']['converted']))
-                        <div class="text-xs text-gray-400">Converted to {{ $reportData['summary']['currency'] }}@if(! empty($reportData['summary']['conversion']['as_of'])) · rates as of {{ $reportData['summary']['conversion']['as_of'] }}@endif</div>
+                        <div class="text-xs text-gray-400">Converted to {{ $reportData['summary']['currency'] }}@if(! empty($reportData['summary']['conversion']['as_of'])) · valuation date {{ $reportData['summary']['conversion']['as_of'] }}@endif</div>
                     @endif
                 @endif
             </x-filament::card>
@@ -40,6 +40,33 @@
             </x-filament::card>
         @endif
     </div>
+
+    @if(! empty($reportData['summary']['valuation_failures']))
+        <x-filament::section class="mt-6">
+            <x-slot name="heading">Combined valuation unavailable</x-slot>
+            @foreach($reportData['summary']['valuation_failures'] as $metric => $failure)
+                <div class="text-sm">{{ ucfirst($metric) }}: {{ match ($failure) {
+                    'rate_unavailable' => 'Required exchange-rate evidence is unavailable',
+                    'numeric_limit' => 'Amount exceeds the supported integer range',
+                    default => 'Invalid monetary amount or currency precision',
+                } }}</div>
+            @endforeach
+            <div class="text-sm">Original currency totals are shown below.</div>
+        </x-filament::section>
+    @endif
+
+    @if(! empty($reportData['summary']['conversion']))
+        <x-filament::section class="mt-6">
+            <x-slot name="heading">Exchange-rate evidence</x-slot>
+            <div class="text-sm">Source: {{ $reportData['summary']['conversion']['source'] ?? 'Unavailable' }}</div>
+            <div class="text-sm">Valuation date: {{ $reportData['summary']['conversion']['as_of'] ?? 'Current' }}</div>
+            @forelse(($reportData['summary']['conversion']['rate_dates'] ?? []) as $currency => $quoteDate)
+                <div class="text-sm">{{ $currency }}: {{ $quoteDate ?? 'Undated current quote' }}</div>
+            @empty
+                <div class="text-sm">No per-currency quote dates supplied.</div>
+            @endforelse
+        </x-filament::section>
+    @endif
 
     @if(! empty($reportData['summary']['by_currency'] ?? []) && count($reportData['summary']['by_currency']) > 1)
         <x-filament::section class="mt-6">

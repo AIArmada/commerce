@@ -21,7 +21,7 @@ beforeEach(function (): void {
     Affiliate::query()->delete();
 
     Artisan::call('settings:clear-cache');
-    (new ExchangeRateSettings(['base' => 'USD', 'rates' => ['MYR' => 4.0], 'history' => []]))->save();
+    (new ExchangeRateSettings(['base' => 'USD', 'rates' => ['MYR' => 4.0], 'history' => ['2026-01-01' => ['MYR' => 4.0]]]))->save();
 });
 
 function settlementExportAffiliate(): Affiliate

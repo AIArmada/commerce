@@ -257,6 +257,7 @@ test('affiliate report service refuses to blend mixed-currency totals without ra
         ->and($summary['revenue_minor'])->toBeNull()
         ->and($summary['commission_minor'])->toBeNull()
         ->and($summary['converted'])->toBeFalse()
+        ->and($summary['valuation_failures'])->toBe(['revenue' => 'rate_unavailable', 'commission' => 'rate_unavailable'])
         ->and($summary['by_currency']['USD'])->toMatchArray(['conversions' => 1, 'revenue_minor' => 10000, 'commission_minor' => 1000])
         ->and($summary['by_currency']['MYR'])->toMatchArray(['conversions' => 1, 'revenue_minor' => 47000, 'commission_minor' => 4700]);
 });
@@ -285,7 +286,7 @@ test('affiliate report service converts mixed-currency totals when rates exist',
     }
 
     config(['affiliates.currency.default' => 'USD']);
-    (new ExchangeRateSettings(['base' => 'USD', 'rates' => ['MYR' => 4.7], 'history' => []]))->save();
+    (new ExchangeRateSettings(['base' => 'USD', 'rates' => ['MYR' => 4.7], 'history' => [$occurredAt->copy()->subDay()->format('Y-m-d') => ['MYR' => 4.7]]]))->save();
 
     $service = app(ReportingApi::class);
     $startDate = $occurredAt->copy()->subHour();
@@ -353,4 +354,33 @@ test('traffic reporting excludes attribution references belonging to another aff
     $report = app(ReportingApi::class);
     expect($report->affiliateSummary($this->affiliate->id)['utm'])->toBe(['sources' => [], 'campaigns' => []])
         ->and($report->getTrafficSources(now()->subDay(), now()->addDay()))->toBe(['sources' => [], 'campaigns' => []]);
+});
+
+test('affiliate report never displays an unlabelled partial converted valuation', function (): void {
+    $occurredAt = now()->subDay()->startOfHour();
+    config(['affiliates.currency.default' => 'USD']);
+    (new ExchangeRateSettings(['base' => 'USD', 'rates' => ['MYR' => 1], 'history' => [$occurredAt->toDateString() => ['MYR' => 1]]]))->save();
+
+    foreach (['USD', 'MYR'] as $currency) {
+        AffiliateConversion::create([
+            'affiliate_id' => $this->affiliate->getKey(),
+            'affiliate_code' => $this->affiliate->code,
+            'external_reference' => 'PARTIAL-' . $currency,
+            'value_minor' => 1,
+            'commission_minor' => PHP_INT_MAX,
+            'commission_currency' => $currency,
+            'status' => ApprovedConversion::class,
+            'occurred_at' => $occurredAt,
+        ]);
+    }
+
+    $summary = app(ReportingApi::class)->getSummary($occurredAt->copy()->subHour(), $occurredAt->copy()->addHour());
+
+    expect($summary['revenue_minor'])->toBeNull()
+        ->and($summary['commission_minor'])->toBeNull()
+        ->and($summary['converted'])->toBeFalse()
+        ->and($summary['conversion'])->toBeNull()
+        ->and($summary['valuation_failures'])->toBe(['commission' => 'numeric_limit'])
+        ->and($summary['by_currency']['USD']['commission_minor'])->toBe(PHP_INT_MAX)
+        ->and($summary['by_currency']['MYR']['commission_minor'])->toBe(PHP_INT_MAX);
 });

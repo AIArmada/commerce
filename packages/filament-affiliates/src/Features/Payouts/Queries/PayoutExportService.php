@@ -279,9 +279,10 @@ final class PayoutExportService
                 $this->sanitizeCell((string) ($summary['currency'] ?? '')),
                 $this->sanitizeCell(MoneyFormatter::decimalFromMinor((int) ($summary['total_amount_minor'] ?? 0), (string) ($summary['currency'] ?? 'MYR'))),
                 $this->sanitizeCell(sprintf(
-                    'rates as of %s (%s)',
-                    (string) ($conversion['as_of'] ?? ''),
-                    (string) ($conversion['source'] ?? ''),
+                    'valuation %s (%s); quote dates: %s',
+                    (string) ($conversion['as_of'] ?? 'current'),
+                    (string) ($conversion['source'] ?? 'unknown source'),
+                    is_array($conversion['rate_dates'] ?? null) ? json_encode($conversion['rate_dates'], JSON_THROW_ON_ERROR) : 'unavailable',
                 )),
                 '', '', '',
             ];
