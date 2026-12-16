@@ -8,15 +8,20 @@ use AIArmada\Affiliates\Features\Attribution\Api\AttributionDistribution;
 use AIArmada\Affiliates\Features\Attribution\Api\CartAttribution;
 use AIArmada\Affiliates\Features\Attribution\Api\CustomerAssignmentAdministration;
 use AIArmada\Affiliates\Features\Commissions\Models\AffiliateCommissionRule;
+use AIArmada\Affiliates\Features\Conversions\Actions\RecordConversionDecision;
 use AIArmada\Affiliates\Features\Conversions\Api\CartConversionRecording;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionClassificationEvidence;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionClassificationQuery;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionClassificationReader;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionDecisionReader;
+use AIArmada\Affiliates\Features\Conversions\Api\ConversionQualification;
 use AIArmada\Affiliates\Features\Conversions\Api\OrderLineRefundReversal;
+use AIArmada\Affiliates\Features\Conversions\Api\PayoutConversionSelection;
 use AIArmada\Affiliates\Features\Conversions\Api\PurchaseHistoryStatus;
 use AIArmada\Affiliates\Features\Conversions\Api\RenewalEvidenceRecord;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
+use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
+use AIArmada\Affiliates\Features\Conversions\States\QualifiedConversion;
 use AIArmada\Affiliates\Features\Conversions\Support\MinorApportioner;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicyAdministration;
@@ -24,8 +29,10 @@ use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
 use AIArmada\Affiliates\States\Active;
 use AIArmada\Orders\Events\CommissionAttributionRequired;
+use AIArmada\Orders\Events\OrderRefundRecorded;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Orders\Models\OrderItem;
+use AIArmada\Orders\Models\OrderRefund;
 use Carbon\CarbonImmutable;
 
 function auditAffiliate(string $code): Affiliate
@@ -352,6 +359,20 @@ test('native orders without a live cart record through customer assignments incl
     expect($decision->snapshot['renewal_of'] ?? null)->toBe('ORD-AUD-002')
         ->and($decision->snapshot['pricing_context']['is_renewal'] ?? null)->toBeTrue()
         ->and($decision->snapshot['pricing_context']['renewal_evidence_source'] ?? null)->toBe('audit-renewal-source');
+
+    $refund = OrderRefund::create([
+        'order_id' => $renewalOrder->getKey(),
+        'gateway' => 'manual',
+        'amount' => 10000,
+        'currency' => $renewalOrder->currency,
+        'reason' => 'renewal refund',
+        'metadata' => ['affiliate_lines' => [['order_line_key' => (string) $renewal->lines()->sole()->order_line_key, 'quantity' => 1]]],
+    ]);
+
+    event(new OrderRefundRecorded($renewalOrder, 10000, 'renewal refund', (string) $refund->getKey(), now()->toIso8601String()));
+
+    expect($renewal->children()->sole()->commission_minor)->toBe(-$renewal->commission_minor)
+        ->and($first->children()->count())->toBe(0);
 });
 
 test('weighted apportionment conserves totals deterministically', function (): void {
@@ -434,4 +455,73 @@ test('one minor unit across equal commercial weights replays the original remain
     foreach ($conversions as $conversion) {
         expect(app(ConversionDecisionReader::class)->replay((string) $conversion->getKey())['commission_matches'])->toBeTrue();
     }
+});
+
+test('accepted policy blocks configured and direct approval until qualification and maturity and holds block payout', function (): void {
+    $program = auditProgram('audit-gate');
+    $affiliate = auditAffiliate('AUD-GATE');
+    $admin = app(ProgramPolicyAdministration::class);
+    $version = $admin->createDraft((string) $program->getKey(), [
+        'commission_type' => 'percentage',
+        'commission_value' => 1000,
+        'qualification_event' => 'delivered',
+        'maturity_days' => 2,
+    ]);
+    $admin->activate($version, CarbonImmutable::now()->subDays(10));
+    config()->set('affiliates.commissions.default_status', 'approved');
+
+    $data = app(CartConversionRecording::class)->record(app('cart')->getCurrentCart(), [
+        'affiliate_id' => (string) $affiliate->getKey(),
+        'affiliate_program_id' => (string) $program->getKey(),
+        'external_reference' => 'AUD-GATE',
+        'subtotal' => 10000,
+        'total' => 10000,
+        'commission_currency' => 'USD',
+        'occurred_at' => CarbonImmutable::now()->subDays(5),
+    ]);
+    $conversion = AffiliateConversion::query()->findOrFail($data->id);
+
+    expect($conversion->status->equals(QualifiedConversion::class))->toBeTrue()
+        ->and(fn () => $conversion->forceFill(['status' => ApprovedConversion::class])->save())->toThrow(LogicException::class);
+
+    $qualification = app(ConversionQualification::class);
+    $qualification->recordQualificationEvent($data->id, 'delivered', CarbonImmutable::now()->subDays(3));
+    $conversion->refresh();
+    expect($conversion->forceFill(['status' => ApprovedConversion::class])->save())->toBeTrue();
+
+    $qualification->placeHold($data->id, 'chargeback review');
+    $connection = $conversion->getConnection();
+
+    expect(fn () => $connection->transaction(fn () => app(PayoutConversionSelection::class)->manual([$data->id], spl_object_id($connection))))
+        ->toThrow(InvalidArgumentException::class, 'blocked by its accepted policy');
+    $qualification->releaseHold($data->id);
+    expect($connection->transaction(fn () => app(PayoutConversionSelection::class)->manual([$data->id], spl_object_id($connection)))->totalMinor)->toBe(1000);
+});
+
+test('line replay verifies pricing inputs and stored line allocations independently of the snapshot hash', function (): void {
+    $program = auditProgram('audit-replay-pricing');
+    $affiliate = auditAffiliate('AUD-REPLAY-PRICING');
+    $data = app(CartConversionRecording::class)->record(app('cart')->getCurrentCart(), [
+        'affiliate_id' => (string) $affiliate->getKey(),
+        'affiliate_program_id' => (string) $program->getKey(),
+        'external_reference' => 'AUD-REPLAY-PRICING',
+        'subtotal' => 10000,
+        'total' => 10000,
+        'commission_currency' => 'USD',
+        'lines' => [['key' => 'priced', 'quantity' => 1, 'unit_price_minor' => 10000]],
+    ]);
+    $reader = app(ConversionDecisionReader::class);
+    $conversion = AffiliateConversion::query()->findOrFail($data->id);
+    $decision = $conversion->decision;
+    expect($reader->replay($data->id)['commission_matches'])->toBeTrue();
+
+    $snapshot = $decision->snapshot;
+    $snapshot['mode_params']['lines'][0]['base_minor'] = 999;
+    $decision->getConnection()->table($decision->getTable())->where('id', $decision->getKey())->update([
+        'snapshot' => json_encode($snapshot, JSON_THROW_ON_ERROR),
+        'replay_hash' => RecordConversionDecision::hash($snapshot),
+    ]);
+
+    expect($reader->replay($data->id)['hash_matches'])->toBeTrue()
+        ->and($reader->replay($data->id)['commission_matches'])->toBeFalse();
 });
