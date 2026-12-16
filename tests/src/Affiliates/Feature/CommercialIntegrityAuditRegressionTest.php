@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Affiliates\Enums\MembershipStatus;
 use AIArmada\Affiliates\Enums\ProgramStatus;
+use AIArmada\Affiliates\Features\Attribution\Api\AttributionDistribution;
 use AIArmada\Affiliates\Features\Attribution\Api\CartAttribution;
 use AIArmada\Affiliates\Features\Attribution\Api\CustomerAssignmentAdministration;
 use AIArmada\Affiliates\Features\Commissions\Models\AffiliateCommissionRule;
@@ -364,9 +365,9 @@ test('multi-touch line allocations conserve both beneficiary totals and line tot
     $first = auditAffiliate('AUD-MATRIX-A');
     $second = auditAffiliate('AUD-MATRIX-B');
     $program = auditProgram('audit-matrix', 10000);
-    $distribution = Mockery::mock(\AIArmada\Affiliates\Features\Attribution\Api\AttributionDistribution::class);
+    $distribution = Mockery::mock(AttributionDistribution::class);
     $distribution->shouldReceive('distribute')->andReturn([(string) $first->getKey() => 0.5, (string) $second->getKey() => 0.5]);
-    app()->instance(\AIArmada\Affiliates\Features\Attribution\Api\AttributionDistribution::class, $distribution);
+    app()->instance(AttributionDistribution::class, $distribution);
 
     $cart = app('cart')->getCurrentCart();
     app(CartConversionRecording::class)->record($cart, [
@@ -412,9 +413,9 @@ test('multi-touch line allocations conserve both beneficiary totals and line tot
 test('one minor unit across equal commercial weights replays the original remainder winner', function (): void {
     $first = auditAffiliate('AUD-REPLAY-A');
     $second = auditAffiliate('AUD-REPLAY-B');
-    $distribution = Mockery::mock(\AIArmada\Affiliates\Features\Attribution\Api\AttributionDistribution::class);
+    $distribution = Mockery::mock(AttributionDistribution::class);
     $distribution->shouldReceive('distribute')->andReturn([(string) $first->getKey() => 0.5, (string) $second->getKey() => 0.5]);
-    app()->instance(\AIArmada\Affiliates\Features\Attribution\Api\AttributionDistribution::class, $distribution);
+    app()->instance(AttributionDistribution::class, $distribution);
 
     app(CartConversionRecording::class)->record(app('cart')->getCurrentCart(), [
         'affiliate_id' => (string) $first->getKey(),

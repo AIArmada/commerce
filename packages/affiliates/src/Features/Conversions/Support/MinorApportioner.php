@@ -69,8 +69,8 @@ final class MinorApportioner
     }
 
     /**
-     * @param list<int> $rowTotals
-     * @param list<int> $columnWeights
+     * @param  list<int>  $rowTotals
+     * @param  list<int>  $columnWeights
      * @return list<list<int>>
      */
     public static function apportionMatrix(array $rowTotals, array $columnWeights): array

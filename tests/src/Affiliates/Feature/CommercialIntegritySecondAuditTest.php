@@ -100,7 +100,7 @@ test('auto approval is blocked when the accepted policy requires a qualification
 
     $qualification = app(ConversionQualification::class);
 
-    expect($qualification->recordQualificationEvent((string) $conversion->getKey(), 'delivered', CarbonImmutable::now()->subHour()))
+    expect($qualification->recordQualificationEvent((string) $conversion->getKey(), 'delivered', CarbonImmutable::now()))
         ->toBeTrue()
         ->and($conversion->fresh()->mature_at)->not->toBeNull();
 });

@@ -68,7 +68,7 @@ class AffiliateProgramPolicyVersion extends Model
 
     public function isEffectiveAt(CarbonImmutable $at): bool
     {
-        if ($this->status !== 'active') {
+        if (! in_array($this->status, ['active', 'superseded'], true)) {
             return false;
         }
 
