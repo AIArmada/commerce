@@ -111,6 +111,10 @@ final class RemoteCatalogHttpDriver implements CatalogReader
         }
 
         if (is_string($cursor)) {
+            if (($data['complete'] ?? false) === true || ($data['subjects_complete'] ?? false) === true || ($data['has_more'] ?? true) === false) {
+                throw new OfferNotFoundException('Catalog continuation contradicts completeness evidence.');
+            }
+
             return $cursor;
         }
 
@@ -124,7 +128,8 @@ final class RemoteCatalogHttpDriver implements CatalogReader
     /** @param array<string, mixed> $data */
     private function truncated(array $data): bool
     {
-        if (($data['truncated'] ?? false) === true || ($data['incomplete'] ?? false) === true) {
+        if (($data['truncated'] ?? false) === true || ($data['incomplete'] ?? false) === true
+            || (($data['next_cursor'] ?? null) === null && (($data['complete'] ?? true) === false || ($data['subjects_complete'] ?? true) === false))) {
             return true;
         }
 
