@@ -36,7 +36,9 @@ final readonly class AdministerConversion implements ConversionAdministration
                 return true;
             }
 
-            if ($status === Status::Rejected && $conversion->conversion_type === 'external') {
+            if ($status === Status::Rejected && ($conversion->conversion_type === 'external'
+                || ($conversion->program_policy_version_id !== null && $conversion->channel !== 'upline'
+                    && $conversion->status->canTransitionTo($target)))) {
                 $this->voider->handle($conversion, 'Administrative rejection');
 
                 return true;
@@ -53,7 +55,7 @@ final readonly class AdministerConversion implements ConversionAdministration
             }
 
             if (in_array($status, [Status::Approved, Status::Paid], true)) {
-                $blockReason = app(ConversionPolicyGate::class)->approvalBlockReason($conversion, CarbonImmutable::now());
+                $blockReason = app(ConversionPolicyGate::class)->approvalBlockReason($conversion, CarbonImmutable::now(), lockRoot: true);
 
                 if ($blockReason !== null) {
                     throw new LogicException('Conversion approval blocked by accepted policy: ' . $blockReason);

@@ -10,6 +10,7 @@ use AIArmada\Affiliates\Exceptions\PayoutCompletionBlockedException;
 use AIArmada\Affiliates\Features\Conversions\Actions\ApplyConversionAccounting;
 use AIArmada\Affiliates\Features\Conversions\Actions\ReverseAffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\Actions\VoidAffiliateConversion;
+use AIArmada\Affiliates\Features\Conversions\Api\ConversionAdministration;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionQualification;
 use AIArmada\Affiliates\Features\Conversions\Api\PayoutConversionIntegrity;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateBalance;
@@ -991,13 +992,14 @@ test('base hold blocks upline reservation and open upline payout blocks base mut
     expect(fn () => $qualification->placeHold($base->id, 'investigation'))->toThrow(InvalidArgumentException::class, 'reserved by open payout')
         ->and(fn () => app(ReverseAffiliateConversion::class)->handle($base, 'chargeback'))->toThrow(InvalidArgumentException::class, 'reserved by open payout')
         ->and(fn () => app(VoidAffiliateConversion::class)->handle($base, 'fraud'))->toThrow(InvalidArgumentException::class, 'reserved by open payout')
+        ->and(fn () => app(ConversionAdministration::class)->transition($base->id, 'rejected'))->toThrow(InvalidArgumentException::class, 'reserved by open payout')
         ->and($base->fresh()->status->equals(ApprovedConversion::class))->toBeTrue()
         ->and($upline->fresh()->affiliate_payout_id)->toBe($payout->id);
 
     app(UpdatePayoutStatus::class)->handle($payout, 'cancelled');
-    app(ReverseAffiliateConversion::class)->handle($base, 'chargeback');
+    app(ConversionAdministration::class)->transition($base->id, 'rejected');
 
-    expect($base->fresh()->status->equals(ReversedConversion::class))->toBeTrue()
+    expect($base->fresh()->status->equals(RejectedConversion::class))->toBeTrue()
         ->and($upline->fresh()->status->equals(ReversedConversion::class))->toBeTrue()
         ->and(AffiliateBalance::query()->where('affiliate_id', $upline->affiliate_id)->where('currency', 'USD')->sole()->available_minor)->toBe(0);
 });
