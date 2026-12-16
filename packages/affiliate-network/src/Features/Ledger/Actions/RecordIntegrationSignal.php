@@ -8,7 +8,6 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Models\IntegrationHealthSignal;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\UniqueConstraintViolationException;
 use InvalidArgumentException;
 
 final readonly class RecordIntegrationSignal
@@ -27,20 +26,23 @@ final readonly class RecordIntegrationSignal
         $owner = OwnerContext::fromTypeAndIdOrFail($site->ownerType, $site->ownerId);
 
         return OwnerContext::withOwner($owner, function () use ($siteId, $kind, $status, $reference, $summary, $details, $idempotencyKey): IntegrationHealthSignal {
-            try {
-                return IntegrationHealthSignal::create([
-                    'site_id' => $siteId,
-                    'kind' => $kind,
-                    'status' => $status,
-                    'reference' => $reference,
-                    'summary' => $summary,
-                    'details' => $details,
-                    'idempotency_key' => $idempotencyKey,
-                    'occurred_at' => CarbonImmutable::now(),
-                ]);
-            } catch (UniqueConstraintViolationException) {
-                return IntegrationHealthSignal::query()->withoutOwnerScope()->where('idempotency_key', $idempotencyKey)->firstOrFail();
+            $attributes = [
+                'kind' => $kind,
+                'status' => $status,
+                'reference' => $reference,
+                'summary' => $summary,
+                'details' => $details,
+                'occurred_at' => CarbonImmutable::now(),
+            ];
+
+            if ($idempotencyKey === null) {
+                return IntegrationHealthSignal::query()->create(['site_id' => $siteId] + $attributes);
             }
+
+            return IntegrationHealthSignal::query()->createOrFirst([
+                'site_id' => $siteId,
+                'idempotency_key' => $idempotencyKey,
+            ], $attributes);
         });
     }
 }

@@ -42,6 +42,7 @@ use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\Affiliates\Features\Programs\Api\MerchantCatalog;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramSnapshot;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 
@@ -926,4 +927,24 @@ it('reports actual outstanding merchant funding in every statement currency', fu
         ->and($usd['unresolved_statements'])->toBe(1)
         ->and($usd['exposure_minor'])->toBe(1500)
         ->and($usd['prepaid_balance_minor'])->toBeNull();
+});
+
+it('recovers duplicate integration signals through a savepoint without exposing another site', function (): void {
+    $site = roadmapSite();
+    $other = roadmapSite();
+    $signals = app(RecordIntegrationSignal::class);
+    $connection = (new IntegrationHealthSignal)->getConnection();
+    $key = 'integration-signal:' . $site->id;
+
+    $connection->transaction(function () use ($signals, $site, $other, $key): void {
+        $first = $signals->execute($site->id, 'test_event', 'simulated_conversion', 'first', idempotencyKey: $key);
+        $replay = $signals->execute($site->id, 'test_event', 'simulated_conversion', 'first', idempotencyKey: $key);
+
+        expect($first->wasRecentlyCreated)->toBeTrue()
+            ->and($replay->wasRecentlyCreated)->toBeFalse()
+            ->and($replay->id)->toBe($first->id)
+            ->and(fn () => $signals->execute($other->id, 'test_event', 'simulated_conversion', 'other', idempotencyKey: $key))->toThrow(UniqueConstraintViolationException::class)
+            ->and(IntegrationHealthSignal::query()->where('idempotency_key', $key)->count())->toBe(1)
+            ->and($signals->execute($other->id, 'request', 'failed', 'next')->exists)->toBeTrue();
+    });
 });
