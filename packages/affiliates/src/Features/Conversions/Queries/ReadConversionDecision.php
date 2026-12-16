@@ -144,7 +144,7 @@ final readonly class ReadConversionDecision implements ConversionDecisionReader
         }
 
         $fixed = [];
-        $defaultFixed = false;
+        $remainingFixedDefault = $defaultType === CommissionType::Fixed ? $defaultValue : 0;
         $eventBase = 0;
         $eventVolume = 0;
         $subtotals = [];
@@ -186,11 +186,16 @@ final readonly class ReadConversionDecision implements ConversionDecisionReader
                 }
 
                 if ($tier !== null) {
+                    $tierMinor = self::percentage($tier, $basis);
                     $default = $defaultType === CommissionType::Fixed
-                        ? ($defaultFixed ? 0 : $defaultValue)
+                        ? min($tierMinor, $remainingFixedDefault)
                         : self::percentage($defaultValue, $basis);
-                    $defaultFixed = $defaultType === CommissionType::Fixed;
-                    $volume = max(0, self::percentage($tier, $basis) - $default);
+
+                    if ($defaultType === CommissionType::Fixed) {
+                        $remainingFixedDefault -= $default;
+                    }
+
+                    $volume = max(0, $tierMinor - $default);
                 }
             }
 
