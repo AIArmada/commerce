@@ -391,6 +391,10 @@ class AffiliateConversion extends Model
         });
 
         static::deleting(function (self $conversion): void {
+            if ($conversion->posting_event_key !== null) {
+                throw new LogicException('Recorded commercial posting allocations cannot be deleted.');
+            }
+
             if ($conversion->released_payout_ids !== null && $conversion->released_payout_ids !== []) {
                 throw new LogicException('Released payout allocation evidence cannot be deleted.');
             }
