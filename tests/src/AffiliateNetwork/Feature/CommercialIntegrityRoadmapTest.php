@@ -469,7 +469,7 @@ it('separates creator breakdown currencies and marks AffiliateLedger paid eviden
     $ledgerLeg = roadmapLeg($ledgerOffer, 'LEDGER-EVID-1', 1000, (string) $affiliate->getKey());
     app()->instance(CreatorPayoutEvidenceReader::class, new class implements CreatorPayoutEvidenceReader
     {
-        public function payoutsForObligation(string $affiliateId, string $legId, string $externalReference, string $currency, ?string $sourceReference = null, ?string $managedProgramId = null): ?array
+        public function payoutsForObligation(string $affiliateId, string $legId, string $externalReference, string $currency, ?string $sourceReference = null, ?string $managedProgramId = null, ?CarbonImmutable $asOf = null): ?array
         {
             return null;
         }
@@ -483,7 +483,7 @@ it('separates creator breakdown currencies and marks AffiliateLedger paid eviden
     {
         public function __construct(private readonly string $legId) {}
 
-        public function payoutsForObligation(string $affiliateId, string $legId, string $externalReference, string $currency, ?string $sourceReference = null, ?string $managedProgramId = null): ?array
+        public function payoutsForObligation(string $affiliateId, string $legId, string $externalReference, string $currency, ?string $sourceReference = null, ?string $managedProgramId = null, ?CarbonImmutable $asOf = null): ?array
         {
             return $currency === 'MYR' && $legId === $this->legId ? [new CreatorPayoutEvidence($this->legId, 'LEDGER-EVID-1', 500, 'MYR', CarbonImmutable::now()->subMinute(), 'PAYOUT-EVID-1')] : [];
         }
@@ -558,7 +558,7 @@ it('reconciles AffiliateLedger statements with reader-verified paid evidence as 
     {
         public function __construct(private readonly string $legId) {}
 
-        public function payoutsForObligation(string $affiliateId, string $legId, string $externalReference, string $currency, ?string $sourceReference = null, ?string $managedProgramId = null): ?array
+        public function payoutsForObligation(string $affiliateId, string $legId, string $externalReference, string $currency, ?string $sourceReference = null, ?string $managedProgramId = null, ?CarbonImmutable $asOf = null): ?array
         {
             return $legId === $this->legId ? [new CreatorPayoutEvidence($this->legId, $externalReference, 400, 'MYR', CarbonImmutable::now()->subMinute(), 'LEDGER-CONFIRM-1')] : [];
         }
@@ -597,7 +597,7 @@ it('conserves cash across paid-then-partially-refunded and paid-then-fully-rever
     {
         public function __construct(private readonly string $partialLegId, private readonly string $fullLegId) {}
 
-        public function payoutsForObligation(string $affiliateId, string $legId, string $externalReference, string $currency, ?string $sourceReference = null, ?string $managedProgramId = null): ?array
+        public function payoutsForObligation(string $affiliateId, string $legId, string $externalReference, string $currency, ?string $sourceReference = null, ?string $managedProgramId = null, ?CarbonImmutable $asOf = null): ?array
         {
             $at = CarbonImmutable::now()->subMinute();
 

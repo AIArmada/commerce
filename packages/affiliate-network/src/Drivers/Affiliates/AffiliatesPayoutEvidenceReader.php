@@ -13,13 +13,13 @@ final readonly class AffiliatesPayoutEvidenceReader implements CreatorPayoutEvid
     public function __construct(private object | string $source) {}
 
     /** @return list<CreatorPayoutEvidence>|null */
-    public function payoutsForObligation(string $affiliateId, string $legId, string $externalReference, string $currency, ?string $sourceReference = null, ?string $managedProgramId = null): ?array
+    public function payoutsForObligation(string $affiliateId, string $legId, string $externalReference, string $currency, ?string $sourceReference = null, ?string $managedProgramId = null, ?CarbonImmutable $asOf = null): ?array
     {
         if (! is_callable([$this->source, 'forSourceReference'])) {
             return null;
         }
 
-        $rows = call_user_func([$this->source, 'forSourceReference'], $externalReference);
+        $rows = call_user_func([$this->source, 'forSourceReference'], $externalReference, $asOf);
 
         if (! is_array($rows)) {
             return null;

@@ -302,7 +302,7 @@ final readonly class CreatorCommercialSummaryQuery
             }
 
             $sourceReference = LedgerSourceRef::forLeg($root->link_id, $root->coupon_code, (string) $root->offer_id, $root->site_id);
-            $evidence = $this->payoutEvidence?->payoutsForObligation($affiliateId, (string) $root->getKey(), (string) $root->external_reference, $currency, $sourceReference, $root->managed_program_id);
+            $evidence = $this->payoutEvidence?->payoutsForObligation($affiliateId, (string) $root->getKey(), (string) $root->external_reference, $currency, $sourceReference, $root->managed_program_id, $periodEnd);
 
             if ($evidence === null) {
                 throw new RuntimeException('AffiliateLedger payout evidence cannot be attested for statement period edges.');
