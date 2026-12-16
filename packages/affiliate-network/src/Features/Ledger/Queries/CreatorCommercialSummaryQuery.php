@@ -46,12 +46,6 @@ final readonly class CreatorCommercialSummaryQuery
             ->toBase()
             ->pluck('reversal_minor', 'currency');
 
-        $paid = CreatorPayment::query()
-            ->where('affiliate_id', $affiliateId)
-            ->whereIn('leg_id', (clone $legs)->whereNull('parent_leg_id')->where('payout_operator', PayoutOperator::HostManual->value)->select('id'))
-            ->selectRaw('UPPER(currency) AS currency, SUM(amount_minor) AS paid_minor')
-            ->groupByRaw('UPPER(currency)')->toBase()->pluck('paid_minor', 'currency');
-
         $obligations = $this->obligations($affiliateId);
         $outstanding = [];
         $unmatched = [];
@@ -59,6 +53,9 @@ final readonly class CreatorCommercialSummaryQuery
         $partialPaid = [];
         $unknown = [];
         $overpaidTotals = [];
+        $paid = [];
+        $visibleRoots = [];
+        $duplicateCounts = [];
 
         foreach ($obligations as $obligation) {
             $currency = $obligation->currency;
@@ -67,27 +64,27 @@ final readonly class CreatorCommercialSummaryQuery
             $partialPaid[$currency] = ($partialPaid[$currency] ?? 0) + ($obligation->partialPaid ? $obligation->verifiedPaidMinor : 0);
             $unknown[$currency] = ($unknown[$currency] ?? false) || $obligation->paidEvidenceUnknown;
             $overpaidTotals[$currency] = ($overpaidTotals[$currency] ?? 0) + $obligation->overpaidMinor;
+            $visibleRoots[$obligation->legId] = $obligation;
+
+            if ($obligation->payoutOperator === PayoutOperator::HostManual) {
+                $paid[$currency] = ($paid[$currency] ?? 0) + $obligation->verifiedPaidMinor;
+
+                foreach (array_count_values($obligation->paymentReferences) as $count) {
+                    if ($count > 1) {
+                        $duplicateCounts[$currency] = ($duplicateCounts[$currency] ?? 0) + 1;
+                    }
+                }
+            }
         }
 
-        $rootCurrencies = (clone $legs)->whereNull('parent_leg_id')->pluck('commission_currency', 'id');
-        $duplicateCounts = [];
-        $seenReferences = [];
-
         foreach (CreatorPayment::query()->where('affiliate_id', $affiliateId)->lazyById(500) as $payment) {
-            $legId = (string) $payment->leg_id;
-            $paymentCurrency = mb_strtoupper((string) $payment->currency);
+            $root = $visibleRoots[$payment->leg_id] ?? null;
+            $paymentCurrency = mb_strtoupper($payment->currency);
 
-            if (! isset($rootCurrencies[$legId]) || mb_strtoupper((string) ($rootCurrencies[$legId] ?? '')) !== $paymentCurrency) {
-                $unmatched[$paymentCurrency] = ($unmatched[$paymentCurrency] ?? 0) + (int) $payment->amount_minor;
-
-                continue;
-            }
-
-            $refKey = $legId . '|' . (string) $payment->reference;
-            $seenReferences[$refKey] = ($seenReferences[$refKey] ?? 0) + 1;
-
-            if ($seenReferences[$refKey] === 2) {
-                $duplicateCounts[$paymentCurrency] = ($duplicateCounts[$paymentCurrency] ?? 0) + 1;
+            if ($root === null || $root->payoutOperator !== PayoutOperator::HostManual
+                || $root->siteId !== $payment->site_id || $root->currency !== $paymentCurrency
+                || ! in_array($payment->reference, $root->paymentReferences, true)) {
+                $unmatched[$paymentCurrency] = ($unmatched[$paymentCurrency] ?? 0) + $payment->amount_minor;
             }
         }
 
@@ -187,7 +184,7 @@ final readonly class CreatorCommercialSummaryQuery
                 }
             } else {
                 foreach ($manualPayments->get($rootKey, collect()) as $payment) {
-                    if (mb_strtoupper((string) $payment->currency) === $currencyCode) {
+                    if ($payment->matchesLeg($root)) {
                         $paid += (int) $payment->amount_minor;
                         $grossPaid += (int) $payment->amount_minor;
                         $references[] = (string) $payment->reference;
@@ -291,7 +288,10 @@ final readonly class CreatorCommercialSummaryQuery
         $roots = $legs->filter(static fn (NetworkConversionLeg $leg): bool => $leg->parent_leg_id === null && $effective($leg));
         $children = $legs->filter(static fn (NetworkConversionLeg $leg): bool => $leg->parent_leg_id !== null && $effective($leg))->groupBy('parent_leg_id');
         $payments = CreatorPayment::query()->withoutOwnerScope()
-            ->where('affiliate_id', $affiliateId)->where('currency', $currency)->get()->groupBy('leg_id');
+            ->where('affiliate_id', $affiliateId)
+            ->where('currency', $currency)
+            ->whereIn('leg_id', $roots->modelKeys())
+            ->get()->groupBy('leg_id');
         $ledgerEvidence = [];
 
         foreach ($roots as $root) {
@@ -332,7 +332,7 @@ final readonly class CreatorCommercialSummaryQuery
             $rootKey = (string) $root->getKey();
 
             foreach ($payments->get($rootKey, collect()) as $payment) {
-                if ($before($payment->confirmed_at, $cutoff, $inclusive)) {
+                if ($payment->matchesLeg($root) && $before($payment->confirmed_at, $cutoff, $inclusive)) {
                     $paid += (int) $payment->amount_minor;
                 }
             }
@@ -390,7 +390,7 @@ final readonly class CreatorCommercialSummaryQuery
             $rootKey = (string) $root->getKey();
 
             foreach ($payments->get($rootKey, collect()) as $payment) {
-                if ($payment->confirmed_at->betweenIncluded($periodStart, $periodEnd)) {
+                if ($payment->matchesLeg($root) && $payment->confirmed_at->betweenIncluded($periodStart, $periodEnd)) {
                     $paidInPeriod += (int) $payment->amount_minor;
                 }
             }
