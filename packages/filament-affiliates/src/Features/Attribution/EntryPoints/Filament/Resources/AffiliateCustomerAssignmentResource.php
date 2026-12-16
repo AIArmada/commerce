@@ -100,6 +100,7 @@ final class AffiliateCustomerAssignmentResource extends Resource
             ->recordActions([
                 ViewAction::make(),
                 Action::make('terminate')
+                    ->authorize(fn (): bool => FilamentPermission::hasAbility('affiliate.update'))
                     ->label('Terminate')
                     ->icon('heroicon-o-x-circle')
                     ->color('danger')
@@ -108,6 +109,8 @@ final class AffiliateCustomerAssignmentResource extends Resource
                         Textarea::make('reason')->label('Reason')->required(),
                     ])
                     ->action(function (AffiliateCustomerAssignment $record, array $data): void {
+                        abort_unless(FilamentPermission::hasAbility('affiliate.update'), 403);
+
                         app(CustomerAssignmentAdministration::class)->terminate((string) $record->getKey(), (string) $data['reason']);
 
                         Notification::make()->title('Customer assignment terminated')->success()->send();

@@ -81,13 +81,17 @@ final class AffiliateProgramPolicyVersionResource extends Resource
 
     public static function table(Table $table): Table
     {
+        $programLabels = [];
+
         return $table
             ->columns([
                 Tables\Columns\TextColumn::make('program_id')
                     ->label('Program')
-                    ->formatStateUsing(fn ($state): string => is_string($state) && $state !== ''
-                        ? app(ProgramReferenceReader::class)->label($state) ?? $state
-                        : (string) $state),
+                    ->formatStateUsing(function ($state) use (&$programLabels): string {
+                        $id = (string) $state;
+
+                        return $programLabels[$id] ??= app(ProgramReferenceReader::class)->label($id) ?? $id;
+                    }),
                 Tables\Columns\TextColumn::make('version_number')->label('Version')->sortable(),
                 Tables\Columns\TextColumn::make('status')->badge(),
                 Tables\Columns\TextColumn::make('commission_type')->label('Type'),
@@ -106,12 +110,15 @@ final class AffiliateProgramPolicyVersionResource extends Resource
             ->recordActions([
                 ViewAction::make(),
                 Action::make('activate')
+                    ->authorize(fn (): bool => FilamentPermission::hasAbility('affiliate.update'))
                     ->label('Activate')
                     ->icon('heroicon-o-check-circle')
                     ->color('success')
                     ->visible(fn (AffiliateProgramPolicyVersion $record): bool => $record->status === 'draft')
                     ->requiresConfirmation()
                     ->action(function (AffiliateProgramPolicyVersion $record): void {
+                        abort_unless(FilamentPermission::hasAbility('affiliate.update'), 403);
+
                         app(ProgramPolicyAdministration::class)->activate((string) $record->getKey());
 
                         Notification::make()->title('Policy version activated')->success()->send();

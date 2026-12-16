@@ -103,12 +103,15 @@ final class AffiliateReconciliationDiscrepancyResource extends Resource
             ->recordActions([
                 ViewAction::make(),
                 Action::make('resolve')
+                    ->authorize(fn (): bool => FilamentPermission::hasAbility('affiliate.update'))
                     ->label('Resolve from evidence')
                     ->icon('heroicon-o-check-circle')
                     ->color('success')
                     ->visible(fn (AffiliateReconciliationDiscrepancy $record): bool => $record->status === 'open')
                     ->requiresConfirmation()
                     ->action(function (AffiliateReconciliationDiscrepancy $record): void {
+                        abort_unless(FilamentPermission::hasAbility('affiliate.update'), 403);
+
                         try {
                             app(ConversionReconciliation::class)->resolve((string) $record->getKey());
 
