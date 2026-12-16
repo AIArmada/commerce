@@ -276,3 +276,20 @@ it('never resurrects superseded terms in gaps between accepted commercial agreem
         ->and($enrollment->activeAgreementFor($offer->id, $affiliateId, $now->addDays(5)))->toBeNull()
         ->and($enrollment->activeAgreementFor($offer->id, $affiliateId, $now->addDays(7))?->agreementId)->toBe($third->id);
 });
+
+it('renews managed agreements without copying canonical program pricing', function (): void {
+    $offer = agreementOffer(['managed_program_id' => (string) Str::uuid(), 'payout_operator' => PayoutOperator::AffiliateLedger]);
+    $agreement = app(ProposeOfferAgreement::class)->execute($offer->id, (string) Str::uuid(), [
+        'network_fee_bp' => 1500,
+        'settlement_operator' => PayoutOperator::AffiliateLedger->value,
+    ], actorReference: 'merchant-actor');
+    app(AcceptOfferAgreement::class)->execute($agreement->id, 'creator-actor');
+
+    $renewed = app(RenewOfferAgreement::class)->execute($agreement->id, [], 'merchant-actor');
+
+    expect($renewed->renewed_from_id)->toBe($agreement->id)
+        ->and($renewed->currency)->toBe($offer->currency)
+        ->and($renewed->network_fee_bp)->toBe(1500)
+        ->and($renewed->rate_base_bp)->toBeNull()
+        ->and(fn () => app(RenewOfferAgreement::class)->execute($agreement->id, ['currency' => 'USD'], 'merchant-actor'))->toThrow(ValidationException::class);
+});
