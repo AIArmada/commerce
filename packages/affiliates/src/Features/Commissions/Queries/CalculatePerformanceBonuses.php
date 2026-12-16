@@ -7,6 +7,7 @@ namespace AIArmada\Affiliates\Features\Commissions\Queries;
 use AIArmada\Affiliates\Contracts\MerchantIdentity;
 use AIArmada\Affiliates\Enums\CommissionRuleType;
 use AIArmada\Affiliates\Enums\ConversionStatus;
+use AIArmada\Affiliates\Exceptions\FinancialValuationUnavailable;
 use AIArmada\Affiliates\Features\Commissions\Api\PerformanceBonusCalculation;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionReportingReader;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionStatisticsReader;
@@ -14,7 +15,9 @@ use AIArmada\Affiliates\Features\Identity\Api\AffiliateBonusCandidate;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateBonusReader;
 use AIArmada\Affiliates\Support\BonusConfig;
 use AIArmada\Affiliates\Support\RevenueVolume;
-use AIArmada\CommerceSupport\Support\CurrencyConverter;
+use AIArmada\CommerceSupport\Support\MoneyFormatter;
+use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
 
@@ -25,7 +28,7 @@ final readonly class CalculatePerformanceBonuses implements PerformanceBonusCalc
     /**
      * Calculate one configured performance bonus commission rule type.
      *
-     * @return list<array{bonus_type: string, affiliate_id: string, affiliate_name: string, amount_minor: int, reason: string, metrics: array<string, mixed>}>
+     * @return list<array{bonus_type: string, affiliate_id: string, affiliate_name: string, amount_minor: int, currency: string, reason: string, metrics: array<string, mixed>}>
      */
     public function calculatePerformanceBonuses(
         string $type,
@@ -46,13 +49,40 @@ final readonly class CalculatePerformanceBonuses implements PerformanceBonusCalc
             ));
         }
 
-        return match ($type) {
+        $observedAt = CarbonImmutable::now();
+
+        if ($from->greaterThan($observedAt)) {
+            throw new FinancialValuationUnavailable('Future bonus periods cannot be observed.');
+        }
+
+        $to = $to->min($observedAt);
+        $bonuses = match ($type) {
             CommissionRuleType::TopPerformer => $this->calculateTopPerformerBonuses($from, $to, $includeGlobal),
             CommissionRuleType::Recruitment => $this->calculateRecruitmentBonuses($from, $to, $includeGlobal),
             CommissionRuleType::Consistency => $this->calculateConsistencyBonuses($from, $to, $includeGlobal),
             CommissionRuleType::Growth => $this->calculateGrowthBonuses($from, $to, $includeGlobal),
             default => [],
         };
+
+        if ($bonuses === []) {
+            return [];
+        }
+
+        $currencies = app(AffiliateBonusReader::class)->currencies(array_values(array_unique(array_column($bonuses, 'affiliate_id'))), $includeGlobal);
+
+        foreach ($bonuses as &$bonus) {
+            if (! array_key_exists($bonus['affiliate_id'], $currencies)) {
+                throw new FinancialValuationUnavailable('Bonus recipient currency is unavailable.');
+            }
+
+            $bonus['currency'] = MoneyFormatter::normalizeCurrency($currencies[$bonus['affiliate_id']] ?? RevenueVolume::default());
+            $bonus['metrics']['observed_from'] = $from->format('Y-m-d\TH:i:s.uP');
+            $bonus['metrics']['observed_until'] = $to->format('Y-m-d\TH:i:s.uP');
+        }
+
+        unset($bonus);
+
+        return $bonuses;
     }
 
     /**
@@ -74,9 +104,9 @@ final readonly class CalculatePerformanceBonuses implements PerformanceBonusCalc
         $thresholdCurrency = mb_strtoupper((string) ($config['min_revenue_currency'] ?? config('affiliates.currency.default', 'MYR')));
 
         foreach ($this->performanceLeaderboard($from, $to, 3, $includeGlobal) as $entry) {
-            $revenue = app(CurrencyConverter::class)->totalMinor($entry['revenue_by_currency'], $thresholdCurrency, $to);
+            $revenue = RevenueVolume::measurableIn($entry['revenue_by_currency'], $thresholdCurrency, $to);
 
-            if ($revenue === null || $revenue < ($config['min_revenue'] ?? 100000)) {
+            if ($revenue < ($config['min_revenue'] ?? 100000)) {
                 continue;
             }
 
@@ -253,11 +283,14 @@ final readonly class CalculatePerformanceBonuses implements PerformanceBonusCalc
                 continue;
             }
 
-            $growthPercentage = (($currentRevenue - $previousRevenue) / $previousRevenue) * 100;
+            $growth = BigDecimal::of($currentRevenue)->minus($previousRevenue)->multipliedBy(100);
+            $threshold = BigDecimal::of($previousRevenue)->multipliedBy((string) $minimumGrowthPercentage);
 
-            if ($growthPercentage < $minimumGrowthPercentage) {
+            if ($growth->isLessThan($threshold)) {
                 continue;
             }
+
+            $growthPercentage = $growth->dividedBy($previousRevenue, 2, RoundingMode::HalfUp)->toFloat();
 
             $bonuses[] = [
                 'bonus_type' => $type->value,
@@ -299,10 +332,9 @@ final readonly class CalculatePerformanceBonuses implements PerformanceBonusCalc
     }
 
     /**
-     * Homogeneous networks rank raw sums; mixed networks convert to the
-     * package default, and entries without a rate sink below ranked ones.
+     * Homogeneous networks rank raw sums; mixed networks require complete financial valuation.
      *
-     * @return list<array{rank: int, affiliate_id: string, affiliate_name: string, total_revenue: int|null, total_conversions: int, revenue_currency: string, revenue_converted: bool, revenue_by_currency: array<string, int>}>
+     * @return list<array{rank: int, affiliate_id: string, affiliate_name: string, total_revenue: int, total_conversions: int, revenue_currency: string, revenue_converted: bool, revenue_by_currency: array<string, int>}>
      */
     private function performanceLeaderboard(
         CarbonImmutable $from,
@@ -329,7 +361,7 @@ final readonly class CalculatePerformanceBonuses implements PerformanceBonusCalc
                 ? mb_strtoupper(mb_trim($row->currency))
                 : $default;
 
-            $entries[$id]['by_currency'][$currency] = ($entries[$id]['by_currency'][$currency] ?? 0) + (int) $row->revenueMinor;
+            $entries[$id]['by_currency'][$currency] = RevenueVolume::addMinor($entries[$id]['by_currency'][$currency] ?? 0, $row->revenueMinor);
         }
 
         $networkCurrencies = [];
@@ -353,26 +385,14 @@ final readonly class CalculatePerformanceBonuses implements PerformanceBonusCalc
                 continue;
             }
 
-            $converted = app(CurrencyConverter::class)->totalMinor($entry['by_currency'], $default, $to);
+            $converted = RevenueVolume::measurableIn($entry['by_currency'], $default, $to);
 
             $entries[$id]['total_revenue'] = $converted;
             $entries[$id]['revenue_currency'] = $default;
-            $entries[$id]['revenue_converted'] = $converted !== null;
+            $entries[$id]['revenue_converted'] = true;
         }
 
         usort($entries, function (array $left, array $right): int {
-            if ($left['total_revenue'] === null && $right['total_revenue'] === null) {
-                return $left['affiliate_id'] <=> $right['affiliate_id'];
-            }
-
-            if ($left['total_revenue'] === null) {
-                return 1;
-            }
-
-            if ($right['total_revenue'] === null) {
-                return -1;
-            }
-
             return [$right['total_revenue'], $left['affiliate_id']] <=> [$left['total_revenue'], $right['affiliate_id']];
         });
 

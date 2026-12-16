@@ -180,7 +180,7 @@ $downlines = $service->descendants((string) $affiliate->getKey());
 $teamSales = $service->teamSales((string) $affiliate->getKey(), $from, $to);
 ```
 
-Revenue thresholds (team sales, rank metrics, volume tiers, program eligibility) measure volume in the affiliate's currency via `RevenueVolume`: legs convert when exchange rates exist, otherwise only the affiliate-currency leg counts. The top-performer leaderboard ranks raw sums when every affiliate earns one currency, and converts to `affiliates.currency.default` when currencies mix — entries without a rate sink below ranked ones and never earn the bonus.
+Revenue thresholds (team sales, rank metrics, volume tiers, program eligibility) use `RevenueVolume` with complete approved financial valuation at the relevant occurrence or period-end date. The host must bind `FinancialRevenueRateProvider` for cross-currency decisions; reporting rates never authorize financial thresholds. Missing evidence defers the affected calculation or denies eligibility, rather than counting a partial total. The top-performer leaderboard requires a comparable complete valuation for mixed currencies; missing evidence defers the ranking and prevents an incorrect award. See [Configuration](03-configuration.md).
 
 ## RankQualificationApi
 
@@ -329,7 +329,7 @@ $sources = $analyzer->analyzeBySource($from, $to);
 
 ## PerformanceBonusQueries
 
-Calculates performance bonuses and exposes owner-scoped leaderboards based on approved revenue. Posting is owned separately by `PerformanceBonusPosting`.
+Calculates performance bonuses and exposes owner-scoped leaderboards based on approved revenue. Posting is owned separately by `PerformanceBonusPosting`. Calculation captures each recipient's denomination explicitly (configured award amounts remain minor units of that recipient's currency). Posting requires currency and period and never substitutes the recipient's current currency. Ranked awards require a complete batch with unique positions and recipients. Every monthly bonus type requires a complete closed-month observation at posting; open-month or partial-month previews cannot later be reused as final terms. All ranked recipients are locked and validated before any credit; a stale candidate aborts the entire batch. Each accepted conversion stores the immutable complete ranking outcome with exact scope, period, currency and credited amounts. The first complete posted ranking freezes all subsequent ranked awards; corrections must be explicit financial adjustments, not another ranking run. An owner-period advisory lock and unique slot keys prevent concurrent or changed rankings from creating duplicate obligations.
 
 ```php
 use AIArmada\Affiliates\Features\Conversions\Api\PerformanceBonusQueries;

@@ -12,13 +12,18 @@ use Throwable;
  */
 final class BonusMonth
 {
+    public static function isClosed(CarbonImmutable $end): bool
+    {
+        return $end->lessThan(CarbonImmutable::now());
+    }
+
     /**
      * @return array{0: CarbonImmutable, 1: CarbonImmutable}|null
      */
     public static function parse(mixed $month): ?array
     {
         if ($month === null || $month === '') {
-            $now = CarbonImmutable::now();
+            $now = CarbonImmutable::now()->startOfMonth()->subMonth();
 
             return [$now->startOfMonth(), $now->endOfMonth()];
         }

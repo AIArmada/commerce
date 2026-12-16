@@ -209,7 +209,7 @@ are **not** read and would be silently ignored. The persisted row uses `value_mi
 
 ## Conversion Rates and Reporting Currency
 
-Every conversion stamps the exchange rate effective at `occurred_at` (`commission_rate_to_base` + `commission_rate_base`), so historical reports never shift when current rates move. Read the stamped base-currency value from the `AffiliateConversion` **model** (not the returned `AffiliateConversionData` DTO) with `baseCommissionMinor()`, or convert explicitly with an as-of date:
+Conversions stamp the reporting exchange rate effective at `occurred_at` when it is available and representable in the stored eight-decimal scale (`commission_rate_to_base` + `commission_rate_base`). Stamped rates are read as exact decimals, never floats. Missing or unrepresentable rates are not fabricated; unstamped reports require dated historical evidence. Current-rate edits do not replace a stored rate. Read the stamped base-currency value from the `AffiliateConversion` **model** (not the returned `AffiliateConversionData` DTO) with `baseCommissionMinor()`, or convert explicitly with an as-of date:
 
 ```php
 use AIArmada\CommerceSupport\Support\CurrencyConverter;

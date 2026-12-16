@@ -36,6 +36,7 @@ use AIArmada\Affiliates\Features\Programs\Api\ProgramMembershipReader;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramReferenceReader;
 use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
+use AIArmada\CommerceSupport\Support\MoneyNormalizer;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Carbon\CarbonImmutable;
@@ -250,8 +251,8 @@ final readonly class ExternalConversionLedger implements MerchantLedger, Verifie
 
             $companions = AffiliateConversion::query()->where('parent_conversion_id', $original->id)
                 ->where('conversion_type', 'adjustment')->lockForUpdate()->get();
-            $currentRevenue = $original->value_minor + (int) $companions->sum('value_minor');
-            $currentCommission = $original->commission_minor + (int) $companions->sum('commission_minor');
+            $currentRevenue = MoneyNormalizer::sumMinor([$original->value_minor, ...$companions->pluck('value_minor')->all()]);
+            $currentCommission = MoneyNormalizer::sumMinor([$original->commission_minor, ...$companions->pluck('commission_minor')->all()]);
             $schedule = $original->metadata['verified_service_schedule'] ?? null;
 
             if ($currentRevenue !== $evidence->previousRevenueMinor || ! is_array($schedule)) {
@@ -265,8 +266,8 @@ final readonly class ExternalConversionLedger implements MerchantLedger, Verifie
                 $evidence->scopeReference,
                 $evidence->externalReference,
                 $evidence->correctionReference,
-                $evidence->newRevenueMinor - $currentRevenue,
-                $target - $currentCommission,
+                MoneyNormalizer::subtractMinor($evidence->newRevenueMinor, $currentRevenue),
+                MoneyNormalizer::subtractMinor($target, $currentCommission),
                 'Independently verified service refund',
                 $evidence->eventType,
                 $evidence,
@@ -548,8 +549,8 @@ final readonly class ExternalConversionLedger implements MerchantLedger, Verifie
                 $child->assertNotReservedByOpenPayout();
             }
 
-            if ((int) $locked->value_minor + (int) $children->sum('value_minor') + $deltaRevenueMinor < 0
-                || (int) $locked->commission_minor + (int) $children->sum('commission_minor') + $deltaCommissionMinor < 0) {
+            if (MoneyNormalizer::sumMinor([$locked->value_minor, ...$children->pluck('value_minor')->all(), $deltaRevenueMinor]) < 0
+                || MoneyNormalizer::sumMinor([$locked->commission_minor, ...$children->pluck('commission_minor')->all(), $deltaCommissionMinor]) < 0) {
                 throw new InvalidArgumentException('An adjustment cannot reduce net conversion amounts below zero.');
             }
 

@@ -8,6 +8,8 @@ use AIArmada\Affiliates\Features\Identity\Api\AffiliateBonusCandidate;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateBonusReader;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\States\Active;
+use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -22,13 +24,22 @@ final readonly class ReadAffiliateBonusCandidates implements AffiliateBonusReade
         }
     }
 
-    public function currencies(array $ids): array
+    public function currencies(array $ids, bool $includeGlobal): array
     {
         $ids = array_values(array_unique(array_filter($ids, static fn (string $id): bool => Str::isUuid($id))));
         $currencies = [];
 
+        $query = Affiliate::query()->where('status', Active::$name)->whereCommercialPurpose();
+        $config = OwnerScopeConfigFactory::fromConfig('affiliates.owner');
+
+        if ($config->enabled) {
+            $owner = OwnerContext::resolveConfigured($config);
+            OwnerContext::assertResolvedOrExplicitGlobal($owner);
+            $query = OwnerQuery::applyToEloquentBuilder($query->withoutOwnerScope(), $owner, $includeGlobal);
+        }
+
         foreach (array_chunk($ids, 500) as $chunk) {
-            foreach ($this->eligible(false)->whereKey($chunk)->pluck('currency', 'id') as $id => $currency) {
+            foreach ((clone $query)->whereKey($chunk)->pluck('currency', 'id') as $id => $currency) {
                 $currencies[(string) $id] = $currency === null ? null : (string) $currency;
             }
         }

@@ -92,6 +92,7 @@ final readonly class UplineQuery
             return 0;
         }
 
+        $to ??= CarbonImmutable::now();
         $descendantIds = array_values($this->descendantPaths($affiliateId)->pluck('descendant_id')->map(static fn (mixed $id): string => (string) $id)->all());
         $reference = $affiliate->currency !== null && mb_trim($affiliate->currency) !== ''
             ? mb_strtoupper(mb_trim($affiliate->currency))

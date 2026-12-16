@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Affiliates\Features\Conversions\Queries;
 
 use AIArmada\Affiliates\Contracts\MerchantIdentity;
+use AIArmada\Affiliates\Exceptions\FinancialValuationUnavailable;
 use AIArmada\Affiliates\Features\Attribution\Api\AttributionReportingReader;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionReportingReader;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionReportRow;
@@ -20,10 +21,12 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
+use Brick\Math\Exception\IntegerOverflowException;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Collection;
+use InvalidArgumentException;
 use LogicException;
 use stdClass;
 use Throwable;
@@ -102,9 +105,11 @@ final readonly class ReadConversionReporting implements ConversionReportingReade
             })
             ->groupBy("{$affiliatesTable}.id", "{$affiliatesTable}.name", "{$conversionsTable}.commission_currency");
 
-        if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
+        $config = OwnerScopeConfigFactory::fromConfig('affiliates.owner');
+
+        if ($config->enabled) {
             $includeGlobal = $includeGlobal && ! OwnerScopeOverride::suppressIncludeGlobal();
-            $owner = OwnerContext::resolve();
+            $owner = OwnerContext::resolveConfigured($config);
             OwnerContext::assertResolvedOrExplicitGlobal(
                 $owner,
                 'Performance bonus queries require an owner context or explicit global context.',
@@ -126,7 +131,11 @@ final readonly class ReadConversionReporting implements ConversionReportingReade
             );
         }
 
-        return $this->project($query->get());
+        try {
+            return $this->project($query->get());
+        } catch (IntegerOverflowException | InvalidArgumentException $exception) {
+            throw new FinancialValuationUnavailable('Approved revenue aggregate is not representable.', previous: $exception);
+        }
     }
 
     public function byDay(DateTimeInterface $start, DateTimeInterface $end): array

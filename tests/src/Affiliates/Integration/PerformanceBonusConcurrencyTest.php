@@ -11,6 +11,7 @@ use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\States\Active;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 beforeEach(function (): void {
@@ -45,8 +46,9 @@ test('concurrent bonus awards do not create duplicate conversions', function ():
             'affiliate_name' => $this->affiliate->name,
             'bonus_type' => 'top_performer',
             'amount_minor' => 5000,
+            'currency' => 'USD',
             'reason' => 'Test bonus',
-            'metrics' => ['period' => '2026-07'],
+            'metrics' => ['period' => '2026-07', 'position' => 1, 'observed_from' => CarbonImmutable::parse('2026-07-01')->startOfMonth()->format('Y-m-d\TH:i:s.uP'), 'observed_until' => CarbonImmutable::parse('2026-07-01')->endOfMonth()->format('Y-m-d\TH:i:s.uP')],
         ],
     ];
 
@@ -68,8 +70,9 @@ test('bonus awards are atomic under concurrent load', function (): void {
             'affiliate_name' => $this->affiliate->name,
             'bonus_type' => 'top_performer',
             'amount_minor' => 5000,
+            'currency' => 'USD',
             'reason' => 'Atomic test',
-            'metrics' => [],
+            'metrics' => ['period' => '2026-07', 'position' => 1, 'observed_from' => CarbonImmutable::parse('2026-07-01')->startOfMonth()->format('Y-m-d\TH:i:s.uP'), 'observed_until' => CarbonImmutable::parse('2026-07-01')->endOfMonth()->format('Y-m-d\TH:i:s.uP')],
         ],
     ];
 

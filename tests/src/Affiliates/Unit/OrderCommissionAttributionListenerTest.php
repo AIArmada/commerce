@@ -2,10 +2,13 @@
 
 declare(strict_types=1);
 
+use AIArmada\Affiliates\Contracts\FinancialRevenueRateProvider;
 use AIArmada\Affiliates\Enums\ProgramStatus;
+use AIArmada\Affiliates\Exceptions\FinancialValuationUnavailable;
 use AIArmada\Affiliates\Features\Attribution\Api\CartAttribution;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use AIArmada\Affiliates\Features\Commissions\Models\AffiliateCommissionPromotion;
+use AIArmada\Affiliates\Features\Commissions\Models\AffiliateVolumeTier;
 use AIArmada\Affiliates\Features\Conversions\Actions\RecordAffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateBalance;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
@@ -14,9 +17,11 @@ use AIArmada\Affiliates\Features\Fraud\Api\FraudAssessment;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\States\Active;
+use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\Orders\Events\CommissionAttributionRequired;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Orders\States\Processing as OrderProcessing;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -504,4 +509,94 @@ it('does not attribute an unpaid order even when a raw attribution event is disp
 
     expect($order->fresh()->commission_attributed_at)->not->toBeNull()
         ->and(AffiliateConversion::query()->count())->toBe(1);
+});
+
+it('defers mixed-currency commission posting atomically and replays accepted obligations without repricing', function (): void {
+    $affiliate = Affiliate::create([
+        'code' => 'FX-POSTING',
+        'name' => 'Financial posting affiliate',
+        'status' => Active::class,
+        'commission_type' => 'percentage',
+        'commission_rate' => 1000,
+        'currency' => 'USD',
+    ]);
+    $program = AffiliateProgram::create([
+        'name' => 'Financial posting program',
+        'status' => ProgramStatus::Active,
+        'commission_type' => 'percentage',
+        'default_commission_rate_basis_points' => 1000,
+        'currency' => 'USD',
+    ]);
+    $at = CarbonImmutable::parse('2026-06-20 12:00:00');
+    AffiliateVolumeTier::create([
+        'program_id' => $program->id,
+        'name' => 'Financial tier',
+        'min_volume_minor' => 150000,
+        'commission_rate_basis_points' => 2000,
+        'currency' => 'USD',
+    ]);
+    $promotion = AffiliateCommissionPromotion::create([
+        'program_id' => $program->id,
+        'name' => 'Financial promotion',
+        'bonus_type' => 'flat',
+        'bonus_value' => 500,
+        'starts_at' => $at->subDay(),
+        'ends_at' => $at->addDay(),
+        'max_uses' => 3,
+    ]);
+
+    foreach (['USD' => 60000, 'MYR' => 470000] as $currency => $amount) {
+        AffiliateConversion::create([
+            'affiliate_id' => $affiliate->id,
+            'affiliate_code' => $affiliate->code,
+            'affiliate_program_id' => $program->id,
+            'external_reference' => 'FX-HISTORY-' . $currency,
+            'subtotal_minor' => $amount,
+            'value_minor' => $amount,
+            'commission_minor' => 0,
+            'commission_currency' => $currency,
+            'status' => 'approved',
+            'occurred_at' => $at->subDay(),
+        ]);
+    }
+
+    $cart = app('cart')->getCurrentCart();
+    app(CartAttribution::class)->attach((string) $affiliate->getKey(), $cart);
+    $cart->add('fx-posting-item', 'Order item', 100.00, 1);
+    $payload = [
+        'affiliate_id' => $affiliate->id,
+        'affiliate_program_id' => $program->id,
+        'external_reference' => 'FX-POSTING-ORDER',
+        'subtotal' => 10000,
+        'total' => 10000,
+        'commission_currency' => 'USD',
+        'occurred_at' => $at,
+    ];
+
+    $record = app(RecordAffiliateConversion::class);
+    expect(fn () => $record->record($cart, $payload))->toThrow(FinancialValuationUnavailable::class)
+        ->and(AffiliateConversion::query()->where('external_reference', 'FX-POSTING-ORDER')->count())->toBe(0)
+        ->and($promotion->refresh()->current_uses)->toBe(0);
+
+    app()->instance(FinancialRevenueRateProvider::class, new class implements FinancialRevenueRateProvider
+    {
+        public function rate(string $from, string $to, DateTimeInterface $asOf, ?RecordReference $owner): ?string
+        {
+            return $from === 'MYR' && $to === 'USD' && $asOf->format('Y-m-d') === '2026-06-20'
+                ? '0.2127659574468085106382978723404255'
+                : null;
+        }
+    });
+
+    $first = $record->record($cart, $payload);
+    expect($first)->not->toBeNull()
+        ->and(AffiliateConversion::query()->where('external_reference', 'FX-POSTING-ORDER')->sole()->commission_minor)->toBe(2500)
+        ->and($promotion->refresh()->current_uses)->toBe(1);
+
+    app()->forgetInstance(FinancialRevenueRateProvider::class);
+    $retry = $record->record($cart, $payload);
+    expect($retry?->id)->toBe($first?->id)
+        ->and(AffiliateConversion::query()->where('external_reference', 'FX-POSTING-ORDER')->count())->toBe(1)
+        ->and(AffiliateConversion::query()->where('external_reference', 'FX-POSTING-ORDER')->sole()->commission_minor)->toBe(2500)
+        ->and($promotion->refresh()->current_uses)->toBe(1);
 });

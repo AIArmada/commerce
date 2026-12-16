@@ -164,7 +164,9 @@ it('honors the caller include global flag instead of overriding it from config',
     expect($scoped)->toHaveCount(1)
         ->and($scoped[0]['affiliate_id'])->toBe($scopedAffiliate->id)
         ->and($withGlobal)->toHaveCount(2)
-        ->and($withGlobal[0]['affiliate_id'])->toBe($globalAffiliate->id);
+        ->and($withGlobal[0]['affiliate_id'])->toBe($globalAffiliate->id)
+        ->and($withGlobal[0]['currency'])->toBe('USD')
+        ->and($withGlobal[1]['currency'])->toBe('USD');
 
     $suppressed = OwnerContext::withOwner($owner, fn (): mixed => OwnerScopeOverride::withoutIncludeGlobal(
         fn (): array => $engine->calculatePerformanceBonuses(CommissionRuleType::TopPerformer->value, $from, $to, true),

@@ -17,10 +17,16 @@ use AIArmada\Affiliates\Features\Conversions\States\ReversedConversion;
 use AIArmada\Affiliates\Features\Payouts\Api\PayoutAccountingReader;
 use AIArmada\Affiliates\Support\PayerReference;
 use AIArmada\CommerceSupport\Contracts\ExchangeRateProvider;
+use AIArmada\CommerceSupport\Contracts\ExchangeRateTableProvider;
+use AIArmada\CommerceSupport\Support\CurrencyConverter;
+use AIArmada\CommerceSupport\Support\CurrencyMinorMath;
+use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
+use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -62,7 +68,7 @@ use Spatie\ModelStates\HasStates;
  * @property int $commission_minor
  * @property int $held_minor
  * @property string $commission_currency
- * @property float|null $commission_rate_to_base
+ * @property string|null $commission_rate_to_base
  * @property string|null $commission_rate_base
  * @property ConversionStatus $status
  * @property string|null $source_scope
@@ -230,6 +236,17 @@ class AffiliateConversion extends Model
     protected static function booted(): void
     {
         static::updating(function (self $conversion): void {
+            if ($conversion->isDirty('performance_bonus_key')) {
+                throw new LogicException('Performance bonus identity is immutable.');
+            }
+
+            if ($conversion->getOriginal('performance_bonus_key') !== null && ($conversion->isDirty(['affiliate_id', 'owner_type', 'owner_id', 'external_reference', 'occurred_at', 'commission_minor', 'commission_currency', 'value_minor', 'subtotal_minor'])
+                || ($conversion->metadata['bonus_type'] ?? null) !== ($conversion->getOriginal('metadata')['bonus_type'] ?? null)
+                || ($conversion->metadata['metrics'] ?? null) !== ($conversion->getOriginal('metadata')['metrics'] ?? null)
+                || ($conversion->metadata['ranking_outcome'] ?? null) !== ($conversion->getOriginal('metadata')['ranking_outcome'] ?? null))) {
+                throw new LogicException('Accepted performance bonus terms are immutable.');
+            }
+
             if ($conversion->isDirty('verified_correction_key')) {
                 throw new LogicException('Verified correction identity is immutable.');
             }
@@ -259,6 +276,12 @@ class AffiliateConversion extends Model
 
             if ($conversion->isDirty(['participation_grant_id', 'accepted_external_leg_id']) || ($conversion->accepted_external_leg_id !== null && $conversion->isDirty(['affiliate_id', 'affiliate_program_id', 'affiliate_link_id', 'affiliate_promotion_code_id', 'source_scope', 'source_ref', 'external_reference', 'event_type', 'origin', 'idempotency_key', 'owner_id', 'owner_type', 'occurred_at']))) {
                 throw new LogicException('Accepted external participation identity is immutable.');
+            }
+        });
+
+        static::deleting(function (self $conversion): void {
+            if ($conversion->performance_bonus_key !== null) {
+                throw new LogicException('Accepted performance bonus records require financial correction, not deletion.');
             }
         });
 
@@ -340,7 +363,7 @@ class AffiliateConversion extends Model
             'paid_at' => 'immutable_datetime',
             'value_minor' => 'integer',
             'held_minor' => 'integer',
-            'commission_rate_to_base' => 'float',
+            'commission_rate_to_base' => 'decimal:8',
             'status' => ConversionStatus::class,
         ];
     }
@@ -356,19 +379,37 @@ class AffiliateConversion extends Model
         $minor = (int) ($this->commission_minor ?? 0);
         $currency = mb_strtoupper((string) ($this->commission_currency ?? ''));
 
-        if ($this->commission_rate_to_base !== null && is_string($this->commission_rate_base)) {
-            return (int) round($minor * (float) $this->commission_rate_to_base);
+        if ($this->commission_rate_to_base !== null) {
+            if ($this->commission_rate_base === null || mb_trim($this->commission_rate_base) === '') {
+                return null;
+            }
+
+            $base = MoneyFormatter::normalizeCurrency($this->commission_rate_base);
+
+            if (MoneyFormatter::normalizeCurrency($currency) === $base) {
+                return $minor;
+            }
+
+            return CurrencyMinorMath::convert($minor, $currency, $base, $this->commission_rate_to_base);
         }
 
-        $base = app(ExchangeRateProvider::class)->baseCurrency();
+        $provider = app(ExchangeRateProvider::class);
+        $provider = self::snapshotProvider($provider);
+        $base = $provider->baseCurrency();
 
         if ($currency === $base) {
             return $minor;
         }
 
-        $rate = app(ExchangeRateProvider::class)->rate($currency, $base, $this->occurredAt());
+        $occurredAt = $this->occurredAt();
 
-        return $rate === null ? null : (int) round($minor * $rate);
+        if ($occurredAt === null) {
+            return null;
+        }
+
+        $rate = $provider->rate($currency, $base, $occurredAt);
+
+        return $rate === null ? null : CurrencyConverter::convertAtRate($minor, $currency, $base, $rate);
     }
 
     public function isRejected(): bool
@@ -468,23 +509,41 @@ class AffiliateConversion extends Model
         }
 
         $provider = app(ExchangeRateProvider::class);
+        $provider = self::snapshotProvider($provider);
         $base = $provider->baseCurrency();
 
         if ($currency === $base) {
-            $conversion->commission_rate_to_base = 1.0;
+            $conversion->commission_rate_to_base = '1.00000000';
             $conversion->commission_rate_base = $base;
 
             return;
         }
 
-        $rate = $provider->rate($currency, $base, $conversion->occurredAt());
+        $occurredAt = $conversion->occurredAt();
 
-        if ($rate === null) {
+        if ($occurredAt === null) {
             return;
         }
 
-        $conversion->commission_rate_to_base = $rate;
+        $rate = $provider->rate($currency, $base, $occurredAt);
+
+        if ($rate === null || ! is_finite($rate) || $rate <= 0) {
+            return;
+        }
+
+        $stored = BigDecimal::of((string) $rate)->toScale(8, RoundingMode::HalfUp);
+
+        if (! $stored->isPositive() || $stored->isGreaterThanOrEqualTo('1000000000000')) {
+            return;
+        }
+
+        $conversion->commission_rate_to_base = (string) $stored;
         $conversion->commission_rate_base = $base;
+    }
+
+    private static function snapshotProvider(ExchangeRateProvider $provider): ExchangeRateProvider
+    {
+        return $provider instanceof ExchangeRateTableProvider ? $provider->snapshot() : $provider;
     }
 
     private function occurredAt(): ?CarbonInterface

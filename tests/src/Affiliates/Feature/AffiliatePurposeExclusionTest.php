@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Affiliates\Data\AffiliateConversionData;
+use AIArmada\Affiliates\Exceptions\FinancialValuationUnavailable;
 use AIArmada\Affiliates\Features\Conversions\Actions\AllocateUplineCommissions;
 use AIArmada\Affiliates\Features\Conversions\Actions\ApplyConversionAccounting;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionMaturity;
@@ -222,22 +223,22 @@ test('performance bonus awards skip purpose-tagged affiliates', function (): voi
             'affiliate_id' => (string) $commercial->getKey(),
             'bonus_type' => 'top_performer',
             'amount_minor' => 1000,
+            'currency' => 'USD',
             'reason' => 'purpose exclusion test',
-            'metrics' => ['period' => '2026-10'],
+            'metrics' => ['period' => '2026-10', 'position' => 1, 'observed_from' => CarbonImmutable::parse('2026-10-01')->startOfMonth()->format('Y-m-d\TH:i:s.uP'), 'observed_until' => CarbonImmutable::parse('2026-10-01')->endOfMonth()->format('Y-m-d\TH:i:s.uP')],
         ],
         [
             'affiliate_id' => (string) $tagged->getKey(),
             'bonus_type' => 'top_performer',
             'amount_minor' => 1000,
+            'currency' => 'USD',
             'reason' => 'purpose exclusion test',
-            'metrics' => ['period' => '2026-10'],
+            'metrics' => ['period' => '2026-10', 'position' => 2, 'observed_from' => CarbonImmutable::parse('2026-10-01')->startOfMonth()->format('Y-m-d\TH:i:s.uP'), 'observed_until' => CarbonImmutable::parse('2026-10-01')->endOfMonth()->format('Y-m-d\TH:i:s.uP')],
         ],
     ];
 
-    $awarded = app(PerformanceBonusPosting::class)->award($bonuses);
-
-    expect($awarded)->toBe(1)
-        ->and(AffiliateConversion::query()->where('affiliate_id', $commercial->getKey())->whereNotNull('performance_bonus_key')->exists())->toBeTrue()
+    expect(fn (): int => app(PerformanceBonusPosting::class)->award($bonuses))->toThrow(FinancialValuationUnavailable::class)
+        ->and(AffiliateConversion::query()->where('affiliate_id', $commercial->getKey())->whereNotNull('performance_bonus_key')->exists())->toBeFalse()
         ->and(AffiliateConversion::query()->where('affiliate_id', $tagged->getKey())->whereNotNull('performance_bonus_key')->exists())->toBeFalse();
 });
 

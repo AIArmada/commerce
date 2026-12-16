@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Affiliates\Features\Programs\Queries;
 
+use AIArmada\Affiliates\Exceptions\FinancialValuationUnavailable;
 use AIArmada\Affiliates\Features\Attribution\Api\TrackingLinkReader;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfile;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
@@ -12,6 +13,7 @@ use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramTier;
 use AIArmada\Affiliates\Support\RevenueVolume;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Collection;
 
@@ -24,7 +26,11 @@ final readonly class ProgramTierQualificationQuery implements TierQualificationR
         $program = AffiliateProgram::query()->findOrFail($programId);
         $tier = AffiliateProgramTier::query()->where('program_id', $program->getKey())->orderBy('level')->withoutGlobalScope('program_owner')->whereKey($tierId)->firstOrFail();
 
-        return $this->best($affiliate, $program, collect([$tier])) !== null;
+        try {
+            return $this->best($affiliate, $program, collect([$tier])) !== null;
+        } catch (FinancialValuationUnavailable) {
+            return false;
+        }
     }
 
     /** @param Collection<int, AffiliateProgramTier> $tiers */
@@ -34,11 +40,13 @@ final readonly class ProgramTierQualificationQuery implements TierQualificationR
             return null;
         }
 
+        $asOf = CarbonImmutable::now();
         $totals = app(TrackingLinkReader::class)->programVolume(
             $affiliate->reference->id,
             (string) $program->getKey(),
             $affiliate->currency !== null && mb_trim($affiliate->currency) !== '' ? mb_strtoupper(mb_trim($affiliate->currency)) : RevenueVolume::default(),
             approvedOnly: true,
+            until: $asOf,
         );
 
         $count = $totals->count;
@@ -51,7 +59,7 @@ final readonly class ProgramTierQualificationQuery implements TierQualificationR
             }
 
             $currency = $tier->revenueCurrency();
-            $revenue[$currency] ??= RevenueVolume::measurableIn($volume, $currency);
+            $revenue[$currency] ??= RevenueVolume::measurableIn($volume, $currency, $asOf);
 
             if ($revenue[$currency] >= $tier->min_revenue) {
                 return $tier;

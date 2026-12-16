@@ -304,8 +304,10 @@ it('reads bonus preview currencies only for eligible affiliates in the current o
     config()->set('affiliates.owner.include_global', true);
 
     OwnerContext::withOwner($owner, function () use ($owned, $foreign, $global): void {
-        expect(app(AffiliateBonusReader::class)->currencies([
-            $owned->id, $foreign->id, $global->id, $owned->id, 'invalid',
-        ]))->toBe([$owned->id => 'USD']);
+        $reader = app(AffiliateBonusReader::class);
+        $ids = [$owned->id, $foreign->id, $global->id, $owned->id, 'invalid'];
+
+        expect($reader->currencies($ids, false))->toBe([$owned->id => 'USD'])
+            ->and($reader->currencies($ids, true))->toEqual([$owned->id => 'USD', $global->id => 'EUR']);
     });
 });

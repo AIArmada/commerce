@@ -139,6 +139,7 @@ test('performance leaderboard breaks revenue ties by affiliate id', function ():
         'topPerformerEnabled' => true,
         'topPerformerPositions' => [1 => 5000, 2 => 2500],
         'topPerformerMinRevenue' => 0,
+        'topPerformerMinRevenueCurrency' => 'USD',
     ]);
 
     $affiliates = [
