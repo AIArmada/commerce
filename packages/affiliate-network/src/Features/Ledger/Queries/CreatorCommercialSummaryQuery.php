@@ -9,12 +9,15 @@ use AIArmada\AffiliateNetwork\Data\CreatorCommercialSummary;
 use AIArmada\AffiliateNetwork\Data\CreatorEarningsBreakdown;
 use AIArmada\AffiliateNetwork\Data\CreatorEarningsStatement;
 use AIArmada\AffiliateNetwork\Data\CreatorObligationReconciliation;
+use AIArmada\AffiliateNetwork\Data\CreatorPayoutEvidence;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Data\PayoutOperator;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\CreatorPayment;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Platform\LedgerSourceRef;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
+use InvalidArgumentException;
 use RuntimeException;
 
 final readonly class CreatorCommercialSummaryQuery
@@ -135,109 +138,176 @@ final readonly class CreatorCommercialSummaryQuery
         }
 
         $roots = $query->get();
-        $rootIds = $roots->map(static fn (NetworkConversionLeg $leg): string => (string) $leg->getKey())->all();
-        $adjustments = $rootIds === [] ? collect() : NetworkConversionLeg::query()
-            ->withoutGlobalScopes()
-            ->whereIn('parent_leg_id', $rootIds)
-            ->where(static fn ($query) => $query
-                ->where(static fn ($q) => $q->where('status', LegStatus::Posted->value)->whereNotNull('adjustment_sequence'))
-                ->orWhere(static fn ($q) => $q->where('status', LegStatus::Reversed->value)->whereNull('adjustment_sequence')))
-            ->get()
-            ->groupBy('parent_leg_id');
-        $manualPayments = $rootIds === [] ? collect() : CreatorPayment::query()
-            ->withoutOwnerScope()
-            ->where('affiliate_id', $affiliateId)
-            ->whereIn('leg_id', $rootIds)
-            ->get()
-            ->groupBy('leg_id');
+        $rootIds = $roots->modelKeys();
+        $adjustments = $this->childrenFor($rootIds);
+        $manualPayments = $this->paymentsFor($affiliateId, $rootIds);
         $result = [];
+        $now = CarbonImmutable::now();
 
         foreach ($roots as $root) {
-            $currencyCode = mb_strtoupper((string) $root->commission_currency);
             $rootKey = (string) $root->getKey();
-            $net = (int) $root->payout_minor;
+            $children = $adjustments->get($rootKey, collect())->filter(fn (NetworkConversionLeg $child): bool => $this->matchesRoot($child, $root));
+            $payments = $manualPayments->get($rootKey, collect());
+            $ledgerEvidence = $root->payout_operator === PayoutOperator::AffiliateLedger
+                ? $this->ledgerEvidenceFor($root, $now)
+                : [];
 
-            foreach ($adjustments->get($rootKey, collect()) as $adjustment) {
-                if (mb_strtoupper((string) $adjustment->commission_currency) === $currencyCode) {
-                    $net += (int) $adjustment->payout_minor;
-                }
-            }
-
-            $isAffiliateLedger = $root->payout_operator === PayoutOperator::AffiliateLedger;
-            $paidUnknown = false;
-            $paid = 0;
-            $grossPaid = 0;
-            $refunded = 0;
-            $references = [];
-
-            if ($isAffiliateLedger) {
-                $sourceReference = LedgerSourceRef::forLeg($root->link_id, $root->coupon_code, (string) $root->offer_id, $root->site_id);
-                $readerEvidence = $this->payoutEvidence?->payoutsForObligation($affiliateId, $rootKey, (string) $root->external_reference, $currencyCode, $sourceReference, $root->managed_program_id);
-
-                if ($readerEvidence === null) {
-                    $paidUnknown = true;
-                }
-
-                foreach ($readerEvidence ?? [] as $evidence) {
-                    if ($evidence->currency === $currencyCode && $evidence->legId === $rootKey) {
-                        $paid += $evidence->amountMinor;
-                        $grossPaid += max(0, $evidence->amountMinor);
-                        $refunded += min(0, $evidence->amountMinor);
-                        $references[] = $evidence->reference;
-                    }
-                }
-            } else {
-                foreach ($manualPayments->get($rootKey, collect()) as $payment) {
-                    if ($payment->matchesLeg($root)) {
-                        $paid += (int) $payment->amount_minor;
-                        $grossPaid += (int) $payment->amount_minor;
-                        $references[] = (string) $payment->reference;
-                    }
-                }
-            }
-
-            $tracked = in_array($root->status, [LegStatus::Pending, LegStatus::Posted, LegStatus::Reversed], true);
-            $entitlement = $tracked ? max(0, $net) : 0;
-            $net = $entitlement;
-            $openStatus = in_array($root->status, [LegStatus::Pending, LegStatus::Posted], true);
-            $allocatedPaid = $paid;
-            $outstanding = $openStatus ? max(0, $net - $paid) : 0;
-            $overpaid = $tracked ? max(0, $paid - $net) : 0;
-            $bucket = match (true) {
-                $root->status === LegStatus::Pending => 'pending',
-                $root->status === LegStatus::Posted && $root->fulfilled_at === null => 'payable',
-                $root->status === LegStatus::Posted => 'ledger_fulfilled',
-                $root->status === LegStatus::Reversed => 'reversed',
-                $root->status === LegStatus::Superseded => 'superseded',
-                default => 'provisional',
-            };
-
-            $result[] = new CreatorObligationReconciliation(
-                legId: $rootKey,
-                siteId: (string) $root->site_id,
-                offerId: (string) $root->offer_id,
-                affiliateId: (string) $root->affiliate_id,
-                currency: $currencyCode,
-                payoutOperator: $root->payout_operator,
-                statusBucket: $bucket,
-                commissionMinor: (int) $root->commission_minor,
-                netPayoutMinor: $net,
-                verifiedPaidMinor: $allocatedPaid,
-                outstandingMinor: $outstanding,
-                partialPaid: $openStatus && $paid > 0 && $paid < $net,
-                occurredAt: $root->occurred_at,
-                fulfilledAt: $root->fulfilled_at,
-                agreementId: $root->agreement_id,
-                agreementVersion: $root->agreement_version,
-                paymentReferences: $references,
-                paidEvidenceUnknown: $paidUnknown,
-                grossPaidMinor: $grossPaid,
-                refundedMinor: $refunded,
-                overpaidMinor: $overpaid,
-            );
+            $result[] = $this->reconcile($root, $children, $payments, $ledgerEvidence, $now);
         }
 
         return $result;
+    }
+
+    /**
+     * @param  list<string>  $rootIds
+     * @return Collection<string, Collection<int, NetworkConversionLeg>>
+     */
+    private function childrenFor(array $rootIds): Collection
+    {
+        return NetworkConversionLeg::query()
+            ->withoutGlobalScopes()
+            ->whereIn('parent_leg_id', $rootIds)
+            ->whereIn('status', [LegStatus::Pending->value, LegStatus::Posted->value, LegStatus::Reversed->value])
+            ->get()
+            ->groupBy('parent_leg_id');
+    }
+
+    /** @param list<string> $rootIds
+     * @return Collection<string, Collection<int, CreatorPayment>>
+     */
+    private function paymentsFor(string $affiliateId, array $rootIds): Collection
+    {
+        return CreatorPayment::query()->withoutOwnerScope()
+            ->where('affiliate_id', $affiliateId)
+            ->whereIn('leg_id', $rootIds)
+            ->get()->groupBy('leg_id');
+    }
+
+    private function matchesRoot(NetworkConversionLeg $child, NetworkConversionLeg $root): bool
+    {
+        return $child->parent_leg_id === (string) $root->getKey()
+            && $child->affiliate_id === $root->affiliate_id
+            && $child->site_id === $root->site_id
+            && $child->offer_id === $root->offer_id
+            && $child->commission_currency === $root->commission_currency
+            && $child->payout_operator === $root->payout_operator
+            && ($child->adjustment_sequence !== null || ($child->status === LegStatus::Reversed && ($child->metadata['reverses_id'] ?? null) === (string) $root->getKey()));
+    }
+
+    /** @return list<CreatorPayoutEvidence>|null */
+    private function ledgerEvidenceFor(NetworkConversionLeg $root, CarbonImmutable $cutoff): ?array
+    {
+        $rootKey = (string) $root->getKey();
+        $currency = mb_strtoupper($root->commission_currency);
+        $sourceReference = LedgerSourceRef::forLeg($root->link_id, $root->coupon_code, (string) $root->offer_id, $root->site_id);
+        $evidence = $this->payoutEvidence?->payoutsForObligation($root->affiliate_id, $rootKey, $root->external_reference, $currency, $sourceReference, $root->managed_program_id, $cutoff);
+
+        if ($evidence === null) {
+            return null;
+        }
+
+        $valid = [];
+
+        foreach ($evidence as $item) {
+            if ($item->legId !== $rootKey || $item->currency !== $currency || $item->externalReference !== $root->external_reference
+                || $item->paidAt->lt($root->occurred_at) || $item->paidAt->isFuture() || mb_trim($item->reference) === '') {
+                return null;
+            }
+
+            if ($item->paidAt->lte($cutoff)) {
+                $valid[] = $item;
+            }
+        }
+
+        return $valid;
+    }
+
+    /**
+     * @param  Collection<int, NetworkConversionLeg>  $children
+     * @param  Collection<int, CreatorPayment>  $payments
+     * @param  list<CreatorPayoutEvidence>|null  $ledgerEvidence
+     */
+    private function reconcile(NetworkConversionLeg $root, Collection $children, Collection $payments, ?array $ledgerEvidence, CarbonImmutable $cutoff): CreatorObligationReconciliation
+    {
+        $rootKey = (string) $root->getKey();
+        $status = $root->status;
+        $net = (int) $root->payout_minor;
+        $reversed = false;
+
+        foreach ($children as $child) {
+            if ($child->occurred_at->lte($cutoff)) {
+                $net += (int) $child->payout_minor;
+                $reversed = $reversed || ($child->adjustment_sequence === null && $child->status === LegStatus::Reversed);
+            }
+        }
+
+        if ($status === LegStatus::Reversed && ! $reversed) {
+            $status = $root->locked_at === null ? LegStatus::Pending : LegStatus::Posted;
+        }
+
+        if ($status === LegStatus::Posted && $root->locked_at !== null && $root->locked_at->gt($cutoff)) {
+            $status = LegStatus::Pending;
+        }
+
+        $paid = 0;
+        $grossPaid = 0;
+        $refunded = 0;
+        $references = [];
+
+        if ($root->payout_operator === PayoutOperator::AffiliateLedger) {
+            foreach ($ledgerEvidence ?? [] as $evidence) {
+                if ($evidence->paidAt->lte($cutoff)) {
+                    $paid += $evidence->amountMinor;
+                    $grossPaid += max(0, $evidence->amountMinor);
+                    $refunded += min(0, $evidence->amountMinor);
+                    $references[] = $evidence->reference;
+                }
+            }
+        } else {
+            foreach ($payments as $payment) {
+                if ($payment->matchesLeg($root) && $payment->confirmed_at->lte($cutoff)) {
+                    $paid += $payment->amount_minor;
+                    $grossPaid += $payment->amount_minor;
+                    $references[] = $payment->reference;
+                }
+            }
+        }
+
+        $tracked = in_array($status, [LegStatus::Pending, LegStatus::Posted, LegStatus::Reversed], true);
+        $net = $tracked ? max(0, $net) : 0;
+        $openStatus = in_array($status, [LegStatus::Pending, LegStatus::Posted], true);
+        $fulfilledAt = $root->fulfilled_at !== null && $root->fulfilled_at->lte($cutoff) ? $root->fulfilled_at : null;
+        $bucket = match ($status) {
+            LegStatus::Pending => 'pending',
+            LegStatus::Posted => $fulfilledAt === null ? 'payable' : 'ledger_fulfilled',
+            LegStatus::Reversed => 'reversed',
+            LegStatus::Superseded => 'superseded',
+            default => 'provisional',
+        };
+
+        return new CreatorObligationReconciliation(
+            legId: $rootKey,
+            siteId: (string) $root->site_id,
+            offerId: (string) $root->offer_id,
+            affiliateId: (string) $root->affiliate_id,
+            currency: mb_strtoupper($root->commission_currency),
+            payoutOperator: $root->payout_operator,
+            statusBucket: $bucket,
+            commissionMinor: (int) $root->commission_minor,
+            netPayoutMinor: $net,
+            verifiedPaidMinor: $paid,
+            outstandingMinor: $openStatus ? max(0, $net - $paid) : 0,
+            partialPaid: $openStatus && $paid > 0 && $paid < $net,
+            occurredAt: $root->occurred_at,
+            fulfilledAt: $fulfilledAt,
+            agreementId: $root->agreement_id,
+            agreementVersion: $root->agreement_version,
+            paymentReferences: $references,
+            paidEvidenceUnknown: $root->payout_operator === PayoutOperator::AffiliateLedger && $ledgerEvidence === null,
+            grossPaidMinor: $grossPaid,
+            refundedMinor: $refunded,
+            overpaidMinor: $tracked ? max(0, $paid - $net) : 0,
+        );
     }
 
     /**
@@ -283,34 +353,38 @@ final readonly class CreatorCommercialSummaryQuery
 
     public function statementForPeriod(string $affiliateId, string $currency, CarbonImmutable $periodStart, CarbonImmutable $periodEnd): CreatorEarningsStatement
     {
+        if ($periodStart->gt($periodEnd)) {
+            throw new InvalidArgumentException('Statement period start must not follow its end.');
+        }
+
         $currency = mb_strtoupper($currency);
-        $legs = NetworkConversionLeg::query()
+        $roots = NetworkConversionLeg::query()
             ->where('affiliate_id', $affiliateId)
-            ->get()
-            ->filter(static fn (NetworkConversionLeg $leg): bool => mb_strtoupper((string) $leg->commission_currency) === $currency);
-        $effective = static fn (NetworkConversionLeg $leg): bool => ! in_array($leg->status, [LegStatus::Provisional, LegStatus::Superseded], true);
-        $roots = $legs->filter(static fn (NetworkConversionLeg $leg): bool => $leg->parent_leg_id === null && $effective($leg));
-        $children = $legs->filter(static fn (NetworkConversionLeg $leg): bool => $leg->parent_leg_id !== null && $effective($leg))->groupBy('parent_leg_id');
-        $payments = CreatorPayment::query()->withoutOwnerScope()
-            ->where('affiliate_id', $affiliateId)
-            ->where('currency', $currency)
-            ->whereIn('leg_id', $roots->modelKeys())
-            ->get()->groupBy('leg_id');
+            ->whereNull('parent_leg_id')
+            ->where('commission_currency', $currency)
+            ->where('occurred_at', '<=', $periodEnd)
+            ->whereNotIn('status', [LegStatus::Provisional->value, LegStatus::Superseded->value])
+            ->get();
+        $rootIds = $roots->modelKeys();
+        $children = $this->childrenFor($rootIds);
+        $payments = $this->paymentsFor($affiliateId, $rootIds);
         $ledgerEvidence = [];
 
         foreach ($roots as $root) {
+            $rootKey = (string) $root->getKey();
+            $children->put($rootKey, $children->get($rootKey, collect())->filter(fn (NetworkConversionLeg $child): bool => $this->matchesRoot($child, $root)));
+
             if ($root->payout_operator !== PayoutOperator::AffiliateLedger) {
                 continue;
             }
 
-            $sourceReference = LedgerSourceRef::forLeg($root->link_id, $root->coupon_code, (string) $root->offer_id, $root->site_id);
-            $evidence = $this->payoutEvidence?->payoutsForObligation($affiliateId, (string) $root->getKey(), (string) $root->external_reference, $currency, $sourceReference, $root->managed_program_id, $periodEnd);
+            $evidence = $this->ledgerEvidenceFor($root, $periodEnd);
 
             if ($evidence === null) {
                 throw new RuntimeException('AffiliateLedger payout evidence cannot be attested for statement period edges.');
             }
 
-            $ledgerEvidence[(string) $root->getKey()] = $evidence;
+            $ledgerEvidence[$rootKey] = $evidence;
         }
 
         $before = static fn (CarbonImmutable $at, CarbonImmutable $cutoff, bool $inclusive): bool => $inclusive ? $at->lte($cutoff) : $at->lt($cutoff);
@@ -406,10 +480,16 @@ final readonly class CreatorCommercialSummaryQuery
             }
         }
 
-        $periodObligations = array_values(array_filter(
-            $this->obligations($affiliateId, $currency),
-            static fn (CreatorObligationReconciliation $obligation): bool => $obligation->occurredAt->betweenIncluded($periodStart, $periodEnd),
-        ));
+        $periodObligations = [];
+
+        foreach ($roots as $root) {
+            if (! $root->occurred_at->betweenIncluded($periodStart, $periodEnd)) {
+                continue;
+            }
+
+            $rootKey = (string) $root->getKey();
+            $periodObligations[] = $this->reconcile($root, $children->get($rootKey, collect()), $payments->get($rootKey, collect()), $ledgerEvidence[$rootKey] ?? [], $periodEnd);
+        }
 
         return new CreatorEarningsStatement(
             affiliateId: $affiliateId,
