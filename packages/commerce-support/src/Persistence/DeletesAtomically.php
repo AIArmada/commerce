@@ -13,6 +13,7 @@ trait DeletesAtomically
         $connection = $this->getConnection();
         $initialLevel = $connection->transactionLevel();
         $wasExisting = $this->exists;
+        $originalKey = $this->getRawOriginal($this->getKeyName()) ?? $this->getKey();
         $connection->beginTransaction();
 
         try {
@@ -34,6 +35,11 @@ trait DeletesAtomically
             if ($connection->transactionLevel() > $initialLevel) {
                 $connection->rollBack($initialLevel);
                 $this->exists = $wasExisting;
+            } elseif ($wasExisting && ! $this->exists && (is_string($originalKey) || is_int($originalKey))) {
+                try {
+                    $this->exists = $this->newModelQuery()->whereKey($originalKey)->exists();
+                } catch (Throwable) {
+                }
             }
 
             throw $exception;

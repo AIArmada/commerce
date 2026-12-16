@@ -25,6 +25,7 @@ use AIArmada\Events\Features\Venues\Models\Venue;
 use AIArmada\Events\Features\Venues\Models\VenueSpace;
 use Illuminate\Database\DatabaseTransactionsManager;
 use Illuminate\Database\Events\TransactionCommitted;
+use Illuminate\Database\Events\TransactionCommitting;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -681,6 +682,33 @@ it('serializes location deletion and facility writers and preserves native commi
 
             expect(EventLocation::query()->whereKey($nested)->exists())->toBeTrue()
                 ->and($first->transactionLevel())->toBe(0);
+
+            $rolledBack = EventLocation::factory()->create(['event_id' => $event->id]);
+            $dependent = EventFacility::factory()->create([
+                'event_id' => $event->id,
+                'event_location_id' => $rolledBack->id,
+                'facility_type_id' => $type->id,
+            ]);
+            $failBeforeNativeCommit = true;
+            app('events')->listen(TransactionCommitting::class, static function (TransactionCommitting $committing) use ($first, &$failBeforeNativeCommit): void {
+                if ($failBeforeNativeCommit && $committing->connection === $first && $first->transactionLevel() === 1) {
+                    $first->rollBack(0);
+
+                    throw new RuntimeException('Pre-commit listener rolled back.');
+                }
+            });
+
+            expect(fn () => $rolledBack->delete())->toThrow(RuntimeException::class, 'Pre-commit listener rolled back.')
+                ->and($first->transactionLevel())->toBe(0)
+                ->and($rolledBack->exists)->toBeTrue()
+                ->and(EventLocation::query()->whereKey($rolledBack)->exists())->toBeTrue()
+                ->and(EventFacility::query()->whereKey($dependent)->exists())->toBeTrue();
+
+            $failBeforeNativeCommit = false;
+
+            expect($rolledBack->delete())->toBeTrue()
+                ->and($rolledBack->exists)->toBeFalse()
+                ->and(EventFacility::query()->whereKey($dependent)->exists())->toBeFalse();
         });
     } finally {
         DB::setDefaultConnection($originalConnection);
