@@ -116,6 +116,6 @@ final readonly class AffiliatesPayoutEvidenceReader implements CreatorPayoutEvid
             return $adjustments === [] ? [] : null;
         }
 
-        return $root === null ? array_values($adjustments) : [$root, ...array_values($adjustments)];
+        return $root === null ? $adjustments : [$root, ...$adjustments];
     }
 }
