@@ -7,8 +7,8 @@ use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOfferCategory;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOfferCreative;
+use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferAgreement;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferApplication;
-use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferDeal;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferInvitation;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\MerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
@@ -25,7 +25,7 @@ it('affiliate-network core models are auditable and activity loggable', function
         AffiliateOfferCreative::class,
         AffiliateOfferApplication::class,
         AffiliateOfferInvitation::class,
-        AffiliateOfferDeal::class,
+        AffiliateOfferAgreement::class,
         AffiliateOfferLink::class,
         AffiliateOfferCoupon::class,
         NetworkConversionLeg::class,

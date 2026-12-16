@@ -10,7 +10,7 @@ use Carbon\CarbonImmutable;
 
 final class RecordSiteSyncStatus
 {
-    public function execute(string $siteId, SiteSyncStatus $status): void
+    public function execute(string $siteId, SiteSyncStatus $status, bool $siteWide = true): void
     {
         $now = CarbonImmutable::now();
         $values = [
@@ -18,7 +18,7 @@ final class RecordSiteSyncStatus
             'last_synced_at' => $now,
         ];
 
-        if ($status === SiteSyncStatus::Ok) {
+        if ($status === SiteSyncStatus::Ok && $siteWide) {
             $values['last_successful_sync_at'] = $now;
         }
 

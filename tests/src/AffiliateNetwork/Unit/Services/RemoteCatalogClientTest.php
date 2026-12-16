@@ -60,11 +60,16 @@ describe('RemoteCatalogHttpDriver', function (): void {
             '*' => Http::response(['data' => [
                 ['program_id' => 'prog-1', 'name' => 'One'],
                 ['program_id' => 'prog-2', 'name' => 'Two'],
-                ['name' => 'Missing id'],
             ]]),
         ]);
 
         expect($this->client->programIdsPage($this->endpoint)->programIds)->toBe(['prog-1', 'prog-2']);
+    });
+
+    test('rejects malformed program list rows', function (): void {
+        Http::fake(['*' => Http::response(['data' => [['name' => 'Missing id']]])]);
+
+        expect(fn () => $this->client->programIdsPage($this->endpoint))->toThrow(OfferNotFoundException::class);
     });
 
     test('rejects invalid payloads and failed statuses', function (): void {

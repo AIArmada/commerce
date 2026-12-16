@@ -42,13 +42,13 @@ final class RemoteCatalogHttpDriver implements CatalogReader
         if (($data['version'] ?? null) !== 'v2'
             || ($data['program_id'] ?? null) !== $programId
             || ! is_array($data['subjects'] ?? null)
-            || ! is_array($data['creatives'] ?? null)) {
+            || ! array_is_list($data['subjects'])
+            || ! is_array($data['creatives'] ?? null)
+            || ! array_is_list($data['creatives'])) {
             throw new OfferNotFoundException('Invalid catalog payload.');
         }
 
-        $nextCursor = $this->nextCursor($data, 'Catalog');
-
-        return new CatalogSubjectPage($data, $nextCursor);
+        return new CatalogSubjectPage($data, $this->nextCursor($data, 'Catalog'), $this->truncated($data));
     }
 
     public function programIdsPage(SiteCatalogEndpoint $site, ?string $cursor = null, int $limit = 100): CatalogProgramPage
@@ -66,24 +66,27 @@ final class RemoteCatalogHttpDriver implements CatalogReader
         $target = $this->urlGuard->validate("{$base}/programs" . ($query !== '' ? '?' . $query : ''));
         $data = $this->get($target, $this->token($site), 'Program list');
 
-        $rows = $data['data'] ?? [];
-        $rows = is_array($rows) ? array_values($rows) : [];
+        if (! isset($data['data']) || ! is_array($data['data']) || ! array_is_list($data['data'])) {
+            throw new OfferNotFoundException('Invalid program list payload.');
+        }
 
         $ids = [];
 
-        foreach ($rows as $row) {
-            if (is_array($row) && isset($row['program_id']) && is_scalar($row['program_id'])) {
-                $id = (string) $row['program_id'];
-
-                if ($id !== '') {
-                    $ids[] = $id;
-                }
+        foreach ($data['data'] as $row) {
+            if (! is_array($row) || ! is_scalar($row['program_id'] ?? null) || (string) $row['program_id'] === '') {
+                throw new OfferNotFoundException('Invalid program list row.');
             }
+
+            $id = (string) $row['program_id'];
+
+            if (in_array($id, $ids, true)) {
+                throw new OfferNotFoundException('Duplicate program identity in program list.');
+            }
+
+            $ids[] = $id;
         }
 
-        $nextCursor = $this->nextCursor($data, 'Program list');
-
-        return new CatalogProgramPage(array_values(array_unique($ids)), $nextCursor);
+        return new CatalogProgramPage($ids, $this->nextCursor($data, 'Program list'), $this->truncated($data));
     }
 
     /**
@@ -93,7 +96,11 @@ final class RemoteCatalogHttpDriver implements CatalogReader
     {
         $cursor = $data['next_cursor'] ?? null;
 
-        if (is_string($cursor) && $cursor !== '') {
+        if ($cursor !== null && (! is_string($cursor) || $cursor === '')) {
+            throw new OfferNotFoundException('Invalid catalog continuation cursor.');
+        }
+
+        if (is_string($cursor)) {
             return $cursor;
         }
 
@@ -102,6 +109,16 @@ final class RemoteCatalogHttpDriver implements CatalogReader
         }
 
         return null;
+    }
+
+    /** @param array<string, mixed> $data */
+    private function truncated(array $data): bool
+    {
+        if (($data['truncated'] ?? false) === true || ($data['incomplete'] ?? false) === true) {
+            return true;
+        }
+
+        return false;
     }
 
     private function token(SiteCatalogEndpoint $site): ?string

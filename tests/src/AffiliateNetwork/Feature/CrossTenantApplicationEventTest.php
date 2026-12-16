@@ -24,8 +24,9 @@ use AIArmada\AffiliateNetwork\Features\Attribution\Queries\ResolveOfferCouponQue
 use AIArmada\AffiliateNetwork\Features\Attribution\Queries\ResolveOfferLinkQuery;
 use AIArmada\AffiliateNetwork\Features\Catalog\Actions\CreateOffer;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
+use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\AcceptOfferAgreement;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\ApplyToOffer;
-use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\UpsertOfferDeal;
+use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\ProposeOfferAgreement;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Api\EnrollmentApi;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferApplication;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\FulfillConversionLeg;
@@ -267,7 +268,10 @@ test('managed promotion assets retain the issuing grant across merchant and crea
     $grant = $issue($scope);
     $otherGrant = $issue($otherScope);
 
-    OwnerContext::withOwner($merchant, fn () => app(UpsertOfferDeal::class)->execute($offer->id, $affiliate->id, ['network_fee_bp' => 2000]));
+    OwnerContext::withOwner($merchant, function () use ($offer, $affiliate): void {
+        $agreement = app(ProposeOfferAgreement::class)->execute($offer->id, $affiliate->id, ['network_fee_bp' => 2000], actorReference: 'merchant-actor');
+        app(AcceptOfferAgreement::class)->execute((string) $agreement->getKey(), 'creator-actor');
+    });
 
     [$link, $coupon, $pass, $otherLink] = OwnerContext::withOwner($creator, function () use ($offer, $otherOffer, $affiliate, $grant, $otherGrant, $program): array {
         app(ApplyToOffer::class)->execute($offer->id, $affiliate->id);

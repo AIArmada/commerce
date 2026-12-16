@@ -1,0 +1,48 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AIArmada\AffiliateNetwork\Features\Enrollment\Actions;
+
+use AIArmada\AffiliateNetwork\Contracts\CommercialAgreementAuthorizer;
+use AIArmada\AffiliateNetwork\Data\AgreementStatus;
+use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferAgreement;
+use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
+use InvalidArgumentException;
+use RuntimeException;
+
+final class TerminateOfferAgreement
+{
+    public function __construct(private readonly ?CommercialAgreementAuthorizer $authorizer = null) {}
+
+    public function execute(string $agreementId, ?string $reason = null, ?string $actorReference = null): AffiliateOfferAgreement
+    {
+        $actorReference = $actorReference === null ? null : mb_trim($actorReference);
+
+        if ($actorReference === null || $actorReference === '' || $this->authorizer === null) {
+            throw new AuthorizationException('Commercial agreement termination authority is not configured for an actor.');
+        }
+
+        $this->authorizer->assertCanManage($agreementId, $actorReference);
+
+        return (new AffiliateOfferAgreement)->getConnection()->transaction(function () use ($agreementId, $reason, $actorReference): AffiliateOfferAgreement {
+            $agreement = AffiliateOfferAgreement::query()->whereKey($agreementId)->lockForUpdate()->firstOrFail();
+
+            if ($agreement->status !== AgreementStatus::Accepted) {
+                throw new InvalidArgumentException('Only accepted commercial agreements can be terminated.');
+            }
+
+            if (! $agreement->forceFill([
+                'status' => AgreementStatus::Terminated,
+                'terminated_at' => CarbonImmutable::now(),
+                'termination_reason' => $reason === null ? null : mb_trim($reason),
+                'terminated_by' => $actorReference,
+            ])->save()) {
+                throw new RuntimeException('Commercial agreement termination was cancelled.');
+            }
+
+            return $agreement->refresh();
+        });
+    }
+}

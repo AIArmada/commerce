@@ -8,7 +8,7 @@ use AIArmada\AffiliateNetwork\Data\MerchantStatementSummary;
 use AIArmada\AffiliateNetwork\Data\SettlementStatus;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferCoupon;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
-use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferDeal;
+use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferAgreement;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferInvitation;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\MerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
@@ -18,8 +18,8 @@ use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\States\Active;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filament\Resources\AffiliateOfferResource\RelationManagers\AgreementsRelationManager;
 use AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filament\Resources\AffiliateOfferResource\RelationManagers\CouponsRelationManager;
-use AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filament\Resources\AffiliateOfferResource\RelationManagers\DealsRelationManager;
 use AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filament\Resources\AffiliateOfferResource\RelationManagers\InvitationsRelationManager;
 use AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filament\Resources\AffiliateOfferResource\RelationManagers\LegsRelationManager;
 use AIArmada\FilamentAffiliateNetwork\Features\Ledger\EntryPoints\Filament\Resources\MerchantStatementResource;
@@ -155,6 +155,7 @@ describe('offer marketplace relation managers', function (): void {
 
         expect($table->getColumn('token'))->not->toBeNull()
             ->and($table->getHeaderActions())->toHaveCount(1)
+            ->and($table->getAction('invite'))->not->toBeNull()
             ->and($table->getAction('revoke'))->not->toBeNull();
     });
 
@@ -170,37 +171,42 @@ describe('offer marketplace relation managers', function (): void {
         expect(AffiliateOfferInvitation::query()->where('offer_id', $offer->getKey())->count())->toBe(1);
     });
 
-    test('deals relation manager exposes override columns and revoke', function (): void {
-        $manager = new DealsRelationManager;
+    test('agreements relation manager exposes versioned terms and lifecycle actions', function (): void {
+        $manager = new AgreementsRelationManager;
         $table = $manager->table(Table::make(new PhasefourHostComponent));
 
         expect($table)->not->toBeNull()
             ->and($table->getColumn('rate_base_bp'))->not->toBeNull()
             ->and($table->getColumn('network_fee_bp'))->not->toBeNull()
-            ->and($table->getAction('revoke'))->not->toBeNull();
+            ->and($table->getAction('accept'))->not->toBeNull()
+            ->and($table->getAction('reject'))->not->toBeNull()
+            ->and($table->getAction('terminate'))->not->toBeNull()
+            ->and($table->getAction('renew'))->not->toBeNull();
     });
 
-    test('upsert deal action creates an override row', function (): void {
+    test('propose agreement action creates a proposed version', function (): void {
         $offer = AffiliateOffer::factory()->forSite(phasefourSite())->create();
-        $manager = new DealsRelationManager;
+        $manager = new AgreementsRelationManager;
         $manager->ownerRecord = $offer;
 
         $action = $manager->table(Table::make(new PhasefourHostComponent))->getHeaderActions()[0];
         $action->record(null);
         $action->call(['data' => ['affiliate_id' => 'aff-deal-1', 'rate_base_bp' => 2200]]);
 
-        $deal = AffiliateOfferDeal::query()->where('offer_id', $offer->getKey())->sole();
+        $agreement = AffiliateOfferAgreement::query()->where('offer_id', $offer->getKey())->sole();
 
-        expect($deal->rate_base_bp)->toBe(2200)
-            ->and($deal->affiliate_id)->toBe('aff-deal-1');
+        expect($agreement->rate_base_bp)->toBe(2200)
+            ->and($agreement->affiliate_id)->toBe('aff-deal-1')
+            ->and($agreement->status->value)->toBe('proposed')
+            ->and($agreement->version)->toBe(1);
     });
 
-    test('network administrator manages a merchant scoped deal without changing canonical commission terms', function (): void {
+    test('network administrator proposes and rejects a merchant scoped agreement without changing canonical commission terms', function (): void {
         config(['affiliate-network.owner.enabled' => true]);
         $merchant = User::factory()->create();
         $site = OwnerContext::withOwner($merchant, fn (): AffiliateSite => AffiliateSite::factory()->verified()->forOwner($merchant)->create());
         $offer = OwnerContext::withOwner($merchant, fn (): AffiliateOffer => AffiliateOffer::factory()->forSite($site)->create());
-        $manager = new DealsRelationManager;
+        $manager = new AgreementsRelationManager;
         $manager->ownerRecord = $offer;
         $host = new PhasefourHostComponent;
         $table = $manager->table(Table::make($host));
@@ -209,17 +215,17 @@ describe('offer marketplace relation managers', function (): void {
         $action->record(null);
         $action->call(['data' => ['affiliate_id' => 'merchant-scoped-deal', 'network_fee_bp' => 350]]);
 
-        $deal = OwnerContext::withOwner($merchant, fn (): AffiliateOfferDeal => AffiliateOfferDeal::query()->where('offer_id', $offer->id)->sole());
+        $agreement = OwnerContext::withOwner($merchant, fn (): AffiliateOfferAgreement => AffiliateOfferAgreement::query()->where('offer_id', $offer->id)->sole());
 
-        expect($deal->network_fee_bp)->toBe(350)
-            ->and($deal->rate_base_bp)->toBeNull();
+        expect($agreement->network_fee_bp)->toBe(350)
+            ->and($agreement->rate_base_bp)->toBeNull();
 
-        $revoke = $table->getAction('revoke');
-        $revoke->livewire($host);
-        $revoke->record($deal);
-        $revoke->call();
+        $reject = $table->getAction('reject');
+        $reject->livewire($host);
+        $reject->record($agreement);
+        $reject->call();
 
-        expect(OwnerContext::withOwner($merchant, fn (): bool => (bool) $deal->fresh()->is_active))->toBeFalse();
+        expect(OwnerContext::withOwner($merchant, fn (): string => $agreement->fresh()->status->value))->toBe('rejected');
     });
 
     test('network administrator assigns and revokes a coupon across merchant and creator ownership', function (): void {
@@ -269,6 +275,7 @@ describe('offer marketplace relation managers', function (): void {
 
         expect($table->getColumn('code'))->not->toBeNull()
             ->and($table->getHeaderActions())->toHaveCount(1)
+            ->and($table->getAction('assign_coupon'))->not->toBeNull()
             ->and($table->getAction('revoke'))->not->toBeNull();
     });
 });

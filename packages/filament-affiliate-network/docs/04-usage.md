@@ -176,7 +176,7 @@ matured**; row actions **Adjust** (pending/posted originals) and **Reverse**
 Header action **Invite affiliate**; row action **Revoke**.
 
 **Deals** — per-affiliate rate base/fixed/fee/currency/active. Header action
-**Upsert deal**; row action **Revoke**.
+**Propose agreement**; row action **Revoke**.
 
 **Coupons** — code, affiliate, site, window, active. Header action **Assign
 coupon**; row action **Revoke**.
@@ -230,9 +230,9 @@ app(InviteAffiliateToOffer::class)->execute(
     autoApprove: true,
 );
 
-use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\UpsertOfferDeal;
+use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\ProposeOfferAgreement;
 
-app(UpsertOfferDeal::class)->execute((string) $offerId, $affiliateId, [
+app(ProposeOfferAgreement::class)->execute((string) $offerId, $affiliateId, [
     'rate_base_bp' => 2000,
     'network_fee_bp' => 500,
 ]);
@@ -412,7 +412,7 @@ class AffiliateOfferResource extends Resource
             \AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filament\Resources\AffiliateOfferResource\RelationManagers\LinksRelationManager::class,
             \AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filament\Resources\AffiliateOfferResource\RelationManagers\LegsRelationManager::class,
             \AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filament\Resources\AffiliateOfferResource\RelationManagers\InvitationsRelationManager::class,
-            \AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filament\Resources\AffiliateOfferResource\RelationManagers\DealsRelationManager::class,
+            \AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filament\Resources\AffiliateOfferResource\RelationManagers\AgreementsRelationManager::class,
             \AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filament\Resources\AffiliateOfferResource\RelationManagers\CouponsRelationManager::class,
         ];
     }

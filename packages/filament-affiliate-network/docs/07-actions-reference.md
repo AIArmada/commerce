@@ -88,9 +88,9 @@ Header **Invite affiliate** (`InviteAffiliateToOffer`); row **Revoke**
 (`RevokeOfferInvitation`). Columns: affiliate ID, token (copyable), auto
 approve, expiry, accepted, revoked.
 
-#### DealsRelationManager
+#### AgreementsRelationManager
 
-Header **Upsert deal** (`UpsertOfferDeal`); row **Revoke** (`RevokeOfferDeal`).
+Header **Propose agreement** (`ProposeOfferAgreement`); row **Revoke** (`TerminateOfferAgreement/RejectOfferAgreement`).
 Columns: affiliate ID, base bp, fixed minor, fee bp, currency, active.
 
 #### CouponsRelationManager

@@ -35,7 +35,7 @@ final class AffiliatesCatalogDriver implements CatalogReader
         $page = array_slice($subjects, $offset, max(1, $limit));
         $nextOffset = $offset + count($page);
         $maxSubjects = max(1, (int) config('affiliates.catalog.max_subjects', 500));
-        $truncated = count($subjects) >= $maxSubjects && $nextOffset >= count($subjects);
+        $truncated = count($subjects) >= $maxSubjects;
         $nextCursor = ! $truncated && $nextOffset < count($subjects) ? (string) $nextOffset : null;
         $payload['subjects'] = $page;
 

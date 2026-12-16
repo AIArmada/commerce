@@ -46,6 +46,7 @@ use Throwable;
  * @property bool $require_settled_for_payout
  * @property int|null $exposure_limit_minor
  * @property CarbonImmutable|null $new_commitments_blocked_at
+ * @property int $sync_generation
  * @property array<string, mixed>|null $settings
  * @property array<string, mixed>|null $metadata
  */
@@ -94,6 +95,7 @@ class AffiliateSite extends Model implements Auditable
         'require_settled_for_payout',
         'exposure_limit_minor',
         'new_commitments_blocked_at',
+        'sync_generation',
     ];
 
     public function getTable(): string
@@ -136,6 +138,7 @@ class AffiliateSite extends Model implements Auditable
             'prepaid_balance_minor' => 'integer',
             'monthly_spend_cap_minor' => 'integer',
             'exposure_limit_minor' => 'integer',
+            'sync_generation' => 'integer',
             'require_settled_for_payout' => 'boolean',
             'verified_at' => 'immutable_datetime',
             'last_synced_at' => 'immutable_datetime',
@@ -223,6 +226,7 @@ class AffiliateSite extends Model implements Auditable
             lastSuccessfulSyncAt: $this->last_successful_sync_at,
             exposureLimitMinor: $this->exposure_limit_minor,
             newCommitmentsBlockedAt: $this->new_commitments_blocked_at,
+            syncGeneration: (int) ($this->sync_generation ?? 0),
             ownerType: $ownerType === null ? null : (string) $ownerType,
             ownerId: $ownerId === null || is_int($ownerId) ? $ownerId : (string) $ownerId,
         );

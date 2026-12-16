@@ -1,0 +1,328 @@
+<?php
+
+declare(strict_types=1);
+
+use AIArmada\AffiliateNetwork\Contracts\MerchantFundingVerifier;
+use AIArmada\AffiliateNetwork\Contracts\NotificationDispatcher;
+use AIArmada\AffiliateNetwork\Data\ExternalCommissionOutcome;
+use AIArmada\AffiliateNetwork\Data\LegStatus;
+use AIArmada\AffiliateNetwork\Data\NotificationPayload;
+use AIArmada\AffiliateNetwork\Data\PayoutOperator;
+use AIArmada\AffiliateNetwork\Data\SettlementStatus;
+use AIArmada\AffiliateNetwork\Data\VerifiedMerchantDeposit;
+use AIArmada\AffiliateNetwork\Exceptions\CapExceededException;
+use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\FulfillConversionLeg;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\PostConversionLeg;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\RecordIntegrationSignal;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\RecordMerchantFundingDeposit;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\ReverseConversionLeg;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\RunSiteIntegrationHealth;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\SendFundingAlerts;
+use AIArmada\AffiliateNetwork\Features\Ledger\EntryPoints\Http\Controllers\TestIntegrationEventController;
+use AIArmada\AffiliateNetwork\Features\Ledger\Models\CreatorPayment;
+use AIArmada\AffiliateNetwork\Features\Ledger\Models\IntegrationHealthSignal;
+use AIArmada\AffiliateNetwork\Features\Ledger\Models\MerchantFundingMovement;
+use AIArmada\AffiliateNetwork\Features\Ledger\Models\MerchantFundingReservation;
+use AIArmada\AffiliateNetwork\Features\Ledger\Models\MerchantStatement;
+use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
+use AIArmada\AffiliateNetwork\Features\Ledger\Queries\CreatorCommercialSummaryQuery;
+use AIArmada\AffiliateNetwork\Features\Ledger\Queries\IntegrationHealthQuery;
+use AIArmada\AffiliateNetwork\Features\Ledger\Queries\MerchantFundingSummaryQuery;
+use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
+
+function roadmapSite(array $attributes = []): AffiliateSite
+{
+    return AffiliateSite::factory()->verified()->create(array_merge([
+        'domain' => 'roadmap-' . uniqid() . '.example',
+        'budget_currency' => 'MYR',
+    ], $attributes));
+}
+
+function roadmapOffer(AffiliateSite $site, array $attributes = []): AffiliateOffer
+{
+    return AffiliateOffer::factory()->published()->forSite($site)->create(array_merge([
+        'landing_url' => 'https://roadmap.example/offer',
+        'requires_approval' => false,
+        'rate_base_bp' => 1000,
+        'rate_fixed_minor' => null,
+        'currency' => 'MYR',
+        'payout_operator' => PayoutOperator::HostManual,
+    ], $attributes));
+}
+
+function roadmapLeg(AffiliateOffer $offer, string $reference, int $commissionMinor = 1000, ?string $affiliateId = null): NetworkConversionLeg
+{
+    $affiliateId ??= (string) createTestAffiliate()->getKey();
+
+    return app(PostConversionLeg::class)->execute(
+        offerId: $offer->id,
+        affiliateId: $affiliateId,
+        revenueMinor: 10000,
+        currency: 'MYR',
+        externalReference: $reference,
+        externalCommission: new ExternalCommissionOutcome((string) $offer->site_id, $reference, 'purchase', $commissionMinor, 'MYR', 'EVID-' . $reference),
+    );
+}
+
+it('records idempotent verified merchant deposits and enforces exact funding currency', function (): void {
+    $site = roadmapSite(['prepaid_balance_minor' => 1000, 'budget_currency' => null]);
+    $verifier = new class implements MerchantFundingVerifier
+    {
+        public function verify(string $siteId, string $reference): ?VerifiedMerchantDeposit
+        {
+            return match ($reference) {
+                'DEP-1' => new VerifiedMerchantDeposit($siteId, 'bank', 'TX-1', 'DEP-1', 5000, 'myr', CarbonImmutable::now()->subSecond()),
+                'DEP-USD' => new VerifiedMerchantDeposit($siteId, 'bank', 'TX-2', 'DEP-USD', 5000, 'USD', CarbonImmutable::now()->subSecond()),
+                default => null,
+            };
+        }
+    };
+    app()->instance(MerchantFundingVerifier::class, $verifier);
+
+    $first = app(RecordMerchantFundingDeposit::class)->execute($site->id, 'DEP-1');
+    $replay = app(RecordMerchantFundingDeposit::class)->execute($site->id, 'DEP-1');
+
+    expect($first->id)->toBe($replay->id)
+        ->and($site->fresh()->prepaid_balance_minor)->toBe(6000)
+        ->and($site->fresh()->budget_currency)->toBe('MYR')
+        ->and(MerchantFundingMovement::query()->where('site_id', $site->id)->count())->toBe(1)
+        ->and(fn () => app(RecordMerchantFundingDeposit::class)->execute($site->id, 'DEP-USD'))->toThrow(InvalidArgumentException::class)
+        ->and($site->fresh()->prepaid_balance_minor)->toBe(6000);
+});
+
+it('tracks funding reservation, consumption and release without losing earned obligations', function (): void {
+    $site = roadmapSite(['prepaid_balance_minor' => 5000]);
+    $offer = roadmapOffer($site);
+    $affiliateId = (string) createTestAffiliate()->getKey();
+    $leg = roadmapLeg($offer, 'FUND-1', 1000, $affiliateId);
+
+    expect($site->fresh()->prepaid_balance_minor)->toBe(4000)
+        ->and(MerchantFundingReservation::query()->withoutOwnerScope()->where('leg_id', $leg->id)->sole()->status)->toBe('reserved')
+        ->and(MerchantFundingMovement::query()->where('site_id', $site->id)->where('type', 'reservation')->sole()->amount_minor)->toBe(-1000);
+
+    app(FulfillConversionLeg::class)->execute($leg->id, 'MANUAL-PAY-1');
+
+    expect(MerchantFundingReservation::query()->withoutOwnerScope()->where('leg_id', $leg->id)->sole()->status)->toBe('consumed')
+        ->and(MerchantFundingMovement::query()->where('site_id', $site->id)->where('type', 'consumption')->exists())->toBeTrue();
+
+    $site->update(['new_commitments_blocked_at' => CarbonImmutable::now()]);
+
+    expect(fn () => roadmapLeg($offer, 'FUND-2', 1000, $affiliateId))->toThrow(CapExceededException::class)
+        ->and($leg->fresh()->status)->toBe(LegStatus::Posted)
+        ->and($leg->fresh()->fulfilled_at)->not->toBeNull();
+
+    $reversal = app(ReverseConversionLeg::class)->execute($leg->id, 'refund');
+
+    expect($reversal->status)->toBe(LegStatus::Reversed)
+        ->and($site->fresh()->prepaid_balance_minor)->toBe(5000)
+        ->and(MerchantFundingReservation::query()->withoutOwnerScope()->where('leg_id', $leg->id)->sole()->status)->toBe('released')
+        ->and((int) MerchantFundingMovement::query()->where('site_id', $site->id)->where('type', 'release')->sum('amount_minor'))->toBe(1000);
+});
+
+it('enforces postpaid exposure limits without erasing existing obligations', function (): void {
+    $site = roadmapSite(['prepaid_balance_minor' => null, 'exposure_limit_minor' => 1500]);
+    $offer = roadmapOffer($site);
+    $affiliateId = (string) createTestAffiliate()->getKey();
+    $first = roadmapLeg($offer, 'EXPO-1', 1000, $affiliateId);
+
+    expect(fn () => roadmapLeg($offer, 'EXPO-2', 1000, $affiliateId))->toThrow(CapExceededException::class)
+        ->and($first->fresh())->not->toBeNull()
+        ->and(NetworkConversionLeg::query()->where('site_id', $site->id)->count())->toBe(1);
+});
+
+it('reports overdue aging and dispatches low funding and overdue alerts', function (): void {
+    $site = roadmapSite(['prepaid_balance_minor' => 0]);
+    MerchantStatement::create([
+        'owner_type' => $site->owner_type,
+        'owner_id' => $site->owner_id,
+        'site_id' => $site->id,
+        'statement_number' => 'MS-OVERDUE-' . uniqid(),
+        'status' => SettlementStatus::Issued,
+        'currency' => 'MYR',
+        'period_start' => CarbonImmutable::now()->subMonth(),
+        'period_end' => CarbonImmutable::now()->subDays(10),
+        'leg_count' => 1,
+        'gross_revenue_minor' => 10000,
+        'commission_minor' => 1000,
+        'fee_minor' => 0,
+        'payout_minor' => 1000,
+        'issued_at' => CarbonImmutable::now()->subDays(10),
+        'due_at' => CarbonImmutable::now()->subDays(5),
+    ]);
+
+    $summary = app(MerchantFundingSummaryQuery::class)->execute()[$site->id . '|MYR'];
+
+    expect($summary['overdue_minor'])->toBe(1000)
+        ->and($summary['aging_minor']['1_30'])->toBe(1000)
+        ->and($summary['unresolved_statements'])->toBe(1);
+
+    $calls = [];
+    app()->instance(NotificationDispatcher::class, new class($calls) implements NotificationDispatcher
+    {
+        /** @param array<int, array<string, mixed>> $calls */
+        public function __construct(private array &$calls) {}
+
+        public function dispatchToUser(string $userId, ?string $email, string $purpose, string $subjectType, string $subjectId, string $idempotencyKey, NotificationPayload $payload): void
+        {
+            $this->calls[] = compact('purpose', 'subjectId', 'idempotencyKey', 'payload');
+        }
+
+        public function dispatchToOwner(?string $ownerType, string | int | null $ownerId, string $purpose, string $subjectType, string $subjectId, string $idempotencyKey, NotificationPayload $payload): void
+        {
+            $this->calls[] = compact('purpose', 'subjectId', 'idempotencyKey', 'payload');
+        }
+    });
+
+    expect(app(SendFundingAlerts::class)->execute())->toBe(2)
+        ->and($calls)->toHaveCount(2);
+});
+
+it('consolidates creator obligations by status, operator, merchant and partial payment', function (): void {
+    $affiliate = createTestAffiliate();
+    $siteA = roadmapSite(['domain' => 'creator-a-' . uniqid() . '.example']);
+    $siteB = roadmapSite(['domain' => 'creator-b-' . uniqid() . '.example']);
+    $offerA = roadmapOffer($siteA);
+    $offerB = roadmapOffer($siteB);
+    $make = fn (AffiliateOffer $offer, string $ref): NetworkConversionLeg => app(PostConversionLeg::class)->execute(
+        offerId: $offer->id,
+        affiliateId: (string) $affiliate->getKey(),
+        revenueMinor: 10000,
+        currency: 'MYR',
+        externalReference: $ref,
+        externalCommission: new ExternalCommissionOutcome((string) $offer->site_id, $ref, 'purchase', 1000, 'MYR', 'EVID-' . $ref),
+    );
+    $legA = $make($offerA, 'REC-A');
+    $legB = $make($offerB, 'REC-B');
+    app(FulfillConversionLeg::class)->execute($legB->id, 'PAID-LEDGER-B');
+    app(ReverseConversionLeg::class)->execute($legA->id, 'refund');
+
+    $legC = $make($offerB, 'REC-C');
+    CreatorPayment::create([
+        'leg_id' => $legC->id,
+        'site_id' => $siteB->id,
+        'affiliate_id' => (string) $affiliate->getKey(),
+        'payer_reference' => 'payer',
+        'provider' => 'bank',
+        'transaction_id' => 'tx-partial',
+        'reference' => 'PARTIAL-1',
+        'amount_minor' => 400,
+        'currency' => 'MYR',
+        'confirmation_key' => hash('sha256', 'partial'),
+        'confirmed_at' => CarbonImmutable::now()->subMinute(),
+    ]);
+    CreatorPayment::create([
+        'leg_id' => (string) Str::uuid(),
+        'site_id' => $siteB->id,
+        'affiliate_id' => (string) $affiliate->getKey(),
+        'payer_reference' => 'payer',
+        'provider' => 'bank',
+        'transaction_id' => 'tx-unmatched',
+        'reference' => 'UNMATCHED-1',
+        'amount_minor' => 250,
+        'currency' => 'MYR',
+        'confirmation_key' => hash('sha256', 'unmatched'),
+        'confirmed_at' => CarbonImmutable::now()->subMinute(),
+    ]);
+
+    $query = app(CreatorCommercialSummaryQuery::class);
+    $summary = $query->for((string) $affiliate->getKey())['MYR'];
+    $obligations = $query->obligations((string) $affiliate->getKey(), 'MYR');
+    $breakdown = $query->breakdown((string) $affiliate->getKey(), 'MYR');
+    $statement = $query->statementForPeriod((string) $affiliate->getKey(), 'MYR', CarbonImmutable::now()->subDay(), CarbonImmutable::now()->addSecond());
+
+    expect($summary->ledgerFulfilledMinor)->toBe(1000)
+        ->and($summary->verifiedPaidMinor)->toBe(400)
+        ->and($summary->outstandingMinor)->toBe(1600)
+        ->and($summary->partialPaidMinor)->toBe(400)
+        ->and($summary->unmatchedPaymentMinor)->toBe(250)
+        ->and(collect($obligations)->pluck('statusBucket')->all())->toContain('reversed', 'ledger_fulfilled', 'payable')
+        ->and($breakdown)->not->toBeEmpty()
+        ->and($statement->verifiedPaidInPeriodMinor)->toBe(400)
+        ->and($statement->currency)->toBe('MYR');
+});
+
+it('runs an isolated test-event self-test and distinguishes it from genuine merchant evidence', function (): void {
+    $site = roadmapSite();
+    $signal = app(RunSiteIntegrationHealth::class)->execute($site->id);
+
+    expect($signal->kind)->toBe('health_check')
+        ->and($signal->status)->toBe('passed')
+        ->and($signal->details['checks'])->toBe(['conversion' => true, 'dedup' => true, 'reversal' => true])
+        ->and($signal->details['mode'])->toBe('internal_self_test')
+        ->and($signal->details['genuine_evidence'])->toBeFalse()
+        ->and($signal->details['financial_effects'])->toBeFalse()
+        ->and(NetworkConversionLeg::query()->withoutGlobalScopes()->where('site_id', $site->id)->count())->toBe(0)
+        ->and(MerchantFundingMovement::query()->withoutOwnerScope()->where('site_id', $site->id)->count())->toBe(0)
+        ->and(AffiliateOffer::query()->withoutGlobalScopes()->where('site_id', $site->id)->count())->toBe(0);
+
+    $report = app(IntegrationHealthQuery::class)->forSite($site->id);
+    expect($report['last_check_status'])->toBe('passed')
+        ->and($report['last_success_at'])->not->toBeNull()
+        ->and($report['last_self_test_at'])->not->toBeNull()
+        ->and($report['last_genuine_activity_at'])->toBeNull()
+        ->and($report['inactive'])->toBeTrue()
+        ->and($report['inactive_reason'])->toBe('no_recent_genuine_merchant_activity');
+});
+
+it('accepts authenticated isolated merchant test events without financial side effects', function (): void {
+    Route::post('/integration/test-events', TestIntegrationEventController::class)->name('test.integration-events');
+    $site = roadmapSite(['catalog_token_encrypted' => encrypt('site-secret')]);
+    $payload = ['site' => $site->id, 'kind' => 'conversion', 'external_reference' => 'TEST-EVT-1', 'revenue_minor' => 10000, 'commission_minor' => 1000, 'currency' => 'MYR'];
+
+    $this->withToken('wrong-token')->postJson('/integration/test-events', $payload)->assertStatus(401);
+    $first = $this->withToken('site-secret')->postJson('/integration/test-events', $payload)
+        ->assertOk()
+        ->assertJson(['test' => true, 'no_financial_effect' => true, 'genuine_evidence' => false, 'duplicate' => false]);
+    $dedup = $this->withToken('site-secret')->postJson('/integration/test-events', $payload)
+        ->assertOk()
+        ->assertJson(['duplicate' => true]);
+    $refund = $this->withToken('site-secret')->postJson('/integration/test-events', [
+        'site' => $site->id, 'kind' => 'refund', 'external_reference' => 'TEST-EVT-1-REFUND', 'reverses_reference' => 'TEST-EVT-1', 'revenue_minor' => 10000, 'currency' => 'MYR',
+    ])->assertOk()->assertJsonPath('result.commission_preview_minor', -1000);
+    $this->withToken('site-secret')->postJson('/integration/test-events', array_merge($payload, ['commission_minor' => 2000]))->assertStatus(422);
+
+    expect($first->json('result.commission_preview_minor'))->toBe(1000)
+        ->and($dedup->json('result.signal_id'))->toBe($first->json('result.signal_id'))
+        ->and($refund->json('test'))->toBeTrue()
+        ->and(NetworkConversionLeg::query()->withoutGlobalScopes()->where('site_id', $site->id)->count())->toBe(0)
+        ->and(MerchantFundingMovement::query()->withoutOwnerScope()->where('site_id', $site->id)->count())->toBe(0)
+        ->and(IntegrationHealthSignal::query()->withoutOwnerScope()->where('site_id', $site->id)->where('kind', 'test_event')->count())->toBe(2);
+});
+
+it('monitors failed requests and reports inactivity without treating it as proof of failure', function (): void {
+    $site = roadmapSite();
+    $signals = app(RecordIntegrationSignal::class);
+
+    foreach (range(1, 3) as $i) {
+        $signals->execute($site->id, 'request', 'failed', 'report:' . $i);
+    }
+
+    $calls = [];
+    app()->instance(NotificationDispatcher::class, new class($calls) implements NotificationDispatcher
+    {
+        /** @param array<int, array<string, mixed>> $calls */
+        public function __construct(private array &$calls) {}
+
+        public function dispatchToUser(string $userId, ?string $email, string $purpose, string $subjectType, string $subjectId, string $idempotencyKey, NotificationPayload $payload): void
+        {
+            $this->calls[] = compact('purpose', 'subjectId', 'idempotencyKey', 'payload');
+        }
+
+        public function dispatchToOwner(?string $ownerType, string | int | null $ownerId, string $purpose, string $subjectType, string $subjectId, string $idempotencyKey, NotificationPayload $payload): void
+        {
+            $this->calls[] = compact('purpose', 'subjectId', 'idempotencyKey', 'payload');
+        }
+    });
+
+    $this->artisan('affiliate-network:integration-health --site=' . $site->id)->assertExitCode(0);
+    $report = app(IntegrationHealthQuery::class)->forSite($site->id);
+
+    expect($report['recent_failure_count'])->toBe(3)
+        ->and($report['inactive'])->toBeTrue()
+        ->and($calls)->toHaveCount(2)
+        ->and(collect($calls)->pluck('payload.context.type')->all())->toContain('failed_requests', 'inactivity');
+});

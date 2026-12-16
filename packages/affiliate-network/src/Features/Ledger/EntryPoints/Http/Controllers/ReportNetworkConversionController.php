@@ -18,6 +18,7 @@ use AIArmada\AffiliateNetwork\Features\Attribution\Api\AttributionApi;
 use AIArmada\AffiliateNetwork\Features\Attribution\Api\OfferCouponRecord;
 use AIArmada\AffiliateNetwork\Features\Attribution\Api\OfferLinkRecord;
 use AIArmada\AffiliateNetwork\Features\Catalog\Api\CatalogApi;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\RecordIntegrationSignal;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\RecordNetworkConversion;
 use AIArmada\AffiliateNetwork\Features\Ledger\Api\LedgerApi;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SiteRecord;
@@ -38,6 +39,7 @@ final class ReportNetworkConversionController extends Controller
         LedgerApi $ledger,
         RecordNetworkConversion $recordConversion,
         ProgramAttributionAuthority $authority,
+        RecordIntegrationSignal $signals,
     ): JsonResponse {
         $siteIdentifier = $request->input('site');
         $site = is_string($siteIdentifier) && mb_trim($siteIdentifier) !== ''
@@ -360,15 +362,23 @@ final class ReportNetworkConversionController extends Controller
                 authenticatedSiteId: $site->id,
             );
         } catch (AffiliateProfileRequired $exception) {
+            $signals->execute($site->id, 'request', 'failed', 'report:affiliate_profile_required');
+
             return response()->json([
                 'error' => 'affiliate_profile_required',
                 'message' => $exception->getMessage(),
             ], 422);
         } catch (InvalidArgumentException $exception) {
+            $signals->execute($site->id, 'request', 'failed', 'report:invalid');
+
             return response()->json(['message' => $exception->getMessage()], 409);
         } catch (CapExceededException | RestrictionViolatedException $exception) {
+            $signals->execute($site->id, 'request', 'failed', 'report:cap_or_restriction');
+
             return response()->json(['message' => $exception->getMessage()], 422);
         }
+
+        $signals->execute($site->id, 'request', 'success', 'report:success');
 
         return response()->json([
             'ok' => true,

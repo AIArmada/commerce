@@ -15,17 +15,18 @@ use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferCoupon;
 use AIArmada\AffiliateNetwork\Features\Attribution\Queries\ResolveOfferCouponQuery;
 use AIArmada\AffiliateNetwork\Features\Attribution\Queries\ResolveOfferLinkQuery;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
+use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\AcceptOfferAgreement;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\AcceptOfferInvitation;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\ApplyToOffer;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\ApproveApplication;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\InviteAffiliateToOffer;
+use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\ProposeOfferAgreement;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\RejectApplication;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\RevokeApplication;
-use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\RevokeOfferDeal;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\RevokeOfferInvitation;
-use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\UpsertOfferDeal;
+use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\TerminateOfferAgreement;
+use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferAgreement;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferApplication;
-use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferDeal;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\PostConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\Affiliates\Features\Attribution\Api\PromotionCodeAdministration;
@@ -316,9 +317,10 @@ describe('power feature: custom deals override conversion rates', function (): v
         $offer = marketplaceOffer(['rate_base_bp' => 1000, 'requires_approval' => false]);
         $affiliate = marketplaceAffiliate();
 
-        app(UpsertOfferDeal::class)->execute((string) $offer->getKey(), (string) $affiliate->getKey(), [
+        $agreement = app(ProposeOfferAgreement::class)->execute((string) $offer->getKey(), (string) $affiliate->getKey(), [
             'rate_base_bp' => 3000,
-        ]);
+        ], actorReference: 'merchant-actor');
+        app(AcceptOfferAgreement::class)->execute((string) $agreement->getKey(), 'creator-actor');
 
         $leg = app(PostConversionLeg::class)->execute(
             offerId: (string) $offer->getKey(),
@@ -336,10 +338,11 @@ describe('power feature: custom deals override conversion rates', function (): v
         $offer = marketplaceOffer(['rate_base_bp' => 1000, 'requires_approval' => false]);
         $affiliate = marketplaceAffiliate();
 
-        $deal = app(UpsertOfferDeal::class)->execute((string) $offer->getKey(), (string) $affiliate->getKey(), [
+        $agreement = app(ProposeOfferAgreement::class)->execute((string) $offer->getKey(), (string) $affiliate->getKey(), [
             'rate_base_bp' => 3000,
-        ]);
-        app(RevokeOfferDeal::class)->execute($deal);
+        ], actorReference: 'merchant-actor');
+        app(AcceptOfferAgreement::class)->execute((string) $agreement->getKey(), 'creator-actor');
+        app(TerminateOfferAgreement::class)->execute((string) $agreement->getKey(), 'ended', 'merchant-actor');
 
         $leg = app(PostConversionLeg::class)->execute(
             offerId: (string) $offer->getKey(),
@@ -350,7 +353,7 @@ describe('power feature: custom deals override conversion rates', function (): v
             externalCommission: externalNetworkCommission((string) $offer->getKey(), 'DEAL-2', 1000, 'MYR'),
         );
 
-        expect(AffiliateOfferDeal::query()->where('offer_id', $offer->getKey())->where('is_active', true)->exists())->toBeFalse()
+        expect(AffiliateOfferAgreement::query()->where('offer_id', $offer->getKey())->where('status', 'accepted')->exists())->toBeFalse()
             ->and($leg->commission_minor)->toBe(1000);
     });
 });

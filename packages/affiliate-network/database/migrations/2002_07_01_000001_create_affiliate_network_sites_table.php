@@ -37,6 +37,7 @@ return new class extends Migration
             $table->bigInteger('monthly_spend_cap_minor')->nullable();
             $table->boolean('require_settled_for_payout')->default(false);
             $table->bigInteger('exposure_limit_minor')->nullable();
+            $table->bigInteger('sync_generation')->default(0);
             $table->timestampTz('new_commitments_blocked_at')->nullable();
 
             $table->jsonb('settings')->nullable();

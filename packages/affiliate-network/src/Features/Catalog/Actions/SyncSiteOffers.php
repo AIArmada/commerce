@@ -14,10 +14,12 @@ use AIArmada\AffiliateNetwork\Exceptions\AffiliatesNotInstalled;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SiteRecord;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
+use AIArmada\CommerceSupport\Drivers\Http\PinnedHttpClient;
 use AIArmada\CommerceSupport\Support\AbsoluteHttpUrl;
 use AIArmada\CommerceSupport\Support\CanonicalJson;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\PublicHttpUrlGuard;
+use BackedEnum;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -33,10 +35,11 @@ final class SyncSiteOffers
         private readonly SyncOfferCreatives $syncCreatives,
         private readonly SitesApi $sites,
         private readonly PublicHttpUrlGuard $urlGuard,
+        private readonly PinnedHttpClient $http,
     ) {}
 
     /**
-     * @return array{created: int, updated: int, skipped: int, locked: int, failed: int, archived: int, incomplete: bool, pages: int}
+     * @return array{programs: int, created: int, updated: int, skipped: int, locked: int, failed: int, archived: int, incomplete: bool, pages: int}
      */
     public function execute(SiteRecord $site, ?string $programId = null): array
     {
@@ -50,16 +53,22 @@ final class SyncSiteOffers
     }
 
     /**
-     * @return array{created: int, updated: int, skipped: int, locked: int, failed: int, archived: int, incomplete: bool, pages: int}
+     * @return array{programs: int, created: int, updated: int, skipped: int, locked: int, failed: int, archived: int, incomplete: bool, pages: int}
      */
     public function sync(SiteRecord $site, string $programId): array
     {
-        $result = $this->syncProgram($site, $programId);
+        try {
+            $result = $this->syncProgram($site, $programId);
+        } catch (Throwable $exception) {
+            $this->sites->recordSyncStatus($site->id, SiteSyncStatus::Failed, siteWide: false);
+
+            throw $exception;
+        }
+
         $partial = $result['failed'] > 0 || $result['incomplete'];
+        $this->sites->recordSyncStatus($site->id, $partial ? SiteSyncStatus::Partial : SiteSyncStatus::Ok, siteWide: false);
 
-        $this->sites->recordSyncStatus($site->id, $partial ? SiteSyncStatus::Partial : SiteSyncStatus::Ok);
-
-        return $result;
+        return ['programs' => 0] + $result;
     }
 
     /**
@@ -121,9 +130,10 @@ final class SyncSiteOffers
                 'message' => $exception->getMessage(),
             ]);
 
-            $this->sites->recordSyncStatus($site->id, SiteSyncStatus::Failed);
+            $total['failed'] = 1;
+            $this->sites->recordSyncStatus($site->id, SiteSyncStatus::Failed, siteWide: true);
 
-            return $total + ['failed' => 1];
+            return $total;
         }
 
         $attempted = 0;
@@ -156,13 +166,25 @@ final class SyncSiteOffers
             $total['incomplete'] = $total['incomplete'] || $result['incomplete'];
         }
 
+        if (! $total['incomplete'] && $total['failed'] === 0) {
+            $source = $site->catalogUrl !== null && $site->catalogUrl !== '' ? 'remote' : 'local';
+            $column = $source === 'local' ? 'managed_program_id' : 'external_program_id';
+            $obsolete = AffiliateOffer::query()
+                ->where('site_id', $site->id)
+                ->whereNotNull($column)
+                ->whereNotIn($column, $programIds === [] ? ['00000000-0000-0000-0000-000000000000'] : $programIds)
+                ->get()
+                ->all();
+            $total['archived'] += $this->archiveOffers($site, $obsolete, 'program_catalog_removed')['archived'];
+        }
+
         $status = match (true) {
             $total['failed'] > 0 && $total['programs'] === 0 && $attempted > 0 => SiteSyncStatus::Failed,
             $total['failed'] > 0 || $total['incomplete'] => SiteSyncStatus::Partial,
             default => SiteSyncStatus::Ok,
         };
 
-        $this->sites->recordSyncStatus($site->id, $status);
+        $this->sites->recordSyncStatus($site->id, $status, siteWide: true);
 
         return $total;
     }
@@ -182,6 +204,9 @@ final class SyncSiteOffers
         $snapshot = null;
         $pages = 0;
         $incomplete = false;
+        $seenCursors = [];
+        $revision = null;
+        $generation = $this->sites->beginSyncGeneration($site->id);
 
         do {
             if ($pages >= $maxPages) {
@@ -198,6 +223,14 @@ final class SyncSiteOffers
                 break;
             }
 
+            if ($cursor !== null) {
+                if (isset($seenCursors[$cursor])) {
+                    throw new InvalidArgumentException('Catalog continuation cursor repeated across pages.');
+                }
+
+                $seenCursors[$cursor] = true;
+            }
+
             $page = $reader->snapshotPage($site->toCatalogEndpoint(), $programId, $cursor, min($pageSize, $remaining));
             $pages++;
             $payload = $page->snapshot;
@@ -206,7 +239,19 @@ final class SyncSiteOffers
                 throw new InvalidArgumentException('Catalog page program identity does not match the requested program.');
             }
 
-            $pageSubjects = is_array($payload['subjects'] ?? null) ? array_values($payload['subjects']) : [];
+            $pageRevision = $payload['revision'] ?? $payload['catalog_revision'] ?? null;
+
+            if ($revision === null) {
+                $revision = $pageRevision;
+            } elseif ($pageRevision !== null && $pageRevision !== $revision) {
+                throw new InvalidArgumentException('Catalog revision changed across pages.');
+            }
+
+            if (! is_array($payload['subjects'] ?? null) || ! array_is_list($payload['subjects'])) {
+                throw new InvalidArgumentException('Catalog page subjects must be a list.');
+            }
+
+            $pageSubjects = $payload['subjects'];
             $snapshot ??= $payload;
             $subjects = array_merge($subjects, $pageSubjects);
 
@@ -229,25 +274,36 @@ final class SyncSiteOffers
             $snapshot = ['program_id' => $programId, 'subjects' => []];
         }
 
+        $subjectKeys = [];
+
+        foreach ($subjects as $subject) {
+            if (! is_array($subject) || ! is_scalar($subject['subject_key'] ?? null) || (string) $subject['subject_key'] === '') {
+                throw new InvalidArgumentException('Catalog subject is missing a stable subject key.');
+            }
+
+            $key = (string) $subject['subject_key'];
+
+            if (isset($subjectKeys[$key])) {
+                throw new InvalidArgumentException('Catalog snapshot contains duplicate subject identity.');
+            }
+
+            $subjectKeys[$key] = true;
+        }
+
         $existingBySubject = $this->existingBySubject($site, $programId, $source);
         $seen = [];
         $created = $updated = $skipped = $locked = $failed = $archived = 0;
 
         foreach ($subjects as $subject) {
-            if (! is_array($subject)) {
-                $failed++;
-
-                continue;
-            }
-
-            $subjectKey = is_scalar($subject['subject_key'] ?? null) ? (string) $subject['subject_key'] : '';
-
-            if ($subjectKey !== '') {
-                $seen[$subjectKey] = true;
-            }
+            $subjectKey = (string) $subject['subject_key'];
+            $seen[$subjectKey] = true;
 
             try {
-                $result = (new AffiliateOffer)->getConnection()->transaction(fn (): array => $this->syncSubject($site, $programId, $snapshot, $subject, $source, $existingBySubject));
+                $result = (new AffiliateOffer)->getConnection()->transaction(function () use ($site, $programId, $snapshot, $subject, $source, $existingBySubject, $generation): array {
+                    $this->sites->assertSyncGeneration($site->id, $generation, spl_object_id((new AffiliateOffer)->getConnection()));
+
+                    return $this->syncSubject($site, $programId, $snapshot, $subject, $source, $existingBySubject);
+                });
             } catch (Throwable $exception) {
                 Log::warning('affiliate-network.sync.subject_failed', [
                     'site_id' => $site->id,
@@ -274,35 +330,10 @@ final class SyncSiteOffers
         }
 
         if (! $incomplete && $failed === 0) {
-            $obsolete = array_diff_key($existingBySubject, $seen);
-
-            foreach ($obsolete as $offer) {
-                try {
-                    $removed = (new AffiliateOffer)->getConnection()->transaction(function () use ($offer, $programId, $site): AffiliateOffer {
-                        $lockedOffer = AffiliateOffer::query()->whereKey($offer->getKey())->lockForUpdate()->firstOrFail();
-                        $metadata = is_array($lockedOffer->metadata) ? $lockedOffer->metadata : [];
-                        $metadata['catalog_removed_at'] = CarbonImmutable::now()->toIso8601String();
-                        $metadata['catalog_program_id'] = $programId;
-
-                        return $this->updateOffer->execute($lockedOffer, [
-                            'status' => OfferStatus::Archived,
-                            'metadata' => $metadata,
-                        ], fromCatalogSync: true);
-                    });
-
-                    $archived++;
-                    $this->dispatchChanged($site, $removed, ['status', 'availability']);
-                } catch (Throwable $exception) {
-                    Log::warning('affiliate-network.sync.archive_failed', [
-                        'site_id' => $site->id,
-                        'program_id' => $programId,
-                        'offer_id' => $offer->id,
-                        'message' => $exception->getMessage(),
-                    ]);
-
-                    $failed++;
-                }
-            }
+            $obsolete = array_values(array_diff_key($existingBySubject, $seen));
+            $archiveResult = $this->archiveOffers($site, $obsolete, 'catalog_removed', $programId, $generation);
+            $archived += $archiveResult['archived'];
+            $failed += $archiveResult['failed'];
         }
 
         return [
@@ -315,6 +346,67 @@ final class SyncSiteOffers
             'incomplete' => $incomplete,
             'pages' => $pages,
         ];
+    }
+
+    /** @param list<string> $changed */
+    /**
+     * @param  array<int, AffiliateOffer>  $offers
+     * @return array{archived: int, failed: int}
+     */
+    private function archiveOffers(SiteRecord $site, array $offers, string $reason, ?string $programId = null, ?int $generation = null): array
+    {
+        $archived = 0;
+        $failed = 0;
+
+        foreach ($offers as $offer) {
+            if ($offer->source->value === 'manual') {
+                continue;
+            }
+
+            try {
+                $removed = (new AffiliateOffer)->getConnection()->transaction(function () use ($offer, $programId, $site, $reason, $generation): AffiliateOffer {
+                    if ($generation !== null) {
+                        $this->sites->assertSyncGeneration($site->id, $generation, spl_object_id((new AffiliateOffer)->getConnection()));
+                    }
+
+                    $lockedOffer = AffiliateOffer::query()->whereKey($offer->getKey())->lockForUpdate()->firstOrFail();
+
+                    if ($lockedOffer->source->value === 'manual') {
+                        return $lockedOffer;
+                    }
+
+                    $metadata = is_array($lockedOffer->metadata) ? $lockedOffer->metadata : [];
+                    $metadata['catalog_removed_at'] = CarbonImmutable::now()->toIso8601String();
+                    $metadata['catalog_removed_reason'] = $reason;
+                    $metadata['catalog_previous_status'] = $lockedOffer->status->value;
+
+                    if ($programId !== null) {
+                        $metadata['catalog_program_id'] = $programId;
+                    }
+
+                    return $this->updateOffer->execute($lockedOffer, [
+                        'status' => OfferStatus::Archived,
+                        'metadata' => $metadata,
+                    ], fromCatalogSync: true);
+                });
+
+                if ($removed->status === OfferStatus::Archived && (bool) ($removed->metadata['catalog_removed_at'] ?? false)) {
+                    $archived++;
+                    $this->dispatchChanged($site, $removed, ['status', 'availability']);
+                }
+            } catch (Throwable $exception) {
+                Log::warning('affiliate-network.sync.archive_failed', [
+                    'site_id' => $site->id,
+                    'program_id' => $programId,
+                    'offer_id' => $offer->id,
+                    'message' => $exception->getMessage(),
+                ]);
+
+                $failed++;
+            }
+        }
+
+        return ['archived' => $archived, 'failed' => $failed];
     }
 
     /** @param list<string> $changed */
@@ -395,7 +487,7 @@ final class SyncSiteOffers
         $currency = $this->resolveField($subject['currency'] ?? null, $snapshot['currency'] ?? null);
 
         if ($subjectKey === '') {
-            return ['status' => 'skipped', 'changed' => [], 'offer' => null];
+            throw new InvalidArgumentException('Catalog subject is missing a stable subject key.');
         }
 
         if (is_string($rawUrl) && mb_trim($rawUrl) !== '') {
@@ -405,6 +497,27 @@ final class SyncSiteOffers
 
             if ($url !== null) {
                 $this->urlGuard->assertAllowed($url);
+
+                if ($source === 'remote' && (bool) config('affiliate-network.sync.verify_destinations', true)) {
+                    $target = $this->urlGuard->validate($url);
+
+                    try {
+                        $response = $this->http->send(
+                            method: 'GET',
+                            target: $target,
+                            headers: ['Accept' => 'text/html,application/xhtml+xml,application/json'],
+                            connectTimeout: max(1, (int) config('affiliate-network.http.connect_timeout_seconds', 3)),
+                            timeout: max(1, (int) config('affiliate-network.http.timeout_seconds', 5)),
+                            attempts: 1,
+                        );
+                    } catch (Throwable $exception) {
+                        throw new InvalidArgumentException('Catalog subject destination is unavailable: ' . $exception->getMessage(), previous: $exception);
+                    }
+
+                    if (! $response->successful()) {
+                        throw new InvalidArgumentException(sprintf('Catalog subject destination is unavailable (HTTP %d).', $response->status()));
+                    }
+                }
             }
         }
 
@@ -430,7 +543,18 @@ final class SyncSiteOffers
             : null;
 
         if ($existing instanceof AffiliateOffer && $existing->source_checksum === $checksum) {
-            if ($existing->creatives_checksum === $creativesChecksum) {
+            $restored = null;
+
+            if ($existing->source->value !== 'manual' && $existing->status === OfferStatus::Archived && is_array($existing->metadata) && isset($existing->metadata['catalog_removed_at'])) {
+                $metadata = $existing->metadata;
+                $previousStatus = OfferStatus::tryFrom((string) ($metadata['catalog_previous_status'] ?? '')) ?? OfferStatus::Draft;
+                unset($metadata['catalog_removed_at'], $metadata['catalog_removed_reason'], $metadata['catalog_previous_status'], $metadata['catalog_program_id']);
+                $existing = $this->updateOffer->execute($existing, [
+                    'status' => $previousStatus,
+                    'metadata' => $metadata,
+                ], fromCatalogSync: true);
+                $restored = ['status', 'availability'];
+            } elseif ($existing->creatives_checksum === $creativesChecksum) {
                 return ['status' => 'skipped', 'changed' => [], 'offer' => $existing];
             }
 
@@ -439,7 +563,7 @@ final class SyncSiteOffers
                 throw new RuntimeException('Offer creative checksum persistence was cancelled.');
             }
 
-            return ['status' => 'updated', 'changed' => ['creatives'], 'offer' => $existing->refresh()];
+            return ['status' => 'updated', 'changed' => $restored ?? ['creatives'], 'offer' => $existing->refresh()];
         }
 
         $programSuffix = mb_substr((string) str_replace('-', '', $programId), 0, 8);
@@ -544,11 +668,11 @@ final class SyncSiteOffers
                 continue;
             }
 
-            if ($left instanceof \BackedEnum) {
+            if ($left instanceof BackedEnum) {
                 $left = $left->value;
             }
 
-            if ($right instanceof \BackedEnum) {
+            if ($right instanceof BackedEnum) {
                 $right = $right->value;
             }
 

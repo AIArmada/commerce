@@ -27,11 +27,12 @@ final readonly class SiteRecord
         public ?string $budgetCurrency,
         public ?int $monthlySpendCapMinor,
         public bool $requireSettledForPayout,
+        public ?string $ownerType,
+        public string | int | null $ownerId,
         public ?CarbonImmutable $lastSuccessfulSyncAt = null,
         public ?int $exposureLimitMinor = null,
         public ?CarbonImmutable $newCommitmentsBlockedAt = null,
-        public ?string $ownerType,
-        public string | int | null $ownerId,
+        public int $syncGeneration = 0,
     ) {}
 
     public function isVerified(): bool

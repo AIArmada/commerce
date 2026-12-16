@@ -10,7 +10,7 @@ $tables = [
     'offer_creatives' => $tablePrefix . 'offer_creatives',
     'offer_applications' => $tablePrefix . 'offer_applications',
     'offer_invitations' => $tablePrefix . 'offer_invitations',
-    'offer_deals' => $tablePrefix . 'offer_deals',
+    'offer_agreements' => $tablePrefix . 'offer_agreements',
     'offer_coupons' => $tablePrefix . 'offer_coupons',
     'offer_links' => $tablePrefix . 'offer_links',
     'conversion_legs' => $tablePrefix . 'conversion_legs',
@@ -20,6 +20,9 @@ $tables = [
     'merchant_payments' => $tablePrefix . 'merchant_payments',
     'merchant_credit_allocations' => $tablePrefix . 'merchant_credit_allocations',
     'creator_payments' => $tablePrefix . 'creator_payments',
+    'merchant_funding_movements' => $tablePrefix . 'merchant_funding_movements',
+    'merchant_funding_reservations' => $tablePrefix . 'merchant_funding_reservations',
+    'integration_health_signals' => $tablePrefix . 'integration_health_signals',
 ];
 
 return [
@@ -52,6 +55,16 @@ return [
 
     'notifications' => [
         'enabled' => env('AFFILIATE_NETWORK_NOTIFICATIONS_ENABLED', true),
+    ],
+
+    'funding' => [
+        'block_new_commitments_when_overdue' => env('AFFILIATE_NETWORK_BLOCK_NEW_COMMITMENTS_WHEN_OVERDUE', true),
+        'low_balance_threshold_minor' => env('AFFILIATE_NETWORK_LOW_BALANCE_THRESHOLD_MINOR', 0),
+    ],
+
+    'health' => [
+        'failure_threshold' => env('AFFILIATE_NETWORK_HEALTH_FAILURE_THRESHOLD', 3),
+        'inactivity_hours' => env('AFFILIATE_NETWORK_HEALTH_INACTIVITY_HOURS', 168),
     ],
 
     'applications' => [

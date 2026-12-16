@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliateNetwork\Features\Sites\EntryPoints\Filament\Resources\AffiliateSiteResource\Tables;
 
+use AIArmada\AffiliateNetwork\Contracts\MerchantFundingVerifier;
 use AIArmada\AffiliateNetwork\Data\SiteStatus;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\RecordMerchantFundingDeposit;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\RunSiteIntegrationHealth;
 use AIArmada\AffiliateNetwork\Features\Sites\Actions\ReinstateSite;
 use AIArmada\AffiliateNetwork\Features\Sites\Actions\RejectSite;
 use AIArmada\AffiliateNetwork\Features\Sites\Actions\RotateCatalogToken;
@@ -119,6 +122,44 @@ final class AffiliateSitesTable
                                 ->danger()
                                 ->send();
                         }
+                    }),
+                Actions\Action::make('record_funding_deposit')
+                    ->label('Record Verified Deposit')
+                    ->icon('heroicon-o-banknotes')
+                    ->color('success')
+                    ->visible(fn (): bool => app()->bound(MerchantFundingVerifier::class))
+                    ->form([
+                        TextInput::make('reference')
+                            ->label('Verified deposit reference')
+                            ->maxLength(255)
+                            ->required(),
+                    ])
+                    ->authorize(fn (): bool => NetworkAdminAccess::allows())
+                    ->action(function (AffiliateSite $record, array $data): void {
+                        abort_unless(NetworkAdminAccess::allows(), 403);
+                        $movement = self::withSiteOwner($record, fn () => app(RecordMerchantFundingDeposit::class)->execute((string) $record->getKey(), is_string($data['reference'] ?? null) ? $data['reference'] : ''));
+
+                        Notification::make()
+                            ->title('Verified merchant deposit recorded')
+                            ->body(MoneyFormatter::formatMinor($movement->amount_minor, $movement->currency))
+                            ->success()
+                            ->send();
+                    }),
+                Actions\Action::make('run_integration_health')
+                    ->label('Run Integration Health Check')
+                    ->icon('heroicon-o-heart')
+                    ->color('info')
+                    ->requiresConfirmation()
+                    ->authorize(fn (): bool => NetworkAdminAccess::allows())
+                    ->action(function (AffiliateSite $record): void {
+                        abort_unless(NetworkAdminAccess::allows(), 403);
+                        $signal = self::withSiteOwner($record, fn () => app(RunSiteIntegrationHealth::class)->execute((string) $record->getKey()));
+
+                        Notification::make()
+                            ->title($signal->status === 'passed' ? 'Integration self-test passed' : 'Integration self-test failed')
+                            ->body('Isolated test-event check; no financial obligation was created.')
+                            ->{$signal->status === 'passed' ? 'success' : 'danger'}()
+                            ->send();
                     }),
                 Actions\Action::make('adjust_prepaid')
                     ->label('Adjust Prepaid Balance')

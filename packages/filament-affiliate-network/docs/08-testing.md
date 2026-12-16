@@ -229,7 +229,7 @@ it('assigns a coupon from the offer', function (): void {
 ```
 
 Use the same `ownerRecord` + `pageClass` shape for `InvitationsRelationManager`
-(`invite`), `DealsRelationManager` (`upsert_deal`), `LegsRelationManager`
+(`invite`), `AgreementsRelationManager` (`upsert_deal`), `LegsRelationManager`
 (`adjust`, `reverse`, `lock_matured`), `CreativesRelationManager`, and
 `LinksRelationManager`.
 

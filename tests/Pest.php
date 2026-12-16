@@ -25,8 +25,8 @@ use AIArmada\Commerce\Tests\Addressing\AddressingGeographyDataTestCase;
 use AIArmada\Commerce\Tests\Addressing\AddressingGeographyTestCase;
 use AIArmada\Commerce\Tests\Addressing\ReferenceExportTestCase;
 use AIArmada\Commerce\Tests\AffiliateNetwork\AffiliateNetworkTestCase;
+use AIArmada\Commerce\Tests\AffiliateNetwork\AgreementProposalTransactionTestCase;
 use AIArmada\Commerce\Tests\AffiliateNetwork\IntegrationDisabledTestCase;
-use AIArmada\Commerce\Tests\AffiliateNetwork\OfferDealTransactionTestCase;
 use AIArmada\Commerce\Tests\Affiliates\AffiliatesTestCase;
 use AIArmada\Commerce\Tests\Affiliates\Engine\AffiliatesEngineTestCase;
 use AIArmada\Commerce\Tests\Authz\AuthzTestCase;
@@ -298,9 +298,9 @@ pest()->extend(CartEngineTestCase::class)->in('src/Cart/Feature/Engine');
 
 pest()->extend(CommunicationsEngineTestCase::class)->in('src/Communications/Engine');
 
-pest()->extend(AffiliateNetworkTestCase::class)->in(...commerceDatabaseHarnessPaths(__DIR__ . '/src/AffiliateNetwork', [__DIR__ . '/src/AffiliateNetwork/OfferDealTransactionTest.php', __DIR__ . '/src/AffiliateNetwork/IntegrationSelectionTest.php', __DIR__ . '/src/AffiliateNetwork/Unit/NotificationsTest.php']));
+pest()->extend(AffiliateNetworkTestCase::class)->in(...commerceDatabaseHarnessPaths(__DIR__ . '/src/AffiliateNetwork', [__DIR__ . '/src/AffiliateNetwork/AgreementProposalTransactionTest.php', __DIR__ . '/src/AffiliateNetwork/IntegrationSelectionTest.php', __DIR__ . '/src/AffiliateNetwork/Unit/NotificationsTest.php']));
 
-pest()->extend(OfferDealTransactionTestCase::class)->in('src/AffiliateNetwork/OfferDealTransactionTest.php');
+pest()->extend(AgreementProposalTransactionTestCase::class)->in('src/AffiliateNetwork/AgreementProposalTransactionTest.php');
 pest()->extend(IntegrationDisabledTestCase::class)->in('src/AffiliateNetwork/IntegrationSelectionTest.php', 'src/AffiliateNetwork/Unit/NotificationsTest.php');
 
 pest()->extend(AffiliatesTestCase::class)->in(

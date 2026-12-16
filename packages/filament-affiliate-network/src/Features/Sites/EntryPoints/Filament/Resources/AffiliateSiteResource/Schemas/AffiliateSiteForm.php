@@ -116,6 +116,12 @@ final class AffiliateSiteForm
                         Toggle::make('require_settled_for_payout')
                             ->label('Require settled statement for payout')
                             ->default(false),
+
+                        TextInput::make('exposure_limit_minor')
+                            ->label('Postpaid exposure limit (minor)')
+                            ->rule('integer')
+                            ->minValue(0)
+                            ->nullable(),
                     ])
                     ->columns(3),
 

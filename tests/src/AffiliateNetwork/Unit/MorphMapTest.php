@@ -7,8 +7,8 @@ use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOfferCategory;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOfferCreative;
+use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferAgreement;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferApplication;
-use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferDeal;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferInvitation;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\MerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
@@ -24,7 +24,7 @@ test('network models resolve through short morph aliases', function (): void {
         ->and(Relation::getMorphedModel('affiliate_offer_creative'))->toBe(AffiliateOfferCreative::class)
         ->and(Relation::getMorphedModel('affiliate_offer_application'))->toBe(AffiliateOfferApplication::class)
         ->and(Relation::getMorphedModel('affiliate_offer_invitation'))->toBe(AffiliateOfferInvitation::class)
-        ->and(Relation::getMorphedModel('affiliate_offer_deal'))->toBe(AffiliateOfferDeal::class)
+        ->and(Relation::getMorphedModel('affiliate_offer_agreement'))->toBe(AffiliateOfferAgreement::class)
         ->and(Relation::getMorphedModel('affiliate_offer_link'))->toBe(AffiliateOfferLink::class)
         ->and(Relation::getMorphedModel('affiliate_offer_coupon'))->toBe(AffiliateOfferCoupon::class)
         ->and(Relation::getMorphedModel('network_conversion_leg'))->toBe(NetworkConversionLeg::class)

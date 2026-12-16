@@ -16,11 +16,11 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 
-function catalogPage(array $subjects, ?string $nextCursor = null, bool $hasMore = false): array
+function catalogPage(array $subjects, ?string $nextCursor = null, bool $hasMore = false, string $programId = 'prog-1'): array
 {
     return array_filter([
         'version' => 'v2',
-        'program_id' => 'prog-1',
+        'program_id' => $programId,
         'currency' => 'MYR',
         'cookie_days' => 30,
         'creatives' => [],
@@ -77,7 +77,7 @@ it('paginates a complete remote catalog and reports the page count', function ()
         ->and($result['incomplete'])->toBeFalse()
         ->and($result['failed'])->toBe(0)
         ->and($site->fresh()->sync_status)->toBe(SiteSyncStatus::Ok)
-        ->and($site->fresh()->last_successful_sync_at)->not->toBeNull();
+        ->and($site->fresh()->last_successful_sync_at)->toBeNull();
 });
 
 it('never archives offers from a truncated or failing snapshot', function (): void {
@@ -154,6 +154,92 @@ it('rejects unsafe or invalid remote destinations without creating an offer', fu
         ->and($site->fresh()->sync_status)->toBe(SiteSyncStatus::Partial)
         ->and(AffiliateOffer::query()->where('subject_key', 'UNSAFE')->exists())->toBeFalse()
         ->and(AffiliateOffer::query()->where('subject_key', 'INVALID')->exists())->toBeFalse();
+});
+
+it('reports malformed program lists as failures instead of an empty successful sync', function (): void {
+    $site = remoteSyncSite();
+    bindRemoteCatalog();
+    Http::fake(['*' => Http::response(['unexpected' => true])]);
+
+    $result = app(SyncSiteOffers::class)->execute($site->toRecord());
+
+    expect($result['failed'])->toBe(1)
+        ->and($site->fresh()->sync_status)->toBe(SiteSyncStatus::Failed);
+});
+
+it('archives removed programs only on a complete list, skips manual offers, and restores returning offers', function (): void {
+    $site = remoteSyncSite();
+    bindRemoteCatalog();
+    $phase = 1;
+
+    Http::fake([
+        '*' => function ($request) use (&$phase): mixed {
+            $path = (string) parse_url($request->url(), PHP_URL_PATH);
+            parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
+
+            if (str_ends_with($path, '/programs')) {
+                if ($phase === 1) {
+                    return ($query['cursor'] ?? null) === 'second'
+                        ? Http::response(['data' => [['program_id' => 'prog-2']]])
+                        : Http::response(['data' => [['program_id' => 'prog-1']], 'next_cursor' => 'second']);
+                }
+
+                return Http::response(['data' => [['program_id' => $phase === 2 ? 'prog-2' : 'prog-1']]]);
+            }
+
+            if (str_contains($path, '/programs/prog-2/catalog')) {
+                return Http::response(catalogPage([catalogSubject('SKU-2', 'https://merchant.test/2')], null, false, 'prog-2'));
+            }
+
+            if (str_contains($path, '/programs/prog-1/catalog')) {
+                return Http::response(catalogPage([catalogSubject('SKU-1', 'https://merchant.test/1')], null, false, 'prog-1'));
+            }
+
+            return Http::response('ok', 200);
+        },
+    ]);
+
+    app(SyncSiteOffers::class)->execute($site->toRecord());
+    $offer = AffiliateOffer::query()->where('subject_key', 'SKU-1')->firstOrFail();
+
+    $phase = 2;
+    $removed = app(SyncSiteOffers::class)->execute($site->toRecord());
+
+    expect($removed['archived'])->toBe(1)
+        ->and($offer->fresh()->status)->toBe(OfferStatus::Archived);
+
+    $phase = 3;
+    $restored = app(SyncSiteOffers::class)->execute($site->toRecord());
+
+    expect($restored['updated'])->toBe(1)
+        ->and($offer->fresh()->status)->toBe(OfferStatus::Draft);
+});
+
+it('detects a broken remote destination with a bounded safe health check', function (): void {
+    config(['affiliate-network.sync.verify_destinations' => true]);
+    $site = remoteSyncSite();
+    bindRemoteCatalog();
+    Http::fake([
+        '*' => function ($request) {
+            if (str_contains($request->url(), '/catalog')) {
+                return Http::response(catalogPage([
+                    catalogSubject('OK', 'https://merchant.test/ok'),
+                    catalogSubject('BROKEN', 'https://merchant.test/missing'),
+                ]));
+            }
+
+            return str_contains($request->url(), '/missing')
+                ? Http::response('missing', 404)
+                : Http::response('ok', 200);
+        },
+    ]);
+
+    $result = app(SyncSiteOffers::class)->execute($site->toRecord(), 'prog-1');
+
+    expect($result['created'])->toBe(1)
+        ->and($result['failed'])->toBe(1)
+        ->and($site->fresh()->sync_status)->toBe(SiteSyncStatus::Partial)
+        ->and(AffiliateOffer::query()->where('subject_key', 'BROKEN')->exists())->toBeFalse();
 });
 
 it('tracks stale catalogs without advancing success on partial sync', function (): void {
