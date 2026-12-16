@@ -95,7 +95,7 @@ final class AgreementsRelationManager extends RelationManager
                         $site = app(SitesApi::class)->findByIdUnscoped($offer->site_id);
                         abort_unless($site !== null, 404);
                         $owner = OwnerContext::fromTypeAndIdOrFail($site->ownerType, $site->ownerId);
-                        $actor = auth()->id() !== null ? 'admin:' . (string) auth()->id() : 'operator-actor';
+                        $actor = $this->authenticatedActor();
                         OwnerContext::withOwner($owner, fn () => app(ProposeOfferAgreement::class)->execute(
                             (string) $offer->getKey(),
                             (string) $data['affiliate_id'],
@@ -124,7 +124,7 @@ final class AgreementsRelationManager extends RelationManager
                     ->authorize(fn (): bool => NetworkAdminAccess::allows())
                     ->action(function (AffiliateOfferAgreement $record): void {
                         abort_unless(NetworkAdminAccess::allows(), 403);
-                        $this->withAgreementOwner($record, fn () => app(AcceptOfferAgreement::class)->execute((string) $record->getKey(), auth()->id() !== null ? 'creator:' . (string) auth()->id() : 'creator-actor'));
+                        $this->withAgreementOwner($record, fn () => app(AcceptOfferAgreement::class)->execute((string) $record->getKey(), $this->authenticatedActor()));
                     }),
                 Action::make('reject')
                     ->label('Reject')
@@ -135,7 +135,7 @@ final class AgreementsRelationManager extends RelationManager
                     ->authorize(fn (): bool => NetworkAdminAccess::allows())
                     ->action(function (AffiliateOfferAgreement $record): void {
                         abort_unless(NetworkAdminAccess::allows(), 403);
-                        $this->withAgreementOwner($record, fn () => app(RejectOfferAgreement::class)->execute((string) $record->getKey(), auth()->id() !== null ? 'admin:' . (string) auth()->id() : 'operator-actor'));
+                        $this->withAgreementOwner($record, fn () => app(RejectOfferAgreement::class)->execute((string) $record->getKey(), $this->authenticatedActor()));
                     }),
                 Action::make('terminate')
                     ->label('Terminate')
@@ -147,7 +147,7 @@ final class AgreementsRelationManager extends RelationManager
                     ->form([Textarea::make('reason')->label('Termination reason')->nullable()->maxLength(1000)])
                     ->action(function (AffiliateOfferAgreement $record, array $data): void {
                         abort_unless(NetworkAdminAccess::allows(), 403);
-                        $this->withAgreementOwner($record, fn () => app(TerminateOfferAgreement::class)->execute((string) $record->getKey(), is_string($data['reason'] ?? null) ? $data['reason'] : null, auth()->id() !== null ? 'admin:' . (string) auth()->id() : 'operator-actor'));
+                        $this->withAgreementOwner($record, fn () => app(TerminateOfferAgreement::class)->execute((string) $record->getKey(), is_string($data['reason'] ?? null) ? $data['reason'] : null, $this->authenticatedActor()));
                     }),
                 Action::make('renew')
                     ->label('Renew')
@@ -158,10 +158,18 @@ final class AgreementsRelationManager extends RelationManager
                     ->authorize(fn (): bool => NetworkAdminAccess::allows())
                     ->action(function (AffiliateOfferAgreement $record): void {
                         abort_unless(NetworkAdminAccess::allows(), 403);
-                        $this->withAgreementOwner($record, fn () => app(RenewOfferAgreement::class)->execute((string) $record->getKey(), [], auth()->id() !== null ? 'admin:' . (string) auth()->id() : 'operator-actor'));
+                        $this->withAgreementOwner($record, fn () => app(RenewOfferAgreement::class)->execute((string) $record->getKey(), [], $this->authenticatedActor()));
                     }),
             ])
             ->bulkActions([]);
+    }
+
+    private function authenticatedActor(): string
+    {
+        $actor = auth()->id();
+        abort_if($actor === null, 403);
+
+        return 'admin:' . (string) $actor;
     }
 
     private function withAgreementOwner(AffiliateOfferAgreement $record, callable $callback): mixed

@@ -36,7 +36,7 @@ final readonly class RenewOfferAgreement
 
         $startInput = $overrides['starts_at'] ?? CarbonImmutable::now();
         $start = $startInput instanceof CarbonImmutable ? $startInput : CarbonImmutable::parse(is_string($startInput) ? $startInput : CarbonImmutable::now());
-        $data = array_merge([
+        $data = [
             'rate_base_bp' => $source->rate_base_bp,
             'rate_fixed_minor' => $source->rate_fixed_minor,
             'network_fee_bp' => $source->network_fee_bp,
@@ -48,7 +48,15 @@ final readonly class RenewOfferAgreement
             'starts_at' => $start,
             'ends_at' => $overrides['ends_at'] ?? null,
             'notes' => $overrides['notes'] ?? $source->notes,
-        ], $overrides, ['starts_at' => $start]);
+        ];
+
+        $offer = $source->offer()->firstOrFail();
+
+        if ($offer->getAttribute('managed_program_id') !== null) {
+            unset($data['rate_base_bp'], $data['rate_fixed_minor'], $data['volume_tiers'], $data['currency']);
+        }
+
+        $data = array_merge($data, $overrides, ['starts_at' => $start]);
 
         return $this->propose->execute($source->offer_id, $source->affiliate_id, $data, (string) $source->getKey(), $actorReference);
     }

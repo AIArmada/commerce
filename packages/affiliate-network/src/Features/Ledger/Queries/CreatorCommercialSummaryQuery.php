@@ -46,7 +46,7 @@ final readonly class CreatorCommercialSummaryQuery
             ->toBase()
             ->pluck('reversal_minor', 'currency');
 
-        $paid = CreatorPayment::query()->withoutOwnerScope()
+        $paid = CreatorPayment::query()
             ->where('affiliate_id', $affiliateId)
             ->whereIn('leg_id', (clone $legs)->whereNull('parent_leg_id')->where('payout_operator', PayoutOperator::HostManual->value)->select('id'))
             ->selectRaw('UPPER(currency) AS currency, SUM(amount_minor) AS paid_minor')
@@ -54,7 +54,6 @@ final readonly class CreatorCommercialSummaryQuery
 
         $obligations = $this->obligations($affiliateId);
         $outstanding = [];
-        $partial = [];
         $unmatched = [];
         $verifiedPaid = [];
         $partialPaid = [];
@@ -70,16 +69,15 @@ final readonly class CreatorCommercialSummaryQuery
             $overpaidTotals[$currency] = ($overpaidTotals[$currency] ?? 0) + $obligation->overpaidMinor;
         }
 
-        $rootIds = NetworkConversionLeg::query()->where('affiliate_id', $affiliateId)->whereNull('parent_leg_id')->pluck('id')->map(static fn (mixed $id): string => (string) $id)->all();
-        $rootCurrencies = NetworkConversionLeg::query()->where('affiliate_id', $affiliateId)->whereNull('parent_leg_id')->pluck('commission_currency', 'id');
+        $rootCurrencies = (clone $legs)->whereNull('parent_leg_id')->pluck('commission_currency', 'id');
         $duplicateCounts = [];
         $seenReferences = [];
 
-        foreach (CreatorPayment::query()->withoutOwnerScope()->where('affiliate_id', $affiliateId)->get() as $payment) {
+        foreach (CreatorPayment::query()->where('affiliate_id', $affiliateId)->lazyById(500) as $payment) {
             $legId = (string) $payment->leg_id;
             $paymentCurrency = mb_strtoupper((string) $payment->currency);
 
-            if (! in_array($legId, $rootIds, true) || mb_strtoupper((string) ($rootCurrencies[$legId] ?? '')) !== $paymentCurrency) {
+            if (! isset($rootCurrencies[$legId]) || mb_strtoupper((string) ($rootCurrencies[$legId] ?? '')) !== $paymentCurrency) {
                 $unmatched[$paymentCurrency] = ($unmatched[$paymentCurrency] ?? 0) + (int) $payment->amount_minor;
 
                 continue;
