@@ -35,6 +35,8 @@ final class FeatureServiceProvider extends ServiceProvider
         $app->bind(Api\CreativeAdministration::class, Actions\AdministerCreative::class);
         $app->bind(CreativeCleanupQueue::class, Actions\ProcessCreativeAssetCleanup::class);
         $app->bind(Api\MembershipRemovalGuard::class, Queries\AssertNoProgramMembership::class);
+        $app->bind(Api\ProgramPolicyReader::class, Queries\ProgramPolicyQuery::class);
+        $app->bind(Api\ProgramPolicyAdministration::class, Actions\AdministerProgramPolicy::class);
     }
 
     public function boot(): void

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Affiliates\Features\Conversions\Actions;
 
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionMaturity;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicyReader;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\Queries\CommercialAffiliateCandidates;
 use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
@@ -31,9 +32,21 @@ final readonly class ProcessConversionMaturity implements ConversionMaturity
         return $connection->transaction(function () use ($conversionId, $connection): bool {
             $conversion = AffiliateConversion::query()->lockForUpdate()->find($conversionId);
 
-            if ($conversion === null || $conversion->conversion_type === 'adjustment' || ! $conversion->status->equals(QualifiedConversion::class)
-                || $conversion->occurred_at === null
-                || $conversion->occurred_at->addDays($this->maturityDays())->isFuture()) {
+            if ($conversion === null || $conversion->conversion_type === 'adjustment' || ! $conversion->status->equals(QualifiedConversion::class)) {
+                return false;
+            }
+
+            if ($this->holdReason($conversion) !== null) {
+                return false;
+            }
+
+            if ($this->requiresQualificationEvent($conversion) && $conversion->qualified_at === null) {
+                return false;
+            }
+
+            $readyAt = $this->readyAt($conversion);
+
+            if ($readyAt === null || $readyAt->isFuture()) {
                 return false;
             }
 
@@ -62,10 +75,17 @@ final readonly class ProcessConversionMaturity implements ConversionMaturity
     public function process(bool $dryRun = false): int
     {
         $model = new AffiliateConversion;
+        $now = CarbonImmutable::now();
         $query = AffiliateConversion::query()
             ->where('status', QualifiedConversion::value())
             ->whereNull('parent_conversion_id')
-            ->where('occurred_at', '<=', CarbonImmutable::now()->subDays($this->maturityDays()))
+            ->where(function ($ready) use ($now): void {
+                $ready->where(function ($persisted) use ($now): void {
+                    $persisted->whereNotNull('mature_at')->where('mature_at', '<=', $now);
+                })->orWhere(function ($legacy) use ($now): void {
+                    $legacy->whereNull('mature_at')->where('occurred_at', '<=', $now->subDays($this->maturityDays()));
+                });
+            })
             ->whereIn($model->qualifyColumn('affiliate_id'), CommercialAffiliateCandidates::query($model->getConnection(), requirePayoutEligibility: true));
 
         if ($dryRun) {
@@ -83,5 +103,36 @@ final readonly class ProcessConversionMaturity implements ConversionMaturity
     private function maturityDays(): int
     {
         return max(0, (int) config('affiliates.payouts.maturity_days', 30));
+    }
+
+    private function readyAt(AffiliateConversion $conversion): ?CarbonImmutable
+    {
+        if ($conversion->mature_at !== null) {
+            return CarbonImmutable::instance($conversion->mature_at);
+        }
+
+        if ($conversion->occurred_at === null) {
+            return null;
+        }
+
+        return CarbonImmutable::instance($conversion->occurred_at)->addDays($this->maturityDays());
+    }
+
+    private function holdReason(AffiliateConversion $conversion): ?string
+    {
+        $reason = $conversion->metadata['maturity_hold_reason'] ?? null;
+
+        return is_string($reason) && trim($reason) !== '' ? $reason : null;
+    }
+
+    private function requiresQualificationEvent(AffiliateConversion $conversion): bool
+    {
+        $versionId = $conversion->program_policy_version_id;
+
+        if (! is_string($versionId) || $versionId === '') {
+            return false;
+        }
+
+        return app(ProgramPolicyReader::class)->snapshotById($versionId)?->qualificationEvent !== null;
     }
 }

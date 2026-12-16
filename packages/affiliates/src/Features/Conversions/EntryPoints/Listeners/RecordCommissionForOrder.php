@@ -114,7 +114,7 @@ final readonly class RecordCommissionForOrder implements OrderCommissionPipeline
 
     private function record(Order $order, mixed $cart, mixed $reference): void
     {
-        $this->recordAffiliateConversion->record($cart, [
+        $payload = [
             'external_reference' => $reference,
             'conversion_type' => 'purchase',
             'subtotal' => $order->subtotal,
@@ -125,7 +125,52 @@ final readonly class RecordCommissionForOrder implements OrderCommissionPipeline
                 'order_number' => $order->order_number,
             ],
             'occurred_at' => $order->paid_at ?? CarbonImmutable::now(),
-        ]);
+        ];
+
+        if ((bool) config('affiliates.commissions.line_pricing.enabled', true)) {
+            $lines = $this->orderLines($order);
+
+            if ($lines !== []) {
+                $payload['lines'] = $lines;
+                $payload['order_discount_minor'] = (int) $order->discount_total;
+                $payload['order_shipping_minor'] = (int) $order->shipping_total;
+            }
+        }
+
+        $this->recordAffiliateConversion->record($cart, $payload);
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function orderLines(Order $order): array
+    {
+        $items = $order->items;
+
+        if ($items === null || $items->isEmpty()) {
+            return [];
+        }
+
+        $lines = [];
+
+        foreach ($items as $item) {
+            $metadata = is_array($item->metadata) ? $item->metadata : [];
+            $options = is_array($item->options) ? $item->options : [];
+
+            $lines[] = [
+                'key' => (string) $item->getKey(),
+                'sku' => $item->sku,
+                'purchasable_type' => $item->purchasable_type,
+                'purchasable_id' => $item->purchasable_id !== null ? (string) $item->purchasable_id : null,
+                'category' => $metadata['category'] ?? $options['category'] ?? null,
+                'quantity' => (int) $item->quantity,
+                'unit_price_minor' => (int) $item->unit_price,
+                'discount_minor' => (int) $item->discount_amount,
+                'tax_minor' => (int) $item->tax_amount,
+                'net_revenue_minor' => $metadata['affiliate_net_revenue_minor'] ?? null,
+                'margin_minor' => $metadata['affiliate_margin_minor'] ?? null,
+            ];
+        }
+
+        return $lines;
     }
 
     private static function parseTouch(mixed $value): ?CarbonImmutable

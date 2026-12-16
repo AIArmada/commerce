@@ -41,6 +41,8 @@ final class FeatureServiceProvider extends ServiceProvider
         $app->bind(Api\ConversionEvidenceClaimNotifications::class, Actions\ManageConversionEvidenceClaimNotifications::class);
         $app->tag([Actions\ManagePromotionCodes::class], AffiliateRemovalGuard::class);
         $app->bind(Api\TrackingLinkReader::class, Queries\ReadTrackingLinks::class);
+        $app->bind(Api\CustomerAssignmentReader::class, Queries\ReadCustomerAssignments::class);
+        $app->bind(Api\CustomerAssignmentAdministration::class, Actions\ManageCustomerAssignments::class);
     }
 
     public function boot(): void

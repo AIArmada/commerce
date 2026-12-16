@@ -20,6 +20,7 @@ use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramParticipationEligibility;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramParticipationReader;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramParticipationScope;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicyReader;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramReferenceReader;
 use AIArmada\Affiliates\Support\RevenueVolume;
 use AIArmada\CommerceSupport\Support\OwnerContext;
@@ -97,7 +98,7 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
         ]);
 
         [$defaultType, $defaultValue] = $authorization === null
-            ? $this->defaultTerms($context, $occurredAt)
+            ? $this->defaultTerms($context, $occurredAt, $authorization)
             : [$authorization->terms->type, $authorization->terms->value];
         $rules = $this->withProgramConfiguration($authorization, fn () => $this->rules->matchingRules($context, $occurredAt));
         $rule = $rules->first();
@@ -168,7 +169,7 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
      * @param  array<string, mixed>  $context
      * @return array{CommissionType, int}
      */
-    private function defaultTerms(array $context, CarbonImmutable $occurredAt): array
+    private function defaultTerms(array $context, CarbonImmutable $occurredAt, ?ProgramParticipationEligibility $authorization = null): array
     {
         $programId = $context['program_id'] ?? null;
 
@@ -178,6 +179,15 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
 
         if (! is_string($programId)) {
             throw new LogicException('A program ID must be a UUID string.');
+        }
+
+        $snapshot = $this->withProgramConfiguration(
+            $authorization,
+            fn () => app(ProgramPolicyReader::class)->effectiveAt($programId, $occurredAt),
+        );
+
+        if ($snapshot !== null) {
+            return [$snapshot->commissionType, $snapshot->commissionValue];
         }
 
         $terms = app(ProgramReferenceReader::class)->commissionTerms(

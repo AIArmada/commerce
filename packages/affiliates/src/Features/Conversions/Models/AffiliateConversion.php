@@ -12,6 +12,7 @@ use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ConversionStatus;
 use AIArmada\Affiliates\Features\Conversions\States\PaidConversion;
 use AIArmada\Affiliates\Features\Conversions\States\PendingConversion;
+use AIArmada\Affiliates\Features\Conversions\States\QualifiedConversion;
 use AIArmada\Affiliates\Features\Conversions\States\RejectedConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ReversedConversion;
 use AIArmada\Affiliates\Features\Payouts\Api\PayoutAccountingReader;
@@ -366,9 +367,7 @@ class AffiliateConversion extends Model
                 $conversion->reversed_at ??= CarbonImmutable::now();
             }
 
-            if ($status->equals(QualifiedConversion::class)) {
-                $conversion->qualified_at ??= CarbonImmutable::now();
-            }
+
         });
     }
 

@@ -10,11 +10,17 @@ use AIArmada\Affiliates\Events\AffiliateConversionRecorded;
 use AIArmada\Affiliates\Features\Attribution\Api\AttributionConversionReader;
 use AIArmada\Affiliates\Features\Attribution\Api\AttributionConversionRecord;
 use AIArmada\Affiliates\Features\Attribution\Api\AttributionDistribution;
+use AIArmada\Affiliates\Features\Attribution\Api\CustomerAssignmentReader;
+use AIArmada\Affiliates\Features\Attribution\Api\CustomerAssignmentRecord;
 use AIArmada\Affiliates\Features\Attribution\Api\TouchpointReader;
+use AIArmada\Affiliates\Features\Commissions\Api\CommissionCalculationResult;
 use AIArmada\Affiliates\Features\Commissions\Api\CommissionPricing;
 use AIArmada\Affiliates\Features\Commissions\Api\CommissionRuleCalculation;
+use AIArmada\Affiliates\Features\Conversions\Api\BudgetCommitmentGuard;
 use AIArmada\Affiliates\Features\Conversions\Api\CartConversionRecording;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
+use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversionLine;
+use AIArmada\Affiliates\Features\Conversions\Support\OrderLineBasisCalculator;
 use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ConversionStatus;
 use AIArmada\Affiliates\Features\Conversions\States\PendingConversion;
@@ -22,6 +28,8 @@ use AIArmada\Affiliates\Features\Conversions\States\RejectedConversion;
 use AIArmada\Affiliates\Features\Fraud\Api\FraudApi;
 use AIArmada\Affiliates\Features\Identity\Api\ConversionBeneficiary;
 use AIArmada\Affiliates\Features\Identity\Api\ConversionBeneficiaryReader;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicyReader;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicySnapshot;
 use AIArmada\Affiliates\Features\Webhooks\Api\WebhookApi;
 use AIArmada\Cart\Cart;
 use AIArmada\CommerceSupport\Support\OwnerContext;
@@ -47,6 +55,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
         private FraudApi $fraud,
         private TouchpointReader $touchpoints,
         private AttributionConversionReader $attributions,
+        private OrderLineBasisCalculator $lineBasis,
     ) {}
 
     public function record(Cart $cart, array $payload = []): ?AffiliateConversionData
@@ -117,6 +126,25 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
         $attribution = $frozenAttribution ?? $this->resolveAttribution($cart, $payload);
         $affiliate = $this->resolveAffiliate($payload, $attribution);
 
+        if ($affiliate === null
+            && is_string($payload['customer_type'] ?? null)
+            && is_string($payload['customer_id'] ?? null)) {
+            $programHint = $payload['affiliate_program_id'] ?? $attribution?->affiliateProgramId;
+            $assignmentRecord = app(CustomerAssignmentReader::class)->activeFor(
+                $payload['customer_type'],
+                $payload['customer_id'],
+                is_string($programHint) ? $programHint : null,
+            );
+
+            if ($assignmentRecord !== null) {
+                $affiliate = app(ConversionBeneficiaryReader::class)->find(
+                    $assignmentRecord->affiliateId,
+                    $this->connectionIdentity(),
+                    includeGlobal: true,
+                );
+            }
+        }
+
         if (! $affiliate) {
             return null;
         }
@@ -124,11 +152,53 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
         $subtotalMinor = $this->resolveMinorAmount($payload['subtotal'] ?? null, fn () => $cart->subtotal()->getAmount());
         $totalMinor = $this->resolveMinorAmount($payload['total'] ?? null, fn () => $cart->total()->getAmount());
 
+        $occurredAt = $this->resolveOccurredAt($payload);
+        $programId = $payload['affiliate_program_id'] ?? $attribution?->affiliateProgramId;
+        $policySnapshot = is_string($programId) && $programId !== ''
+            ? app(ProgramPolicyReader::class)->effectiveAt($programId, $occurredAt)
+            : null;
+
+        $customerAssignment = null;
+
+        if (! isset($payload['affiliate_id'])
+            && is_string($payload['customer_type'] ?? null)
+            && is_string($payload['customer_id'] ?? null)) {
+            $customerAssignment = app(CustomerAssignmentReader::class)->activeFor(
+                $payload['customer_type'],
+                $payload['customer_id'],
+                is_string($programId) ? $programId : null,
+            );
+
+            if ($customerAssignment !== null) {
+                $assignedAffiliate = app(ConversionBeneficiaryReader::class)->find(
+                    $customerAssignment->affiliateId,
+                    $this->connectionIdentity(),
+                    includeGlobal: true,
+                );
+
+                if ($assignedAffiliate !== null) {
+                    $affiliate = $assignedAffiliate;
+                } else {
+                    $customerAssignment = null;
+                }
+            }
+        }
+
+        $lineCalculation = isset($payload['lines']) && is_array($payload['lines']) && $payload['lines'] !== []
+            ? $this->lineBasis->calculate(
+                $payload['lines'],
+                max(0, (int) ($payload['order_discount_minor'] ?? 0)),
+                max(0, (int) ($payload['order_shipping_minor'] ?? 0)),
+                $this->linePricingOptions($payload, $policySnapshot),
+            )
+            : null;
+        $eligibleLineBasis = $lineCalculation['eligible_basis_minor'] ?? null;
+
         $status = config('affiliates.commissions.default_status', PendingConversion::value());
         $statusEnum = ConversionStatus::fromString($status);
         $autoApprove = config('affiliates.commissions.auto_approve', false);
 
-        $weights = $frozenAttribution instanceof AttributionConversionRecord
+        $weights = $frozenAttribution instanceof AttributionConversionRecord || $customerAssignment !== null
             ? [$affiliate->reference->id => 1.0]
             : $this->attributionModel->distribute(
                 $attribution === null ? [] : $this->touchpoints->distributionTouches((string) $attribution->id),
@@ -161,7 +231,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
 
         foreach ($weights as $affiliateId => $weight) {
             $weight = max(0, (float) $weight);
-            $portionRevenue = (int) round(($totalMinor ?? 0) * $weight);
+            $portionRevenue = (int) round(($eligibleLineBasis ?? $totalMinor ?? 0) * $weight);
             $beneficiary = $locked[(string) $affiliateId] ?? null;
 
             if ($beneficiary === null) {
@@ -194,7 +264,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
 
             $owner = OwnerContext::fromTypeAndId($ownerType, $ownerId);
 
-            $outcome = OwnerContext::withOwner($owner, function () use ($idempotencyKey, $affiliate, $subtotalMinor, $totalMinor, $payload, $attribution, $beneficiary, $weight, $affiliateId, $portionRevenue, $conversionType, $externalReference, $channel, $autoApprove, $statusEnum, $explicitIdempotencyKey, $cart, $ownerType, $ownerId): array {
+            $outcome = OwnerContext::withOwner($owner, function () use ($idempotencyKey, $affiliate, $subtotalMinor, $totalMinor, $payload, $attribution, $beneficiary, $weight, $affiliateId, $portionRevenue, $conversionType, $externalReference, $channel, $autoApprove, $statusEnum, $explicitIdempotencyKey, $cart, $ownerType, $ownerId, $lineCalculation, $eligibleLineBasis, $policySnapshot, $occurredAt, $customerAssignment, $frozenAttribution): array {
                 $existing = AffiliateConversion::query()->forOwner(includeGlobal: true)
                     ->where('idempotency_key', $idempotencyKey)->first();
 
@@ -202,15 +272,38 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
                     return ['existing' => $existing->toData()];
                 }
 
-                $commissionMinor = $this->resolveCommission(
+                if ($policySnapshot !== null
+                    && $policySnapshot->requiresAcceptance()
+                    && $beneficiary->commercial
+                    && ! app(ProgramPolicyReader::class)->hasAccepted($affiliateId, $policySnapshot->id)) {
+                    throw new LogicException('Program policy [' . $policySnapshot->id . '] acceptance is required before commission can be earned.');
+                }
+
+                $resolved = $this->resolveCommission(
                     $affiliate,
-                    $subtotalMinor ?? $totalMinor ?? 0,
+                    $eligibleLineBasis ?? $subtotalMinor ?? $totalMinor ?? 0,
                     $payload,
                     $attribution,
+                    $policySnapshot,
                 );
+                $commissionMinor = $resolved['commission_minor'];
                 $portionCommission = $beneficiary->commercial
                     ? (int) round($commissionMinor * $weight)
                     : 0;
+
+                $budgetReservation = ['commitment_id' => null, 'committed_minor' => 0, 'exhausted' => false];
+
+                if ($beneficiary->commercial && $portionCommission > 0 && $policySnapshot !== null && $policySnapshot->budgetTerms() !== []) {
+                    $budgetReservation = app(BudgetCommitmentGuard::class)->commitForConversion(
+                        $policySnapshot->programId,
+                        $affiliateId,
+                        is_string($payload['campaign_key'] ?? null) ? $payload['campaign_key'] : null,
+                        mb_strtoupper((string) ($payload['commission_currency'] ?? $affiliate->currency)),
+                        $portionCommission,
+                        $occurredAt,
+                        $policySnapshot->budgetTerms(),
+                    );
+                }
                 $conversionMetadata = $this->buildConversionMetadata(
                     $payload['metadata'] ?? [],
                     $weight,
@@ -224,6 +317,11 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
                     'affiliate_attribution_id' => $attribution?->id,
                     'affiliate_link_id' => $payload['affiliate_link_id'] ?? $attribution?->affiliateLinkId,
                     'affiliate_program_id' => $payload['affiliate_program_id'] ?? $attribution?->affiliateProgramId,
+                    'program_policy_version_id' => $policySnapshot?->id,
+                    'customer_assignment_id' => $customerAssignment?->id,
+                    'budget_commitment_id' => $budgetReservation['commitment_id'],
+                    'budget_committed_minor' => $budgetReservation['committed_minor'],
+                    'mature_at' => $occurredAt->addDays($policySnapshot?->maturityDays ?? max(0, (int) config('affiliates.payouts.maturity_days', 30))),
                     'subject_type' => $payload['subject_type'] ?? $attribution?->subjectType,
                     'subject_key' => $payload['subject_key'] ?? $attribution->subjectKey ?? $cart->getIdentifier(),
                     'subject_id' => $payload['subject_id'] ?? $attribution?->subjectId,
@@ -251,6 +349,16 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
                     'approved_at' => $autoApprove ? CarbonImmutable::now() : null,
                 ];
 
+                if (is_string($payload['campaign_key'] ?? null)) {
+                    $conversionAttributes['metadata']['campaign_key'] = $payload['campaign_key'];
+                }
+
+                if ($budgetReservation['exhausted']) {
+                    $conversionAttributes['metadata']['budget_exhausted'] = true;
+                    $conversionAttributes['metadata']['budget_committed_minor'] = $budgetReservation['committed_minor'];
+                    $conversionAttributes['metadata']['budget_shortfall_minor'] = max(0, $portionCommission - $budgetReservation['committed_minor']);
+                }
+
                 if (is_string($explicitIdempotencyKey)) {
                     $conversionAttributes['metadata']['caller_idempotency_key'] = mb_trim($explicitIdempotencyKey);
                 }
@@ -262,12 +370,54 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
                     return ['existing' => $conversion->toData()];
                 }
 
+                if ($lineCalculation !== null) {
+                    $this->persistConversionLines($conversion, $lineCalculation, $portionCommission);
+                }
+
                 if (! $this->fraud->analyzeConversion((string) $conversion->getKey())->allowed
                     && ! $conversion->update(['status' => RejectedConversion::class])) {
                     throw new LogicException('Affiliate conversion fraud rejection was cancelled.');
                 }
 
                 $this->accounting->handle($conversion);
+
+                if ($customerAssignment !== null && $beneficiary->commercial) {
+                    app(CustomerAssignmentReader::class)->consume($customerAssignment->id);
+                }
+
+                app(RecordConversionDecision::class)->record($conversion, [
+                    'conversion_type' => $conversionType,
+                    'external_reference' => $externalReference,
+                    'occurred_at' => $occurredAt->toIso8601String(),
+                    'attribution_reason' => $this->attributionReason($payload, $attribution, $frozenAttribution, $customerAssignment),
+                    'attribution_id' => $attribution?->id,
+                    'customer_assignment_id' => $customerAssignment?->id,
+                    'policy_version' => $policySnapshot?->toArray(),
+                    'basis_minor' => $eligibleLineBasis ?? $subtotalMinor ?? $totalMinor ?? 0,
+                    'line_calculation' => $lineCalculation,
+                    'mode' => $resolved['mode'],
+                    'mode_params' => $resolved['mode_params'],
+                    'calculation_metadata' => $resolved['calculation']?->metadata,
+                    'applied_rules' => $resolved['calculation']?->appliedRules,
+                    'excluded_rules' => $lineCalculation === null ? [] : array_values(array_filter(array_map(
+                        static fn (array $line): ?array => ($line['is_eligible'] ?? true) ? null : ['order_line_key' => $line['key'], 'reason' => $line['exclusion_reason']],
+                        $lineCalculation['lines'],
+                    ))),
+                    'full_commission_minor' => $commissionMinor,
+                    'portion_commission_minor' => $portionCommission,
+                    'currency' => mb_strtoupper((string) ($payload['commission_currency'] ?? $affiliate->currency)),
+                    'weight' => $weight,
+                    'fx_evidence' => [
+                        'rate_to_base' => $conversion->commission_rate_to_base !== null ? (string) $conversion->commission_rate_to_base : null,
+                        'rate_base' => $conversion->commission_rate_base,
+                    ],
+                    'maturity_evidence' => [
+                        'mature_at' => $occurredAt->addDays($policySnapshot?->maturityDays ?? max(0, (int) config('affiliates.payouts.maturity_days', 30)))->toIso8601String(),
+                        'maturity_days' => $policySnapshot?->maturityDays ?? max(0, (int) config('affiliates.payouts.maturity_days', 30)),
+                        'qualification_event' => $policySnapshot?->qualificationEvent,
+                    ],
+                    'budget_evidence' => $budgetReservation,
+                ]);
 
                 return $conversion->status->equals(RejectedConversion::class)
                     ? ['rejected' => $conversion->toData()]
@@ -364,25 +514,116 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
         return (string) ($exception->errorInfo[0] ?? $exception->getCode()) === '23505';
     }
 
+    /**
+     * @param  array{lines: list<array<string, mixed>>, total_basis_minor: int, eligible_basis_minor: int}  $lineCalculation
+     */
+    private function persistConversionLines(AffiliateConversion $conversion, array $lineCalculation, int $portionCommission): void
+    {
+        $lineCommissions = $this->lineBasis->distributeCommission($portionCommission, $lineCalculation['lines']);
+
+        foreach ($lineCalculation['lines'] as $index => $line) {
+            (new AffiliateConversionLine)->forceFill([
+                'conversion_id' => (string) $conversion->getKey(),
+                'order_line_key' => (string) $line['key'],
+                'sku' => $line['sku'],
+                'purchasable_type' => $line['purchasable_type'],
+                'purchasable_id' => $line['purchasable_id'],
+                'category' => $line['category'],
+                'quantity' => (int) $line['quantity'],
+                'unit_price_minor' => (int) $line['unit_price_minor'],
+                'discount_minor' => (int) $line['discount_minor'],
+                'tax_minor' => (int) $line['tax_minor'],
+                'shipping_minor' => (int) $line['shipping_minor'],
+                'basis_minor' => (int) $line['basis_minor'],
+                'commission_minor' => $lineCommissions[$index] ?? 0,
+                'is_eligible' => (bool) $line['is_eligible'],
+                'exclusion_reason' => $line['exclusion_reason'],
+                'net_revenue_minor' => $line['net_revenue_minor'],
+                'margin_minor' => $line['margin_minor'],
+            ])->save();
+        }
+    }
+
     /** @param array<string, mixed> $payload */
+    private function attributionReason(array $payload, ?AttributionConversionRecord $attribution, ?AttributionConversionRecord $frozenAttribution, ?CustomerAssignmentRecord $customerAssignment): string
+    {
+        if ($customerAssignment !== null) {
+            return 'customer_assignment';
+        }
+
+        if ($frozenAttribution !== null) {
+            return 'frozen_attribution';
+        }
+
+        if (isset($payload['affiliate_id'])) {
+            return 'explicit_affiliate';
+        }
+
+        if (isset($payload['affiliate_code'])) {
+            return 'explicit_code';
+        }
+
+        return $attribution !== null ? 'cart_attribution' : 'none';
+    }
+
+    /** @param array<string, mixed> $payload */
+    private function resolveOccurredAt(array $payload): CarbonImmutable
+    {
+        $at = $payload['occurred_at'] ?? null;
+
+        if ($at instanceof DateTimeInterface) {
+            return CarbonImmutable::instance($at);
+        }
+
+        return is_string($at) && $at !== '' ? CarbonImmutable::parse($at) : CarbonImmutable::now();
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return array<string, mixed>
+     */
+    private function linePricingOptions(array $payload, ?ProgramPolicySnapshot $policySnapshot): array
+    {
+        $configured = config('affiliates.commissions.line_pricing', []);
+        $configured = is_array($configured) ? $configured : [];
+        $fromPolicy = $policySnapshot?->linePricingOptions() ?? [];
+        $fromPayload = is_array($payload['line_pricing'] ?? null) ? $payload['line_pricing'] : [];
+
+        return array_merge($configured, $fromPolicy, $fromPayload);
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return array{commission_minor: int, calculation: CommissionCalculationResult|null, mode: string, mode_params: array<string, mixed>}
+     */
     private function resolveCommission(
         ConversionBeneficiary $affiliate,
         int $baseAmount,
         array $payload,
         ?AttributionConversionRecord $attribution,
-    ): int {
+        ?ProgramPolicySnapshot $policySnapshot = null,
+    ): array {
         if (! $affiliate->commercial) {
-            return 0;
+            return ['commission_minor' => 0, 'calculation' => null, 'mode' => 'non_commercial', 'mode_params' => []];
         }
 
         if (isset($payload['commission'])) {
-            return $this->commissionPricing->clamp($this->resolveMinorAmount($payload['commission'], fn () => 0) ?? 0);
+            $commission = $this->commissionPricing->clamp($this->resolveMinorAmount($payload['commission'], fn () => 0) ?? 0);
+
+            return ['commission_minor' => $commission, 'calculation' => null, 'mode' => 'explicit', 'mode_params' => ['commission_minor' => $commission, 'base_amount_minor' => $baseAmount, ...$this->clampBounds()]];
         }
 
         $voucherOverride = $payload['commission_override'] ?? $attribution?->commissionOverride;
 
         if (is_array($voucherOverride) && isset($voucherOverride['type'], $voucherOverride['value'])) {
-            return $this->commissionPricing->clamp($this->calculateVoucherCommission($voucherOverride, $baseAmount));
+            $commission = $this->commissionPricing->clamp($this->calculateVoucherCommission($voucherOverride, $baseAmount));
+
+            return [
+                'commission_minor' => $commission,
+                'calculation' => null,
+                'mode' => 'voucher_override',
+                'mode_params' => ['type' => (string) $voucherOverride['type'], 'value' => (int) $voucherOverride['value'], 'base_amount_minor' => $baseAmount, 'percentage_scale' => max(1, (int) config('affiliates.currency.percentage_scale', 100)), ...$this->clampBounds()],
+            ];
         }
 
         $programId = $payload['affiliate_program_id'] ?? $attribution?->affiliateProgramId;
@@ -397,10 +638,28 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
                 'program_id' => $programId,
             ], $occurredAt);
 
-            return $result->finalCommissionMinor;
+            return ['commission_minor' => $result->finalCommissionMinor, 'calculation' => $result, 'mode' => 'schedule', 'mode_params' => ['schedule' => $result->metadata['schedule'] ?? null, 'base_amount_minor' => $baseAmount]];
         }
 
-        return $this->commissionPricing->calculateBase($affiliate->commissionType, $affiliate->commissionRate, $baseAmount);
+        $commission = $this->commissionPricing->calculateBase($affiliate->commissionType, $affiliate->commissionRate, $baseAmount);
+
+        return [
+            'commission_minor' => $commission,
+            'calculation' => null,
+            'mode' => 'affiliate_default',
+            'mode_params' => ['type' => $affiliate->commissionType, 'value' => $affiliate->commissionRate, 'base_amount_minor' => $baseAmount, 'percentage_scale' => max(1, (int) config('affiliates.currency.percentage_scale', 100)), ...$this->clampBounds()],
+        ];
+    }
+
+    /** @return array{minimum_minor: int, maximum_minor: int|null} */
+    private function clampBounds(): array
+    {
+        $maximum = config('affiliates.commissions.maximum_minor');
+
+        return [
+            'minimum_minor' => max(0, (int) config('affiliates.commissions.minimum_minor', 0)),
+            'maximum_minor' => $maximum === null ? null : (int) $maximum,
+        ];
     }
 
     /** @param array{type: mixed, value: mixed} $override */
