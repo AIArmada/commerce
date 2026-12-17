@@ -9,6 +9,7 @@ use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\Affiliates\Enums\CommissionType;
 use AIArmada\Affiliates\Enums\ProgramStatus;
 use AIArmada\Affiliates\Enums\ProgramVisibility;
+use AIArmada\Affiliates\Features\Programs\Api\MerchantCatalog;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
@@ -72,7 +73,7 @@ describe('AffiliatesCatalogDriver', function (): void {
         $programA = createOwnedProgram($ownerA, 'a');
         createOwnedProgram($ownerB, 'b');
 
-        $ids = $this->reader->programIds(catalogEndpoint($siteA));
+        $ids = $this->reader->programIdsPage(catalogEndpoint($siteA))->programIds;
 
         expect($ids)->toBe([(string) $programA->getKey()]);
     });
@@ -87,8 +88,8 @@ describe('AffiliatesCatalogDriver', function (): void {
         $programA = createOwnedProgram($ownerA, 'a');
         createOwnedProgram($ownerB, 'b');
 
-        expect($this->reader->programIds(catalogEndpoint($siteA)))->toBe([(string) $programA->getKey()])
-            ->and($this->reader->snapshot(catalogEndpoint($siteA), (string) $programA->getKey())['program_id'])
+        expect($this->reader->programIdsPage(catalogEndpoint($siteA))->programIds)->toBe([(string) $programA->getKey()])
+            ->and($this->reader->snapshotPage(catalogEndpoint($siteA), (string) $programA->getKey())->snapshot['program_id'])
             ->toBe((string) $programA->getKey());
     });
 
@@ -97,7 +98,7 @@ describe('AffiliatesCatalogDriver', function (): void {
         $site = createOwnedSite($owner, 'a');
         $program = createOwnedProgram($owner, 'a');
 
-        $snapshot = $this->reader->snapshot(catalogEndpoint($site), (string) $program->getKey());
+        $snapshot = $this->reader->snapshotPage(catalogEndpoint($site), (string) $program->getKey())->snapshot;
 
         expect($snapshot['program_id'])->toBe((string) $program->getKey())
             ->and($snapshot['subjects'])->toBeArray();
@@ -110,7 +111,7 @@ describe('AffiliatesCatalogDriver', function (): void {
         $siteA = createOwnedSite($ownerA, 'a');
         $programB = createOwnedProgram($ownerB, 'b');
 
-        $this->reader->snapshot(catalogEndpoint($siteA), (string) $programB->getKey());
+        $this->reader->snapshotPage(catalogEndpoint($siteA), (string) $programB->getKey());
     })->throws(OfferNotFoundException::class);
 
     test('lists every program when owner scoping is disabled', function (): void {
@@ -125,9 +126,30 @@ describe('AffiliatesCatalogDriver', function (): void {
         $programA = createOwnedProgram(User::factory()->create(), 'a');
         $programB = createOwnedProgram(User::factory()->create(), 'b');
 
-        $ids = $this->reader->programIds(catalogEndpoint($site));
+        $ids = $this->reader->programIdsPage(catalogEndpoint($site))->programIds;
 
         expect($ids)->toHaveCount(2)
             ->and($ids)->toContain((string) $programA->getKey(), (string) $programB->getKey());
     });
 });
+
+test('native program reader rejects malformed and contradictory completeness evidence', function (array $flags): void {
+    $owner = User::factory()->create();
+    $site = createOwnedSite($owner, 'invalid-envelope');
+    $catalog = Mockery::mock(MerchantCatalog::class);
+    $catalog->shouldReceive('availableProgramsPage')->once()->andReturn($flags + [
+        'data' => [],
+        'next_cursor' => null,
+        'has_more' => false,
+        'complete' => true,
+        'revision' => 'revision',
+        'total' => 0,
+    ]);
+
+    expect(fn () => (new AffiliatesCatalogDriver($catalog))->programIdsPage(catalogEndpoint($site)))
+        ->toThrow(OfferNotFoundException::class);
+})->with([
+    'string continuation' => [['has_more' => 'false']],
+    'string completeness' => [['complete' => 'true']],
+    'contradictory cursor' => [['next_cursor' => 'more', 'has_more' => false, 'complete' => false]],
+]);

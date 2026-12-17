@@ -44,7 +44,7 @@ keywords:
 
 ## Key surfaces
 - Resources: `AffiliateSiteResource`, `AffiliateOfferResource`, `AffiliateOfferCategoryResource`, `AffiliateOfferApplicationResource`, `MerchantStatementResource`, `CreatorPostbackResource`
-- Relation managers (offer edit): `CreativesRelationManager`, `LinksRelationManager`, `LegsRelationManager` (Adjust, Lock Matured, Reverse), `InvitationsRelationManager`, `DealsRelationManager`, `CouponsRelationManager`
+- Relation managers (offer edit): `CreativesRelationManager`, `LinksRelationManager`, `LegsRelationManager` (Adjust, Lock Matured, Reverse), `InvitationsRelationManager`, `AgreementsRelationManager`, `CouponsRelationManager`
 - Relation managers (site edit): `StatementsRelationManager` (View, Issue, Mark Paid, Void)
 - Relation managers (postback edit): `DeliveriesRelationManager` (Retry)
 - Pages: `MerchantDashboardPage`

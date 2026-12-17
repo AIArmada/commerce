@@ -98,14 +98,13 @@ final class AffiliateSiteForm
 
                         TextInput::make('prepaid_balance_minor')
                             ->label('Prepaid balance (minor)')
-                            ->rule('integer')
-                            ->nullable(),
+                            ->disabled()
+                            ->helperText('Read-only. Balance changes only through verified funding deposits and conversion reservations.'),
 
                         TextInput::make('budget_currency')
                             ->label('Budget currency')
-                            ->maxLength(3)
-                            ->nullable()
-                            ->placeholder('MYR'),
+                            ->disabled()
+                            ->helperText('Read-only. Established by the first verified funding deposit.'),
 
                         TextInput::make('monthly_spend_cap_minor')
                             ->label('Monthly spend cap (minor)')
@@ -116,6 +115,12 @@ final class AffiliateSiteForm
                         Toggle::make('require_settled_for_payout')
                             ->label('Require settled statement for payout')
                             ->default(false),
+
+                        TextInput::make('exposure_limit_minor')
+                            ->label('Postpaid exposure limit (minor)')
+                            ->rule('integer')
+                            ->minValue(0)
+                            ->nullable(),
                     ])
                     ->columns(3),
 

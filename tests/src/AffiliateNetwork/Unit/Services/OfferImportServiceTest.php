@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\AffiliateNetwork\Contracts\CatalogReader;
+use AIArmada\AffiliateNetwork\Data\CatalogSubjectPage;
 use AIArmada\AffiliateNetwork\Data\OfferSource;
 use AIArmada\AffiliateNetwork\Data\OfferStatus;
 use AIArmada\AffiliateNetwork\Drivers\RemoteCatalogHttpDriver;
@@ -105,7 +106,11 @@ describe('SyncSiteOffers', function (): void {
         $changed['subjects'][0]['title'] = 'Renamed offer';
 
         $reader = mock(CatalogReader::class);
-        $reader->shouldReceive('snapshot')->times(3)->andReturn($snapshot, $reordered, $changed);
+        $reader->shouldReceive('snapshotPage')->times(3)->andReturn(
+            new CatalogSubjectPage($snapshot),
+            new CatalogSubjectPage($reordered),
+            new CatalogSubjectPage($changed),
+        );
         app()->instance(CatalogReader::class, $reader);
 
         expect($this->importer->execute($site->toRecord(), 'order-independent')['created'])->toBe(1)
@@ -206,7 +211,7 @@ describe('SyncSiteOffers', function (): void {
 
     test('syncAll keeps good programs when one remote program fails', function (): void {
         Http::fake([
-            '*/programs/good-1/catalog' => Http::response([
+            '*/programs/good-1/catalog*' => Http::response([
                 'version' => 'v2',
                 'creatives' => [],
                 'program_id' => 'good-1',
@@ -222,8 +227,8 @@ describe('SyncSiteOffers', function (): void {
                 ]],
                 'variable_extras' => ['volume_tiers' => [], 'promotions' => []],
             ]),
-            '*/programs/bad-1/catalog' => Http::response(['message' => 'gone'], 410),
-            '*/programs' => Http::response(['data' => [
+            '*/programs/bad-1/catalog*' => Http::response(['message' => 'gone'], 410),
+            '*/programs*' => Http::response(['data' => [
                 ['program_id' => 'good-1', 'name' => 'Good'],
                 ['program_id' => 'bad-1', 'name' => 'Bad'],
             ]]),

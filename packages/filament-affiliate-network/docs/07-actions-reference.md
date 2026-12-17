@@ -17,7 +17,7 @@ inside the correct owner context; this package never writes domain rows directly
 | Sync catalog | `heroicon-o-arrow-path` | always | `Actions\SyncSiteCatalog` (confirmation) |
 | Verify | `heroicon-o-check-badge` | `isPending()` | Verify inside the site owner context |
 | Verify by Strategy | `heroicon-o-shield-check` | `isPending()` | `VerifySiteByStrategy` for `dns`/`meta_tag`/`file`; catches `RuntimeException` into a danger notification |
-| Adjust Prepaid Balance | `heroicon-o-banknotes` | always | `AdjustMerchantPrepaidBalance` with an integer minor delta; success toast shows formatted balance |
+| Record Verified Deposit | `heroicon-o-banknotes` | verifier bound | `RecordMerchantFundingDeposit`; success toast shows credited amount |
 | Rotate Catalog Token | `heroicon-o-key` | `isVerified()` | `RotateCatalogToken` inside the site owner context; plaintext token shown once (persistent) |
 | Reject | `heroicon-o-x-mark` | `isPending()` | Reject |
 | Suspend | `heroicon-o-pause` | `isVerified()` | Suspend (keeps `verified_at`) |
@@ -88,9 +88,9 @@ Header **Invite affiliate** (`InviteAffiliateToOffer`); row **Revoke**
 (`RevokeOfferInvitation`). Columns: affiliate ID, token (copyable), auto
 approve, expiry, accepted, revoked.
 
-#### DealsRelationManager
+#### AgreementsRelationManager
 
-Header **Upsert deal** (`UpsertOfferDeal`); row **Revoke** (`RevokeOfferDeal`).
+Header **Propose agreement** (`ProposeOfferAgreement`); row **Revoke** (`TerminateOfferAgreement/RejectOfferAgreement`).
 Columns: affiliate ID, base bp, fixed minor, fee bp, currency, active.
 
 #### CouponsRelationManager

@@ -6,7 +6,7 @@ namespace AIArmada\Commerce\Tests\AffiliateNetwork;
 
 use AIArmada\Commerce\Tests\Support\FreshPostgresSchema;
 
-abstract class OfferDealTransactionTestCase extends AffiliateNetworkTestCase
+abstract class AgreementProposalTransactionTestCase extends AffiliateNetworkTestCase
 {
     use FreshPostgresSchema;
 

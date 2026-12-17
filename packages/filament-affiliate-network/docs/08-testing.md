@@ -229,7 +229,7 @@ it('assigns a coupon from the offer', function (): void {
 ```
 
 Use the same `ownerRecord` + `pageClass` shape for `InvitationsRelationManager`
-(`invite`), `DealsRelationManager` (`upsert_deal`), `LegsRelationManager`
+(`invite`), `AgreementsRelationManager` (`upsert_deal`), `LegsRelationManager`
 (`adjust`, `reverse`, `lock_matured`), `CreativesRelationManager`, and
 `LinksRelationManager`.
 
@@ -326,13 +326,10 @@ it('retries a failed delivery through the relation manager', function (): void {
 ## Testing site power actions
 
 ```php
-it('adjusts prepaid balance from the table action', function (): void {
+it('exposes no direct prepaid adjustment action', function (): void {
     $site = AffiliateSite::factory()->verified()->create(['prepaid_balance_minor' => 1000]);
 
-    livewire(AffiliateSiteResource\Pages\ListAffiliateSites::class)
-        ->callTableAction('adjust_prepaid', $site, ['delta_minor' => 2500]);
-
-    expect($site->fresh()->prepaid_balance_minor)->toBe(3500);
+    expect(AffiliateSitesTable::configure(Table::make($host))->getAction('adjust_prepaid'))->toBeNull();
 });
 
 it('rotates the catalog token', function (): void {

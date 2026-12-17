@@ -58,7 +58,7 @@ rules, calculations, and persistence live in the core package.
 | `LinksRelationManager` | `links` | Stats + reconcile |
 | `LegsRelationManager` | `legs` | Adjust, Lock matured, Reverse |
 | `InvitationsRelationManager` | `invitations` | Invite affiliate, Revoke |
-| `DealsRelationManager` | `deals` | Upsert deal, Revoke |
+| `AgreementsRelationManager` | `deals` | Propose agreement, Revoke |
 | `CouponsRelationManager` | `coupons` | Assign coupon, Revoke |
 
 ### Pages / widgets

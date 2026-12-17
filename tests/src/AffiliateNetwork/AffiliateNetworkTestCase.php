@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Commerce\Tests\AffiliateNetwork;
 
 use AIArmada\AffiliateNetwork\AffiliateNetworkServiceProvider;
+use AIArmada\AffiliateNetwork\Contracts\CommercialAgreementAuthorizer;
 use AIArmada\AffiliateNetwork\Contracts\MerchantPaymentVerifier;
 use AIArmada\AffiliateNetwork\Data\MerchantStatementSummary;
 use AIArmada\AffiliateNetwork\Data\VerifiedMerchantPayment;
@@ -12,12 +13,14 @@ use AIArmada\Affiliates\AffiliatesServiceProvider;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\Support\RefreshPostgresDatabase;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
+use AIArmada\CommerceSupport\Support\PublicHttpUrlGuard;
 use AIArmada\CommerceSupport\SupportServiceProvider as CommerceSupportServiceProvider;
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use AIArmada\Contacting\ContactingServiceProvider;
 use AIArmada\Links\LinksServiceProvider;
 use AIArmada\Orders\Features\Lifecycle\FeatureServiceProvider as OrdersLifecycleServiceProvider;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Schema;
@@ -52,6 +55,30 @@ abstract class AffiliateNetworkTestCase extends Orchestra
         parent::setUp();
 
         Model::reguard();
+        app()->instance(CommercialAgreementAuthorizer::class, new class implements CommercialAgreementAuthorizer
+        {
+            public function assertCanPropose(string $offerId, string $affiliateId, ?string $actorReference): void
+            {
+                if ($actorReference === null || ! (in_array($actorReference, ['merchant-actor', 'operator-actor'], true) || str_starts_with($actorReference, 'admin:'))) {
+                    throw new AuthorizationException('Unauthorized agreement proposer.');
+                }
+            }
+
+            public function assertCanAccept(string $agreementId, ?string $proposedBy, ?string $actorReference): void
+            {
+                if ($actorReference === null || ! ($actorReference === 'creator-actor' || str_starts_with($actorReference, 'creator:'))) {
+                    throw new AuthorizationException('Unauthorized agreement acceptor.');
+                }
+            }
+
+            public function assertCanManage(string $agreementId, ?string $actorReference): void
+            {
+                if ($actorReference === null || ! (in_array($actorReference, ['merchant-actor', 'operator-actor'], true) || str_starts_with($actorReference, 'admin:'))) {
+                    throw new AuthorizationException('Unauthorized agreement manager.');
+                }
+            }
+        });
+        app()->instance(PublicHttpUrlGuard::class, new PublicHttpUrlGuard(static fn (string $host): array => ['93.184.216.34']));
 
         app()->instance(MerchantPaymentVerifier::class, new class implements MerchantPaymentVerifier
         {
@@ -116,6 +143,7 @@ abstract class AffiliateNetworkTestCase extends Orchestra
         $app['config']->set('affiliates.owner.enabled', false);
 
         $app['config']->set('affiliate-network.fees.default_bp', 0);
+        $app['config']->set('affiliate-network.sync.verify_destinations', false);
     }
 
     protected function getPackageProviders($app): array

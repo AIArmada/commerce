@@ -66,7 +66,7 @@ empty to keep).
 | Sync catalog | always | `Actions\SyncSiteCatalog` pulls offers now (confirmation) |
 | Verify | `isPending()` | Runs inside the site owner context |
 | **Verify by Strategy** | `isPending()` | Choose `dns`, `meta_tag`, or `file`; `VerifySiteByStrategy` inside the site owner context |
-| **Adjust Prepaid Balance** | always | `AdjustMerchantPrepaidBalance` with an integer minor-unit delta; success toast shows the new balance |
+| **Record Verified Deposit** | verifier bound | `RecordMerchantFundingDeposit` with an independently verified reference; success toast shows the credited amount. Direct prepaid adjustments are not exposed |
 | **Rotate Catalog Token** | `isVerified()` | `RotateCatalogToken` inside the site owner context; plaintext token shown once in a persistent notification |
 | Reject | `isPending()` | Reject |
 | Suspend | `isVerified()` | Suspend (keeps `verified_at`) |
@@ -176,7 +176,7 @@ matured**; row actions **Adjust** (pending/posted originals) and **Reverse**
 Header action **Invite affiliate**; row action **Revoke**.
 
 **Deals** — per-affiliate rate base/fixed/fee/currency/active. Header action
-**Upsert deal**; row action **Revoke**.
+**Propose agreement**; row action **Revoke**.
 
 **Coupons** — code, affiliate, site, window, active. Header action **Assign
 coupon**; row action **Revoke**.
@@ -230,9 +230,9 @@ app(InviteAffiliateToOffer::class)->execute(
     autoApprove: true,
 );
 
-use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\UpsertOfferDeal;
+use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\ProposeOfferAgreement;
 
-app(UpsertOfferDeal::class)->execute((string) $offerId, $affiliateId, [
+app(ProposeOfferAgreement::class)->execute((string) $offerId, $affiliateId, [
     'rate_base_bp' => 2000,
     'network_fee_bp' => 500,
 ]);
@@ -412,7 +412,7 @@ class AffiliateOfferResource extends Resource
             \AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filament\Resources\AffiliateOfferResource\RelationManagers\LinksRelationManager::class,
             \AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filament\Resources\AffiliateOfferResource\RelationManagers\LegsRelationManager::class,
             \AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filament\Resources\AffiliateOfferResource\RelationManagers\InvitationsRelationManager::class,
-            \AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filament\Resources\AffiliateOfferResource\RelationManagers\DealsRelationManager::class,
+            \AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filament\Resources\AffiliateOfferResource\RelationManagers\AgreementsRelationManager::class,
             \AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filament\Resources\AffiliateOfferResource\RelationManagers\CouponsRelationManager::class,
         ];
     }

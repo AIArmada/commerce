@@ -2,17 +2,23 @@
 
 declare(strict_types=1);
 
+use AIArmada\AffiliateNetwork\Contracts\AffiliateIdentityResolver;
 use AIArmada\AffiliateNetwork\Contracts\CreatorPaymentVerifier;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Data\NetworkLegSnapshot;
 use AIArmada\AffiliateNetwork\Data\PayoutOperator;
 use AIArmada\AffiliateNetwork\Data\VerifiedCreatorPayment;
+use AIArmada\AffiliateNetwork\Drivers\Affiliates\AffiliatesIdentityDriver;
+use AIArmada\AffiliateNetwork\Drivers\UserKeyIdentityDriver;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\RecordCreatorPayment;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\CreatorPayment;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Queries\CreatorCommercialSummaryQuery;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
+use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -190,4 +196,139 @@ test('host creator payment cannot bypass merchant cash settlement or a cancelled
 
     $veto = false;
     expect($action->execute($leg->id, 'CASH')->amount_minor)->toBe(1000);
+});
+
+test('creator payment reconciliation never exposes another owner payment as unmatched', function (): void {
+    config(['affiliate-network.owner.enabled' => true, 'affiliate-network.owner.include_global' => false]);
+    app()->bind(AffiliateIdentityResolver::class, UserKeyIdentityDriver::class);
+    $first = User::factory()->create();
+    $second = User::factory()->create();
+    $creator = 'shared-creator-reconciliation';
+    app()->instance(CreatorPaymentVerifier::class, new class implements CreatorPaymentVerifier
+    {
+        public function verify(NetworkLegSnapshot $leg, string $reference): ?VerifiedCreatorPayment
+        {
+            return new VerifiedCreatorPayment($leg->id, (string) $leg->siteId, $leg->affiliateId, 'payer', 'provider', $reference, $reference, 500, $leg->commissionCurrency, CarbonImmutable::now());
+        }
+    });
+
+    foreach ([$first, $second] as $owner) {
+        OwnerContext::withOwner($owner, function () use ($creator, $owner): void {
+            $site = AffiliateSite::factory()->verified()->forOwner($owner)->create(['require_settled_for_payout' => false]);
+            $offer = AffiliateOffer::factory()->published()->forSite($site)->create();
+            $leg = NetworkConversionLeg::factory()->forOffer($offer)->create([
+                'affiliate_id' => $creator,
+                'payout_operator' => PayoutOperator::HostManual,
+                'status' => LegStatus::Posted,
+                'commission_currency' => 'MYR',
+                'payout_minor' => 1000,
+            ]);
+            app(RecordCreatorPayment::class)->execute($leg->id, 'payment-' . $owner->getKey());
+        });
+    }
+
+    foreach ([$first, $second] as $owner) {
+        OwnerContext::withOwner($owner, function () use ($creator): void {
+            $summary = app(CreatorCommercialSummaryQuery::class)->for($creator)['MYR'];
+
+            expect($summary->verifiedHostPaidMinor)->toBe(500)
+                ->and($summary->unmatchedPaymentMinor)->toBe(0)
+                ->and($summary->duplicatePaymentCount)->toBe(0);
+        });
+    }
+});
+
+test('creator reconciliation includes verified receipts owned by a different merchant', function (): void {
+    config([
+        'affiliate-network.owner.enabled' => true,
+        'affiliate-network.owner.include_global' => false,
+        'affiliates.owner.enabled' => true,
+        'affiliates.owner.include_global' => false,
+    ]);
+    app()->bind(AffiliateIdentityResolver::class, AffiliatesIdentityDriver::class);
+    $merchant = User::factory()->create();
+    $creator = User::factory()->create();
+    $affiliate = OwnerContext::withOwner($creator, fn (): Affiliate => Affiliate::forceCreate([
+        'code' => 'CREATOR-RECONCILE',
+        'name' => 'Creator Reconciliation',
+        'status' => 'active',
+        'commission_type' => 'percentage',
+        'commission_rate' => 1000,
+        'currency' => 'MYR',
+        'owner_type' => $creator->getMorphClass(),
+        'owner_id' => (string) $creator->getKey(),
+    ]));
+    $offer = OwnerContext::withOwner($merchant, function () use ($merchant): AffiliateOffer {
+        $site = AffiliateSite::factory()->verified()->forOwner($merchant)->create(['require_settled_for_payout' => false]);
+
+        return AffiliateOffer::factory()->published()->forSite($site)->create();
+    });
+    $leg = OwnerContext::withOwner($creator, fn (): NetworkConversionLeg => NetworkConversionLeg::factory()->forOffer($offer)->create([
+        'affiliate_id' => $affiliate->id,
+        'payout_operator' => PayoutOperator::HostManual,
+        'status' => LegStatus::Posted,
+        'commission_currency' => 'MYR',
+        'payout_minor' => 1000,
+    ]));
+    app()->instance(CreatorPaymentVerifier::class, new class implements CreatorPaymentVerifier
+    {
+        public function verify(NetworkLegSnapshot $leg, string $reference): ?VerifiedCreatorPayment
+        {
+            return new VerifiedCreatorPayment($leg->id, (string) $leg->siteId, $leg->affiliateId, 'payer', 'provider', $reference, $reference, 500, $leg->commissionCurrency, CarbonImmutable::now());
+        }
+    });
+    OwnerContext::withOwner($merchant, fn () => app(RecordCreatorPayment::class)->execute($leg->id, 'CREATOR-CASH'));
+
+    OwnerContext::withOwner($creator, function () use ($affiliate): void {
+        expect(CreatorPayment::query()->count())->toBe(0);
+        $query = app(CreatorCommercialSummaryQuery::class);
+        $summary = $query->for($affiliate->id)['MYR'];
+        $statement = $query->statementForPeriod($affiliate->id, 'MYR', CarbonImmutable::now()->subDay(), CarbonImmutable::now()->addDay());
+
+        expect($summary->verifiedHostPaidMinor)->toBe(500)
+            ->and($summary->verifiedPaidMinor)->toBe(500)
+            ->and($summary->outstandingMinor)->toBe(500)
+            ->and($summary->unmatchedPaymentMinor)->toBe(0)
+            ->and($statement->verifiedPaidInPeriodMinor)->toBe(500);
+    });
+
+    OwnerContext::withOwner(User::factory()->create(), fn () => expect(app(CreatorCommercialSummaryQuery::class)->for($affiliate->id))->toBe([]));
+});
+
+test('invalid receipts remain unmatched including unmatched-only currencies', function (): void {
+    $site = AffiliateSite::factory()->verified()->create(['require_settled_for_payout' => false]);
+    $offer = AffiliateOffer::factory()->published()->forSite($site)->create();
+    $creator = 'creator-unmatched-receipt';
+    $leg = NetworkConversionLeg::factory()->forOffer($offer)->create([
+        'affiliate_id' => $creator,
+        'payout_operator' => PayoutOperator::HostManual,
+        'status' => LegStatus::Posted,
+        'commission_currency' => 'MYR',
+        'payout_minor' => 1000,
+        'occurred_at' => CarbonImmutable::now()->subDay(),
+    ]);
+    $common = [
+        'leg_id' => $leg->id,
+        'site_id' => $site->id,
+        'affiliate_id' => $creator,
+        'payer_reference' => 'payer',
+        'provider' => 'bank',
+        'amount_minor' => 500,
+        'confirmed_at' => CarbonImmutable::now()->subSecond(),
+    ];
+    foreach ([
+        ['reference' => 'VALID-REFERENCE', 'transaction_id' => 'valid', 'currency' => 'MYR', 'confirmation_key' => hash('sha256', json_encode(['bank', 'valid'], JSON_THROW_ON_ERROR))],
+        ['reference' => 'INVALID-REFERENCE', 'transaction_id' => 'invalid', 'currency' => 'MYR', 'confirmation_key' => hash('sha256', 'tampered')],
+        ['reference' => 'WRONG-CURRENCY-REFERENCE', 'transaction_id' => 'wrong-currency', 'currency' => 'USD', 'confirmation_key' => hash('sha256', json_encode(['bank', 'wrong-currency'], JSON_THROW_ON_ERROR))],
+    ] as $attributes) {
+        CreatorPayment::create(array_merge($common, $attributes));
+    }
+
+    $summary = app(CreatorCommercialSummaryQuery::class)->for($creator);
+
+    expect($summary['MYR']->verifiedPaidMinor)->toBe(500)
+        ->and($summary['MYR']->unmatchedPaymentMinor)->toBe(500)
+        ->and($summary['MYR']->outstandingMinor)->toBe(500)
+        ->and($summary['USD']->verifiedPaidMinor)->toBe(0)
+        ->and($summary['USD']->unmatchedPaymentMinor)->toBe(500);
 });

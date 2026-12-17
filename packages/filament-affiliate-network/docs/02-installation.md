@@ -82,7 +82,7 @@ php artisan config:clear
 ### Offer relation managers
 
 `CreativesRelationManager`, `LinksRelationManager`, `LegsRelationManager`,
-`InvitationsRelationManager`, `DealsRelationManager`, `CouponsRelationManager`.
+`InvitationsRelationManager`, `AgreementsRelationManager`, `CouponsRelationManager`.
 
 ### Pages
 

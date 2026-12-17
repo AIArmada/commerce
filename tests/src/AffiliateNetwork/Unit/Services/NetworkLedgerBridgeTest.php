@@ -26,6 +26,8 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Actions\ReverseConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\VoidMerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Api\LedgerApi;
 use AIArmada\AffiliateNetwork\Features\Ledger\Api\MerchantReceivables;
+use AIArmada\AffiliateNetwork\Features\Ledger\Models\MerchantFundingMovement;
+use AIArmada\AffiliateNetwork\Features\Ledger\Models\MerchantFundingReservation;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\MerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Queries\LedgerReconciliationQuery;
@@ -236,6 +238,9 @@ describe('network ledger bridge', function (): void {
 
         expect($down->fulfilled_at)->not->toBeNull()
             ->and($up->fulfilled_at)->not->toBeNull()
+            ->and(MerchantFundingReservation::query()->where('leg_id', $up->id)->sole()->status)->toBe('consumed')
+            ->and(MerchantFundingReservation::query()->where('leg_id', $up->id)->sole()->consumed_at)->not->toBeNull()
+            ->and(MerchantFundingMovement::query()->where('leg_id', $up->id)->where('type', 'consumption')->count())->toBe(1)
             ->and($retry->getKey())->toBe($up->getKey())
             ->and($up->revenue_minor)->toBe(1000)
             ->and(AffiliateConversion::query()->where('parent_conversion_id', $root->getKey())->where('conversion_type', 'adjustment')->count())->toBe(2)
@@ -514,7 +519,8 @@ describe('network ledger bridge', function (): void {
 
         expect($statementTwo->leg_count)->toBe(0)
             ->and($statementTwo->payout_minor)->toBe(200)
-            ->and($adjustment->fresh()->fulfilled_at)->toBeNull();
+            ->and($adjustment->fresh()->fulfilled_at)->toBeNull()
+            ->and(MerchantFundingReservation::query()->where('leg_id', $adjustment->id)->sole()->status)->toBe('reserved');
 
         app(IssueMerchantStatement::class)->execute((string) $statementTwo->getKey());
         $pay->execute((string) ($settleAdjustmentFirst ? $statementTwo : $statementOne)->getKey(), 'SETTLEMENT-FIRST');
@@ -525,7 +531,9 @@ describe('network ledger bridge', function (): void {
         $pay->execute((string) ($settleAdjustmentFirst ? $statementOne : $statementTwo)->getKey(), 'SETTLEMENT-SECOND');
 
         expect($leg->fresh()->fulfilled_at)->not->toBeNull()
-            ->and($adjustment->fresh()->fulfilled_at)->not->toBeNull();
+            ->and($adjustment->fresh()->fulfilled_at)->not->toBeNull()
+            ->and(MerchantFundingReservation::query()->where('leg_id', $adjustment->id)->sole()->status)->toBe('consumed')
+            ->and(MerchantFundingMovement::query()->where('leg_id', $adjustment->id)->where('type', 'consumption')->count())->toBe(1);
 
         $after = app(AdjustConversionLeg::class)->execute((string) $leg->getKey(), 'AFTER', 1000, 'after settlement', newCommissionMinor: 1300, commissionEvidenceReference: 'EVID-AFTER');
         $refund = app(AdjustConversionLeg::class)->execute((string) $leg->getKey(), 'REFUND', -1000, 'refund', newCommissionMinor: 1200, commissionEvidenceReference: 'EVID-REFUND');
