@@ -51,6 +51,7 @@ use DateTimeInterface;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
@@ -269,7 +270,25 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
             $customerId = null;
         }
 
-        $attribution = $frozenAttribution ?? $this->resolveAttribution($cart, $payload);
+        $explicitAttributionId = $payload['affiliate_attribution_id'] ?? null;
+        $explicitAttribution = $frozenAttribution === null && is_string($explicitAttributionId) && $explicitAttributionId !== '';
+
+        if ($frozenAttribution !== null) {
+            $attribution = $frozenAttribution;
+        } elseif ($explicitAttribution) {
+            try {
+                $attribution = $this->attributions->forOutcome($explicitAttributionId, spl_object_id((new AffiliateConversion)->getConnection()));
+            } catch (ModelNotFoundException) {
+                return null;
+            }
+
+            if ($attribution->expiresAt !== null && $occurredAt->greaterThanOrEqualTo($attribution->expiresAt)) {
+                return null;
+            }
+        } else {
+            $attribution = $this->resolveAttribution($cart, $payload);
+        }
+
         $affiliate = $this->resolveAffiliate($payload, $attribution);
 
         if ($affiliate === null && $frozenAttribution === null && ! isset($payload['affiliate_id']) && ! isset($payload['affiliate_code']) && $hasCustomerIdentity) {
@@ -406,10 +425,22 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
                 return null;
             }
         } elseif ($attribution !== null) {
-            $lockedAttribution = $this->attributions->lockForConversion($attribution->id, spl_object_id($connection));
+            if ($explicitAttribution) {
+                try {
+                    $lockedAttribution = $this->attributions->lockForOutcome($attribution->id, spl_object_id($connection));
+                } catch (ModelNotFoundException) {
+                    return null;
+                }
 
-            if ($lockedAttribution === null) {
-                return null;
+                if ($lockedAttribution->expiresAt !== null && $occurredAt->greaterThanOrEqualTo($lockedAttribution->expiresAt)) {
+                    return null;
+                }
+            } else {
+                $lockedAttribution = $this->attributions->lockForConversion($attribution->id, spl_object_id($connection));
+
+                if ($lockedAttribution === null) {
+                    return null;
+                }
             }
 
             if ($lockedAttribution->affiliateId !== $attribution->affiliateId
@@ -423,7 +454,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
             $suppliedProgramId = is_string($payload['affiliate_program_id'] ?? null) && $payload['affiliate_program_id'] !== ''
                 ? $payload['affiliate_program_id'] : null;
 
-            if ($suppliedProgramId !== null && $lockedAttribution->affiliateProgramId !== null && $suppliedProgramId !== $lockedAttribution->affiliateProgramId) {
+            if ($suppliedProgramId !== null && $suppliedProgramId !== $lockedAttribution->affiliateProgramId) {
                 throw new InvalidArgumentException('Conversion program must match the persisted attribution.');
             }
 
