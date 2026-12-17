@@ -21,6 +21,7 @@ use AIArmada\Events\Features\Registrations\Models\EventRegistrationItem;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Orders\Models\OrderItem;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 beforeEach(function (): void {
@@ -194,13 +195,19 @@ it('skips ticket commissions without throwing when policy acceptance is missing 
             ->and($fixture['order']->fresh()->isPaid())->toBeTrue()
             ->and(AffiliateConversion::query()->where('affiliate_id', $fixture['affiliate']->getKey())->count())->toBe(0);
 
-        app(ProgramPolicyAdministration::class)->accept(
-            $fixture['program_id'],
-            $fixture['version_id'],
-            (string) $fixture['affiliate']->getKey(),
-            (string) $fixture['affiliate']->getKey(),
-            'portal',
-        );
+        CarbonImmutable::setTestNow($fixture['order']->paid_at->addHour());
+
+        try {
+            app(ProgramPolicyAdministration::class)->accept(
+                $fixture['program_id'],
+                $fixture['version_id'],
+                (string) $fixture['affiliate']->getKey(),
+                (string) $fixture['affiliate']->getKey(),
+                'portal',
+            );
+        } finally {
+            CarbonImmutable::setTestNow(null);
+        }
 
         expect($action->recordForCheckout((string) $fixture['session']->getKey(), $fixture['registration_ids']))->toBe([])
             ->and($fixture['order']->fresh()->isPaid())->toBeTrue()
@@ -249,7 +256,7 @@ it('propagates genuine operational failures instead of skipping commissions', fu
     OwnerContext::withOwner(null, function (): void {
         $fixture = ticketPolicyCommissionFixture();
 
-        Event::query()->whereKey($fixture['event_id'])->delete();
+        DB::table(config('events.database.tables.events', 'events'))->whereKey($fixture['event_id'])->delete();
 
         expect(fn () => app(RecordTicketAffiliateCommissionsAction::class)
             ->recordForCheckout((string) $fixture['session']->getKey(), $fixture['registration_ids']))

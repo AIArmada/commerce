@@ -35,6 +35,7 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Actions\RecordIntegrationSignal;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\RunSiteIntegrationHealth;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\IntegrationHealthSignal;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\MerchantFundingReservation;
+use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Queries\IntegrationHealthQuery;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\Affiliates\Contracts\MerchantLedger;
