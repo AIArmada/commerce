@@ -8,11 +8,18 @@ use AIArmada\Affiliates\Features\Attribution\Api\CustomerAssignmentReader;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateCustomerAssignment;
 use AIArmada\Affiliates\Features\Conversions\Api\CartConversionRecording;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
+use AIArmada\Affiliates\Features\Identity\Api\AffiliateRemoval;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\States\Active;
 use AIArmada\Affiliates\States\Disabled;
+use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
+use AIArmada\CommerceSupport\Support\NullOwnerResolver;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
+use Illuminate\Validation\ValidationException;
 
 function assignmentAffiliate(string $code): Affiliate
 {
@@ -220,4 +227,95 @@ test('exact replay never redistributes an accepted commercial posting to disjoin
     expect($recorder->recordForOrderPayload($payload)?->id)->toBe($recorded?->id)
         ->and($recorder->recordForOrderPayload(array_replace($payload, ['external_reference' => 'DISJOINT-NEW']))?->affiliateId)->toBe($second->id)
         ->and(AffiliateConversion::query()->where('external_reference', 'DISJOINT-POSTING')->count())->toBe(1);
+});
+
+test('a live customer assignment blocks affiliate deletion until it is terminated', function (): void {
+    $affiliate = assignmentAffiliate('CUST-DEL-LIVE');
+    $admin = app(CustomerAssignmentAdministration::class);
+    $id = $admin->assign((string) $affiliate->getKey(), null, 'user', 'cust-delete-live', ['consent' => consentEvidence()]);
+
+    expect(fn () => app(AffiliateRemoval::class)->delete((string) $affiliate->getKey()))
+        ->toThrow(ValidationException::class);
+    expect(Affiliate::query()->whereKey($affiliate->getKey())->exists())->toBeTrue()
+        ->and(AffiliateCustomerAssignment::query()->findOrFail($id)->status)->toBe('active');
+
+    $admin->terminate($id, 'removal cleanup');
+
+    expect(app(AffiliateRemoval::class)->delete((string) $affiliate->getKey()))->toBeTrue()
+        ->and(Affiliate::query()->whereKey($affiliate->getKey())->exists())->toBeFalse()
+        ->and(AffiliateCustomerAssignment::query()->findOrFail($id)->status)->toBe('terminated')
+        ->and(AffiliateCustomerAssignment::query()->findOrFail($id)->termination_reason)->toBe('removal cleanup');
+});
+
+test('expired customer assignment evidence remains after deletion and renewal cannot revive it', function (): void {
+    $affiliate = assignmentAffiliate('CUST-DEL-EXPIRED');
+    $admin = app(CustomerAssignmentAdministration::class);
+    $expiresAt = CarbonImmutable::now()->subDay();
+    $id = $admin->assign((string) $affiliate->getKey(), null, 'user', 'cust-delete-expired', [
+        'consent' => consentEvidence(),
+        'expires_at' => $expiresAt,
+    ]);
+
+    expect(app(AffiliateRemoval::class)->delete((string) $affiliate->getKey()))->toBeTrue()
+        ->and(Affiliate::query()->whereKey($affiliate->getKey())->exists())->toBeFalse();
+
+    $assignment = AffiliateCustomerAssignment::query()->findOrFail($id);
+
+    expect($assignment->expires_at?->toIso8601String())->toBe($expiresAt->toIso8601String())
+        ->and(app(CustomerAssignmentReader::class)->activeFor('user', 'cust-delete-expired', null))->toBeNull();
+    expect(fn () => $admin->renew($id, CarbonImmutable::now()->addYear()))
+        ->toThrow(LogicException::class);
+    expect(AffiliateCustomerAssignment::query()->findOrFail($id)->expires_at?->toIso8601String())->toBe($expiresAt->toIso8601String());
+});
+
+test('renewing an expired customer assignment succeeds while its affiliate remains attributable', function (): void {
+    $affiliate = assignmentAffiliate('CUST-RENEW-LIVE');
+    $admin = app(CustomerAssignmentAdministration::class);
+    $id = $admin->assign((string) $affiliate->getKey(), null, 'user', 'cust-renew-live', [
+        'consent' => consentEvidence(),
+        'expires_at' => CarbonImmutable::now()->subDay(),
+    ]);
+
+    expect(app(CustomerAssignmentReader::class)->activeFor('user', 'cust-renew-live', null))->toBeNull();
+
+    $admin->renew($id, CarbonImmutable::now()->addDays(30));
+
+    expect(app(CustomerAssignmentReader::class)->activeFor('user', 'cust-renew-live', null)?->id)->toBe($id);
+    expect(fn () => app(AffiliateRemoval::class)->delete((string) $affiliate->getKey()))
+        ->toThrow(ValidationException::class);
+});
+
+test('customer assignment deletion respects owner scope', function (): void {
+    config([
+        'affiliates.owner.enabled' => true,
+        'affiliates.owner.include_global' => false,
+        'affiliates.owner.auto_assign_on_create' => true,
+    ]);
+    app()->instance(OwnerResolverInterface::class, new NullOwnerResolver);
+
+    $ownerA = User::factory()->create();
+    $ownerB = User::factory()->create();
+    $consent = ['given_at' => CarbonImmutable::now()->subDay()->toIso8601String(), 'source' => 'checkout'];
+    $affiliateA = OwnerContext::withOwner($ownerA, fn (): Affiliate => assignmentAffiliate('CUST-OWN-DEL-A'));
+    $id = OwnerContext::withOwner($ownerA, fn (): string => app(CustomerAssignmentAdministration::class)->assign(
+        (string) $affiliateA->getKey(),
+        null,
+        'user',
+        'cust-owner-delete',
+        ['consent' => $consent],
+    ));
+
+    expect(fn () => OwnerContext::withOwner($ownerB, fn (): bool => app(AffiliateRemoval::class)->delete((string) $affiliateA->getKey())))
+        ->toThrow(ModelNotFoundException::class);
+    expect(fn () => OwnerContext::withOwner($ownerB, fn (): string => app(CustomerAssignmentAdministration::class)->assign(
+        (string) $affiliateA->getKey(),
+        null,
+        'user',
+        'cust-owner-delete-cross',
+        ['consent' => $consent],
+    )))->toThrow(InvalidArgumentException::class);
+    expect(fn () => OwnerContext::withOwner($ownerA, fn (): bool => app(AffiliateRemoval::class)->delete((string) $affiliateA->getKey())))
+        ->toThrow(ValidationException::class);
+    expect(Affiliate::query()->withoutOwnerScope()->whereKey($affiliateA->getKey())->exists())->toBeTrue()
+        ->and(AffiliateCustomerAssignment::query()->withoutOwnerScope()->findOrFail($id)->status)->toBe('active');
 });

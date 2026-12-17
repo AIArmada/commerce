@@ -246,7 +246,13 @@ $admin->assign($affiliateId, $programId, 'user', (string) $user->id, [
 ```
 
 Assignments expire by duration or conversion count, can be terminated or explicitly
-reassigned, and conflict while one is active. Assignment writes validate that the affiliate
+reassigned, and conflict while one is active. An affiliate with a live customer
+assignment cannot be deleted; terminate the assignment first. Terminated and expired
+assignments remain as historical evidence after the affiliate is deleted and cannot be
+renewed for a deleted affiliate. Assignment creation and renewal lock the affiliate row
+in the same transaction used by affiliate deletion, so concurrent assign, reassign,
+renew, and delete attempts serialize on that row instead of leaving a live assignment
+behind for a deleted affiliate. Assignment writes validate that the affiliate
 and program exist in the assignment owner scope and that the affiliate holds an active
 program membership when a program is set. When customer attribution consent is required,
 consent evidence must include a non-empty source and a `given_at` timestamp at or before the

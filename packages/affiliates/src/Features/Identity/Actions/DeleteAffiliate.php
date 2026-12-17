@@ -6,6 +6,7 @@ namespace AIArmada\Affiliates\Features\Identity\Actions;
 
 use AIArmada\Affiliates\Contracts\AffiliateRemovalGuard;
 use AIArmada\Affiliates\Features\Attribution\Api\AttributionRemoval;
+use AIArmada\Affiliates\Features\Attribution\Api\CustomerAssignmentRemovalGuard;
 use AIArmada\Affiliates\Features\Attribution\Api\TrackingLinkAdministration;
 use AIArmada\Affiliates\Features\Conversions\Api\UnusedAffiliateBalanceRemoval;
 use AIArmada\Affiliates\Features\Fraud\Api\FraudSignalMaintenance;
@@ -34,6 +35,7 @@ final readonly class DeleteAffiliate implements AffiliateRemoval
         private UplineApi $upline,
         private RankHistoryRemovalGuard $rankHistory,
         private MembershipRemovalGuard $memberships,
+        private CustomerAssignmentRemovalGuard $customerAssignments,
     ) {}
 
     public function delete(string $affiliateId, bool $preservePublicLinks = false): bool
@@ -58,6 +60,7 @@ final readonly class DeleteAffiliate implements AffiliateRemoval
 
             $this->rankHistory->assertCanRemove($affiliateId, spl_object_id($affiliate->getConnection()));
             $this->memberships->assertCanRemove($affiliateId, spl_object_id($affiliate->getConnection()));
+            $this->customerAssignments->assertCanRemove($affiliateId, spl_object_id($affiliate->getConnection()));
 
             foreach (app()->tagged(AffiliateRemovalGuard::class) as $guard) {
                 $guard->assertCanRemove($affiliateId, spl_object_id($affiliate->getConnection()));
