@@ -211,7 +211,7 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
     {
         $end = $endDate === null ? null : CarbonImmutable::parse($endDate);
 
-        if ($end !== null && preg_match('/^\d{4}-\d{2}-\d{2}$/D', $endDate ?? '') === 1) {
+        if ($end !== null && preg_match('/^\d{4}-\d{2}-\d{2}$/D', $endDate) === 1) {
             $end = $end->endOfDay();
         }
 
