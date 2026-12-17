@@ -25,6 +25,7 @@ use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
 use AIArmada\Affiliates\States\Active;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -451,7 +452,7 @@ function inheritedConcurrencyVerifiedFixture(): array
     $corrections->shouldReceive('verify')->with('race-merchant', 'race-payment', 'installment_paid', 'race-refund', 'adjust')->andReturn($refund);
     app()->instance(MerchantCorrectionEvidenceVerifier::class, $corrections);
 
-    $posted = app(VerifiedServicePosting::class)->postVerifiedService('race-merchant', 'race-payment', 'installment_paid');
+    $posted = OwnerContext::withOwner(null, fn () => app(VerifiedServicePosting::class)->postVerifiedService('race-merchant', 'race-payment', 'installment_paid'));
 
     expect($posted->commissionMinor)->toBe(600);
 
@@ -505,13 +506,13 @@ test('verified service correction serializes after a source-first fraud review h
 
                 DB::statement("SET LOCAL lock_timeout = '0'");
 
-                $review = app(FraudReviewApi::class)->execute(
+                $review = OwnerContext::withOwner(null, fn () => app(FraudReviewApi::class)->execute(
                     $fixture['signal_id'],
                     FraudSignalStatus::Confirmed,
                     (string) Str::uuid(),
                     null,
                     false,
-                );
+                ));
 
                 DB::commit();
 
@@ -532,12 +533,12 @@ test('verified service correction serializes after a source-first fraud review h
             EngineRace::awaitMarker($workdir . '/holder.pid');
 
             try {
-                $adjustment = app(VerifiedServicePosting::class)->correctVerifiedService(
+                $adjustment = OwnerContext::withOwner(null, fn () => app(VerifiedServicePosting::class)->correctVerifiedService(
                     'race-merchant',
                     'race-payment',
                     'installment_paid',
                     'race-refund',
-                );
+                ));
 
                 return ['ok' => true, 'commission_minor' => $adjustment->commissionMinor];
             } catch (Throwable $exception) {
