@@ -480,6 +480,7 @@ it('rejects non-string remote program identities before destructive archival', f
     expect($result['failed'])->toBe(1)
         ->and($result['archived'])->toBe(0)
         ->and($offer->fresh()->status)->toBe(OfferStatus::Published);
+    Http::assertSentCount(2);
 })->with([
     'boolean identity' => [true],
     'integer identity' => [123],
