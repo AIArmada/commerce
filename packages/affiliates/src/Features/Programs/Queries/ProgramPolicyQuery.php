@@ -66,9 +66,7 @@ final readonly class ProgramPolicyQuery implements ProgramPolicyReader
             return false;
         }
 
-        $membership = app(ProgramMembershipReader::class)
-            ->find($affiliateId, (string) $acceptance->program_id);
-
-        return $membership !== null;
+        return app(ProgramMembershipReader::class)
+            ->isActiveAt($affiliateId, (string) $acceptance->program_id, $at ?? CarbonImmutable::now());
     }
 }

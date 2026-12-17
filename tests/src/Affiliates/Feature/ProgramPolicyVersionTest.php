@@ -231,3 +231,84 @@ test('managed commission calculation enforces policy acceptance only at commitme
 
     expect($calculation->calculate((string) $affiliate->getKey(), 10000, $context, $occurredAt)->finalCommissionMinor)->toBe(2000);
 });
+
+test('explicit policy version references must belong to the program and be effective', function (): void {
+    $affiliate = policyAffiliate('POLEXPL1');
+    $program = policyProgram('policy-explicit');
+    $otherProgram = policyProgram('policy-explicit-other');
+    AffiliateProgramMembership::create([
+        'affiliate_id' => (string) $affiliate->getKey(),
+        'program_id' => (string) $program->getKey(),
+        'status' => MembershipStatus::Approved,
+        'applied_at' => CarbonImmutable::now()->subDays(30),
+        'approved_at' => CarbonImmutable::now()->subDays(29),
+    ]);
+
+    $admin = app(ProgramPolicyAdministration::class);
+    $foreignVersionId = $admin->createDraft((string) $otherProgram->getKey(), ['commission_value' => 1500]);
+    $admin->activate($foreignVersionId, CarbonImmutable::now()->subDay());
+    $draftVersionId = $admin->createDraft((string) $program->getKey(), ['commission_value' => 3000]);
+    $futureVersionId = $admin->createDraft((string) $program->getKey(), ['commission_value' => 4000]);
+    $admin->activate($futureVersionId, CarbonImmutable::now()->addDays(30));
+
+    $calculation = app(CommissionRuleCalculation::class);
+    $occurredAt = CarbonImmutable::now();
+
+    foreach (['99999999-9999-9999-9999-999999999999' => 'nonexistent', $foreignVersionId => 'foreign', $draftVersionId => 'draft', $futureVersionId => 'future'] as $policyVersionId => $case) {
+        foreach (['quote', 'calculate'] as $method) {
+            expect(fn () => $calculation->{$method}((string) $affiliate->getKey(), 10000, [
+                'program_id' => (string) $program->getKey(),
+                'policy_version_id' => $policyVersionId,
+            ], $occurredAt))->toThrow(LogicException::class);
+        }
+    }
+});
+
+test('inactive membership at the occurrence blocks commitment while recorded replays survive revocation', function (): void {
+    $affiliate = policyAffiliate('POLTEMP1');
+    $program = policyProgram('policy-temporal');
+    $membership = AffiliateProgramMembership::create([
+        'affiliate_id' => (string) $affiliate->getKey(),
+        'program_id' => (string) $program->getKey(),
+        'status' => MembershipStatus::Approved,
+        'applied_at' => CarbonImmutable::now()->subDays(30),
+        'approved_at' => CarbonImmutable::now()->subDays(29),
+    ]);
+
+    $admin = app(ProgramPolicyAdministration::class);
+    $versionId = $admin->createDraft((string) $program->getKey(), [
+        'commission_type' => 'percentage',
+        'commission_value' => 2000,
+        'require_acceptance' => true,
+    ]);
+    $admin->activate($versionId, CarbonImmutable::now()->subDay());
+    $admin->accept((string) $program->getKey(), $versionId, (string) $affiliate->getKey(), (string) $affiliate->getKey(), 'portal');
+
+    $first = recordPolicyConversion($affiliate, $program, 'POL-TEMPORAL-1');
+
+    expect($first)->not->toBeNull();
+
+    $membership->forceFill(['expires_at' => CarbonImmutable::now()->subDay()])->save();
+
+    $calculation = app(CommissionRuleCalculation::class);
+
+    expect(fn () => $calculation->calculate((string) $affiliate->getKey(), 10000, [
+        'program_id' => (string) $program->getKey(),
+    ], CarbonImmutable::now()))->toThrow(ProgramPolicyAcceptanceRequired::class);
+
+    $second = null;
+    $secondThrew = false;
+
+    try {
+        $second = recordPolicyConversion($affiliate, $program, 'POL-TEMPORAL-2');
+    } catch (ProgramPolicyAcceptanceRequired) {
+        $secondThrew = true;
+    }
+
+    expect($secondThrew || $second === null)->toBeTrue()
+        ->and(AffiliateConversion::query()->where('external_reference', 'POL-TEMPORAL-2')->exists())->toBeFalse();
+
+    $replay = recordPolicyConversion($affiliate, $program, 'POL-TEMPORAL-1');
+
+    expect($replay?->id)->toBe($first->id);
+});

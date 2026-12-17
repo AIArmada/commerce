@@ -90,16 +90,18 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
                 $authorization = app(ProgramParticipationReader::class)->lockEligible($affiliateId, $programId, $participation, $occurredAt, spl_object_id($connection));
             }
 
+            $policySnapshot = $this->resolvePolicySnapshot($context, $occurredAt, $authorization);
+
             if ($consumePromotions) {
-                $this->assertPolicyAccepted($affiliateId, $context, $occurredAt, $authorization);
+                $this->assertPolicyAccepted($affiliate, $policySnapshot, $occurredAt, $authorization);
             }
 
-            return $this->calculateForAffiliate($affiliate, $orderAmountMinor, $context, $consumePromotions, $occurredAt, $authorization);
+            return $this->calculateForAffiliate($affiliate, $orderAmountMinor, $context, $consumePromotions, $occurredAt, $authorization, $policySnapshot);
         });
     }
 
     /** @param array<string, mixed> $context */
-    private function calculateForAffiliate(AffiliateProfile $affiliate, int $orderAmountMinor, array $context, bool $consumePromotions, CarbonImmutable $occurredAt, ?ProgramParticipationEligibility $authorization): CommissionCalculationResult
+    private function calculateForAffiliate(AffiliateProfile $affiliate, int $orderAmountMinor, array $context, bool $consumePromotions, CarbonImmutable $occurredAt, ?ProgramParticipationEligibility $authorization, ?ProgramPolicySnapshot $policySnapshot = null): CommissionCalculationResult
     {
         $context = array_merge($context, [
             'affiliate_id' => $affiliate->reference->id,
@@ -107,7 +109,7 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
         ]);
 
         [$defaultType, $defaultValue] = $authorization === null
-            ? $this->defaultTerms($context, $occurredAt, $authorization)
+            ? $this->defaultTerms($context, $occurredAt, $authorization, $policySnapshot)
             : [$authorization->terms->type, $authorization->terms->value];
         $frozen = $this->frozenRatePolicy($context, $authorization);
         $rules = $frozen !== null
@@ -188,7 +190,7 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
      * @param  array<string, mixed>  $context
      * @return array{CommissionType, int}
      */
-    private function defaultTerms(array $context, CarbonImmutable $occurredAt, ?ProgramParticipationEligibility $authorization = null): array
+    private function defaultTerms(array $context, CarbonImmutable $occurredAt, ?ProgramParticipationEligibility $authorization = null, ?ProgramPolicySnapshot $snapshot = null): array
     {
         $programId = $context['program_id'] ?? null;
 
@@ -200,7 +202,7 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
             throw new LogicException('A program ID must be a UUID string.');
         }
 
-        $snapshot = $this->policySnapshot($programId, $context, $occurredAt, $authorization);
+        $snapshot ??= $this->policySnapshot($programId, $context, $occurredAt, $authorization);
 
         if ($snapshot !== null) {
             return [$snapshot->commissionType, $snapshot->commissionValue];
@@ -216,35 +218,55 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
     }
 
     /** @param array<string, mixed> $context */
-    private function policySnapshot(string $programId, array $context, CarbonImmutable $occurredAt, ?ProgramParticipationEligibility $authorization): ?ProgramPolicySnapshot
-    {
-        $policyVersionId = $context['policy_version_id'] ?? null;
-
-        return $this->withProgramConfiguration(
-            $authorization,
-            fn () => is_string($policyVersionId) && $policyVersionId !== ''
-                ? app(ProgramPolicyReader::class)->snapshotById($policyVersionId)
-                : app(ProgramPolicyReader::class)->effectiveAt($programId, $occurredAt),
-        );
-    }
-
-    /** @param array<string, mixed> $context */
-    private function assertPolicyAccepted(string $affiliateId, array $context, CarbonImmutable $occurredAt, ?ProgramParticipationEligibility $authorization): void
+    private function resolvePolicySnapshot(array $context, CarbonImmutable $occurredAt, ?ProgramParticipationEligibility $authorization): ?ProgramPolicySnapshot
     {
         $programId = $context['program_id'] ?? null;
 
         if (! is_string($programId) || $programId === '') {
+            return null;
+        }
+
+        return $this->policySnapshot($programId, $context, $occurredAt, $authorization);
+    }
+
+    /** @param array<string, mixed> $context */
+    private function policySnapshot(string $programId, array $context, CarbonImmutable $occurredAt, ?ProgramParticipationEligibility $authorization): ?ProgramPolicySnapshot
+    {
+        $policyVersionId = $context['policy_version_id'] ?? null;
+
+        if (! is_string($policyVersionId) || $policyVersionId === '') {
+            return $this->withProgramConfiguration(
+                $authorization,
+                fn (): ?ProgramPolicySnapshot => app(ProgramPolicyReader::class)->effectiveAt($programId, $occurredAt),
+            );
+        }
+
+        $snapshot = $this->withProgramConfiguration(
+            $authorization,
+            fn (): ?ProgramPolicySnapshot => app(ProgramPolicyReader::class)->snapshotById($policyVersionId),
+        );
+
+        if ($snapshot === null || $snapshot->programId !== $programId
+            || $snapshot->publishedAt === null
+            || ($snapshot->effectiveFrom !== null && $snapshot->effectiveFrom->greaterThan($occurredAt))
+            || ($snapshot->effectiveUntil !== null && ! $snapshot->effectiveUntil->greaterThan($occurredAt))) {
+            throw new LogicException("Program policy version [{$policyVersionId}] is not an effective published version for program [{$programId}].");
+        }
+
+        return $snapshot;
+    }
+
+    private function assertPolicyAccepted(AffiliateProfile $affiliate, ?ProgramPolicySnapshot $snapshot, CarbonImmutable $occurredAt, ?ProgramParticipationEligibility $authorization): void
+    {
+        if (! $affiliate->commercial || $snapshot === null || ! $snapshot->requiresAcceptance()) {
             return;
         }
 
-        $snapshot = $this->policySnapshot($programId, $context, $occurredAt, $authorization);
-
-        if ($snapshot !== null && $snapshot->requiresAcceptance()
-            && ! $this->withProgramConfiguration(
-                $authorization,
-                fn (): bool => app(ProgramPolicyReader::class)->hasAccepted($affiliateId, $snapshot->id, $occurredAt),
-            )) {
-            throw new ProgramPolicyAcceptanceRequired($snapshot->id, $affiliateId);
+        if (! $this->withProgramConfiguration(
+            $authorization,
+            fn (): bool => app(ProgramPolicyReader::class)->hasAccepted($affiliate->reference->id, $snapshot->id, $occurredAt),
+        )) {
+            throw new ProgramPolicyAcceptanceRequired($snapshot->id, $affiliate->reference->id);
         }
     }
 
@@ -359,7 +381,10 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
                 $authorization = app(ProgramParticipationReader::class)->lockEligible($affiliateId, $programId, $participation, $occurredAt, spl_object_id($connection));
             }
 
-            return $this->lineComponentsForAffiliate($affiliate, $lines, $context, $occurredAt, $authorization);
+            $policySnapshot = $this->resolvePolicySnapshot($context, $occurredAt, $authorization);
+            $this->assertPolicyAccepted($affiliate, $policySnapshot, $occurredAt, $authorization);
+
+            return $this->lineComponentsForAffiliate($affiliate, $lines, $context, $occurredAt, $authorization, $policySnapshot);
         });
     }
 
@@ -367,7 +392,7 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
      * @param  list<array{key: string, basis_minor: int, context: array<string, mixed>}>  $lines
      * @param  array<string, mixed>  $context
      */
-    private function lineComponentsForAffiliate(AffiliateProfile $affiliate, array $lines, array $context, CarbonImmutable $occurredAt, ?ProgramParticipationEligibility $authorization): CommissionLineCalculationResult
+    private function lineComponentsForAffiliate(AffiliateProfile $affiliate, array $lines, array $context, CarbonImmutable $occurredAt, ?ProgramParticipationEligibility $authorization, ?ProgramPolicySnapshot $policySnapshot = null): CommissionLineCalculationResult
     {
         $totalBasis = 0;
 
@@ -381,7 +406,7 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
         ]);
 
         [$defaultType, $defaultValue] = $authorization === null
-            ? $this->defaultTerms($context, $occurredAt, $authorization)
+            ? $this->defaultTerms($context, $occurredAt, $authorization, $policySnapshot)
             : [$authorization->terms->type, $authorization->terms->value];
         $frozen = $this->frozenRatePolicy($context, $authorization);
         $tierRate = $frozen !== null
