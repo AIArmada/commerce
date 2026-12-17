@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace AIArmada\Affiliates\Features\Programs\Queries;
 
+use AIArmada\Affiliates\Features\Identity\Api\AffiliateLifecycleReader;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramMembershipReader;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicyReader;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicySnapshot;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliatePolicyAcceptance;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramPolicyVersion;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 
@@ -54,6 +56,7 @@ final readonly class ProgramPolicyQuery implements ProgramPolicyReader
         }
 
         $acceptance = AffiliatePolicyAcceptance::query()
+            ->withoutGlobalScopes()
             ->where('policy_version_id', $policyVersionId)
             ->where('affiliate_id', $affiliateId)
             ->first();
@@ -66,7 +69,15 @@ final readonly class ProgramPolicyQuery implements ProgramPolicyReader
             return false;
         }
 
-        return app(ProgramMembershipReader::class)
-            ->isActiveAt($affiliateId, (string) $acceptance->program_id, $at ?? CarbonImmutable::now());
+        $identity = app(AffiliateLifecycleReader::class)->findById($affiliateId);
+
+        if ($identity === null) {
+            return false;
+        }
+
+        $owner = OwnerContext::fromTypeAndId($identity->reference->ownerType, $identity->reference->ownerId);
+
+        return OwnerContext::withOwner($owner, fn (): bool => app(ProgramMembershipReader::class)
+            ->isActiveAt($affiliateId, (string) $acceptance->program_id, $at ?? CarbonImmutable::now()));
     }
 }

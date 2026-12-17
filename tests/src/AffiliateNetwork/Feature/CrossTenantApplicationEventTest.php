@@ -54,7 +54,6 @@ use AIArmada\Affiliates\Features\Programs\Api\ProgramParticipationAdministration
 use AIArmada\Affiliates\Features\Programs\Api\ProgramParticipationScope;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicyAdministration;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
-use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
@@ -433,14 +432,7 @@ test('managed promotion assets retain the issuing grant across merchant and crea
         ->and(NetworkConversionLeg::query()->withoutGlobalScopes()->count())->toBe($legCountBeforePolicy)
         ->and(MerchantFundingReservation::query()->withoutOwnerScope()->count())->toBe($reservationCountBeforePolicy);
 
-    OwnerContext::withOwner($merchant, function () use ($affiliate, $program, $occurredAt): void {
-        AffiliateProgramMembership::query()
-            ->where('affiliate_id', $affiliate->id)
-            ->where('program_id', $program->id)
-            ->update(['approved_at' => $occurredAt->subHour()]);
-    });
-
-    CarbonImmutable::setTestNow($occurredAt->subMinute());
+    CarbonImmutable::setTestNow($occurredAt);
 
     try {
         OwnerContext::withOwner($merchant, fn () => app(ProgramPolicyAdministration::class)->accept($program->id, $policyVersionId, $affiliate->id, $affiliate->id, 'portal'));

@@ -6,11 +6,13 @@ namespace AIArmada\Affiliates\Features\Programs\Actions;
 
 use AIArmada\Affiliates\Enums\CommissionType;
 use AIArmada\Affiliates\Features\Commissions\Api\CommissionRatePolicyReader;
+use AIArmada\Affiliates\Features\Identity\Api\AffiliateLifecycleReader;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramMembershipReader;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicyAdministration;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliatePolicyAcceptance;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramPolicyVersion;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use InvalidArgumentException;
@@ -139,11 +141,14 @@ final readonly class AdministerProgramPolicy implements ProgramPolicyAdministrat
         $connection = (new AffiliatePolicyAcceptance)->getConnection();
 
         $connection->transaction(function () use ($programId, $policyVersionId, $affiliateId, $actorId, $source): void {
-            $version = AffiliateProgramPolicyVersion::query()
+            $program = AffiliateProgram::query()->withoutGlobalScopes()->whereKey($programId)->firstOrFail();
+            $programOwner = OwnerContext::fromTypeAndId($program->owner_type, $program->owner_id);
+
+            $version = OwnerContext::withOwner($programOwner, fn (): AffiliateProgramPolicyVersion => AffiliateProgramPolicyVersion::query()
                 ->whereKey($policyVersionId)
                 ->where('program_id', $programId)
                 ->lockForUpdate()
-                ->firstOrFail();
+                ->firstOrFail());
 
             $now = CarbonImmutable::now();
 
@@ -152,16 +157,20 @@ final readonly class AdministerProgramPolicy implements ProgramPolicyAdministrat
                 throw new LogicException('Program policy acceptance requires published terms that have not expired.');
             }
 
-            $membership = app(ProgramMembershipReader::class)->find($affiliateId, $programId);
+            $identity = app(AffiliateLifecycleReader::class)->findById($affiliateId);
+            $membership = $identity === null ? null : OwnerContext::withOwner(
+                OwnerContext::fromTypeAndId($identity->reference->ownerType, $identity->reference->ownerId),
+                fn () => app(ProgramMembershipReader::class)->find($affiliateId, $programId),
+            );
 
             if ($membership === null || ! $membership->active) {
                 throw new LogicException('Program policy acceptance requires an active program membership.');
             }
 
-            $existing = AffiliatePolicyAcceptance::query()
+            $existing = OwnerContext::withOwner($programOwner, fn () => AffiliatePolicyAcceptance::query()
                 ->where('policy_version_id', $policyVersionId)
                 ->where('affiliate_id', $affiliateId)
-                ->first();
+                ->first());
 
             if ($existing !== null) {
                 return;
@@ -179,11 +188,13 @@ final readonly class AdministerProgramPolicy implements ProgramPolicyAdministrat
             ]);
 
             try {
-                $acceptance->getConnection()->transaction(function () use ($acceptance): void {
-                    if (! $acceptance->save()) {
-                        throw new LogicException('Program policy acceptance was cancelled.');
-                    }
-                }, attempts: 1);
+                OwnerContext::withOwner($programOwner, function () use ($acceptance): void {
+                    $acceptance->getConnection()->transaction(function () use ($acceptance): void {
+                        if (! $acceptance->save()) {
+                            throw new LogicException('Program policy acceptance was cancelled.');
+                        }
+                    }, attempts: 1);
+                });
             } catch (QueryException $exception) {
                 if ((string) ($exception->errorInfo[0] ?? $exception->getCode()) !== '23505') {
                     throw $exception;
