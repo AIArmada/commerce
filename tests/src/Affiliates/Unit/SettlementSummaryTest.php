@@ -44,7 +44,7 @@ function settlementRates(): void
 }
 
 test('reconciliation report discloses conversion provenance and uses period-end rates', function (): void {
-    $this->travelTo(CarbonImmutable::parse('2027-01-01 12:00:00'));
+    $this->travelTo(CarbonImmutable::parse('2026-06-15 12:00:00'));
     settlementRates();
 
     $affiliate = settlementAffiliate('SETTLE001');
@@ -61,6 +61,7 @@ test('reconciliation report discloses conversion provenance and uses period-end 
         ]);
     }
 
+    $this->travelTo(CarbonImmutable::parse('2027-01-01 12:00:00'));
     $report = app(PayoutReconciliationQueries::class)->generateReport('2026-01-01', '2026-12-31');
 
     expect($report['by_currency'])->toHaveKeys(['USD', 'MYR'])
