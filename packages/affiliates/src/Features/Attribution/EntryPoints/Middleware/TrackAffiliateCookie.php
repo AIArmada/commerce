@@ -89,8 +89,13 @@ final class TrackAffiliateCookie
         $domain = is_string($domain) && $domain !== '' ? $domain : null;
         $secure = (bool) config('affiliates.cookies.secure');
         $httpOnly = (bool) config('affiliates.cookies.http_only', true);
-        $sameSite = config('affiliates.cookies.same_site', 'lax');
-        $sameSite = is_string($sameSite) && $sameSite !== '' ? $sameSite : null;
+        $rawSameSite = config('affiliates.cookies.same_site', 'lax');
+        $sameSite = match (is_string($rawSameSite) ? mb_strtolower($rawSameSite) : '') {
+            'strict' => 'strict',
+            'none' => 'none',
+            '' => '',
+            default => 'lax',
+        };
 
         if (($affiliateCode || $cookieValue) && $attribution === null) {
             $response->headers->setCookie(new Cookie(
