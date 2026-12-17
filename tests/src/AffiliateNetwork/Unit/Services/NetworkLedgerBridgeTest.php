@@ -403,7 +403,8 @@ describe('network ledger bridge', function (): void {
             ->and($credit->payout_minor)->toBe(-800)
             ->and($credit->gross_revenue_minor)->toBe(-10000)
             ->and($credit->leg_count)->toBe(0)
-            ->and($generate()->commission_minor)->toBe(0);
+            ->and(fn () => $generate())->toThrow(InvalidArgumentException::class, 'No billable')
+            ->and(MerchantStatement::query()->count())->toBe(2);
 
         app(VoidMerchantStatement::class)->execute($invoice->id);
         app(VoidMerchantStatement::class)->execute($credit->id);
@@ -421,16 +422,16 @@ describe('network ledger bridge', function (): void {
         $leg = recordBridgeConversion($this->link, 10000, 'USD', 'UNBILLED-REVERSAL');
         $reversal = app(ReverseConversionLeg::class)->execute($leg->id, 'full refund');
 
-        $statement = app(GenerateMerchantStatement::class)->execute(
+        $generate = fn () => app(GenerateMerchantStatement::class)->execute(
             (string) $this->site->getKey(),
             'USD',
             CarbonImmutable::now()->subDay(),
             CarbonImmutable::now()->addDay(),
         );
 
-        expect($reversal->statement_credit_commission_minor)->toBeNull()
-            ->and($statement->commission_minor)->toBe(0)
-            ->and($statement->leg_count)->toBe(0)
+        expect($generate)->toThrow(InvalidArgumentException::class, 'No billable')
+            ->and($reversal->statement_credit_commission_minor)->toBeNull()
+            ->and(MerchantStatement::query()->count())->toBe(0)
             ->and($leg->fresh()->statement_id)->toBeNull()
             ->and($reversal->fresh()->statement_id)->toBeNull();
     });

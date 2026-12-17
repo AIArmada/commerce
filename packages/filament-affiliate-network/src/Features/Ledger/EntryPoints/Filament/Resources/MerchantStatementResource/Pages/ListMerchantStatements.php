@@ -18,6 +18,7 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
+use InvalidArgumentException;
 
 final class ListMerchantStatements extends ListRecords
 {
@@ -65,12 +66,22 @@ final class ListMerchantStatements extends ListRecords
                         OwnerContext::assertResolvedOrExplicitGlobal($owner);
                     }
 
-                    $statement = OwnerContext::withOwner($owner, fn () => app(GenerateMerchantStatement::class)->execute(
-                        (string) $site->getKey(),
-                        (string) $data['currency'],
-                        CarbonImmutable::parse((string) $data['period_start'])->startOfDay(),
-                        CarbonImmutable::parse((string) $data['period_end'])->endOfDay(),
-                    ));
+                    try {
+                        $statement = OwnerContext::withOwner($owner, fn () => app(GenerateMerchantStatement::class)->execute(
+                            (string) $site->getKey(),
+                            (string) $data['currency'],
+                            CarbonImmutable::parse((string) $data['period_start'])->startOfDay(),
+                            CarbonImmutable::parse((string) $data['period_end'])->endOfDay(),
+                        ));
+                    } catch (InvalidArgumentException $exception) {
+                        Notification::make()
+                            ->title('Statement not generated')
+                            ->body($exception->getMessage())
+                            ->danger()
+                            ->send();
+
+                        return;
+                    }
 
                     Notification::make()
                         ->title('Statement generated')
