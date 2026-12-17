@@ -396,9 +396,15 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
                 throw new InvalidArgumentException('Frozen commission attribution changed during recording.');
             }
 
+            $attribution = $lockedFrozen;
+
             $linkForEligibility = is_string($programId) && $programId !== ''
                 ? $this->matchingLinkId($lockedFrozen->affiliateLinkId, $programId, $affiliate->reference->id, spl_object_id($connection))
                 : null;
+
+            if ($linkForEligibility === false) {
+                return null;
+            }
         } elseif ($attribution !== null) {
             $lockedAttribution = $this->attributions->lockForConversion($attribution->id, spl_object_id($connection));
 
@@ -414,9 +420,15 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
                 return null;
             }
 
+            $attribution = $lockedAttribution;
+
             $linkForEligibility = is_string($programId) && $programId !== ''
                 ? $this->matchingLinkId($lockedAttribution->affiliateLinkId, $programId, $affiliate->reference->id, spl_object_id($connection))
                 : null;
+
+            if ($linkForEligibility === false) {
+                return null;
+            }
         } elseif (array_key_exists('affiliate_link_id', $payload) && $payload['affiliate_link_id'] !== null) {
             $standaloneLinkId = $payload['affiliate_link_id'];
 
@@ -444,6 +456,16 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
                 $maturityDays = $policySnapshot !== null && $policySnapshot->maturityDays !== null
                     ? $policySnapshot->maturityDays
                     : max(0, (int) config('affiliates.payouts.maturity_days', 30));
+
+                if ($payloadLines !== []) {
+                    $lineCalculation = $this->lineBasis->calculate(
+                        $payloadLines,
+                        max(0, (int) ($payload['order_discount_minor'] ?? 0)),
+                        max(0, (int) ($payload['order_shipping_minor'] ?? 0)),
+                        $this->linePricingOptions($payload, $policySnapshot),
+                    );
+                    $eligibleLineBasis = $lineCalculation['eligible_basis_minor'] ?? null;
+                }
             }
 
             $canonicalLinkId = $standaloneLinkId;
@@ -451,13 +473,41 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
                 ? $standaloneLinkId : null;
         }
 
+        if ($frozenAttribution === null && $customerAssignment === null) {
+            $weights = $this->attributionModel->distribute(
+                $attribution === null ? [] : $this->touchpoints->distributionTouches((string) $attribution->id),
+            );
+
+            if ($weights === []) {
+                $weights = [$affiliate->reference->id => 1.0];
+            }
+
+            if (array_diff(array_map('strval', array_keys($weights)), array_keys($locked)) !== []) {
+                return null;
+            }
+        }
+
+        $channel = $payload['channel'] ?? $attribution?->channel;
+
         if (is_string($programId) && $programId !== '') {
+            try {
+                $this->programs->lockEligibleForTracking(
+                    $affiliate->reference->id,
+                    $programId,
+                    spl_object_id($connection),
+                    $occurredAt,
+                    $linkForEligibility,
+                );
+            } catch (AuthorizationException) {
+                return null;
+            }
+
             foreach ($weights as $beneficiaryId => $weight) {
-                if ((float) $weight <= 0.0) {
+                $beneficiaryKey = (string) $beneficiaryId;
+
+                if ($beneficiaryKey === $affiliate->reference->id) {
                     continue;
                 }
-
-                $beneficiaryKey = (string) $beneficiaryId;
 
                 try {
                     $this->programs->lockEligibleForTracking(
@@ -465,10 +515,14 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
                         $programId,
                         spl_object_id($connection),
                         $occurredAt,
-                        $beneficiaryKey === $affiliate->reference->id ? $linkForEligibility : null,
+                        null,
                     );
                 } catch (AuthorizationException) {
-                    return null;
+                    if ((float) $weight > 0.0) {
+                        return null;
+                    }
+
+                    unset($weights[$beneficiaryId]);
                 }
             }
         }
@@ -925,7 +979,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
         }
     }
 
-    private function matchingLinkId(?string $linkId, ?string $programId, string $affiliateId, int $connectionIdentity): ?string
+    private function matchingLinkId(?string $linkId, ?string $programId, string $affiliateId, int $connectionIdentity): string | false | null
     {
         if ($linkId === null || $linkId === '' || $programId === null || $programId === '') {
             return null;
@@ -933,9 +987,11 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
 
         $reference = app(TrackingLinkReader::class)->lockProgramReference($linkId, $connectionIdentity);
 
-        return $reference !== null && $reference->programId === $programId
-            && $reference->affiliateId === $affiliateId && $reference->deactivatedAt === null
-            ? $linkId : null;
+        if ($reference === null || $reference->affiliateId !== $affiliateId || $reference->deactivatedAt !== null) {
+            return false;
+        }
+
+        return $reference->programId === $programId ? $linkId : null;
     }
 
     /** @param array<string, mixed> $payload */

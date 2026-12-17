@@ -187,6 +187,34 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
                 ? $this->attributions->lockForOutcome($attribution->id, spl_object_id($connection))
                 : null;
 
+            $existing = AffiliateConversion::query()
+                ->where('idempotency_key', $idempotencyKey)
+                ->lockForUpdate()
+                ->first();
+
+            if ($existing instanceof AffiliateConversion) {
+                return [
+                    'disposition' => AffiliateOutcomeDisposition::Replayed,
+                    'conversion_id' => (string) $existing->getKey(),
+                ];
+            }
+
+            if ($lockedAttribution !== null) {
+                if ($lockedAttribution->affiliateId !== $attribution?->affiliateId
+                    || $lockedAttribution->affiliateProgramId !== $attribution?->affiliateProgramId
+                    || $lockedAttribution->affiliateLinkId !== $attribution?->affiliateLinkId) {
+                    throw new InvalidArgumentException('Persisted attribution changed during outcome recording.');
+                }
+
+                $this->assertSameOwner($lockedAttribution, $affiliate);
+
+                if ($lockedAttribution->expiresAt !== null && $occurredAt->greaterThanOrEqualTo($lockedAttribution->expiresAt)) {
+                    throw new InvalidArgumentException('Outcome attribution has expired at the occurrence.');
+                }
+
+                $attribution = $lockedAttribution;
+            }
+
             $conversion = new AffiliateConversion([
                 'idempotency_key' => $idempotencyKey,
                 'affiliate_id' => $affiliate->reference->id,
@@ -222,32 +250,6 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
                 'owner_type' => $affiliate->reference->ownerType,
                 'owner_id' => $affiliate->reference->ownerId,
             ]);
-
-            $existing = AffiliateConversion::query()
-                ->where('idempotency_key', $idempotencyKey)
-                ->lockForUpdate()
-                ->first();
-
-            if ($existing instanceof AffiliateConversion) {
-                return [
-                    'disposition' => AffiliateOutcomeDisposition::Replayed,
-                    'conversion_id' => (string) $existing->getKey(),
-                ];
-            }
-
-            if ($lockedAttribution !== null) {
-                if ($lockedAttribution->affiliateId !== $attribution?->affiliateId
-                    || $lockedAttribution->affiliateProgramId !== $attribution?->affiliateProgramId
-                    || $lockedAttribution->affiliateLinkId !== $attribution?->affiliateLinkId) {
-                    throw new InvalidArgumentException('Persisted attribution changed during outcome recording.');
-                }
-
-                $this->assertSameOwner($lockedAttribution, $affiliate);
-
-                if ($lockedAttribution->expiresAt !== null && $occurredAt->greaterThanOrEqualTo($lockedAttribution->expiresAt)) {
-                    throw new InvalidArgumentException('Outcome attribution has expired at the occurrence.');
-                }
-            }
 
             $canonicalProgramId = $this->resolveCanonicalProgramId($lockedAttribution ?? $attribution, $linkId, $programId, $affiliate->reference->id, spl_object_id($connection));
 
@@ -385,9 +387,11 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
 
         $reference = app(TrackingLinkReader::class)->lockProgramReference($linkId, $connectionIdentity);
 
-        return $reference !== null && $reference->programId === $programId
-            && $reference->affiliateId === $affiliateId && $reference->deactivatedAt === null
-            ? $linkId : null;
+        if ($reference === null || $reference->affiliateId !== $affiliateId || $reference->deactivatedAt !== null) {
+            throw new InvalidArgumentException('Persisted attribution link is unavailable for this affiliate.');
+        }
+
+        return $reference->programId === $programId ? $linkId : null;
     }
 
     private function assertSameOwner(AttributionConversionRecord $attribution, ConversionBeneficiary $affiliate): void

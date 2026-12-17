@@ -107,13 +107,19 @@ final readonly class TouchAffiliateAttribution implements AttributionActivity
         }
 
         if ($attribution->affiliate_program_id !== null && $attribution->affiliate_program_id !== '') {
+            $linkForEligibility = $this->matchingLinkId($attribution->affiliate_link_id, (string) $attribution->affiliate_program_id, $attribution->affiliate_id, spl_object_id($connection));
+
+            if ($linkForEligibility === false) {
+                throw new RuntimeException('Only active landing attributions can be touched passively.');
+            }
+
             try {
                 $cookieDays = $this->programs->lockEligibleForTracking(
                     $attribution->affiliate_id,
                     (string) $attribution->affiliate_program_id,
                     spl_object_id($connection),
                     CarbonImmutable::now(),
-                    $this->matchingLinkId($attribution->affiliate_link_id, (string) $attribution->affiliate_program_id, $attribution->affiliate_id, spl_object_id($connection)),
+                    $linkForEligibility,
                 );
             } catch (AuthorizationException) {
                 throw new RuntimeException('Only active landing attributions can be touched passively.');
@@ -142,7 +148,7 @@ final readonly class TouchAffiliateAttribution implements AttributionActivity
         }
     }
 
-    private function matchingLinkId(?string $linkId, ?string $programId, string $affiliateId, int $connectionIdentity): ?string
+    private function matchingLinkId(?string $linkId, ?string $programId, string $affiliateId, int $connectionIdentity): string | false | null
     {
         if ($linkId === null || $linkId === '' || $programId === null || $programId === '') {
             return null;
@@ -150,9 +156,11 @@ final readonly class TouchAffiliateAttribution implements AttributionActivity
 
         $reference = app(TrackingLinkReader::class)->lockProgramReference($linkId, $connectionIdentity);
 
-        return $reference !== null && $reference->programId === $programId
-            && $reference->affiliateId === $affiliateId && $reference->deactivatedAt === null
-            ? $linkId : null;
+        if ($reference === null || $reference->affiliateId !== $affiliateId || $reference->deactivatedAt !== null) {
+            return false;
+        }
+
+        return $reference->programId === $programId ? $linkId : null;
     }
 
     private function resolveTouchExpiry(AffiliateAttribution $attribution, string $affiliateId, int $connectionIdentity): CarbonImmutable | false | null
@@ -165,13 +173,19 @@ final readonly class TouchAffiliateAttribution implements AttributionActivity
             return $ttl > 0 ? CarbonImmutable::now()->addDays($ttl) : null;
         }
 
+        $linkForEligibility = $this->matchingLinkId($attribution->affiliate_link_id, (string) $programId, $affiliateId, $connectionIdentity);
+
+        if ($linkForEligibility === false) {
+            return false;
+        }
+
         try {
             $cookieDays = $this->programs->lockEligibleForTracking(
                 $affiliateId,
                 (string) $programId,
                 $connectionIdentity,
                 CarbonImmutable::now(),
-                $this->matchingLinkId($attribution->affiliate_link_id, (string) $programId, $affiliateId, $connectionIdentity),
+                $linkForEligibility,
             );
         } catch (AuthorizationException) {
             return false;

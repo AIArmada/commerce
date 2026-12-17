@@ -1452,6 +1452,207 @@ test('middleware preserves the incoming cookie when a new referral is rejected',
     expect($cookie)->toBeNull();
 });
 
+test('link-derived program pricing matches explicit program pricing under a line-pricing policy', function (): void {
+    $program = programTrackingProgram();
+
+    $policies = app(ProgramPolicyAdministration::class);
+    $versionId = $policies->createDraft((string) $program->getKey(), [
+        'commission_type' => 'percentage',
+        'commission_value' => 1000,
+        'line_pricing' => ['excluded' => ['skus' => ['BLOCKED-SKU']]],
+    ]);
+    $policies->activate($versionId, CarbonImmutable::now()->subDay());
+
+    $link = app(CreateTrackingLink::class)->handle((string) $this->affiliate->getKey(), 'https://example.test/event', [
+        'program_id' => $program->getKey(),
+    ]);
+
+    $lines = [
+        ['key' => 'l-good', 'sku' => 'GOOD', 'quantity' => 1, 'unit_price_minor' => 10000, 'discount_minor' => 0, 'tax_minor' => 0],
+        ['key' => 'l-blocked', 'sku' => 'BLOCKED-SKU', 'quantity' => 1, 'unit_price_minor' => 10000, 'discount_minor' => 0, 'tax_minor' => 0],
+    ];
+    $base = [
+        'affiliate_id' => (string) $this->affiliate->getKey(),
+        'conversion_type' => 'purchase',
+        'subtotal' => 20000,
+        'total' => 20000,
+        'commission_currency' => 'MYR',
+        'occurred_at' => CarbonImmutable::now(),
+        'lines' => $lines,
+        'order_discount_minor' => 0,
+        'order_shipping_minor' => 0,
+    ];
+    $recorder = app(CartConversionRecording::class);
+
+    $explicit = $recorder->recordForOrderPayload([...$base, 'idempotency_key' => 'eligibility-line-explicit', 'affiliate_program_id' => $program->getKey()]);
+    $implied = $recorder->recordForOrderPayload([...$base, 'idempotency_key' => 'eligibility-line-implied', 'affiliate_link_id' => $link->getKey()]);
+
+    $explicitRow = AffiliateConversion::query()->findOrFail($explicit->id);
+    $impliedRow = AffiliateConversion::query()->findOrFail($implied->id);
+
+    expect($explicit)->not->toBeNull()
+        ->and($implied)->not->toBeNull()
+        ->and($impliedRow->value_minor)->toBe($explicitRow->value_minor)
+        ->and($impliedRow->commission_minor)->toBe($explicitRow->commission_minor)
+        ->and($impliedRow->program_policy_version_id)->toBe($versionId)
+        ->and($impliedRow->lines->firstWhere('sku', 'BLOCKED-SKU')?->is_eligible)->toBeFalse();
+});
+
+test('touch fails closed for a deactivated or missing historical link', function (): void {
+    $program = programTrackingProgram();
+    $link = app(CreateTrackingLink::class)->handle((string) $this->affiliate->getKey(), 'https://example.test/event', [
+        'program_id' => $program->getKey(),
+    ]);
+    app(AttributionTracking::class)->track(
+        $this->affiliate->code,
+        ['affiliate_link_id' => $link->getKey(), 'ip_address' => '203.0.113.51'],
+        'eligibility-touch-deactivated-cookie',
+    );
+
+    $link->update(['deactivated_at' => CarbonImmutable::now()]);
+
+    expect(app(AttributionActivity::class)->touch('eligibility-touch-deactivated-cookie'))->toBeNull();
+});
+
+test('touch fails closed when the historical link row is missing', function (): void {
+    $program = programTrackingProgram();
+    $link = app(CreateTrackingLink::class)->handle((string) $this->affiliate->getKey(), 'https://example.test/event', [
+        'program_id' => $program->getKey(),
+    ]);
+    app(AttributionTracking::class)->track(
+        $this->affiliate->code,
+        ['affiliate_link_id' => $link->getKey(), 'ip_address' => '203.0.113.52'],
+        'eligibility-touch-missing-cookie',
+    );
+
+    $link->delete();
+
+    expect(app(AttributionActivity::class)->touch('eligibility-touch-missing-cookie'))->toBeNull();
+});
+
+test('touch fails closed when the historical link belongs to another affiliate', function (): void {
+    $program = programTrackingProgram();
+    $other = Affiliate::create([
+        'code' => 'ELIG-TOUCH-FOREIGN',
+        'name' => 'Touch Foreign Affiliate',
+        'status' => Active::class,
+        'commission_type' => 'percentage',
+        'commission_rate' => 1000,
+        'currency' => 'MYR',
+    ]);
+    $foreignLink = app(CreateTrackingLink::class)->handle((string) $other->getKey(), 'https://example.test/foreign', [
+        'program_id' => $program->getKey(),
+    ]);
+
+    AffiliateAttribution::create([
+        'affiliate_id' => (string) $this->affiliate->getKey(),
+        'affiliate_code' => $this->affiliate->code,
+        'affiliate_link_id' => (string) $foreignLink->getKey(),
+        'affiliate_program_id' => (string) $program->getKey(),
+        'cookie_value' => 'eligibility-touch-foreign-cookie',
+        'cart_instance' => 'default',
+        'first_seen_at' => CarbonImmutable::now(),
+        'last_referred_at' => CarbonImmutable::now(),
+        'last_seen_at' => CarbonImmutable::now(),
+        'expires_at' => CarbonImmutable::now()->addDays(30),
+    ]);
+
+    expect(app(AttributionActivity::class)->touch('eligibility-touch-foreign-cookie'))->toBeNull();
+});
+
+test('conversion requires primary eligibility even when the primary is absent from the distribution', function (): void {
+    $program = programTrackingProgram([
+        'visibility' => ProgramVisibility::Private,
+        'requires_approval' => true,
+    ]);
+    $membership = programTrackingMembership((string) $this->affiliate->getKey(), (string) $program->getKey());
+
+    $other = Affiliate::create([
+        'code' => 'ELIG-PRIMARY-OTHER',
+        'name' => 'Primary Other Affiliate',
+        'status' => Active::class,
+        'commission_type' => 'percentage',
+        'commission_rate' => 1000,
+        'currency' => 'MYR',
+    ]);
+    programTrackingMembership((string) $other->getKey(), (string) $program->getKey());
+
+    $link = app(CreateTrackingLink::class)->handle((string) $this->affiliate->getKey(), 'https://example.test/event', [
+        'program_id' => $program->getKey(),
+    ]);
+    $data = app(AttributionTracking::class)->track(
+        $this->affiliate->code,
+        ['affiliate_link_id' => $link->getKey(), 'subject_key' => 'event:eligibility-primary', 'ip_address' => '203.0.113.53'],
+        'eligibility-primary-cookie',
+    );
+
+    $membership->update([
+        'status' => MembershipStatus::Suspended,
+        'suspended_at' => CarbonImmutable::now(),
+    ]);
+
+    $distribution = Mockery::mock(AttributionDistribution::class);
+    $distribution->shouldReceive('distribute')->andReturn([(string) $other->getKey() => 1.0]);
+    app()->instance(AttributionDistribution::class, $distribution);
+
+    $recorded = app(CartConversionRecording::class)->recordForOrderPayload([
+        'affiliate_attribution_id' => (string) $data->id,
+        'idempotency_key' => 'eligibility-primary-absent-1',
+        'conversion_type' => 'purchase',
+        'subtotal' => 10000,
+        'total' => 10000,
+        'commission_currency' => 'MYR',
+        'occurred_at' => CarbonImmutable::now(),
+    ]);
+
+    expect($recorded)->toBeNull()
+        ->and(AffiliateConversion::query()->count())->toBe(0);
+});
+
+test('zero-weight ineligible beneficiaries receive no allocation row', function (): void {
+    $program = programTrackingProgram([
+        'visibility' => ProgramVisibility::Private,
+        'requires_approval' => true,
+    ]);
+    programTrackingMembership((string) $this->affiliate->getKey(), (string) $program->getKey());
+
+    $other = Affiliate::create([
+        'code' => 'ELIG-ZERO-OTHER',
+        'name' => 'Zero Other Affiliate',
+        'status' => Active::class,
+        'commission_type' => 'percentage',
+        'commission_rate' => 1000,
+        'currency' => 'MYR',
+    ]);
+
+    $link = app(CreateTrackingLink::class)->handle((string) $this->affiliate->getKey(), 'https://example.test/event', [
+        'program_id' => $program->getKey(),
+    ]);
+    $data = app(AttributionTracking::class)->track(
+        $this->affiliate->code,
+        ['affiliate_link_id' => $link->getKey(), 'subject_key' => 'event:eligibility-zero', 'ip_address' => '203.0.113.54'],
+        'eligibility-zero-cookie',
+    );
+
+    $distribution = Mockery::mock(AttributionDistribution::class);
+    $distribution->shouldReceive('distribute')->andReturn([(string) $this->affiliate->getKey() => 1.0, (string) $other->getKey() => 0.0]);
+    app()->instance(AttributionDistribution::class, $distribution);
+
+    $recorded = app(CartConversionRecording::class)->recordForOrderPayload([
+        'affiliate_attribution_id' => (string) $data->id,
+        'idempotency_key' => 'eligibility-zero-1',
+        'conversion_type' => 'purchase',
+        'subtotal' => 10000,
+        'total' => 10000,
+        'commission_currency' => 'MYR',
+        'occurred_at' => CarbonImmutable::now(),
+    ]);
+
+    expect($recorded)->not->toBeNull()
+        ->and(AffiliateConversion::query()->count())->toBe(1)
+        ->and(AffiliateConversion::query()->where('affiliate_id', $other->getKey())->exists())->toBeFalse();
+});
+
 test('standalone outcome rejects a cross-owner program', function (): void {
     $previousOwnerEnabled = config('affiliates.owner.enabled');
     $previousIncludeGlobal = config('affiliates.owner.include_global');

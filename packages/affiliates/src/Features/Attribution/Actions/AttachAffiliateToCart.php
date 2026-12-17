@@ -259,7 +259,11 @@ final readonly class AttachAffiliateToCart implements CartAttribution
             if ($attribution->affiliate_link_id !== null && $attribution->affiliate_link_id !== '') {
                 $reference = app(TrackingLinkReader::class)->lockProgramReference($attribution->affiliate_link_id, $connectionIdentity);
 
-                if ($reference !== null && $reference->programId === (string) $attribution->affiliate_program_id) {
+                if ($reference === null) {
+                    return null;
+                }
+
+                if ($reference->programId === (string) $attribution->affiliate_program_id) {
                     $linkForEligibility = $attribution->affiliate_link_id;
                 }
             }
