@@ -330,7 +330,8 @@ test('inactive membership at the occurrence blocks commitment while recorded rep
     $admin->activate($versionId, CarbonImmutable::now()->subDay());
     $admin->accept((string) $program->getKey(), $versionId, (string) $affiliate->getKey(), (string) $affiliate->getKey(), 'portal');
 
-    $first = recordPolicyConversion($affiliate, $program, 'POL-TEMPORAL-1');
+    $occurredAt = CarbonImmutable::now();
+    $first = recordPolicyConversion($affiliate, $program, 'POL-TEMPORAL-1', $occurredAt);
 
     expect($first)->not->toBeNull();
 
@@ -354,7 +355,7 @@ test('inactive membership at the occurrence blocks commitment while recorded rep
     expect($secondThrew || $second === null)->toBeTrue()
         ->and(AffiliateConversion::query()->where('external_reference', 'POL-TEMPORAL-2')->exists())->toBeFalse();
 
-    $replay = recordPolicyConversion($affiliate, $program, 'POL-TEMPORAL-1');
+    $replay = recordPolicyConversion($affiliate, $program, 'POL-TEMPORAL-1', $occurredAt);
 
     expect($replay?->id)->toBe($first->id);
 });
