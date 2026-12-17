@@ -11,6 +11,7 @@ use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramPolicyVersion;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\FilamentAffiliates\Features\Programs\EntryPoints\Filament\Resources\AffiliateProgramPolicyVersionResource\Pages\ListAffiliateProgramPolicyVersions;
 use AIArmada\FilamentAffiliates\Features\Programs\EntryPoints\Filament\Resources\AffiliateProgramPolicyVersionResource\Pages\ViewAffiliateProgramPolicyVersion;
 use BackedEnum;
@@ -51,7 +52,14 @@ final class AffiliateProgramPolicyVersionResource extends Resource
             if ($tenant === null || static::tenantContextMismatch($tenant)) {
                 $query->whereRaw('1 = 0');
             } else {
-                $query->whereHas('program', fn (Builder $programQuery): Builder => $programQuery->whereMorphedTo('owner', $tenant));
+                $config = OwnerScopeConfigFactory::fromConfig('affiliates.owner');
+
+                $query->whereIn('program_id', function (Builder $subQuery) use ($config, $tenant): void {
+                    $subQuery->select('id')
+                        ->from(config('affiliates.database.tables.programs', 'affiliate_programs'))
+                        ->where($config->ownerTypeColumn, $tenant->getMorphClass())
+                        ->where($config->ownerIdColumn, $tenant->getKey());
+                });
             }
         }
 

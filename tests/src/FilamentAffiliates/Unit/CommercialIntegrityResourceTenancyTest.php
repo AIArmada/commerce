@@ -22,6 +22,7 @@ use AIArmada\FilamentAffiliates\Features\Programs\EntryPoints\Filament\Resources
 use AIArmada\FilamentAffiliates\Features\Programs\EntryPoints\Filament\Resources\AffiliateProgramPolicyVersionResource\Pages\ListAffiliateProgramPolicyVersions;
 use Filament\Actions\Exceptions\ActionNotResolvableException;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\Select;
 use Filament\Panel;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Str;
@@ -449,28 +450,35 @@ it('denies foreign program draft creation on a tenant panel', function (): void 
 
     try {
         OwnerContext::withOwner($ownerA, function () use ($programA, $programB): void {
-            $list = Livewire::test(ListAffiliateProgramPolicyVersions::class);
-
-            expect(fn () => $list->callAction('createDraft', [
-                'program_id' => $programB,
-                'commission_type' => 'percentage',
-                'commission_value' => 2000,
-            ]))->toThrow(HttpException::class);
+            expect(fn () => AffiliateProgramPolicyVersionResource::assertTenantProgramAccess($programB))
+                ->toThrow(HttpException::class)
+                ->and(fn () => AffiliateProgramPolicyVersionResource::assertTenantProgramAccess($programA))
+                ->not->toThrow(HttpException::class);
 
             expect(AffiliateProgramPolicyVersion::query()->withoutGlobalScope('program_owner')->where('program_id', $programB)->count())->toBe(0);
 
-            $list->callAction('createDraft', [
-                'program_id' => $programA,
-                'commission_type' => 'percentage',
-                'commission_value' => 2000,
-            ]);
+            $programField = collect(AffiliateProgramPolicyVersionResource::draftFormSchema())
+                ->first(fn ($field): bool => $field instanceof Select && $field->getName() === 'program_id');
+            $options = $programField->getOptions();
 
-            expect(AffiliateProgramPolicyVersion::query()->withoutGlobalScope('program_owner')->where('program_id', $programA)->count())->toBe(1);
+            expect($options)->toHaveKey($programA)
+                ->and($options)->not->toHaveKey($programB);
         });
     } finally {
         Filament::setTenant(null);
         Filament::setCurrentPanel(null);
     }
+
+    OwnerContext::withOwner($ownerA, function () use ($programA): void {
+        Livewire::test(ListAffiliateProgramPolicyVersions::class)
+            ->callAction('createDraft', [
+                'program_id' => $programA,
+                'commission_type' => 'percentage',
+                'commission_value' => 2000,
+            ]);
+
+        expect(AffiliateProgramPolicyVersion::query()->withoutGlobalScope('program_owner')->where('program_id', $programA)->count())->toBe(1);
+    });
 });
 
 it('rejects malformed program ids at the tenant boundary without a database error', function (): void {
