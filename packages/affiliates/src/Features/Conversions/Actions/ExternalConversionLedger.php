@@ -224,9 +224,8 @@ final readonly class ExternalConversionLedger implements MerchantLedger, Verifie
         return $connection->transaction(function () use ($owner, $evidence, $connection): PostedConversion {
             $query = $this->queryPosted(VerifiedServicePosting::SOURCE, $evidence->scopeReference, $evidence->externalReference, $evidence->eventType)
                 ->where('owner_type', $owner?->getMorphClass())->where('owner_id', $owner?->getKey());
-            $preview = (clone $query)->firstOrFail();
-            app(AffiliateAccessGuard::class)->lockForWrite($preview->affiliate_id, spl_object_id($connection));
             $original = $query->lockForUpdate()->firstOrFail();
+            app(AffiliateAccessGuard::class)->lockForWrite($original->affiliate_id, spl_object_id($connection));
 
             if (($original->metadata['verified_service_provider'] ?? null) !== $evidence->originalProvider
                 || ($original->metadata['verified_service_provider_event_id'] ?? null) !== $evidence->originalProviderEventId
