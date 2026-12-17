@@ -43,8 +43,14 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Livewire\Component;
+
+beforeEach(function (): void {
+    Gate::define('affiliate-network.admin', fn (): bool => true);
+    $this->actingAs(User::factory()->create());
+});
 
 class RepairTableHostComponent extends Component implements HasTable
 {

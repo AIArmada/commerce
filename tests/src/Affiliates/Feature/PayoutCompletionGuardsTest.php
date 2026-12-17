@@ -828,6 +828,24 @@ test('an operator assertion cannot settle a native payout without independent ev
         ->and($payout->fresh()->settlement_confirmation_key)->toBeNull();
 });
 
+test('a bound settlement verifier that rejects evidence cannot settle a native payout', function (): void {
+    $verifier = Mockery::mock(PayoutSettlementVerifier::class);
+    $verifier->shouldReceive('verify')->andReturnNull();
+    app()->instance(PayoutSettlementVerifier::class, $verifier);
+
+    $affiliate = createCompletionGuardAffiliate();
+    $conversion = recordCompletionGuardConversion($affiliate);
+    $payout = app(CreatePayout::class)->handle([$conversion->id]);
+
+    expect(fn (): object => app(UpdatePayoutStatus::class)->handle($payout, 'completed'))
+        ->toThrow(PayoutCompletionBlockedException::class, 'Independent payout settlement evidence')
+        ->and(fn (): bool => app(PayoutReconciliation::class)->reconcile($payout->id, 'completed', ['reference' => 'rejected']))
+        ->toThrow(PayoutCompletionBlockedException::class, 'Independent payout settlement evidence')
+        ->and($payout->fresh()->status->equals(PendingPayout::class))->toBeTrue()
+        ->and($conversion->fresh()->status->equals(ApprovedConversion::class))->toBeTrue()
+        ->and($payout->fresh()->settlement_confirmation_key)->toBeNull();
+});
+
 test('verified native payout settlement records immutable evidence and rejects its reassignment', function (): void {
     $affiliate = createCompletionGuardAffiliate();
     $conversion = recordCompletionGuardConversion($affiliate);

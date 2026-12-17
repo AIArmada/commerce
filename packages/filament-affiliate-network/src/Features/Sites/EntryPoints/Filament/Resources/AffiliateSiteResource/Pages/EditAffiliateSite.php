@@ -10,6 +10,7 @@ use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentAffiliateNetwork\Features\Sites\EntryPoints\Filament\Actions\SyncSiteCatalog;
 use AIArmada\FilamentAffiliateNetwork\Features\Sites\EntryPoints\Filament\Resources\AffiliateSiteResource;
+use AIArmada\FilamentAffiliateNetwork\Platform\NetworkAdminAccess;
 use Filament\Actions;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
@@ -37,7 +38,9 @@ final class EditAffiliateSite extends EditRecord
                 ->color('warning')
                 ->requiresConfirmation()
                 ->modalDescription('The previous token stops working immediately. Copy the new token now — it is shown once.')
+                ->authorize(fn (): bool => NetworkAdminAccess::allows())
                 ->action(function (AffiliateSite $record): void {
+                    abort_unless(NetworkAdminAccess::allows(), 403);
                     $owner = OwnerContext::fromTypeAndId($record->owner_type, $record->owner_id);
 
                     $token = OwnerContext::withOwner($owner, fn (): string => app(RotateCatalogToken::class)->execute($record));
