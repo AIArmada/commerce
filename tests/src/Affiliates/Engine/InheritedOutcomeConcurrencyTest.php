@@ -292,3 +292,68 @@ test('inherited posting serializes after a source-first holder', function (): vo
         ->and($results['inheritor']['result'] ?? null)->toBe('created')
         ->and(AffiliateConversion::query()->count())->toBe(2);
 });
+
+test('fraud review fails closed when signal linkage changes during review', function (): void {
+    $this->useEngine();
+
+    $fixture = inheritedConcurrencyFixture();
+    $secondSource = app(OutcomePosting::class)->post(
+        attributionId: $fixture['attribution_id'],
+        conversionType: 'event_registration',
+        businessKey: 'inherited-concurrency:registration:' . Str::uuid(),
+        payload: [
+            'dispatch_event' => false,
+            'occurred_at' => $fixture['occurred_at']->addMinute(),
+            'approved_at' => $fixture['occurred_at']->addMinute(),
+        ],
+    );
+    $secondSourceId = (string) $secondSource->conversion?->id;
+
+    $results = EngineRace::run([
+        'holder' => static function (string $workdir) use ($fixture, $secondSourceId): array {
+            DB::beginTransaction();
+
+            try {
+                $connectionIdentity = spl_object_id(DB::connection());
+                app(ConversionInspectionReader::class)->lock($fixture['source_id'], $connectionIdentity);
+                EngineRace::publishDatabasePid($workdir . '/holder.pid');
+                EngineRace::awaitBlockedPeer($workdir . '/reviewer.pid');
+                $signal = AffiliateFraudSignal::query()->whereKey($fixture['signal_id'])->lockForUpdate()->firstOrFail();
+                $signal->forceFill(['conversion_id' => $secondSourceId])->save();
+                DB::commit();
+
+                return ['changed' => true];
+            } catch (Throwable $exception) {
+                DB::rollBack();
+
+                throw $exception;
+            }
+        },
+        'reviewer' => static function (string $workdir) use ($fixture): array {
+            EngineRace::publishDatabasePid($workdir . '/reviewer.pid');
+            EngineRace::awaitMarker($workdir . '/holder.pid');
+
+            try {
+                app(FraudReviewApi::class)->execute(
+                    $fixture['signal_id'],
+                    FraudSignalStatus::Confirmed,
+                    'inherited-concurrency-linkage-reviewer',
+                    null,
+                    false,
+                );
+
+                return ['ok' => true];
+            } catch (Throwable $exception) {
+                return ['ok' => false, 'error' => $exception::class . ': ' . $exception->getMessage()];
+            }
+        },
+    ]);
+
+    $storedSignal = AffiliateFraudSignal::query()->findOrFail($fixture['signal_id']);
+
+    expect($results['holder']['changed'] ?? null)->toBeTrue()
+        ->and($results['reviewer']['ok'] ?? null)->toBeFalse()
+        ->and($results['reviewer']['error'] ?? null)->toContain('linkage changed')
+        ->and($storedSignal->status)->toBe(FraudSignalStatus::Detected)
+        ->and($storedSignal->conversion_id)->toBe($secondSourceId);
+});

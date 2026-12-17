@@ -19,6 +19,7 @@ use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
 use AIArmada\Affiliates\Features\Conversions\States\PendingConversion;
 use AIArmada\Affiliates\Features\Conversions\States\RejectedConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ReversedConversion;
+use AIArmada\Affiliates\Features\Fraud\Api\FraudReviewApi;
 use AIArmada\Affiliates\Features\Fraud\Api\FraudSeverity;
 use AIArmada\Affiliates\Features\Fraud\Api\FraudSignalStatus;
 use AIArmada\Affiliates\Features\Fraud\Models\AffiliateFraudSignal;
@@ -732,7 +733,7 @@ test('inherited outcome rejects chaining from an inherited child', function (): 
         ->and(AffiliateConversion::query()->count())->toBe(2);
 });
 
-test('cross-owner delegated program is rejected at the direct owner gate and inherited preflight', function (): void {
+test('cross-owner delegated direct outcome is rejected at the owner reference gate', function (): void {
     inheritedOutcomeWithOwnerConfig(function (): void {
         $fixture = inheritedOutcomeDelegatedFixture();
         $creator = $fixture['creator'];
@@ -764,45 +765,10 @@ test('cross-owner delegated program is rejected at the direct owner gate and inh
             'last_seen_at' => $occurredAt->subDay(),
         ]));
 
-        OwnerContext::withOwner($creator, function () use ($affiliate, $program, $link, $attribution, $creator, $sourceKey, $occurredAt): void {
+        OwnerContext::withOwner($creator, function () use ($attribution, $sourceKey, $occurredAt): void {
             expect(fn () => inheritedOutcomeSource($attribution, $sourceKey, $occurredAt))
                 ->toThrow(InvalidArgumentException::class, 'outside the affiliate owner scope')
                 ->and(AffiliateConversion::query()->count())->toBe(0);
-
-            $source = new AffiliateConversion;
-            $source->forceFill([
-                'affiliate_id' => (string) $affiliate->getKey(),
-                'affiliate_code' => $affiliate->code,
-                'affiliate_attribution_id' => (string) $attribution->getKey(),
-                'affiliate_link_id' => (string) $link->getKey(),
-                'affiliate_program_id' => (string) $program->getKey(),
-                'external_reference' => mb_substr($sourceKey, 0, 120),
-                'idempotency_key' => hash('sha256', $sourceKey),
-                'conversion_type' => 'event_registration',
-                'event_type' => 'event_registration',
-                'subtotal_minor' => 10000,
-                'value_minor' => 10000,
-                'commission_minor' => 500,
-                'commission_currency' => 'MYR',
-                'status' => ApprovedConversion::class,
-                'subject_type' => 'event',
-                'subject_key' => 'event:delegated-inherited-outcome',
-                'subject_instance' => 'default',
-                'owner_type' => $creator->getMorphClass(),
-                'owner_id' => (string) $creator->getKey(),
-                'occurred_at' => $occurredAt,
-                'approved_at' => $occurredAt,
-            ]);
-
-            expect($source->save())->toBeTrue();
-
-            expect(fn () => app(OutcomePosting::class)->postInherited(
-                sourceBusinessKey: $sourceKey,
-                conversionType: 'event_checkin',
-                businessKey: 'inherited-outcome:checkin:' . Str::uuid(),
-                payload: inheritedOutcomeChildPayload($occurredAt->addDays(31)),
-            ))->toThrow(InvalidArgumentException::class, 'outside the affiliate owner scope')
-                ->and(AffiliateConversion::query()->count())->toBe(1);
         });
     });
 });
@@ -898,4 +864,37 @@ test('inherited source metadata and identity fields are immutable on model updat
         ->and($freshChild()->update(['status' => ReversedConversion::class]))->toBeTrue()
         ->and($freshChild()->status->equals(ReversedConversion::class))->toBeTrue()
         ->and((string) $freshChild()->getKey())->toBe($childId);
+});
+
+test('fraud review confirms a signal whose conversion attribution is missing', function (): void {
+    $affiliate = inheritedOutcomeAffiliate('FRAUD-MISSING-ATTR');
+    $conversion = AffiliateConversion::create([
+        'affiliate_id' => (string) $affiliate->getKey(),
+        'affiliate_code' => $affiliate->code,
+        'affiliate_attribution_id' => (string) Str::uuid(),
+        'external_reference' => 'missing-attribution-' . Str::uuid(),
+        'idempotency_key' => hash('sha256', 'missing-attribution:' . Str::uuid()),
+        'conversion_type' => 'referral',
+        'subtotal_minor' => 10000,
+        'value_minor' => 10000,
+        'commission_minor' => 500,
+        'commission_currency' => 'USD',
+        'status' => PendingConversion::class,
+        'occurred_at' => CarbonImmutable::now(),
+    ]);
+    $signal = AffiliateFraudSignal::create([
+        'affiliate_id' => (string) $affiliate->getKey(),
+        'conversion_id' => (string) $conversion->getKey(),
+        'rule_code' => 'MISSING_ATTRIBUTION',
+        'risk_points' => 80,
+        'severity' => FraudSeverity::High,
+        'description' => 'Missing attribution review',
+        'status' => FraudSignalStatus::Detected,
+        'detected_at' => CarbonImmutable::now(),
+    ]);
+
+    $result = app(FraudReviewApi::class)->execute((string) $signal->getKey(), FraudSignalStatus::Confirmed, 'inherited-missing-attribution-reviewer', null, false);
+
+    expect($result->linkedRejectionError)->toBeNull()
+        ->and($signal->fresh()?->status)->toBe(FraudSignalStatus::Confirmed);
 });

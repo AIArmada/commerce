@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\Affiliates\Features\Fraud\Actions;
 
 use AIArmada\Affiliates\Events\AffiliateConversionFraudConfirmed;
-use AIArmada\Affiliates\Features\Attribution\Api\AttributionConversionReader;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionAdministration;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionInspectionReader;
 use AIArmada\Affiliates\Features\Fraud\Api\FraudReviewApi;
@@ -15,7 +14,6 @@ use AIArmada\Affiliates\Features\Fraud\Api\FraudSignalStatus;
 use AIArmada\Affiliates\Features\Fraud\Models\AffiliateFraudSignal;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateLifecycleReader;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
-use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
 use RuntimeException;
@@ -27,7 +25,6 @@ final readonly class ReviewFraudSignal implements FraudReviewApi
         private ConversionInspectionReader $inspection,
         private AffiliateLifecycleReader $affiliates,
         private AffiliateProfileReader $profiles,
-        private AttributionConversionReader $attributions,
     ) {}
 
     public function execute(string $signalId, FraudSignalStatus $status, ?string $reviewedBy, ?string $reviewNotes = null, bool $rejectLinkedConversion = false): FraudReviewResult
@@ -45,19 +42,17 @@ final readonly class ReviewFraudSignal implements FraudReviewApi
                 : null;
 
             if ($previewConversion !== null) {
-                OwnerContext::withOwner(OwnerContext::fromTypeAndId($previewConversion->ownerType, $previewConversion->ownerId), function () use ($preview, $previewConversion, $connection): void {
-                    $this->inspection->lock($previewConversion->id, spl_object_id($connection));
-                    $this->profiles->lock((string) $preview->affiliate_id, spl_object_id($connection), includeGlobal: true);
-
-                    if ($previewConversion->attributionId !== null) {
-                        $this->attributions->lockForOutcome($previewConversion->attributionId, spl_object_id($connection));
-                    }
-                });
-            } else {
-                $this->profiles->lock((string) $preview->affiliate_id, spl_object_id($connection), includeGlobal: true);
+                $this->inspection->lock($previewConversion->id, spl_object_id($connection));
             }
 
+            $this->profiles->lock((string) $preview->affiliate_id, spl_object_id($connection), includeGlobal: true);
+
             $signal = AffiliateFraudSignal::query()->whereKey($signalId)->lockForUpdate()->firstOrFail();
+
+            if ((string) $signal->affiliate_id !== (string) $preview->affiliate_id
+                || $signal->conversion_id !== $preview->conversion_id) {
+                throw new RuntimeException('Fraud signal linkage changed during review.');
+            }
             $now = CarbonImmutable::now();
             $attributes = [
                 'status' => $status,

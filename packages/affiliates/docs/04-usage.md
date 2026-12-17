@@ -539,9 +539,10 @@ Locked source semantics:
   fraud analysis and accounting. Lock order matches the existing native
   reversal/void and host source-first paths: locked source conversion,
   locked affiliate, locked attribution, then locked correction legs and
-  locked fraud signals (fraud review now previews the immutable linkage,
-  then locks source, affiliate, attribution, and signal in the same
-  order), so a host that already locked the source (and its
+  locked fraud signals (fraud review previews the signal linkage — which
+  is not immutable — then locks source, affiliate, and signal in the same
+  order and revalidates the exact linkage under lock, failing closed if it
+  changed), so a host that already locked the source (and its
   receipt/correction/fraud rows) in the same transaction simply re-locks
   rows it already holds; hosts should converge on this source-first order
   in their own transactions. Replay of an already-committed child is

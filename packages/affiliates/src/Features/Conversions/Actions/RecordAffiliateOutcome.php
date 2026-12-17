@@ -295,7 +295,7 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
                 ? $this->attributions->lockForOutcome($attribution->id, spl_object_id($connection))
                 : null;
 
-            $existing = $existingConversionQuery()->lockForUpdate()->first();
+            $existing = $existingConversionQuery()->first();
 
             if ($existing instanceof AffiliateConversion) {
                 $this->assertReplayMatchesPosting(
