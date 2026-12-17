@@ -20,10 +20,10 @@ use AIArmada\FilamentAffiliates\Features\Conversions\EntryPoints\Filament\Resour
 use AIArmada\FilamentAffiliates\Features\Conversions\EntryPoints\Filament\Resources\AffiliateReconciliationDiscrepancyResource\Pages\ListAffiliateReconciliationDiscrepancies;
 use AIArmada\FilamentAffiliates\Features\Programs\EntryPoints\Filament\Resources\AffiliateProgramPolicyVersionResource;
 use AIArmada\FilamentAffiliates\Features\Programs\EntryPoints\Filament\Resources\AffiliateProgramPolicyVersionResource\Pages\ListAffiliateProgramPolicyVersions;
+use Filament\Actions\Exceptions\ActionNotResolvableException;
 use Filament\Facades\Filament;
 use Filament\Panel;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -200,7 +200,7 @@ it('scopes program policy versions to the Filament tenant through the program ow
     Filament::setCurrentPanel($panel);
 
     try {
-        Filament::setTenant($ownerA);
+        Filament::setTenant($ownerA, true);
 
         OwnerContext::withOwner($ownerA, function () use ($versionA, $versionB): void {
             $ids = AffiliateProgramPolicyVersionResource::getEloquentQuery()->pluck('id')->all();
@@ -303,19 +303,19 @@ it('fails closed on foreign activate, terminate, and resolve table actions', fun
             ->assertTableActionVisible('activate', $versionA);
 
         expect(fn () => $policyList->callTableAction('activate', $versionB))
-            ->toThrow(ModelNotFoundException::class);
+            ->toThrow(ActionNotResolvableException::class);
 
         $assignmentList = Livewire::test(ListAffiliateCustomerAssignments::class)
             ->assertTableActionVisible('terminate', $assignmentA);
 
         expect(fn () => $assignmentList->callTableAction('terminate', $assignmentB, ['reason' => 'foreign attempt']))
-            ->toThrow(ModelNotFoundException::class);
+            ->toThrow(ActionNotResolvableException::class);
 
         $discrepancyList = Livewire::test(ListAffiliateReconciliationDiscrepancies::class)
             ->assertTableActionVisible('resolve', $discrepancyA);
 
         expect(fn () => $discrepancyList->callTableAction('resolve', $discrepancyB))
-            ->toThrow(ModelNotFoundException::class);
+            ->toThrow(ActionNotResolvableException::class);
     });
 
     expect(AffiliateProgramPolicyVersion::query()->withoutGlobalScope('program_owner')->whereKey($versionB)->firstOrFail()->status)->toBe('draft')
@@ -370,7 +370,7 @@ it('fails closed on tenant panels without a tenant or with a mismatched owner co
     Filament::setCurrentPanel($panel);
 
     try {
-        Filament::setTenant($ownerA);
+        Filament::setTenant($ownerA, true);
 
         OwnerContext::withOwner($ownerA, function () use ($versionA, $versionB): void {
             $ids = AffiliateProgramPolicyVersionResource::getEloquentQuery()->pluck('id')->all();
@@ -385,7 +385,7 @@ it('fails closed on tenant panels without a tenant or with a mismatched owner co
             expect(AffiliateProgramPolicyVersionResource::getEloquentQuery()->count())->toBe(0);
         });
 
-        Filament::setTenant($ownerA);
+        Filament::setTenant($ownerA, true);
 
         OwnerContext::withOwner($ownerB, function (): void {
             expect(AffiliateProgramPolicyVersionResource::getEloquentQuery()->count())->toBe(0);
@@ -444,7 +444,7 @@ it('denies foreign program draft creation on a tenant panel', function (): void 
         ->resources([AffiliateProgramPolicyVersionResource::class]);
 
     Filament::setCurrentPanel($panel);
-    Filament::setTenant($ownerA);
+    Filament::setTenant($ownerA, true);
     $this->actingAs($ownerA);
 
     try {
@@ -487,7 +487,7 @@ it('rejects malformed program ids at the tenant boundary without a database erro
         ->resources([AffiliateProgramPolicyVersionResource::class]);
 
     Filament::setCurrentPanel($panel);
-    Filament::setTenant($ownerA);
+    Filament::setTenant($ownerA, true);
 
     try {
         OwnerContext::withOwner($ownerA, function (): void {
