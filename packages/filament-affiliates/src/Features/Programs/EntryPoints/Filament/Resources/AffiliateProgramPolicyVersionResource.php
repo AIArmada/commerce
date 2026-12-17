@@ -32,6 +32,7 @@ use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Str;
 use UnitEnum;
 
@@ -54,7 +55,7 @@ final class AffiliateProgramPolicyVersionResource extends Resource
             } else {
                 $config = OwnerScopeConfigFactory::fromConfig('affiliates.owner');
 
-                $query->whereIn('program_id', function (Builder $subQuery) use ($config, $tenant): void {
+                $query->whereIn('program_id', function (QueryBuilder $subQuery) use ($config, $tenant): void {
                     $subQuery->select('id')
                         ->from(config('affiliates.database.tables.programs', 'affiliate_programs'))
                         ->where($config->ownerTypeColumn, $tenant->getMorphClass())
