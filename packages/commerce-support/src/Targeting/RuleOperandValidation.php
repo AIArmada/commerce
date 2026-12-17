@@ -21,6 +21,10 @@ final class RuleOperandValidation
         $numeric = in_array($type, [TargetingRuleType::CartValue, TargetingRuleType::CartQuantity, TargetingRuleType::CustomerLifetimeValue, TargetingRuleType::ProductQuantity, TargetingRuleType::ItemConstraint], true);
 
         if ($numeric) {
+            if ($operator === 'between' ? array_key_exists('value', $rule) : (array_key_exists('min', $rule) || array_key_exists('max', $rule))) {
+                return ['Conflicting numeric operands'];
+            }
+
             try {
                 if ($operator === 'between') {
                     $min = MoneyNormalizer::checkedMinor($rule['min'] ?? null);

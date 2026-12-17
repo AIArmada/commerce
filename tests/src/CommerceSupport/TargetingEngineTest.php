@@ -331,3 +331,43 @@ it('rejects reversed ranges and ambiguous temporal operands before negation', fu
             ->and($engine->evaluateExpression(['not' => ['and' => [$invalid, $nonMatch]]], $context))->toBeFalse();
     }
 });
+
+it('rejects contradictory numeric operands in every targeting mode without changing valid shapes', function (): void {
+    $engine = new TargetingEngine;
+    $context = new TargetingContext(null);
+    $match = ['type' => 'cart_quantity', 'operator' => '>=', 'value' => 0];
+
+    foreach ([
+        ['type' => 'cart_value'],
+        ['type' => 'cart_quantity'],
+        ['type' => 'clv'],
+        ['type' => 'product_quantity', 'product' => 'SKU-001'],
+        ['type' => 'item_constraint', 'constraint' => 'quantity', 'match' => 'all'],
+    ] as $base) {
+        $between = [...$base, 'operator' => 'between', 'min' => 0, 'max' => 10];
+        $comparison = [...$base, 'operator' => $base['type'] === 'product_quantity' ? 'gte' : '>=', 'value' => 0];
+
+        expect($engine->validate(['rules' => [$between]]))->toBeEmpty()
+            ->and($engine->validate(['rules' => [$comparison]]))->toBeEmpty();
+
+        foreach ([
+            [...$between, 'value' => 1],
+            [...$between, 'value' => null],
+            [...$comparison, 'min' => 0],
+            [...$comparison, 'max' => null],
+            [...$comparison, 'min' => 0, 'max' => 10],
+            [...$base, 'value' => 0, 'max' => 10],
+        ] as $invalid) {
+            expect($engine->validate(['rules' => [$invalid]]))->not->toBeEmpty()
+                ->and($engine->evaluateRule($invalid, $context))->toBeFalse()
+                ->and($engine->evaluateExpression(['not' => $invalid], $context))->toBeFalse();
+
+            foreach ([[$match, $invalid], [$invalid, $match]] as $rules) {
+                expect($engine->evaluateAll($rules, $context))->toBeFalse()
+                    ->and($engine->evaluateAny($rules, $context))->toBeFalse()
+                    ->and($engine->evaluateExpression(['not' => ['and' => $rules]], $context))->toBeFalse()
+                    ->and($engine->evaluateExpression(['or' => $rules], $context))->toBeFalse();
+            }
+        }
+    }
+});
