@@ -340,9 +340,7 @@ final class ReportNetworkConversionController extends Controller
                         return response()->json(['message' => 'Native order attribution is pending or conflicts with the verified commercial event.'], 409);
                     }
 
-                    if ($local->status !== LegStatus::Provisional) {
-                        $postbacks->enqueueForLeg($local, PostbackEventType::ConversionRecorded);
-                    }
+                    $postbacks->enqueueForLeg($local, PostbackEventType::ConversionRecorded);
 
                     return $this->duplicateResponse($local, $link, $attribution);
                 }
