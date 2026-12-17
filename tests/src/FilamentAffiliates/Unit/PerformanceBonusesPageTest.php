@@ -113,3 +113,27 @@ it('retains successful independent bonus awards when another type throws unexpec
         ->assertDontSee('internal configuration details')
         ->assertDontSee('internal posting details');
 });
+
+it('does not imply successful empty bonus calculations failed when another type is deferred', function (): void {
+    config()->set('affiliates.owner.enabled', false);
+    $user = User::factory()->create();
+    $this->actingAs($user);
+    Gate::define('affiliates.payout.update', fn (User $actor): bool => $actor->is($user));
+
+    $engine = Mockery::mock(PerformanceBonusCalculation::class);
+    $engine->shouldReceive('calculatePerformanceBonuses')->with('top_performer', Mockery::type(CarbonImmutable::class), Mockery::type(CarbonImmutable::class))->once()->andThrow(new FinancialValuationUnavailable('Missing ranked valuation'));
+
+    foreach (['recruitment', 'consistency', 'growth'] as $type) {
+        $engine->shouldReceive('calculatePerformanceBonuses')->with($type, Mockery::type(CarbonImmutable::class), Mockery::type(CarbonImmutable::class))->once()->andReturn([]);
+    }
+
+    app()->instance(PerformanceBonusCalculation::class, $engine);
+
+    Livewire::test(PerformanceBonusesPage::class)
+        ->callAction('preview')
+        ->assertHasNoErrors()
+        ->assertSet('preview', [])
+        ->assertSet('deferred', ['top_performer' => 'Missing ranked valuation'])
+        ->assertSee('No bonuses are available from completed calculations.')
+        ->assertDontSee('No bonus type completed successfully.');
+});

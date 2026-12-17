@@ -6,7 +6,7 @@
             <h2 class="text-base font-semibold">{{ __('Preview for :month', ['month' => $previewMonth]) }}</h2>
 
             @if ($preview === [])
-                <p class="mt-1 text-sm text-gray-500">{{ $deferred === [] ? __('No bonuses calculate for this month.') : __('No bonus type completed successfully.') }}</p>
+                <p class="mt-1 text-sm text-gray-500">{{ $deferred === [] ? __('No bonuses calculate for this month.') : __('No bonuses are available from completed calculations.') }}</p>
             @else
                 <div class="mt-3 space-y-3">
                     @foreach ($preview as $type => $row)
