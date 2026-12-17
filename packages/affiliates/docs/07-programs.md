@@ -61,6 +61,11 @@ pending, suspended, rejected, expired, and delegated memberships do not
 qualify through the ordinary path (delegated links are authorized by their
 participation grant instead). Program identity always comes from the
 persisted tracking link or attribution, never from request or payload values.
+Inherited outcomes (`OutcomePosting::postInherited()`) are not new tracking
+events: their canonical program is locked from the persisted source and its
+attribution, and eligibility is evaluated at the source occurrence, so a
+later attribution expiry or link deactivation does not erase accrued
+program provenance.
 
 ## Program Attribution Lifetime
 

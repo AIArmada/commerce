@@ -17,8 +17,11 @@ use AIArmada\Affiliates\Features\Conversions\Api\VerifiedServicePosting;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateBalance;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\RejectedConversion;
+use AIArmada\Affiliates\Features\Conversions\States\ReversedConversion;
 use AIArmada\Affiliates\Features\Fraud\Api\FraudApi;
 use AIArmada\Affiliates\Features\Fraud\Api\FraudSignalMaintenance;
+use AIArmada\Affiliates\Features\Fraud\Api\FraudSignalStatus;
+use AIArmada\Affiliates\Features\Fraud\Models\AffiliateFraudSignal;
 use AIArmada\Affiliates\Features\Identity\Api\ConversionBeneficiary;
 use AIArmada\Affiliates\Features\Identity\Api\ConversionBeneficiaryReader;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramReferenceReader;
@@ -67,6 +70,20 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
 
     public function post(?string $attributionId, string $conversionType, string $businessKey, array $payload = [], ?string $affiliateId = null, array $provenance = []): AffiliateOutcomeResult
     {
+        return $this->record($attributionId, $conversionType, $businessKey, $payload, $affiliateId, $provenance);
+    }
+
+    public function postInherited(string $sourceBusinessKey, string $conversionType, string $businessKey, array $payload = [], array $provenance = []): AffiliateOutcomeResult
+    {
+        return $this->record(null, $conversionType, $businessKey, $payload, null, $provenance, $sourceBusinessKey);
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @param  array<string, mixed>  $provenance
+     */
+    private function record(?string $attributionId, string $conversionType, string $businessKey, array $payload, ?string $affiliateId, array $provenance, ?string $sourceBusinessKey = null): AffiliateOutcomeResult
+    {
         $conversionType = mb_trim($conversionType);
         $businessKey = mb_trim($businessKey);
 
@@ -80,6 +97,58 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
 
         if ($businessKey === '' || mb_strlen($businessKey) > 191 || str_contains($businessKey, "\0")) {
             throw new InvalidArgumentException('Business key must be a non-empty caller-owned namespaced identity of at most 191 characters.');
+        }
+
+        $inherited = $sourceBusinessKey !== null;
+        $inheritedSourceBusinessKey = null;
+        $sourceAffiliateId = null;
+        $sourceAttributionId = null;
+        $sourceOccurredAt = null;
+
+        if ($inherited) {
+            $inheritedSourceBusinessKey = mb_trim($sourceBusinessKey);
+
+            if ($inheritedSourceBusinessKey === '' || mb_strlen($inheritedSourceBusinessKey) > 191 || str_contains($inheritedSourceBusinessKey, "\0") || $inheritedSourceBusinessKey === $businessKey) {
+                throw new InvalidArgumentException('Source business key must be a non-empty caller-owned namespaced identity of at most 191 characters and must differ from the child business key.');
+            }
+
+            $sourceQuery = AffiliateConversion::query()->where('idempotency_key', hash('sha256', $inheritedSourceBusinessKey));
+
+            if (! OwnerContext::isExplicitGlobal()) {
+                $sourceQuery->forOwner(OwnerContext::resolve(), includeGlobal: true);
+            }
+
+            $source = $sourceQuery->first();
+
+            if (! $source instanceof AffiliateConversion || $source->affiliate_attribution_id === null) {
+                throw new InvalidArgumentException('Inherited outcome source was not found for the current owner.');
+            }
+
+            if ($source->occurred_at === null) {
+                throw new InvalidArgumentException('Inherited outcome source has no occurrence time.');
+            }
+
+            $attributionId = (string) $source->affiliate_attribution_id;
+            $affiliateId = (string) $source->affiliate_id;
+            $sourceAffiliateId = $affiliateId;
+            $sourceAttributionId = $attributionId;
+            $sourceOccurredAt = CarbonImmutable::instance($source->occurred_at);
+
+            foreach (['affiliate_id' => $sourceAffiliateId, 'affiliate_attribution_id' => $sourceAttributionId] as $key => $expected) {
+                foreach ([$provenance, $payload] as $values) {
+                    if (! array_key_exists($key, $values) || $values[$key] === null) {
+                        continue;
+                    }
+
+                    if ((! is_string($values[$key]) && ! is_int($values[$key])) || (string) $values[$key] !== $expected) {
+                        throw new InvalidArgumentException(sprintf('Inherited outcome reference [%s] must match the persisted source.', $key));
+                    }
+                }
+            }
+
+            if ($this->resolveOccurredAt($payload)->lessThan($sourceOccurredAt)) {
+                throw new InvalidArgumentException('Inherited outcome occurrence must not precede its source outcome.');
+            }
         }
 
         $connection = (new AffiliateConversion)->getConnection();
@@ -138,6 +207,7 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
             'affiliate_id', 'affiliate_code', 'affiliate_attribution_id',
             'subject_type', 'subject_key', 'subject_id', 'subject_instance',
             'subject_title_snapshot', 'origin', 'voucher_code', 'program_id',
+            'inherited_source_business_key', 'inherited_source_conversion_id',
         ]);
 
         $externalReference = Arr::get($payload, 'external_reference');
@@ -186,7 +256,12 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
             $sharerUserId,
             $actorUserId,
             $occurredAt,
-            $existingConversionQuery
+            $existingConversionQuery,
+            $inherited,
+            $inheritedSourceBusinessKey,
+            $sourceAffiliateId,
+            $sourceAttributionId,
+            $sourceOccurredAt
         ): array {
             $locked = app(ConversionBeneficiaryReader::class)->lock([$affiliate->reference->id], spl_object_id($connection), includeGlobal: true);
             $affiliate = $locked[$affiliate->reference->id];
@@ -199,9 +274,43 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
                 ? $this->attributions->lockForOutcome($attribution->id, spl_object_id($connection))
                 : null;
 
+            $lockedSource = null;
+            $inheritedSourceOccurredAt = null;
+
+            if ($inherited && $inheritedSourceBusinessKey !== null) {
+                $lockedSource = AffiliateConversion::query()
+                    ->where('idempotency_key', hash('sha256', $inheritedSourceBusinessKey))
+                    ->lockForUpdate()
+                    ->first();
+
+                $lockedSourceOccurredAt = $lockedSource instanceof AffiliateConversion && $lockedSource->occurred_at !== null
+                    ? CarbonImmutable::instance($lockedSource->occurred_at)
+                    : null;
+
+                if (! $lockedSource instanceof AffiliateConversion
+                    || (string) $lockedSource->affiliate_id !== $sourceAffiliateId
+                    || $lockedSource->affiliate_attribution_id === null
+                    || (string) $lockedSource->affiliate_attribution_id !== $sourceAttributionId
+                    || $lockedSourceOccurredAt === null
+                    || $sourceOccurredAt === null
+                    || ! $lockedSourceOccurredAt->equalTo($sourceOccurredAt)) {
+                    throw new InvalidArgumentException('Inherited outcome source changed during outcome recording.');
+                }
+            }
+
             $existing = $existingConversionQuery()->lockForUpdate()->first();
 
             if ($existing instanceof AffiliateConversion) {
+                if ($inherited && $lockedSource instanceof AffiliateConversion) {
+                    if ((string) $existing->affiliate_id !== (string) $lockedSource->affiliate_id
+                        || $existing->affiliate_attribution_id === null
+                        || (string) $existing->affiliate_attribution_id !== (string) $lockedSource->affiliate_attribution_id
+                        || $existing->owner_type !== $lockedSource->owner_type
+                        || (string) $existing->owner_id !== (string) $lockedSource->owner_id) {
+                        throw new InvalidArgumentException('Inherited outcome replay does not match the persisted source.');
+                    }
+                }
+
                 return [
                     'disposition' => AffiliateOutcomeDisposition::Replayed,
                     'conversion_id' => (string) $existing->getKey(),
@@ -217,7 +326,13 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
 
                 $this->assertSameOwner($lockedAttribution, $affiliate);
 
-                if ($lockedAttribution->expiresAt !== null && $occurredAt->greaterThanOrEqualTo($lockedAttribution->expiresAt)) {
+                if ($inherited && $lockedSource instanceof AffiliateConversion) {
+                    $inheritedSourceOccurredAt = $this->assertInheritedSource($lockedSource, $lockedAttribution, $affiliate, spl_object_id($connection));
+
+                    if ($occurredAt->lessThan($inheritedSourceOccurredAt)) {
+                        throw new InvalidArgumentException('Inherited outcome occurrence must not precede its source outcome.');
+                    }
+                } elseif ($lockedAttribution->expiresAt !== null && $occurredAt->greaterThanOrEqualTo($lockedAttribution->expiresAt)) {
                     throw new InvalidArgumentException('Outcome attribution has expired at the occurrence.');
                 }
 
@@ -231,6 +346,13 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
                 if ($origin === VerifiedServicePosting::SOURCE) {
                     throw new InvalidArgumentException('Verified service events require the independent posting API.');
                 }
+            }
+
+            if ($lockedSource instanceof AffiliateConversion && $lockedAttribution !== null && $inheritedSourceBusinessKey !== null) {
+                $linkId = $lockedAttribution->affiliateLinkId;
+                $programId = $lockedSource->affiliate_program_id !== null ? (string) $lockedSource->affiliate_program_id : null;
+                $metadata['inherited_source_business_key'] = $inheritedSourceBusinessKey;
+                $metadata['inherited_source_conversion_id'] = (string) $lockedSource->getKey();
             }
 
             $conversion = new AffiliateConversion([
@@ -274,7 +396,9 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
             if ($canonicalProgramId !== null) {
                 $linkForEligibility = null;
 
-                if ($lockedAttribution !== null) {
+                if ($inherited && $lockedAttribution !== null) {
+                    $linkForEligibility = $this->inheritedMatchingLinkId($lockedAttribution->affiliateLinkId, $canonicalProgramId, $affiliate->reference->id, spl_object_id($connection));
+                } elseif ($lockedAttribution !== null) {
                     $linkForEligibility = $this->matchingLinkId($lockedAttribution->affiliateLinkId, $canonicalProgramId, $affiliate->reference->id, spl_object_id($connection));
                 } elseif (is_string($linkId)) {
                     $linkForEligibility = $this->matchingLinkId($linkId, $canonicalProgramId, $affiliate->reference->id, spl_object_id($connection));
@@ -285,7 +409,7 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
                         $affiliate->reference->id,
                         $canonicalProgramId,
                         spl_object_id($connection),
-                        $occurredAt,
+                        $inheritedSourceOccurredAt ?? $occurredAt,
                         $linkForEligibility,
                     );
                 } catch (AuthorizationException) {
@@ -408,6 +532,97 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
         }
 
         return $reference->programId === $programId ? $linkId : null;
+    }
+
+    private function inheritedMatchingLinkId(?string $linkId, ?string $programId, string $affiliateId, int $connectionIdentity): ?string
+    {
+        if ($linkId === null || $linkId === '' || $programId === null || $programId === '') {
+            return null;
+        }
+
+        $reference = app(TrackingLinkReader::class)->lockProgramReference($linkId, $connectionIdentity);
+
+        if ($reference === null || $reference->affiliateId !== $affiliateId || $reference->programId !== $programId) {
+            throw new InvalidArgumentException('Persisted attribution link is unavailable for this affiliate.');
+        }
+
+        return $reference->deactivatedAt === null ? $linkId : null;
+    }
+
+    private function assertInheritedSource(AffiliateConversion $source, AttributionConversionRecord $attribution, ConversionBeneficiary $affiliate, int $connectionIdentity): CarbonImmutable
+    {
+        if ((string) $source->affiliate_attribution_id !== $attribution->id
+            || (string) $source->affiliate_id !== $attribution->affiliateId
+            || (string) $source->affiliate_id !== (string) $affiliate->reference->id) {
+            throw new InvalidArgumentException('Inherited outcome source does not match the persisted attribution.');
+        }
+
+        if ($source->owner_type !== $affiliate->reference->ownerType
+            || (string) $source->owner_id !== (string) $affiliate->reference->ownerId
+            || $source->owner_type !== $attribution->ownerType
+            || (string) $source->owner_id !== (string) $attribution->ownerId) {
+            throw new InvalidArgumentException('Inherited outcome source is outside the affiliate owner scope.');
+        }
+
+        if ($source->parent_conversion_id !== null
+            || $source->performance_bonus_key !== null
+            || in_array($source->conversion_type, ['adjustment', 'reversal'], true)) {
+            throw new InvalidArgumentException('Inherited outcome source must be a root outcome.');
+        }
+
+        if ($source->status->equals(RejectedConversion::class) || $source->status->equals(ReversedConversion::class)) {
+            throw new InvalidArgumentException('Inherited outcome source is disqualified.');
+        }
+
+        if ($source->occurred_at === null) {
+            throw new InvalidArgumentException('Inherited outcome source has no occurrence time.');
+        }
+
+        $sourceOccurredAt = CarbonImmutable::instance($source->occurred_at);
+
+        if ($attribution->expiresAt !== null && $sourceOccurredAt->greaterThanOrEqualTo($attribution->expiresAt)) {
+            throw new InvalidArgumentException('Inherited outcome source occurred after attribution expiry.');
+        }
+
+        $sourceLinkId = $source->affiliate_link_id !== null ? (string) $source->affiliate_link_id : null;
+        $sourceProgramId = $source->affiliate_program_id !== null ? (string) $source->affiliate_program_id : null;
+
+        if ($sourceLinkId !== $attribution->affiliateLinkId || $sourceProgramId !== $attribution->affiliateProgramId) {
+            throw new InvalidArgumentException('Inherited outcome source does not match the persisted attribution.');
+        }
+
+        if ($sourceLinkId !== null) {
+            $link = app(TrackingLinkReader::class)->lockProgramReference($sourceLinkId, $connectionIdentity);
+
+            if ($link === null || $link->affiliateId !== (string) $affiliate->reference->id || $link->programId !== $sourceProgramId) {
+                throw new InvalidArgumentException('Inherited outcome source link does not match the persisted source.');
+            }
+        }
+
+        $corrected = AffiliateConversion::query()
+            ->where('parent_conversion_id', (string) $source->getKey())
+            ->whereNotNull('verified_correction_key')
+            ->lockForUpdate()
+            ->exists()
+            || AffiliateConversion::query()
+                ->where('parent_conversion_id', (string) $source->getKey())
+                ->where('conversion_type', 'reversal')
+                ->lockForUpdate()
+                ->exists();
+
+        if ($corrected) {
+            throw new InvalidArgumentException('Inherited outcome source is disqualified.');
+        }
+
+        if (AffiliateFraudSignal::query()
+            ->where('conversion_id', (string) $source->getKey())
+            ->where('status', FraudSignalStatus::Confirmed)
+            ->lockForUpdate()
+            ->exists()) {
+            throw new InvalidArgumentException('Inherited outcome source is disqualified.');
+        }
+
+        return $sourceOccurredAt;
     }
 
     private function assertSameOwner(AttributionConversionRecord $attribution, ConversionBeneficiary $affiliate): void
