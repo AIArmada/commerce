@@ -6,6 +6,7 @@ use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
+use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentAffiliateNetwork\Features\Dashboard\EntryPoints\Filament\Pages\MerchantDashboardPage;
@@ -60,14 +61,38 @@ describe('MerchantDashboardPage', function (): void {
         $siteB = OwnerContext::withOwner($ownerB, fn () => AffiliateSite::factory()->verified()->forOwner($ownerB)->create());
         $offerA = OwnerContext::withOwner($ownerA, fn () => AffiliateOffer::factory()->forSite($siteA)->create());
         $offerB = OwnerContext::withOwner($ownerB, fn () => AffiliateOffer::factory()->forSite($siteB)->create());
+        $affiliateA = OwnerContext::withOwner($ownerA, fn (): Affiliate => Affiliate::forceCreate([
+            'code' => 'DASH-A-' . uniqid(),
+            'handle' => 'dash-a-' . uniqid(),
+            'name' => 'Dashboard Affiliate A',
+            'status' => 'active',
+            'commission_type' => 'percentage',
+            'commission_rate' => 1000,
+            'currency' => 'MYR',
+            'owner_type' => $ownerA->getMorphClass(),
+            'owner_id' => (string) $ownerA->getKey(),
+        ]));
+        $affiliateB = OwnerContext::withOwner($ownerB, fn (): Affiliate => Affiliate::forceCreate([
+            'code' => 'DASH-B-' . uniqid(),
+            'handle' => 'dash-b-' . uniqid(),
+            'name' => 'Dashboard Affiliate B',
+            'status' => 'active',
+            'commission_type' => 'percentage',
+            'commission_rate' => 1000,
+            'currency' => 'MYR',
+            'owner_type' => $ownerB->getMorphClass(),
+            'owner_id' => (string) $ownerB->getKey(),
+        ]));
         OwnerContext::withOwner($ownerA, fn () => NetworkConversionLeg::factory()->create([
             'offer_id' => $offerA->getKey(),
             'site_id' => $siteA->getKey(),
+            'affiliate_id' => (string) $affiliateA->getKey(),
             'status' => LegStatus::Pending,
         ]));
         OwnerContext::withOwner($ownerB, fn () => NetworkConversionLeg::factory()->create([
             'offer_id' => $offerB->getKey(),
             'site_id' => $siteB->getKey(),
+            'affiliate_id' => (string) $affiliateB->getKey(),
             'status' => LegStatus::Pending,
         ]));
 

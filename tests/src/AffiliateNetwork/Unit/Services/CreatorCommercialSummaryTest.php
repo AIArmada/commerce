@@ -304,9 +304,21 @@ test('creator payment by another owner or explicit global context never reaches 
     [$site, $leg] = OwnerContext::withOwner($merchant, function () use ($merchant): array {
         $site = AffiliateSite::factory()->verified()->forOwner($merchant)->create(['require_settled_for_payout' => false]);
         $offer = AffiliateOffer::factory()->published()->forSite($site)->create();
+        $affiliate = Affiliate::forceCreate([
+            'code' => 'FOREIGN-' . uniqid(),
+            'handle' => 'foreign-' . uniqid(),
+            'name' => 'Foreign Owner Affiliate',
+            'status' => 'active',
+            'commission_type' => 'percentage',
+            'commission_rate' => 1000,
+            'currency' => 'MYR',
+            'owner_type' => $merchant->getMorphClass(),
+            'owner_id' => (string) $merchant->getKey(),
+        ]);
 
         return [$site, NetworkConversionLeg::factory()->forOffer($offer)->create([
             'site_id' => $site->id,
+            'affiliate_id' => (string) $affiliate->getKey(),
             'payout_operator' => PayoutOperator::HostManual,
             'status' => LegStatus::Posted,
             'payout_minor' => 1000,
