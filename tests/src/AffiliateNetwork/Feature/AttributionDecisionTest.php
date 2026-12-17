@@ -96,6 +96,7 @@ function decisionNetworkAttributionSnapshot(AffiliateOfferLink $link, string $cl
 describe('attribution decision', function (): void {
     beforeEach(function (): void {
         config(['affiliate-network.checkout.enabled' => true]);
+        app()->instance(CartManagerInterface::class, mock(CartManagerInterface::class));
 
         $this->site = AffiliateSite::factory()->verified()->create();
         $this->offer = AffiliateOffer::factory()->published()->autoApprove()->forSite($this->site)->create();
