@@ -464,7 +464,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
                         max(0, (int) ($payload['order_shipping_minor'] ?? 0)),
                         $this->linePricingOptions($payload, $policySnapshot),
                     );
-                    $eligibleLineBasis = $lineCalculation['eligible_basis_minor'] ?? null;
+                    $eligibleLineBasis = $lineCalculation['eligible_basis_minor'];
                 }
             }
 
