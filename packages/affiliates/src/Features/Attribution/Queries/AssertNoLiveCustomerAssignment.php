@@ -7,11 +7,9 @@ namespace AIArmada\Affiliates\Features\Attribution\Queries;
 use AIArmada\Affiliates\Features\Attribution\Api\CustomerAssignmentRemovalGuard;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateCustomerAssignment;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
-use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Validation\ValidationException;
-use InvalidArgumentException;
 use LogicException;
 
 final readonly class AssertNoLiveCustomerAssignment implements CustomerAssignmentRemovalGuard
@@ -45,11 +43,6 @@ final readonly class AssertNoLiveCustomerAssignment implements CustomerAssignmen
     public function excludeAffiliatesWithLiveAssignments(Builder $query, int $connectionIdentity): Builder
     {
         $affiliate = $query->getModel();
-
-        if (! $affiliate instanceof Affiliate) {
-            throw new InvalidArgumentException('Live customer assignment exclusion requires an affiliate query.');
-        }
-
         $connection = (new AffiliateCustomerAssignment)->getConnection();
 
         if (spl_object_id($connection) !== $connectionIdentity || $query->getConnection() !== $connection) {
