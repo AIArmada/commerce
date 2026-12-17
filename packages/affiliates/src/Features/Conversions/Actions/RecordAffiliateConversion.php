@@ -40,12 +40,14 @@ use AIArmada\Affiliates\Features\Identity\Api\ConversionBeneficiary;
 use AIArmada\Affiliates\Features\Identity\Api\ConversionBeneficiaryReader;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicyReader;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicySnapshot;
+use AIArmada\Affiliates\Features\Programs\Api\TrackingProgramGuard;
 use AIArmada\Affiliates\Features\Webhooks\Api\WebhookApi;
 use AIArmada\Cart\Cart;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
@@ -68,6 +70,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
         private TouchpointReader $touchpoints,
         private AttributionConversionReader $attributions,
         private OrderLineBasisCalculator $lineBasis,
+        private TrackingProgramGuard $programs,
     ) {}
 
     public function record(Cart $cart, array $payload = []): ?AffiliateConversionData
@@ -268,7 +271,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
         $affiliate = $this->resolveAffiliate($payload, $attribution);
 
         if ($affiliate === null && $frozenAttribution === null && ! isset($payload['affiliate_id']) && ! isset($payload['affiliate_code']) && $hasCustomerIdentity) {
-            $programHint = $payload['affiliate_program_id'] ?? $attribution?->affiliateProgramId;
+            $programHint = $attribution?->affiliateProgramId ?? $payload['affiliate_program_id'] ?? null;
             $assignmentRecord = app(CustomerAssignmentReader::class)->activeFor(
                 $customerType,
                 $customerId,
@@ -288,7 +291,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
         $subtotalMinor = $this->resolveMinorAmount($payload['subtotal'] ?? null, fn () => $cart !== null ? $cart->subtotal()->getAmount() : 0);
         $totalMinor = $this->resolveMinorAmount($payload['total'] ?? null, fn () => $cart !== null ? $cart->total()->getAmount() : 0);
 
-        $programId = $payload['affiliate_program_id'] ?? $attribution?->affiliateProgramId;
+        $programId = $attribution?->affiliateProgramId ?? (is_string($payload['affiliate_program_id'] ?? null) ? $payload['affiliate_program_id'] : null);
         $policySnapshot = is_string($programId) && $programId !== ''
             ? app(ProgramPolicyReader::class)->effectiveAt($programId, $occurredAt)
             : null;
@@ -369,6 +372,21 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
         $ids = array_values(array_unique([$affiliate->reference->id, ...array_map('strval', array_keys($weights))]));
         $locked = app(ConversionBeneficiaryReader::class)->lock($ids, spl_object_id($connection), includeGlobal: true);
         $affiliate = $locked[$affiliate->reference->id];
+
+        if (is_string($programId) && $programId !== '') {
+            try {
+                $this->programs->lockEligibleForTracking(
+                    $affiliate->reference->id,
+                    $programId,
+                    spl_object_id($connection),
+                    $occurredAt,
+                    $attribution?->affiliateLinkId,
+                );
+            } catch (AuthorizationException) {
+                return null;
+            }
+        }
+
         $pricingContext = $this->buildPricingContext(
             $affiliate,
             $payload,
@@ -505,7 +523,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
                     'affiliate_code' => $beneficiary->code,
                     'affiliate_attribution_id' => $attribution?->id,
                     'affiliate_link_id' => $payload['affiliate_link_id'] ?? $attribution?->affiliateLinkId,
-                    'affiliate_program_id' => $payload['affiliate_program_id'] ?? $attribution?->affiliateProgramId,
+                    'affiliate_program_id' => $programId,
                     'program_policy_version_id' => $policySnapshot?->id,
                     'customer_assignment_id' => $customerAssignment?->id,
                     'customer_type' => $customerType,
@@ -912,7 +930,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
             ];
         }
 
-        $programId = $payload['affiliate_program_id'] ?? $attribution?->affiliateProgramId;
+        $programId = $attribution?->affiliateProgramId ?? (is_string($payload['affiliate_program_id'] ?? null) ? $payload['affiliate_program_id'] : null);
 
         if ($programId) {
             $at = $payload['occurred_at'] ?? null;

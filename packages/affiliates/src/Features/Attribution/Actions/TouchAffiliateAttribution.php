@@ -9,9 +9,11 @@ use AIArmada\Affiliates\Features\Attribution\Api\AttributionActivity;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use AIArmada\Affiliates\Features\Attribution\Queries\ReadAttributions;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
+use AIArmada\Affiliates\Features\Programs\Api\TrackingProgramGuard;
 use AIArmada\Affiliates\Support\IpHasher;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
 use LogicException;
 use RuntimeException;
 
@@ -19,6 +21,7 @@ final readonly class TouchAffiliateAttribution implements AttributionActivity
 {
     public function __construct(
         private ReadAttributions $affiliateLookup,
+        private TrackingProgramGuard $programs,
     ) {}
 
     public function touch(string $cookieValue, array $context = []): ?AffiliateAttributionData
@@ -50,7 +53,13 @@ final readonly class TouchAffiliateAttribution implements AttributionActivity
                 return null;
             }
 
-            $this->fillAttribution($locked, $this->buildTouchPayload($locked, $context));
+            $expiresAt = $this->resolveTouchExpiry($locked, $affiliate->reference->id, spl_object_id($locked->getConnection()));
+
+            if ($expiresAt === false) {
+                return null;
+            }
+
+            $this->fillAttribution($locked, $this->buildTouchPayload($locked, $context, $expiresAt));
 
             $now = CarbonImmutable::now();
             $locked->last_seen_at = $now;
@@ -80,6 +89,20 @@ final readonly class TouchAffiliateAttribution implements AttributionActivity
             throw new RuntimeException('Only active landing attributions can be touched passively.');
         }
 
+        if ($attribution->affiliate_program_id !== null && $attribution->affiliate_program_id !== '') {
+            try {
+                $this->programs->lockEligibleForTracking(
+                    $attribution->affiliate_id,
+                    (string) $attribution->affiliate_program_id,
+                    spl_object_id($connection),
+                    CarbonImmutable::now(),
+                    $attribution->affiliate_link_id,
+                );
+            } catch (AuthorizationException) {
+                throw new RuntimeException('Only active landing attributions can be touched passively.');
+            }
+        }
+
         $now = CarbonImmutable::now();
         $attribution->last_seen_at = $now;
         $attribution->last_cookie_seen_at = $now;
@@ -89,15 +112,44 @@ final readonly class TouchAffiliateAttribution implements AttributionActivity
         }
     }
 
+    private function resolveTouchExpiry(AffiliateAttribution $attribution, string $affiliateId, int $connectionIdentity): CarbonImmutable|false|null
+    {
+        $programId = $attribution->affiliate_program_id;
+
+        if ($programId === null || $programId === '') {
+            $ttl = (int) config('affiliates.tracking.attribution_ttl_days', 30);
+
+            return $ttl > 0 ? CarbonImmutable::now()->addDays($ttl) : null;
+        }
+
+        try {
+            $cookieDays = $this->programs->lockEligibleForTracking(
+                $affiliateId,
+                (string) $programId,
+                $connectionIdentity,
+                CarbonImmutable::now(),
+                $attribution->affiliate_link_id,
+            );
+        } catch (AuthorizationException) {
+            return false;
+        }
+
+        if ($cookieDays === null) {
+            return null;
+        }
+
+        $base = $attribution->last_referred_at ?? $attribution->first_seen_at ?? CarbonImmutable::now();
+        $expiresAt = CarbonImmutable::instance($base)->addDays($cookieDays);
+
+        return $expiresAt->greaterThan(CarbonImmutable::now()) ? $expiresAt : false;
+    }
+
     /**
      * @param  array<string, mixed>  $context
      * @return array<string, mixed>
      */
-    private function buildTouchPayload(AffiliateAttribution $attribution, array $context): array
+    private function buildTouchPayload(AffiliateAttribution $attribution, array $context, ?CarbonImmutable $expiresAt): array
     {
-        $ttl = (int) config('affiliates.tracking.attribution_ttl_days', 30);
-        $expiresAt = $ttl > 0 ? CarbonImmutable::now()->addDays($ttl) : null;
-
         $payload = [
             'cart_identifier' => $context['cart_identifier'] ?? $attribution->cart_identifier,
             'cart_instance' => $context['cart_instance'] ?? $attribution->cart_instance,

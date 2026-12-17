@@ -1,0 +1,656 @@
+<?php
+
+declare(strict_types=1);
+
+use AIArmada\Affiliates\Data\AffiliateOutcomeDisposition;
+use AIArmada\Affiliates\Enums\CommissionType;
+use AIArmada\Affiliates\Enums\MembershipStatus;
+use AIArmada\Affiliates\Enums\ProgramStatus;
+use AIArmada\Affiliates\Enums\ProgramVisibility;
+use AIArmada\Affiliates\Features\Attribution\Actions\CreateTrackingLink;
+use AIArmada\Affiliates\Features\Attribution\Actions\UpdateTrackingLink;
+use AIArmada\Affiliates\Features\Attribution\Api\AttributionActivity;
+use AIArmada\Affiliates\Features\Attribution\Api\AttributionTracking;
+use AIArmada\Affiliates\Features\Attribution\Api\CartAttribution;
+use AIArmada\Affiliates\Features\Attribution\Extensions\AffiliateLinkGate;
+use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
+use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
+use AIArmada\Affiliates\Features\Conversions\Api\CartConversionRecording;
+use AIArmada\Affiliates\Features\Conversions\Api\OutcomePosting;
+use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
+use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicyAdministration;
+use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
+use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
+use AIArmada\Affiliates\States\Active;
+use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Links\Data\LinkGateContext;
+use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+function programTrackingProgram(array $attributes = []): AffiliateProgram
+{
+    $slug = 'eligibility-' . Str::uuid();
+
+    return AffiliateProgram::create(array_merge([
+        'name' => 'Eligibility Program ' . $slug,
+        'slug' => $slug,
+        'status' => ProgramStatus::Active,
+        'visibility' => ProgramVisibility::Public,
+        'requires_approval' => false,
+        'default_commission_rate_basis_points' => 1000,
+        'commission_type' => CommissionType::Percentage,
+        'cookie_lifetime_days' => 30,
+    ], $attributes));
+}
+
+function programTrackingMembership(string $affiliateId, string $programId, array $attributes = []): AffiliateProgramMembership
+{
+    return AffiliateProgramMembership::create(array_merge([
+        'affiliate_id' => $affiliateId,
+        'program_id' => $programId,
+        'status' => MembershipStatus::Approved,
+        'applied_at' => CarbonImmutable::now()->subDays(3),
+        'approved_at' => CarbonImmutable::now()->subDays(2),
+    ], $attributes));
+}
+
+function programTrackingDelegatedMembership(string $affiliateId, string $programId): void
+{
+    $now = CarbonImmutable::now();
+
+    DB::table((new AffiliateProgramMembership)->getTable())->insert([
+        'id' => (string) Str::uuid(),
+        'affiliate_id' => $affiliateId,
+        'program_id' => $programId,
+        'participation_grant_id' => (string) Str::uuid(),
+        'status' => MembershipStatus::Approved->value,
+        'applied_at' => $now->subDays(3),
+        'approved_at' => $now->subDays(2),
+        'created_at' => $now,
+        'updated_at' => $now,
+    ]);
+}
+
+beforeEach(function (): void {
+    config(['affiliates.links.allowed_hosts' => ['example.test']]);
+
+    $this->affiliate = Affiliate::create([
+        'code' => 'ELIG-' . Str::upper(Str::random(8)),
+        'name' => 'Eligibility Affiliate',
+        'status' => Active::class,
+        'commission_type' => 'percentage',
+        'commission_rate' => 1000,
+        'currency' => 'MYR',
+    ]);
+});
+
+test('creates a program tracking link for an approved membership on a private approval program', function (): void {
+    $program = programTrackingProgram([
+        'visibility' => ProgramVisibility::Private,
+        'requires_approval' => true,
+    ]);
+    programTrackingMembership((string) $this->affiliate->getKey(), (string) $program->getKey());
+
+    $link = app(CreateTrackingLink::class)->handle((string) $this->affiliate->getKey(), 'https://example.test/event', [
+        'program_id' => $program->getKey(),
+    ]);
+
+    expect($link->program_id)->toBe((string) $program->getKey())
+        ->and($link->trackedLink()->exists())->toBeTrue();
+});
+
+test('rejects program tracking links when the affiliate is not eligible', function (array $programAttributes, mixed $membership): void {
+    $program = programTrackingProgram($programAttributes);
+
+    if ($membership === 'delegated') {
+        programTrackingDelegatedMembership((string) $this->affiliate->getKey(), (string) $program->getKey());
+    } elseif (is_array($membership)) {
+        programTrackingMembership((string) $this->affiliate->getKey(), (string) $program->getKey(), $membership);
+    }
+
+    expect(fn () => app(CreateTrackingLink::class)->handle((string) $this->affiliate->getKey(), 'https://example.test/event', [
+        'program_id' => $program->getKey(),
+    ]))->toThrow(AuthorizationException::class)
+        ->and(AffiliateLink::query()->where('program_id', $program->getKey())->count())->toBe(0);
+})->with([
+    'private program without membership' => [[
+        'visibility' => ProgramVisibility::Private,
+        'requires_approval' => false,
+    ], null],
+    'public approval program without membership' => [[
+        'requires_approval' => true,
+    ], null],
+    'draft program with approved membership' => [[
+        'status' => ProgramStatus::Draft,
+        'visibility' => ProgramVisibility::Private,
+        'requires_approval' => true,
+    ], []],
+    'paused program with approved membership' => [[
+        'status' => ProgramStatus::Paused,
+        'visibility' => ProgramVisibility::Private,
+        'requires_approval' => true,
+    ], []],
+    'ended program with approved membership' => [[
+        'ends_at' => CarbonImmutable::now()->subDay(),
+        'visibility' => ProgramVisibility::Private,
+        'requires_approval' => true,
+    ], []],
+    'future program with approved membership' => [[
+        'starts_at' => CarbonImmutable::now()->addDay(),
+        'visibility' => ProgramVisibility::Private,
+        'requires_approval' => true,
+    ], []],
+    'pending membership on public auto-approval program' => [[], [
+        'status' => MembershipStatus::Pending,
+        'approved_at' => null,
+    ]],
+    'suspended membership on public auto-approval program' => [[], [
+        'status' => MembershipStatus::Suspended,
+        'suspended_at' => CarbonImmutable::now(),
+    ]],
+    'rejected membership on public auto-approval program' => [[], [
+        'status' => MembershipStatus::Rejected,
+        'rejected_at' => CarbonImmutable::now(),
+    ]],
+    'expired membership on public auto-approval program' => [[], [
+        'expires_at' => CarbonImmutable::now()->subDay(),
+    ]],
+    'future-approved membership' => [[], [
+        'approved_at' => CarbonImmutable::now()->addDay(),
+    ]],
+    'delegated membership on public auto-approval program' => [[], 'delegated'],
+]);
+
+test('update rejects binding a link to an ineligible program and accepts an eligible one', function (): void {
+    $ineligible = programTrackingProgram([
+        'visibility' => ProgramVisibility::Private,
+        'requires_approval' => true,
+    ]);
+    $eligible = programTrackingProgram();
+    $link = app(CreateTrackingLink::class)->handle((string) $this->affiliate->getKey(), 'https://example.test/event');
+
+    expect(fn () => app(UpdateTrackingLink::class)->handle((string) $link->getKey(), [
+        'program_id' => $ineligible->getKey(),
+    ]))->toThrow(AuthorizationException::class)
+        ->and(AffiliateLink::query()->findOrFail($link->getKey())->program_id)->toBeNull();
+
+    $updated = app(UpdateTrackingLink::class)->handle((string) $link->getKey(), [
+        'program_id' => $eligible->getKey(),
+    ]);
+
+    expect($updated->program_id)->toBe((string) $eligible->getKey());
+});
+
+test('link gate blocks a program link after membership suspension', function (): void {
+    $program = programTrackingProgram();
+    $link = app(CreateTrackingLink::class)->handle((string) $this->affiliate->getKey(), 'https://example.test/event', [
+        'program_id' => $program->getKey(),
+    ]);
+    $tracked = $link->trackedLink()->firstOrFail();
+    $context = new LinkGateContext((string) $tracked->getKey(), $tracked->slug, $tracked->subject_type, $tracked->subject_id);
+
+    expect(app(AffiliateLinkGate::class)->blockedReason($context))->toBeNull();
+
+    programTrackingMembership((string) $this->affiliate->getKey(), (string) $program->getKey(), [
+        'status' => MembershipStatus::Suspended,
+        'suspended_at' => CarbonImmutable::now(),
+    ]);
+
+    expect(app(AffiliateLinkGate::class)->blockedReason($context))->toBe('affiliate_link_inactive');
+});
+
+test('link gate blocks a program link when the program pauses', function (): void {
+    $program = programTrackingProgram();
+    $link = app(CreateTrackingLink::class)->handle((string) $this->affiliate->getKey(), 'https://example.test/event', [
+        'program_id' => $program->getKey(),
+    ]);
+    $tracked = $link->trackedLink()->firstOrFail();
+    $context = new LinkGateContext((string) $tracked->getKey(), $tracked->slug, $tracked->subject_type, $tracked->subject_id);
+
+    $program->update(['status' => ProgramStatus::Paused]);
+
+    expect(app(AffiliateLinkGate::class)->blockedReason($context))->toBe('affiliate_link_inactive');
+});
+
+test('verified link visit persists program identity and program cookie expiry', function (): void {
+    config(['affiliates.tracking.attribution_ttl_days' => 30]);
+
+    $program = programTrackingProgram(['cookie_lifetime_days' => 7]);
+    $link = app(CreateTrackingLink::class)->handle((string) $this->affiliate->getKey(), 'https://example.test/event', [
+        'program_id' => $program->getKey(),
+    ]);
+
+    $data = app(AttributionTracking::class)->track(
+        $this->affiliate->code,
+        [
+            'affiliate_link_id' => $link->getKey(),
+            'affiliate_program_id' => (string) Str::uuid(),
+            'subject_key' => 'event:eligibility',
+            'ip_address' => '203.0.113.9',
+        ],
+        'eligibility-visit-cookie',
+    );
+
+    $attribution = AffiliateAttribution::query()->whereKey($data->id)->firstOrFail();
+
+    expect($data->affiliateProgramId)->toBe((string) $program->getKey())
+        ->and($attribution->affiliate_program_id)->toBe((string) $program->getKey())
+        ->and($attribution->expires_at->greaterThan(CarbonImmutable::now()->addDays(6)))->toBeTrue()
+        ->and($attribution->expires_at->lessThan(CarbonImmutable::now()->addDays(8)))->toBeTrue();
+});
+
+test('policy cookie lifetime wins over the program column for link visits', function (): void {
+    $program = programTrackingProgram(['cookie_lifetime_days' => 30]);
+
+    $policies = app(ProgramPolicyAdministration::class);
+    $versionId = $policies->createDraft((string) $program->getKey(), [
+        'commission_type' => 'percentage',
+        'commission_value' => 1000,
+        'cookie_lifetime_days' => 14,
+    ]);
+    $policies->activate($versionId, CarbonImmutable::now()->subDay());
+
+    $link = app(CreateTrackingLink::class)->handle((string) $this->affiliate->getKey(), 'https://example.test/event', [
+        'program_id' => $program->getKey(),
+    ]);
+
+    $data = app(AttributionTracking::class)->track(
+        $this->affiliate->code,
+        ['affiliate_link_id' => $link->getKey(), 'ip_address' => '203.0.113.10'],
+        'eligibility-policy-cookie',
+    );
+
+    $attribution = AffiliateAttribution::query()->whereKey($data->id)->firstOrFail();
+
+    expect($attribution->expires_at->greaterThan(CarbonImmutable::now()->addDays(13)))->toBeTrue()
+        ->and($attribution->expires_at->lessThan(CarbonImmutable::now()->addDays(15)))->toBeTrue();
+});
+
+test('programless visit keeps global expiry and no program identity', function (): void {
+    $data = app(AttributionTracking::class)->track(
+        $this->affiliate->code,
+        ['ip_address' => '203.0.113.11'],
+        'eligibility-programless-cookie',
+    );
+
+    $attribution = AffiliateAttribution::query()->whereKey($data->id)->firstOrFail();
+
+    expect($data->affiliateProgramId)->toBeNull()
+        ->and($attribution->affiliate_program_id)->toBeNull()
+        ->and($attribution->expires_at->greaterThan(CarbonImmutable::now()->addDays(29)))->toBeTrue()
+        ->and($attribution->expires_at->lessThan(CarbonImmutable::now()->addDays(31)))->toBeTrue();
+});
+
+test('link visit is not attributed after membership suspension', function (): void {
+    $program = programTrackingProgram();
+    $link = app(CreateTrackingLink::class)->handle((string) $this->affiliate->getKey(), 'https://example.test/event', [
+        'program_id' => $program->getKey(),
+    ]);
+    programTrackingMembership((string) $this->affiliate->getKey(), (string) $program->getKey(), [
+        'status' => MembershipStatus::Suspended,
+        'suspended_at' => CarbonImmutable::now(),
+    ]);
+
+    $data = app(AttributionTracking::class)->track(
+        $this->affiliate->code,
+        ['affiliate_link_id' => $link->getKey(), 'ip_address' => '203.0.113.12'],
+        'eligibility-suspended-cookie',
+    );
+
+    expect($data)->toBeNull()
+        ->and(AffiliateAttribution::query()->where('cookie_value', 'eligibility-suspended-cookie')->count())->toBe(0);
+});
+
+test('passive touch does not extend program expiry beyond the last referral bound', function (): void {
+    config(['affiliates.tracking.attribution_ttl_days' => 90]);
+
+    $program = programTrackingProgram(['cookie_lifetime_days' => 30]);
+    $link = app(CreateTrackingLink::class)->handle((string) $this->affiliate->getKey(), 'https://example.test/event', [
+        'program_id' => $program->getKey(),
+    ]);
+    $data = app(AttributionTracking::class)->track(
+        $this->affiliate->code,
+        ['affiliate_link_id' => $link->getKey(), 'ip_address' => '203.0.113.13'],
+        'eligibility-touch-cookie',
+    );
+
+    $lastReferredAt = CarbonImmutable::now()->subDays(25);
+    AffiliateAttribution::query()->whereKey($data->id)->update([
+        'last_referred_at' => $lastReferredAt,
+        'first_seen_at' => $lastReferredAt,
+        'expires_at' => $lastReferredAt->addDays(30),
+    ]);
+
+    $touched = app(AttributionActivity::class)->touch('eligibility-touch-cookie');
+
+    $stored = AffiliateAttribution::query()->findOrFail($data->id);
+
+    expect($touched)->not->toBeNull()
+        ->and($touched->expiresAt->lessThan(CarbonImmutable::now()->addDays(6)))->toBeTrue()
+        ->and($stored->expires_at->greaterThan($lastReferredAt->addDays(30)->subSeconds(5)))->toBeTrue()
+        ->and($stored->expires_at->lessThan($lastReferredAt->addDays(30)->addSeconds(5)))->toBeTrue();
+});
+
+test('passive touch is refused after membership suspension', function (): void {
+    $program = programTrackingProgram();
+    $link = app(CreateTrackingLink::class)->handle((string) $this->affiliate->getKey(), 'https://example.test/event', [
+        'program_id' => $program->getKey(),
+    ]);
+    app(AttributionTracking::class)->track(
+        $this->affiliate->code,
+        ['affiliate_link_id' => $link->getKey(), 'ip_address' => '203.0.113.14'],
+        'eligibility-touch-suspended',
+    );
+    programTrackingMembership((string) $this->affiliate->getKey(), (string) $program->getKey(), [
+        'status' => MembershipStatus::Suspended,
+        'suspended_at' => CarbonImmutable::now(),
+    ]);
+
+    expect(app(AttributionActivity::class)->touch('eligibility-touch-suspended'))->toBeNull();
+});
+
+test('cart attach from cookie preserves program identity and its expiry bound', function (): void {
+    $program = programTrackingProgram(['cookie_lifetime_days' => 30]);
+    $link = app(CreateTrackingLink::class)->handle((string) $this->affiliate->getKey(), 'https://example.test/event', [
+        'program_id' => $program->getKey(),
+    ]);
+    $data = app(AttributionTracking::class)->track(
+        $this->affiliate->code,
+        ['affiliate_link_id' => $link->getKey(), 'ip_address' => '203.0.113.15'],
+        'eligibility-cart-cookie',
+    );
+    $boundedExpiry = CarbonImmutable::now()->addDays(3);
+    AffiliateAttribution::query()->whereKey($data->id)->update(['expires_at' => $boundedExpiry]);
+
+    $cart = app('cart')->getCurrentCart();
+    $attached = app(CartAttribution::class)->attachFromCookie($cart, 'eligibility-cart-cookie');
+
+    expect($attached)->not->toBeNull()
+        ->and($attached->affiliateProgramId)->toBe((string) $program->getKey())
+        ->and($attached->expiresAt->lessThan(CarbonImmutable::now()->addDays(4)))->toBeTrue()
+        ->and($attached->expiresAt->greaterThan(CarbonImmutable::now()->addDays(2)))->toBeTrue();
+});
+
+test('cart attach trusts the persisted link program over context', function (): void {
+    $program = programTrackingProgram();
+    $otherProgram = programTrackingProgram();
+    $link = app(CreateTrackingLink::class)->handle((string) $this->affiliate->getKey(), 'https://example.test/event', [
+        'program_id' => $program->getKey(),
+    ]);
+
+    $cart = app('cart')->getCurrentCart();
+    $attached = app(CartAttribution::class)->attach((string) $this->affiliate->getKey(), $cart, [
+        'affiliate_link_id' => $link->getKey(),
+        'affiliate_program_id' => $otherProgram->getKey(),
+    ]);
+
+    expect($attached)->not->toBeNull()
+        ->and($attached->affiliateProgramId)->toBe((string) $program->getKey());
+});
+
+test('cart attach rejects an ineligible context program', function (): void {
+    $program = programTrackingProgram([
+        'visibility' => ProgramVisibility::Private,
+        'requires_approval' => true,
+    ]);
+
+    $cart = app('cart')->getCurrentCart();
+    $attached = app(CartAttribution::class)->attach((string) $this->affiliate->getKey(), $cart, [
+        'affiliate_program_id' => $program->getKey(),
+    ]);
+
+    expect($attached)->toBeNull()
+        ->and(AffiliateAttribution::query()->where('cart_identifier', $cart->getIdentifier())->count())->toBe(0);
+});
+
+test('standalone outcome records an eligible program and rejects a suspended membership', function (): void {
+    $program = programTrackingProgram();
+
+    $result = app(OutcomePosting::class)->post(
+        null,
+        'signup',
+        'eligibility-outcome:eligible',
+        [
+            'dispatch_event' => false,
+            'affiliate_program_id' => $program->getKey(),
+            'subject_key' => 'user:eligibility-1',
+            'origin' => 'host_signal',
+        ],
+        (string) $this->affiliate->getKey(),
+    );
+
+    expect($result->disposition)->toBe(AffiliateOutcomeDisposition::Created)
+        ->and($result->conversion->affiliateProgramId)->toBe((string) $program->getKey());
+
+    programTrackingMembership((string) $this->affiliate->getKey(), (string) $program->getKey(), [
+        'status' => MembershipStatus::Suspended,
+        'suspended_at' => CarbonImmutable::now(),
+    ]);
+
+    expect(fn () => app(OutcomePosting::class)->post(
+        null,
+        'signup',
+        'eligibility-outcome:suspended',
+        [
+            'dispatch_event' => false,
+            'affiliate_program_id' => $program->getKey(),
+            'subject_key' => 'user:eligibility-2',
+            'origin' => 'host_signal',
+        ],
+        (string) $this->affiliate->getKey(),
+    ))->toThrow(InvalidArgumentException::class)
+        ->and(AffiliateConversion::query()->count())->toBe(1);
+});
+
+test('outcome eligibility is evaluated at the occurrence time', function (): void {
+    $program = programTrackingProgram([
+        'visibility' => ProgramVisibility::Private,
+        'requires_approval' => true,
+    ]);
+    programTrackingMembership((string) $this->affiliate->getKey(), (string) $program->getKey(), [
+        'applied_at' => CarbonImmutable::now()->subDays(4),
+        'approved_at' => CarbonImmutable::now()->subDay(),
+    ]);
+
+    expect(fn () => app(OutcomePosting::class)->post(
+        null,
+        'signup',
+        'eligibility-outcome:before-approval',
+        [
+            'dispatch_event' => false,
+            'affiliate_program_id' => $program->getKey(),
+            'subject_key' => 'user:eligibility-before',
+            'origin' => 'host_signal',
+            'occurred_at' => CarbonImmutable::now()->subDays(2),
+        ],
+        (string) $this->affiliate->getKey(),
+    ))->toThrow(InvalidArgumentException::class);
+
+    $result = app(OutcomePosting::class)->post(
+        null,
+        'signup',
+        'eligibility-outcome:after-approval',
+        [
+            'dispatch_event' => false,
+            'affiliate_program_id' => $program->getKey(),
+            'subject_key' => 'user:eligibility-after',
+            'origin' => 'host_signal',
+            'occurred_at' => CarbonImmutable::now()->subHours(12),
+        ],
+        (string) $this->affiliate->getKey(),
+    );
+
+    expect($result->disposition)->toBe(AffiliateOutcomeDisposition::Created);
+});
+
+test('attributed outcome replay survives later suspension but new outcomes are rejected', function (): void {
+    $program = programTrackingProgram();
+    $link = app(CreateTrackingLink::class)->handle((string) $this->affiliate->getKey(), 'https://example.test/event', [
+        'program_id' => $program->getKey(),
+    ]);
+    $data = app(AttributionTracking::class)->track(
+        $this->affiliate->code,
+        [
+            'affiliate_link_id' => $link->getKey(),
+            'subject_key' => 'event:eligibility-replay',
+            'ip_address' => '203.0.113.16',
+        ],
+        'eligibility-replay-cookie',
+    );
+
+    $first = app(OutcomePosting::class)->post(
+        attributionId: (string) $data->id,
+        conversionType: 'event_checkin',
+        businessKey: 'eligibility-outcome:replay',
+        payload: ['dispatch_event' => false],
+    );
+
+    programTrackingMembership((string) $this->affiliate->getKey(), (string) $program->getKey(), [
+        'status' => MembershipStatus::Suspended,
+        'suspended_at' => CarbonImmutable::now(),
+    ]);
+
+    $replay = app(OutcomePosting::class)->post(
+        attributionId: (string) $data->id,
+        conversionType: 'event_checkin',
+        businessKey: 'eligibility-outcome:replay',
+        payload: ['dispatch_event' => false],
+    );
+
+    expect($first->disposition)->toBe(AffiliateOutcomeDisposition::Created)
+        ->and($replay->disposition)->toBe(AffiliateOutcomeDisposition::Replayed)
+        ->and($replay->conversion?->id)->toBe($first->conversion?->id)
+        ->and(fn () => app(OutcomePosting::class)->post(
+            attributionId: (string) $data->id,
+            conversionType: 'event_checkin',
+            businessKey: 'eligibility-outcome:after-suspension',
+            payload: ['dispatch_event' => false],
+        ))->toThrow(InvalidArgumentException::class)
+        ->and(AffiliateConversion::query()->count())->toBe(1);
+});
+
+test('cart conversion uses the attribution program over payload and replays after suspension', function (): void {
+    $program = programTrackingProgram();
+    $otherProgram = programTrackingProgram();
+    $link = app(CreateTrackingLink::class)->handle((string) $this->affiliate->getKey(), 'https://example.test/event', [
+        'program_id' => $program->getKey(),
+    ]);
+    $data = app(AttributionTracking::class)->track(
+        $this->affiliate->code,
+        [
+            'affiliate_link_id' => $link->getKey(),
+            'subject_key' => 'event:eligibility-conversion',
+            'ip_address' => '203.0.113.17',
+        ],
+        'eligibility-conversion-cookie',
+    );
+
+    $payload = [
+        'affiliate_attribution_id' => (string) $data->id,
+        'affiliate_program_id' => $otherProgram->getKey(),
+        'idempotency_key' => 'eligibility-conversion-1',
+        'conversion_type' => 'purchase',
+        'subtotal' => 10000,
+        'total' => 10000,
+        'commission_currency' => 'MYR',
+        'occurred_at' => CarbonImmutable::now(),
+    ];
+
+    $recorded = app(CartConversionRecording::class)->recordForOrderPayload($payload);
+
+    expect($recorded)->not->toBeNull()
+        ->and($recorded->affiliateProgramId)->toBe((string) $program->getKey());
+
+    programTrackingMembership((string) $this->affiliate->getKey(), (string) $program->getKey(), [
+        'status' => MembershipStatus::Suspended,
+        'suspended_at' => CarbonImmutable::now(),
+    ]);
+
+    $replay = app(CartConversionRecording::class)->recordForOrderPayload($payload);
+
+    expect($replay?->id)->toBe($recorded->id)
+        ->and(app(CartConversionRecording::class)->recordForOrderPayload(array_replace($payload, ['idempotency_key' => 'eligibility-conversion-2'])))->toBeNull()
+        ->and(AffiliateConversion::query()->count())->toBe(1);
+});
+
+test('cart conversion without an eligible program membership records nothing', function (): void {
+    $program = programTrackingProgram([
+        'visibility' => ProgramVisibility::Private,
+        'requires_approval' => true,
+    ]);
+
+    $recorded = app(CartConversionRecording::class)->recordForOrderPayload([
+        'affiliate_id' => (string) $this->affiliate->getKey(),
+        'affiliate_program_id' => $program->getKey(),
+        'idempotency_key' => 'eligibility-conversion-ineligible',
+        'conversion_type' => 'purchase',
+        'subtotal' => 10000,
+        'total' => 10000,
+        'commission_currency' => 'MYR',
+        'occurred_at' => CarbonImmutable::now(),
+    ]);
+
+    expect($recorded)->toBeNull()
+        ->and(AffiliateConversion::query()->count())->toBe(0);
+});
+
+test('standalone outcome rejects a cross-owner program', function (): void {
+    $previousOwnerEnabled = config('affiliates.owner.enabled');
+    $previousIncludeGlobal = config('affiliates.owner.include_global');
+    $previousAutoAssign = config('affiliates.owner.auto_assign_on_create');
+
+    config([
+        'affiliates.owner.enabled' => true,
+        'affiliates.owner.include_global' => false,
+        'affiliates.owner.auto_assign_on_create' => true,
+    ]);
+
+    try {
+        $ownerA = User::query()->create([
+            'name' => 'Eligibility Owner A',
+            'email' => 'eligibility-owner-a@example.com',
+            'password' => 'secret',
+        ]);
+        $ownerB = User::query()->create([
+            'name' => 'Eligibility Owner B',
+            'email' => 'eligibility-owner-b@example.com',
+            'password' => 'secret',
+        ]);
+
+        $affiliateA = OwnerContext::withOwner($ownerA, fn () => Affiliate::create([
+            'code' => 'ELIG-OWNER-A',
+            'name' => 'Eligibility Owner A Affiliate',
+            'status' => Active::class,
+            'commission_type' => 'percentage',
+            'commission_rate' => 1000,
+            'currency' => 'MYR',
+        ]));
+
+        $programB = OwnerContext::withOwner($ownerB, fn () => programTrackingProgram());
+
+        OwnerContext::withOwner($ownerA, function () use ($affiliateA, $programB): void {
+            expect(fn () => app(OutcomePosting::class)->post(
+                null,
+                'signup',
+                'eligibility-outcome:cross-owner',
+                [
+                    'dispatch_event' => false,
+                    'affiliate_program_id' => $programB->getKey(),
+                    'subject_key' => 'user:eligibility-cross-owner',
+                    'origin' => 'host_signal',
+                ],
+                (string) $affiliateA->getKey(),
+            ))->toThrow(InvalidArgumentException::class);
+        });
+    } finally {
+        config([
+            'affiliates.owner.enabled' => $previousOwnerEnabled,
+            'affiliates.owner.include_global' => $previousIncludeGlobal,
+            'affiliates.owner.auto_assign_on_create' => $previousAutoAssign,
+        ]);
+    }
+});

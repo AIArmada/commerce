@@ -10,6 +10,7 @@ use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateAccessGuard;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateLifecycleReader;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -55,6 +56,7 @@ final class TrackAffiliateCookie
             ? ($affiliate?->canBeAttributed ? $affiliate->code : null)
             : $this->resolveAffiliateCode($request);
         $context = $this->buildContext($request);
+        $attribution = null;
 
         if ($affiliateCode) {
             if ($link !== null && $affiliate !== null) {
@@ -75,7 +77,7 @@ final class TrackAffiliateCookie
             }
             $cookieValue = $attribution?->cookieValue;
         } elseif ($cookieValue) {
-            $this->attributionActivity->touch($cookieValue, $context);
+            $attribution = $this->attributionActivity->touch($cookieValue, $context);
         }
 
         if (! $cookieValue) {
@@ -83,6 +85,11 @@ final class TrackAffiliateCookie
         }
 
         $minutes = (int) config('affiliates.cookies.ttl_minutes', 60 * 24 * 30);
+
+        if ($attribution !== null && $attribution->expiresAt !== null) {
+            $seconds = $attribution->expiresAt->getTimestamp() - CarbonImmutable::now()->getTimestamp();
+            $minutes = max(1, (int) ceil($seconds / 60));
+        }
 
         $response->headers->setCookie(cookie(
             name: $cookieName,

@@ -11,6 +11,7 @@ use AIArmada\Affiliates\Events\AffiliateConversionRecorded;
 use AIArmada\Affiliates\Features\Attribution\Api\AttributionConversionReader;
 use AIArmada\Affiliates\Features\Attribution\Api\AttributionConversionRecord;
 use AIArmada\Affiliates\Features\Attribution\Api\TrackingLinkReader;
+use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Commissions\Api\CommissionPricing;
 use AIArmada\Affiliates\Features\Conversions\Api\OutcomePosting;
 use AIArmada\Affiliates\Features\Conversions\Api\VerifiedServicePosting;
@@ -22,7 +23,10 @@ use AIArmada\Affiliates\Features\Fraud\Api\FraudSignalMaintenance;
 use AIArmada\Affiliates\Features\Identity\Api\ConversionBeneficiary;
 use AIArmada\Affiliates\Features\Identity\Api\ConversionBeneficiaryReader;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramReferenceReader;
+use AIArmada\Affiliates\Features\Programs\Api\TrackingProgramGuard;
 use Carbon\CarbonImmutable;
+use DateTimeInterface;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Arr;
@@ -58,6 +62,7 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
         private ApplyConversionAccounting $accounting,
         private FraudApi $fraud,
         private AttributionConversionReader $attributions,
+        private TrackingProgramGuard $programs,
     ) {}
 
     public function post(?string $attributionId, string $conversionType, string $businessKey, array $payload = [], ?string $affiliateId = null, array $provenance = []): AffiliateOutcomeResult
@@ -150,6 +155,7 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
 
         $linkId = $this->mergedValue($provenance, $payload, $attribution, 'affiliate_link_id');
         $programId = $this->mergedValue($provenance, $payload, $attribution, 'affiliate_program_id');
+        $occurredAt = $this->resolveOccurredAt($payload);
         $sharerUserId = $this->mergedValue($provenance, $payload, $attribution, 'sharer_user_id');
         $actorUserId = $this->mergedValue($provenance, $payload, $attribution, 'actor_user_id');
 
@@ -168,7 +174,8 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
             $linkId,
             $programId,
             $sharerUserId,
-            $actorUserId
+            $actorUserId,
+            $occurredAt
         ): array {
             $locked = app(ConversionBeneficiaryReader::class)->lock([$affiliate->reference->id], spl_object_id($connection));
             $affiliate = $locked[$affiliate->reference->id];
@@ -224,6 +231,24 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
                     'conversion_id' => (string) $existing->getKey(),
                 ];
             }
+
+            $canonicalProgramId = $this->resolveCanonicalProgramId($attribution, $linkId, $programId, $affiliate->reference->id);
+
+            if ($canonicalProgramId !== null) {
+                try {
+                    $this->programs->lockEligibleForTracking(
+                        $affiliate->reference->id,
+                        $canonicalProgramId,
+                        spl_object_id($connection),
+                        $occurredAt,
+                        is_string($linkId) ? $linkId : null,
+                    );
+                } catch (AuthorizationException) {
+                    throw new InvalidArgumentException('Outcome program is not eligible for this affiliate.');
+                }
+            }
+
+            $conversion->affiliate_program_id = $canonicalProgramId;
 
             try {
                 $connection->transaction(static function () use ($conversion): void {
@@ -284,6 +309,46 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
         }
 
         return $result;
+    }
+
+    /** @param array<string, mixed> $payload */
+    private function resolveOccurredAt(array $payload): CarbonImmutable
+    {
+        $at = $payload['occurred_at'] ?? null;
+
+        if ($at instanceof DateTimeInterface) {
+            return CarbonImmutable::instance($at);
+        }
+
+        return is_string($at) && $at !== '' ? CarbonImmutable::parse($at) : CarbonImmutable::now();
+    }
+
+    private function resolveCanonicalProgramId(?AttributionConversionRecord $attribution, mixed $linkId, mixed $programId, string $affiliateId): ?string
+    {
+        $suppliedProgramId = is_string($programId) && $programId !== '' ? $programId : null;
+
+        if ($attribution !== null) {
+            return $attribution->affiliateProgramId;
+        }
+
+        if (is_string($linkId) && $linkId !== '') {
+            $link = AffiliateLink::query()->withoutGlobalScope('affiliate_owner')
+                ->whereKey($linkId)->where('affiliate_id', $affiliateId)->sharedLock()->first();
+
+            if ($link === null) {
+                throw new InvalidArgumentException('The outcome link does not belong to its affiliate.');
+            }
+
+            $linkProgramId = $link->program_id !== null && $link->program_id !== '' ? (string) $link->program_id : null;
+
+            if ($linkProgramId !== null && $suppliedProgramId !== null && $linkProgramId !== $suppliedProgramId) {
+                throw new InvalidArgumentException('Outcome program must match the persisted tracking link.');
+            }
+
+            return $linkProgramId ?? $suppliedProgramId;
+        }
+
+        return $suppliedProgramId;
     }
 
     private function assertSameOwner(AttributionConversionRecord $attribution, ConversionBeneficiary $affiliate): void

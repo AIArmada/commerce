@@ -9,11 +9,13 @@ use AIArmada\Affiliates\Events\AffiliateAttributed;
 use AIArmada\Affiliates\Exceptions\AffiliateNotFoundException;
 use AIArmada\Affiliates\Features\Attribution\Api\CartAttribution;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
+use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
 use AIArmada\Affiliates\Features\Attribution\Queries\ReadAttributions;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateAccessGuard;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfile;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
+use AIArmada\Affiliates\Features\Programs\Api\TrackingProgramGuard;
 use AIArmada\Affiliates\Features\Webhooks\Api\WebhookApi;
 use AIArmada\Affiliates\Support\IpHasher;
 use AIArmada\Cart\Cart;
@@ -21,6 +23,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\Eloquent\Builder;
@@ -37,6 +40,7 @@ final readonly class AttachAffiliateToCart implements CartAttribution
         private WebhookApi $webhooks,
         private ReadAttributions $affiliateLookup,
         private DeleteAttributions $removal,
+        private TrackingProgramGuard $programs,
     ) {}
 
     public function attach(string $affiliateId, Cart $cart, array $context = []): ?AffiliateAttributionData
@@ -129,6 +133,20 @@ final readonly class AttachAffiliateToCart implements CartAttribution
             $attribution = null;
         }
 
+        $resolved = $this->resolveCartProgram($affiliate, $context, $attribution);
+
+        if ($resolved === null) {
+            return null;
+        }
+
+        $payload['affiliate_program_id'] = $resolved['programId'];
+
+        if ($resolved['linkId'] !== null) {
+            $payload['affiliate_link_id'] = $resolved['linkId'];
+        }
+
+        $payload['expires_at'] = $this->resolveCartExpiresAt($resolved, $attribution, $payload['expires_at'] ?? null);
+
         if ($attribution) {
             $this->fillAttribution($attribution, $payload);
         } else {
@@ -167,6 +185,97 @@ final readonly class AttachAffiliateToCart implements CartAttribution
         }
 
         return $attributionData;
+    }
+
+    /**
+     * @param  array<string, mixed>  $context
+     * @return array{programId: ?string, linkId: ?string, cookieDays: ?int, freshLink: bool}|null
+     */
+    private function resolveCartProgram(AffiliateProfile $affiliate, array $context, ?AffiliateAttribution $attribution): ?array
+    {
+        $connectionIdentity = spl_object_id((new AffiliateAttribution)->getConnection());
+        $linkId = $context['affiliate_link_id'] ?? null;
+
+        if (is_string($linkId) && $linkId !== '') {
+            if (! Str::isUuid($linkId)) {
+                return null;
+            }
+
+            $link = AffiliateLink::query()->withoutGlobalScope('affiliate_owner')
+                ->whereKey($linkId)->lockForUpdate()->first();
+
+            if ($link === null || $link->affiliate_id !== $affiliate->reference->id || $link->deactivated_at !== null) {
+                return null;
+            }
+
+            if ($link->program_id === null) {
+                return ['programId' => null, 'linkId' => (string) $link->getKey(), 'cookieDays' => null, 'freshLink' => true];
+            }
+
+            $cookieDays = $this->eligibleCookieDays($affiliate->reference->id, (string) $link->program_id, $connectionIdentity, (string) $link->getKey());
+
+            if ($cookieDays === false) {
+                return null;
+            }
+
+            return ['programId' => (string) $link->program_id, 'linkId' => (string) $link->getKey(), 'cookieDays' => $cookieDays, 'freshLink' => true];
+        }
+
+        if ($attribution !== null && $attribution->affiliate_id === $affiliate->reference->id
+            && $attribution->affiliate_program_id !== null && $attribution->affiliate_program_id !== '') {
+            $cookieDays = $this->eligibleCookieDays($affiliate->reference->id, (string) $attribution->affiliate_program_id, $connectionIdentity, $attribution->affiliate_link_id);
+
+            if ($cookieDays === false) {
+                return null;
+            }
+
+            return ['programId' => (string) $attribution->affiliate_program_id, 'linkId' => $attribution->affiliate_link_id, 'cookieDays' => $cookieDays, 'freshLink' => false];
+        }
+
+        $programId = $context['affiliate_program_id'] ?? null;
+
+        if (is_string($programId) && $programId !== '') {
+            if (! Str::isUuid($programId)) {
+                return null;
+            }
+
+            $cookieDays = $this->eligibleCookieDays($affiliate->reference->id, $programId, $connectionIdentity, $attribution?->affiliate_link_id);
+
+            if ($cookieDays === false) {
+                return null;
+            }
+
+            return ['programId' => $programId, 'linkId' => $attribution?->affiliate_link_id, 'cookieDays' => $cookieDays, 'freshLink' => false];
+        }
+
+        return ['programId' => null, 'linkId' => $attribution?->affiliate_link_id, 'cookieDays' => null, 'freshLink' => false];
+    }
+
+    private function eligibleCookieDays(string $affiliateId, string $programId, int $connectionIdentity, ?string $linkId): false|int|null
+    {
+        try {
+            return $this->programs->lockEligibleForTracking($affiliateId, $programId, $connectionIdentity, CarbonImmutable::now(), $linkId);
+        } catch (AuthorizationException) {
+            return false;
+        }
+    }
+
+    /**
+     * @param  array{programId: ?string, linkId: ?string, cookieDays: ?int, freshLink: bool}  $resolved
+     */
+    private function resolveCartExpiresAt(array $resolved, ?AffiliateAttribution $attribution, mixed $expiresAt): ?CarbonImmutable
+    {
+        if ($resolved['programId'] === null) {
+            return $expiresAt instanceof CarbonImmutable ? $expiresAt : null;
+        }
+
+        if (! $resolved['freshLink'] && $attribution !== null
+            && $attribution->affiliate_program_id === $resolved['programId']
+            && $attribution->expires_at !== null && $attribution->expires_at->gt(CarbonImmutable::now())) {
+            return CarbonImmutable::instance($attribution->expires_at);
+        }
+
+        return $resolved['cookieDays'] !== null ? CarbonImmutable::now()->addDays($resolved['cookieDays']) : null;
     }
 
     /**

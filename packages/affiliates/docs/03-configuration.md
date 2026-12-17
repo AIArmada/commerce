@@ -286,7 +286,7 @@ any commercial conversion remains subject to the commercial-purpose gate.
 
 | Key | Description |
 |-----|-------------|
-| `attribution_ttl_days` | How long attributions remain valid |
+| `attribution_ttl_days` | How long programless attributions remain valid; program-bound attributions use the program/policy `cookie_lifetime_days` |
 | `attribution_model` | `last_touch`, `first_touch`, or `linear` |
 | `block_self_referral` | Prevent affiliates from crediting themselves (default `true`) |
 

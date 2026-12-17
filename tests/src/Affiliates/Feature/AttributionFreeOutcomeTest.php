@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Affiliates\Data\AffiliateOutcomeDisposition;
+use AIArmada\Affiliates\Enums\MembershipStatus;
 use AIArmada\Affiliates\Events\AffiliateConversionRecorded;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
@@ -10,6 +11,7 @@ use AIArmada\Affiliates\Features\Conversions\Api\OutcomePosting;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
+use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
 
@@ -185,6 +187,13 @@ test('attributed outcomes validate provenance ahead of conflicting payload refer
         'commission_type' => 'percentage',
         'default_commission_rate_basis_points' => 1000,
         'cookie_lifetime_days' => 30,
+    ]);
+    AffiliateProgramMembership::create([
+        'affiliate_id' => $affiliate->getKey(),
+        'program_id' => $program->getKey(),
+        'status' => MembershipStatus::Approved,
+        'applied_at' => now()->subDays(2),
+        'approved_at' => now()->subDay(),
     ]);
     $link = AffiliateLink::query()->create([
         'affiliate_id' => $affiliate->getKey(),

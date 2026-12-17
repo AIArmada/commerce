@@ -104,6 +104,7 @@ final readonly class CreateTrackingLink
                     app(ProgramParticipationReader::class)->lockIssued($grantId, $affiliateId, $programId, CarbonImmutable::now(), spl_object_id($connection));
                 } else {
                     $this->programs->lockForTracking($programId, spl_object_id($connection));
+                    $this->programs->lockEligibleForTracking($affiliate->reference->id, $programId, spl_object_id($connection), CarbonImmutable::now());
                 }
             }
 
