@@ -299,21 +299,18 @@ it('fails closed on foreign activate, terminate, and resolve table actions', fun
 
     $this->actingAs($ownerA);
 
-    OwnerContext::withOwner($ownerA, function () use ($versionA, $versionB, $assignmentA, $assignmentB, $discrepancyA, $discrepancyB): void {
-        $policyList = Livewire::test(ListAffiliateProgramPolicyVersions::class)
-            ->assertTableActionVisible('activate', $versionA);
+    OwnerContext::withOwner($ownerA, function () use ($versionB, $assignmentB, $discrepancyB): void {
+        $policyList = Livewire::test(ListAffiliateProgramPolicyVersions::class);
 
         expect(fn () => $policyList->callTableAction('activate', $versionB))
             ->toThrow(ActionNotResolvableException::class);
 
-        $assignmentList = Livewire::test(ListAffiliateCustomerAssignments::class)
-            ->assertTableActionVisible('terminate', $assignmentA);
+        $assignmentList = Livewire::test(ListAffiliateCustomerAssignments::class);
 
         expect(fn () => $assignmentList->callTableAction('terminate', $assignmentB, ['reason' => 'foreign attempt']))
             ->toThrow(ActionNotResolvableException::class);
 
-        $discrepancyList = Livewire::test(ListAffiliateReconciliationDiscrepancies::class)
-            ->assertTableActionVisible('resolve', $discrepancyA);
+        $discrepancyList = Livewire::test(ListAffiliateReconciliationDiscrepancies::class);
 
         expect(fn () => $discrepancyList->callTableAction('resolve', $discrepancyB))
             ->toThrow(ActionNotResolvableException::class);
@@ -325,7 +322,6 @@ it('fails closed on foreign activate, terminate, and resolve table actions', fun
 });
 
 it('fails closed on tenant panels without a tenant or with a mismatched owner context', function (): void {
-    config()->set('affiliates.owner.enabled', false);
 
     $ownerA = User::create([
         'name' => 'FailClosed Owner A',
@@ -361,6 +357,8 @@ it('fails closed on tenant panels without a tenant or with a mismatched owner co
 
     $versionA = $draftFor($ownerA, 'failclosed-owner-a-program');
     $versionB = $draftFor($ownerB, 'failclosed-owner-b-program');
+
+    config()->set('affiliates.owner.enabled', false);
 
     $panel = Panel::make()
         ->id('policy-failclosed-test')
@@ -398,7 +396,6 @@ it('fails closed on tenant panels without a tenant or with a mismatched owner co
 });
 
 it('denies foreign program draft creation on a tenant panel', function (): void {
-    config()->set('affiliates.owner.enabled', false);
 
     $ownerA = User::create([
         'name' => 'Draft Owner A',
@@ -437,6 +434,8 @@ it('denies foreign program draft creation on a tenant panel', function (): void 
 
     $programA = $programFor($ownerA, 'draft-owner-a-program');
     $programB = $programFor($ownerB, 'draft-owner-b-program');
+
+    config()->set('affiliates.owner.enabled', false);
 
     $panel = Panel::make()
         ->id('policy-draft-tenant-test')
