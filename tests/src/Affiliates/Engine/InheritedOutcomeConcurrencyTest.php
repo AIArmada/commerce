@@ -26,6 +26,7 @@ use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
 use AIArmada\Affiliates\States\Active;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\EngineRace;
@@ -367,7 +368,7 @@ test('fraud review fails closed when signal linkage changes during review', func
         ->and($storedSignal->conversion_id)->toBe($secondSourceId);
 });
 
-/** @return array{affiliate_id: string, source_id: string} */
+/** @return array{affiliate_id: string, source_id: string, signal_id: string} */
 function inheritedConcurrencyVerifiedFixture(): array
 {
     $requestedAt = CarbonImmutable::now()->startOfSecond();
@@ -454,9 +455,21 @@ function inheritedConcurrencyVerifiedFixture(): array
 
     expect($posted->commissionMinor)->toBe(600);
 
+    $signal = AffiliateFraudSignal::create([
+        'affiliate_id' => (string) $affiliate->getKey(),
+        'conversion_id' => $posted->id,
+        'rule_code' => 'VERIFIED_CORRECTION_RACE',
+        'risk_points' => 100,
+        'severity' => FraudSeverity::High,
+        'description' => 'Verified correction race signal',
+        'status' => FraudSignalStatus::Detected,
+        'detected_at' => $requestedAt,
+    ]);
+
     return [
         'affiliate_id' => (string) $affiliate->getKey(),
         'source_id' => $posted->id,
+        'signal_id' => (string) $signal->getKey(),
     ];
 }
 
@@ -474,10 +487,40 @@ test('verified service correction serializes after a source-first fraud review h
                 app(ConversionInspectionReader::class)->lock($fixture['source_id'], $connectionIdentity);
                 EngineRace::publishDatabasePid($workdir . '/holder.pid');
                 EngineRace::awaitBlockedPeer($workdir . '/corrector.pid');
-                app(AffiliateProfileReader::class)->lock($fixture['affiliate_id'], $connectionIdentity, includeGlobal: true);
+
+                DB::statement("SET LOCAL lock_timeout = '1000'");
+
+                try {
+                    app(AffiliateProfileReader::class)->lock($fixture['affiliate_id'], $connectionIdentity, includeGlobal: true);
+                    $affiliateLocked = true;
+                } catch (QueryException) {
+                    $affiliateLocked = false;
+                }
+
+                if (! $affiliateLocked) {
+                    DB::rollBack();
+
+                    return ['held' => true, 'affiliate_locked' => false, 'review_ok' => false];
+                }
+
+                DB::statement("SET LOCAL lock_timeout = '0'");
+
+                $review = app(FraudReviewApi::class)->execute(
+                    $fixture['signal_id'],
+                    FraudSignalStatus::Confirmed,
+                    (string) Str::uuid(),
+                    null,
+                    false,
+                );
+
                 DB::commit();
 
-                return ['held' => true];
+                return [
+                    'held' => true,
+                    'affiliate_locked' => true,
+                    'review_ok' => true,
+                    'review_rejection_error' => $review->linkedRejectionError,
+                ];
             } catch (Throwable $exception) {
                 DB::rollBack();
 
@@ -504,8 +547,12 @@ test('verified service correction serializes after a source-first fraud review h
     ]);
 
     expect($results['holder']['held'] ?? null)->toBeTrue()
+        ->and($results['holder']['affiliate_locked'] ?? null)->toBeTrue()
+        ->and($results['holder']['review_ok'] ?? null)->toBeTrue()
+        ->and($results['holder']['review_rejection_error'] ?? null)->toBeNull()
         ->and($results['corrector']['ok'] ?? null)->toBeTrue()
         ->and($results['corrector']['commission_minor'] ?? null)->toBe(-150)
+        ->and(AffiliateFraudSignal::query()->findOrFail($fixture['signal_id'])->status)->toBe(FraudSignalStatus::Confirmed)
         ->and(AffiliateConversion::query()->count())->toBe(2)
         ->and((int) AffiliateConversion::query()->sum('value_minor'))->toBe(3000);
 });
