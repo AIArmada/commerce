@@ -23,6 +23,7 @@ use AIArmada\Affiliates\Features\Identity\Api\ConversionBeneficiary;
 use AIArmada\Affiliates\Features\Identity\Api\ConversionBeneficiaryReader;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramReferenceReader;
 use AIArmada\Affiliates\Features\Programs\Api\TrackingProgramGuard;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -158,8 +159,10 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
         $sharerUserId = $this->mergedValue($provenance, $payload, $attribution, 'sharer_user_id');
         $actorUserId = $this->mergedValue($provenance, $payload, $attribution, 'actor_user_id');
 
+        $beneficiaryOwner = OwnerContext::fromTypeAndId($affiliate->reference->ownerType, $affiliate->reference->ownerId);
+
         /** @var array{disposition: AffiliateOutcomeDisposition, conversion_id: string} $committed */
-        $committed = $connection->transaction(function () use (
+        $committed = OwnerContext::withOwner($beneficiaryOwner, fn (): array => $connection->transaction(function () use (
             $connection,
             $affiliate,
             $attribution,
@@ -328,7 +331,7 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
                 'disposition' => $rejected ? AffiliateOutcomeDisposition::Rejected : AffiliateOutcomeDisposition::Created,
                 'conversion_id' => (string) $conversion->getKey(),
             ];
-        }, 3);
+        }, 3));
 
         $stored = AffiliateConversion::query()->whereKey($committed['conversion_id'])->firstOrFail();
         $result = new AffiliateOutcomeResult(
