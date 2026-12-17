@@ -55,6 +55,10 @@
         </x-filament::section>
     @endif
 
+    @if(! empty($reportData['summary']['observed_until']))
+        <div class="mt-4 text-sm text-gray-500">Observed until: {{ $reportData['summary']['observed_until'] }}</div>
+    @endif
+
     @if(! empty($reportData['summary']['conversion']))
         <x-filament::section class="mt-6">
             <x-slot name="heading">Exchange-rate evidence</x-slot>

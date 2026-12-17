@@ -53,6 +53,8 @@ describe('PerformanceBonusQueries', function (): void {
                 ],
             ];
 
+            $this->mock(PerformanceBonusCalculation::class)->shouldReceive('calculatePerformanceBonuses')->once()->andReturn($bonuses);
+
             expect(app(PerformanceBonusPosting::class)->award($bonuses))->toBe(1)
                 ->and(app(PerformanceBonusPosting::class)->award($bonuses))->toBe(0)
                 ->and(AffiliateConversion::where('affiliate_id', $this->affiliate->id)->count())->toBe(1);
@@ -79,6 +81,8 @@ describe('PerformanceBonusQueries', function (): void {
                     'metrics' => ['period' => '2026-07', 'position' => 1, 'observed_from' => CarbonImmutable::parse('2026-07-01')->startOfMonth()->format('Y-m-d\TH:i:s.uP'), 'observed_until' => CarbonImmutable::parse('2026-07-01')->endOfMonth()->format('Y-m-d\TH:i:s.uP')],
                 ],
             ];
+
+            $this->mock(PerformanceBonusCalculation::class)->shouldReceive('calculatePerformanceBonuses')->once()->andReturn($bonuses);
 
             expect(app(PerformanceBonusPosting::class)->award($bonuses))->toBe(1);
 
@@ -470,7 +474,7 @@ test('lists distinct awarded bonus types without including ordinary conversions'
     ]);
 });
 
-it('preserves accepted denomination when the affiliate currency changes', function (): void {
+it('preserves posted denomination when the affiliate currency changes', function (): void {
     $bonus = [
         'affiliate_id' => $this->affiliate->id,
         'bonus_type' => 'top_performer',
@@ -479,9 +483,12 @@ it('preserves accepted denomination when the affiliate currency changes', functi
         'reason' => 'Accepted denomination',
         'metrics' => ['period' => '2026-07', 'position' => 1, 'observed_from' => CarbonImmutable::parse('2026-07-01')->startOfMonth()->format('Y-m-d\TH:i:s.uP'), 'observed_until' => CarbonImmutable::parse('2026-07-01')->endOfMonth()->format('Y-m-d\TH:i:s.uP')],
     ];
+    $this->mock(PerformanceBonusCalculation::class)->shouldReceive('calculatePerformanceBonuses')->once()->andReturn([$bonus]);
+    expect(app(PerformanceBonusPosting::class)->award([$bonus]))->toBe(1);
+
     $this->affiliate->update(['currency' => 'JPY']);
 
-    expect(app(PerformanceBonusPosting::class)->award([$bonus]))->toBe(1)
+    expect(app(PerformanceBonusPosting::class)->award([$bonus]))->toBe(0)
         ->and(AffiliateConversion::query()->whereNotNull('performance_bonus_key')->sole()->commission_currency)->toBe('USD');
 });
 
@@ -535,6 +542,7 @@ it('rolls back the full ranked batch when a recipient becomes ineligible and sto
         ['affiliate_id' => $this->affiliate->id, 'bonus_type' => 'top_performer', 'amount_minor' => 5000, 'currency' => 'USD', 'reason' => 'First', 'metrics' => $metrics + ['position' => 1]],
         ['affiliate_id' => $other->id, 'bonus_type' => 'top_performer', 'amount_minor' => 3000, 'currency' => 'JPY', 'reason' => 'Second', 'metrics' => $metrics + ['position' => 2]],
     ];
+    $this->mock(PerformanceBonusCalculation::class)->shouldReceive('calculatePerformanceBonuses')->twice()->andReturn($batch);
     $posting = app(PerformanceBonusPosting::class);
 
     expect(fn (): int => $posting->award($batch))->toThrow(FinancialValuationUnavailable::class)
@@ -575,6 +583,11 @@ it('cannot post a stale partial-month preview even after that month closes', fun
         ->and(AffiliateConversion::query()->whereNotNull('performance_bonus_key')->count())->toBe(0);
 
     $bonus['metrics']['observed_until'] = $to->format('Y-m-d\TH:i:s.uP');
+
+    if ($type === 'top_performer') {
+        $this->mock(PerformanceBonusCalculation::class)->shouldReceive('calculatePerformanceBonuses')->once()->andReturn([$bonus]);
+    }
+
     $posting = app(PerformanceBonusPosting::class);
 
     expect($posting->award([$bonus]))->toBe(1)
@@ -621,6 +634,7 @@ it('posts and replays tenant bonuses when automatic owner assignment is disabled
             ],
         ];
 
+        $this->mock(PerformanceBonusCalculation::class)->shouldReceive('calculatePerformanceBonuses')->once()->andReturn([$bonus]);
         $posting = app(PerformanceBonusPosting::class);
         expect($posting->award([$bonus]))->toBe(1)
             ->and($posting->award([$bonus]))->toBe(0);
@@ -712,3 +726,46 @@ it('uses the affiliate default for blank leaderboard currencies without requirin
         ->and($leaderboard[0]['total_conversions'])->toBe(2)
         ->and($leaderboard[0]['avg_order_value'])->toBe(1000.0);
 })->with(['', '   ']);
+
+it('requires the complete authoritative ranked batch before freezing a closed month', function (): void {
+    AffiliateBonusSettings::fake([
+        'topPerformerEnabled' => true, 'topPerformerMinRevenue' => 0,
+        'topPerformerMinRevenueCurrency' => 'USD', 'topPerformerPositions' => [1 => 5000, 2 => 0, 3 => 1000],
+    ]);
+    $from = CarbonImmutable::now()->startOfMonth()->subMonth();
+    $affiliates = [$this->affiliate];
+
+    foreach ([2, 3] as $position) {
+        $affiliates[] = Affiliate::create([
+            'code' => 'PERF-COMPLETE-' . $position, 'name' => 'Candidate ' . $position,
+            'status' => Active::class, 'commission_type' => CommissionType::Percentage,
+            'commission_rate' => 1000, 'currency' => 'USD',
+        ]);
+    }
+
+    foreach ($affiliates as $index => $affiliate) {
+        AffiliateConversion::create([
+            'affiliate_id' => $affiliate->id, 'affiliate_code' => $affiliate->code,
+            'order_reference' => 'PERF-COMPLETE-' . $index, 'commission_currency' => 'USD',
+            'value_minor' => 30000 - $index * 10000, 'commission_minor' => 1000,
+            'status' => ApprovedConversion::class, 'occurred_at' => $from->addDay(),
+        ]);
+    }
+
+    $batch = app(PerformanceBonusCalculation::class)->calculatePerformanceBonuses('top_performer', $from, $from->endOfMonth());
+    $posting = app(PerformanceBonusPosting::class);
+    expect(array_column(array_column($batch, 'metrics'), 'position'))->toBe([1, 3])
+        ->and(fn (): int => $posting->award([$batch[0]]))->toThrow(FinancialValuationUnavailable::class)
+        ->and(AffiliateConversion::query()->whereNotNull('performance_bonus_key')->count())->toBe(0);
+
+    $forged = $batch;
+    $forged[1]['amount_minor']++;
+    expect(fn (): int => $posting->award($forged))->toThrow(FinancialValuationUnavailable::class)
+        ->and(AffiliateConversion::query()->whereNotNull('performance_bonus_key')->count())->toBe(0);
+
+    expect($posting->award(array_reverse($batch)))->toBe(2)
+        ->and($posting->award($batch))->toBe(0);
+    $awards = AffiliateConversion::query()->whereNotNull('performance_bonus_key')->get();
+    expect($awards)->toHaveCount(2)
+        ->and(array_column($awards->firstOrFail()->metadata['ranking_outcome']['awards'], 'position'))->toBe([1, 3]);
+});

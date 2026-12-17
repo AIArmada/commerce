@@ -7,6 +7,7 @@ use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\States\Active;
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
+use AIArmada\CommerceSupport\Settings\ExchangeRateSettings;
 use AIArmada\FilamentAffiliates\Features\Reporting\EntryPoints\Filament\Widgets\AffiliateStatsWidget;
 use AIArmada\FilamentAffiliates\Features\Reporting\EntryPoints\Filament\Widgets\PerformanceOverviewWidget;
 use AIArmada\FilamentAffiliates\Features\Reporting\Queries\AffiliateStatsAggregator;
@@ -179,7 +180,7 @@ it('PerformanceOverviewWidget refuses to trend mixed-currency revenue without ra
 
     $totals = (new ReflectionMethod(PerformanceOverviewWidget::class, 'computeStats'))->invoke($widget, null);
     expect($totals['this_month_revenue'])->toBeNull()
-        ->and($totals['last_month_revenue'])->toBeNull()
+        ->and($totals['last_month_revenue'])->toBe(0)
         ->and($totals['this_month_commission'])->toBeNull();
 });
 
@@ -192,4 +193,49 @@ it('RealTimeActivityWidget shows neutral reference semantics', function (): void
         ->toContain("->label('Reference')")
         ->toContain("TextColumn::make('value_minor')")
         ->toContain("->label('Value')");
+});
+
+it('PerformanceOverviewWidget retains live totals without historical rates and withholds only the trend', function (): void {
+    Carbon::setTestNow('2026-03-31 12:00:00');
+    config(['affiliates.currency.default' => 'USD']);
+    (new ExchangeRateSettings(['base' => 'USD', 'rates' => ['MYR' => 5.0], 'history' => []]))->save();
+    $affiliate = Affiliate::create([
+        'code' => 'PERF-LIVE-' . Str::uuid(),
+        'name' => 'Performance Affiliate',
+        'status' => Active::class,
+        'commission_type' => 'percentage',
+        'commission_rate' => 500,
+        'currency' => 'USD',
+    ]);
+
+    foreach ([
+        ['2026-03-31 10:00:00', 'USD', 100],
+        ['2026-03-31 11:00:00', 'MYR', 500],
+        ['2026-02-28 12:00:00', 'MYR', 500],
+        ['2026-03-31 18:00:00', 'USD', 1000],
+    ] as $index => [$date, $currency, $amount]) {
+        AffiliateConversion::create([
+            'affiliate_id' => $affiliate->getKey(),
+            'affiliate_code' => $affiliate->code,
+            'external_reference' => 'PERF-LIVE-' . $index,
+            'value_minor' => $amount,
+            'commission_minor' => $amount,
+            'commission_currency' => $currency,
+            'status' => ApprovedConversion::class,
+            'occurred_at' => Carbon::parse($date),
+        ]);
+    }
+
+    OwnerCache::forget(null, 'filament-affiliates.performance-overview');
+    $widget = new PerformanceOverviewWidget;
+    $totals = (new ReflectionMethod(PerformanceOverviewWidget::class, 'computeStats'))->invoke($widget, null);
+    $stats = (new ReflectionMethod(PerformanceOverviewWidget::class, 'getStats'))->invoke($widget);
+
+    expect($totals['this_month_conversions'])->toBe(2)
+        ->and($totals['last_month_conversions'])->toBe(1)
+        ->and($totals['this_month_revenue'])->toBe(200)
+        ->and($totals['this_month_commission'])->toBe(200)
+        ->and($totals['last_month_revenue'])->toBeNull()
+        ->and($totals['converted'])->toBeTrue()
+        ->and($stats[1]->getDescription())->toBe('Last month valuation unavailable');
 });
