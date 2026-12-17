@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 use AIArmada\AffiliateNetwork\Contracts\CommercialAgreementAuthorizer;
 use AIArmada\AffiliateNetwork\Data\AgreementStatus;
-use AIArmada\AffiliateNetwork\Drivers\DenyCommercialAgreementAuthorizer;
 use AIArmada\AffiliateNetwork\Data\PayoutOperator;
 use AIArmada\AffiliateNetwork\Data\SettlementResponsibility;
+use AIArmada\AffiliateNetwork\Drivers\DenyCommercialAgreementAuthorizer;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\AcceptOfferAgreement;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\ProposeOfferAgreement;

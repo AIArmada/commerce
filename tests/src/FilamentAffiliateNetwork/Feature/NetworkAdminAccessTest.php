@@ -12,7 +12,6 @@ use AIArmada\FilamentAffiliateNetwork\Features\Sites\EntryPoints\Filament\Action
 use AIArmada\FilamentAffiliateNetwork\Features\Sites\EntryPoints\Filament\Resources\AffiliateSiteResource;
 use AIArmada\FilamentAffiliateNetwork\Features\Sites\EntryPoints\Filament\Resources\AffiliateSiteResource\Pages\ListAffiliateSites;
 use AIArmada\FilamentAffiliateNetwork\Platform\NetworkAdminAccess;
-use Filament\Actions\Testing\TestAction;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Livewire;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -58,7 +57,7 @@ it('denies a mounted site action after network admin authorization is revoked', 
 
     Gate::define('affiliate-network.admin', fn (): bool => false);
 
-    $component->callAction(TestAction::make('suspend')->table($site))->assertForbidden();
+    $component->assertTableActionHidden('suspend', $site);
 
     expect($site->fresh()->status)->toBe(SiteStatus::Verified);
 });
