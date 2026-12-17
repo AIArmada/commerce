@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Affiliates\Contracts\FinancialRevenueRateProvider;
+use AIArmada\Affiliates\Enums\MembershipStatus;
 use AIArmada\Affiliates\Enums\ProgramStatus;
 use AIArmada\Affiliates\Exceptions\FinancialValuationUnavailable;
 use AIArmada\Affiliates\Features\Attribution\Api\CartAttribution;
@@ -15,7 +16,9 @@ use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Fraud\Api\FraudApi;
 use AIArmada\Affiliates\Features\Fraud\Api\FraudAssessment;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicyAdministration;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
+use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
 use AIArmada\Affiliates\States\Active;
 use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\Orders\Events\CommissionAttributionRequired;
@@ -601,4 +604,134 @@ it('defers mixed-currency commission posting atomically and replays accepted obl
         ->and(AffiliateConversion::query()->where('external_reference', 'FX-POSTING-ORDER')->count())->toBe(1)
         ->and(AffiliateConversion::query()->where('external_reference', 'FX-POSTING-ORDER')->sole()->commission_minor)->toBe(2500)
         ->and($promotion->refresh()->current_uses)->toBe(1);
+});
+
+it('preserves the engine arbitration winner when policy acceptance is missing', function (): void {
+    $affiliate = Affiliate::create([
+        'code' => 'ORDER-POLICY-REJECT',
+        'name' => 'Order Policy Reject Affiliate',
+        'status' => Active::class,
+        'commission_type' => 'percentage',
+        'commission_rate' => 1000,
+        'currency' => 'MYR',
+    ]);
+    $program = AffiliateProgram::create([
+        'name' => 'Order Policy Reject Program',
+        'slug' => 'order-policy-reject',
+        'status' => ProgramStatus::Active,
+        'commission_type' => 'percentage',
+        'default_commission_rate_basis_points' => 1000,
+        'currency' => 'MYR',
+    ]);
+    AffiliateProgramMembership::create([
+        'affiliate_id' => (string) $affiliate->getKey(),
+        'program_id' => (string) $program->getKey(),
+        'status' => MembershipStatus::Approved,
+        'applied_at' => CarbonImmutable::now()->subDays(30),
+        'approved_at' => CarbonImmutable::now()->subDays(29),
+    ]);
+
+    $policies = app(ProgramPolicyAdministration::class);
+    $versionId = $policies->createDraft((string) $program->getKey(), [
+        'commission_type' => 'percentage',
+        'commission_value' => 2000,
+        'require_acceptance' => true,
+    ]);
+    $policies->activate($versionId, CarbonImmutable::now()->subDay());
+
+    $cart = app('cart')->getCurrentCart();
+    app(CartAttribution::class)->attach((string) $affiliate->getKey(), $cart);
+    $cart->add('order-policy-item', 'Order policy item', 100.00, 1);
+
+    $order = Order::factory()->paid()->create([
+        'order_number' => 'ORD-POLICY-REJECT-001',
+        'subtotal' => 10000,
+        'grand_total' => 10000,
+        'currency' => 'MYR',
+        'metadata' => [
+            'cart_id' => $cart->getId(),
+            'affiliate_program_id' => (string) $program->getKey(),
+            'network_touch_at' => CarbonImmutable::now()->subHour()->toIso8601String(),
+        ],
+    ]);
+
+    event(new CommissionAttributionRequired($order));
+
+    $metadata = $order->fresh()->metadata;
+
+    expect(AffiliateConversion::query()->count())->toBe(0)
+        ->and($metadata['attribution_winner'] ?? null)->toBe('engine')
+        ->and($metadata['attribution_decision_reason'] ?? null)->toBe('last_touch')
+        ->and($metadata['attribution_policy_rejection']['policy_version_id'] ?? null)->toBe($versionId)
+        ->and($metadata['attribution_policy_rejection']['affiliate_id'] ?? null)->toBe((string) $affiliate->getKey())
+        ->and($metadata['attribution_policy_rejection']['reason'] ?? null)->toBe('program_policy_acceptance_required');
+});
+
+it('posts order commission at policy terms when acceptance precedes the purchase', function (): void {
+    $affiliate = Affiliate::create([
+        'code' => 'ORDER-POLICY-ACCEPT',
+        'name' => 'Order Policy Accept Affiliate',
+        'status' => Active::class,
+        'commission_type' => 'percentage',
+        'commission_rate' => 1000,
+        'currency' => 'MYR',
+    ]);
+    $program = AffiliateProgram::create([
+        'name' => 'Order Policy Accept Program',
+        'slug' => 'order-policy-accept',
+        'status' => ProgramStatus::Active,
+        'commission_type' => 'percentage',
+        'default_commission_rate_basis_points' => 1000,
+        'currency' => 'MYR',
+    ]);
+    AffiliateProgramMembership::create([
+        'affiliate_id' => (string) $affiliate->getKey(),
+        'program_id' => (string) $program->getKey(),
+        'status' => MembershipStatus::Approved,
+        'applied_at' => CarbonImmutable::now()->subDays(30),
+        'approved_at' => CarbonImmutable::now()->subDays(29),
+    ]);
+
+    $policies = app(ProgramPolicyAdministration::class);
+    $versionId = $policies->createDraft((string) $program->getKey(), [
+        'commission_type' => 'percentage',
+        'commission_value' => 2000,
+        'require_acceptance' => true,
+    ]);
+    $policies->activate($versionId, CarbonImmutable::now()->subDay());
+
+    CarbonImmutable::setTestNow(CarbonImmutable::now()->subHour());
+
+    try {
+        $policies->accept((string) $program->getKey(), $versionId, (string) $affiliate->getKey(), (string) $affiliate->getKey(), 'portal');
+    } finally {
+        CarbonImmutable::setTestNow(null);
+    }
+
+    $cart = app('cart')->getCurrentCart();
+    app(CartAttribution::class)->attach((string) $affiliate->getKey(), $cart);
+    $cart->add('order-policy-accept-item', 'Order policy accept item', 100.00, 1);
+
+    $order = Order::factory()->paid()->create([
+        'order_number' => 'ORD-POLICY-ACCEPT-001',
+        'paid_at' => CarbonImmutable::now(),
+        'subtotal' => 10000,
+        'grand_total' => 10000,
+        'currency' => 'MYR',
+        'metadata' => [
+            'cart_id' => $cart->getId(),
+            'affiliate_program_id' => (string) $program->getKey(),
+            'network_touch_at' => CarbonImmutable::now()->subHour()->toIso8601String(),
+        ],
+    ]);
+
+    event(new CommissionAttributionRequired($order));
+
+    $conversion = AffiliateConversion::query()->sole();
+    $metadata = $order->fresh()->metadata;
+
+    expect($conversion->commission_minor)->toBe(2000)
+        ->and($conversion->program_policy_version_id)->toBe($versionId)
+        ->and($metadata['attribution_winner'] ?? null)->toBe('engine')
+        ->and($metadata['attribution_policy_rejection'] ?? null)->toBeNull();
 });

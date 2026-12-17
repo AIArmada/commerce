@@ -17,6 +17,7 @@ use AIArmada\AffiliateNetwork\Events\NetworkConversionRecorded;
 use AIArmada\AffiliateNetwork\Events\OfferCreated;
 use AIArmada\AffiliateNetwork\Events\OfferUpdated;
 use AIArmada\AffiliateNetwork\Exceptions\CommercialEventConflict;
+use AIArmada\AffiliateNetwork\Exceptions\ProgramPolicyAcceptanceRequired;
 use AIArmada\AffiliateNetwork\Features\Attribution\Actions\AssignOfferCoupon;
 use AIArmada\AffiliateNetwork\Features\Attribution\Actions\CreateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Attribution\Actions\RevokeOfferCoupon;
@@ -34,6 +35,8 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Actions\PostConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\RecordIntegrationSignal;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\RunSiteIntegrationHealth;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\IntegrationHealthSignal;
+use AIArmada\AffiliateNetwork\Features\Ledger\Models\MerchantFundingReservation;
+use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Queries\IntegrationHealthQuery;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\Affiliates\Contracts\MerchantLedger;
@@ -49,6 +52,7 @@ use AIArmada\Affiliates\Features\Identity\Api\AffiliateRemoval;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramParticipationAdministration;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramParticipationScope;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicyAdministration;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
@@ -398,6 +402,128 @@ test('managed promotion assets retain the issuing grant across merchant and crea
         ->and($leg->fee_bp)->toBe(2000)
         ->and($leg->fee_minor)->toBe(200)
         ->and($leg->payout_minor)->toBe(800);
+
+    $policyVersionId = OwnerContext::withOwner($merchant, fn (): string => app(ProgramPolicyAdministration::class)->createDraft($program->id, [
+        'commission_type' => 'percentage',
+        'commission_value' => 2000,
+        'require_acceptance' => true,
+    ]));
+    OwnerContext::withOwner($merchant, fn () => app(ProgramPolicyAdministration::class)->activate($policyVersionId, $occurredAt->subDays(2)));
+
+    $policyRedemption = new VerifiedManagedRedemption('test-provider', 'delegated-policy-redemption', 'delegated-policy-evidence', $coupon->canonical_promotion_code_id, $site->id, $program->id, $affiliate->id, 'DELEGATED-POLICY-1', 'purchase', 10000, 'MYR', $occurredAt, $occurredAt);
+    $policyEvent = new VerifiedManagedEvent('test-source', 'delegated-policy-event', $site->id, 'DELEGATED-POLICY-1', 'purchase', 10000, 'MYR', $occurredAt, null, null, $policyRedemption->evidenceReference);
+    $verifyEvent($policyEvent);
+
+    $legCountBeforePolicy = NetworkConversionLeg::query()->withoutGlobalScopes()->count();
+    $reservationCountBeforePolicy = MerchantFundingReservation::query()->withoutOwnerScope()->count();
+
+    expect(fn () => OwnerContext::withOwner($creator, fn () => app(PostConversionLeg::class)->execute(
+        $offer->id,
+        $affiliate->id,
+        10000,
+        'MYR',
+        'DELEGATED-POLICY-1',
+        couponCode: $coupon->code,
+        siteId: $site->id,
+        occurredAt: $occurredAt,
+        redemption: $policyRedemption,
+        sourceEvidence: $policyEvent,
+    )))->toThrow(ProgramPolicyAcceptanceRequired::class)
+        ->and(NetworkConversionLeg::query()->withoutGlobalScopes()->count())->toBe($legCountBeforePolicy)
+        ->and(MerchantFundingReservation::query()->withoutOwnerScope()->count())->toBe($reservationCountBeforePolicy);
+
+    CarbonImmutable::setTestNow($occurredAt);
+
+    try {
+        OwnerContext::withOwner($creator, fn () => app(ProgramPolicyAdministration::class)->accept($program->id, $policyVersionId, $affiliate->id, $affiliate->id, 'portal', $scope));
+    } finally {
+        CarbonImmutable::setTestNow(null);
+    }
+
+    $verifyEvent($policyEvent);
+
+    $policyLeg = OwnerContext::withOwner($creator, fn () => app(PostConversionLeg::class)->execute(
+        $offer->id,
+        $affiliate->id,
+        10000,
+        'MYR',
+        'DELEGATED-POLICY-1',
+        couponCode: $coupon->code,
+        siteId: $site->id,
+        occurredAt: $occurredAt,
+        redemption: $policyRedemption,
+        sourceEvidence: $policyEvent,
+    ));
+
+    expect($policyLeg->status)->toBe(LegStatus::Posted)
+        ->and($policyLeg->payout_minor)->toBeGreaterThan(0);
+
+    $verifyEvent($policyEvent);
+
+    $policyReplay = OwnerContext::withOwner($creator, fn () => app(PostConversionLeg::class)->execute(
+        $offer->id,
+        $affiliate->id,
+        10000,
+        'MYR',
+        'DELEGATED-POLICY-1',
+        couponCode: $coupon->code,
+        siteId: $site->id,
+        occurredAt: $occurredAt,
+        redemption: $policyRedemption,
+        sourceEvidence: $policyEvent,
+    ));
+
+    expect($policyReplay->id)->toBe($policyLeg->id)
+        ->and(NetworkConversionLeg::query()->withoutGlobalScopes()->count())->toBe($legCountBeforePolicy + 1);
+
+    $lateVersionId = OwnerContext::withOwner($merchant, fn (): string => app(ProgramPolicyAdministration::class)->createDraft($program->id, [
+        'commission_type' => 'percentage',
+        'commission_value' => 2000,
+        'require_acceptance' => true,
+    ]));
+    OwnerContext::withOwner($merchant, fn () => app(ProgramPolicyAdministration::class)->activate($lateVersionId, $occurredAt->subDay()));
+
+    $lateRedemption = new VerifiedManagedRedemption('test-provider', 'delegated-late-redemption', 'delegated-late-evidence', $coupon->canonical_promotion_code_id, $site->id, $program->id, $affiliate->id, 'DELEGATED-POLICY-2', 'purchase', 10000, 'MYR', $occurredAt, $occurredAt);
+    $lateEvent = new VerifiedManagedEvent('test-source', 'delegated-late-event', $site->id, 'DELEGATED-POLICY-2', 'purchase', 10000, 'MYR', $occurredAt, null, null, $lateRedemption->evidenceReference);
+    $verifyEvent($lateEvent);
+
+    expect(fn () => OwnerContext::withOwner($creator, fn () => app(PostConversionLeg::class)->execute(
+        $offer->id,
+        $affiliate->id,
+        10000,
+        'MYR',
+        'DELEGATED-POLICY-2',
+        couponCode: $coupon->code,
+        siteId: $site->id,
+        occurredAt: $occurredAt,
+        redemption: $lateRedemption,
+        sourceEvidence: $lateEvent,
+    )))->toThrow(ProgramPolicyAcceptanceRequired::class);
+
+    CarbonImmutable::setTestNow($occurredAt->addHour());
+
+    try {
+        OwnerContext::withOwner($creator, fn () => app(ProgramPolicyAdministration::class)->accept($program->id, $lateVersionId, $affiliate->id, $affiliate->id, 'portal', $scope));
+    } finally {
+        CarbonImmutable::setTestNow(null);
+    }
+
+    $verifyEvent($lateEvent);
+
+    expect(fn () => OwnerContext::withOwner($creator, fn () => app(PostConversionLeg::class)->execute(
+        $offer->id,
+        $affiliate->id,
+        10000,
+        'MYR',
+        'DELEGATED-POLICY-2',
+        couponCode: $coupon->code,
+        siteId: $site->id,
+        occurredAt: $occurredAt,
+        redemption: $lateRedemption,
+        sourceEvidence: $lateEvent,
+    )))->toThrow(ProgramPolicyAcceptanceRequired::class)
+        ->and(NetworkConversionLeg::query()->withoutGlobalScopes()->count())->toBe($legCountBeforePolicy + 1)
+        ->and(MerchantFundingReservation::query()->withoutOwnerScope()->count())->toBe($reservationCountBeforePolicy + 1);
 
     expect(fn () => app(MerchantLedger::class)->postExternalConversion(new ExternalConversion(
         source: 'marketplace',

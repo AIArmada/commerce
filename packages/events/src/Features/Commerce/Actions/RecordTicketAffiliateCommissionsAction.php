@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Events\Features\Commerce\Actions;
 
 use AIArmada\Affiliates\Data\AffiliateConversionData;
+use AIArmada\Affiliates\Exceptions\ProgramPolicyAcceptanceRequired;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use AIArmada\Affiliates\Features\Conversions\Api\CartConversionRecording;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
@@ -298,37 +299,42 @@ final readonly class RecordTicketAffiliateCommissionsAction
                 }
 
                 $externalReference = sprintf('ticket:%s:registration:%s', $order->getKey(), $registrationId);
-                $conversion = $this->recordAffiliateConversion->recordFrozen(
-                    $cart,
-                    (string) $attribution->getKey(),
-                    [
-                        'idempotency_key' => hash('sha256', $externalReference),
-                        'affiliate_id' => $affiliateId,
-                        'affiliate_program_id' => $programId,
-                        'external_reference' => $externalReference,
-                        'conversion_type' => 'purchase',
-                        'subtotal' => $netAmount,
-                        'total' => $netAmount,
-                        'commission_currency' => (string) ($orderItem->currency ?: $order->currency),
-                        'subject_type' => $registrationModel,
-                        'subject_key' => $registrationId,
-                        'subject_id' => $registrationId,
-                        'source_ref' => $externalReference,
-                        'origin' => 'event_ticket_checkout',
-                        'occurred_at' => $occurredAt,
-                        'metadata' => [
-                            'order_id' => (string) $order->getKey(),
-                            'order_item_id' => (string) $orderItem->getKey(),
-                            'registration_id' => $registrationId,
-                            'commission_basis' => 'paid_line_net_after_discount_excluding_tax',
-                            'line_unit_price_minor' => (int) $orderItem->unit_price,
-                            'line_quantity' => (int) $orderItem->quantity,
-                            'line_discount_minor' => (int) ($orderItem->discount_amount ?? 0),
-                            'line_tax_minor_excluded' => (int) ($orderItem->tax_amount ?? 0),
-                            'registration_net_minor' => $netAmount,
+
+                try {
+                    $conversion = $this->recordAffiliateConversion->recordFrozen(
+                        $cart,
+                        (string) $attribution->getKey(),
+                        [
+                            'idempotency_key' => hash('sha256', $externalReference),
+                            'affiliate_id' => $affiliateId,
+                            'affiliate_program_id' => $programId,
+                            'external_reference' => $externalReference,
+                            'conversion_type' => 'purchase',
+                            'subtotal' => $netAmount,
+                            'total' => $netAmount,
+                            'commission_currency' => (string) ($orderItem->currency ?: $order->currency),
+                            'subject_type' => $registrationModel,
+                            'subject_key' => $registrationId,
+                            'subject_id' => $registrationId,
+                            'source_ref' => $externalReference,
+                            'origin' => 'event_ticket_checkout',
+                            'occurred_at' => $occurredAt,
+                            'metadata' => [
+                                'order_id' => (string) $order->getKey(),
+                                'order_item_id' => (string) $orderItem->getKey(),
+                                'registration_id' => $registrationId,
+                                'commission_basis' => 'paid_line_net_after_discount_excluding_tax',
+                                'line_unit_price_minor' => (int) $orderItem->unit_price,
+                                'line_quantity' => (int) $orderItem->quantity,
+                                'line_discount_minor' => (int) ($orderItem->discount_amount ?? 0),
+                                'line_tax_minor_excluded' => (int) ($orderItem->tax_amount ?? 0),
+                                'registration_net_minor' => $netAmount,
+                            ],
                         ],
-                    ],
-                );
+                    );
+                } catch (ProgramPolicyAcceptanceRequired) {
+                    continue;
+                }
 
                 if ($conversion instanceof AffiliateConversionData) {
                     $recorded[] = $registrationId;
