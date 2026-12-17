@@ -7,17 +7,19 @@ namespace AIArmada\Affiliates\Features\Programs\Actions;
 use AIArmada\Affiliates\Enums\CommissionType;
 use AIArmada\Affiliates\Features\Commissions\Api\CommissionRatePolicyReader;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateLifecycleReader;
+use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramMembershipReader;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramParticipationReader;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramParticipationScope;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicyAdministration;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliatePolicyAcceptance;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
-use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
-use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramParticipationGrant;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramPolicyVersion;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use LogicException;
 
@@ -135,15 +137,15 @@ final readonly class AdministerProgramPolicy implements ProgramPolicyAdministrat
         }, attempts: 3);
     }
 
-    public function accept(string $programId, string $policyVersionId, string $affiliateId, string $actorId, ?string $source = null): void
+    public function accept(string $programId, string $policyVersionId, string $affiliateId, string $actorId, ?string $source = null, ?ProgramParticipationScope $participation = null): void
     {
-        if ($actorId !== $affiliateId) {
-            throw new LogicException('Program policy acceptance must be recorded by the accepting affiliate itself.');
+        if ($actorId !== $affiliateId || ! Str::isUuid($programId) || ! Str::isUuid($policyVersionId) || ! Str::isUuid($affiliateId)) {
+            throw new AuthorizationException('Program policy acceptance requires exact program, version and affiliate identities recorded by the accepting affiliate itself.');
         }
 
         $connection = (new AffiliatePolicyAcceptance)->getConnection();
 
-        $connection->transaction(function () use ($programId, $policyVersionId, $affiliateId, $actorId, $source): void {
+        $connection->transaction(function () use ($programId, $policyVersionId, $affiliateId, $actorId, $source, $participation): void {
             $program = AffiliateProgram::query()->withoutGlobalScopes()->whereKey($programId)->firstOrFail();
             $identity = app(AffiliateLifecycleReader::class)->findById($affiliateId);
 
@@ -151,20 +153,37 @@ final readonly class AdministerProgramPolicy implements ProgramPolicyAdministrat
                 throw new AuthorizationException('Program policy acceptance requires a verified affiliate identity.');
             }
 
-            if (OwnerContext::hasOverride()) {
+            if ($identity->reference->ownerType !== null) {
                 $caller = OwnerContext::resolve();
-                $callerType = $caller?->getMorphClass();
-                $callerId = $caller === null ? null : (string) $caller->getKey();
-                $matchesProgramOwner = $callerType === $program->owner_type && $callerId === ($program->owner_id === null ? null : (string) $program->owner_id);
-                $matchesAffiliateOwner = $callerType === $identity->reference->ownerType && $callerId === ($identity->reference->ownerId === null ? null : (string) $identity->reference->ownerId);
 
-                if (! $matchesProgramOwner && ! $matchesAffiliateOwner) {
-                    throw new AuthorizationException('Program policy acceptance requires the program owner or the accepting affiliate as caller.');
+                if ($caller === null || $caller->getMorphClass() !== $identity->reference->ownerType || (string) $caller->getKey() !== (string) $identity->reference->ownerId) {
+                    throw new AuthorizationException('Program policy acceptance must be called by the accepting affiliate owner.');
                 }
             }
 
             $programOwner = OwnerContext::fromTypeAndId($program->owner_type, $program->owner_id);
             $affiliateOwner = OwnerContext::fromTypeAndId($identity->reference->ownerType, $identity->reference->ownerId);
+            $delegated = ($program->owner_type !== $identity->reference->ownerType)
+                || (($program->owner_id === null ? null : (string) $program->owner_id) !== ($identity->reference->ownerId === null ? null : (string) $identity->reference->ownerId));
+
+            if ($delegated && $participation === null) {
+                throw new AuthorizationException('Delegated program policy acceptance requires an exact participation scope.');
+            }
+
+            app(AffiliateProfileReader::class)->lock($affiliateId, spl_object_id($connection));
+
+            if ($delegated) {
+                app(ProgramParticipationReader::class)->lockEligible($affiliateId, $programId, $participation, CarbonImmutable::now(), spl_object_id($connection));
+            } else {
+                $membership = OwnerContext::withOwner(
+                    $affiliateOwner,
+                    fn () => app(ProgramMembershipReader::class)->find($affiliateId, $programId),
+                );
+
+                if ($membership === null || ! $membership->active) {
+                    throw new LogicException('Program policy acceptance requires an active program membership.');
+                }
+            }
 
             $version = OwnerContext::withOwner($programOwner, fn (): AffiliateProgramPolicyVersion => AffiliateProgramPolicyVersion::query()
                 ->whereKey($policyVersionId)
@@ -177,45 +196,6 @@ final readonly class AdministerProgramPolicy implements ProgramPolicyAdministrat
             if (! in_array($version->status, ['active', 'superseded'], true)
                 || ($version->effective_until !== null && $version->effective_until->lessThanOrEqualTo($now))) {
                 throw new LogicException('Program policy acceptance requires published terms that have not expired.');
-            }
-
-            $membership = OwnerContext::withOwner(
-                $affiliateOwner,
-                fn () => app(ProgramMembershipReader::class)->find($affiliateId, $programId),
-            );
-
-            if ($membership === null || ! $membership->active) {
-                throw new LogicException('Program policy acceptance requires an active program membership.');
-            }
-
-            $delegated = ($program->owner_type !== $identity->reference->ownerType)
-                || (($program->owner_id === null ? null : (string) $program->owner_id) !== ($identity->reference->ownerId === null ? null : (string) $identity->reference->ownerId));
-
-            if ($delegated) {
-                $grant = AffiliateProgramParticipationGrant::query()
-                    ->withoutGlobalScopes()
-                    ->where('program_id', $programId)
-                    ->where('affiliate_id', $affiliateId)
-                    ->where('program_owner_type', $program->owner_type)
-                    ->where('program_owner_id', $program->owner_id)
-                    ->where('affiliate_owner_type', $identity->reference->ownerType)
-                    ->where('affiliate_owner_id', $identity->reference->ownerId)
-                    ->whereNull('revoked_at')
-                    ->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', CarbonImmutable::now()))
-                    ->first();
-
-                if ($grant === null) {
-                    throw new AuthorizationException('Delegated program policy acceptance requires an issued participation grant.');
-                }
-
-                $membershipModel = OwnerContext::withOwner($affiliateOwner, fn (): ?AffiliateProgramMembership => AffiliateProgramMembership::query()
-                    ->where('program_id', $programId)
-                    ->where('affiliate_id', $affiliateId)
-                    ->first());
-
-                if ($membershipModel === null || $membershipModel->participation_grant_id !== $grant->id) {
-                    throw new AuthorizationException('Delegated program policy acceptance requires a membership originating from the issued grant.');
-                }
             }
 
             $existing = OwnerContext::withOwner($programOwner, fn () => AffiliatePolicyAcceptance::query()

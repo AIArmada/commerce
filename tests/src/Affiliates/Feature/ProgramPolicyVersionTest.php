@@ -494,6 +494,14 @@ test('policy acceptance rejects forged callers and ungranted delegated actors', 
         )))->toThrow(AuthorizationException::class)
         ->and(AffiliatePolicyAcceptance::query()->withoutGlobalScopes()->where('affiliate_id', $affiliate->getKey())->exists())->toBeFalse();
 
+    expect(fn () => OwnerContext::withOwner($creator, fn () => $admin->accept(
+        (string) $program->getKey(),
+        $versionId,
+        (string) $affiliate->getKey(),
+        (string) $affiliate->getKey(),
+        'portal',
+    )))->toThrow(AuthorizationException::class);
+
     $grantId = OwnerContext::withOwner($merchant, fn (): string => app(ProgramParticipationAdministration::class)->issue(
         (string) $program->getKey(),
         (string) $affiliate->getKey(),
@@ -507,12 +515,13 @@ test('policy acceptance rejects forged callers and ungranted delegated actors', 
             ->update(['participation_grant_id' => $grantId]);
     });
 
-    OwnerContext::withOwner($merchant, fn () => $admin->accept(
+    OwnerContext::withOwner($creator, fn () => $admin->accept(
         (string) $program->getKey(),
         $versionId,
         (string) $affiliate->getKey(),
         (string) $affiliate->getKey(),
         'portal',
+        new ProgramParticipationScope('site-1', 'offer-1', 'operator-1'),
     ));
 
     expect(app(ProgramPolicyReader::class)->hasAccepted((string) $affiliate->getKey(), $versionId, CarbonImmutable::now()->addMinute()))->toBeTrue();

@@ -435,7 +435,7 @@ test('managed promotion assets retain the issuing grant across merchant and crea
     CarbonImmutable::setTestNow($occurredAt);
 
     try {
-        OwnerContext::withOwner($merchant, fn () => app(ProgramPolicyAdministration::class)->accept($program->id, $policyVersionId, $affiliate->id, $affiliate->id, 'portal'));
+        OwnerContext::withOwner($creator, fn () => app(ProgramPolicyAdministration::class)->accept($program->id, $policyVersionId, $affiliate->id, $affiliate->id, 'portal', $scope));
     } finally {
         CarbonImmutable::setTestNow(null);
     }
@@ -503,7 +503,7 @@ test('managed promotion assets retain the issuing grant across merchant and crea
     CarbonImmutable::setTestNow($occurredAt->addHour());
 
     try {
-        OwnerContext::withOwner($merchant, fn () => app(ProgramPolicyAdministration::class)->accept($program->id, $lateVersionId, $affiliate->id, $affiliate->id, 'portal'));
+        OwnerContext::withOwner($creator, fn () => app(ProgramPolicyAdministration::class)->accept($program->id, $lateVersionId, $affiliate->id, $affiliate->id, 'portal', $scope));
     } finally {
         CarbonImmutable::setTestNow(null);
     }
