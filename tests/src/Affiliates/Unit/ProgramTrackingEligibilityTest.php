@@ -2121,6 +2121,73 @@ test('explicit global attribution records from a tenant context', function (): v
     }
 });
 
+test('explicit foreign attribution is invisible to a tenant conversion', function (): void {
+    $previousOwnerEnabled = config('affiliates.owner.enabled');
+    $previousIncludeGlobal = config('affiliates.owner.include_global');
+    $previousAutoAssign = config('affiliates.owner.auto_assign_on_create');
+
+    config([
+        'affiliates.owner.enabled' => true,
+        'affiliates.owner.include_global' => true,
+        'affiliates.owner.auto_assign_on_create' => true,
+    ]);
+
+    try {
+        $ownerA = User::query()->create([
+            'name' => 'Foreign Attribution Owner A',
+            'email' => 'eligibility-foreign-a@example.com',
+            'password' => 'secret',
+        ]);
+        $ownerB = User::query()->create([
+            'name' => 'Foreign Attribution Owner B',
+            'email' => 'eligibility-foreign-b@example.com',
+            'password' => 'secret',
+        ]);
+
+        $affiliateB = OwnerContext::withOwner($ownerB, fn () => Affiliate::create([
+            'code' => 'ELIG-FOREIGN-B',
+            'name' => 'Foreign Attribution Affiliate',
+            'status' => Active::class,
+            'commission_type' => 'percentage',
+            'commission_rate' => 1000,
+            'currency' => 'MYR',
+        ]));
+        $programB = OwnerContext::withOwner($ownerB, fn () => programTrackingProgram());
+        $attributionB = OwnerContext::withOwner($ownerB, fn () => AffiliateAttribution::create([
+            'affiliate_id' => (string) $affiliateB->getKey(),
+            'affiliate_code' => $affiliateB->code,
+            'affiliate_program_id' => (string) $programB->getKey(),
+            'subject_key' => 'event:eligibility-foreign',
+            'cookie_value' => 'eligibility-foreign-cookie',
+            'cart_instance' => 'default',
+            'first_seen_at' => CarbonImmutable::now(),
+            'last_referred_at' => CarbonImmutable::now(),
+            'last_seen_at' => CarbonImmutable::now(),
+            'expires_at' => CarbonImmutable::now()->addDays(30),
+        ]));
+
+        $recorded = OwnerContext::withOwner($ownerA, fn () => app(CartConversionRecording::class)->recordForOrderPayload([
+            'affiliate_attribution_id' => (string) $attributionB->getKey(),
+            'affiliate_id' => (string) $affiliateB->getKey(),
+            'idempotency_key' => 'eligibility-foreign-1',
+            'conversion_type' => 'purchase',
+            'subtotal' => 10000,
+            'total' => 10000,
+            'commission_currency' => 'MYR',
+            'occurred_at' => CarbonImmutable::now(),
+        ]));
+
+        expect($recorded)->toBeNull()
+            ->and(AffiliateConversion::query()->withoutGlobalScopes()->where('affiliate_attribution_id', $attributionB->getKey())->count())->toBe(0);
+    } finally {
+        config([
+            'affiliates.owner.enabled' => $previousOwnerEnabled,
+            'affiliates.owner.include_global' => $previousIncludeGlobal,
+            'affiliates.owner.auto_assign_on_create' => $previousAutoAssign,
+        ]);
+    }
+});
+
 test('standalone outcome rejects a cross-owner program', function (): void {
     $previousOwnerEnabled = config('affiliates.owner.enabled');
     $previousIncludeGlobal = config('affiliates.owner.include_global');

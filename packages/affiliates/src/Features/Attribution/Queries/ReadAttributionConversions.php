@@ -95,7 +95,7 @@ final readonly class ReadAttributionConversions implements AttributionConversion
             return null;
         }
 
-        $row = AffiliateAttribution::query()->withoutOwnerScope()->whereKey($id)->first();
+        $row = AffiliateAttribution::query()->forOwner(includeGlobal: true)->whereKey($id)->first();
 
         return $row === null ? null : $this->record($row);
     }
@@ -108,7 +108,7 @@ final readonly class ReadAttributionConversions implements AttributionConversion
             return null;
         }
 
-        $row = AffiliateAttribution::query()->withoutOwnerScope()->whereKey($id)->lockForUpdate()->first();
+        $row = AffiliateAttribution::query()->forOwner(includeGlobal: true)->whereKey($id)->lockForUpdate()->first();
 
         return $row === null ? null : $this->record($row);
     }
