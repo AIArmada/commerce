@@ -7,7 +7,7 @@ namespace AIArmada\Affiliates\Features\Programs\Queries;
 use AIArmada\Affiliates\Enums\MembershipStatus;
 use AIArmada\Affiliates\Enums\ProgramStatus;
 use AIArmada\Affiliates\Enums\ProgramVisibility;
-use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
+use AIArmada\Affiliates\Features\Attribution\Api\TrackingLinkReader;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateLifecycleReader;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateLifecycleReference;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
@@ -107,24 +107,24 @@ final readonly class LockTrackingProgram implements TrackingProgramGuard
             throw new AuthorizationException('Program tracking requires an attributable affiliate.');
         }
 
-        if ($linkId !== null) {
-            $link = $this->trackingLink($linkId, true);
-
-            if ($link === null || $link->affiliate_id !== $affiliateId) {
-                throw new AuthorizationException('Affiliate is not eligible for program tracking.');
-            }
-
-            if ($link->participation_grant_id !== null && $link->program_id === $programId) {
-                app(ProgramParticipationReader::class)->lockIssued($link->participation_grant_id, $affiliateId, $programId, $occurredAt, $connectionIdentity);
-
-                return $this->resolveCookieLifetimeDays($programId, $occurredAt, true);
-            }
-        }
-
         $program = AffiliateProgram::query()->withoutOwnerScope()->whereKey($programId)->sharedLock()->first();
 
         if ($program === null) {
             throw new AuthorizationException('Affiliate is not eligible for program tracking.');
+        }
+
+        if ($linkId !== null) {
+            $link = app(TrackingLinkReader::class)->lockProgramReference($linkId, $connectionIdentity);
+
+            if ($link === null || $link->affiliateId !== $affiliateId) {
+                throw new AuthorizationException('Affiliate is not eligible for program tracking.');
+            }
+
+            if ($link->participationGrantId !== null && $link->programId === $programId) {
+                app(ProgramParticipationReader::class)->lockIssued($link->participationGrantId, $affiliateId, $programId, $occurredAt, $connectionIdentity);
+
+                return $this->cookieLifetimeDays($program, $occurredAt);
+            }
         }
 
         $membership = AffiliateProgramMembership::query()->withoutGlobalScope('affiliate_owner')
@@ -148,14 +148,14 @@ final readonly class LockTrackingProgram implements TrackingProgramGuard
         }
 
         if ($linkId !== null) {
-            $link = $this->trackingLink($linkId, false);
+            $link = app(TrackingLinkReader::class)->programReference($linkId);
 
-            if ($link === null || $link->affiliate_id !== $affiliateId) {
+            if ($link === null || $link->affiliateId !== $affiliateId) {
                 return false;
             }
 
-            if ($link->participation_grant_id !== null && $link->program_id === $programId) {
-                return $this->isDelegatedEligible($affiliate->reference, $affiliateId, $programId, $link->participation_grant_id, $occurredAt, false);
+            if ($link->participationGrantId !== null && $link->programId === $programId) {
+                return $this->isDelegatedEligible($affiliateId, $programId, $link->participationGrantId, $occurredAt);
             }
         }
 
@@ -177,28 +177,16 @@ final readonly class LockTrackingProgram implements TrackingProgramGuard
         return true;
     }
 
-    private function trackingLink(string $linkId, bool $lock): ?AffiliateLink
-    {
-        if (! Str::isUuid($linkId)) {
-            return null;
-        }
-
-        $query = AffiliateLink::query()->withoutGlobalScope('affiliate_owner')->whereKey($linkId);
-
-        return ($lock ? $query->sharedLock() : $query)->first();
-    }
-
-    private function isDelegatedEligible(AffiliateLifecycleReference $reference, string $affiliateId, string $programId, string $grantId, CarbonImmutable $occurredAt, bool $lock): bool
+    private function isDelegatedEligible(string $affiliateId, string $programId, string $grantId, CarbonImmutable $occurredAt): bool
     {
         $program = AffiliateProgram::query()->withoutOwnerScope()->whereKey($programId)->first();
 
-        if ($program === null || ! $this->programActiveAt($program, $occurredAt) || ! $this->ownerCompatible($program, $reference)) {
+        if ($program === null || ! $this->programActiveAt($program, $occurredAt)) {
             return false;
         }
 
-        $grantQuery = AffiliateProgramParticipationGrant::query()->withoutGlobalScope('program_owner')
-            ->whereKey($grantId)->where('program_id', $programId)->where('affiliate_id', $affiliateId);
-        $grant = ($lock ? $grantQuery->sharedLock() : $grantQuery)->first();
+        $grant = AffiliateProgramParticipationGrant::query()->withoutGlobalScope('program_owner')
+            ->whereKey($grantId)->where('program_id', $programId)->where('affiliate_id', $affiliateId)->first();
 
         if ($grant === null || $grant->created_at === null || $grant->created_at->gt($occurredAt)
             || ($grant->expires_at !== null && ! $grant->expires_at->gt($occurredAt))
@@ -206,9 +194,8 @@ final readonly class LockTrackingProgram implements TrackingProgramGuard
             return false;
         }
 
-        $membershipQuery = AffiliateProgramMembership::query()->withoutGlobalScope('affiliate_owner')
-            ->where('affiliate_id', $affiliateId)->where('program_id', $programId);
-        $membership = ($lock ? $membershipQuery->sharedLock() : $membershipQuery)->first();
+        $membership = AffiliateProgramMembership::query()->withoutGlobalScope('affiliate_owner')
+            ->where('affiliate_id', $affiliateId)->where('program_id', $programId)->first();
 
         return $membership !== null && $membership->participation_grant_id === $grantId
             && $this->membershipApprovedAt($membership, $occurredAt);
@@ -263,14 +250,6 @@ final readonly class LockTrackingProgram implements TrackingProgramGuard
         return $reference->ownerType === $program->owner_type
             && $reference->ownerId !== null
             && (string) $reference->ownerId === (string) $program->owner_id;
-    }
-
-    private function resolveCookieLifetimeDays(string $programId, CarbonImmutable $occurredAt, bool $lock): ?int
-    {
-        $query = AffiliateProgram::query()->withoutOwnerScope()->whereKey($programId);
-        $program = ($lock ? $query->sharedLock() : $query)->first();
-
-        return $program === null ? null : $this->cookieLifetimeDays($program, $occurredAt);
     }
 
     private function cookieLifetimeDays(AffiliateProgram $program, CarbonImmutable $occurredAt): ?int

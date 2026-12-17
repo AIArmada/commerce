@@ -167,7 +167,7 @@ final readonly class TrackAffiliateVisit implements AttributionTracking
         }
 
         $link = AffiliateLink::query()->withoutGlobalScope('affiliate_owner')
-            ->whereKey($linkId)->lockForUpdate()->first();
+            ->whereKey($linkId)->first();
 
         if ($link === null || $link->affiliate_id !== $affiliate->reference->id
             || $link->deactivated_at !== null || $link->external_referral_parameter !== null) {

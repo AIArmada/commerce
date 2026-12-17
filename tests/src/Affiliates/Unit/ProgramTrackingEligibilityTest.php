@@ -12,6 +12,8 @@ use AIArmada\Affiliates\Features\Attribution\Actions\UpdateTrackingLink;
 use AIArmada\Affiliates\Features\Attribution\Api\AttributionActivity;
 use AIArmada\Affiliates\Features\Attribution\Api\AttributionTracking;
 use AIArmada\Affiliates\Features\Attribution\Api\CartAttribution;
+use AIArmada\Affiliates\Features\Attribution\Api\ExternalReferralAuthorization;
+use AIArmada\Affiliates\Features\Attribution\Api\TrackingLinkAdministration;
 use AIArmada\Affiliates\Features\Attribution\Extensions\AffiliateLinkGate;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
@@ -19,7 +21,11 @@ use AIArmada\Affiliates\Features\Conversions\Api\CartConversionRecording;
 use AIArmada\Affiliates\Features\Conversions\Api\OutcomePosting;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramEnrollment;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramParticipationAdministration;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramParticipationScope;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicyAdministration;
+use AIArmada\Affiliates\Features\Programs\Api\TrackingProgramGuard;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
 use AIArmada\Affiliates\States\Active;
@@ -596,6 +602,87 @@ test('cart conversion without an eligible program membership records nothing', f
 
     expect($recorded)->toBeNull()
         ->and(AffiliateConversion::query()->count())->toBe(0);
+});
+
+test('delegated cross-owner managed link stays eligible until its grant is revoked', function (): void {
+    $previousOwnerEnabled = config('affiliates.owner.enabled');
+    $previousIncludeGlobal = config('affiliates.owner.include_global');
+    $previousAutoAssign = config('affiliates.owner.auto_assign_on_create');
+
+    config([
+        'affiliates.owner.enabled' => true,
+        'affiliates.owner.include_global' => false,
+        'affiliates.owner.auto_assign_on_create' => true,
+    ]);
+
+    try {
+        $creator = User::query()->create([
+            'name' => 'Delegated Creator',
+            'email' => 'eligibility-delegated-creator@example.com',
+            'password' => 'secret',
+        ]);
+        $merchant = User::query()->create([
+            'name' => 'Delegated Merchant',
+            'email' => 'eligibility-delegated-merchant@example.com',
+            'password' => 'secret',
+        ]);
+
+        $affiliate = OwnerContext::withOwner($creator, fn () => Affiliate::create([
+            'code' => 'ELIG-DELEGATED',
+            'name' => 'Delegated Affiliate',
+            'status' => Active::class,
+            'commission_type' => 'percentage',
+            'commission_rate' => 1000,
+            'currency' => 'MYR',
+        ]));
+        $program = OwnerContext::withOwner($merchant, fn () => programTrackingProgram([
+            'visibility' => ProgramVisibility::Private,
+            'requires_approval' => true,
+        ]));
+
+        $scope = new ProgramParticipationScope('merchant-site', 'commercial-offer', 'affiliate-ledger');
+        $grants = app(ProgramParticipationAdministration::class);
+        $grantId = OwnerContext::withOwner($merchant, fn (): string => $grants->issue($program->id, $affiliate->id, $scope));
+
+        OwnerContext::withOwner($creator, fn () => app(ProgramEnrollment::class)->join($affiliate->id, $program->id, $scope));
+
+        expect(OwnerContext::withOwner($merchant, fn (): bool => $grants->review($grantId, true)))->toBeTrue();
+
+        app()->instance(ExternalReferralAuthorization::class, new class implements ExternalReferralAuthorization
+        {
+            public function allows(string $trackingLinkId, string $publicLinkId): bool
+            {
+                return true;
+            }
+        });
+
+        $linkData = OwnerContext::withOwner($creator, fn () => app(TrackingLinkAdministration::class)->createForExternalReferral(
+            (string) $affiliate->getKey(),
+            'https://merchant.example/offer',
+            'merchant.example',
+            'an_ref',
+            ['program_id' => $program->getKey()],
+            $grantId,
+        ));
+
+        $link = AffiliateLink::query()->withoutGlobalScope('affiliate_owner')->whereKey($linkData->id)->firstOrFail();
+        $tracked = OwnerContext::withOwner($creator, fn () => $link->trackedLink()->firstOrFail());
+        $context = new LinkGateContext((string) $tracked->getKey(), $tracked->slug, $tracked->subject_type, $tracked->subject_id);
+        $guard = app(TrackingProgramGuard::class);
+
+        expect(OwnerContext::withOwner($creator, fn (): ?string => app(AffiliateLinkGate::class)->blockedReason($context)))->toBeNull()
+            ->and(OwnerContext::withOwner($creator, fn (): bool => $guard->isEligibleForTracking((string) $affiliate->getKey(), (string) $program->getKey(), CarbonImmutable::now(), (string) $link->getKey())))->toBeTrue();
+
+        expect(OwnerContext::withOwner($merchant, fn (): bool => $grants->revoke($grantId)))->toBeTrue()
+            ->and(OwnerContext::withOwner($creator, fn (): bool => $guard->isEligibleForTracking((string) $affiliate->getKey(), (string) $program->getKey(), CarbonImmutable::now(), (string) $link->getKey())))->toBeFalse()
+            ->and(OwnerContext::withOwner($creator, fn (): ?string => app(AffiliateLinkGate::class)->blockedReason($context)))->toBe('affiliate_link_inactive');
+    } finally {
+        config([
+            'affiliates.owner.enabled' => $previousOwnerEnabled,
+            'affiliates.owner.include_global' => $previousIncludeGlobal,
+            'affiliates.owner.auto_assign_on_create' => $previousAutoAssign,
+        ]);
+    }
 });
 
 test('standalone outcome rejects a cross-owner program', function (): void {

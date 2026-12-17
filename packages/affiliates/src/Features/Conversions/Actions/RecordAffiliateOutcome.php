@@ -11,7 +11,6 @@ use AIArmada\Affiliates\Events\AffiliateConversionRecorded;
 use AIArmada\Affiliates\Features\Attribution\Api\AttributionConversionReader;
 use AIArmada\Affiliates\Features\Attribution\Api\AttributionConversionRecord;
 use AIArmada\Affiliates\Features\Attribution\Api\TrackingLinkReader;
-use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Commissions\Api\CommissionPricing;
 use AIArmada\Affiliates\Features\Conversions\Api\OutcomePosting;
 use AIArmada\Affiliates\Features\Conversions\Api\VerifiedServicePosting;
@@ -232,7 +231,7 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
                 ];
             }
 
-            $canonicalProgramId = $this->resolveCanonicalProgramId($attribution, $linkId, $programId, $affiliate->reference->id);
+            $canonicalProgramId = $this->resolveCanonicalProgramId($attribution, $linkId, $programId, $affiliate->reference->id, spl_object_id($connection));
 
             if ($canonicalProgramId !== null) {
                 try {
@@ -323,7 +322,7 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
         return is_string($at) && $at !== '' ? CarbonImmutable::parse($at) : CarbonImmutable::now();
     }
 
-    private function resolveCanonicalProgramId(?AttributionConversionRecord $attribution, mixed $linkId, mixed $programId, string $affiliateId): ?string
+    private function resolveCanonicalProgramId(?AttributionConversionRecord $attribution, mixed $linkId, mixed $programId, string $affiliateId, int $connectionIdentity): ?string
     {
         $suppliedProgramId = is_string($programId) && $programId !== '' ? $programId : null;
 
@@ -332,20 +331,17 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
         }
 
         if (is_string($linkId) && $linkId !== '') {
-            $link = AffiliateLink::query()->withoutGlobalScope('affiliate_owner')
-                ->whereKey($linkId)->where('affiliate_id', $affiliateId)->sharedLock()->first();
+            $link = app(TrackingLinkReader::class)->lockProgramReference($linkId, $connectionIdentity);
 
-            if ($link === null) {
+            if ($link === null || $link->affiliateId !== $affiliateId) {
                 throw new InvalidArgumentException('The outcome link does not belong to its affiliate.');
             }
 
-            $linkProgramId = $link->program_id !== null && $link->program_id !== '' ? (string) $link->program_id : null;
-
-            if ($linkProgramId !== null && $suppliedProgramId !== null && $linkProgramId !== $suppliedProgramId) {
+            if ($link->programId !== null && $suppliedProgramId !== null && $link->programId !== $suppliedProgramId) {
                 throw new InvalidArgumentException('Outcome program must match the persisted tracking link.');
             }
 
-            return $linkProgramId ?? $suppliedProgramId;
+            return $link->programId ?? $suppliedProgramId;
         }
 
         return $suppliedProgramId;

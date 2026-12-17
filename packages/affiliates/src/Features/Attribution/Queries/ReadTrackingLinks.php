@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Affiliates\Features\Attribution\Queries;
 
 use AIArmada\Affiliates\Features\Attribution\Api\ProgramLinkVolume;
+use AIArmada\Affiliates\Features\Attribution\Api\TrackingLinkProgramRecord;
 use AIArmada\Affiliates\Features\Attribution\Api\TrackingLinkReader;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
@@ -79,6 +80,44 @@ final readonly class ReadTrackingLinks implements TrackingLinkReader
         return AffiliateLink::query()->whereKey($linkId)
             ->where('affiliate_id', $affiliateId)->where('program_id', $programId)
             ->where('participation_grant_id', $grantId)->whereNotNull('external_referral_parameter')->lockForUpdate()->first() !== null;
+    }
+
+    public function programReference(string $linkId): ?TrackingLinkProgramRecord
+    {
+        if (! Str::isUuid($linkId)) {
+            return null;
+        }
+
+        $link = AffiliateLink::query()->withoutGlobalScope('affiliate_owner')->whereKey($linkId)->first();
+
+        return $link === null ? null : $this->projectProgramReference($link);
+    }
+
+    public function lockProgramReference(string $linkId, int $connectionIdentity): ?TrackingLinkProgramRecord
+    {
+        $connection = (new AffiliateLink)->getConnection();
+
+        if (spl_object_id($connection) !== $connectionIdentity || $connection->transactionLevel() === 0) {
+            throw new LogicException('Tracking link program references require a shared active transaction.');
+        }
+
+        if (! Str::isUuid($linkId)) {
+            return null;
+        }
+
+        $link = AffiliateLink::query()->withoutGlobalScope('affiliate_owner')
+            ->whereKey($linkId)->sharedLock()->first();
+
+        return $link === null ? null : $this->projectProgramReference($link);
+    }
+
+    private function projectProgramReference(AffiliateLink $link): TrackingLinkProgramRecord
+    {
+        return new TrackingLinkProgramRecord(
+            (string) $link->affiliate_id,
+            $link->program_id !== null && $link->program_id !== '' ? (string) $link->program_id : null,
+            $link->participation_grant_id !== null && $link->participation_grant_id !== '' ? (string) $link->participation_grant_id : null,
+        );
     }
 
     public function isActiveExternalReferral(string $linkId, string $affiliateId, string $publicLinkId, string $programId, ?string $grantId): bool
