@@ -12,10 +12,16 @@ use LogicException;
 
 final readonly class AssertNoLiveCustomerAssignment implements CustomerAssignmentRemovalGuard
 {
-    public function assertCanRemove(string $affiliateId, int $connectionIdentity): void
+    public function hasLiveAssignments(string $affiliateId, int $connectionIdentity): bool
     {
-        if (spl_object_id((new AffiliateCustomerAssignment)->getConnection()) !== $connectionIdentity) {
+        $connection = (new AffiliateCustomerAssignment)->getConnection();
+
+        if (spl_object_id($connection) !== $connectionIdentity) {
             throw new LogicException('Affiliate deletion requires a shared database connection.');
+        }
+
+        if ($connection->transactionLevel() < 1) {
+            throw new LogicException('Customer assignment liveness checks require an active transaction.');
         }
 
         $now = CarbonImmutable::now()->utc();
@@ -25,8 +31,17 @@ final readonly class AssertNoLiveCustomerAssignment implements CustomerAssignmen
             ->where('affiliate_id', $affiliateId)
             ->lazyById(100) as $assignment) {
             if ($assignment->isUsableAt($now)) {
-                throw ValidationException::withMessages(['affiliate' => 'An affiliate with a live customer assignment cannot be deleted.']);
+                return true;
             }
+        }
+
+        return false;
+    }
+
+    public function assertCanRemove(string $affiliateId, int $connectionIdentity): void
+    {
+        if ($this->hasLiveAssignments($affiliateId, $connectionIdentity)) {
+            throw ValidationException::withMessages(['affiliate' => 'An affiliate with a live customer assignment cannot be deleted.']);
         }
     }
 }

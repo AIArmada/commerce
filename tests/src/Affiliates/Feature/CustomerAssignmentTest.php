@@ -5,6 +5,7 @@ declare(strict_types=1);
 use AIArmada\Affiliates\Features\Attribution\Api\AttributionDistribution;
 use AIArmada\Affiliates\Features\Attribution\Api\CustomerAssignmentAdministration;
 use AIArmada\Affiliates\Features\Attribution\Api\CustomerAssignmentReader;
+use AIArmada\Affiliates\Features\Attribution\Api\CustomerAssignmentRemovalGuard;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateCustomerAssignment;
 use AIArmada\Affiliates\Features\Conversions\Api\CartConversionRecording;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
@@ -374,4 +375,26 @@ test('renewal cannot revive an assignment terminated by reassignment', function 
 
     expect(AffiliateCustomerAssignment::query()->findOrFail($newId)->status)->toBe('active')
         ->and(app(CustomerAssignmentReader::class)->activeFor('user', 'cust-reassign-renew', null)?->id)->toBe($newId);
+});
+
+test('live customer assignment predicate matches the deletion guard', function (): void {
+    $liveAffiliate = assignmentAffiliate('CUST-PRED-LIVE');
+    $expiredAffiliate = assignmentAffiliate('CUST-PRED-EXPIRED');
+    $emptyAffiliate = assignmentAffiliate('CUST-PRED-EMPTY');
+    $admin = app(CustomerAssignmentAdministration::class);
+    $admin->assign((string) $liveAffiliate->getKey(), null, 'user', 'cust-pred-live', ['consent' => consentEvidence()]);
+    $admin->assign((string) $expiredAffiliate->getKey(), null, 'user', 'cust-pred-expired', [
+        'consent' => consentEvidence(),
+        'expires_at' => CarbonImmutable::now()->subDay(),
+    ]);
+
+    $guard = app(CustomerAssignmentRemovalGuard::class);
+    $identity = spl_object_id((new AffiliateCustomerAssignment)->getConnection());
+
+    expect($guard->hasLiveAssignments((string) $liveAffiliate->getKey(), $identity))->toBeTrue()
+        ->and($guard->hasLiveAssignments((string) $expiredAffiliate->getKey(), $identity))->toBeFalse()
+        ->and($guard->hasLiveAssignments((string) $emptyAffiliate->getKey(), $identity))->toBeFalse();
+    expect(fn () => $guard->hasLiveAssignments((string) $liveAffiliate->getKey(), -1))->toThrow(LogicException::class);
+    expect(fn () => $guard->assertCanRemove((string) $liveAffiliate->getKey(), -1))->toThrow(LogicException::class);
+    expect(fn () => $guard->assertCanRemove((string) $liveAffiliate->getKey(), $identity))->toThrow(ValidationException::class);
 });

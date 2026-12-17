@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Affiliates\Features\Attribution\Api\CustomerAssignmentAdministration;
 use AIArmada\Affiliates\Features\Attribution\Api\CustomerAssignmentReader;
+use AIArmada\Affiliates\Features\Attribution\Api\CustomerAssignmentRemovalGuard;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateCustomerAssignment;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateRemoval;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
@@ -89,3 +90,43 @@ test('customer assignment creation and affiliate deletion serialize on the affil
     'assign first' => true,
     'delete first' => false,
 ]);
+
+test('live customer assignment predicate requires the affiliate lock transaction', function (): void {
+    $this->useEngine();
+
+    $affiliate = customerAssignmentRaceAffiliate('CUST-PRED-' . Str::upper(Str::random(8)));
+    $affiliateId = (string) $affiliate->getKey();
+    $consent = ['given_at' => CarbonImmutable::now()->subDay()->toIso8601String(), 'source' => 'checkout'];
+    $assignmentId = app(CustomerAssignmentAdministration::class)->assign($affiliateId, null, 'user', 'cust-pred-engine', ['consent' => $consent]);
+    $guard = app(CustomerAssignmentRemovalGuard::class);
+    $identity = spl_object_id((new AffiliateCustomerAssignment)->getConnection());
+
+    expect(fn () => $guard->hasLiveAssignments($affiliateId, $identity))->toThrow(LogicException::class);
+
+    $inside = DB::transaction(function () use ($affiliateId, $guard, $identity): array {
+        Affiliate::query()->lockForUpdate()->findOrFail($affiliateId);
+        $live = $guard->hasLiveAssignments($affiliateId, $identity);
+
+        try {
+            $guard->assertCanRemove($affiliateId, $identity);
+            $blocked = false;
+        } catch (ValidationException) {
+            $blocked = true;
+        }
+
+        try {
+            $guard->hasLiveAssignments($affiliateId, -1);
+            $mismatch = false;
+        } catch (LogicException) {
+            $mismatch = true;
+        }
+
+        return [$live, $blocked, $mismatch];
+    });
+
+    expect($inside)->toBe([true, true, true]);
+
+    app(CustomerAssignmentAdministration::class)->terminate($assignmentId, 'done');
+
+    expect(DB::transaction(fn (): bool => $guard->hasLiveAssignments($affiliateId, $identity)))->toBeFalse();
+});
