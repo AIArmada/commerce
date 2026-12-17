@@ -33,7 +33,7 @@ beforeEach(function (): void {
 /**
  * @return array{session: CheckoutSession, order: Order, affiliate: Affiliate, program_id: string, version_id: string, registration_ids: list<string>}
  */
-function ticketPolicyCommissionFixture(bool $paidInFuture): array
+function ticketPolicyCommissionFixture(): array
 {
     $affiliate = Affiliate::create([
         'code' => 'TKT-POLICY-' . mb_strtoupper(Str::random(8)),
@@ -103,7 +103,7 @@ function ticketPolicyCommissionFixture(bool $paidInFuture): array
     ]));
 
     $order = Order::factory()->paid()->create([
-        'paid_at' => $paidInFuture ? CarbonImmutable::now()->addDay() : CarbonImmutable::now(),
+        'paid_at' => CarbonImmutable::now(),
         'subtotal' => 10000,
         'discount_total' => 999,
         'tax_total' => 900,
@@ -183,7 +183,7 @@ function ticketPolicyCommissionFixture(bool $paidInFuture): array
 
 it('skips ticket commissions without throwing when policy acceptance is missing or late', function (): void {
     OwnerContext::withOwner(null, function (): void {
-        $fixture = ticketPolicyCommissionFixture(paidInFuture: false);
+        $fixture = ticketPolicyCommissionFixture();
         $action = app(RecordTicketAffiliateCommissionsAction::class);
 
         expect($action->recordForCheckout((string) $fixture['session']->getKey(), $fixture['registration_ids']))->toBe([])
@@ -206,15 +206,21 @@ it('skips ticket commissions without throwing when policy acceptance is missing 
 
 it('records ticket commissions at policy terms when acceptance precedes the purchase', function (): void {
     OwnerContext::withOwner(null, function (): void {
-        $fixture = ticketPolicyCommissionFixture(paidInFuture: true);
+        $fixture = ticketPolicyCommissionFixture();
 
-        app(ProgramPolicyAdministration::class)->accept(
-            $fixture['program_id'],
-            $fixture['version_id'],
-            (string) $fixture['affiliate']->getKey(),
-            (string) $fixture['affiliate']->getKey(),
-            'portal',
-        );
+        CarbonImmutable::setTestNow($fixture['order']->paid_at->subHour());
+
+        try {
+            app(ProgramPolicyAdministration::class)->accept(
+                $fixture['program_id'],
+                $fixture['version_id'],
+                (string) $fixture['affiliate']->getKey(),
+                (string) $fixture['affiliate']->getKey(),
+                'portal',
+            );
+        } finally {
+            CarbonImmutable::setTestNow(null);
+        }
 
         $recorded = app(RecordTicketAffiliateCommissionsAction::class)
             ->recordForCheckout((string) $fixture['session']->getKey(), $fixture['registration_ids']);

@@ -699,7 +699,14 @@ it('posts order commission at policy terms when acceptance precedes the purchase
         'require_acceptance' => true,
     ]);
     $policies->activate($versionId, CarbonImmutable::now()->subDay());
-    $policies->accept((string) $program->getKey(), $versionId, (string) $affiliate->getKey(), (string) $affiliate->getKey(), 'portal');
+
+    CarbonImmutable::setTestNow(CarbonImmutable::now()->subHour());
+
+    try {
+        $policies->accept((string) $program->getKey(), $versionId, (string) $affiliate->getKey(), (string) $affiliate->getKey(), 'portal');
+    } finally {
+        CarbonImmutable::setTestNow(null);
+    }
 
     $cart = app('cart')->getCurrentCart();
     app(CartAttribution::class)->attach((string) $affiliate->getKey(), $cart);
@@ -707,7 +714,7 @@ it('posts order commission at policy terms when acceptance precedes the purchase
 
     $order = Order::factory()->paid()->create([
         'order_number' => 'ORD-POLICY-ACCEPT-001',
-        'paid_at' => CarbonImmutable::now()->addDay(),
+        'paid_at' => CarbonImmutable::now(),
         'subtotal' => 10000,
         'grand_total' => 10000,
         'currency' => 'MYR',
