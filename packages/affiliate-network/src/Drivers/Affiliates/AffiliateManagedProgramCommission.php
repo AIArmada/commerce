@@ -86,14 +86,17 @@ final readonly class AffiliateManagedProgramCommission implements ManagedProgram
         $context = [
             'program_id' => $programId,
             'event_type' => $eventType,
+        ];
+
+        $subjectContext = [
             'subject_type' => $subjectType,
             'subject_key' => $subjectKey,
         ];
 
         if ($subjectType === 'product') {
-            $context['product_id'] = $subjectKey;
+            $subjectContext['product_id'] = $subjectKey;
         } elseif ($subjectType === 'category') {
-            $context['category_id'] = $subjectKey;
+            $subjectContext['category_id'] = $subjectKey;
         }
 
         $pricingContext = [];
@@ -143,6 +146,7 @@ final readonly class AffiliateManagedProgramCommission implements ManagedProgram
                 return ['commission' => $result->finalCommissionMinor, 'schedule' => $schedule, 'grantId' => $grantId, 'pricingContext' => $pricingContext];
             }
 
+            $context = array_merge($context, $subjectContext);
             $result = $commit
                 ? $this->commissions->calculate($affiliateId, $revenueMinor, $context, $occurredAt, $scope)
                 : $this->commissions->quote($affiliateId, $revenueMinor, $context, $occurredAt, $scope);
@@ -164,6 +168,10 @@ final readonly class AffiliateManagedProgramCommission implements ManagedProgram
     {
         if ($revenueMinor < 0) {
             throw new InvalidArgumentException('Commission revenue must not be negative.');
+        }
+
+        if ($revenueMinor === 0) {
+            return 0;
         }
 
         if (($schedule['mode'] ?? null) === 'order_lines' && is_array($schedule['lines'] ?? null)) {
@@ -217,7 +225,7 @@ final readonly class AffiliateManagedProgramCommission implements ManagedProgram
             );
         }
 
-        $conversionType = self::nullableString($facts['conversion_type'] ?? null) ?? 'purchase';
+        $conversionType = mb_strtolower(self::nullableString($facts['conversion_type']) ?? 'purchase');
 
         return $this->pricingContexts->build($beneficiary, $payload, $conversionType, $eventType, $customerType, $customerId, $programId, $occurredAt);
     }
@@ -228,9 +236,7 @@ final readonly class AffiliateManagedProgramCommission implements ManagedProgram
         $originalRevenue = $schedule['original_revenue_minor'] ?? null;
 
         if (! is_int($originalRevenue) || $originalRevenue <= 0) {
-            $final = $schedule['final_commission_minor'] ?? 0;
-
-            return is_int($final) ? $final : 0;
+            throw new InvalidArgumentException('Accepted line commission terms do not record the original revenue.');
         }
 
         $defaultType = CommissionType::from((string) ($schedule['default_type'] ?? CommissionType::Percentage->value));

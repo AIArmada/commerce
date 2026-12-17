@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\AffiliateNetwork\Data\LegStatus;
+use AIArmada\AffiliateNetwork\Exceptions\CommercialEventConflict;
 use AIArmada\AffiliateNetwork\Features\Attribution\Actions\CreateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
@@ -12,6 +13,7 @@ use AIArmada\AffiliateNetwork\Features\Ledger\EntryPoints\Listeners\RecordProvis
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\AffiliateNetwork\Platform\AttributionCookie;
+use AIArmada\Affiliates\Features\Commissions\Models\AffiliateCommissionPromotion;
 use AIArmada\Affiliates\Features\Commissions\Models\AffiliateCommissionRule;
 use AIArmada\Affiliates\Features\Conversions\Api\CartConversionRecording;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionClassificationEvidence;
@@ -140,10 +142,10 @@ function parityMixedLineLeg(): array
     config()->set('affiliates.commissions.line_pricing.excluded', ['skus' => ['EXCLUDED-SKU']]);
 
     $order = parityManagedOrder($link, $site, $offer, $affiliate, 'PARITY-MIXED-001', [
-        ['sku' => 'PREMIUM-SKU', 'unit_price' => 10000, 'total' => 10000],
-        ['sku' => 'STANDARD-SKU', 'unit_price' => 10000, 'total' => 10000],
-        ['sku' => 'EXCLUDED-SKU', 'unit_price' => 10000, 'total' => 10000],
-    ], ['shipping_total' => 1000, 'grand_total' => 31000]);
+        ['sku' => 'PREMIUM-SKU', 'unit_price' => 10000, 'tax_amount' => 600, 'total' => 10000],
+        ['sku' => 'STANDARD-SKU', 'unit_price' => 10000, 'tax_amount' => 600, 'total' => 10000],
+        ['sku' => 'EXCLUDED-SKU', 'unit_price' => 10000, 'tax_amount' => 600, 'total' => 10000],
+    ], ['discount_total' => 3000, 'shipping_total' => 1000, 'tax_total' => 1800, 'grand_total' => 29800]);
 
     $leg = parityFinalizeManaged($order);
 
@@ -154,13 +156,17 @@ test('managed local order confirmation prices each line with its own rule and ex
     [$leg] = parityMixedLineLeg();
 
     expect($leg->status)->toBe(LegStatus::Posted)
-        ->and($leg->revenue_minor)->toBe(31000)
-        ->and($leg->commission_minor)->toBe(2500)
-        ->and($leg->payout_minor)->toBe(2500)
+        ->and($leg->revenue_minor)->toBe(29800)
+        ->and($leg->commission_minor)->toBe(2250)
+        ->and($leg->payout_minor)->toBe(2250)
         ->and($leg->metadata['managed_commission_schedule']['mode'] ?? null)->toBe('order_lines')
-        ->and($leg->metadata['managed_commission_schedule']['lines'] ?? null)->toBe([
-            ['key' => $leg->metadata['managed_commission_schedule']['lines'][0]['key'], 'basis_minor' => 10000, 'commission_type' => 'percentage', 'commission_value' => 2000, 'rule_id' => $leg->metadata['managed_commission_schedule']['lines'][0]['rule_id']],
-            ['key' => $leg->metadata['managed_commission_schedule']['lines'][1]['key'], 'basis_minor' => 10000, 'commission_type' => 'percentage', 'commission_value' => 500, 'rule_id' => $leg->metadata['managed_commission_schedule']['lines'][1]['rule_id']],
+        ->and(collect($leg->metadata['managed_commission_schedule']['lines'] ?? [])->map(fn (array $line): array => [
+            'basis_minor' => $line['basis_minor'],
+            'commission_type' => $line['commission_type'],
+            'commission_value' => $line['commission_value'],
+        ])->all())->toBe([
+            ['basis_minor' => 9000, 'commission_type' => 'percentage', 'commission_value' => 2000],
+            ['basis_minor' => 9000, 'commission_type' => 'percentage', 'commission_value' => 500],
         ]);
 });
 
@@ -188,16 +194,16 @@ test('identical order facts produce the same commission in standalone and manage
         'external_reference' => 'PARITY-MIXED-001-STANDALONE',
         'conversion_type' => 'purchase',
         'subtotal' => 30000,
-        'total' => 31000,
+        'total' => 29800,
         'commission_currency' => 'MYR',
         'occurred_at' => CarbonImmutable::instance($order->paid_at),
         'lines' => $lines,
-        'order_discount_minor' => 0,
+        'order_discount_minor' => 3000,
         'order_shipping_minor' => 1000,
         'conversion_classification' => new ConversionClassificationEvidence('orders', PurchaseHistoryStatus::Unknown, evidenceReference: 'order:' . $order->getKey()),
     ]);
 
-    expect($standalone?->commissionMinor)->toBe(2500)
+    expect($standalone?->commissionMinor)->toBe(2250)
         ->and($leg->commission_minor)->toBe($standalone?->commissionMinor);
 });
 
@@ -314,19 +320,113 @@ test('managed line commission reprices proportionally on partial and full refund
     [$leg] = parityMixedLineLeg();
     $adjust = app(AdjustConversionLeg::class);
 
-    $partial = $adjust->execute((string) $leg->getKey(), 'PARITY-REFUND-HALF', null, 'partial refund', 15500);
+    $partial = $adjust->execute((string) $leg->getKey(), 'PARITY-REFUND-HALF', null, 'partial refund', 14900);
 
-    expect($partial->revenue_minor)->toBe(-15500)
-        ->and($partial->commission_minor)->toBe(-1250);
+    expect($partial->revenue_minor)->toBe(-14900)
+        ->and($partial->commission_minor)->toBe(-1125);
 
-    $replay = $adjust->execute((string) $leg->getKey(), 'PARITY-REFUND-HALF', null, 'partial refund', 15500);
+    $replay = $adjust->execute((string) $leg->getKey(), 'PARITY-REFUND-HALF', null, 'partial refund', 14900);
 
     expect((string) $replay->getKey())->toBe((string) $partial->getKey())
         ->and(NetworkConversionLeg::query()->where('parent_leg_id', $leg->getKey())->count())->toBe(1);
 
     $full = $adjust->execute((string) $leg->getKey(), 'PARITY-REFUND-FULL', null, 'full refund', 0);
 
-    expect($full->revenue_minor)->toBe(-15500)
-        ->and($full->commission_minor)->toBe(-1250)
+    expect($full->revenue_minor)->toBe(-14900)
+        ->and($full->commission_minor)->toBe(-1125)
         ->and((int) $leg->fresh()->commission_minor + (int) $partial->commission_minor + (int) $full->commission_minor)->toBe(0);
+});
+
+test('managed provisional quote does not consume promotions and confirmation consumes exactly once', function (): void {
+    [$site, $offer, $affiliate, $link] = parityManagedFixtures();
+
+    $promotion = AffiliateCommissionPromotion::create([
+        'program_id' => (string) $offer->fresh()->managed_program_id,
+        'name' => 'Parity single-use bonus',
+        'bonus_type' => 'flat',
+        'bonus_value' => 200,
+        'starts_at' => now()->subDay(),
+        'ends_at' => now()->addDay(),
+        'max_uses' => 1,
+        'current_uses' => 0,
+    ]);
+
+    $order = parityManagedOrder($link, $site, $offer, $affiliate, 'PARITY-PROMO-001', [
+        ['sku' => 'GOOD-SKU', 'unit_price' => 10000, 'total' => 10000],
+    ]);
+
+    app(RecordProvisionalNetworkConversion::class)->handle(new CommissionAttributionRequired($order));
+
+    $provisional = NetworkConversionLeg::query()->sole();
+
+    expect($provisional->commission_minor)->toBe(1200)
+        ->and($promotion->fresh()->current_uses)->toBe(0);
+
+    $metadata = $order->fresh()->metadata;
+    $metadata['engine_touch_at'] = null;
+    $metadata['attribution_winner'] = 'network';
+    $metadata['attribution_decision_reason'] = 'engine_unattributed';
+    $order->update(['metadata' => $metadata]);
+
+    $finalizer = app(FinalizeNetworkAttribution::class);
+    $finalizer->handle(new CommissionAttributionRequired($order->fresh()));
+    $finalizer->handle(new CommissionAttributionRequired($order->fresh()));
+
+    expect($provisional->fresh()->commission_minor)->toBe(1200)
+        ->and($promotion->fresh()->current_uses)->toBe(1);
+});
+
+test('managed confirmation rejects order lines changed after the provisional quote', function (): void {
+    [$site, $offer, $affiliate, $link] = parityManagedFixtures();
+
+    $order = parityManagedOrder($link, $site, $offer, $affiliate, 'PARITY-MUTATED-001', [
+        ['sku' => 'GOOD-SKU', 'unit_price' => 10000, 'total' => 10000],
+    ]);
+
+    app(RecordProvisionalNetworkConversion::class)->handle(new CommissionAttributionRequired($order));
+    $leg = NetworkConversionLeg::query()->sole();
+
+    $order->items->firstOrFail()->forceFill(['unit_price' => 20000])->save();
+
+    $metadata = $order->fresh()->metadata;
+    $metadata['engine_touch_at'] = null;
+    $metadata['attribution_winner'] = 'network';
+    $metadata['attribution_decision_reason'] = 'engine_unattributed';
+    $order->update(['metadata' => $metadata]);
+
+    expect(fn () => app(FinalizeNetworkAttribution::class)->handle(new CommissionAttributionRequired($order->fresh())))
+        ->toThrow(CommercialEventConflict::class)
+        ->and($leg->fresh()->status)->toBe(LegStatus::Provisional);
+});
+
+test('managed order without lines prices on the subtotal basis instead of the grand total', function (): void {
+    [$site, $offer, $affiliate, $link] = parityManagedFixtures();
+
+    $order = parityManagedOrder($link, $site, $offer, $affiliate, 'PARITY-NOLINES-001', [], [
+        'subtotal' => 10000,
+        'discount_total' => 0,
+        'shipping_total' => 1000,
+        'tax_total' => 20000,
+        'grand_total' => 31000,
+    ]);
+
+    $leg = parityFinalizeManaged($order);
+
+    expect($leg->commission_minor)->toBe(1000)
+        ->and($leg->metadata['managed_commission_schedule']['original_basis_minor'] ?? null)->toBe(10000)
+        ->and($leg->metadata['managed_commission_schedule']['original_revenue_minor'] ?? null)->toBe(31000);
+});
+
+test('managed order with only excluded lines earns no commission', function (): void {
+    [$site, $offer, $affiliate, $link] = parityManagedFixtures();
+    config()->set('affiliates.commissions.line_pricing.excluded', ['skus' => ['EXCLUDED-SKU']]);
+
+    $order = parityManagedOrder($link, $site, $offer, $affiliate, 'PARITY-EXCLUDED-001', [
+        ['sku' => 'EXCLUDED-SKU', 'unit_price' => 10000, 'total' => 10000],
+    ]);
+
+    $leg = parityFinalizeManaged($order);
+
+    expect($leg->commission_minor)->toBe(0)
+        ->and($leg->metadata['managed_commission_schedule']['lines'] ?? null)->toBe([]);
 });

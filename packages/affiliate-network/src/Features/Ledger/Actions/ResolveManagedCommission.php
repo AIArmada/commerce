@@ -34,6 +34,6 @@ final readonly class ResolveManagedCommission
         $feeBp = max(0, min(10000, $termFeeBp ?? $offer->networkFeeBp ?? (int) config('affiliate-network.fees.default_bp', 0)));
         $fee = min($commission, (int) round($commission * $feeBp / 10000));
 
-        return ['commission' => $commission, 'feeBp' => $feeBp, 'fee' => $fee, 'payout' => $commission - $fee, 'schedule' => $outcome['schedule'], 'grantId' => $outcome['grantId'], 'agreement' => $terms?->toSnapshot(), 'pricingContext' => $outcome['pricingContext'] ?? []];
+        return ['commission' => $commission, 'feeBp' => $feeBp, 'fee' => $fee, 'payout' => $commission - $fee, 'schedule' => $outcome['schedule'], 'grantId' => $outcome['grantId'], 'agreement' => $terms?->toSnapshot(), 'pricingContext' => $outcome['pricingContext']];
     }
 }

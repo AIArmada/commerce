@@ -150,7 +150,7 @@ final class ResolveLocalOrderLeg
     /** @return list<array<string, mixed>> */
     private function orderLines(Order $order): array
     {
-        $items = $order->items;
+        $items = $order->items->sortBy(fn ($item): string => (string) $item->getKey())->values();
 
         if ($items->isEmpty()) {
             return [];

@@ -135,7 +135,7 @@ final class ConfirmConversionLeg
                 }
 
                 $metadata['managed_commission_schedule'] = $allocation['schedule'];
-                $metadata['managed_pricing_context'] = $allocation['pricingContext'] ?? [];
+                $metadata['managed_pricing_context'] = $allocation['pricingContext'];
                 $metadata['commercial_agreement'] = $allocation['agreement'];
                 $agreement = is_array($allocation['agreement']) ? $allocation['agreement'] : [];
                 $locked->forceFill([

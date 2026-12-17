@@ -26,6 +26,7 @@ use AIArmada\Affiliates\Features\Commissions\Api\CommissionRuleCalculation;
 use AIArmada\Affiliates\Features\Conversions\Api\AcceptedExternalConversionAuthorization;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionPricingContextReader;
 use AIArmada\Affiliates\Features\Conversions\Api\OrderCommissionPipeline;
+use AIArmada\Affiliates\Features\Conversions\Api\OrderLineBasisCalculation;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateAccessGuard;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
 use AIArmada\Affiliates\Features\Identity\Api\ConversionBeneficiaryReader;
@@ -43,7 +44,7 @@ final class AffiliatesIntegration
 {
     public static function register(Application $app): void
     {
-        foreach ([MerchantIdentity::class, MerchantLedger::class, MerchantCatalog::class, AffiliateAccessGuard::class, AffiliateProfileReader::class, OrderCommissionPipeline::class, CommissionRuleCalculation::class, ConversionPricingContextReader::class, ConversionBeneficiaryReader::class, ProgramEnrollment::class, ProgramMembershipReader::class, ProgramReferenceReader::class, TrackingLinkAdministration::class, TrackingLinkReader::class, PromotionCodeAdministration::class, MerchantEventIdentityClaims::class] as $contract) {
+        foreach ([MerchantIdentity::class, MerchantLedger::class, MerchantCatalog::class, AffiliateAccessGuard::class, AffiliateProfileReader::class, OrderCommissionPipeline::class, CommissionRuleCalculation::class, ConversionPricingContextReader::class, OrderLineBasisCalculation::class, ConversionBeneficiaryReader::class, ProgramEnrollment::class, ProgramMembershipReader::class, ProgramReferenceReader::class, TrackingLinkAdministration::class, TrackingLinkReader::class, PromotionCodeAdministration::class, MerchantEventIdentityClaims::class] as $contract) {
             if (! interface_exists($contract) || ! $app->bound($contract)) {
                 throw AffiliatesNotInstalled::forFeature('explicit Affiliates integration');
             }

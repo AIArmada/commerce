@@ -16,7 +16,7 @@ use AIArmada\Affiliates\Features\Commissions\Models\AffiliateCommissionRule;
 use AIArmada\Affiliates\Features\Commissions\Models\AffiliateVolumeTier;
 use AIArmada\Affiliates\Features\Commissions\Queries\FindCommissionRules;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionStatisticsReader;
-use AIArmada\Affiliates\Features\Conversions\Support\OrderLineBasisCalculator;
+use AIArmada\Affiliates\Features\Conversions\Api\OrderLineBasisCalculation;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateAccessGuard;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfile;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
@@ -43,7 +43,7 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
         private FindCommissionRules $rules,
         private ConsumePromotionUsage $promotionUsage,
         private ConversionStatisticsReader $statistics,
-        private OrderLineBasisCalculator $lineBasis,
+        private OrderLineBasisCalculation $lineBasis,
     ) {}
 
     public function quote(string $affiliateId, int $orderAmountMinor, array $context = [], ?CarbonImmutable $occurredAt = null, ?ProgramParticipationScope $participation = null): CommissionCalculationResult
@@ -419,10 +419,6 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
 
             $policySnapshot = $this->resolvePolicySnapshot($context, $occurredAt, $authorization);
 
-            if ($consumePromotions) {
-                $this->assertPolicyAccepted($affiliate, $policySnapshot, $occurredAt, $participation);
-            }
-
             $configured = config('affiliates.commissions.line_pricing', []);
             $configured = is_array($configured) ? $configured : [];
             $options = $policySnapshot !== null
@@ -491,6 +487,10 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
                         ],
                     ]),
                 );
+            }
+
+            if ($consumePromotions) {
+                $this->assertPolicyAccepted($affiliate, $policySnapshot, $occurredAt, $participation);
             }
 
             $components = $this->lineComponentsForAffiliate($affiliate, $engineLines, $context, $occurredAt, $authorization, $policySnapshot, $consumePromotions);
