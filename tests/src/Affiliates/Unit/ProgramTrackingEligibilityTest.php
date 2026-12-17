@@ -2318,6 +2318,89 @@ test('explicit foreign attribution is invisible to a tenant conversion', functio
     }
 });
 
+test('global standalone outcome records from a tenant context while foreign affiliates remain invisible', function (): void {
+    $previousOwnerEnabled = config('affiliates.owner.enabled');
+    $previousIncludeGlobal = config('affiliates.owner.include_global');
+    $previousAutoAssign = config('affiliates.owner.auto_assign_on_create');
+
+    config([
+        'affiliates.owner.enabled' => true,
+        'affiliates.owner.include_global' => true,
+        'affiliates.owner.auto_assign_on_create' => true,
+    ]);
+
+    try {
+        $tenant = User::query()->create([
+            'name' => 'Global Outcome Tenant',
+            'email' => 'eligibility-global-outcome-tenant@example.com',
+            'password' => 'secret',
+        ]);
+        $otherTenant = User::query()->create([
+            'name' => 'Global Outcome Other Tenant',
+            'email' => 'eligibility-global-outcome-other@example.com',
+            'password' => 'secret',
+        ]);
+
+        $globalAffiliate = OwnerContext::withOwner(null, fn () => Affiliate::create([
+            'code' => 'ELIG-GLOBAL-OUTCOME',
+            'name' => 'Global Outcome Affiliate',
+            'status' => Active::class,
+            'commission_type' => 'percentage',
+            'commission_rate' => 1000,
+            'currency' => 'MYR',
+        ]));
+        $globalProgram = OwnerContext::withOwner(null, fn () => programTrackingProgram());
+
+        $result = OwnerContext::withOwner($tenant, fn () => app(OutcomePosting::class)->post(
+            null,
+            'signup',
+            'eligibility-outcome:global-standalone',
+            [
+                'dispatch_event' => false,
+                'affiliate_program_id' => $globalProgram->getKey(),
+                'subject_key' => 'user:eligibility-global',
+                'origin' => 'host_signal',
+            ],
+            (string) $globalAffiliate->getKey(),
+        ));
+
+        expect($result->disposition)->toBe(AffiliateOutcomeDisposition::Created)
+            ->and($result->conversion?->affiliateProgramId)->toBe((string) $globalProgram->getKey());
+
+        $foreignAffiliate = OwnerContext::withOwner($otherTenant, fn () => Affiliate::create([
+            'code' => 'ELIG-FOREIGN-OUTCOME',
+            'name' => 'Foreign Outcome Affiliate',
+            'status' => Active::class,
+            'commission_type' => 'percentage',
+            'commission_rate' => 1000,
+            'currency' => 'MYR',
+        ]));
+        $foreignProgram = OwnerContext::withOwner($otherTenant, fn () => programTrackingProgram());
+
+        $foreignResult = OwnerContext::withOwner($tenant, fn () => app(OutcomePosting::class)->post(
+            null,
+            'signup',
+            'eligibility-outcome:foreign-standalone',
+            [
+                'dispatch_event' => false,
+                'affiliate_program_id' => $foreignProgram->getKey(),
+                'subject_key' => 'user:eligibility-foreign',
+                'origin' => 'host_signal',
+            ],
+            (string) $foreignAffiliate->getKey(),
+        ));
+
+        expect($foreignResult->disposition)->toBe(AffiliateOutcomeDisposition::NoAffiliate)
+            ->and(AffiliateConversion::query()->withoutGlobalScopes()->where('affiliate_id', $foreignAffiliate->getKey())->count())->toBe(0);
+    } finally {
+        config([
+            'affiliates.owner.enabled' => $previousOwnerEnabled,
+            'affiliates.owner.include_global' => $previousIncludeGlobal,
+            'affiliates.owner.auto_assign_on_create' => $previousAutoAssign,
+        ]);
+    }
+});
+
 test('standalone outcome rejects a cross-owner program', function (): void {
     $previousOwnerEnabled = config('affiliates.owner.enabled');
     $previousIncludeGlobal = config('affiliates.owner.include_global');

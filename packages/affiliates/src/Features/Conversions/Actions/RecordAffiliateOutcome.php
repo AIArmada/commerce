@@ -94,7 +94,7 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
             $affiliateId = $attribution->affiliateId;
         }
 
-        $affiliate = $affiliateId === null ? null : app(ConversionBeneficiaryReader::class)->find($affiliateId, spl_object_id($connection));
+        $affiliate = $affiliateId === null ? null : app(ConversionBeneficiaryReader::class)->find($affiliateId, spl_object_id($connection), includeGlobal: true);
 
         if ($affiliate === null) {
             return new AffiliateOutcomeResult(AffiliateOutcomeDisposition::NoAffiliate, null);
@@ -177,7 +177,7 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
             $actorUserId,
             $occurredAt
         ): array {
-            $locked = app(ConversionBeneficiaryReader::class)->lock([$affiliate->reference->id], spl_object_id($connection));
+            $locked = app(ConversionBeneficiaryReader::class)->lock([$affiliate->reference->id], spl_object_id($connection), includeGlobal: true);
             $affiliate = $locked[$affiliate->reference->id];
 
             if ($attribution !== null) {

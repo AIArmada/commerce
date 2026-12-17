@@ -101,7 +101,7 @@ final readonly class LockTrackingProgram implements TrackingProgramGuard
             throw new AuthorizationException('Affiliate is not eligible for program tracking.');
         }
 
-        $profile = app(AffiliateProfileReader::class)->lock($affiliateId, $connectionIdentity);
+        $profile = app(AffiliateProfileReader::class)->lock($affiliateId, $connectionIdentity, includeGlobal: true);
 
         if ($profile === null || ! $profile->canBeAttributed) {
             throw new AuthorizationException('Program tracking requires an attributable affiliate.');
