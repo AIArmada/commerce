@@ -28,6 +28,7 @@ use Filament\Tables;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
+use Throwable;
 use UnitEnum;
 
 final class PerformanceBonusesPage extends Page implements HasForms, HasTable
@@ -46,6 +47,9 @@ final class PerformanceBonusesPage extends Page implements HasForms, HasTable
     public array $preview = [];
 
     public ?string $previewMonth = null;
+
+    /** @var array<string, string> */
+    public array $deferred = [];
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-trophy';
 
@@ -110,6 +114,8 @@ final class PerformanceBonusesPage extends Page implements HasForms, HasTable
                 ->icon('heroicon-o-eye')
                 ->color('gray')
                 ->action(function (): void {
+                    abort_unless(static::canAccess(), 403);
+
                     $this->refreshPreview();
                 }),
 
@@ -120,6 +126,9 @@ final class PerformanceBonusesPage extends Page implements HasForms, HasTable
                 ->requiresConfirmation()
                 ->modalDescription('Credits a complete closed-month batch in the current owner scope. Accepted rankings are immutable.')
                 ->action(function (): void {
+                    abort_unless(static::canAccess(), 403);
+
+                    $this->clearPreview();
                     $range = $this->monthRange();
 
                     if ($range === null) {
@@ -140,20 +149,17 @@ final class PerformanceBonusesPage extends Page implements HasForms, HasTable
                         return;
                     }
 
-                    try {
-                        $bonuses = $this->calculate($from, $to);
-                        $awarded = app(PerformanceBonusPosting::class)->award($bonuses);
-                    } catch (FinancialValuationUnavailable $exception) {
-                        $this->valuationUnavailableNotification($exception->getMessage());
+                    $result = $this->processTypes($from, $to, true);
+
+                    if ($result['deferred'] !== []) {
+                        $this->deferredNotification($result['deferred'], $result['awarded']);
 
                         return;
                     }
 
-                    $this->refreshPreview();
-
                     Notification::make()
                         ->title('Bonuses awarded')
-                        ->body("Newly awarded: {$awarded}")
+                        ->body("Newly awarded: {$result['awarded']}")
                         ->success()
                         ->send();
                 }),
@@ -207,61 +213,80 @@ final class PerformanceBonusesPage extends Page implements HasForms, HasTable
             ]);
     }
 
-    private function refreshPreview(): ?bool
+    private function clearPreview(): void
     {
+        $this->preview = [];
+        $this->previewMonth = null;
+        $this->deferred = [];
+    }
+
+    private function refreshPreview(): void
+    {
+        $this->clearPreview();
         $range = $this->monthRange();
 
         if ($range === null) {
             $this->invalidMonthNotification();
 
-            return null;
+            return;
         }
 
         [$from, $to] = $range;
+        $result = $this->processTypes($from, $to, false);
 
-        try {
-            $bonuses = $this->calculate($from, $to);
-            $preview = [];
+        if ($result['deferred'] !== []) {
+            $this->deferredNotification($result['deferred']);
+        }
+    }
 
-            foreach ($bonuses as $bonus) {
-                $type = $bonus['bonus_type'];
-                $currency = $bonus['currency'];
+    /** @return array{awarded: int, deferred: array<string, string>} */
+    private function processTypes(CarbonImmutable $from, CarbonImmutable $to, bool $award): array
+    {
+        $engine = app(PerformanceBonusCalculation::class);
+        $preview = [];
+        $deferred = [];
+        $awarded = 0;
 
-                $preview[$type] ??= ['count' => 0, 'totals' => []];
-                $preview[$type]['count']++;
-                $preview[$type]['totals'][$currency] = MoneyNormalizer::addMinor($preview[$type]['totals'][$currency] ?? 0, $bonus['amount_minor']);
+        foreach (CommissionRuleType::performanceBonusCases() as $type) {
+            $postingAttempted = false;
+
+            try {
+                $bonuses = $engine->calculatePerformanceBonuses($type->value, $from, $to);
+
+                if ($bonuses === []) {
+                    continue;
+                }
+
+                $totals = [];
+
+                foreach ($bonuses as $bonus) {
+                    $currency = $bonus['currency'];
+                    $totals[$currency] = MoneyNormalizer::addMinor($totals[$currency] ?? 0, $bonus['amount_minor']);
+                }
+
+                if ($award) {
+                    $postingAttempted = true;
+                    $awarded += app(PerformanceBonusPosting::class)->award($bonuses);
+                }
+
+                $preview[$type->value] = ['count' => count($bonuses), 'totals' => $totals];
+            } catch (FinancialValuationUnavailable $exception) {
+                $deferred[$type->value] = $exception->getMessage();
+            } catch (IntegerOverflowException) {
+                $deferred[$type->value] = 'Bonus totals exceed the supported integer range.';
+            } catch (Throwable $exception) {
+                report($exception);
+                $deferred[$type->value] = $postingAttempted
+                    ? 'Award could not be confirmed. Recheck the award ledger before retrying.'
+                    : 'Calculation failed. Review the application logs.';
             }
-        } catch (FinancialValuationUnavailable $exception) {
-            $this->valuationUnavailableNotification($exception->getMessage());
-
-            return null;
-        } catch (IntegerOverflowException) {
-            $this->valuationUnavailableNotification('Bonus preview totals exceed the supported integer range.');
-
-            return null;
         }
 
         $this->preview = $preview;
         $this->previewMonth = $from->format('Y-m');
+        $this->deferred = $deferred;
 
-        return true;
-    }
-
-    /**
-     * @return list<array{bonus_type: string, affiliate_id: string, affiliate_name: string, amount_minor: int, currency: string, reason: string, metrics: array<string, mixed>}>
-     */
-    private function calculate(CarbonImmutable $from, CarbonImmutable $to): array
-    {
-        $engine = app(PerformanceBonusCalculation::class);
-        $bonuses = [];
-
-        foreach (CommissionRuleType::performanceBonusCases() as $type) {
-            foreach ($engine->calculatePerformanceBonuses($type->value, $from, $to) as $bonus) {
-                $bonuses[] = $bonus;
-            }
-        }
-
-        return $bonuses;
+        return ['awarded' => $awarded, 'deferred' => $deferred];
     }
 
     /**
@@ -275,14 +300,20 @@ final class PerformanceBonusesPage extends Page implements HasForms, HasTable
         return BonusMonth::parse($state['month'] ?? null);
     }
 
-    private function valuationUnavailableNotification(string $message): void
+    /** @param array<string, string> $deferred */
+    private function deferredNotification(array $deferred, ?int $awarded = null): void
     {
-        $this->preview = [];
-        $this->previewMonth = null;
+        $messages = [];
+
+        foreach ($deferred as $type => $reason) {
+            $messages[] = "{$type}: {$reason}";
+        }
+
+        $body = implode('; ', $messages);
 
         Notification::make()
-            ->title('Financial valuation unavailable')
-            ->body($message)
+            ->title('Bonus types deferred')
+            ->body($awarded === null ? $body : "Confirmed newly awarded: {$awarded}. {$body}")
             ->warning()
             ->send();
     }
