@@ -65,11 +65,11 @@ Inherited outcomes (`OutcomePosting::postInherited()`) are not new tracking
 events: their canonical program is locked from the persisted source and its
 attribution, and ordinary eligibility is evaluated at the source
 occurrence, so a later attribution expiry or link deactivation does not
-erase accrued ordinary program provenance. Delegated program inheritance
-is fail-closed and narrower: the accrued link must remain active and the
-issued-grant check must still pass; a deactivated delegated link or a
-revoked, expired or unavailable grant is rejected with no ordinary
-membership fallback.
+erase accrued ordinary program provenance. Delegated links are out of
+scope for inherited posting: a canonical link carrying a participation
+grant (active or deactivated) is rejected with no eligibility fallback,
+and the pre-existing direct owner reference gate for cross-owner delegated
+programs is unchanged.
 
 ## Program Attribution Lifetime
 

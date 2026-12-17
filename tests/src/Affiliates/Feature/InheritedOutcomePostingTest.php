@@ -8,9 +8,11 @@ use AIArmada\Affiliates\Enums\CommissionType;
 use AIArmada\Affiliates\Enums\MembershipStatus;
 use AIArmada\Affiliates\Enums\ProgramStatus;
 use AIArmada\Affiliates\Enums\ProgramVisibility;
+use AIArmada\Affiliates\Features\Attribution\Api\CartAttribution;
 use AIArmada\Affiliates\Features\Attribution\Api\TrackingLinkAdministration;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
+use AIArmada\Affiliates\Features\Conversions\Api\CartConversionRecording;
 use AIArmada\Affiliates\Features\Conversions\Api\OutcomePosting;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
@@ -149,15 +151,21 @@ function inheritedOutcomeWithOwnerConfig(Closure $callback): void
     }
 }
 
-/** @return array{owner: User, affiliate: Affiliate, program: AffiliateProgram, grant_id: string, link: AffiliateLink} */
+/** @return array{creator: User, merchant: User, affiliate: Affiliate, program: AffiliateProgram, grant_id: string, link: AffiliateLink} */
 function inheritedOutcomeDelegatedFixture(): array
 {
-    $owner = User::query()->create([
-        'name' => 'Delegated Inherited Owner',
-        'email' => 'delegated-inherited-owner-' . Str::lower(Str::random(8)) . '@example.test',
+    $suffix = Str::lower(Str::random(8));
+    $creator = User::query()->create([
+        'name' => 'Delegated Inherited Creator',
+        'email' => 'delegated-inherited-creator-' . $suffix . '@example.test',
         'password' => 'secret',
     ]);
-    $affiliate = OwnerContext::withOwner($owner, fn (): Affiliate => Affiliate::create([
+    $merchant = User::query()->create([
+        'name' => 'Delegated Inherited Merchant',
+        'email' => 'delegated-inherited-merchant-' . $suffix . '@example.test',
+        'password' => 'secret',
+    ]);
+    $affiliate = OwnerContext::withOwner($creator, fn (): Affiliate => Affiliate::create([
         'code' => 'INH-DELEG-' . Str::upper(Str::random(6)),
         'name' => 'Delegated Inherited Affiliate',
         'status' => Active::class,
@@ -165,7 +173,7 @@ function inheritedOutcomeDelegatedFixture(): array
         'commission_rate' => 1000,
         'currency' => 'MYR',
     ]));
-    $program = OwnerContext::withOwner($owner, fn (): AffiliateProgram => AffiliateProgram::create([
+    $program = OwnerContext::withOwner($merchant, fn (): AffiliateProgram => AffiliateProgram::create([
         'name' => 'Delegated Inherited Program ' . Str::uuid(),
         'slug' => 'delegated-inherited-program-' . Str::uuid(),
         'status' => ProgramStatus::Active,
@@ -178,13 +186,13 @@ function inheritedOutcomeDelegatedFixture(): array
 
     $scope = new ProgramParticipationScope('merchant-site', 'commercial-offer', 'affiliate-ledger');
     $grants = app(ProgramParticipationAdministration::class);
-    $grantId = OwnerContext::withOwner($owner, fn (): string => $grants->issue((string) $program->getKey(), (string) $affiliate->getKey(), $scope));
+    $grantId = OwnerContext::withOwner($merchant, fn (): string => $grants->issue((string) $program->getKey(), (string) $affiliate->getKey(), $scope));
 
-    OwnerContext::withOwner($owner, fn () => app(ProgramEnrollment::class)->join((string) $affiliate->getKey(), (string) $program->getKey(), $scope));
+    OwnerContext::withOwner($creator, fn () => app(ProgramEnrollment::class)->join((string) $affiliate->getKey(), (string) $program->getKey(), $scope));
 
-    expect(OwnerContext::withOwner($owner, fn (): bool => $grants->review($grantId, true)))->toBeTrue();
+    expect(OwnerContext::withOwner($merchant, fn (): bool => $grants->review($grantId, true)))->toBeTrue();
 
-    $linkData = OwnerContext::withOwner($owner, fn () => app(TrackingLinkAdministration::class)->createForExternalReferral(
+    $linkData = OwnerContext::withOwner($creator, fn () => app(TrackingLinkAdministration::class)->createForExternalReferral(
         (string) $affiliate->getKey(),
         'https://merchant.example/offer',
         'merchant.example',
@@ -196,7 +204,8 @@ function inheritedOutcomeDelegatedFixture(): array
     $link = AffiliateLink::query()->withoutGlobalScope('affiliate_owner')->whereKey($linkData->id)->firstOrFail();
 
     return [
-        'owner' => $owner,
+        'creator' => $creator,
+        'merchant' => $merchant,
         'affiliate' => $affiliate,
         'program' => $program,
         'grant_id' => $grantId,
@@ -723,10 +732,10 @@ test('inherited outcome rejects chaining from an inherited child', function (): 
         ->and(AffiliateConversion::query()->count())->toBe(2);
 });
 
-test('inherited outcome rejects a deactivated delegated link even with an ordinary membership', function (): void {
+test('cross-owner delegated program is rejected at the direct owner gate and inherited preflight', function (): void {
     inheritedOutcomeWithOwnerConfig(function (): void {
         $fixture = inheritedOutcomeDelegatedFixture();
-        $owner = $fixture['owner'];
+        $creator = $fixture['creator'];
         $affiliate = $fixture['affiliate'];
         $program = $fixture['program'];
         $link = $fixture['link'];
@@ -736,7 +745,7 @@ test('inherited outcome rejects a deactivated delegated link even with an ordina
 
         expect($link->participation_grant_id)->not->toBeNull();
 
-        $attribution = OwnerContext::withOwner($owner, fn (): AffiliateAttribution => AffiliateAttribution::create([
+        $attribution = OwnerContext::withOwner($creator, fn (): AffiliateAttribution => AffiliateAttribution::create([
             'affiliate_id' => (string) $affiliate->getKey(),
             'affiliate_code' => $affiliate->code,
             'affiliate_link_id' => (string) $link->getKey(),
@@ -755,40 +764,138 @@ test('inherited outcome rejects a deactivated delegated link even with an ordina
             'last_seen_at' => $occurredAt->subDay(),
         ]));
 
-        $source = OwnerContext::withOwner($owner, fn (): AffiliateOutcomeResult => inheritedOutcomeSource($attribution, $sourceKey, $occurredAt));
+        OwnerContext::withOwner($creator, function () use ($affiliate, $program, $link, $attribution, $creator, $sourceKey, $occurredAt): void {
+            expect(fn () => inheritedOutcomeSource($attribution, $sourceKey, $occurredAt))
+                ->toThrow(InvalidArgumentException::class, 'outside the affiliate owner scope')
+                ->and(AffiliateConversion::query()->count())->toBe(0);
 
-        expect($source->disposition)->toBe(AffiliateOutcomeDisposition::Created)
-            ->and($source->conversion?->affiliateProgramId)->toBe((string) $program->getKey());
-
-        OwnerContext::withOwner($owner, function () use ($affiliate, $program, $link, $fixture, $occurredAt): void {
-            expect(app(ProgramParticipationAdministration::class)->revoke($fixture['grant_id']))->toBeTrue();
-
-            $delegatedMembership = AffiliateProgramMembership::query()
-                ->withoutGlobalScope('affiliate_owner')
-                ->where('affiliate_id', $affiliate->getKey())
-                ->where('program_id', $program->getKey())
-                ->firstOrFail();
-            $delegatedMembership->delete();
-
-            AffiliateProgramMembership::create([
+            $source = new AffiliateConversion;
+            $source->forceFill([
                 'affiliate_id' => (string) $affiliate->getKey(),
-                'program_id' => (string) $program->getKey(),
-                'status' => MembershipStatus::Approved,
-                'applied_at' => $occurredAt->subDays(3),
-                'approved_at' => $occurredAt->subDays(2),
+                'affiliate_code' => $affiliate->code,
+                'affiliate_attribution_id' => (string) $attribution->getKey(),
+                'affiliate_link_id' => (string) $link->getKey(),
+                'affiliate_program_id' => (string) $program->getKey(),
+                'external_reference' => mb_substr($sourceKey, 0, 120),
+                'idempotency_key' => hash('sha256', $sourceKey),
+                'conversion_type' => 'event_registration',
+                'event_type' => 'event_registration',
+                'subtotal_minor' => 10000,
+                'value_minor' => 10000,
+                'commission_minor' => 500,
+                'commission_currency' => 'MYR',
+                'status' => ApprovedConversion::class,
+                'subject_type' => 'event',
+                'subject_key' => 'event:delegated-inherited-outcome',
+                'subject_instance' => 'default',
+                'owner_type' => $creator->getMorphClass(),
+                'owner_id' => (string) $creator->getKey(),
+                'occurred_at' => $occurredAt,
+                'approved_at' => $occurredAt,
             ]);
 
-            $link->update(['deactivated_at' => CarbonImmutable::now()]);
-        });
+            expect($source->save())->toBeTrue();
 
-        OwnerContext::withOwner($owner, function () use ($sourceKey, $occurredAt): void {
             expect(fn () => app(OutcomePosting::class)->postInherited(
                 sourceBusinessKey: $sourceKey,
                 conversionType: 'event_checkin',
                 businessKey: 'inherited-outcome:checkin:' . Str::uuid(),
                 payload: inheritedOutcomeChildPayload($occurredAt->addDays(31)),
-            ))->toThrow(InvalidArgumentException::class, 'delegated')
+            ))->toThrow(InvalidArgumentException::class, 'outside the affiliate owner scope')
                 ->and(AffiliateConversion::query()->count())->toBe(1);
         });
     });
+});
+
+test('inherited outcome rejects a native cart frozen source by its canonical hash preimage', function (): void {
+    $affiliate = Affiliate::create([
+        'code' => 'INH-CART-' . Str::upper(Str::random(6)),
+        'name' => 'Inherited Cart Affiliate',
+        'status' => Active::class,
+        'commission_type' => 'percentage',
+        'commission_rate' => 1000,
+        'currency' => 'MYR',
+    ]);
+    $cart = app('cart')->getCurrentCart();
+    app(CartAttribution::class)->attach((string) $affiliate->getKey(), $cart);
+    $cart->add('inherited-cart-item', 'Inherited cart item', 100.00, 1);
+    $attribution = AffiliateAttribution::query()
+        ->where('affiliate_id', $affiliate->getKey())
+        ->where('cart_identifier', $cart->getIdentifier())
+        ->firstOrFail();
+    $explicitKey = 'inherited-cart-' . Str::uuid();
+    $occurredAt = CarbonImmutable::now()->startOfSecond();
+
+    $conversion = app(CartConversionRecording::class)->recordFrozen($cart, (string) $attribution->getKey(), [
+        'idempotency_key' => $explicitKey,
+        'external_reference' => 'inheritance-cart-source',
+        'conversion_type' => 'purchase',
+        'subtotal' => 10_000,
+        'total' => 10_000,
+        'commission_currency' => 'MYR',
+        'occurred_at' => $occurredAt,
+    ]);
+
+    $preimage = implode('|', [
+        'affiliate-conversion',
+        $attribution->owner_type ?? 'global',
+        $attribution->owner_id ?? 'global',
+        (string) $affiliate->getKey(),
+        $explicitKey,
+    ]);
+    $stored = AffiliateConversion::query()->sole();
+
+    expect($conversion)->not->toBeNull()
+        ->and($stored->id)->toBe($conversion->id)
+        ->and($stored->idempotency_key)->toBe(hash('sha256', $preimage))
+        ->and($stored->posting_event_key)->not->toBeNull()
+        ->and(fn () => app(OutcomePosting::class)->postInherited(
+            sourceBusinessKey: $preimage,
+            conversionType: 'event_checkin',
+            businessKey: 'inherited-outcome:checkin:' . Str::uuid(),
+            payload: inheritedOutcomeChildPayload($occurredAt->addDays(31)),
+        ))->toThrow(InvalidArgumentException::class, 'must be a direct outcome')
+        ->and(AffiliateConversion::query()->count())->toBe(1);
+});
+
+test('inherited source metadata and identity fields are immutable on model updates', function (): void {
+    $fixture = inheritedOutcomeFixture('INH-IMMUTABLE');
+    $sourceKey = 'inherited-outcome:registration:' . Str::uuid();
+    $childKey = 'inherited-outcome:checkin:' . Str::uuid();
+
+    $source = inheritedOutcomeSource($fixture['attribution'], $sourceKey, $fixture['occurred_at']);
+    $child = app(OutcomePosting::class)->postInherited(
+        sourceBusinessKey: $sourceKey,
+        conversionType: 'event_checkin',
+        businessKey: $childKey,
+        payload: inheritedOutcomeChildPayload($fixture['occurred_at']->addDays(10)),
+    );
+
+    expect($child->disposition)->toBe(AffiliateOutcomeDisposition::Created);
+
+    $freshChild = fn (): AffiliateConversion => AffiliateConversion::query()->findOrFail($child->conversion?->id);
+    $freshSource = fn (): AffiliateConversion => AffiliateConversion::query()->findOrFail($source->conversion?->id);
+
+    expect(fn () => $freshChild()->update(['metadata' => array_merge($freshChild()->metadata ?? [], ['inherited_source_conversion_id' => (string) Str::uuid()])]))
+        ->toThrow(LogicException::class);
+
+    $withoutSourceKey = $freshChild()->metadata ?? [];
+    unset($withoutSourceKey['inherited_source_business_key']);
+
+    expect(fn () => $freshChild()->update(['metadata' => $withoutSourceKey]))
+        ->toThrow(LogicException::class);
+
+    expect(fn () => $freshSource()->update(['metadata' => array_merge($freshSource()->metadata ?? [], ['inherited_source_business_key' => $sourceKey])]))
+        ->toThrow(LogicException::class);
+
+    expect(fn () => $freshChild()->update(['affiliate_id' => (string) Str::uuid()]))
+        ->toThrow(LogicException::class);
+
+    $childId = (string) $child->conversion?->id;
+    expect($freshChild()->update(['metadata' => array_merge($freshChild()->metadata ?? [], ['host_note' => 'kept'])]))->toBeTrue()
+        ->and($freshChild()->metadata['host_note'] ?? null)->toBe('kept')
+        ->and($freshChild()->metadata['inherited_source_business_key'] ?? null)->toBe($sourceKey)
+        ->and($freshChild()->update(['status' => ReversedConversion::class]))->toBeTrue()
+        ->and($freshChild()->status->equals(ReversedConversion::class))->toBeTrue()
+        ->and((string) $freshChild()->getKey())->toBe($childId);
 });

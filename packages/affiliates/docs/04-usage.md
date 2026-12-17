@@ -536,17 +536,25 @@ Locked source semantics:
 
 - The source conversion (found by `sha256(sourceBusinessKey)`) and its
   attribution are locked in the same transaction as the child insertion,
-  fraud analysis and accounting. Lock order follows the existing native
-  paths: locked affiliate, locked attribution, locked source conversion,
-  then locked correction legs and locked fraud signals, so a host that
-  already locked the source (and its receipt/correction/fraud rows) in the
-  same transaction simply re-locks rows it already holds. The source must
-  be a root, attributed, direct (not itself inherited) outcome whose
-  affiliate, attribution, link, program and owner still match the current
-  locked attribution canonically; attribution identity drift after the
-  source (link/program/affiliate replaced or cleared) fails closed.
-  Inheritance is one hop: call again with the original direct source key
-  for a later child instead of chaining from an inherited child.
+  fraud analysis and accounting. Lock order matches the existing native
+  reversal/void and host source-first paths: locked source conversion,
+  locked affiliate, locked attribution, then locked correction legs and
+  locked fraud signals (fraud review now previews the immutable linkage,
+  then locks source, affiliate, attribution, and signal in the same
+  order), so a host that already locked the source (and its
+  receipt/correction/fraud rows) in the same transaction simply re-locks
+  rows it already holds; hosts should converge on this source-first order
+  in their own transactions. Replay of an already-committed child is
+  validated from its immutable persisted identity without taking locks.
+  The source must be a root, attributed direct `OutcomePosting` outcome
+  (cart/commercial allocations, external/verified-service legs, upline,
+  policy-versioned, customer-assignment, corrected, awarded and
+  performance-bonus rows are not direct outcomes) whose affiliate,
+  attribution, link, program and owner still match the current locked
+  attribution canonically; attribution identity drift after the source
+  (link/program/affiliate replaced or cleared) fails closed. Inheritance
+  is one hop: call again with the original direct source key for a later
+  child instead of chaining from an inherited child.
 - Attribution expiry is evaluated at the **source** occurrence, not the
   child occurrence: a source recorded inside the window keeps its accrued
   provenance for a later child, and the attribution is never extended or
@@ -555,13 +563,15 @@ Locked source semantics:
   against the canonical program from the source/attribution. The accrued
   link's identity is verified, but its later deactivation does not
   disqualify an ordinary inheritance and it is not supplied to the
-  eligibility guard as an active link. Delegated program inheritance is
-  narrower and fail-closed: no historical delegated eligibility is claimed.
-  The accrued link must remain active and the guard's issued-grant check
-  (including current grant status) must pass at the source occurrence; a
-  deactivated delegated link, or a revoked, expired or unavailable grant,
-  is rejected with no fallback to ordinary membership. Direct posting
-  (#157) is unchanged for delegated links.
+  eligibility guard as an active link. Delegated sources are out of scope
+  for inherited posting and fail closed: a canonical link carrying a
+  participation grant (active or deactivated) is rejected with no
+  eligibility fallback. This does not expand cross-owner delegated
+  authority — direct outcome posting already rejects a cross-owner
+  delegated program at the pre-existing owner reference gate (#157
+  unchanged), so no supported direct delegated source exists to inherit
+  from; hosts must not treat the inherited API as a delegated-program
+  bypass.
 - Sources that are rejected, reversed, verified-corrected (a
   `verified_correction_key` or reversal child leg exists), or carrying a
   confirmed fraud signal are rejected without writing a child. Host-side
@@ -574,7 +584,12 @@ Locked source semantics:
   before the source occurrence is rejected.
 - The persisted child records `inherited_source_business_key` and
   `inherited_source_conversion_id` in its metadata (caller-supplied copies
-  are stripped and overwritten from the locked source). Idempotent replay
+  are stripped and overwritten from the locked source). Both keys are
+  immutable on the conversion model — adding, removing, or replacing them
+  after insertion is rejected, as are changes to the inherited child's
+  affiliate/attribution/link/program/owner/idempotency/occurrence identity;
+  unrelated metadata edits and status transitions remain allowed.
+  Idempotent replay
   by child business key — including the unique-violation race recovery —
   returns the stored child untouched only when it names the exact source
   conversion and business key with matching canonical
