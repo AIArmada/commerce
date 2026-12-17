@@ -6,8 +6,8 @@ namespace AIArmada\Events\Features\Venues\Actions;
 
 use AIArmada\Events\Features\Venues\Models\EventFacility;
 use AIArmada\Events\Features\Venues\Models\EventLocation;
-use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
+use RuntimeException;
 
 final class DeleteVenuesScopeDependents
 {
@@ -24,13 +24,22 @@ final class DeleteVenuesScopeDependents
             default => throw new InvalidArgumentException(sprintf('Unknown event scope type [%s].', $scopeType)),
         };
 
-        DB::transaction(function () use ($column, $scopeId): void {
+        $connection = (new EventLocation)->getConnection();
+
+        if ((new EventFacility)->getConnection() !== $connection || $connection->transactionLevel() === 0) {
+            throw new RuntimeException('Event venue scope deletion requires a shared active database transaction.');
+        }
+
+        $connection->transaction(function () use ($column, $scopeId): void {
             foreach ([EventLocation::class, EventFacility::class] as $modelClass) {
                 $modelClass::query()
                     ->where($column, $scopeId)
+                    ->lockForUpdate()
                     ->chunkById(200, function (iterable $children): void {
                         foreach ($children as $child) {
-                            $child->delete();
+                            if ($child->delete() !== true) {
+                                throw new RuntimeException('Event venue dependent deletion was vetoed.');
+                            }
                         }
                     });
             }
