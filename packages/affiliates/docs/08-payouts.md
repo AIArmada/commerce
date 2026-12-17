@@ -47,9 +47,9 @@ $payoutId = app(PayoutAdministration::class)->create((string) $affiliate->getKey
     'payee_id' => $affiliate->getKey(),
 ]);
 
-// Correct: group conversion IDs by commission_currency first, then run
-// one payout per group.
-foreach ($conversionIdsByCurrency as $currency => $ids) {
+// Correct: group conversion IDs by accepted payer_reference and commission_currency,
+// then run one payout per payer-and-currency group.
+foreach ($conversionIdsByPayerAndCurrency as $ids) {
     app(PayoutAdministration::class)->create((string) $affiliate->getKey(), $ids, [
         'payee_type' => $affiliate->getMorphClass(),
         'payee_id' => $affiliate->getKey(),
@@ -91,7 +91,7 @@ Creating an `AffiliatePayout` model directly records a payout row only. It
 does not reserve an affiliate balance, claim conversions, or synchronize
 conversion status. Do not use direct model creation or manual conversion
 linking to settle commission. Use `PayoutAdministration::create()` so eligibility, owner,
-currency, balance reservation, and atomic conversion claims are enforced.
+legal payer, currency, balance reservation, and atomic conversion claims are enforced.
 
 Existing manually created payout rows are not rewritten or backfilled. Before
 creating replacement settlements, reconcile each outstanding row with the

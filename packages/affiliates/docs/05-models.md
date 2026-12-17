@@ -61,8 +61,8 @@ $affiliate->isActive();                // Check if status is Active
 $affiliate->canBeAttributed();         // Active, or pending under open registration
 app(\AIArmada\Affiliates\Features\Payouts\Api\PayoutHoldReader::class)->hasActive((string) $affiliate->getKey());     // Check for unreleased payout holds
 $affiliate->canRequestPayout();        // True when any balance meets its minimum payout
-$affiliate->canRequestPayout('USD');   // True when the USD balance meets its minimum
-app(\AIArmada\Affiliates\Features\Conversions\Api\BalanceReader::class)->find((string) $affiliate->getKey(), 'USD');
+$affiliate->canRequestPayout('USD');   // True when any USD payer balance meets its minimum
+app(\AIArmada\Affiliates\Features\Conversions\Api\BalanceReader::class)->find((string) $affiliate->getKey(), 'USD', $payerReference);
 ```
 
 ### AffiliateAttribution
@@ -247,7 +247,7 @@ $membership->tier;       // BelongsTo<AffiliateProgramTier>
 
 ### AffiliateBalance
 
-Real-time balance tracking. Use `BalanceReader` for balance snapshots and `AffiliateReferenceReader` for affiliate ownership; there is no cross-feature affiliate relation.
+Real-time balance tracking, partitioned by affiliate, legal payer, and currency. Use `BalanceReader` for balance snapshots and `AffiliateReferenceReader` for affiliate ownership; there is no cross-feature affiliate relation.
 
 ```php
 use AIArmada\Affiliates\Features\Conversions\Api\BalanceReader;
@@ -260,16 +260,17 @@ use AIArmada\Affiliates\Features\Conversions\Api\BalanceReader;
 | `holding_minor` | int | On hold (maturity, fraud review) |
 | `lifetime_earnings_minor` | int | Total earned all-time |
 | `minimum_payout_minor` | int | Minimum available balance required before payout |
+| `payer_reference` | string | Approved legal payer reference |
 | `currency` | string | Balance currency |
 
 **Key Methods:**
 
 ```php
-$balance->getTotalBalanceMinor();   // holding + available
-$balance->canRequestPayout();       // True when available >= minimum payout
-$balance->formatHolding();          // Decimal string for display
-$balance->formatAvailable();        // Decimal string for display
-$balance->formatLifetimeEarnings(); // Decimal string for display
+$balance = app(BalanceReader::class)->find((string) $affiliate->getKey(), 'USD', $payerReference);
+$balance?->availableMinor;
+$balance?->holdingMinor;
+$balance?->lifetimeEarningsMinor;
+$balance?->canRequestPayout() ?? false;
 ```
 
 ### AffiliatePayoutMethod

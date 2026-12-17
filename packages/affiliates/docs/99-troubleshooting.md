@@ -193,8 +193,8 @@ app(\AIArmada\Affiliates\Features\Payouts\Api\PayoutHoldReader::class)->hasActiv
     'minimum_amount' => 5000, // $50.00
 ],
 
-// Affiliate must have at least this amount available in the payout currency
-app(\AIArmada\Affiliates\Features\Conversions\Api\BalanceReader::class)->find((string) $affiliate->getKey(), 'USD')?->availableMinor >= 5000;
+// Affiliate must have at least this amount available for the selected legal payer and currency
+app(\AIArmada\Affiliates\Features\Conversions\Api\BalanceReader::class)->find((string) $affiliate->getKey(), 'USD', $payerReference)?->availableMinor >= 5000;
 ```
 
 ### Payout Processing Fails
