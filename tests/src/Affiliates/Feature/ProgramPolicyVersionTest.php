@@ -530,7 +530,9 @@ test('policy acceptance rejects forged callers and ungranted delegated actors', 
     $reader = app(ProgramPolicyReader::class);
     $at = CarbonImmutable::now()->addMinute();
 
-    expect($reader->hasAccepted((string) $affiliate->getKey(), $versionId, $at, $scope))->toBeTrue()
+    expect(OwnerContext::withOwner($creator, fn (): bool => $reader->hasAccepted((string) $affiliate->getKey(), $versionId, $at, $scope)))->toBeTrue()
+        ->and($reader->hasAccepted((string) $affiliate->getKey(), $versionId, $at, $scope))->toBeFalse()
+        ->and(OwnerContext::withOwner($merchant, fn (): bool => $reader->hasAccepted((string) $affiliate->getKey(), $versionId, $at, $scope)))->toBeFalse()
         ->and($reader->hasAccepted((string) $affiliate->getKey(), $versionId, $at))->toBeFalse();
 
     expect(OwnerContext::withOwner($merchant, fn (): bool => app(ProgramParticipationAdministration::class)->revoke($grantId)))->toBeTrue();
@@ -542,5 +544,5 @@ test('policy acceptance rejects forged callers and ungranted delegated actors', 
     ));
 
     expect($replacementGrantId)->not->toBe($grantId)
-        ->and($reader->hasAccepted((string) $affiliate->getKey(), $versionId, $at, $scope))->toBeTrue();
+        ->and(OwnerContext::withOwner($creator, fn (): bool => $reader->hasAccepted((string) $affiliate->getKey(), $versionId, $at, $scope)))->toBeTrue();
 });
