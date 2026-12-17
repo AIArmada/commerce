@@ -24,6 +24,7 @@ use AIArmada\CommerceSupport\Support\MoneyNormalizer;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
+use AIArmada\CommerceSupport\Support\ReportingValuationPeriod;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -178,8 +179,8 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
             ])
             ->all();
 
-        $asOf = $endDate !== null ? CarbonImmutable::parse($endDate) : null;
-        $summary = $this->summarizeAmounts($payouts, $completed, $failed, $asOf);
+        $period = ReportingValuationPeriod::endingAt($endDate !== null ? CarbonImmutable::parse($endDate) : null);
+        $summary = $this->summarizeAmounts($payouts, $completed, $failed, $period->valuationDate);
 
         $payoutOwners = [];
 

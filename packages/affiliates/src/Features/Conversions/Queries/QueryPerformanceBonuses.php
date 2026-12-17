@@ -20,6 +20,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
+use AIArmada\CommerceSupport\Support\ReportingValuationPeriod;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\JoinClause;
 use LogicException;
@@ -81,7 +82,8 @@ final readonly class QueryPerformanceBonuses implements PerformanceBonusQueries
         int $limit = 10
     ): array {
         $from = $from ?? CarbonImmutable::now()->startOfMonth();
-        $to = ($to ?? $from->endOfMonth())->min(CarbonImmutable::now());
+        $period = ReportingValuationPeriod::endingAt($to ?? $from->endOfMonth());
+        $to = $period->observedUntil;
 
         $conversion = new AffiliateConversion;
         $reference = app(MerchantIdentity::class)->ownerTable();
@@ -179,8 +181,8 @@ final readonly class QueryPerformanceBonuses implements PerformanceBonusQueries
         $results = [];
 
         foreach ($entries as $entry) {
-            $revenue = $converter->totalMinor($entry['revenue'], $display, $to);
-            $commissions = $converter->totalMinor($entry['commissions'], $display, $to);
+            $revenue = $converter->totalMinor($entry['revenue'], $display, $period->valuationDate);
+            $commissions = $converter->totalMinor($entry['commissions'], $display, $period->valuationDate);
 
             if ($revenue === null || $commissions === null) {
                 throw new FinancialValuationUnavailable('Reporting leaderboard requires complete currency valuation.');

@@ -60,6 +60,9 @@
             <x-slot name="heading">Exchange-rate evidence</x-slot>
             <div class="text-sm">Source: {{ $reportData['summary']['conversion']['source'] ?? 'Unavailable' }}</div>
             <div class="text-sm">Valuation date: {{ $reportData['summary']['conversion']['as_of'] ?? 'Current' }}</div>
+            @if(! empty($reportData['summary']['observed_until']))
+                <div class="text-sm">Observed until: {{ $reportData['summary']['observed_until'] }}</div>
+            @endif
             @forelse(($reportData['summary']['conversion']['rate_dates'] ?? []) as $currency => $quoteDate)
                 <div class="text-sm">{{ $currency }}: {{ $quoteDate ?? 'Undated current quote' }}</div>
             @empty

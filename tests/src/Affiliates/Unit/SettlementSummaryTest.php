@@ -44,6 +44,7 @@ function settlementRates(): void
 }
 
 test('reconciliation report discloses conversion provenance and uses period-end rates', function (): void {
+    $this->travelTo(CarbonImmutable::parse('2027-01-01 12:00:00'));
     settlementRates();
 
     $affiliate = settlementAffiliate('SETTLE001');
@@ -74,6 +75,7 @@ test('reconciliation report discloses conversion provenance and uses period-end 
 });
 
 test('report summaries disclose conversion provenance', function (): void {
+    $this->travelTo(CarbonImmutable::parse('2027-01-01 12:00:00'));
     settlementRates();
 
     $affiliate = settlementAffiliate('SETTLE002');
@@ -169,4 +171,44 @@ test('performance leaderboard breaks revenue ties by affiliate id', function ():
     $expected = collect($affiliates)->map(fn (Affiliate $a): string => (string) $a->id)->sort()->values()->all();
 
     expect(collect($bonuses)->pluck('affiliate_id')->all())->toBe($expected);
+});
+
+test('current reporting uses undated rates without borrowing them for closed historical periods', function (): void {
+    $now = CarbonImmutable::parse('2026-03-31 12:00:00');
+    $this->travelTo($now);
+    config(['affiliates.currency.default' => 'USD']);
+    (new ExchangeRateSettings(['base' => 'USD', 'rates' => ['MYR' => 5.0], 'history' => []]))->save();
+    $affiliate = settlementAffiliate('SETTLE-LIVE');
+
+    foreach ([['USD', 100], ['MYR', 500]] as [$currency, $value]) {
+        foreach ([$now->subDay(), $now, $now->addDay()] as $index => $occurred) {
+            AffiliateConversion::create([
+                'affiliate_id' => $affiliate->id,
+                'affiliate_code' => $affiliate->code,
+                'order_reference' => "SETTLE-LIVE-{$currency}-{$index}",
+                'value_minor' => $value,
+                'commission_minor' => $value,
+                'commission_currency' => $currency,
+                'status' => ApprovedConversion::class,
+                'occurred_at' => $occurred,
+            ]);
+        }
+    }
+
+    $reports = app(ReportingApi::class);
+    $current = $reports->getSummary($now->startOfDay(), $now->endOfMonth());
+    $historical = $reports->getSummary($now->subDay()->startOfDay(), $now->subDay()->endOfDay());
+
+    expect($current['revenue_minor'])->toBe(200)
+        ->and($current['commission_minor'])->toBe(200)
+        ->and($current['observed_until'])->toBe($now->format('Y-m-d\TH:i:s.uP'))
+        ->and($current['conversion'])->toBe([
+            'currency' => 'USD',
+            'as_of' => null,
+            'source' => 'SettingsExchangeRateProvider',
+            'rate_dates' => ['MYR' => null],
+        ])
+        ->and($historical['revenue_minor'])->toBeNull()
+        ->and($historical['commission_minor'])->toBeNull()
+        ->and($historical['conversion'])->toBeNull();
 });
