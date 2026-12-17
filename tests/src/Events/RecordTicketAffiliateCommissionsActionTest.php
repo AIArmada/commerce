@@ -175,6 +175,7 @@ function ticketPolicyCommissionFixture(): array
         'session' => $session->fresh(),
         'order' => $order,
         'affiliate' => $affiliate,
+        'event_id' => (string) $event->getKey(),
         'program_id' => (string) $program->getKey(),
         'version_id' => $versionId,
         'registration_ids' => $registrationIds,
@@ -222,19 +223,34 @@ it('records ticket commissions at policy terms when acceptance precedes the purc
             CarbonImmutable::setTestNow(null);
         }
 
-        $recorded = app(RecordTicketAffiliateCommissionsAction::class)
-            ->recordForCheckout((string) $fixture['session']->getKey(), $fixture['registration_ids']);
+        $action = app(RecordTicketAffiliateCommissionsAction::class);
+        $recorded = $action->recordForCheckout((string) $fixture['session']->getKey(), $fixture['registration_ids']);
+        $replayed = $action->recordForCheckout((string) $fixture['session']->getKey(), $fixture['registration_ids']);
 
         $conversions = AffiliateConversion::query()
             ->where('affiliate_id', $fixture['affiliate']->getKey())
             ->get();
 
         expect($recorded)->toHaveCount(2)
+            ->and($replayed)->toBe($recorded)
             ->and($conversions)->toHaveCount(2);
 
         foreach ($conversions as $conversion) {
             expect($conversion->program_policy_version_id)->toBe($fixture['version_id'])
                 ->and($conversion->commission_minor)->toBe((int) round($conversion->subtotal_minor * 0.2));
         }
+    });
+});
+
+it('propagates genuine operational failures instead of skipping commissions', function (): void {
+    OwnerContext::withOwner(null, function (): void {
+        $fixture = ticketPolicyCommissionFixture();
+
+        Event::query()->whereKey($fixture['event_id'])->delete();
+
+        expect(fn () => app(RecordTicketAffiliateCommissionsAction::class)
+            ->recordForCheckout((string) $fixture['session']->getKey(), $fixture['registration_ids']))
+            ->toThrow(RuntimeException::class)
+            ->and(AffiliateConversion::query()->where('affiliate_id', $fixture['affiliate']->getKey())->count())->toBe(0);
     });
 });

@@ -18,6 +18,7 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\AffiliateNetwork\Platform\AttributionCookie;
 use AIArmada\Affiliates\Features\Attribution\Api\CartAttribution;
+use AIArmada\Affiliates\Features\Attribution\Api\CustomerAssignmentAdministration;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use AIArmada\Affiliates\Features\Conversions\Actions\RecordAffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\Api\OrderCommissionPipeline;
@@ -25,6 +26,8 @@ use AIArmada\Affiliates\Features\Conversions\EntryPoints\Listeners\RunOrderCommi
 use AIArmada\Affiliates\Features\Conversions\FeatureServiceProvider as ConversionsFeatureServiceProvider;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayout;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicyAdministration;
 use AIArmada\Cart\Cart;
 use AIArmada\Cart\Runtime\CartManagerInterface;
 use AIArmada\Cart\Testing\InMemoryStorage;
@@ -440,6 +443,61 @@ describe('attribution decision', function (): void {
         $finalized = $leg->fresh();
         expect(fn () => $finalized->update(['metadata' => array_merge($finalized->metadata, ['attribution_winner' => 'engine'])]))->toThrow(LogicException::class)
             ->and($finalized->fresh()->metadata['attribution_winner'])->toBe('network');
+    });
+
+    test('full pipeline supersedes the provisional network leg when the engine winner is policy rejected', function (): void {
+        $programId = (string) $this->offer->fresh()->managed_program_id;
+
+        $policies = app(ProgramPolicyAdministration::class);
+        $versionId = $policies->createDraft($programId, [
+            'commission_type' => 'percentage',
+            'commission_value' => 2000,
+            'require_acceptance' => true,
+        ]);
+        $policies->activate($versionId, CarbonImmutable::now()->subDay());
+
+        $customerId = (string) Str::uuid();
+
+        app(CustomerAssignmentAdministration::class)->assign(
+            (string) $this->affiliate->getKey(),
+            $programId,
+            User::class,
+            $customerId,
+            [
+                'consent' => [
+                    'given_at' => CarbonImmutable::now()->subDay()->toIso8601String(),
+                    'source' => 'checkout',
+                ],
+            ],
+        );
+
+        decisionAttributionRequest('affiliate_network_link', $this->link, CarbonImmutable::now()->subHour()->toIso8601String());
+
+        $order = Order::factory()->paid()->create([
+            'customer_type' => User::class,
+            'customer_id' => $customerId,
+            'subtotal' => 10000,
+            'grand_total' => 10000,
+            'currency' => 'MYR',
+            'metadata' => [
+                'affiliate_program_id' => $programId,
+            ],
+        ]);
+
+        event(new CommissionAttributionRequired($order));
+
+        $leg = NetworkConversionLeg::query()->sole();
+        $metadata = $order->fresh()->metadata;
+
+        expect($leg->status)->toBe(LegStatus::Superseded)
+            ->and($leg->metadata['attribution_winner'] ?? null)->toBe('engine')
+            ->and($metadata['attribution_winner'] ?? null)->toBe('engine')
+            ->and($metadata['attribution_decision_reason'] ?? null)->toBe('last_touch')
+            ->and($metadata['attribution_policy_rejection']['policy_version_id'] ?? null)->toBe($versionId)
+            ->and($metadata['attribution_policy_rejection']['affiliate_id'] ?? null)->toBe((string) $this->affiliate->getKey())
+            ->and(AffiliateConversion::query()->count())->toBe(0)
+            ->and(AffiliatePayout::query()->count())->toBe(0)
+            ->and($order->fresh()->isPaid())->toBeTrue();
     });
 
     test('finalizer supersedes the leg when the engine wins', function (): void {
