@@ -15,11 +15,18 @@ use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
 use AIArmada\Events\Features\Registrations\Actions\RegisterForFreeAction;
 use AIArmada\Events\Features\Registrations\Models\EventRegistration;
+use AIArmada\Events\Features\Venues\Actions\DeleteVenuesScopeDependents;
 use AIArmada\Events\Features\Venues\Actions\GuardVenueSpaceDeletionAction;
 use AIArmada\Events\Features\Venues\Actions\SyncVenueFacilitiesAction;
+use AIArmada\Events\Features\Venues\Models\EventFacility;
 use AIArmada\Events\Features\Venues\Models\EventLocation;
+use AIArmada\Events\Features\Venues\Models\FacilityType;
 use AIArmada\Events\Features\Venues\Models\Venue;
 use AIArmada\Events\Features\Venues\Models\VenueSpace;
+use Illuminate\Database\DatabaseTransactionsManager;
+use Illuminate\Database\Events\TransactionBeginning;
+use Illuminate\Database\Events\TransactionCommitted;
+use Illuminate\Database\Events\TransactionCommitting;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -458,5 +465,308 @@ it('serializes event status locks and cancellation in both orderings on PostgreS
         DB::purge('events_postgres_second');
         $first->statement("DROP SCHEMA {$schema} CASCADE");
         DB::purge('events_postgres_first');
+    }
+});
+
+it('serializes location deletion and facility writers and preserves native commit boundaries on PostgreSQL', function (): void {
+    expect(getenv('EVENTS_POSTGRES_CONCURRENCY'))->toBe('true');
+
+    $originalConnection = DB::getDefaultConnection();
+    $schema = 'events_location_' . bin2hex(random_bytes(8));
+    $configuration = [
+        'driver' => 'pgsql',
+        'host' => getenv('DB_HOST') ?: '127.0.0.1',
+        'port' => getenv('DB_PORT') ?: '5432',
+        'database' => getenv('DB_DATABASE') ?: 'commerce_test',
+        'username' => getenv('DB_USERNAME') ?: 'postgres',
+        'password' => getenv('DB_PASSWORD') ?: '',
+        'search_path' => $schema,
+    ];
+
+    config([
+        'database.connections.events_location_first' => $configuration,
+        'database.connections.events_location_second' => $configuration,
+        'events.owner.enabled' => true,
+        'events.features.free_only.auto_derive_pricing_from_ticket_types' => false,
+        'events.sync.build_search_documents' => false,
+    ]);
+
+    $first = DB::connection('events_location_first');
+    $second = DB::connection('events_location_second');
+    $first->statement("CREATE SCHEMA {$schema}");
+
+    try {
+        DB::setDefaultConnection('events_location_first');
+        expect(Artisan::call('migrate', [
+            '--database' => 'events_location_first',
+            '--path' => dirname(__DIR__, 3) . '/packages/events/database/migrations',
+            '--realpath' => true,
+            '--force' => true,
+        ]))->toBe(0)
+            ->and($first->transactionLevel())->toBe(0);
+        $first->setTransactionManager(new DatabaseTransactionsManager);
+        $second->statement("SET lock_timeout = '1s'");
+
+        OwnerContext::withOwner(null, function () use ($first, $second): void {
+            $event = Event::factory()->free()->published()->create();
+            $oldOccurrence = EventOccurrence::factory()->create(['event_id' => $event->id]);
+            $newOccurrence = EventOccurrence::factory()->create(['event_id' => $event->id]);
+            $type = FacilityType::factory()->create();
+            $location = EventLocation::factory()->create([
+                'event_id' => $event->id,
+                'event_occurrence_id' => $oldOccurrence->id,
+            ]);
+            $attributes = [
+                'event_id' => $event->id,
+                'event_location_id' => $location->id,
+                'facility_type_id' => $type->id,
+            ];
+            $facility = EventFacility::factory()->create($attributes);
+            $facilityDeletions = 0;
+            EventFacility::deleting(static function (EventFacility $deleting) use ($facility, &$facilityDeletions): void {
+                if ($deleting->is($facility)) {
+                    $facilityDeletions++;
+                }
+            });
+            $observed = [];
+
+            EventLocation::deleted(static function (EventLocation $deleted) use ($location, &$observed): void {
+                if ($deleted->is($location)) {
+                    $observed[] = $deleted->event_occurrence_id;
+                }
+            });
+
+            DB::setDefaultConnection('events_location_second');
+
+            try {
+                $stale = EventLocation::query()->findOrFail($location->id);
+                $staleFacility = EventFacility::query()->findOrFail($facility->id);
+                $current = EventLocation::query()->findOrFail($location->id);
+                $current->update(['event_occurrence_id' => $newOccurrence->id]);
+            } finally {
+                DB::setDefaultConnection('events_location_first');
+            }
+
+            $first->transaction(function () use ($location, $stale, $staleFacility, $attributes, $newOccurrence, &$observed, &$facilityDeletions): void {
+                expect($location->delete())->toBeTrue()
+                    ->and($observed)->toBe([$newOccurrence->id])
+                    ->and($facilityDeletions)->toBe(1);
+
+                DB::setDefaultConnection('events_location_second');
+
+                try {
+                    expect(fn () => $stale->delete())->toThrow(QueryException::class, '55P03')
+                        ->and(fn () => $staleFacility->delete())->toThrow(QueryException::class, '55P03')
+                        ->and($facilityDeletions)->toBe(1)
+                        ->and(fn () => EventFacility::factory()->create($attributes))->toThrow(QueryException::class, '55P03');
+                } finally {
+                    DB::setDefaultConnection('events_location_first');
+                }
+            });
+
+            DB::setDefaultConnection('events_location_second');
+
+            try {
+                expect($stale->delete())->toBeFalse()
+                    ->and($staleFacility->delete())->toBeFalse()
+                    ->and($facilityDeletions)->toBe(1)
+                    ->and($observed)->toBe([$newOccurrence->id])
+                    ->and(fn () => EventFacility::factory()->create($attributes))->toThrow(ValidationException::class)
+                    ->and(EventFacility::query()->whereKey($facility)->exists())->toBeFalse();
+            } finally {
+                DB::setDefaultConnection('events_location_first');
+            }
+
+            $moveFrom = EventOccurrence::factory()->create(['event_id' => $event->id]);
+            $moveTo = EventOccurrence::factory()->create(['event_id' => $event->id]);
+            $moving = EventLocation::factory()->create(['event_id' => $event->id, 'event_occurrence_id' => $moveFrom->id]);
+            $deleteScope = static fn (string $id): bool => DB::transaction(static function () use ($id): bool {
+                $occurrence = EventOccurrence::query()->findOrFail($id);
+                app(GuardEventOccurrenceDeletionAction::class)->handle($occurrence);
+                app(DeleteVenuesScopeDependents::class)->deleteForScope('occurrence', $id);
+
+                return EventOccurrence::query()->whereKey($id)->delete() === 1;
+            });
+
+            $first->transaction(function () use ($moving, $moveFrom, $moveTo, $deleteScope): void {
+                expect($moving->update(['event_occurrence_id' => $moveTo->id]))->toBeTrue();
+
+                DB::setDefaultConnection('events_location_second');
+
+                try {
+                    expect(fn () => $deleteScope($moveFrom->id))->toThrow(QueryException::class, '55P03');
+                } finally {
+                    DB::setDefaultConnection('events_location_first');
+                }
+            });
+
+            DB::setDefaultConnection('events_location_second');
+
+            try {
+                expect($deleteScope($moveFrom->id))->toBeTrue()
+                    ->and(EventLocation::query()->findOrFail($moving->id)->event_occurrence_id)->toBe($moveTo->id);
+            } finally {
+                DB::setDefaultConnection('events_location_first');
+            }
+
+            $destination = EventOccurrence::factory()->create(['event_id' => $event->id]);
+            $destinationFacility = ['event_id' => $event->id, 'event_occurrence_id' => $destination->id, 'facility_type_id' => $type->id];
+
+            $first->transaction(function () use ($destination, $moving, $deleteScope, $destinationFacility): void {
+                expect($deleteScope($destination->id))->toBeTrue();
+
+                DB::setDefaultConnection('events_location_second');
+
+                try {
+                    $contender = EventLocation::query()->findOrFail($moving->id);
+                    expect(fn () => $contender->update(['event_occurrence_id' => $destination->id]))->toThrow(QueryException::class, '55P03')
+                        ->and(fn () => EventFacility::factory()->create($destinationFacility))->toThrow(QueryException::class, '55P03');
+                } finally {
+                    DB::setDefaultConnection('events_location_first');
+                }
+            });
+
+            DB::setDefaultConnection('events_location_second');
+
+            try {
+                $contender = EventLocation::query()->findOrFail($moving->id);
+                expect(fn () => $contender->updateQuietly(['event_occurrence_id' => $destination->id]))->toThrow(ValidationException::class)
+                    ->and($contender->fresh()->event_occurrence_id)->toBe($moveTo->id)
+                    ->and(fn () => EventFacility::factory()->create($destinationFacility))->toThrow(ValidationException::class);
+            } finally {
+                DB::setDefaultConnection('events_location_first');
+            }
+
+            $beginFailure = EventLocation::factory()->create(['event_id' => $event->id]);
+            $beginDependent = EventFacility::factory()->create([
+                'event_id' => $event->id,
+                'event_location_id' => $beginFailure->id,
+                'facility_type_id' => $type->id,
+            ]);
+            $failBeginningLevel = 1;
+            app('events')->listen(TransactionBeginning::class, static function (TransactionBeginning $beginning) use ($first, &$failBeginningLevel): void {
+                if ($beginning->connection === $first && $first->transactionLevel() === $failBeginningLevel) {
+                    throw new RuntimeException('Transaction beginning failed.');
+                }
+            });
+
+            expect(fn () => $beginFailure->delete())->toThrow(RuntimeException::class, 'Transaction beginning failed.')
+                ->and($first->transactionLevel())->toBe(0)
+                ->and($beginFailure->exists)->toBeTrue()
+                ->and(EventLocation::query()->whereKey($beginFailure)->exists())->toBeTrue()
+                ->and(EventFacility::query()->whereKey($beginDependent)->exists())->toBeTrue();
+
+            $failBeginningLevel = 2;
+            $first->beginTransaction();
+
+            try {
+                expect(fn () => $beginFailure->delete())->toThrow(RuntimeException::class, 'Transaction beginning failed.')
+                    ->and($first->transactionLevel())->toBe(1)
+                    ->and($beginFailure->exists)->toBeTrue()
+                    ->and(EventLocation::query()->whereKey($beginFailure)->exists())->toBeTrue()
+                    ->and(EventFacility::query()->whereKey($beginDependent)->exists())->toBeTrue();
+            } finally {
+                $failBeginningLevel = 0;
+
+                if ($first->transactionLevel() > 0) {
+                    $first->rollBack();
+                }
+            }
+
+            expect($beginFailure->delete())->toBeTrue()
+                ->and($first->transactionLevel())->toBe(0)
+                ->and(EventFacility::query()->whereKey($beginDependent)->exists())->toBeFalse();
+
+            $retry = EventLocation::factory()->create(['event_id' => $event->id]);
+            $afterCommitCalls = 0;
+            $failBeforeCommit = true;
+            EventLocation::deleted(static function (EventLocation $deleted) use ($retry, $first, &$afterCommitCalls, &$failBeforeCommit): void {
+                if (! $deleted->is($retry)) {
+                    return;
+                }
+
+                $first->afterCommit(static function () use (&$afterCommitCalls): void {
+                    $afterCommitCalls++;
+
+                    throw new RuntimeException('After commit failed.');
+                });
+
+                if ($failBeforeCommit) {
+                    throw new RuntimeException('Before commit failed.');
+                }
+            });
+
+            expect(fn () => $retry->delete())->toThrow(RuntimeException::class, 'Before commit failed.')
+                ->and($afterCommitCalls)->toBe(0)
+                ->and($retry->exists)->toBeTrue()
+                ->and($first->transactionLevel())->toBe(0)
+                ->and(EventLocation::query()->whereKey($retry)->exists())->toBeTrue();
+
+            $failBeforeCommit = false;
+
+            expect(fn () => $retry->delete())->toThrow(RuntimeException::class, 'After commit failed.')
+                ->and($afterCommitCalls)->toBe(1)
+                ->and($retry->exists)->toBeFalse()
+                ->and($first->transactionLevel())->toBe(0)
+                ->and(EventLocation::query()->whereKey($retry)->exists())->toBeFalse();
+
+            $nested = EventLocation::factory()->create(['event_id' => $event->id]);
+            $failNestedCommit = true;
+            app('events')->listen(TransactionCommitted::class, static function (TransactionCommitted $committed) use ($first, &$failNestedCommit): void {
+                if ($failNestedCommit && $committed->connection === $first && $first->transactionLevel() === 1) {
+                    throw new RuntimeException('Nested commit listener failed.');
+                }
+            });
+            $first->beginTransaction();
+
+            try {
+                expect(fn () => $nested->delete())->toThrow(RuntimeException::class, 'Nested commit listener failed.')
+                    ->and($first->transactionLevel())->toBe(1)
+                    ->and($nested->exists)->toBeFalse()
+                    ->and(EventLocation::query()->whereKey($nested)->exists())->toBeFalse()
+                    ->and($second->table($nested->getTable())->where('id', $nested->id)->exists())->toBeTrue();
+            } finally {
+                $failNestedCommit = false;
+
+                if ($first->transactionLevel() > 0) {
+                    $first->rollBack();
+                }
+            }
+
+            expect(EventLocation::query()->whereKey($nested)->exists())->toBeTrue()
+                ->and($first->transactionLevel())->toBe(0);
+
+            $rolledBack = EventLocation::factory()->create(['event_id' => $event->id]);
+            $dependent = EventFacility::factory()->create([
+                'event_id' => $event->id,
+                'event_location_id' => $rolledBack->id,
+                'facility_type_id' => $type->id,
+            ]);
+            $failBeforeNativeCommit = true;
+            app('events')->listen(TransactionCommitting::class, static function (TransactionCommitting $committing) use ($first, &$failBeforeNativeCommit): void {
+                if ($failBeforeNativeCommit && $committing->connection === $first && $first->transactionLevel() === 1) {
+                    $first->rollBack(0);
+
+                    throw new RuntimeException('Pre-commit listener rolled back.');
+                }
+            });
+
+            expect(fn () => $rolledBack->delete())->toThrow(RuntimeException::class, 'Pre-commit listener rolled back.')
+                ->and($first->transactionLevel())->toBe(0)
+                ->and($rolledBack->exists)->toBeTrue()
+                ->and(EventLocation::query()->whereKey($rolledBack)->exists())->toBeTrue()
+                ->and(EventFacility::query()->whereKey($dependent)->exists())->toBeTrue();
+
+            $failBeforeNativeCommit = false;
+
+            expect($rolledBack->delete())->toBeTrue()
+                ->and($rolledBack->exists)->toBeFalse()
+                ->and(EventFacility::query()->whereKey($dependent)->exists())->toBeFalse();
+        });
+    } finally {
+        DB::setDefaultConnection($originalConnection);
+        DB::purge('events_location_second');
+        $first->statement("DROP SCHEMA {$schema} CASCADE");
+        DB::purge('events_location_first');
     }
 });

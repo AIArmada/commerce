@@ -4,20 +4,21 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Venues\Actions;
 
-use AIArmada\Events\Features\Venues\Models\EventFacility;
 use AIArmada\Events\Features\Venues\Models\EventLocation;
-use Illuminate\Support\Facades\DB;
+use RuntimeException;
 
 final class DeleteEventLocationDependents
 {
     public function handle(EventLocation $location): void
     {
-        DB::transaction(function () use ($location): void {
-            EventFacility::query()
-                ->where('event_location_id', $location->getKey())
+        $location->getConnection()->transaction(function () use ($location): void {
+            $location->facilities()
+                ->lockForUpdate()
                 ->chunkById(200, function (iterable $facilities): void {
                     foreach ($facilities as $facility) {
-                        $facility->delete();
+                        if ($facility->delete() !== true) {
+                            throw new RuntimeException('Event location facility deletion was vetoed.');
+                        }
                     }
                 });
         });
