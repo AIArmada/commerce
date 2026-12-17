@@ -68,3 +68,48 @@ it('denies the performance bonus page without payout authority', function (): vo
     expect(PerformanceBonusesPage::canAccess())->toBeFalse();
     Livewire::test(PerformanceBonusesPage::class)->assertForbidden();
 });
+
+it('retains successful independent bonus awards when another type throws unexpectedly', function (): void {
+    config()->set('affiliates.owner.enabled', false);
+    $user = User::factory()->create();
+    $this->actingAs($user);
+    Gate::define('affiliates.payout.update', fn (User $actor): bool => $actor->is($user));
+
+    $month = CarbonImmutable::now()->startOfMonth()->subMonth()->format('Y-m');
+    $bonus = [
+        'bonus_type' => 'top_performer',
+        'affiliate_id' => (string) Str::uuid(),
+        'affiliate_name' => 'Recipient',
+        'amount_minor' => 1000,
+        'currency' => 'USD',
+        'reason' => 'Top performer',
+        'metrics' => ['period' => $month],
+    ];
+    $consistency = array_replace($bonus, ['bonus_type' => 'consistency']);
+    $growth = array_replace($bonus, ['bonus_type' => 'growth']);
+    $engine = Mockery::mock(PerformanceBonusCalculation::class);
+    $engine->shouldReceive('calculatePerformanceBonuses')->with('top_performer', Mockery::type(CarbonImmutable::class), Mockery::type(CarbonImmutable::class))->once()->andReturn([$bonus]);
+    $engine->shouldReceive('calculatePerformanceBonuses')->with('recruitment', Mockery::type(CarbonImmutable::class), Mockery::type(CarbonImmutable::class))->once()->andThrow(new RuntimeException('internal configuration details'));
+    $engine->shouldReceive('calculatePerformanceBonuses')->with('consistency', Mockery::type(CarbonImmutable::class), Mockery::type(CarbonImmutable::class))->once()->andReturn([$consistency]);
+    $engine->shouldReceive('calculatePerformanceBonuses')->with('growth', Mockery::type(CarbonImmutable::class), Mockery::type(CarbonImmutable::class))->once()->andReturn([$growth]);
+    app()->instance(PerformanceBonusCalculation::class, $engine);
+
+    $posting = Mockery::mock(PerformanceBonusPosting::class);
+    $posting->shouldReceive('award')->once()->with([$bonus])->andReturn(1);
+    $posting->shouldReceive('award')->once()->with([$consistency])->andThrow(new InvalidArgumentException('internal posting details'));
+    $posting->shouldReceive('award')->once()->with([$growth])->andReturn(1);
+    app()->instance(PerformanceBonusPosting::class, $posting);
+
+    Livewire::test(PerformanceBonusesPage::class)
+        ->callAction('award')
+        ->assertHasNoErrors()
+        ->assertSet('previewMonth', $month)
+        ->assertSet('preview', [
+            'top_performer' => ['count' => 1, 'totals' => ['USD' => 1000]],
+            'growth' => ['count' => 1, 'totals' => ['USD' => 1000]],
+        ])
+        ->assertSet('deferred.recruitment', 'Award could not be confirmed. Recheck the award ledger before retrying.')
+        ->assertSet('deferred.consistency', 'Award could not be confirmed. Recheck the award ledger before retrying.')
+        ->assertDontSee('internal configuration details')
+        ->assertDontSee('internal posting details');
+});

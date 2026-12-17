@@ -28,6 +28,7 @@ use Filament\Tables;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
+use Throwable;
 use UnitEnum;
 
 final class PerformanceBonusesPage extends Page implements HasForms, HasTable
@@ -127,6 +128,7 @@ final class PerformanceBonusesPage extends Page implements HasForms, HasTable
                 ->action(function (): void {
                     abort_unless(static::canAccess(), 403);
 
+                    $this->clearPreview();
                     $range = $this->monthRange();
 
                     if ($range === null) {
@@ -211,14 +213,19 @@ final class PerformanceBonusesPage extends Page implements HasForms, HasTable
             ]);
     }
 
+    private function clearPreview(): void
+    {
+        $this->preview = [];
+        $this->previewMonth = null;
+        $this->deferred = [];
+    }
+
     private function refreshPreview(): void
     {
+        $this->clearPreview();
         $range = $this->monthRange();
 
         if ($range === null) {
-            $this->preview = [];
-            $this->previewMonth = null;
-            $this->deferred = [];
             $this->invalidMonthNotification();
 
             return;
@@ -264,6 +271,11 @@ final class PerformanceBonusesPage extends Page implements HasForms, HasTable
                 $deferred[$type->value] = $exception->getMessage();
             } catch (IntegerOverflowException) {
                 $deferred[$type->value] = 'Bonus totals exceed the supported integer range.';
+            } catch (Throwable $exception) {
+                report($exception);
+                $deferred[$type->value] = $award
+                    ? 'Award could not be confirmed. Recheck the award ledger before retrying.'
+                    : 'Calculation failed. Review the application logs.';
             }
         }
 
@@ -298,7 +310,7 @@ final class PerformanceBonusesPage extends Page implements HasForms, HasTable
 
         Notification::make()
             ->title('Bonus types deferred')
-            ->body($awarded === null ? $body : "Newly awarded: {$awarded}. {$body}")
+            ->body($awarded === null ? $body : "Confirmed newly awarded: {$awarded}. {$body}")
             ->warning()
             ->send();
     }
