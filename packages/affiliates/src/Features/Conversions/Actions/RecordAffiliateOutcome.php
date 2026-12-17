@@ -168,6 +168,7 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
             $externalReference,
             $metadata,
             $payload,
+            $provenance,
             $subjectKey,
             $origin,
             $linkId,
