@@ -35,6 +35,7 @@ use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicyAdministration;
 use AIArmada\Affiliates\Features\Programs\Api\TrackingProgramGuard;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
+use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramParticipationGrant;
 use AIArmada\Affiliates\States\Active;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
@@ -689,7 +690,7 @@ test('delegated read and lock both reject membership expiry equality at occurren
     withDelegatedEligibilityOwnerConfig(function (): void {
         [$creator, , $affiliate, $program, , $link] = delegatedEligibilityFixture();
 
-        $expiresAt = CarbonImmutable::now()->addDay();
+        $expiresAt = CarbonImmutable::now()->addDay()->startOfSecond();
         DB::table((new AffiliateProgramMembership)->getTable())
             ->where('affiliate_id', $affiliate->getKey())
             ->where('program_id', $program->getKey())
@@ -698,7 +699,9 @@ test('delegated read and lock both reject membership expiry equality at occurren
         $guard = app(TrackingProgramGuard::class);
         $connectionId = spl_object_id((new AffiliateProgram)->getConnection());
 
-        expect(OwnerContext::withOwner($creator, fn (): bool => $guard->isEligibleForTracking((string) $affiliate->getKey(), (string) $program->getKey(), $expiresAt, (string) $link->getKey())))->toBeFalse()
+        expect(OwnerContext::withOwner($creator, fn (): bool => $guard->isEligibleForTracking((string) $affiliate->getKey(), (string) $program->getKey(), $expiresAt->subSecond(), (string) $link->getKey())))->toBeTrue()
+            ->and(OwnerContext::withOwner($creator, fn () => DB::transaction(fn () => $guard->lockEligibleForTracking((string) $affiliate->getKey(), (string) $program->getKey(), $connectionId, $expiresAt->subSecond(), (string) $link->getKey()))))->not->toBeNull()
+            ->and(OwnerContext::withOwner($creator, fn (): bool => $guard->isEligibleForTracking((string) $affiliate->getKey(), (string) $program->getKey(), $expiresAt, (string) $link->getKey())))->toBeFalse()
             ->and(fn () => OwnerContext::withOwner($creator, fn () => DB::transaction(fn () => $guard->lockEligibleForTracking((string) $affiliate->getKey(), (string) $program->getKey(), $connectionId, $expiresAt, (string) $link->getKey()))))
             ->toThrow(AuthorizationException::class);
     });
@@ -715,11 +718,14 @@ test('delegated read and lock both reject a historical occurrence in a now-ended
                 'applied_at' => CarbonImmutable::now()->subDays(4),
                 'approved_at' => CarbonImmutable::now()->subDays(3),
             ]);
-        DB::table(config('affiliates.database.tables.program_participation_grants', 'affiliate_program_participation_grants'))
+        DB::table((new AffiliateProgramParticipationGrant)->getTable())
             ->where('id', $grantId)
             ->update(['created_at' => CarbonImmutable::now()->subDays(3)]);
 
         $occurredAt = CarbonImmutable::now()->subHours(2);
+
+        expect(OwnerContext::withOwner($creator, fn (): bool => app(TrackingProgramGuard::class)->isEligibleForTracking((string) $affiliate->getKey(), (string) $program->getKey(), $occurredAt, (string) $link->getKey())))->toBeTrue();
+
         OwnerContext::withOwner($merchant, fn () => $program->update(['ends_at' => CarbonImmutable::now()->subHour()]));
 
         $guard = app(TrackingProgramGuard::class);
