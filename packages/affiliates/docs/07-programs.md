@@ -63,9 +63,13 @@ participation grant instead). Program identity always comes from the
 persisted tracking link or attribution, never from request or payload values.
 Inherited outcomes (`OutcomePosting::postInherited()`) are not new tracking
 events: their canonical program is locked from the persisted source and its
-attribution, and eligibility is evaluated at the source occurrence, so a
-later attribution expiry or link deactivation does not erase accrued
-program provenance.
+attribution, and ordinary eligibility is evaluated at the source
+occurrence, so a later attribution expiry or link deactivation does not
+erase accrued ordinary program provenance. Delegated program inheritance
+is fail-closed and narrower: the accrued link must remain active and the
+issued-grant check must still pass; a deactivated delegated link or a
+revoked, expired or unavailable grant is rejected with no ordinary
+membership fallback.
 
 ## Program Attribution Lifetime
 

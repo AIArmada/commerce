@@ -536,18 +536,32 @@ Locked source semantics:
 
 - The source conversion (found by `sha256(sourceBusinessKey)`) and its
   attribution are locked in the same transaction as the child insertion,
-  fraud analysis and accounting. The source must be a root, attributed
-  outcome whose affiliate, attribution, link, program and owner still match
-  each other canonically.
+  fraud analysis and accounting. Lock order follows the existing native
+  paths: locked affiliate, locked attribution, locked source conversion,
+  then locked correction legs and locked fraud signals, so a host that
+  already locked the source (and its receipt/correction/fraud rows) in the
+  same transaction simply re-locks rows it already holds. The source must
+  be a root, attributed, direct (not itself inherited) outcome whose
+  affiliate, attribution, link, program and owner still match the current
+  locked attribution canonically; attribution identity drift after the
+  source (link/program/affiliate replaced or cleared) fails closed.
+  Inheritance is one hop: call again with the original direct source key
+  for a later child instead of chaining from an inherited child.
 - Attribution expiry is evaluated at the **source** occurrence, not the
   child occurrence: a source recorded inside the window keeps its accrued
   provenance for a later child, and the attribution is never extended or
   nulled. A source that occurred at or after `expires_at` is rejected.
-- Program eligibility is likewise locked at the source occurrence against
-  the canonical program from the source/attribution. The accrued link's
-  identity is verified, but its later deactivation does not disqualify the
-  inheritance and it is not supplied to the eligibility guard as an active
-  link.
+- Ordinary program eligibility is likewise locked at the source occurrence
+  against the canonical program from the source/attribution. The accrued
+  link's identity is verified, but its later deactivation does not
+  disqualify an ordinary inheritance and it is not supplied to the
+  eligibility guard as an active link. Delegated program inheritance is
+  narrower and fail-closed: no historical delegated eligibility is claimed.
+  The accrued link must remain active and the guard's issued-grant check
+  (including current grant status) must pass at the source occurrence; a
+  deactivated delegated link, or a revoked, expired or unavailable grant,
+  is rejected with no fallback to ordinary membership. Direct posting
+  (#157) is unchanged for delegated links.
 - Sources that are rejected, reversed, verified-corrected (a
   `verified_correction_key` or reversal child leg exists), or carrying a
   confirmed fraud signal are rejected without writing a child. Host-side
@@ -559,13 +573,20 @@ Locked source semantics:
   there is no backdating and no expiry bypass flag. A child occurrence
   before the source occurrence is rejected.
 - The persisted child records `inherited_source_business_key` and
-  `inherited_source_conversion_id` in its metadata. Idempotent replay by
-  child business key returns the stored child untouched (after verifying it
-  still belongs to the same source affiliate/attribution/owner), even if
-  the source was later reversed. Rejected sources throw
-  `InvalidArgumentException`; missing or unattributed sources throw
-  `InvalidArgumentException` as well, so hosts should validate their frozen
-  receipt first and only call when the source is expected to qualify.
+  `inherited_source_conversion_id` in its metadata (caller-supplied copies
+  are stripped and overwritten from the locked source). Idempotent replay
+  by child business key — including the unique-violation race recovery —
+  returns the stored child untouched only when it names the exact source
+  conversion and business key with matching canonical
+  affiliate/attribution/link/program/owner; a different source on the same
+  attribution, or a direct child under the same key, is rejected instead of
+  replayed. Symmetrically, an inherited child cannot be replayed through
+  direct `post()`; replay it with `postInherited()` and the original source
+  key. Valid replay still succeeds even if the source was later reversed.
+  Rejected sources throw `InvalidArgumentException`; missing or
+  unattributed sources throw `InvalidArgumentException` as well, so hosts
+  should validate their frozen receipt first and only call when the source
+  is expected to qualify.
 
 Downstream hosts that freeze a source receipt (for example a registration
 receipt keyed by the source business key) keep that freeze and their

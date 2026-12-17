@@ -26,6 +26,7 @@ use AIArmada\Affiliates\States\Active;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 function inheritedOutcomeAffiliate(string $code, ?string $purpose = null): Affiliate
@@ -213,7 +214,7 @@ test('inherited outcome rejects a source that occurred after attribution expiry'
         ->and(AffiliateConversion::query()->count())->toBe(1);
 });
 
-test('inherited outcome rejects rejected and reversed sources', function (string $status) {
+test('inherited outcome rejects rejected and reversed sources', function (string $status): void {
     $fixture = inheritedOutcomeFixture('INH-' . Str::upper(Str::random(6)));
     $sourceKey = 'inherited-outcome:registration:' . Str::uuid();
 
@@ -532,4 +533,155 @@ test('inherited outcome rejects a cross-owner source and accepts it for its owne
             'affiliates.owner.auto_assign_on_create' => $previousAutoAssign,
         ]);
     }
+});
+
+test('inherited replay rejects a different source on the same attribution', function (): void {
+    $fixture = inheritedOutcomeFixture('INH-TWO-SOURCES');
+    $sourceKeyA = 'inherited-outcome:registration:' . Str::uuid();
+    $sourceKeyB = 'inherited-outcome:registration:' . Str::uuid();
+    $childKey = 'inherited-outcome:checkin:' . Str::uuid();
+    $childAt = $fixture['occurred_at']->addDays(31);
+
+    inheritedOutcomeSource($fixture['attribution'], $sourceKeyA, $fixture['occurred_at']);
+    inheritedOutcomeSource($fixture['attribution'], $sourceKeyB, $fixture['occurred_at']->addHour());
+
+    $child = app(OutcomePosting::class)->postInherited(
+        sourceBusinessKey: $sourceKeyA,
+        conversionType: 'event_checkin',
+        businessKey: $childKey,
+        payload: inheritedOutcomeChildPayload($childAt),
+    );
+
+    expect($child->disposition)->toBe(AffiliateOutcomeDisposition::Created)
+        ->and(fn () => app(OutcomePosting::class)->postInherited(
+            sourceBusinessKey: $sourceKeyB,
+            conversionType: 'event_checkin',
+            businessKey: $childKey,
+            payload: inheritedOutcomeChildPayload($childAt),
+        ))->toThrow(InvalidArgumentException::class, 'replay does not match')
+        ->and(AffiliateConversion::query()->count())->toBe(3);
+
+    $replay = app(OutcomePosting::class)->postInherited(
+        sourceBusinessKey: $sourceKeyA,
+        conversionType: 'event_checkin',
+        businessKey: $childKey,
+        payload: inheritedOutcomeChildPayload($childAt->addDay()),
+    );
+
+    expect($replay->disposition)->toBe(AffiliateOutcomeDisposition::Replayed)
+        ->and($replay->conversion?->id)->toBe($child->conversion?->id)
+        ->and(AffiliateConversion::query()->count())->toBe(3);
+});
+
+test('direct and inherited posting reject each others child on the same business key', function (): void {
+    $fixture = inheritedOutcomeFixture('INH-COLLISION');
+    $sourceKey = 'inherited-outcome:registration:' . Str::uuid();
+    $inheritedChildKey = 'inherited-outcome:checkin:' . Str::uuid();
+    $directChildKey = 'inherited-outcome:checkin:' . Str::uuid();
+    $childAt = $fixture['occurred_at']->addDays(31);
+
+    inheritedOutcomeSource($fixture['attribution'], $sourceKey, $fixture['occurred_at']);
+
+    $inheritedChild = app(OutcomePosting::class)->postInherited(
+        sourceBusinessKey: $sourceKey,
+        conversionType: 'event_checkin',
+        businessKey: $inheritedChildKey,
+        payload: inheritedOutcomeChildPayload($childAt),
+    );
+
+    expect($inheritedChild->disposition)->toBe(AffiliateOutcomeDisposition::Created)
+        ->and(fn () => app(OutcomePosting::class)->post(
+            attributionId: (string) $fixture['attribution']->getKey(),
+            conversionType: 'event_checkin',
+            businessKey: $inheritedChildKey,
+            payload: inheritedOutcomeChildPayload($fixture['occurred_at']->addDay()),
+        ))->toThrow(InvalidArgumentException::class, 'cannot be replayed through direct posting')
+        ->and(AffiliateConversion::query()->count())->toBe(2);
+
+    $directChild = app(OutcomePosting::class)->post(
+        attributionId: (string) $fixture['attribution']->getKey(),
+        conversionType: 'event_checkin',
+        businessKey: $directChildKey,
+        payload: inheritedOutcomeChildPayload($fixture['occurred_at']->addDay()),
+    );
+
+    expect($directChild->disposition)->toBe(AffiliateOutcomeDisposition::Created)
+        ->and(fn () => app(OutcomePosting::class)->postInherited(
+            sourceBusinessKey: $sourceKey,
+            conversionType: 'event_checkin',
+            businessKey: $directChildKey,
+            payload: inheritedOutcomeChildPayload($childAt),
+        ))->toThrow(InvalidArgumentException::class, 'replay does not match')
+        ->and(AffiliateConversion::query()->count())->toBe(3);
+});
+
+test('inherited outcome rejects chaining from an inherited child', function (): void {
+    $fixture = inheritedOutcomeFixture('INH-CHAIN');
+    $sourceKey = 'inherited-outcome:registration:' . Str::uuid();
+    $childKey = 'inherited-outcome:checkin:' . Str::uuid();
+
+    inheritedOutcomeSource($fixture['attribution'], $sourceKey, $fixture['occurred_at']);
+
+    AffiliateAttribution::query()->whereKey($fixture['attribution']->getKey())
+        ->update(['expires_at' => $fixture['occurred_at']->addDays(90)]);
+
+    $child = app(OutcomePosting::class)->postInherited(
+        sourceBusinessKey: $sourceKey,
+        conversionType: 'event_checkin',
+        businessKey: $childKey,
+        payload: inheritedOutcomeChildPayload($fixture['occurred_at']->addDays(31)),
+    );
+
+    expect($child->disposition)->toBe(AffiliateOutcomeDisposition::Created)
+        ->and(fn () => app(OutcomePosting::class)->postInherited(
+            sourceBusinessKey: $childKey,
+            conversionType: 'event_checkin',
+            businessKey: 'inherited-outcome:checkin:' . Str::uuid(),
+            payload: inheritedOutcomeChildPayload($fixture['occurred_at']->addDays(32)),
+        ))->toThrow(InvalidArgumentException::class, 'must be a direct outcome')
+        ->and(AffiliateConversion::query()->count())->toBe(2);
+});
+
+test('inherited outcome fails closed for a deactivated delegated program', function (): void {
+    $affiliate = inheritedOutcomeAffiliate('INH-DELEGATED');
+    $occurredAt = CarbonImmutable::now()->startOfSecond();
+    $expiresAt = $occurredAt->addDays(30);
+    $program = AffiliateProgram::create([
+        'name' => 'Inherited Delegated Program ' . Str::uuid(),
+        'slug' => 'inherited-delegated-program-' . Str::uuid(),
+        'status' => ProgramStatus::Active,
+        'visibility' => ProgramVisibility::Public,
+        'requires_approval' => false,
+        'default_commission_rate_basis_points' => 1000,
+        'commission_type' => CommissionType::Percentage,
+        'cookie_lifetime_days' => 30,
+    ]);
+    $membership = AffiliateProgramMembership::create([
+        'affiliate_id' => (string) $affiliate->getKey(),
+        'program_id' => (string) $program->getKey(),
+        'status' => MembershipStatus::Approved,
+        'applied_at' => $occurredAt->subDays(3),
+        'approved_at' => $occurredAt->subDays(2),
+    ]);
+    $link = inheritedOutcomeLink($affiliate, (string) $program->getKey());
+    $attribution = inheritedOutcomeAttribution($affiliate, $link, $expiresAt, (string) $program->getKey());
+    $sourceKey = 'inherited-outcome:registration:' . Str::uuid();
+
+    $source = inheritedOutcomeSource($attribution, $sourceKey, $occurredAt);
+
+    expect($source->disposition)->toBe(AffiliateOutcomeDisposition::Created);
+
+    DB::table((new AffiliateProgramMembership)->getTable())
+        ->whereKey($membership->getKey())
+        ->update(['participation_grant_id' => (string) Str::uuid()]);
+
+    $link->update(['deactivated_at' => CarbonImmutable::now()]);
+
+    expect(fn () => app(OutcomePosting::class)->postInherited(
+        sourceBusinessKey: $sourceKey,
+        conversionType: 'event_checkin',
+        businessKey: 'inherited-outcome:checkin:' . Str::uuid(),
+        payload: inheritedOutcomeChildPayload($occurredAt->addDays(31)),
+    ))->toThrow(InvalidArgumentException::class, 'not eligible')
+        ->and(AffiliateConversion::query()->count())->toBe(1);
 });
