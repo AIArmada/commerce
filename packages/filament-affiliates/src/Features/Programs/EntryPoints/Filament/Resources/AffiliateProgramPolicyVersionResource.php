@@ -7,8 +7,10 @@ namespace AIArmada\FilamentAffiliates\Features\Programs\EntryPoints\Filament\Res
 use AIArmada\Affiliates\Enums\CommissionType;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicyAdministration;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramReferenceReader;
+use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramPolicyVersion;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentAffiliates\Features\Programs\EntryPoints\Filament\Resources\AffiliateProgramPolicyVersionResource\Pages\ListAffiliateProgramPolicyVersions;
 use AIArmada\FilamentAffiliates\Features\Programs\EntryPoints\Filament\Resources\AffiliateProgramPolicyVersionResource\Pages\ViewAffiliateProgramPolicyVersion;
 use BackedEnum;
@@ -41,13 +43,45 @@ final class AffiliateProgramPolicyVersionResource extends Resource
     {
         $query = parent::getEloquentQuery();
         $panel = Filament::getCurrentPanel();
-        $tenant = Filament::getTenant();
 
-        if ($panel?->hasTenancy() && $tenant !== null) {
-            $query->whereHas('program', fn (Builder $programQuery): Builder => $programQuery->whereMorphedTo('owner', $tenant));
+        if ($panel?->hasTenancy()) {
+            $tenant = Filament::getTenant();
+
+            if ($tenant === null || static::tenantContextMismatch($tenant)) {
+                $query->whereRaw('1 = 0');
+            } else {
+                $query->whereHas('program', fn (Builder $programQuery): Builder => $programQuery->whereMorphedTo('owner', $tenant));
+            }
         }
 
         return $query;
+    }
+
+    public static function assertTenantProgramAccess(string $programId): void
+    {
+        $panel = Filament::getCurrentPanel();
+
+        if ($panel === null || ! $panel->hasTenancy()) {
+            return;
+        }
+
+        $tenant = Filament::getTenant();
+
+        if ($tenant === null || static::tenantContextMismatch($tenant)
+            || ! AffiliateProgram::query()->whereKey($programId)->whereMorphedTo('owner', $tenant)->exists()) {
+            abort(403);
+        }
+    }
+
+    private static function tenantContextMismatch(Model $tenant): bool
+    {
+        if (! OwnerContext::hasOverride()) {
+            return false;
+        }
+
+        $owner = OwnerContext::resolve();
+
+        return $owner === null || $owner->getMorphClass() !== $tenant->getMorphClass() || (string) $owner->getKey() !== (string) $tenant->getKey();
     }
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-document-text';
@@ -135,6 +169,7 @@ final class AffiliateProgramPolicyVersionResource extends Resource
                     ->requiresConfirmation()
                     ->action(function (AffiliateProgramPolicyVersion $record): void {
                         abort_unless(FilamentPermission::hasAbility('affiliate.update'), 403);
+                        static::assertTenantProgramAccess((string) $record->program_id);
 
                         app(ProgramPolicyAdministration::class)->activate((string) $record->getKey());
 
@@ -183,7 +218,27 @@ final class AffiliateProgramPolicyVersionResource extends Resource
         return [
             Select::make('program_id')
                 ->label('Program')
-                ->options(fn (): array => app(ProgramReferenceReader::class)->options(includeGlobal: false))
+                ->options(function (): array {
+                    $panel = Filament::getCurrentPanel();
+
+                    if ($panel?->hasTenancy()) {
+                        $tenant = Filament::getTenant();
+
+                        if ($tenant === null || static::tenantContextMismatch($tenant)) {
+                            return [];
+                        }
+
+                        return AffiliateProgram::query()
+                            ->whereMorphedTo('owner', $tenant)
+                            ->orderBy('name')
+                            ->orderBy('id')
+                            ->limit(50)
+                            ->pluck('name', 'id')
+                            ->all();
+                    }
+
+                    return app(ProgramReferenceReader::class)->options(includeGlobal: false);
+                })
                 ->required()
                 ->searchable(),
             Select::make('commission_type')
