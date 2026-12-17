@@ -252,10 +252,12 @@ assignments remain as historical evidence after the affiliate is deleted and can
 renewed for a deleted affiliate. Assignment creation and renewal lock the affiliate row
 in the same transaction used by affiliate deletion, so concurrent assign, reassign,
 renew, and delete attempts serialize on that row instead of leaving a live assignment
-behind for a deleted affiliate. Callers that already hold the affiliate row lock inside
-a transaction can read the same live-assignment predicate through
-`CustomerAssignmentRemovalGuard::hasLiveAssignments($affiliateId, $connectionIdentity)`;
-affiliate deletion uses that exact predicate. Assignment writes validate that the affiliate
+behind for a deleted affiliate. The same live-assignment predicate is available to
+callers inside a transaction through
+`CustomerAssignmentRemovalGuard::hasLiveAssignments($affiliateId, $connectionIdentity)`:
+it locks the affiliate row (harmlessly re-acquiring it when the caller already holds it
+in the same transaction) before reading assignments, and affiliate deletion uses that
+exact predicate. Assignment writes validate that the affiliate
 and program exist in the assignment owner scope and that the affiliate holds an active
 program membership when a program is set. When customer attribution consent is required,
 consent evidence must include a non-empty source and a `given_at` timestamp at or before the

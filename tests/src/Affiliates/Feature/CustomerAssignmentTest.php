@@ -20,6 +20,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 function assignmentAffiliate(string $code): Affiliate
@@ -391,10 +392,35 @@ test('live customer assignment predicate matches the deletion guard', function (
     $guard = app(CustomerAssignmentRemovalGuard::class);
     $identity = spl_object_id((new AffiliateCustomerAssignment)->getConnection());
 
+    Affiliate::query()->lockForUpdate()->findOrFail($liveAffiliate->getKey());
+    Affiliate::query()->lockForUpdate()->findOrFail($expiredAffiliate->getKey());
+    Affiliate::query()->lockForUpdate()->findOrFail($emptyAffiliate->getKey());
+
     expect($guard->hasLiveAssignments((string) $liveAffiliate->getKey(), $identity))->toBeTrue()
         ->and($guard->hasLiveAssignments((string) $expiredAffiliate->getKey(), $identity))->toBeFalse()
         ->and($guard->hasLiveAssignments((string) $emptyAffiliate->getKey(), $identity))->toBeFalse();
     expect(fn () => $guard->hasLiveAssignments((string) $liveAffiliate->getKey(), -1))->toThrow(LogicException::class);
     expect(fn () => $guard->assertCanRemove((string) $liveAffiliate->getKey(), -1))->toThrow(LogicException::class);
     expect(fn () => $guard->assertCanRemove((string) $liveAffiliate->getKey(), $identity))->toThrow(ValidationException::class);
+    expect(fn () => $guard->hasLiveAssignments((string) Str::uuid(), $identity))->toThrow(LogicException::class);
+});
+
+test('canceled customer assignment mutations fail closed', function (): void {
+    $first = assignmentAffiliate('CUST-CANCEL-A');
+    $second = assignmentAffiliate('CUST-CANCEL-B');
+    $admin = app(CustomerAssignmentAdministration::class);
+    $id = $admin->assign((string) $first->getKey(), null, 'user', 'cust-cancel-mutation', ['consent' => consentEvidence()]);
+
+    AffiliateCustomerAssignment::saving(static fn (): bool => false);
+
+    expect(fn () => $admin->terminate($id, 'vetoed'))->toThrow(LogicException::class);
+    expect(fn () => $admin->renew($id, CarbonImmutable::now()->addDays(30)))->toThrow(LogicException::class);
+    expect(fn () => $admin->reassign('user', 'cust-cancel-mutation', null, (string) $second->getKey(), ['consent' => consentEvidence()]))->toThrow(LogicException::class);
+
+    $assignment = AffiliateCustomerAssignment::query()->findOrFail($id);
+
+    expect($assignment->status)->toBe('active')
+        ->and($assignment->terminated_at)->toBeNull()
+        ->and($assignment->expires_at)->toBeNull()
+        ->and(AffiliateCustomerAssignment::query()->where('customer_id', 'cust-cancel-mutation')->count())->toBe(1);
 });

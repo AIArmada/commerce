@@ -147,11 +147,13 @@ final readonly class ManageCustomerAssignments implements CustomerAssignmentAdmi
                 return;
             }
 
-            $assignment->forceFill([
+            if (! $assignment->forceFill([
                 'status' => 'terminated',
                 'terminated_at' => CarbonImmutable::now(),
                 'termination_reason' => $reason,
-            ])->save();
+            ])->save()) {
+                throw new LogicException('Customer assignment termination was cancelled.');
+            }
         }, attempts: 3);
     }
 
@@ -186,12 +188,13 @@ final readonly class ManageCustomerAssignments implements CustomerAssignmentAdmi
                 ->lockForUpdate()
                 ->first();
 
-            if ($current !== null) {
-                $current->forceFill([
+            if ($current !== null
+                && ! $current->forceFill([
                     'status' => 'terminated',
                     'terminated_at' => CarbonImmutable::now(),
                     'termination_reason' => 'reassigned',
-                ])->save();
+                ])->save()) {
+                throw new LogicException('Customer assignment termination was cancelled.');
             }
 
             return $this->assign($affiliateId, $programId, $customerType, $customerId, $options);
@@ -229,7 +232,9 @@ final readonly class ManageCustomerAssignments implements CustomerAssignmentAdmi
                 throw new LogicException('Only active customer assignments can be renewed.');
             }
 
-            $assignment->forceFill(['expires_at' => $expiresAt])->save();
+            if (! $assignment->forceFill(['expires_at' => $expiresAt])->save()) {
+                throw new LogicException('Customer assignment renewal was cancelled.');
+            }
         }, attempts: 3);
     }
 

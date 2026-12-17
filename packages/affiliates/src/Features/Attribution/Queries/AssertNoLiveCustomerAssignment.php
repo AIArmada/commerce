@@ -6,6 +6,7 @@ namespace AIArmada\Affiliates\Features\Attribution\Queries;
 
 use AIArmada\Affiliates\Features\Attribution\Api\CustomerAssignmentRemovalGuard;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateCustomerAssignment;
+use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
 use Carbon\CarbonImmutable;
 use Illuminate\Validation\ValidationException;
 use LogicException;
@@ -14,14 +15,14 @@ final readonly class AssertNoLiveCustomerAssignment implements CustomerAssignmen
 {
     public function hasLiveAssignments(string $affiliateId, int $connectionIdentity): bool
     {
-        $connection = (new AffiliateCustomerAssignment)->getConnection();
-
-        if (spl_object_id($connection) !== $connectionIdentity) {
+        if (spl_object_id((new AffiliateCustomerAssignment)->getConnection()) !== $connectionIdentity) {
             throw new LogicException('Affiliate deletion requires a shared database connection.');
         }
 
-        if ($connection->transactionLevel() < 1) {
-            throw new LogicException('Customer assignment liveness checks require an active transaction.');
+        $identity = app(AffiliateProfileReader::class)->lock($affiliateId, $connectionIdentity, includeGlobal: true);
+
+        if ($identity === null) {
+            throw new LogicException('Customer assignment affiliate is unavailable in the assignment owner scope.');
         }
 
         $now = CarbonImmutable::now()->utc();
