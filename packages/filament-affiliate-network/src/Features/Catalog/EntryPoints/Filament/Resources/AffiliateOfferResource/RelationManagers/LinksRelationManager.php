@@ -8,6 +8,7 @@ use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Ledger\Queries\LedgerReconciliationQuery;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
+use AIArmada\FilamentAffiliateNetwork\Platform\NetworkAdminAccess;
 use Filament\Actions\Action;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
@@ -88,7 +89,12 @@ final class LinksRelationManager extends RelationManager
                         );
                     })
                     ->modalSubmitAction(false)
-                    ->action(fn (): null => null),
+                    ->authorize(fn (): bool => NetworkAdminAccess::allows())
+                    ->action(function (): null {
+                        abort_unless(NetworkAdminAccess::allows(), 403);
+
+                        return null;
+                    }),
             ])
             ->actions([
                 Action::make('reconcile')
@@ -110,7 +116,12 @@ final class LinksRelationManager extends RelationManager
                         return 'Mismatch: ' . implode('; ', $report['differences']);
                     })
                     ->modalSubmitAction(false)
-                    ->action(fn (): null => null),
+                    ->authorize(fn (): bool => NetworkAdminAccess::allows())
+                    ->action(function (): null {
+                        abort_unless(NetworkAdminAccess::allows(), 403);
+
+                        return null;
+                    }),
             ]);
     }
 }

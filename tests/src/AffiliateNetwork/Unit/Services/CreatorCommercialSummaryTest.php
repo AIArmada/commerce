@@ -12,6 +12,7 @@ use AIArmada\AffiliateNetwork\Drivers\Affiliates\AffiliatesIdentityDriver;
 use AIArmada\AffiliateNetwork\Drivers\UserKeyIdentityDriver;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\RecordCreatorPayment;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\ReverseConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\CreatorPayment;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Queries\CreatorCommercialSummaryQuery;
@@ -20,6 +21,7 @@ use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 
 describe('CreatorCommercialSummaryQuery', function (): void {
@@ -293,6 +295,135 @@ test('creator reconciliation includes verified receipts owned by a different mer
     });
 
     OwnerContext::withOwner(User::factory()->create(), fn () => expect(app(CreatorCommercialSummaryQuery::class)->for($affiliate->id))->toBe([]));
+});
+
+test('creator payment by another owner or explicit global context never reaches the verifier', function (): void {
+    config(['affiliate-network.owner.enabled' => true, 'affiliate-network.owner.include_global' => false]);
+    $merchant = User::factory()->create();
+    $other = User::factory()->create();
+    [$site, $leg] = OwnerContext::withOwner($merchant, function () use ($merchant): array {
+        $site = AffiliateSite::factory()->verified()->forOwner($merchant)->create(['require_settled_for_payout' => false]);
+        $offer = AffiliateOffer::factory()->published()->forSite($site)->create();
+
+        return [$site, NetworkConversionLeg::factory()->forOffer($offer)->create([
+            'site_id' => $site->id,
+            'payout_operator' => PayoutOperator::HostManual,
+            'status' => LegStatus::Posted,
+            'payout_minor' => 1000,
+        ])];
+    });
+    $verifier = new class implements CreatorPaymentVerifier
+    {
+        public int $calls = 0;
+
+        public function verify(NetworkLegSnapshot $leg, string $reference): ?VerifiedCreatorPayment
+        {
+            $this->calls++;
+
+            return new VerifiedCreatorPayment($leg->id, (string) $leg->siteId, $leg->affiliateId, 'payer', 'provider', $reference, $reference, 400, $leg->commissionCurrency, CarbonImmutable::now());
+        }
+    };
+    app()->instance(CreatorPaymentVerifier::class, $verifier);
+
+    expect(fn () => OwnerContext::withOwner($other, fn () => app(RecordCreatorPayment::class)->execute($leg->id, 'FOREIGN')))
+        ->toThrow(AuthorizationException::class)
+        ->and(fn () => OwnerContext::withOwner(null, fn () => app(RecordCreatorPayment::class)->execute($leg->id, 'GLOBAL')))
+        ->toThrow(AuthorizationException::class)
+        ->and($verifier->calls)->toBe(0)
+        ->and(CreatorPayment::query()->withoutOwnerScope()->where('leg_id', $leg->id)->count())->toBe(0);
+
+    OwnerContext::withOwner($merchant, fn () => app(RecordCreatorPayment::class)->execute($leg->id, 'OWNED'));
+
+    expect($verifier->calls)->toBe(1)
+        ->and(CreatorPayment::query()->withoutOwnerScope()->where('leg_id', $leg->id)->count())->toBe(1);
+});
+
+test('a bound creator payment verifier that rejects evidence cannot record a receipt', function (): void {
+    $site = AffiliateSite::factory()->verified()->create(['require_settled_for_payout' => false]);
+    $offer = AffiliateOffer::factory()->published()->forSite($site)->create();
+    $leg = NetworkConversionLeg::factory()->forOffer($offer)->create([
+        'site_id' => $site->id,
+        'payout_operator' => PayoutOperator::HostManual,
+        'status' => LegStatus::Posted,
+        'payout_minor' => 1000,
+    ]);
+    app()->instance(CreatorPaymentVerifier::class, new class implements CreatorPaymentVerifier
+    {
+        public function verify(NetworkLegSnapshot $leg, string $reference): ?VerifiedCreatorPayment
+        {
+            return null;
+        }
+    });
+
+    expect(fn () => app(RecordCreatorPayment::class)->execute($leg->id, 'REJECTED'))
+        ->toThrow(InvalidArgumentException::class, 'Independent creator payment')
+        ->and(CreatorPayment::query()->where('leg_id', $leg->id)->count())->toBe(0);
+});
+
+test('creator payment is bounded by the obligation net of posted adjustments', function (): void {
+    $site = AffiliateSite::factory()->verified()->create(['require_settled_for_payout' => false]);
+    $offer = AffiliateOffer::factory()->published()->forSite($site)->create();
+    $leg = NetworkConversionLeg::factory()->forOffer($offer)->create([
+        'site_id' => $site->id,
+        'payout_operator' => PayoutOperator::HostManual,
+        'status' => LegStatus::Posted,
+        'payout_minor' => 1000,
+    ]);
+    NetworkConversionLeg::factory()->forOffer($offer)->create([
+        'site_id' => $site->id,
+        'affiliate_id' => $leg->affiliate_id,
+        'parent_leg_id' => $leg->id,
+        'adjustment_sequence' => 1,
+        'status' => LegStatus::Posted,
+        'payout_operator' => PayoutOperator::HostManual,
+        'commission_currency' => $leg->commission_currency,
+        'commission_minor' => -600,
+        'payout_minor' => -600,
+    ]);
+    app()->instance(CreatorPaymentVerifier::class, new class implements CreatorPaymentVerifier
+    {
+        public function verify(NetworkLegSnapshot $leg, string $reference): ?VerifiedCreatorPayment
+        {
+            return new VerifiedCreatorPayment($leg->id, (string) $leg->siteId, $leg->affiliateId, 'payer', 'provider', $reference, $reference, $reference === 'OVER-NET' ? 500 : 400, $leg->commissionCurrency, CarbonImmutable::now());
+        }
+    });
+
+    $action = app(RecordCreatorPayment::class);
+
+    expect(fn () => $action->execute($leg->id, 'OVER-NET'))
+        ->toThrow(InvalidArgumentException::class, 'exceeds')
+        ->and($action->execute($leg->id, 'NET')->amount_minor)->toBe(400)
+        ->and(CreatorPayment::query()->where('leg_id', $leg->id)->count())->toBe(1);
+});
+
+test('a fully paid host-manual leg reverses once through the ledger action', function (): void {
+    $site = AffiliateSite::factory()->verified()->create(['require_settled_for_payout' => false]);
+    $offer = AffiliateOffer::factory()->published()->forSite($site)->create();
+    $leg = NetworkConversionLeg::factory()->forOffer($offer)->create([
+        'site_id' => $site->id,
+        'payout_operator' => PayoutOperator::HostManual,
+        'status' => LegStatus::Posted,
+        'commission_minor' => 1000,
+        'fee_minor' => 0,
+        'payout_minor' => 1000,
+    ]);
+    app()->instance(CreatorPaymentVerifier::class, new class implements CreatorPaymentVerifier
+    {
+        public function verify(NetworkLegSnapshot $leg, string $reference): ?VerifiedCreatorPayment
+        {
+            return new VerifiedCreatorPayment($leg->id, (string) $leg->siteId, $leg->affiliateId, 'payer', 'provider', $reference, $reference, 1000, $leg->commissionCurrency, CarbonImmutable::now());
+        }
+    });
+    app(RecordCreatorPayment::class)->execute($leg->id, 'PAID-CASH');
+
+    $reversal = app(ReverseConversionLeg::class)->execute($leg->id, 'chargeback');
+    $replay = app(ReverseConversionLeg::class)->execute($leg->id, 'chargeback');
+
+    expect($reversal->parent_leg_id)->toBe($leg->id)
+        ->and($replay->id)->toBe($reversal->id)
+        ->and($leg->fresh()->status)->toBe(LegStatus::Reversed)
+        ->and(NetworkConversionLeg::query()->withoutGlobalScopes()->where('parent_leg_id', $leg->id)->count())->toBe(1)
+        ->and(app(CreatorCommercialSummaryQuery::class)->for($leg->affiliate_id)[$leg->commission_currency]->verifiedHostPaidMinor)->toBe(1000);
 });
 
 test('invalid receipts remain unmatched including unmatched-only currencies', function (): void {

@@ -7,6 +7,7 @@ use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\PostConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\ReverseConversionLeg;
+use AIArmada\AffiliateNetwork\Features\Ledger\EntryPoints\Http\Controllers\AdjustNetworkConversionController;
 use AIArmada\AffiliateNetwork\Features\Ledger\EntryPoints\Http\Controllers\ReportNetworkConversionController;
 use AIArmada\AffiliateNetwork\Features\Ledger\EntryPoints\Http\Controllers\VoidNetworkConversionController;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
@@ -329,6 +330,45 @@ describe('VoidNetworkConversionController', function (): void {
         expect($freshLeg->status)->toBe(LegStatus::Posted)
             ->and($balanceAfter['MYR']->unfulfilledMinor)->toBe($balanceBefore['MYR']->unfulfilledMinor)
             ->and($legCount)->toBe(1);
+    });
+
+    test('does not let site A token adjust site B link and reference over HTTP', function (): void {
+        config()->set('affiliate-network.owner.enabled', true);
+        config()->set('affiliate-network.owner.include_global', false);
+        config()->set('affiliate-network.owner.auto_assign_on_create', true);
+        config()->set('affiliates.owner.enabled', true);
+        config()->set('affiliates.owner.include_global', false);
+        config()->set('affiliates.owner.auto_assign_on_create', true);
+
+        $ownerA = voidOwner('adjust-tenant-a');
+        $ownerB = voidOwner('adjust-tenant-b');
+        [$siteA] = voidOwnedSiteLink($ownerA, $ownerA, 'adjust-site-a.example', 'adjust-tenant-a');
+        [, , $affiliateB, $linkB] = voidOwnedSiteLink($ownerB, $ownerB, 'adjust-site-b.example', 'adjust-tenant-b');
+        $legB = postVoidOwnedLeg($linkB, $ownerB, 'ORDER-ADJUST-TENANT-B');
+
+        registerVoidPostbackRoute();
+        Route::post('/api/affiliate-network/conversions/adjust', AdjustNetworkConversionController::class);
+
+        $response = OwnerContext::withOwner($ownerA, fn () => $this->withToken('site-secret-adjust-tenant-a')
+            ->postJson('/api/affiliate-network/conversions/adjust', [
+                'site' => $siteA->domain,
+                'link_code' => $linkB->link->slug,
+                'external_reference' => 'ORDER-ADJUST-TENANT-B',
+                'adjustment_reference' => 'FOREIGN-ADJUST',
+                'delta_revenue_minor' => -100,
+                'reason' => 'foreign adjustment',
+            ]));
+
+        $legCount = OwnerContext::withOwner($ownerB, fn (): int => NetworkConversionLeg::query()
+            ->where('link_id', $linkB->getKey())
+            ->count());
+        $freshLeg = OwnerContext::withOwner($ownerB, fn (): NetworkConversionLeg => NetworkConversionLeg::query()
+            ->findOrFail($legB->getKey()));
+
+        $response->assertNotFound();
+        expect($freshLeg->status)->toBe(LegStatus::Posted)
+            ->and($legCount)->toBe(1)
+            ->and($freshLeg->revenue_minor)->toBe($legB->revenue_minor);
     });
 
     test('voids a merchant leg under the creator owner when the request owner differs', function (): void {

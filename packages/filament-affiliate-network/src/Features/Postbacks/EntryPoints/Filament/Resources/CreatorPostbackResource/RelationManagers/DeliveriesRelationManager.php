@@ -7,6 +7,7 @@ namespace AIArmada\FilamentAffiliateNetwork\Features\Postbacks\EntryPoints\Filam
 use AIArmada\AffiliateNetwork\Data\PostbackDeliveryStatus;
 use AIArmada\AffiliateNetwork\Features\Postbacks\Api\PostbacksApi;
 use AIArmada\AffiliateNetwork\Features\Postbacks\Models\CreatorPostbackDelivery;
+use AIArmada\FilamentAffiliateNetwork\Platform\NetworkAdminAccess;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
@@ -66,7 +67,10 @@ final class DeliveriesRelationManager extends RelationManager
                     ->icon('heroicon-o-arrow-path')
                     ->color('warning')
                     ->visible(fn (CreatorPostbackDelivery $record): bool => $record->status !== PostbackDeliveryStatus::Delivered)
+                    ->authorize(fn (): bool => NetworkAdminAccess::allows())
                     ->action(function (CreatorPostbackDelivery $record): void {
+                        abort_unless(NetworkAdminAccess::allows(), 403);
+
                         try {
                             $status = app(PostbacksApi::class)->retry((string) $record->getKey());
 

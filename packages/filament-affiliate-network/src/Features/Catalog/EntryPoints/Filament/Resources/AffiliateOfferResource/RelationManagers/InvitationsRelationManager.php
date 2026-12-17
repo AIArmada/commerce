@@ -8,6 +8,7 @@ use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\InviteAffiliateToOffer
 use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\RevokeOfferInvitation;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferInvitation;
 use AIArmada\AffiliateNetwork\Platform\ScopesByBelongsToOwner;
+use AIArmada\FilamentAffiliateNetwork\Platform\NetworkAdminAccess;
 use Filament\Actions\Action;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -75,7 +76,9 @@ final class InvitationsRelationManager extends RelationManager
                             ->label('Auto approve')
                             ->default(true),
                     ])
+                    ->authorize(fn (): bool => NetworkAdminAccess::allows())
                     ->action(function (array $data): void {
+                        abort_unless(NetworkAdminAccess::allows(), 403);
                         app(InviteAffiliateToOffer::class)->execute(
                             (string) $this->getOwnerRecord()->getKey(),
                             is_string($data['affiliate_id'] ?? null) && $data['affiliate_id'] !== '' ? $data['affiliate_id'] : null,
@@ -92,7 +95,9 @@ final class InvitationsRelationManager extends RelationManager
                     ->icon('heroicon-o-no-symbol')
                     ->requiresConfirmation()
                     ->visible(fn (AffiliateOfferInvitation $record): bool => $record->revoked_at === null)
+                    ->authorize(fn (): bool => NetworkAdminAccess::allows())
                     ->action(function (AffiliateOfferInvitation $record): void {
+                        abort_unless(NetworkAdminAccess::allows(), 403);
                         app(RevokeOfferInvitation::class)->execute($record);
                     }),
             ])

@@ -107,7 +107,31 @@ it('records idempotent verified merchant deposits and enforces exact funding cur
         ->and($site->fresh()->budget_currency)->toBe('MYR')
         ->and(MerchantFundingMovement::query()->where('site_id', $site->id)->count())->toBe(1)
         ->and(fn () => app(RecordMerchantFundingDeposit::class)->execute($site->id, 'DEP-USD'))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => app(RecordMerchantFundingDeposit::class)->execute($site->id, 'DEP-UNKNOWN'))->toThrow(InvalidArgumentException::class, 'Independent verified merchant funding deposit evidence')
         ->and($site->fresh()->prepaid_balance_minor)->toBe(6000);
+});
+
+it('rejects conflicting merchant funding evidence reusing a recorded provider transaction', function (): void {
+    $site = roadmapSite(['prepaid_balance_minor' => 1000, 'budget_currency' => null]);
+    app()->instance(MerchantFundingVerifier::class, new class implements MerchantFundingVerifier
+    {
+        public function verify(string $siteId, string $reference): ?VerifiedMerchantDeposit
+        {
+            return match ($reference) {
+                'DEP-A' => new VerifiedMerchantDeposit($siteId, 'bank', 'TX-SHARED', 'DEP-A', 5000, 'MYR', CarbonImmutable::now()->subSecond()),
+                'DEP-B' => new VerifiedMerchantDeposit($siteId, 'bank', 'TX-SHARED', 'DEP-B', 9000, 'MYR', CarbonImmutable::now()->subSecond()),
+                default => null,
+            };
+        }
+    });
+
+    $first = app(RecordMerchantFundingDeposit::class)->execute($site->id, 'DEP-A');
+
+    expect($first->amount_minor)->toBe(5000)
+        ->and(fn () => app(RecordMerchantFundingDeposit::class)->execute($site->id, 'DEP-B'))
+        ->toThrow(InvalidArgumentException::class, 'conflicts with the recorded deposit')
+        ->and($site->fresh()->prepaid_balance_minor)->toBe(6000)
+        ->and(MerchantFundingMovement::query()->where('site_id', $site->id)->count())->toBe(1);
 });
 
 it('tracks funding reservation, consumption and release without losing earned obligations', function (): void {

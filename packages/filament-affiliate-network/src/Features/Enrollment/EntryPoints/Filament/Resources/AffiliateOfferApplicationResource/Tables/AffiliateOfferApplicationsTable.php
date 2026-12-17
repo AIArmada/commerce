@@ -15,6 +15,7 @@ use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferApplicati
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
 use AIArmada\AffiliateNetwork\Platform\ScopesByBelongsToOwner;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\FilamentAffiliateNetwork\Platform\NetworkAdminAccess;
 use Filament\Actions;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
@@ -76,7 +77,9 @@ final class AffiliateOfferApplicationsTable
                     ->tooltip(fn (AffiliateOfferApplication $record): ?string => self::isOfferSiteVerified($record)
                         ? null
                         : 'Verify the site before approving its applications.')
+                    ->authorize(fn (): bool => NetworkAdminAccess::allows())
                     ->action(function (AffiliateOfferApplication $record): void {
+                        abort_unless(NetworkAdminAccess::allows(), 403);
                         self::withApplicationOwnerContext($record, fn (): AffiliateOfferApplication => app(ApproveApplication::class)->execute(
                             $record,
                             self::getReviewerName(),
@@ -98,7 +101,9 @@ final class AffiliateOfferApplicationsTable
                             ->maxLength(2000),
                     ])
                     ->visible(fn (AffiliateOfferApplication $record): bool => $record->isPending())
+                    ->authorize(fn (): bool => NetworkAdminAccess::allows())
                     ->action(function (AffiliateOfferApplication $record, array $data): void {
+                        abort_unless(NetworkAdminAccess::allows(), 403);
                         self::withApplicationOwnerContext($record, fn (): AffiliateOfferApplication => app(RejectApplication::class)->execute(
                             $record,
                             (string) $data['reason'],
@@ -121,7 +126,9 @@ final class AffiliateOfferApplicationsTable
                             ->maxLength(2000),
                     ])
                     ->visible(fn (AffiliateOfferApplication $record): bool => $record->isApproved())
+                    ->authorize(fn (): bool => NetworkAdminAccess::allows())
                     ->action(function (AffiliateOfferApplication $record, array $data): void {
+                        abort_unless(NetworkAdminAccess::allows(), 403);
                         self::withApplicationOwnerContext($record, fn (): AffiliateOfferApplication => app(RevokeApplication::class)->execute(
                             $record,
                             (string) $data['reason'],
@@ -143,7 +150,9 @@ final class AffiliateOfferApplicationsTable
                         ->icon('heroicon-o-check')
                         ->color('success')
                         ->requiresConfirmation()
+                        ->authorize(fn (): bool => NetworkAdminAccess::allows())
                         ->action(function (Collection $records): void {
+                            abort_unless(NetworkAdminAccess::allows(), 403);
                             $reviewer = self::getReviewerName();
 
                             /** @var AffiliateOfferApplication $record */

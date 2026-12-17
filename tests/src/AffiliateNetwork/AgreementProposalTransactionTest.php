@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use AIArmada\AffiliateNetwork\Contracts\CommercialAgreementAuthorizer;
 use AIArmada\AffiliateNetwork\Data\AgreementStatus;
+use AIArmada\AffiliateNetwork\Drivers\DenyCommercialAgreementAuthorizer;
 use AIArmada\AffiliateNetwork\Data\PayoutOperator;
 use AIArmada\AffiliateNetwork\Data\SettlementResponsibility;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
@@ -344,4 +346,81 @@ it('protects accepted agreement history from enrollment deletion and rejects unr
 
     expect($proposed->fresh()->status)->toBe(AgreementStatus::Accepted)
         ->and($proposed->fresh()->accepted_at)->not->toBeNull();
+});
+
+it('rechecks proposal authority inside the locked transaction', function (): void {
+    $offer = agreementOffer();
+    $authorizer = new class implements CommercialAgreementAuthorizer
+    {
+        public int $proposeCalls = 0;
+
+        public function assertCanPropose(string $offerId, string $affiliateId, ?string $actorReference): void
+        {
+            if (++$this->proposeCalls > 1) {
+                throw new AuthorizationException('Proposal authority was revoked.');
+            }
+        }
+
+        public function assertCanAccept(string $agreementId, ?string $proposedBy, ?string $actorReference): void {}
+
+        public function assertCanManage(string $agreementId, ?string $actorReference): void {}
+    };
+    app()->instance(CommercialAgreementAuthorizer::class, $authorizer);
+
+    expect(fn () => app(ProposeOfferAgreement::class)->execute($offer->id, (string) Str::uuid(), ['rate_base_bp' => 100], actorReference: 'merchant-actor'))
+        ->toThrow(AuthorizationException::class)
+        ->and($authorizer->proposeCalls)->toBe(2)
+        ->and(AffiliateOfferAgreement::query()->withoutOwnerScope()->where('offer_id', $offer->id)->count())->toBe(0);
+});
+
+it('rechecks management authority inside the locked transaction for rejection, termination and renewal', function (): void {
+    $offer = agreementOffer();
+    $affiliateId = (string) Str::uuid();
+    $proposed = app(ProposeOfferAgreement::class)->execute($offer->id, $affiliateId, ['rate_base_bp' => 1000], actorReference: 'merchant-actor');
+    $accepted = app(ProposeOfferAgreement::class)->execute($offer->id, $affiliateId, ['rate_base_bp' => 1100], actorReference: 'merchant-actor');
+    app(AcceptOfferAgreement::class)->execute((string) $accepted->getKey(), 'creator-actor');
+
+    $authorizer = new class implements CommercialAgreementAuthorizer
+    {
+        public int $manageCalls = 0;
+
+        public function assertCanPropose(string $offerId, string $affiliateId, ?string $actorReference): void {}
+
+        public function assertCanAccept(string $agreementId, ?string $proposedBy, ?string $actorReference): void {}
+
+        public function assertCanManage(string $agreementId, ?string $actorReference): void
+        {
+            if (++$this->manageCalls > 1) {
+                throw new AuthorizationException('Management authority was revoked.');
+            }
+        }
+    };
+    app()->instance(CommercialAgreementAuthorizer::class, $authorizer);
+
+    expect(fn () => app(RejectOfferAgreement::class)->execute((string) $proposed->getKey(), 'merchant-actor'))
+        ->toThrow(AuthorizationException::class)
+        ->and($proposed->fresh()->status)->toBe(AgreementStatus::Proposed);
+
+    $authorizer->manageCalls = 0;
+    expect(fn () => app(TerminateOfferAgreement::class)->execute((string) $accepted->getKey(), 'ended', 'merchant-actor'))
+        ->toThrow(AuthorizationException::class)
+        ->and($accepted->fresh()->status)->toBe(AgreementStatus::Accepted);
+
+    $authorizer->manageCalls = 0;
+    expect(fn () => app(RenewOfferAgreement::class)->execute((string) $accepted->getKey(), [], 'merchant-actor'))
+        ->toThrow(AuthorizationException::class)
+        ->and(AffiliateOfferAgreement::query()->withoutOwnerScope()->where('offer_id', $offer->id)->count())->toBe(2);
+});
+
+it('fails closed with the shipped deny authorizer and without any authorizer', function (): void {
+    $offer = agreementOffer();
+    app()->instance(CommercialAgreementAuthorizer::class, new DenyCommercialAgreementAuthorizer);
+
+    expect(fn () => app(ProposeOfferAgreement::class)->execute($offer->id, (string) Str::uuid(), ['rate_base_bp' => 100], actorReference: 'merchant-actor'))
+        ->toThrow(AuthorizationException::class)
+        ->and(fn () => (new ProposeOfferAgreement(null))->execute($offer->id, (string) Str::uuid(), ['rate_base_bp' => 100], actorReference: 'merchant-actor'))
+        ->toThrow(ValidationException::class)
+        ->and(fn () => (new RejectOfferAgreement(null))->execute((string) Str::uuid(), 'merchant-actor'))
+        ->toThrow(AuthorizationException::class)
+        ->and(AffiliateOfferAgreement::query()->withoutOwnerScope()->where('offer_id', $offer->id)->count())->toBe(0);
 });

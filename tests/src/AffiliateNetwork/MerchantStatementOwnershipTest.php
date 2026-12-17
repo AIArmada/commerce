@@ -213,3 +213,31 @@ it('honors an explicitly bounded statement period and rejects an inverted period
     expect($before->fresh()->statement_id)->toBeNull()
         ->and($inside->fresh()->statement_id)->toBe(MerchantStatement::query()->sole()->id);
 });
+
+it('refuses statement generation for another owner or explicit global context', function (): void {
+    config([
+        'affiliate-network.owner.enabled' => true,
+        'affiliate-network.owner.include_global' => false,
+    ]);
+    $merchant = User::factory()->create();
+    $other = User::factory()->create();
+    $site = OwnerContext::withOwner($merchant, fn (): AffiliateSite => AffiliateSite::factory()->verified()->forOwner($merchant)->create());
+
+    $generate = fn (): MerchantStatement => app(GenerateMerchantStatement::class)->execute(
+        (string) $site->getKey(),
+        'MYR',
+        CarbonImmutable::now()->subDay(),
+        CarbonImmutable::now()->addDay(),
+    );
+
+    expect(fn () => OwnerContext::withOwner($other, $generate))
+        ->toThrow(AuthorizationException::class)
+        ->and(fn () => OwnerContext::withOwner(null, $generate))
+        ->toThrow(AuthorizationException::class)
+        ->and(MerchantStatement::query()->withoutOwnerScope()->where('site_id', $site->getKey())->count())->toBe(0);
+
+    $statement = OwnerContext::withOwner($merchant, $generate);
+
+    expect($statement->site_id)->toBe($site->getKey())
+        ->and(MerchantStatement::query()->withoutOwnerScope()->where('site_id', $site->getKey())->count())->toBe(1);
+});

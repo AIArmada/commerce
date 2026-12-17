@@ -16,6 +16,7 @@ use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScope;
+use AIArmada\FilamentAffiliateNetwork\Platform\NetworkAdminAccess;
 use Filament\Actions;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
@@ -136,7 +137,9 @@ final class AffiliateOffersTable
                     ->tooltip(fn (AffiliateOffer $record): ?string => self::isSiteVerified((string) $record->site_id)
                         ? null
                         : 'Verify the site before publishing its offers.')
+                    ->authorize(fn (): bool => NetworkAdminAccess::allows())
                     ->action(function (AffiliateOffer $record): void {
+                        abort_unless(NetworkAdminAccess::allows(), 403);
                         self::withOfferOwner($record, fn (): AffiliateOffer => app(PublishOffer::class)->execute($record));
                     }),
                 Actions\Action::make('pause')
@@ -144,7 +147,9 @@ final class AffiliateOffersTable
                     ->color('warning')
                     ->requiresConfirmation()
                     ->visible(fn (AffiliateOffer $record): bool => $record->status === OfferStatus::Published)
+                    ->authorize(fn (): bool => NetworkAdminAccess::allows())
                     ->action(function (AffiliateOffer $record): void {
+                        abort_unless(NetworkAdminAccess::allows(), 403);
                         self::withOfferOwner($record, fn (): AffiliateOffer => app(ArchiveOffer::class)->execute($record));
                     }),
             ])

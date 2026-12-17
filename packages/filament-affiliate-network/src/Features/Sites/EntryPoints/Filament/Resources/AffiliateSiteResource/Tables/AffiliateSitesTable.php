@@ -88,7 +88,9 @@ final class AffiliateSitesTable
                     ->color('success')
                     ->requiresConfirmation()
                     ->visible(fn (AffiliateSite $record): bool => $record->isPending())
+                    ->authorize(fn (): bool => NetworkAdminAccess::allows())
                     ->action(function (AffiliateSite $record): void {
+                        abort_unless(NetworkAdminAccess::allows(), 403);
                         self::withSiteOwner($record, fn (): AffiliateSite => app(VerifySite::class)->execute($record));
                     }),
                 Actions\Action::make('verify_strategy')
@@ -106,7 +108,10 @@ final class AffiliateSitesTable
                             ])
                             ->required(),
                     ])
+                    ->authorize(fn (): bool => NetworkAdminAccess::allows())
                     ->action(function (AffiliateSite $record, array $data): void {
+                        abort_unless(NetworkAdminAccess::allows(), 403);
+
                         try {
                             self::withSiteOwner($record, fn (): AffiliateSite => app(VerifySiteByStrategy::class)->execute($record, (string) $data['method']));
 
@@ -167,7 +172,9 @@ final class AffiliateSitesTable
                     ->color('warning')
                     ->requiresConfirmation()
                     ->visible(fn (AffiliateSite $record): bool => $record->isVerified())
+                    ->authorize(fn (): bool => NetworkAdminAccess::allows())
                     ->action(function (AffiliateSite $record): void {
+                        abort_unless(NetworkAdminAccess::allows(), 403);
                         $token = self::withSiteOwner($record, fn (): string => app(RotateCatalogToken::class)->execute($record));
 
                         Notification::make()
@@ -181,7 +188,9 @@ final class AffiliateSitesTable
                     ->color('danger')
                     ->requiresConfirmation()
                     ->visible(fn (AffiliateSite $record): bool => $record->isPending())
+                    ->authorize(fn (): bool => NetworkAdminAccess::allows())
                     ->action(function (AffiliateSite $record): void {
+                        abort_unless(NetworkAdminAccess::allows(), 403);
                         self::withSiteOwner($record, fn (): AffiliateSite => app(RejectSite::class)->execute($record));
                     }),
                 Actions\Action::make('suspend')
@@ -189,7 +198,9 @@ final class AffiliateSitesTable
                     ->color('warning')
                     ->requiresConfirmation()
                     ->visible(fn (AffiliateSite $record): bool => $record->isVerified())
+                    ->authorize(fn (): bool => NetworkAdminAccess::allows())
                     ->action(function (AffiliateSite $record): void {
+                        abort_unless(NetworkAdminAccess::allows(), 403);
                         self::withSiteOwner($record, fn (): AffiliateSite => app(SuspendSite::class)->execute($record));
                     }),
                 Actions\Action::make('reinstate')
@@ -197,7 +208,9 @@ final class AffiliateSitesTable
                     ->color('success')
                     ->requiresConfirmation()
                     ->visible(fn (AffiliateSite $record): bool => $record->isSuspended())
+                    ->authorize(fn (): bool => NetworkAdminAccess::allows())
                     ->action(function (AffiliateSite $record): void {
+                        abort_unless(NetworkAdminAccess::allows(), 403);
                         self::withSiteOwner($record, fn (): AffiliateSite => app(ReinstateSite::class)->execute($record));
                     }),
             ])

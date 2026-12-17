@@ -51,6 +51,30 @@ describe('MerchantDashboardPage', function (): void {
         expect(app(MerchantDashboardPage::class)->getPendingLegsCount())->toBe(1);
     });
 
+    test('pending lock count stays inside the current merchant owner', function (): void {
+        config(['affiliate-network.owner.enabled' => true, 'affiliate-network.owner.include_global' => false]);
+
+        $ownerA = User::factory()->create();
+        $ownerB = User::factory()->create();
+        $siteA = OwnerContext::withOwner($ownerA, fn () => AffiliateSite::factory()->verified()->forOwner($ownerA)->create());
+        $siteB = OwnerContext::withOwner($ownerB, fn () => AffiliateSite::factory()->verified()->forOwner($ownerB)->create());
+        $offerA = OwnerContext::withOwner($ownerA, fn () => AffiliateOffer::factory()->forSite($siteA)->create());
+        $offerB = OwnerContext::withOwner($ownerB, fn () => AffiliateOffer::factory()->forSite($siteB)->create());
+        OwnerContext::withOwner($ownerA, fn () => NetworkConversionLeg::factory()->create([
+            'offer_id' => $offerA->getKey(),
+            'site_id' => $siteA->getKey(),
+            'status' => LegStatus::Pending,
+        ]));
+        OwnerContext::withOwner($ownerB, fn () => NetworkConversionLeg::factory()->create([
+            'offer_id' => $offerB->getKey(),
+            'site_id' => $siteB->getKey(),
+            'status' => LegStatus::Pending,
+        ]));
+
+        expect(OwnerContext::withOwner($ownerA, fn (): int => app(MerchantDashboardPage::class)->getPendingLegsCount()))->toBe(1)
+            ->and(OwnerContext::withOwner($ownerB, fn (): int => app(MerchantDashboardPage::class)->getPendingLegsCount()))->toBe(1);
+    });
+
     test('merchant dashboard does not embed network-wide widgets', function (): void {
         $page = app(MerchantDashboardPage::class);
 
