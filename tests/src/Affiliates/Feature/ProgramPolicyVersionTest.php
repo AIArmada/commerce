@@ -404,9 +404,9 @@ test('calculation resolves the policy snapshot once for both decision and pricin
             return $this->real->snapshotById($policyVersionId);
         }
 
-        public function hasAccepted(string $affiliateId, string $policyVersionId, ?CarbonImmutable $at = null): bool
+        public function hasAccepted(string $affiliateId, string $policyVersionId, ?CarbonImmutable $at = null, ?ProgramParticipationScope $participation = null): bool
         {
-            return $this->real->hasAccepted($affiliateId, $policyVersionId, $at);
+            return $this->real->hasAccepted($affiliateId, $policyVersionId, $at, $participation);
         }
     };
 
@@ -435,6 +435,8 @@ test('malformed explicit policy version references are rejected instead of ignor
 });
 
 test('policy acceptance rejects forged callers and ungranted delegated actors', function (): void {
+    config(['affiliates.owner.enabled' => true, 'affiliates.owner.include_global' => false]);
+
     $merchant = User::factory()->create();
     $creator = User::factory()->create();
     $stranger = User::factory()->create();
@@ -524,5 +526,21 @@ test('policy acceptance rejects forged callers and ungranted delegated actors', 
         new ProgramParticipationScope('site-1', 'offer-1', 'operator-1'),
     ));
 
-    expect(app(ProgramPolicyReader::class)->hasAccepted((string) $affiliate->getKey(), $versionId, CarbonImmutable::now()->addMinute()))->toBeTrue();
+    $scope = new ProgramParticipationScope('site-1', 'offer-1', 'operator-1');
+    $reader = app(ProgramPolicyReader::class);
+    $at = CarbonImmutable::now()->addMinute();
+
+    expect($reader->hasAccepted((string) $affiliate->getKey(), $versionId, $at, $scope))->toBeTrue()
+        ->and($reader->hasAccepted((string) $affiliate->getKey(), $versionId, $at))->toBeFalse();
+
+    expect(OwnerContext::withOwner($merchant, fn (): bool => app(ProgramParticipationAdministration::class)->revoke($grantId)))->toBeTrue();
+
+    $replacementGrantId = OwnerContext::withOwner($merchant, fn (): string => app(ProgramParticipationAdministration::class)->issue(
+        (string) $program->getKey(),
+        (string) $affiliate->getKey(),
+        $scope,
+    ));
+
+    expect($replacementGrantId)->not->toBe($grantId)
+        ->and($reader->hasAccepted((string) $affiliate->getKey(), $versionId, $at, $scope))->toBeTrue();
 });

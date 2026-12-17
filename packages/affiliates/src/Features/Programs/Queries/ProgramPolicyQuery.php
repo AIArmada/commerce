@@ -13,9 +13,9 @@ use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicySnapshot;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliatePolicyAcceptance;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
-use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramParticipationGrant;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramPolicyVersion;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Str;
@@ -55,9 +55,15 @@ final readonly class ProgramPolicyQuery implements ProgramPolicyReader
         return $version === null ? null : ProgramPolicySnapshot::fromModel($version);
     }
 
-    public function hasAccepted(string $affiliateId, string $policyVersionId, ?CarbonImmutable $at = null): bool
+    public function hasAccepted(string $affiliateId, string $policyVersionId, ?CarbonImmutable $at = null, ?ProgramParticipationScope $participation = null): bool
     {
         if (! Str::isUuid($affiliateId) || ! Str::isUuid($policyVersionId)) {
+            return false;
+        }
+
+        $identity = app(AffiliateLifecycleReader::class)->findById($affiliateId);
+
+        if ($identity === null) {
             return false;
         }
 
@@ -73,12 +79,53 @@ final readonly class ProgramPolicyQuery implements ProgramPolicyReader
             return false;
         }
 
-        $programOwner = OwnerContext::fromTypeAndId($program->owner_type, $program->owner_id);
+        $occurrence = $at ?? CarbonImmutable::now();
+        $ownerEnabled = OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled;
+        $delegated = $ownerEnabled && $program->owner_type !== null && $program->owner_id !== null
+            && $identity->reference->ownerType !== null && $identity->reference->ownerId !== null
+            && ($program->owner_type !== $identity->reference->ownerType || (string) $program->owner_id !== (string) $identity->reference->ownerId);
 
-        $acceptance = OwnerContext::withOwner($programOwner, fn (): ?AffiliatePolicyAcceptance => AffiliatePolicyAcceptance::query()
+        if ($delegated) {
+            if ($participation === null) {
+                return false;
+            }
+
+            $connection = (new AffiliateProgramMembership)->getConnection();
+            $affiliateOwner = OwnerContext::fromTypeAndId($identity->reference->ownerType, $identity->reference->ownerId);
+
+            $eligible = $connection->transaction(function () use ($affiliateId, $affiliateOwner, $connection, $occurrence, $participation, $program): bool {
+                try {
+                    OwnerContext::withOwner($affiliateOwner, fn () => app(ProgramParticipationReader::class)->lockEligible(
+                        $affiliateId,
+                        (string) $program->getKey(),
+                        $participation,
+                        $occurrence,
+                        spl_object_id($connection),
+                    ));
+                } catch (AuthorizationException) {
+                    return false;
+                }
+
+                return true;
+            });
+
+            if (! $eligible) {
+                return false;
+            }
+
+            $programOwner = OwnerContext::fromTypeAndId($program->owner_type, $program->owner_id);
+            $acceptance = OwnerContext::withOwner($programOwner, fn (): ?AffiliatePolicyAcceptance => AffiliatePolicyAcceptance::query()
+                ->where('policy_version_id', $policyVersionId)
+                ->where('affiliate_id', $affiliateId)
+                ->first());
+
+            return $acceptance !== null && ! ($at !== null && $acceptance->accepted_at->greaterThan($at));
+        }
+
+        $acceptance = AffiliatePolicyAcceptance::query()
             ->where('policy_version_id', $policyVersionId)
             ->where('affiliate_id', $affiliateId)
-            ->first());
+            ->first();
 
         if ($acceptance === null) {
             return false;
@@ -88,60 +135,7 @@ final readonly class ProgramPolicyQuery implements ProgramPolicyReader
             return false;
         }
 
-        $identity = app(AffiliateLifecycleReader::class)->findById($affiliateId);
-
-        if ($identity === null) {
-            return false;
-        }
-
-        $occurrence = $at ?? CarbonImmutable::now();
-        $delegated = ($program->owner_type !== $identity->reference->ownerType)
-            || (($program->owner_id === null ? null : (string) $program->owner_id) !== ($identity->reference->ownerId === null ? null : (string) $identity->reference->ownerId));
-
-        if (! $delegated) {
-            $owner = OwnerContext::fromTypeAndId($identity->reference->ownerType, $identity->reference->ownerId);
-
-            return OwnerContext::withOwner($owner, fn (): bool => app(ProgramMembershipReader::class)
-                ->isActiveAt($affiliateId, (string) $acceptance->program_id, $occurrence));
-        }
-
-        $connection = (new AffiliateProgramMembership)->getConnection();
-        $affiliateOwner = OwnerContext::fromTypeAndId($identity->reference->ownerType, $identity->reference->ownerId);
-
-        return $connection->transaction(function () use ($affiliateId, $affiliateOwner, $occurrence, $program): bool {
-            $membership = OwnerContext::withOwner($affiliateOwner, fn (): ?AffiliateProgramMembership => AffiliateProgramMembership::query()
-                ->where('affiliate_id', $affiliateId)
-                ->where('program_id', $program->getKey())
-                ->first());
-
-            if ($membership === null || $membership->participation_grant_id === null) {
-                return false;
-            }
-
-            $grant = AffiliateProgramParticipationGrant::query()
-                ->withoutGlobalScope('program_owner')
-                ->whereKey($membership->participation_grant_id)
-                ->where('program_id', $program->getKey())
-                ->where('affiliate_id', $affiliateId)
-                ->first();
-
-            if ($grant === null) {
-                return false;
-            }
-
-            try {
-                app(ProgramParticipationReader::class)->lockEligible(
-                    $affiliateId,
-                    (string) $program->getKey(),
-                    new ProgramParticipationScope($grant->scope_reference, $grant->agreement_reference, $grant->operator_reference),
-                    $occurrence,
-                    spl_object_id($connection),
-                );
-            } catch (AuthorizationException) {
-                return false;
-            }
-
-            return true;
-        });
+        return app(ProgramMembershipReader::class)
+            ->isActiveAt($affiliateId, (string) $acceptance->program_id, $occurrence);
     }
 }

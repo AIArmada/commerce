@@ -93,7 +93,7 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
             $policySnapshot = $this->resolvePolicySnapshot($context, $occurredAt, $authorization);
 
             if ($consumePromotions) {
-                $this->assertPolicyAccepted($affiliate, $policySnapshot, $occurredAt, $authorization);
+                $this->assertPolicyAccepted($affiliate, $policySnapshot, $occurredAt, $authorization, $participation);
             }
 
             return $this->calculateForAffiliate($affiliate, $orderAmountMinor, $context, $consumePromotions, $occurredAt, $authorization, $policySnapshot);
@@ -259,7 +259,7 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
         return $snapshot;
     }
 
-    private function assertPolicyAccepted(AffiliateProfile $affiliate, ?ProgramPolicySnapshot $snapshot, CarbonImmutable $occurredAt, ?ProgramParticipationEligibility $authorization): void
+    private function assertPolicyAccepted(AffiliateProfile $affiliate, ?ProgramPolicySnapshot $snapshot, CarbonImmutable $occurredAt, ?ProgramParticipationEligibility $authorization, ?ProgramParticipationScope $participation = null): void
     {
         if (! $affiliate->commercial || $snapshot === null || ! $snapshot->requiresAcceptance()) {
             return;
@@ -267,7 +267,7 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
 
         if (! $this->withProgramConfiguration(
             $authorization,
-            fn (): bool => app(ProgramPolicyReader::class)->hasAccepted($affiliate->reference->id, $snapshot->id, $occurredAt),
+            fn (): bool => app(ProgramPolicyReader::class)->hasAccepted($affiliate->reference->id, $snapshot->id, $occurredAt, $participation),
         )) {
             throw new ProgramPolicyAcceptanceRequired($snapshot->id, $affiliate->reference->id);
         }
@@ -385,7 +385,7 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
             }
 
             $policySnapshot = $this->resolvePolicySnapshot($context, $occurredAt, $authorization);
-            $this->assertPolicyAccepted($affiliate, $policySnapshot, $occurredAt, $authorization);
+            $this->assertPolicyAccepted($affiliate, $policySnapshot, $occurredAt, $authorization, $participation);
 
             return $this->lineComponentsForAffiliate($affiliate, $lines, $context, $occurredAt, $authorization, $policySnapshot);
         });

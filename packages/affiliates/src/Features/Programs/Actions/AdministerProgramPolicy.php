@@ -16,6 +16,7 @@ use AIArmada\Affiliates\Features\Programs\Models\AffiliatePolicyAcceptance;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramPolicyVersion;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\QueryException;
@@ -145,7 +146,7 @@ final readonly class AdministerProgramPolicy implements ProgramPolicyAdministrat
 
         $connection = (new AffiliatePolicyAcceptance)->getConnection();
 
-        $connection->transaction(function () use ($programId, $policyVersionId, $affiliateId, $actorId, $source, $participation): void {
+        $connection->transaction(function () use ($connection, $programId, $policyVersionId, $affiliateId, $actorId, $source, $participation): void {
             $program = AffiliateProgram::query()->withoutGlobalScopes()->whereKey($programId)->firstOrFail();
             $identity = app(AffiliateLifecycleReader::class)->findById($affiliateId);
 
@@ -163,21 +164,25 @@ final readonly class AdministerProgramPolicy implements ProgramPolicyAdministrat
 
             $programOwner = OwnerContext::fromTypeAndId($program->owner_type, $program->owner_id);
             $affiliateOwner = OwnerContext::fromTypeAndId($identity->reference->ownerType, $identity->reference->ownerId);
-            $delegated = ($program->owner_type !== $identity->reference->ownerType)
-                || (($program->owner_id === null ? null : (string) $program->owner_id) !== ($identity->reference->ownerId === null ? null : (string) $identity->reference->ownerId));
+            $delegated = OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled
+                && $program->owner_type !== null && $program->owner_id !== null
+                && $identity->reference->ownerType !== null && $identity->reference->ownerId !== null
+                && ($program->owner_type !== $identity->reference->ownerType || (string) $program->owner_id !== (string) $identity->reference->ownerId);
 
             if ($delegated && $participation === null) {
                 throw new AuthorizationException('Delegated program policy acceptance requires an exact participation scope.');
             }
 
-            app(AffiliateProfileReader::class)->lock($affiliateId, spl_object_id($connection));
+            if (app(AffiliateProfileReader::class)->lock($affiliateId, spl_object_id($connection)) === null) {
+                throw new AuthorizationException('Program policy acceptance requires a locked verified affiliate identity.');
+            }
 
             if ($delegated) {
                 app(ProgramParticipationReader::class)->lockEligible($affiliateId, $programId, $participation, CarbonImmutable::now(), spl_object_id($connection));
             } else {
                 $membership = OwnerContext::withOwner(
                     $affiliateOwner,
-                    fn () => app(ProgramMembershipReader::class)->find($affiliateId, $programId),
+                    fn () => app(ProgramMembershipReader::class)->lockForEligibility($affiliateId, $programId, spl_object_id($connection)),
                 );
 
                 if ($membership === null || ! $membership->active) {
