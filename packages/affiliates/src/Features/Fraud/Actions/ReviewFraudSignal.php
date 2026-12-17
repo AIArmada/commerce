@@ -13,6 +13,7 @@ use AIArmada\Affiliates\Features\Fraud\Api\FraudSignalReference;
 use AIArmada\Affiliates\Features\Fraud\Api\FraudSignalStatus;
 use AIArmada\Affiliates\Features\Fraud\Models\AffiliateFraudSignal;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateLifecycleReader;
+use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
 use RuntimeException;
@@ -23,6 +24,7 @@ final readonly class ReviewFraudSignal implements FraudReviewApi
         private ConversionAdministration $conversions,
         private ConversionInspectionReader $inspection,
         private AffiliateLifecycleReader $affiliates,
+        private AffiliateProfileReader $profiles,
     ) {}
 
     public function execute(string $signalId, FraudSignalStatus $status, ?string $reviewedBy, ?string $reviewNotes = null, bool $rejectLinkedConversion = false): FraudReviewResult
@@ -33,8 +35,24 @@ final readonly class ReviewFraudSignal implements FraudReviewApi
 
         $connection = (new AffiliateFraudSignal)->getConnection();
 
-        return $connection->transaction(function () use ($signalId, $status, $reviewedBy, $reviewNotes, $rejectLinkedConversion): FraudReviewResult {
+        return $connection->transaction(function () use ($signalId, $status, $reviewedBy, $reviewNotes, $rejectLinkedConversion, $connection): FraudReviewResult {
+            $preview = AffiliateFraudSignal::query()->whereKey($signalId)->firstOrFail();
+            $previewConversion = $preview->conversion_id !== null
+                ? $this->inspection->find((string) $preview->conversion_id)
+                : null;
+
+            if ($previewConversion !== null) {
+                $this->inspection->lock($previewConversion->id, spl_object_id($connection));
+            }
+
+            $this->profiles->lock((string) $preview->affiliate_id, spl_object_id($connection), includeGlobal: true);
+
             $signal = AffiliateFraudSignal::query()->whereKey($signalId)->lockForUpdate()->firstOrFail();
+
+            if ((string) $signal->affiliate_id !== (string) $preview->affiliate_id
+                || $signal->conversion_id !== $preview->conversion_id) {
+                throw new RuntimeException('Fraud signal linkage changed during review.');
+            }
             $now = CarbonImmutable::now();
             $attributes = [
                 'status' => $status,

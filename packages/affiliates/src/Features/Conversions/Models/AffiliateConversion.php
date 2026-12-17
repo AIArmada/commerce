@@ -390,6 +390,18 @@ class AffiliateConversion extends Model
                 throw new LogicException('Versioned upline obligation identity and financial terms are immutable.');
             }
 
+            foreach (['inherited_source_business_key', 'inherited_source_conversion_id'] as $key) {
+                if (array_key_exists($key, $originalMetadata) !== array_key_exists($key, $metadata)
+                    || ($originalMetadata[$key] ?? null) !== ($metadata[$key] ?? null)) {
+                    throw new LogicException('Inherited outcome source identity is immutable.');
+                }
+            }
+
+            if (array_key_exists('inherited_source_conversion_id', $originalMetadata)
+                && $conversion->isDirty(['affiliate_id', 'affiliate_attribution_id', 'affiliate_link_id', 'affiliate_program_id', 'owner_type', 'owner_id', 'idempotency_key', 'occurred_at'])) {
+                throw new LogicException('Inherited outcome source identity is immutable.');
+            }
+
             foreach (['native_order_commission', 'order_id', 'native_order_owner_type', 'native_order_owner_id'] as $key) {
                 if ((($originalMetadata['native_order_commission'] ?? false) === true || ($metadata['native_order_commission'] ?? false) === true)
                     && ($originalMetadata[$key] ?? null) !== ($metadata[$key] ?? null)) {

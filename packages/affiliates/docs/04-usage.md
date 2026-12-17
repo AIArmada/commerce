@@ -491,6 +491,127 @@ Insertion, persisted fraud-rule signals, rejection marking, and accounting run
 in one same-connection transaction. `AffiliateConversionRecorded` dispatches
 after commit only, gated by `dispatch_event`.
 
+Direct attributed outcomes are evaluated at their own occurrence: an
+occurrence at or after the attribution `expires_at` is rejected (#157). Use
+`postInherited()` only when a child outcome derives from an already persisted
+source outcome, such as a registration whose attendance check-in happens
+after the landing window closed.
+
+### Inherited Outcomes
+
+`OutcomePosting::postInherited()` takes the source outcome's original
+business key — the same caller-owned key passed to `post()` for the source —
+plus the child's own conversion type, business key, payload and provenance.
+There is no attribution id, affiliate id, link id, program id or owner
+argument to supply: those identities are derived from the locked source
+conversion and its locked attribution inside the posting transaction.
+Caller-supplied `affiliate_id`, `affiliate_attribution_id`,
+`affiliate_link_id` or `affiliate_program_id` values in payload/provenance
+must match the derived identities or the call is rejected.
+
+```php
+use AIArmada\Affiliates\Features\Conversions\Api\OutcomePosting;
+use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
+use AIArmada\Affiliates\Data\AffiliateOutcomeDisposition;
+
+$result = app(OutcomePosting::class)->postInherited(
+    sourceBusinessKey: 'my-app:registration:'.$registrationId,
+    conversionType: 'event_checkin',
+    businessKey: 'my-app:checkin:'.$checkinId,
+    payload: [
+        'dispatch_event' => false,
+        'occurred_at' => $checkinOccurredAt,
+        'approved_at' => $checkinOccurredAt,
+        'status' => ApprovedConversion::class,
+        'subject_key' => 'registration:'.$registrationId,
+    ],
+);
+
+if ($result->disposition === AffiliateOutcomeDisposition::Created) {
+    // Only creation mutates projections; Replayed returns the stored child untouched.
+}
+```
+
+Locked source semantics:
+
+- The source conversion (found by `sha256(sourceBusinessKey)`) and its
+  attribution are locked in the same transaction as the child insertion,
+  fraud analysis and accounting. Lock order matches the existing native
+  reversal/void and host source-first paths: locked source conversion,
+  locked affiliate, locked attribution, then locked correction legs and
+  locked fraud signals (fraud review previews the signal linkage — which
+  is not immutable — then locks source, affiliate, and signal in the same
+  order and revalidates the exact linkage under lock, failing closed if it
+  changed), so a host that already locked the source (and its
+  receipt/correction/fraud rows) in the same transaction simply re-locks
+  rows it already holds; hosts should converge on this source-first order
+  in their own transactions. Replay of an already-committed child is
+  validated from its immutable persisted identity without taking locks.
+  The source must be a root, attributed direct `OutcomePosting` outcome
+  (cart/commercial allocations, external/verified-service legs, upline,
+  policy-versioned, customer-assignment, corrected, awarded and
+  performance-bonus rows are not direct outcomes) whose affiliate,
+  attribution, link, program and owner still match the current locked
+  attribution canonically; attribution identity drift after the source
+  (link/program/affiliate replaced or cleared) fails closed. Inheritance
+  is one hop: call again with the original direct source key for a later
+  child instead of chaining from an inherited child.
+- Attribution expiry is evaluated at the **source** occurrence, not the
+  child occurrence: a source recorded inside the window keeps its accrued
+  provenance for a later child, and the attribution is never extended or
+  nulled. A source that occurred at or after `expires_at` is rejected.
+- Ordinary program eligibility is likewise locked at the source occurrence
+  against the canonical program from the source/attribution. The accrued
+  link's identity is verified, but its later deactivation does not
+  disqualify an ordinary inheritance and it is not supplied to the
+  eligibility guard as an active link. Delegated sources are out of scope
+  for inherited posting and fail closed: a canonical link carrying a
+  participation grant (active or deactivated) is rejected with no
+  eligibility fallback. This does not expand cross-owner delegated
+  authority — direct outcome posting already rejects a cross-owner
+  delegated program at the pre-existing owner reference gate (#157
+  unchanged), so no supported direct delegated source exists to inherit
+  from; hosts must not treat the inherited API as a delegated-program
+  bypass.
+- Sources that are rejected, reversed, verified-corrected (a
+  `verified_correction_key` or reversal child leg exists), or carrying a
+  confirmed fraud signal are rejected without writing a child. Host-side
+  correction evidence that is not a Commerce conversion must be locked and
+  checked by the host in its own transaction before calling, exactly as
+  before; Commerce revalidates its own conversion, attribution, link,
+  program, owner and fraud records under lock.
+- The child keeps its true `occurred_at`/`approved_at` from the payload;
+  there is no backdating and no expiry bypass flag. A child occurrence
+  before the source occurrence is rejected.
+- The persisted child records `inherited_source_business_key` and
+  `inherited_source_conversion_id` in its metadata (caller-supplied copies
+  are stripped and overwritten from the locked source). Both keys are
+  immutable on the conversion model — adding, removing, or replacing them
+  after insertion is rejected, as are changes to the inherited child's
+  affiliate/attribution/link/program/owner/idempotency/occurrence identity;
+  unrelated metadata edits and status transitions remain allowed.
+  Idempotent replay
+  by child business key — including the unique-violation race recovery —
+  returns the stored child untouched only when it names the exact source
+  conversion and business key with matching canonical
+  affiliate/attribution/link/program/owner; a different source on the same
+  attribution, or a direct child under the same key, is rejected instead of
+  replayed. Symmetrically, an inherited child cannot be replayed through
+  direct `post()`; replay it with `postInherited()` and the original source
+  key. Valid replay still succeeds even if the source was later reversed.
+  Rejected sources throw `InvalidArgumentException`; missing or
+  unattributed sources throw `InvalidArgumentException` as well, so hosts
+  should validate their frozen receipt first and only call when the source
+  is expected to qualify.
+
+Downstream hosts that freeze a source receipt (for example a registration
+receipt keyed by the source business key) keep that freeze and their
+source-validity checks inside their own transaction, then replace a direct
+`post()` call for the child with `postInherited()` using the frozen source
+business key and the child's true occurrence payload. Do not fake the child
+occurrence to fit the attribution window, extend the TTL, or post the child
+as attribution-free to work around expiry.
+
 ### Attribution-Free Outcomes
 
 Outcomes without a landing attribution pass `null` as the first argument and
