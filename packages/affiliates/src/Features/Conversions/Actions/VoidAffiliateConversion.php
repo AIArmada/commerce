@@ -6,6 +6,8 @@ namespace AIArmada\Affiliates\Features\Conversions\Actions;
 
 use AIArmada\Affiliates\Events\AffiliateConversionReversed;
 use AIArmada\Affiliates\Features\Conversions\Api\AcceptedExternalConversionAuthorization;
+use AIArmada\Affiliates\Features\Conversions\Api\BudgetCommitmentGuard;
+use AIArmada\Affiliates\Features\Conversions\Api\VerifiedServicePosting;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\PaidConversion;
 use AIArmada\Affiliates\Features\Conversions\States\RejectedConversion;
@@ -43,6 +45,10 @@ final readonly class VoidAffiliateConversion
                 throw new InvalidArgumentException('Reverse the original conversion, not its adjustment.');
             }
 
+            if ($locked->origin === VerifiedServicePosting::SOURCE) {
+                throw new InvalidArgumentException('Verified service refunds require the independent correction API.');
+            }
+
             $locked->assertNotReservedByOpenPayout();
 
             if ($locked->status->equals(RejectedConversion::class)
@@ -62,12 +68,23 @@ final readonly class VoidAffiliateConversion
                 app(AcceptedExternalConversionAuthorization::class)->assertReversal($locked->accepted_external_leg_id, (string) $locked->affiliate_id, spl_object_id($locked->getConnection()));
             }
 
+            $locked->assertNoOpenDependentPayouts();
+
+            if ($locked->program_policy_version_id !== null && $locked->channel !== 'upline') {
+                foreach ($locked->dependentUplines()->orderBy('id')->lockForUpdate()->get() as $upline) {
+                    if (! $upline->status->equals(RejectedConversion::class) && ! $upline->status->equals(ReversedConversion::class)) {
+                        $this->reverser->handle($upline, $reason);
+                    }
+                }
+            }
+
             $previousStatus = $locked->status;
             if (! $locked->update(['status' => RejectedConversion::class])) {
                 throw new RuntimeException('Conversion void was cancelled.');
             }
 
             $this->accounting->handle($locked, $previousStatus);
+            app(BudgetCommitmentGuard::class)->releaseForConversion((string) $locked->getKey());
             $locked->getConnection()->afterCommit(function () use ($locked, $reason): void {
                 event(new AffiliateConversionReversed(
                     origin: is_string($locked->origin) ? $locked->origin : null,

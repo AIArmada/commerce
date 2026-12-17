@@ -8,6 +8,8 @@ use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Payouts\Actions\ClaimScheduledPayout;
+use AIArmada\Affiliates\Features\Payouts\Actions\UpdatePayoutStatus;
+use AIArmada\Affiliates\Features\Payouts\Api\PayoutAllocationEvidence;
 use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayout;
 use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayoutEvent;
 use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayoutOperation;
@@ -249,3 +251,43 @@ test('cancelled scheduled payout writes roll back the claim and permit an exact 
         ->and($balance->refresh()->available_minor)->toBe(4_000)
         ->and($balance->payout_sequence)->toBe(1);
 })->with(['claim', 'payout', 'event', 'reservation']);
+
+test('released allocations remain provable at their original historical cutoff after reallocation', function (string $terminalStatus): void {
+    $start = CarbonImmutable::now()->startOfSecond();
+    CarbonImmutable::setTestNow($start);
+
+    try {
+        [$affiliate, $balance] = f05CreateAffiliate('F05HISTORY', 10_000);
+        f05InsertConversions($affiliate, [[6_000, 'USD'], [1_000, 'USD']], $start->subDays(60));
+        $claim = app(ClaimScheduledPayout::class);
+        $evidence = app(PayoutAllocationEvidence::class);
+        $first = $claim->handle((string) $affiliate->id, 5_000, 'test-payer', 'USD');
+        $firstPayout = $first->payout;
+        $conversion = AffiliateConversion::query()->where('affiliate_payout_id', $firstPayout->id)->orderBy('occurred_at')->firstOrFail();
+        $before = $start->addSecond();
+
+        expect($evidence->forConversion((string) $conversion->id, $before)['allocated_minor'])->toBe(6_000)
+            ->and(fn () => $conversion->fresh()->update(['affiliate_payout_id' => null]))->toThrow(LogicException::class, 'released by payout settlement')
+            ->and(fn () => $conversion->fresh()->delete())->toThrow(LogicException::class, 'allocation evidence cannot be deleted');
+
+        CarbonImmutable::setTestNow($start->addSeconds(2));
+        app(UpdatePayoutStatus::class)->handle($firstPayout, $terminalStatus);
+
+        expect($conversion->refresh()->affiliate_payout_id)->toBeNull()
+            ->and($conversion->released_payout_ids)->toBe([(string) $firstPayout->id])
+            ->and($balance->refresh()->available_minor)->toBe(10_000)
+            ->and(fn () => $conversion->fresh()->update(['commission_minor' => 1]))->toThrow(LogicException::class, 'financial terms are immutable')
+            ->and(fn () => $conversion->fresh()->delete())->toThrow(LogicException::class, 'allocation evidence cannot be deleted');
+
+        CarbonImmutable::setTestNow($start->addSeconds(4));
+        $second = $claim->handle((string) $affiliate->id, 5_000, 'test-payer', 'USD');
+
+        expect($second->affiliate_payout_id)->not->toBe($firstPayout->id)
+            ->and($evidence->forConversion((string) $conversion->id, $before)['payout_id'])->toBe((string) $firstPayout->id)
+            ->and($evidence->forConversion((string) $conversion->id, $before)['allocated_minor'])->toBe(6_000)
+            ->and($evidence->forConversion((string) $conversion->id, $start->addSeconds(3))['allocated_minor'])->toBe(0)
+            ->and($evidence->forConversion((string) $conversion->id, $start->addSeconds(5))['payout_id'])->toBe((string) $second->affiliate_payout_id);
+    } finally {
+        CarbonImmutable::setTestNow();
+    }
+})->with(['cancelled', 'failed']);

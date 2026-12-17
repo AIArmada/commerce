@@ -1,0 +1,189 @@
+<?php
+
+declare(strict_types=1);
+
+use AIArmada\Affiliates\Data\AffiliateConversionData;
+use AIArmada\Affiliates\Enums\MembershipStatus;
+use AIArmada\Affiliates\Enums\ProgramStatus;
+use AIArmada\Affiliates\Features\Conversions\Api\CartConversionRecording;
+use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
+use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicyAdministration;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicyReader;
+use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
+use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
+use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramPolicyVersion;
+use AIArmada\Affiliates\States\Active;
+use Carbon\CarbonImmutable;
+
+function policyAffiliate(string $code): Affiliate
+{
+    return Affiliate::create([
+        'code' => $code,
+        'name' => "Policy Test {$code}",
+        'status' => Active::class,
+        'commission_type' => 'percentage',
+        'commission_rate' => 1000,
+        'currency' => 'USD',
+    ]);
+}
+
+function policyProgram(string $name): AffiliateProgram
+{
+    return AffiliateProgram::create([
+        'name' => $name,
+        'slug' => 'policy-' . $name,
+        'status' => ProgramStatus::Active,
+        'commission_type' => 'percentage',
+        'default_commission_rate_basis_points' => 1000,
+        'currency' => 'USD',
+    ]);
+}
+
+function recordPolicyConversion(Affiliate $affiliate, AffiliateProgram $program, string $reference, ?CarbonImmutable $occurredAt = null): ?AffiliateConversionData
+{
+    $cart = app('cart')->getCurrentCart();
+
+    return app(CartConversionRecording::class)->record($cart, [
+        'affiliate_id' => (string) $affiliate->getKey(),
+        'affiliate_program_id' => (string) $program->getKey(),
+        'external_reference' => $reference,
+        'conversion_type' => 'purchase',
+        'subtotal' => 10000,
+        'total' => 10000,
+        'commission_currency' => 'USD',
+        'occurred_at' => $occurredAt ?? CarbonImmutable::now(),
+    ]);
+}
+
+test('active policy versions drive commission terms and stamp the conversion', function (): void {
+    $affiliate = policyAffiliate('POLA01');
+    $program = policyProgram('policy-a');
+
+    $admin = app(ProgramPolicyAdministration::class);
+    $versionId = $admin->createDraft((string) $program->getKey(), [
+        'commission_type' => 'percentage',
+        'commission_value' => 2500,
+    ]);
+    $admin->activate($versionId, CarbonImmutable::parse('2026-01-01T00:00:00Z'));
+
+    $data = recordPolicyConversion($affiliate, $program, 'POL-A-001', CarbonImmutable::parse('2026-06-01T00:00:00Z'));
+
+    expect($data)->not->toBeNull()
+        ->and($data->commissionMinor)->toBe(2500);
+
+    $conversion = AffiliateConversion::query()->findOrFail($data->id);
+
+    expect($conversion->program_policy_version_id)->toBe($versionId);
+});
+
+test('conversions before the effective date keep the historical program terms', function (): void {
+    $affiliate = policyAffiliate('POLA02');
+    $program = policyProgram('policy-b');
+
+    $admin = app(ProgramPolicyAdministration::class);
+    $versionId = $admin->createDraft((string) $program->getKey(), [
+        'commission_type' => 'percentage',
+        'commission_value' => 2500,
+    ]);
+    $admin->activate($versionId, CarbonImmutable::parse('2026-01-01T00:00:00Z'));
+
+    $data = recordPolicyConversion($affiliate, $program, 'POL-A-002', CarbonImmutable::parse('2025-06-01T00:00:00Z'));
+
+    expect($data->commissionMinor)->toBe(1000)
+        ->and(AffiliateConversion::query()->findOrFail($data->id)->program_policy_version_id)->toBeNull();
+});
+
+test('activating a new version supersedes the open version without rewriting history', function (): void {
+    $program = policyProgram('policy-c');
+    $admin = app(ProgramPolicyAdministration::class);
+
+    $first = $admin->createDraft((string) $program->getKey(), ['commission_type' => 'percentage', 'commission_value' => 1500]);
+    $admin->activate($first, CarbonImmutable::parse('2026-01-01T00:00:00Z'));
+
+    $second = $admin->createDraft((string) $program->getKey(), ['commission_type' => 'percentage', 'commission_value' => 3000]);
+    $admin->activate($second, CarbonImmutable::parse('2026-07-01T00:00:00Z'));
+
+    $reader = app(ProgramPolicyReader::class);
+
+    expect($reader->effectiveAt((string) $program->getKey(), CarbonImmutable::parse('2026-03-01T00:00:00Z'))?->id)->toBe($first)
+        ->and($reader->effectiveAt((string) $program->getKey(), CarbonImmutable::parse('2026-08-01T00:00:00Z'))?->id)->toBe($second);
+});
+
+test('policies requiring acceptance block commission until the affiliate accepts', function (): void {
+    $affiliate = policyAffiliate('POLA03');
+    $program = policyProgram('policy-d');
+
+    $admin = app(ProgramPolicyAdministration::class);
+    $versionId = $admin->createDraft((string) $program->getKey(), [
+        'commission_type' => 'percentage',
+        'commission_value' => 2000,
+        'require_acceptance' => true,
+    ]);
+    $admin->activate($versionId, CarbonImmutable::parse('2026-01-01T00:00:00Z'));
+
+    expect(fn () => recordPolicyConversion($affiliate, $program, 'POL-A-003'))
+        ->toThrow(LogicException::class);
+
+    AffiliateProgramMembership::create([
+        'affiliate_id' => (string) $affiliate->getKey(),
+        'program_id' => (string) $program->getKey(),
+        'status' => MembershipStatus::Approved,
+        'applied_at' => CarbonImmutable::now()->subDays(30),
+        'approved_at' => CarbonImmutable::now()->subDays(29),
+    ]);
+
+    $admin->accept((string) $program->getKey(), $versionId, (string) $affiliate->getKey(), (string) $affiliate->getKey(), 'portal');
+
+    $data = recordPolicyConversion($affiliate, $program, 'POL-A-004');
+
+    expect($data->commissionMinor)->toBe(2000);
+});
+
+test('a scheduled successor does not prevent acceptance of currently effective terms', function (): void {
+    $affiliate = policyAffiliate('POL-FUTURE');
+    $program = policyProgram('policy-future');
+    $programId = (string) $program->getKey();
+    $affiliateId = (string) $affiliate->getKey();
+    AffiliateProgramMembership::create([
+        'affiliate_id' => $affiliateId,
+        'program_id' => $programId,
+        'status' => MembershipStatus::Approved,
+        'applied_at' => CarbonImmutable::now()->subDays(30),
+        'approved_at' => CarbonImmutable::now()->subDays(29),
+    ]);
+    $admin = app(ProgramPolicyAdministration::class);
+    $first = $admin->createDraft($programId, ['commission_value' => 1000, 'require_acceptance' => true]);
+    $admin->activate($first, CarbonImmutable::now()->subDay());
+    $second = $admin->createDraft($programId, ['commission_value' => 2000, 'require_acceptance' => true]);
+    $admin->activate($second, CarbonImmutable::now()->addDay());
+
+    $admin->accept($programId, $first, $affiliateId, $affiliateId, 'portal');
+    $admin->accept($programId, $second, $affiliateId, $affiliateId, 'portal');
+
+    expect(app(ProgramPolicyReader::class)->effectiveAt($programId, CarbonImmutable::now())?->id)->toBe($first)
+        ->and(recordPolicyConversion($affiliate, $program, 'POL-FUTURE-1')?->commissionMinor)->toBe(1000)
+        ->and(recordPolicyConversion($affiliate, $program, 'POL-FUTURE-2', CarbonImmutable::now()->addDays(2))?->commissionMinor)->toBe(2000);
+});
+
+test('unpublished future drafts do not block publication and published terms cannot be rewritten', function (): void {
+    $program = policyProgram('immutable-terms');
+    $admin = app(ProgramPolicyAdministration::class);
+    $programId = (string) $program->getKey();
+    $start = CarbonImmutable::now()->subDay();
+    $future = $admin->createDraft($programId, ['commission_value' => 3000, 'effective_from' => $start->addDays(5)->toIso8601String()]);
+    $first = $admin->createDraft($programId, ['commission_value' => 1000]);
+    $admin->activate($first, $start);
+
+    $version = AffiliateProgramPolicyVersion::query()->findOrFail($first);
+    expect(fn () => $version->fresh()->update(['maturity_days' => 99]))->toThrow(LogicException::class)
+        ->and(fn () => $version->fresh()->update(['effective_from' => $start->subDay()]))->toThrow(LogicException::class)
+        ->and(fn () => $version->fresh()->update(['effective_until' => $start->addHour()]))->toThrow(LogicException::class);
+
+    $admin->activate($future, $start->addDays(5));
+
+    expect($version->fresh()->status)->toBe('superseded')
+        ->and(fn () => $version->fresh()->update(['commission_value' => 9999]))->toThrow(LogicException::class)
+        ->and(fn () => $version->fresh()->update(['effective_until' => $start->addDays(7)]))->toThrow(LogicException::class)
+        ->and(fn () => $version->fresh()->update(['status' => 'active']))->toThrow(LogicException::class);
+});

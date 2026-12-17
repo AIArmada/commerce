@@ -8,6 +8,8 @@ use AIArmada\Affiliates\Features\Conversions\Api\PayoutReservation;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateBalance;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
+use AIArmada\Affiliates\Features\Conversions\Support\ConversionPolicyGate;
+use Carbon\CarbonImmutable;
 use InvalidArgumentException;
 use LogicException;
 
@@ -46,6 +48,14 @@ final readonly class ReservePayoutFunds implements PayoutReservation
                 ->whereRaw('UPPER(commission_currency) = ?', [$currency])
                 ->where('status', ApprovedConversion::value())
                 ->where(static fn ($query) => $query->where('commission_minor', '>', 0)->orWhere(static fn ($adjustments) => $adjustments->where('conversion_type', 'adjustment')->where('commission_minor', '<', 0)));
+
+            $selected = (clone $query)->whereNull('affiliate_payout_id')->orderBy('id')->lockForUpdate()->get();
+
+            foreach ($selected as $conversion) {
+                if (app(ConversionPolicyGate::class)->payoutBlockReason($conversion, CarbonImmutable::now(), lockRoot: true) !== null) {
+                    throw new InvalidArgumentException('Conversion is blocked by its accepted policy or maturity hold.');
+                }
+            }
 
             $linked = (clone $query)->whereNull('affiliate_payout_id')->update(['affiliate_payout_id' => $payoutId]);
 

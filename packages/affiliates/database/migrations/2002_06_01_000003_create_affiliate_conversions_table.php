@@ -17,10 +17,24 @@ return new class extends Migration
             $table->string('payer_reference', 120)->index();
             $table->foreignUuid('affiliate_attribution_id')->nullable()->index();
             $table->foreignUuid('affiliate_payout_id')->nullable()->index();
+            $table->jsonb('released_payout_ids')->nullable();
             $table->string('affiliate_code', 64)->index();
             $table->uuid('affiliate_program_id')->nullable()->index();
             $table->uuid('participation_grant_id')->nullable()->index();
             $table->uuid('accepted_external_leg_id')->nullable()->index();
+            $table->uuid('program_policy_version_id')->nullable()->index();
+            $table->uuid('customer_assignment_id')->nullable()->index();
+            $table->string('customer_type', 120)->nullable();
+            $table->string('customer_id', 191)->nullable();
+            $table->uuid('budget_commitment_id')->nullable()->index();
+            $table->string('budget_currency', 3)->nullable();
+            $table->string('budget_rate', 128)->nullable();
+            $table->bigInteger('budget_requested_minor')->default(0);
+            $table->integer('budget_requested_count')->default(0);
+            $table->bigInteger('budget_reserved_minor')->default(0);
+            $table->integer('budget_reserved_count')->default(0);
+            $table->bigInteger('budget_committed_minor')->default(0);
+            $table->integer('budget_committed_count')->default(0);
             $table->string('subject_type', 64)->nullable();
             $table->string('subject_key')->nullable();
             $table->uuid('subject_id')->nullable();
@@ -31,6 +45,11 @@ return new class extends Migration
             $table->jsonb('upline_levels')->nullable();
             $table->string('external_reference', 120)->nullable();
             $table->string('idempotency_key', 64)->nullable()->unique();
+            $table->char('posting_event_key', 64)->nullable();
+            $table->char('posting_payload_hash', 64)->nullable();
+            $table->integer('posting_allocation_index')->nullable();
+            $table->integer('posting_allocation_count')->nullable();
+            $table->unique(['posting_event_key', 'posting_allocation_index'], 'affiliate_conversions_posting_allocation_unique');
             $table->string('verified_correction_key', 64)->nullable()->unique('affiliate_conversions_verified_correction_unique');
             $table->string('conversion_type', 64)->nullable();
             $table->string('event_type', 64)->default('purchase')->index();
@@ -59,6 +78,8 @@ return new class extends Migration
             $table->timestampTz('rejected_at')->nullable();
             $table->timestampTz('reversed_at')->nullable();
             $table->timestampTz('paid_at')->nullable();
+            $table->timestampTz('qualified_at')->nullable();
+            $table->timestampTz('mature_at')->nullable()->index();
             $table->timestampsTz();
 
             $table->index(['affiliate_id', 'status'], 'affiliate_conversions_affiliate_status_idx');
@@ -66,6 +87,7 @@ return new class extends Migration
             $table->index(['status', 'occurred_at'], 'affiliate_conversions_status_date_idx');
             $table->index(['subject_key', 'subject_instance'], 'affiliate_conversions_subject_idx');
             $table->index('external_reference', 'affiliate_conversions_external_ref_idx');
+            $table->index(['customer_type', 'customer_id', 'occurred_at'], 'affiliate_conversions_customer_date_idx');
             $table->index('conversion_type', 'affiliate_conversions_type_idx');
             $table->index(['subject_type', 'subject_key'], 'affiliate_conversions_subject_type_idx');
             $table->index(['subject_type', 'subject_id'], 'affiliate_conversions_subject_id_idx');

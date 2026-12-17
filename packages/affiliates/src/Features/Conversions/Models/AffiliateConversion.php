@@ -14,6 +14,7 @@ use AIArmada\Affiliates\Features\Conversions\States\PaidConversion;
 use AIArmada\Affiliates\Features\Conversions\States\PendingConversion;
 use AIArmada\Affiliates\Features\Conversions\States\RejectedConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ReversedConversion;
+use AIArmada\Affiliates\Features\Conversions\Support\ConversionPolicyGate;
 use AIArmada\Affiliates\Features\Payouts\Api\PayoutAccountingReader;
 use AIArmada\Affiliates\Support\PayerReference;
 use AIArmada\CommerceSupport\Contracts\ExchangeRateProvider;
@@ -35,6 +36,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use LogicException;
 use Spatie\ModelStates\HasStates;
 
@@ -44,10 +46,24 @@ use Spatie\ModelStates\HasStates;
  * @property string $payer_reference
  * @property string|null $affiliate_attribution_id
  * @property string|null $affiliate_payout_id
+ * @property list<string>|null $released_payout_ids
  * @property string $affiliate_code
  * @property string|null $affiliate_program_id
  * @property string|null $participation_grant_id
  * @property string|null $accepted_external_leg_id
+ * @property string|null $program_policy_version_id
+ * @property string|null $customer_assignment_id
+ * @property string|null $customer_type
+ * @property string|null $customer_id
+ * @property string|null $budget_commitment_id
+ * @property string|null $budget_currency
+ * @property string|null $budget_rate
+ * @property int $budget_requested_minor
+ * @property int $budget_requested_count
+ * @property int $budget_reserved_minor
+ * @property int $budget_reserved_count
+ * @property int $budget_committed_minor
+ * @property int $budget_committed_count
  * @property string|null $subject_type
  * @property string|null $subject_key
  * @property string|null $subject_id
@@ -58,6 +74,10 @@ use Spatie\ModelStates\HasStates;
  * @property list<array<string, mixed>>|null $upline_levels
  * @property string|null $external_reference
  * @property string|null $verified_correction_key
+ * @property string|null $posting_event_key
+ * @property string|null $posting_payload_hash
+ * @property int|null $posting_allocation_index
+ * @property int|null $posting_allocation_count
  * @property string|null $idempotency_key
  * @property string|null $performance_bonus_key
  * @property string $event_type
@@ -87,6 +107,8 @@ use Spatie\ModelStates\HasStates;
  * @property CarbonInterface|null $rejected_at
  * @property CarbonInterface|null $reversed_at
  * @property CarbonInterface|null $paid_at
+ * @property CarbonInterface|null $qualified_at
+ * @property CarbonInterface|null $mature_at
  * @property CarbonInterface|null $created_at
  * @property CarbonInterface|null $updated_at
  */
@@ -108,6 +130,19 @@ class AffiliateConversion extends Model
         'affiliate_attribution_id',
         'affiliate_payout_id',
         'affiliate_program_id',
+        'program_policy_version_id',
+        'customer_assignment_id',
+        'customer_type',
+        'customer_id',
+        'budget_commitment_id',
+        'budget_currency',
+        'budget_rate',
+        'budget_requested_minor',
+        'budget_requested_count',
+        'budget_reserved_minor',
+        'budget_reserved_count',
+        'budget_committed_minor',
+        'budget_committed_count',
         'subject_type',
         'subject_key',
         'subject_id',
@@ -140,6 +175,8 @@ class AffiliateConversion extends Model
         'channel',
         'metadata',
         'occurred_at',
+        'qualified_at',
+        'mature_at',
         'approved_at',
         'rejected_at',
         'reversed_at',
@@ -156,6 +193,18 @@ class AffiliateConversion extends Model
     public function children(): HasMany
     {
         return $this->hasMany(self::class, 'parent_conversion_id');
+    }
+
+    /** @return HasMany<AffiliateConversionLine, $this> */
+    public function lines(): HasMany
+    {
+        return $this->hasMany(AffiliateConversionLine::class, 'conversion_id');
+    }
+
+    /** @return HasOne<AffiliateConversionDecision, $this> */
+    public function decision(): HasOne
+    {
+        return $this->hasOne(AffiliateConversionDecision::class, 'conversion_id');
     }
 
     public function toData(): AffiliateConversionData
@@ -219,6 +268,37 @@ class AffiliateConversion extends Model
         ));
     }
 
+    /** @return Builder<self> */
+    public function dependentUplines(): Builder
+    {
+        return self::query()->withoutOwnerScope()
+            ->where('channel', 'upline')
+            ->whereNotNull('program_policy_version_id')
+            ->where('program_policy_version_id', $this->program_policy_version_id)
+            ->where('affiliate_program_id', $this->affiliate_program_id)
+            ->where('metadata->base_conversion', (string) $this->getKey())
+            ->where('owner_type', $this->owner_type)
+            ->where('owner_id', $this->owner_id)
+            ->where('payer_reference', $this->payer_reference)
+            ->where('commission_currency', $this->commission_currency)
+            ->whereNull('parent_conversion_id');
+    }
+
+    public function assertNoOpenDependentPayouts(): void
+    {
+        if ($this->program_policy_version_id === null || $this->channel === 'upline') {
+            return;
+        }
+
+        foreach ($this->dependentUplines()->orderBy('id')->lockForUpdate()->get() as $upline) {
+            $upline->assertNotReservedByOpenPayout();
+
+            foreach ($upline->children()->where('conversion_type', 'adjustment')->orderBy('id')->lockForUpdate()->get() as $adjustment) {
+                $adjustment->assertNotReservedByOpenPayout();
+            }
+        }
+    }
+
     public function scopeForOwner(Builder $query, Model | string | null $owner = OwnerContext::CURRENT, bool $includeGlobal = false): Builder
     {
         if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
@@ -236,6 +316,23 @@ class AffiliateConversion extends Model
     protected static function booted(): void
     {
         static::updating(function (self $conversion): void {
+            if ($conversion->isDirty('released_payout_ids')) {
+                throw new LogicException('Released payout allocation evidence is immutable.');
+            }
+
+            if ($conversion->getRawOriginal('affiliate_payout_id') !== null && $conversion->isDirty('affiliate_payout_id')) {
+                throw new LogicException('Payout allocation can only be released by payout settlement.');
+            }
+
+            if (($conversion->getOriginal('released_payout_ids') ?? []) !== []
+                && $conversion->isDirty(['affiliate_id', 'owner_type', 'owner_id', 'payer_reference', 'commission_currency', 'commission_minor', 'occurred_at', 'external_reference', 'conversion_type', 'parent_conversion_id'])) {
+                throw new LogicException('Released payout allocation financial terms are immutable.');
+            }
+
+            if ($conversion->isDirty(['posting_event_key', 'posting_payload_hash', 'posting_allocation_index', 'posting_allocation_count'])) {
+                throw new LogicException('Recorded posting allocation identity is immutable.');
+            }
+
             if ($conversion->isDirty('performance_bonus_key')) {
                 throw new LogicException('Performance bonus identity is immutable.');
             }
@@ -274,12 +371,50 @@ class AffiliateConversion extends Model
                 throw new LogicException('Conversion legal payer is immutable.');
             }
 
+            if ($conversion->isDirty(['program_policy_version_id', 'customer_assignment_id'])) {
+                throw new LogicException('Conversion accepted policy and customer assignment references are immutable.');
+            }
+
+            if ($conversion->getOriginal('program_policy_version_id') !== null && $conversion->getOriginal('mature_at') !== null
+                && $conversion->isDirty('mature_at') && ! ($conversion->getOriginal('qualified_at') === null && $conversion->qualified_at !== null)) {
+                throw new LogicException('Accepted conversion maturity time is immutable.');
+            }
+
+            $originalMetadata = $conversion->getOriginal('metadata') ?? [];
+            $metadata = $conversion->metadata ?? [];
+
+            if ($conversion->getOriginal('program_policy_version_id') !== null
+                && ($conversion->getOriginal('channel') === 'upline' || $conversion->channel === 'upline')
+                && ($conversion->isDirty(['channel', 'affiliate_id', 'affiliate_program_id', 'owner_type', 'owner_id', 'commission_currency', 'commission_minor', 'parent_conversion_id'])
+                    || ($metadata['base_conversion'] ?? null) !== ($originalMetadata['base_conversion'] ?? null))) {
+                throw new LogicException('Versioned upline obligation identity and financial terms are immutable.');
+            }
+
+            foreach (['native_order_commission', 'order_id', 'native_order_owner_type', 'native_order_owner_id'] as $key) {
+                if ((($originalMetadata['native_order_commission'] ?? false) === true || ($metadata['native_order_commission'] ?? false) === true)
+                    && ($originalMetadata[$key] ?? null) !== ($metadata[$key] ?? null)) {
+                    throw new LogicException('Native order commission identity is immutable.');
+                }
+            }
+
+            if ($conversion->getOriginal('qualified_at') !== null && $conversion->isDirty('qualified_at')) {
+                throw new LogicException('Conversion qualification time is immutable once recorded.');
+            }
+
             if ($conversion->isDirty(['participation_grant_id', 'accepted_external_leg_id']) || ($conversion->accepted_external_leg_id !== null && $conversion->isDirty(['affiliate_id', 'affiliate_program_id', 'affiliate_link_id', 'affiliate_promotion_code_id', 'source_scope', 'source_ref', 'external_reference', 'event_type', 'origin', 'idempotency_key', 'owner_id', 'owner_type', 'occurred_at']))) {
                 throw new LogicException('Accepted external participation identity is immutable.');
             }
         });
 
         static::deleting(function (self $conversion): void {
+            if ($conversion->posting_event_key !== null) {
+                throw new LogicException('Recorded commercial posting allocations cannot be deleted.');
+            }
+
+            if ($conversion->affiliate_payout_id !== null || ($conversion->released_payout_ids ?? []) !== []) {
+                throw new LogicException('Payout allocation evidence cannot be deleted.');
+            }
+
             if ($conversion->performance_bonus_key !== null) {
                 throw new LogicException('Accepted performance bonus records require financial correction, not deletion.');
             }
@@ -313,7 +448,9 @@ class AffiliateConversion extends Model
 
         static::saving(function (self $conversion): void {
             if (! $conversion->exists && $conversion->conversion_type !== 'adjustment' && config('affiliates.commissions.auto_approve', false)
-                && $conversion->status->equals(PendingConversion::class)) {
+                && $conversion->status->equals(PendingConversion::class)
+                && app(ConversionPolicyGate::class)
+                    ->approvalBlockReason($conversion, CarbonImmutable::now()) === null) {
                 $conversion->status = new ApprovedConversion($conversion);
             }
 
@@ -322,6 +459,16 @@ class AffiliateConversion extends Model
             }
 
             $status = self::resolveStatus($conversion);
+
+            if ($status->equals(ApprovedConversion::class) || $status->equals(PaidConversion::class)) {
+                $reason = app(ConversionPolicyGate::class)->payoutBlockReason($conversion, CarbonImmutable::now());
+                $recordingHeldAdjustment = $conversion->conversion_type === 'adjustment' && ! $conversion->exists
+                    && $status->equals(ApprovedConversion::class) && is_string($reason) && str_starts_with($reason, 'maturity hold:');
+
+                if ($reason !== null && ! $recordingHeldAdjustment) {
+                    throw new LogicException('Conversion approval blocked by accepted policy: ' . $reason);
+                }
+            }
 
             if ($status->equals(ApprovedConversion::class)) {
                 $conversion->approved_at ??= CarbonImmutable::now();
@@ -333,6 +480,7 @@ class AffiliateConversion extends Model
             } elseif ($status->equals(ReversedConversion::class)) {
                 $conversion->reversed_at ??= CarbonImmutable::now();
             }
+
         });
     }
 
@@ -354,9 +502,20 @@ class AffiliateConversion extends Model
     {
         return [
             'metadata' => 'array',
+            'released_payout_ids' => 'array',
+            'posting_allocation_index' => 'integer',
+            'posting_allocation_count' => 'integer',
             'commission_override' => 'array',
             'upline_levels' => 'array',
             'occurred_at' => 'immutable_datetime',
+            'qualified_at' => 'immutable_datetime',
+            'mature_at' => 'immutable_datetime',
+            'budget_requested_minor' => 'integer',
+            'budget_requested_count' => 'integer',
+            'budget_reserved_minor' => 'integer',
+            'budget_reserved_count' => 'integer',
+            'budget_committed_minor' => 'integer',
+            'budget_committed_count' => 'integer',
             'approved_at' => 'immutable_datetime',
             'rejected_at' => 'immutable_datetime',
             'reversed_at' => 'immutable_datetime',
@@ -447,12 +606,12 @@ class AffiliateConversion extends Model
     private static function resolvePayer(self $conversion): string
     {
         $parentId = match (true) {
-            $conversion->conversion_type === 'adjustment' => $conversion->parent_conversion_id,
+            in_array($conversion->conversion_type, ['adjustment', 'reversal'], true) => $conversion->parent_conversion_id,
             $conversion->channel === 'upline' => $conversion->metadata['base_conversion'] ?? null,
             default => null,
         };
 
-        if ($conversion->conversion_type === 'adjustment' || $conversion->channel === 'upline') {
+        if (in_array($conversion->conversion_type, ['adjustment', 'reversal'], true) || $conversion->channel === 'upline') {
             if (! is_string($parentId) || $parentId === '') {
                 throw new LogicException('Derived commission requires its original payer obligation.');
             }
@@ -462,7 +621,7 @@ class AffiliateConversion extends Model
             if ($parent->commission_currency !== $conversion->commission_currency
                 || $parent->owner_type !== $conversion->owner_type
                 || (string) $parent->owner_id !== (string) $conversion->owner_id
-                || ($conversion->conversion_type === 'adjustment' && $parent->affiliate_id !== $conversion->affiliate_id)) {
+                || (in_array($conversion->conversion_type, ['adjustment', 'reversal'], true) && $parent->affiliate_id !== $conversion->affiliate_id)) {
                 throw new LogicException('Derived commission payer obligation does not match the original posting.');
             }
 

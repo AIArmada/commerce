@@ -37,6 +37,7 @@ final readonly class SettlePayoutConversions implements PayoutConversionSettleme
         $this->assertConversionOwners($payout);
 
         $query = AffiliateConversion::query()->forOwner()->where('affiliate_payout_id', $payoutId);
+        $this->integrity->assertPolicyEligibility($payoutId, spl_object_id((new AffiliateConversion)->getConnection()));
         $expected = $query->count();
         $affected = (clone $query)->where('status', ApprovedConversion::value())->update([
             'status' => PaidConversion::value(),
@@ -117,7 +118,10 @@ final readonly class SettlePayoutConversions implements PayoutConversionSettleme
             }
         }
 
-        if ($approved->update(['affiliate_payout_id' => null]) !== $expected) {
+        if ($approved->update([
+            'released_payout_ids' => (new AffiliateConversion)->getConnection()->raw("COALESCE(released_payout_ids, '[]'::jsonb) || jsonb_build_array(affiliate_payout_id::text)"),
+            'affiliate_payout_id' => null,
+        ]) !== $expected) {
             throw new PayoutCompletionBlockedException('Payout release refused: linked conversions changed during settlement.');
         }
 

@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use AIArmada\Affiliates\Contracts\CommissionPayerResolver;
+use AIArmada\Affiliates\Data\CommissionPayerContext;
 use AIArmada\Affiliates\Features\Conversions\Actions\ApplyConversionAccounting;
 use AIArmada\Affiliates\Features\Conversions\Actions\ReverseAffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateBalance;
@@ -11,8 +13,10 @@ use AIArmada\Affiliates\Features\Conversions\States\PaidConversion;
 use AIArmada\Affiliates\Features\Conversions\States\PendingConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ReversedConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\Affiliates\Features\Payouts\Api\PayoutAllocationEvidence;
 use AIArmada\Affiliates\States\Active;
 use AIArmada\FilamentAffiliates\Features\Conversions\EntryPoints\Filament\Resources\AffiliateConversionResource\Tables\AffiliateConversionsTable;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Gate;
 
 beforeEach(function (): void {
@@ -132,4 +136,27 @@ test('reversing a zero-commission conversion only flips status', function (): vo
         ->and($balance?->holding_minor ?? 0)->toBe(0)
         ->and($balance?->available_minor ?? 0)->toBe(0)
         ->and($balance?->lifetime_earnings_minor ?? 0)->toBe(0);
+});
+
+test('reversal evidence retains the original legal payer after resolver changes', function (): void {
+    config()->set('affiliates.accounting.single_payer_reference', null);
+    $resolver = new class implements CommissionPayerResolver
+    {
+        public string $payer = 'original-merchant';
+
+        public function resolve(CommissionPayerContext $context): string
+        {
+            return $this->payer;
+        }
+    };
+    app()->instance(CommissionPayerResolver::class, $resolver);
+
+    $conversion = createReversibleConversion('REV-PAYER');
+    $resolver->payer = 'different-merchant';
+
+    $reversal = app(ReverseAffiliateConversion::class)->handle($conversion, 'chargeback');
+
+    expect($conversion->fresh()->payer_reference)->toBe('original-merchant')
+        ->and($reversal->payer_reference)->toBe('original-merchant')
+        ->and(app(PayoutAllocationEvidence::class)->forConversion($conversion->id, CarbonImmutable::now())['net_minor'])->toBe(0);
 });

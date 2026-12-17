@@ -22,11 +22,15 @@ use AIArmada\Affiliates\Features\Attribution\Api\VerifiedServiceAuthorization;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use AIArmada\Affiliates\Features\Attribution\Models\MerchantEventPosting;
 use AIArmada\Affiliates\Features\Commissions\Models\AffiliateVolumeTier;
+use AIArmada\Affiliates\Features\Conversions\Api\AuthoritativeConversionSource;
+use AIArmada\Affiliates\Features\Conversions\Api\ConversionAdministration;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionMaturity;
+use AIArmada\Affiliates\Features\Conversions\Api\ConversionReconciliation;
 use AIArmada\Affiliates\Features\Conversions\Api\VerifiedServicePosting;
 use AIArmada\Affiliates\Features\Conversions\EntryPoints\Jobs\ReconcileVerifiedServicePayment;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateBalance;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
+use AIArmada\Affiliates\Features\Conversions\Models\AffiliateReconciliationDiscrepancy;
 use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
 use AIArmada\Affiliates\Features\Conversions\States\PaidConversion;
 use AIArmada\Affiliates\Features\Conversions\States\QualifiedConversion;
@@ -154,6 +158,39 @@ test('standalone verified service posting calculates native program commission a
             ->and(MerchantEventPosting::query()->sole()->route)->toBe('engine')
             ->and(MerchantEventPosting::query()->sole()->service_approval_hash)->toBeString();
 
+        $verifiedConversion = AffiliateConversion::query()->findOrFail($first->id);
+        $source = Mockery::mock(AuthoritativeConversionSource::class);
+        $source->shouldReceive('expectedSales')->andReturn([[
+            'external_reference' => $verifiedConversion->external_reference,
+            'affiliate_id' => $verifiedConversion->affiliate_id,
+            'program_id' => $program->id,
+            'value_minor' => 4000,
+            'commission_minor' => 600,
+            'currency' => 'MYR',
+            'occurred_at' => $at,
+            'event_type' => $verifiedConversion->event_type,
+            'conversion_type' => $verifiedConversion->conversion_type,
+            'origin' => $verifiedConversion->origin,
+            'source_scope' => $verifiedConversion->source_scope,
+            'source_ref' => $verifiedConversion->source_ref,
+            'refunded_value_minor' => 1000,
+            'refunded_commission_minor' => 150,
+        ]]);
+        app()->instance(AuthoritativeConversionSource::class, $source);
+
+        $reconciliation = app(ConversionReconciliation::class);
+        $reconciliation->run();
+        $discrepancy = AffiliateReconciliationDiscrepancy::query()
+            ->where('conversion_id', $first->id)
+            ->where('kind', 'missing_refund_reversal')
+            ->sole();
+
+        expect($reconciliation->resolve($discrepancy->id))->toMatchArray([
+            'action' => 'unresolved',
+            'reason' => 'external posting requires authoritative correction',
+        ])->and($discrepancy->fresh()->status)->toBe('open')
+            ->and(AffiliateConversion::query()->count())->toBe(1);
+
         $connection = (new AffiliateConversion)->getConnection();
         expect(fn () => $connection->transaction(fn () => app(MerchantEventIdentityClaims::class)->bindPosting($event, 'network', spl_object_id($connection))))->toThrow(MerchantEventIdentityConflict::class)
             ->and(fn () => app(MerchantLedger::class)->postExternalConversion(new ExternalConversion(VerifiedServicePosting::SOURCE, 'merchant-1', 'forged', $affiliate->id, 4000, 'MYR', 'payment-2', 9000, $at)))->toThrow(InvalidArgumentException::class)
@@ -193,6 +230,13 @@ test('standalone verified service posting calculates native program commission a
                 ->and($conversion->refresh()->status->equals(PaidConversion::class))->toBeTrue()
                 ->and($conversion->affiliate_payout_id)->toBe($payout->id);
         }
+
+        $administration = app(ConversionAdministration::class);
+        expect(fn () => $administration->reverse($first->id, 'unverified'))->toThrow(InvalidArgumentException::class, 'independent correction API')
+            ->and(fn () => $administration->voidConversion($first->id, 'unverified'))->toThrow(InvalidArgumentException::class, 'independent correction API')
+            ->and(fn () => $administration->transition($first->id, 'reversed'))->toThrow(InvalidArgumentException::class, 'independent correction API')
+            ->and(fn () => $administration->transition($first->id, 'rejected'))->toThrow(InvalidArgumentException::class, 'independent correction API')
+            ->and(AffiliateConversion::query()->count())->toBe(1);
 
         $correctionAt = CarbonImmutable::now()->startOfSecond();
         $refund = new VerifiedMerchantCorrection('pos', 'refund-event-1', 'pos', 'event-1', 'merchant-1', 'payment-1', 'installment_paid', 'refund-1', 'adjust', 4000, 3000, 'MYR', $correctionAt);

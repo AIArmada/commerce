@@ -6,7 +6,10 @@ namespace AIArmada\Affiliates\Features\Conversions\Actions;
 
 use AIArmada\Affiliates\Events\AffiliateConversionReversed;
 use AIArmada\Affiliates\Features\Conversions\Api\AcceptedExternalConversionAuthorization;
+use AIArmada\Affiliates\Features\Conversions\Api\BudgetCommitmentGuard;
+use AIArmada\Affiliates\Features\Conversions\Api\VerifiedServicePosting;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
+use AIArmada\Affiliates\Features\Conversions\States\RejectedConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ReversedConversion;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
@@ -41,6 +44,10 @@ final readonly class ReverseAffiliateConversion
                 throw new InvalidArgumentException('Reverse the original conversion, not its adjustment.');
             }
 
+            if ($locked->origin === VerifiedServicePosting::SOURCE) {
+                throw new InvalidArgumentException('Verified service refunds require the independent correction API.');
+            }
+
             $locked->assertNotReservedByOpenPayout();
 
             if ($locked->status->equals(ReversedConversion::class)) {
@@ -55,34 +62,64 @@ final readonly class ReverseAffiliateConversion
                 app(AcceptedExternalConversionAuthorization::class)->assertReversal($locked->accepted_external_leg_id, (string) $locked->affiliate_id, spl_object_id($locked->getConnection()));
             }
 
+            $locked->assertNoOpenDependentPayouts();
+
+            if ($locked->program_policy_version_id !== null && $locked->channel !== 'upline') {
+                foreach ($locked->dependentUplines()->orderBy('id')->lockForUpdate()->get() as $upline) {
+                    if (! $upline->status->equals(RejectedConversion::class) && ! $upline->status->equals(ReversedConversion::class)) {
+                        $this->handle($upline, $reason);
+                    }
+                }
+            }
+
             $previousStatus = $locked->status;
 
-            $netCommission = (int) $locked->commission_minor + (int) AffiliateConversion::query()->where('parent_conversion_id', $locked->getKey())->where('conversion_type', 'adjustment')->sum('commission_minor');
+            $children = AffiliateConversion::query()
+                ->where('parent_conversion_id', $locked->getKey())
+                ->where('conversion_type', 'adjustment')
+                ->whereIn('status', ['pending', 'qualified', 'approved', 'paid'])
+                ->where('owner_type', $locked->owner_type)
+                ->where('owner_id', $locked->owner_id)
+                ->where('payer_reference', $locked->payer_reference)
+                ->where('commission_currency', $locked->commission_currency)
+                ->where('affiliate_id', $locked->affiliate_id)
+                ->lockForUpdate()
+                ->get();
+
+            foreach ($children as $child) {
+                $child->assertNotReservedByOpenPayout();
+            }
+
+            $netCommission = (int) $locked->commission_minor + (int) $children->sum('commission_minor');
+
+            $reversedAt = CarbonImmutable::now();
 
             if ($netCommission === 0) {
-                if (! $locked->update(['status' => ReversedConversion::class])) {
+                if (! $locked->update(['status' => ReversedConversion::class, 'reversed_at' => $reversedAt])) {
                     throw new RuntimeException('Conversion reversal was cancelled.');
                 }
                 $this->accounting->handle($locked, $previousStatus);
+                app(BudgetCommitmentGuard::class)->releaseForConversion((string) $locked->getKey());
                 $this->dispatchReversed($locked, $reason);
 
                 return $locked->refresh();
             }
 
-            $reversal = $this->findOrCreateLeg($locked, $reason, $netCommission);
+            $reversal = $this->findOrCreateLeg($locked, $reason, $netCommission, $reversedAt);
 
-            if (! $locked->update(['status' => ReversedConversion::class])) {
+            if (! $locked->update(['status' => ReversedConversion::class, 'reversed_at' => $reversedAt])) {
                 throw new RuntimeException('Conversion reversal was cancelled.');
             }
 
             $this->accounting->handle($locked, $previousStatus);
+            app(BudgetCommitmentGuard::class)->releaseForConversion((string) $locked->getKey());
             $this->dispatchReversed($locked, $reason);
 
             return $reversal;
         }, attempts: 3);
     }
 
-    private function findOrCreateLeg(AffiliateConversion $conversion, string $reason, int $netCommission): AffiliateConversion
+    private function findOrCreateLeg(AffiliateConversion $conversion, string $reason, int $netCommission, CarbonImmutable $reversedAt): AffiliateConversion
     {
         $idempotencyKey = hash('sha256', implode('|', [
             'reversal',
@@ -117,7 +154,7 @@ final readonly class ReverseAffiliateConversion
             'commission_minor' => -$netCommission,
             'commission_currency' => $conversion->commission_currency,
             'status' => ReversedConversion::class,
-            'reversed_at' => CarbonImmutable::now(),
+            'reversed_at' => $reversedAt,
             'origin' => $conversion->origin,
             'metadata' => array_merge($conversion->metadata ?? [], [
                 'reverses_id' => (string) $conversion->getKey(),
@@ -125,7 +162,7 @@ final readonly class ReverseAffiliateConversion
             ]),
             'owner_type' => $conversion->owner_type,
             'owner_id' => $conversion->owner_id,
-            'occurred_at' => CarbonImmutable::now(),
+            'occurred_at' => $reversedAt,
         ])->save()) {
             throw new RuntimeException('Conversion reversal companion creation was cancelled.');
         }

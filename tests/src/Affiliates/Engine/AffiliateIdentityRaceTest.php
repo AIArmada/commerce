@@ -3,6 +3,9 @@
 declare(strict_types=1);
 
 use AIArmada\Affiliates\Exceptions\SealedIdentityException;
+use AIArmada\Affiliates\Features\Conversions\Api\CartConversionRecording;
+use AIArmada\Affiliates\Features\Conversions\Models\AffiliateBalance;
+use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Identity\Actions\ClaimAffiliateIdentity;
 use AIArmada\Affiliates\Features\Identity\Actions\CreateGlobalAffiliateIdentity;
 use AIArmada\Affiliates\Features\Identity\Actions\IssueActivityCredential;
@@ -239,3 +242,42 @@ test('credential activity and claim serialize in either lock order', function (b
     'claim first' => true,
     'activity first' => false,
 ]);
+
+test('concurrent exact commercial postings serialize before mutable allocation', function (): void {
+    $this->useEngine();
+    config([
+        'affiliates.accounting.single_payer_reference' => 'test-payer',
+        'affiliates.fraud.enabled' => false,
+        'affiliates.events.dispatch_conversion' => false,
+        'affiliates.events.dispatch_webhooks' => false,
+        'affiliates.commissions.auto_approve' => false,
+        'affiliates.payouts.multi_level.enabled' => false,
+    ]);
+    $affiliate = Affiliate::create([
+        'code' => 'RACE-POSTING-' . Str::upper(Str::random(8)),
+        'name' => 'Posting Race',
+        'status' => 'active',
+        'commission_type' => 'percentage',
+        'commission_rate' => 1000,
+        'currency' => 'USD',
+    ]);
+    $payload = [
+        'affiliate_id' => $affiliate->id,
+        'external_reference' => 'RACE-POSTING-' . Str::uuid(),
+        'conversion_type' => 'purchase',
+        'subtotal' => 10000,
+        'total' => 10000,
+        'commission_currency' => 'USD',
+    ];
+
+    $post = fn (): ?string => app(CartConversionRecording::class)->recordForOrderPayload($payload)?->id;
+    $results = EngineRace::run([
+        'first' => fn (): ?string => $post(),
+        'second' => fn (): ?string => $post(),
+    ]);
+
+    $conversion = AffiliateConversion::query()->where('external_reference', $payload['external_reference'])->sole();
+    expect($results['first'])->toBe($conversion->id)
+        ->and($results['second'])->toBe($conversion->id)
+        ->and(AffiliateBalance::query()->where('affiliate_id', $affiliate->id)->where('currency', 'USD')->sole()->holding_minor)->toBe(1000);
+});

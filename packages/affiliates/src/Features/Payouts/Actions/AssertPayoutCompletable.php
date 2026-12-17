@@ -110,6 +110,8 @@ final readonly class AssertPayoutCompletable
             throw new PayoutCompletionBlockedException('A linked payout conversion has left Approved; reconcile its status before settlement.');
         }
 
+        $this->conversions->assertPolicyEligibility((string) $payout->getKey(), spl_object_id($payout->getConnection()));
+
         $operation = PayoutOperationQuery::forPayout($payout, $owner)->first();
 
         if ($operation !== null && $operation->payer_reference !== $payout->payer_reference) {

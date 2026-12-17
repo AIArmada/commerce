@@ -116,6 +116,26 @@ class AffiliateCommissionRule extends Model implements Auditable
             return false;
         }
 
+        if ($this->rule_type === CommissionRuleType::FirstPurchase
+            && ($context['is_first_purchase'] ?? null) !== true
+            && ($context['first_purchase'] ?? null) !== true
+            && ($context['is_first'] ?? null) !== true
+            && ! in_array($context['purchase_type'] ?? null, ['first'], true)) {
+            return false;
+        }
+
+        if ($this->rule_type === CommissionRuleType::Recurring
+            && ($context['is_recurring'] ?? null) !== true
+            && ($context['recurring'] ?? null) !== true
+            && ($context['is_repeat_purchase'] ?? null) !== true
+            && ($context['repeat_purchase'] ?? null) !== true
+            && ($context['is_repeat'] ?? null) !== true
+            && ($context['is_renewal'] ?? null) !== true
+            && ($context['renewal'] ?? null) !== true
+            && ! in_array($context['purchase_type'] ?? null, ['repeat', 'renewal'], true)) {
+            return false;
+        }
+
         $conditions = $this->conditions ?? [];
 
         foreach ($conditions as $field => $requirement) {

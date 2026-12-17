@@ -192,6 +192,12 @@ Entry capture is handled by the `CaptureAffiliateReferralFromPath` middleware (a
     'default_rate' => env('AFFILIATES_DEFAULT_COMMISSION_RATE', 1000), // 10%
     'minimum_minor' => env('AFFILIATES_MINIMUM_COMMISSION_MINOR', 0),
     'maximum_minor' => env('AFFILIATES_MAXIMUM_COMMISSION_MINOR'),
+    'line_pricing' => [
+        'enabled' => env('AFFILIATES_LINE_PRICING_ENABLED', true),
+        'include_discount' => true,
+        'include_tax' => false,
+        'include_shipping' => false,
+    ],
 ],
 ```
 
@@ -202,6 +208,19 @@ Entry capture is handled by the `CaptureAffiliateReferralFromPath` middleware (a
 | `default_rate` | Default commission rate in basis points |
 | `minimum_minor` | Minimum commission amount (minor units) |
 | `maximum_minor` | Maximum commission amount (minor units) |
+| `line_pricing.enabled` | Price order commissions from eligible order lines |
+| `line_pricing.include_discount` | Subtract line and apportioned order discounts from the basis |
+| `line_pricing.include_tax` | Add line tax to the basis |
+| `line_pricing.include_shipping` | Add apportioned shipping to the basis |
+
+Program policy versions may override line pricing, maturity, qualification events, and
+budget ceilings per program; see the usage guide. Customer attribution consent can be
+required or relaxed:
+
+```php
+'customer_attribution' => [
+    'require_consent' => env('AFFILIATES_CUSTOMER_ATTRIBUTION_REQUIRE_CONSENT', true),
+],
 
 Every commission path funnels through `CommissionPricing::clamp()`, so these bounds cannot be bypassed. Zero stays zero: an unearned commission (unmatched rule, zero rate, zero portion) is never lifted to the minimum — the minimum floors earned commissions only.
 

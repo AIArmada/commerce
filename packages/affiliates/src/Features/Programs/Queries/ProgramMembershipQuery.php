@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace AIArmada\Affiliates\Features\Programs\Queries;
 
+use AIArmada\Affiliates\Enums\MembershipStatus;
 use AIArmada\Affiliates\Features\Programs\Api\MembershipRecord;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramMembershipReader;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 use LogicException;
 
@@ -31,6 +33,30 @@ final readonly class ProgramMembershipQuery implements ProgramMembershipReader
             ->first();
 
         return $membership === null ? null : $this->project($membership);
+    }
+
+    public function isActiveAt(string $affiliateId, string $programId, CarbonImmutable $at): bool
+    {
+        if (! Str::isUuid($affiliateId) || ! Str::isUuid($programId)) {
+            return false;
+        }
+
+        $membership = AffiliateProgramMembership::query()
+            ->where('affiliate_id', $affiliateId)
+            ->where('program_id', $programId)
+            ->whereIn('program_id', AffiliateProgram::query()->select('id'))
+            ->first();
+
+        if ($membership === null
+            || $membership->status !== MembershipStatus::Approved
+            || ($membership->approved_at !== null && $membership->approved_at->greaterThan($at))
+            || ($membership->expires_at !== null && ! $membership->expires_at->greaterThan($at))
+            || $membership->rejected_at !== null
+            || $membership->suspended_at !== null) {
+            return false;
+        }
+
+        return true;
     }
 
     public function lockForEligibility(string $affiliateId, string $programId, int $connectionIdentity): ?MembershipRecord

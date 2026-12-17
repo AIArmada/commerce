@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace AIArmada\Affiliates\Features\Conversions\Actions;
 
 use AIArmada\Affiliates\Enums\ConversionStatus as Status;
+use AIArmada\Affiliates\Features\Conversions\Api\BudgetCommitmentGuard;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionAdministration;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ConversionStatus;
+use AIArmada\Affiliates\Features\Conversions\Support\ConversionPolicyGate;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use Carbon\CarbonImmutable;
@@ -34,7 +36,9 @@ final readonly class AdministerConversion implements ConversionAdministration
                 return true;
             }
 
-            if ($status === Status::Rejected && $conversion->conversion_type === 'external') {
+            if ($status === Status::Rejected && ($conversion->conversion_type === 'external'
+                || ($conversion->program_policy_version_id !== null && $conversion->channel !== 'upline'
+                    && $conversion->status->canTransitionTo($target)))) {
                 $this->voider->handle($conversion, 'Administrative rejection');
 
                 return true;
@@ -48,6 +52,14 @@ final readonly class AdministerConversion implements ConversionAdministration
 
             if (in_array($status, [Status::Rejected, Status::Paid], true)) {
                 $conversion->assertNotReservedByOpenPayout();
+            }
+
+            if (in_array($status, [Status::Approved, Status::Paid], true)) {
+                $blockReason = app(ConversionPolicyGate::class)->approvalBlockReason($conversion, CarbonImmutable::now(), lockRoot: true);
+
+                if ($blockReason !== null) {
+                    throw new LogicException('Conversion approval blocked by accepted policy: ' . $blockReason);
+                }
             }
 
             $previous = $conversion->status;
@@ -80,6 +92,10 @@ final readonly class AdministerConversion implements ConversionAdministration
             }
 
             $this->accounting->handle($conversion, $previous);
+
+            if ($status === Status::Rejected) {
+                app(BudgetCommitmentGuard::class)->releaseForConversion((string) $conversion->getKey());
+            }
 
             return true;
         }, attempts: 3);

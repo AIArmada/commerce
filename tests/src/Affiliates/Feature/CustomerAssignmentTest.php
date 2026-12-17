@@ -1,0 +1,223 @@
+<?php
+
+declare(strict_types=1);
+
+use AIArmada\Affiliates\Features\Attribution\Api\AttributionDistribution;
+use AIArmada\Affiliates\Features\Attribution\Api\CustomerAssignmentAdministration;
+use AIArmada\Affiliates\Features\Attribution\Api\CustomerAssignmentReader;
+use AIArmada\Affiliates\Features\Attribution\Models\AffiliateCustomerAssignment;
+use AIArmada\Affiliates\Features\Conversions\Api\CartConversionRecording;
+use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
+use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\Affiliates\States\Active;
+use AIArmada\Affiliates\States\Disabled;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\QueryException;
+
+function assignmentAffiliate(string $code): Affiliate
+{
+    return Affiliate::create([
+        'code' => $code,
+        'name' => "Assignment Test {$code}",
+        'status' => Active::class,
+        'commission_type' => 'percentage',
+        'commission_rate' => 1000,
+        'currency' => 'USD',
+    ]);
+}
+
+function consentEvidence(): array
+{
+    return ['given_at' => '2026-01-01T00:00:00Z', 'source' => 'checkout'];
+}
+
+test('customer assignments require consent evidence and reject conflicts', function (): void {
+    $admin = app(CustomerAssignmentAdministration::class);
+    $affiliate = assignmentAffiliate('CUST01');
+
+    expect(fn () => $admin->assign((string) $affiliate->getKey(), null, 'user', 'cust-1'))
+        ->toThrow(InvalidArgumentException::class);
+
+    $id = $admin->assign((string) $affiliate->getKey(), null, 'user', 'cust-1', ['consent' => consentEvidence()]);
+
+    expect($id)->not->toBeEmpty()
+        ->and(fn () => $admin->assign((string) $affiliate->getKey(), null, 'user', 'cust-1', ['consent' => consentEvidence()]))
+        ->toThrow(LogicException::class);
+});
+
+test('authoritative customer assignments drive conversions without a cart attribution', function (): void {
+    $assigned = assignmentAffiliate('CUST02');
+    $admin = app(CustomerAssignmentAdministration::class);
+    $assignmentId = $admin->assign((string) $assigned->getKey(), null, 'user', 'cust-2', ['consent' => consentEvidence()]);
+
+    $cart = app('cart')->getCurrentCart();
+    $data = app(CartConversionRecording::class)->record($cart, [
+        'customer_type' => 'user',
+        'customer_id' => 'cust-2',
+        'external_reference' => 'CUST-002',
+        'conversion_type' => 'purchase',
+        'subtotal' => 10000,
+        'total' => 10000,
+        'commission_currency' => 'USD',
+    ]);
+
+    $conversion = AffiliateConversion::query()->findOrFail($data->id);
+
+    expect($conversion->affiliate_id)->toBe((string) $assigned->getKey())
+        ->and($conversion->customer_assignment_id)->toBe($assignmentId);
+});
+
+test('fixed-count assignments expire after the configured conversions', function (): void {
+    $affiliate = assignmentAffiliate('CUST03');
+    $admin = app(CustomerAssignmentAdministration::class);
+    $id = $admin->assign((string) $affiliate->getKey(), null, 'user', 'cust-3', [
+        'consent' => consentEvidence(),
+        'conversion_limit' => 1,
+    ]);
+
+    $reader = app(CustomerAssignmentReader::class);
+
+    expect($reader->activeFor('user', 'cust-3', null)?->id)->toBe($id);
+
+    expect($reader->consume($id))->toBeTrue()
+        ->and($reader->activeFor('user', 'cust-3', null))->toBeNull();
+});
+
+test('duration expiry termination and explicit reassignment are enforced', function (): void {
+    $first = assignmentAffiliate('CUST04');
+    $second = assignmentAffiliate('CUST05');
+    $admin = app(CustomerAssignmentAdministration::class);
+    $reader = app(CustomerAssignmentReader::class);
+
+    $expiredId = $admin->assign((string) $first->getKey(), null, 'user', 'cust-4', [
+        'consent' => consentEvidence(),
+        'expires_at' => CarbonImmutable::now()->subDay(),
+    ]);
+
+    expect($reader->activeFor('user', 'cust-4', null))->toBeNull();
+
+    $admin->terminate($expiredId, 'test cleanup');
+
+    $newId = $admin->reassign('user', 'cust-4', null, (string) $second->getKey(), ['consent' => consentEvidence()]);
+
+    expect($reader->activeFor('user', 'cust-4', null)?->affiliateId)->toBe((string) $second->getKey())
+        ->and($reader->activeFor('user', 'cust-4', null)?->id)->toBe($newId);
+
+    // Reassignment terminates the prior active assignment explicitly.
+    $third = assignmentAffiliate('CUST06');
+    $admin->reassign('user', 'cust-4', null, (string) $third->getKey(), ['consent' => consentEvidence()]);
+
+    expect($reader->activeFor('user', 'cust-4', null)?->affiliateId)->toBe((string) $third->getKey());
+});
+
+test('duration expiry frees the active assignment slot without erasing historical eligibility', function (): void {
+    $first = assignmentAffiliate('CUST-EXP-A');
+    $second = assignmentAffiliate('CUST-EXP-B');
+    $admin = app(CustomerAssignmentAdministration::class);
+    $start = CarbonImmutable::now()->subDays(2);
+    $id = $admin->assign((string) $first->getKey(), null, 'user', 'expiry-replacement', [
+        'consent' => consentEvidence(),
+        'expires_at' => $start->addDay(),
+    ]);
+    AffiliateCustomerAssignment::query()->whereKey($id)->update(['assigned_at' => $start]);
+
+    $replacement = $admin->assign((string) $second->getKey(), null, 'user', 'expiry-replacement', ['consent' => consentEvidence()]);
+
+    expect(AffiliateCustomerAssignment::query()->findOrFail($id)->status)->toBe('expired')
+        ->and(app(CustomerAssignmentReader::class)->activeFor('user', 'expiry-replacement', null)?->id)->toBe($replacement)
+        ->and(app(CustomerAssignmentReader::class)->activeFor('user', 'expiry-replacement', null, $start->addHour())?->id)->toBe($id);
+});
+
+test('the active assignment index rejects duplicate global owner and program tuples', function (): void {
+    config(['affiliates.owner.enabled' => false]);
+    $affiliate = assignmentAffiliate('CUST-UNIQUE');
+    $attributes = [
+        'affiliate_id' => $affiliate->getKey(),
+        'program_id' => null,
+        'customer_type' => 'user',
+        'customer_id' => 'global-duplicate',
+        'status' => 'active',
+        'assigned_at' => CarbonImmutable::now(),
+        'consent' => consentEvidence(),
+    ];
+    AffiliateCustomerAssignment::create($attributes);
+
+    expect(fn () => (new AffiliateCustomerAssignment)->getConnection()->transaction(fn () => AffiliateCustomerAssignment::create($attributes)))
+        ->toThrow(QueryException::class, '23505');
+});
+
+test('disabled affiliates cannot claim or consume an existing customer assignment', function (): void {
+    $affiliate = assignmentAffiliate('CUST-DISABLED');
+    $id = app(CustomerAssignmentAdministration::class)->assign((string) $affiliate->getKey(), null, 'user', 'disabled-customer', [
+        'consent' => consentEvidence(),
+        'conversion_limit' => 2,
+    ]);
+    $reader = app(CustomerAssignmentReader::class);
+
+    expect($reader->activeFor('user', 'disabled-customer', null)?->id)->toBe($id);
+
+    $affiliate->forceFill(['status' => Disabled::class])->save();
+
+    expect($reader->activeFor('user', 'disabled-customer', null))->toBeNull()
+        ->and($reader->consume($id))->toBeFalse()
+        ->and(AffiliateCustomerAssignment::query()->findOrFail($id)->conversions_used)->toBe(0);
+});
+
+test('recorded customer posting replays after its final assignment use and rejects changed terms', function (): void {
+    $affiliate = assignmentAffiliate('CUST-POSTING');
+    $fallback = assignmentAffiliate('CUST-FALLBACK');
+    $assignment = app(CustomerAssignmentAdministration::class)->assign((string) $affiliate->getKey(), null, 'user', 'posting-customer', [
+        'consent' => consentEvidence(),
+        'conversion_limit' => 1,
+    ]);
+    $payload = [
+        'customer_type' => 'user',
+        'customer_id' => 'posting-customer',
+        'external_reference' => 'CUSTOMER-POSTING-1',
+        'conversion_type' => 'purchase',
+        'subtotal' => 10000,
+        'total' => 10000,
+        'commission_currency' => 'USD',
+    ];
+    $recorder = app(CartConversionRecording::class);
+    $first = $recorder->recordForOrderPayload($payload);
+    expect($first?->affiliateId)->toBe((string) $affiliate->getKey())
+        ->and($recorder->recordForOrderPayload($payload)?->id)->toBe($first?->id)
+        ->and(AffiliateCustomerAssignment::query()->findOrFail($assignment)->conversions_used)->toBe(1);
+
+    app(CustomerAssignmentAdministration::class)->reassign('user', 'posting-customer', null, (string) $fallback->getKey(), ['consent' => consentEvidence()]);
+    expect($recorder->recordForOrderPayload($payload)?->id)->toBe($first?->id)
+        ->and(fn () => $recorder->recordForOrderPayload(array_replace($payload, ['total' => 20000])))->toThrow(InvalidArgumentException::class)
+        ->and(AffiliateConversion::query()->where('external_reference', 'CUSTOMER-POSTING-1')->count())->toBe(1);
+
+    $second = $recorder->recordForOrderPayload(array_replace($payload, ['external_reference' => 'CUSTOMER-POSTING-2']));
+    expect($second?->affiliateId)->toBe((string) $fallback->getKey());
+});
+
+test('exact replay never redistributes an accepted commercial posting to disjoint beneficiaries', function (): void {
+    $primary = assignmentAffiliate('CUST-DISTRIBUTION-PRIMARY');
+    $first = assignmentAffiliate('CUST-DISTRIBUTION-FIRST');
+    $second = assignmentAffiliate('CUST-DISTRIBUTION-SECOND');
+    $distribution = Mockery::mock(AttributionDistribution::class);
+    $distribution->shouldReceive('distribute')->once()->andReturn([$first->id => 1.0]);
+    app()->instance(AttributionDistribution::class, $distribution);
+    $payload = [
+        'affiliate_id' => $primary->id,
+        'external_reference' => 'DISJOINT-POSTING',
+        'subtotal' => 10000,
+        'total' => 10000,
+        'commission_currency' => 'USD',
+    ];
+    $recorded = app(CartConversionRecording::class)->recordForOrderPayload($payload);
+    expect($recorded?->affiliateId)->toBe($first->id);
+
+    $changed = Mockery::mock(AttributionDistribution::class);
+    $changed->shouldReceive('distribute')->once()->andReturn([$second->id => 1.0]);
+    app()->instance(AttributionDistribution::class, $changed);
+    app()->forgetInstance(CartConversionRecording::class);
+    $recorder = app(CartConversionRecording::class);
+
+    expect($recorder->recordForOrderPayload($payload)?->id)->toBe($recorded?->id)
+        ->and($recorder->recordForOrderPayload(array_replace($payload, ['external_reference' => 'DISJOINT-NEW']))?->affiliateId)->toBe($second->id)
+        ->and(AffiliateConversion::query()->where('external_reference', 'DISJOINT-POSTING')->count())->toBe(1);
+});

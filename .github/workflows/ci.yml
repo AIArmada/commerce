@@ -516,7 +516,7 @@ jobs:
       contents: read
     services:
       postgres:
-        image: postgres:19-trixie
+        image: public.ecr.aws/docker/library/postgres:19-trixie
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -624,7 +624,7 @@ jobs:
       contents: read
     services:
       postgres:
-        image: postgres:19
+        image: public.ecr.aws/docker/library/postgres:19
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -715,7 +715,7 @@ jobs:
       contents: read
     services:
       postgres:
-        image: postgres:19
+        image: public.ecr.aws/docker/library/postgres:19
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -806,7 +806,7 @@ jobs:
       contents: read
     services:
       postgres:
-        image: postgres:19-trixie
+        image: public.ecr.aws/docker/library/postgres:19-trixie
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -978,7 +978,7 @@ jobs:
       contents: read
     services:
       postgres:
-        image: postgres:19
+        image: public.ecr.aws/docker/library/postgres:19
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -1053,7 +1053,7 @@ jobs:
       contents: read
     services:
       postgres:
-        image: postgres:19-trixie
+        image: public.ecr.aws/docker/library/postgres:19-trixie
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -1148,7 +1148,7 @@ jobs:
       contents: read
     services:
       postgres:
-        image: postgres:19-trixie
+        image: public.ecr.aws/docker/library/postgres:19-trixie
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -1247,7 +1247,7 @@ jobs:
       contents: read
     services:
       postgres:
-        image: postgres:19-trixie
+        image: public.ecr.aws/docker/library/postgres:19-trixie
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres

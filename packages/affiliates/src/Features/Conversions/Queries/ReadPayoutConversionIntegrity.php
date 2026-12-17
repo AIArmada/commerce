@@ -4,13 +4,16 @@ declare(strict_types=1);
 
 namespace AIArmada\Affiliates\Features\Conversions\Queries;
 
+use AIArmada\Affiliates\Exceptions\PayoutCompletionBlockedException;
 use AIArmada\Affiliates\Features\Conversions\Api\PayoutConversionIntegrity;
 use AIArmada\Affiliates\Features\Conversions\Api\PayoutConversionSummary;
 use AIArmada\Affiliates\Features\Conversions\Api\PayoutExportRow;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
+use AIArmada\Affiliates\Features\Conversions\Support\ConversionPolicyGate;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
 use LogicException;
@@ -110,6 +113,26 @@ final readonly class ReadPayoutConversionIntegrity implements PayoutConversionIn
         return array_values($query->distinct()->pluck('affiliate_id')
             ->map(static fn (mixed $id): string => (string) $id)
             ->all());
+    }
+
+    public function assertPolicyEligibility(string $payoutId, int $connectionIdentity): void
+    {
+        $query = $this->linked($payoutId, $connectionIdentity);
+
+        if ((new AffiliateConversion)->getConnection()->transactionLevel() < 1) {
+            throw new LogicException('Payout policy verification requires an active transaction.');
+        }
+
+        $gate = app(ConversionPolicyGate::class);
+        $at = CarbonImmutable::now();
+
+        foreach ($query->lockForUpdate()->lazyById(500) as $conversion) {
+            $reason = $gate->payoutBlockReason($conversion, $at, lockRoot: true);
+
+            if ($reason !== null) {
+                throw new PayoutCompletionBlockedException($reason);
+            }
+        }
     }
 
     public function summary(string $payoutId, ?string $ownerType, ?string $ownerId, int $connectionIdentity): PayoutConversionSummary

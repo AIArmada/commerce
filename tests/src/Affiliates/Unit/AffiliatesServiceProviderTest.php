@@ -22,6 +22,7 @@ use AIArmada\Affiliates\Features\Commissions\Models\AffiliateCommissionTemplate;
 use AIArmada\Affiliates\Features\Commissions\Models\AffiliateVolumeTier;
 use AIArmada\Affiliates\Features\Conversions\Api\OrderCommissionPipeline;
 use AIArmada\Affiliates\Features\Conversions\EntryPoints\Listeners\RecordCommissionForOrder;
+use AIArmada\Affiliates\Features\Conversions\EntryPoints\Listeners\ReverseLinesForOrderRefund;
 use AIArmada\Affiliates\Features\Conversions\EntryPoints\Listeners\RunOrderCommissionPipeline;
 use AIArmada\Affiliates\Features\Conversions\FeatureServiceProvider as ConversionsFeatureServiceProvider;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateBalance;
@@ -52,6 +53,7 @@ use AIArmada\Cart\Runtime\CartManagerInterface;
 use AIArmada\Cart\Testing\InMemoryStorage;
 use AIArmada\Links\Events\LinkClicked;
 use AIArmada\Orders\Events\CommissionAttributionRequired;
+use AIArmada\Orders\Events\OrderRefundRecorded;
 use AIArmada\Orders\Models\Order;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -184,6 +186,9 @@ it('registers the commission listener only when commission tracking is enabled',
     Event::shouldReceive('listen')
         ->once()
         ->with(CommissionAttributionRequired::class, RunOrderCommissionPipeline::class);
+    Event::shouldReceive('listen')
+        ->once()
+        ->with(OrderRefundRecorded::class, ReverseLinesForOrderRefund::class);
     Event::shouldReceive('listen')
         ->once()
         ->with(AffiliateProgramJoined::class, NotifyProgramJoined::class);
