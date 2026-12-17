@@ -15,6 +15,7 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Queries\ResolveLegOwnerQuery;
 use AIArmada\AffiliateNetwork\Features\Ledger\Queries\ResolveLocalOrderLeg;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
 use AIArmada\AffiliateNetwork\Platform\AffiliateProfileGuard;
+use AIArmada\Affiliates\Exceptions\ProgramPolicyAcceptanceRequired;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
@@ -85,17 +86,43 @@ final class ConfirmConversionLeg
                     throw new InvalidArgumentException('Managed conversion requires a merchant site.');
                 }
 
-                $allocation = $this->managed->execute(
-                    $offer,
-                    $site,
-                    (string) $locked->affiliate_id,
-                    $locked->revenue_minor,
-                    $locked->commission_currency,
-                    $locked->event_type,
-                    $occurredAt,
-                    true,
-                    spl_object_id($connection),
-                );
+                try {
+                    $allocation = $this->managed->execute(
+                        $offer,
+                        $site,
+                        (string) $locked->affiliate_id,
+                        $locked->revenue_minor,
+                        $locked->commission_currency,
+                        $locked->event_type,
+                        $occurredAt,
+                        true,
+                        spl_object_id($connection),
+                    );
+                } catch (ProgramPolicyAcceptanceRequired $exception) {
+                    $metadata = array_merge($metadata, [
+                        'superseded_reason' => 'program_policy_acceptance_required',
+                        'attribution_policy_rejection' => [
+                            'policy_version_id' => $exception->policyVersionId,
+                            'affiliate_id' => $exception->affiliateId,
+                            'reason' => 'program_policy_acceptance_required',
+                        ],
+                    ]);
+
+                    if (! $locked->forceFill([
+                        'status' => LegStatus::Superseded,
+                        'commission_minor' => 0,
+                        'fee_minor' => 0,
+                        'fee_bp' => 0,
+                        'payout_minor' => 0,
+                        'tier_rate_bp' => null,
+                        'tier_min_volume_minor' => null,
+                        'metadata' => $metadata,
+                    ])->save()) {
+                        throw new RuntimeException('Conversion supersession was cancelled.');
+                    }
+
+                    return $locked;
+                }
                 if ($allocation['grantId'] !== $locked->participation_grant_id || ($allocation['grantId'] !== null && ($occurredAt->gt(CarbonImmutable::now()) || ! $this->enrollments->allowsPromotionUnscoped($offer, $locked->affiliate_id, spl_object_id($connection))))) {
                     throw new InvalidArgumentException('Conversion participation changed before confirmation.');
                 }

@@ -6,6 +6,7 @@ use AIArmada\Affiliates\Data\AffiliateConversionData;
 use AIArmada\Affiliates\Enums\MembershipStatus;
 use AIArmada\Affiliates\Enums\ProgramStatus;
 use AIArmada\Affiliates\Exceptions\ProgramPolicyAcceptanceRequired;
+use AIArmada\Affiliates\Features\Commissions\Api\CommissionRuleCalculation;
 use AIArmada\Affiliates\Features\Conversions\Api\CartConversionRecording;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
@@ -197,4 +198,36 @@ test('unpublished future drafts do not block publication and published terms can
         ->and(fn () => $version->fresh()->update(['commission_value' => 9999]))->toThrow(LogicException::class)
         ->and(fn () => $version->fresh()->update(['effective_until' => $start->addDays(7)]))->toThrow(LogicException::class)
         ->and(fn () => $version->fresh()->update(['status' => 'active']))->toThrow(LogicException::class);
+});
+
+test('managed commission calculation enforces policy acceptance only at commitment', function (): void {
+    $affiliate = policyAffiliate('POLCALC1');
+    $program = policyProgram('policy-calc');
+    AffiliateProgramMembership::create([
+        'affiliate_id' => (string) $affiliate->getKey(),
+        'program_id' => (string) $program->getKey(),
+        'status' => MembershipStatus::Approved,
+        'applied_at' => CarbonImmutable::now()->subDays(30),
+        'approved_at' => CarbonImmutable::now()->subDays(29),
+    ]);
+
+    $admin = app(ProgramPolicyAdministration::class);
+    $versionId = $admin->createDraft((string) $program->getKey(), [
+        'commission_type' => 'percentage',
+        'commission_value' => 2000,
+        'require_acceptance' => true,
+    ]);
+    $admin->activate($versionId, CarbonImmutable::now()->subDay());
+
+    $calculation = app(CommissionRuleCalculation::class);
+    $context = ['program_id' => (string) $program->getKey()];
+    $occurredAt = CarbonImmutable::now();
+
+    expect($calculation->quote((string) $affiliate->getKey(), 10000, $context, $occurredAt)->finalCommissionMinor)->toBe(2000)
+        ->and(fn () => $calculation->calculate((string) $affiliate->getKey(), 10000, $context, $occurredAt))
+        ->toThrow(ProgramPolicyAcceptanceRequired::class);
+
+    $admin->accept((string) $program->getKey(), $versionId, (string) $affiliate->getKey(), (string) $affiliate->getKey(), 'portal');
+
+    expect($calculation->calculate((string) $affiliate->getKey(), 10000, $context, $occurredAt)->finalCommissionMinor)->toBe(2000);
 });

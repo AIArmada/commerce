@@ -20,6 +20,7 @@ use AIArmada\AffiliateNetwork\Platform\AttributionCookie;
 use AIArmada\Affiliates\Features\Attribution\Api\CartAttribution;
 use AIArmada\Affiliates\Features\Attribution\Api\CustomerAssignmentAdministration;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
+use AIArmada\Affiliates\Features\Attribution\Models\AffiliateCustomerAssignment;
 use AIArmada\Affiliates\Features\Conversions\Actions\RecordAffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\Api\OrderCommissionPipeline;
 use AIArmada\Affiliates\Features\Conversions\EntryPoints\Listeners\RunOrderCommissionPipeline;
@@ -498,6 +499,121 @@ describe('attribution decision', function (): void {
             ->and(AffiliateConversion::query()->count())->toBe(0)
             ->and(AffiliatePayout::query()->count())->toBe(0)
             ->and($order->fresh()->isPaid())->toBeTrue();
+    });
+
+    test('full pipeline supersedes the network leg when the network winner is policy rejected', function (): void {
+        $programId = (string) $this->offer->fresh()->managed_program_id;
+
+        $policies = app(ProgramPolicyAdministration::class);
+        $versionId = $policies->createDraft($programId, [
+            'commission_type' => 'percentage',
+            'commission_value' => 2000,
+            'require_acceptance' => true,
+        ]);
+        $policies->activate($versionId, CarbonImmutable::now()->subDay());
+
+        $customerId = (string) Str::uuid();
+
+        AffiliateCustomerAssignment::query()->forceCreate([
+            'affiliate_id' => (string) $this->affiliate->getKey(),
+            'program_id' => $programId,
+            'customer_type' => User::class,
+            'customer_id' => $customerId,
+            'status' => 'active',
+            'assigned_at' => CarbonImmutable::now()->subHour(),
+            'conversions_used' => 0,
+            'consent' => [
+                'given_at' => CarbonImmutable::now()->subHour()->toIso8601String(),
+                'source' => 'checkout',
+            ],
+        ]);
+
+        decisionAttributionRequest('affiliate_network_link', $this->link, CarbonImmutable::now()->subMinute()->toIso8601String());
+
+        $order = Order::factory()->paid()->create([
+            'customer_type' => User::class,
+            'customer_id' => $customerId,
+            'subtotal' => 10000,
+            'grand_total' => 10000,
+            'currency' => 'MYR',
+            'metadata' => [
+                'affiliate_program_id' => $programId,
+            ],
+        ]);
+
+        event(new CommissionAttributionRequired($order));
+
+        $leg = NetworkConversionLeg::query()->sole();
+        $metadata = $order->fresh()->metadata;
+
+        expect($leg->status)->toBe(LegStatus::Superseded)
+            ->and($leg->commission_minor)->toBe(0)
+            ->and($leg->payout_minor)->toBe(0)
+            ->and($leg->metadata['superseded_reason'] ?? null)->toBe('program_policy_acceptance_required')
+            ->and($leg->metadata['attribution_policy_rejection']['policy_version_id'] ?? null)->toBe($versionId)
+            ->and($metadata['attribution_winner'] ?? null)->toBe('network')
+            ->and($metadata['attribution_decision_reason'] ?? null)->toBe('network_last_touch')
+            ->and(AffiliateConversion::query()->count())->toBe(0)
+            ->and(AffiliatePayout::query()->count())->toBe(0)
+            ->and($order->fresh()->isPaid())->toBeTrue();
+    });
+
+    test('full pipeline posts the network leg when acceptance precedes the purchase', function (): void {
+        $programId = (string) $this->offer->fresh()->managed_program_id;
+
+        $policies = app(ProgramPolicyAdministration::class);
+        $versionId = $policies->createDraft($programId, [
+            'commission_type' => 'percentage',
+            'commission_value' => 2000,
+            'require_acceptance' => true,
+        ]);
+        $policies->activate($versionId, CarbonImmutable::now()->subDay());
+
+        CarbonImmutable::setTestNow(CarbonImmutable::now()->subHour());
+
+        try {
+            $policies->accept($programId, $versionId, (string) $this->affiliate->getKey(), (string) $this->affiliate->getKey(), 'portal');
+        } finally {
+            CarbonImmutable::setTestNow(null);
+        }
+
+        $customerId = (string) Str::uuid();
+
+        AffiliateCustomerAssignment::query()->forceCreate([
+            'affiliate_id' => (string) $this->affiliate->getKey(),
+            'program_id' => $programId,
+            'customer_type' => User::class,
+            'customer_id' => $customerId,
+            'status' => 'active',
+            'assigned_at' => CarbonImmutable::now()->subHour(),
+            'conversions_used' => 0,
+            'consent' => [
+                'given_at' => CarbonImmutable::now()->subHour()->toIso8601String(),
+                'source' => 'checkout',
+            ],
+        ]);
+
+        decisionAttributionRequest('affiliate_network_link', $this->link, CarbonImmutable::now()->subMinute()->toIso8601String());
+
+        $order = Order::factory()->paid()->create([
+            'customer_type' => User::class,
+            'customer_id' => $customerId,
+            'subtotal' => 10000,
+            'grand_total' => 10000,
+            'currency' => 'MYR',
+            'metadata' => [
+                'affiliate_program_id' => $programId,
+            ],
+        ]);
+
+        event(new CommissionAttributionRequired($order));
+
+        $leg = NetworkConversionLeg::query()->sole();
+
+        expect($leg->status)->toBe(LegStatus::Posted)
+            ->and($leg->commission_minor)->toBe(2000)
+            ->and(AffiliateConversion::query()->count())->toBe(1)
+            ->and($order->fresh()->metadata['attribution_winner'] ?? null)->toBe('network');
     });
 
     test('finalizer supersedes the leg when the engine wins', function (): void {

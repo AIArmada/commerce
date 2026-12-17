@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Affiliates\Features\Commissions\Actions;
 
 use AIArmada\Affiliates\Enums\CommissionType;
+use AIArmada\Affiliates\Exceptions\ProgramPolicyAcceptanceRequired;
 use AIArmada\Affiliates\Features\Attribution\Api\TrackingLinkReader;
 use AIArmada\Affiliates\Features\Commissions\Api\CommissionCalculationResult;
 use AIArmada\Affiliates\Features\Commissions\Api\CommissionLineCalculationResult;
@@ -22,6 +23,7 @@ use AIArmada\Affiliates\Features\Programs\Api\ProgramParticipationEligibility;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramParticipationReader;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramParticipationScope;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicyReader;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicySnapshot;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramReferenceReader;
 use AIArmada\Affiliates\Support\RevenueVolume;
 use AIArmada\CommerceSupport\Support\OwnerContext;
@@ -86,6 +88,10 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
                 }
 
                 $authorization = app(ProgramParticipationReader::class)->lockEligible($affiliateId, $programId, $participation, $occurredAt, spl_object_id($connection));
+            }
+
+            if ($consumePromotions) {
+                $this->assertPolicyAccepted($affiliateId, $context, $occurredAt, $authorization);
             }
 
             return $this->calculateForAffiliate($affiliate, $orderAmountMinor, $context, $consumePromotions, $occurredAt, $authorization);
@@ -194,13 +200,7 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
             throw new LogicException('A program ID must be a UUID string.');
         }
 
-        $policyVersionId = $context['policy_version_id'] ?? null;
-        $snapshot = $this->withProgramConfiguration(
-            $authorization,
-            fn () => is_string($policyVersionId) && $policyVersionId !== ''
-                ? app(ProgramPolicyReader::class)->snapshotById($policyVersionId)
-                : app(ProgramPolicyReader::class)->effectiveAt($programId, $occurredAt),
-        );
+        $snapshot = $this->policySnapshot($programId, $context, $occurredAt, $authorization);
 
         if ($snapshot !== null) {
             return [$snapshot->commissionType, $snapshot->commissionValue];
@@ -213,6 +213,39 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
         );
 
         return [$terms->type, $terms->value];
+    }
+
+    /** @param array<string, mixed> $context */
+    private function policySnapshot(string $programId, array $context, CarbonImmutable $occurredAt, ?ProgramParticipationEligibility $authorization): ?ProgramPolicySnapshot
+    {
+        $policyVersionId = $context['policy_version_id'] ?? null;
+
+        return $this->withProgramConfiguration(
+            $authorization,
+            fn () => is_string($policyVersionId) && $policyVersionId !== ''
+                ? app(ProgramPolicyReader::class)->snapshotById($policyVersionId)
+                : app(ProgramPolicyReader::class)->effectiveAt($programId, $occurredAt),
+        );
+    }
+
+    /** @param array<string, mixed> $context */
+    private function assertPolicyAccepted(string $affiliateId, array $context, CarbonImmutable $occurredAt, ?ProgramParticipationEligibility $authorization): void
+    {
+        $programId = $context['program_id'] ?? null;
+
+        if (! is_string($programId) || $programId === '') {
+            return;
+        }
+
+        $snapshot = $this->policySnapshot($programId, $context, $occurredAt, $authorization);
+
+        if ($snapshot !== null && $snapshot->requiresAcceptance()
+            && ! $this->withProgramConfiguration(
+                $authorization,
+                fn (): bool => app(ProgramPolicyReader::class)->hasAccepted($affiliateId, $snapshot->id, $occurredAt),
+            )) {
+            throw new ProgramPolicyAcceptanceRequired($snapshot->id, $affiliateId);
+        }
     }
 
     /** @param array<string, mixed> $context */

@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace AIArmada\Affiliates\Exceptions;
 
-use LogicException;
+use InvalidArgumentException;
 
-final class ProgramPolicyAcceptanceRequired extends LogicException
+final class ProgramPolicyAcceptanceRequired extends InvalidArgumentException
 {
     public function __construct(
         public readonly string $policyVersionId,
