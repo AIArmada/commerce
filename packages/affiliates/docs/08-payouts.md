@@ -34,9 +34,9 @@ $payoutId = app(PayoutAdministration::class)->create((string) $affiliate->getKey
 `owner_id` from `$attributes`. There is no `method` or `notes` key — both are
 silently ignored. The payout method is chosen later at processing time. A supplied payee must identify the same affiliate whose conversions are being reserved; the canonical affiliate morph type and ID are persisted. Substituted payees are rejected before reservation and again before provider submission or completion.
 
-### One Currency Per Payout
+### One Legal Payer and Currency Per Payout
 
-Every payout reserves exactly one per-currency balance, so all conversions in a payout must share one `commission_currency`. Mixed-currency sets throw an `InvalidArgumentException` instead of summing silently — schedule one payout per currency. A `currency` attribute that disagrees with the conversions also throws.
+Every payout reserves exactly one payer-and-currency balance, so all conversions in a payout must share one legal payer and one `commission_currency`. Mixed-payer or mixed-currency sets are rejected instead of summing silently — schedule one payout per payer and currency. A `currency` attribute that disagrees with the conversions also throws.
 
 ```php
 use AIArmada\Affiliates\Features\Payouts\Api\PayoutAdministration;
@@ -47,9 +47,9 @@ $payoutId = app(PayoutAdministration::class)->create((string) $affiliate->getKey
     'payee_id' => $affiliate->getKey(),
 ]);
 
-// Correct: group conversion IDs by commission_currency first, then run
-// one payout per group.
-foreach ($conversionIdsByCurrency as $currency => $ids) {
+// Correct: group conversion IDs by accepted payer_reference and commission_currency,
+// then run one payout per payer-and-currency group.
+foreach ($conversionIdsByPayerAndCurrency as $ids) {
     app(PayoutAdministration::class)->create((string) $affiliate->getKey(), $ids, [
         'payee_type' => $affiliate->getMorphClass(),
         'payee_id' => $affiliate->getKey(),
@@ -91,7 +91,7 @@ Creating an `AffiliatePayout` model directly records a payout row only. It
 does not reserve an affiliate balance, claim conversions, or synchronize
 conversion status. Do not use direct model creation or manual conversion
 linking to settle commission. Use `PayoutAdministration::create()` so eligibility, owner,
-currency, balance reservation, and atomic conversion claims are enforced.
+legal payer, currency, balance reservation, and atomic conversion claims are enforced.
 
 Existing manually created payout rows are not rewritten or backfilled. Before
 creating replacement settlements, reconcile each outstanding row with the
@@ -223,18 +223,18 @@ Configure in `config/affiliates.php`:
 
 ## Balance Management
 
-Balances are per currency: each affiliate holds one `AffiliateBalance` row per currency earned. Conversion accounting routes every approved commission into the balance matching its `commission_currency`, creating the row on first use.
+Balances are partitioned by affiliate, legal payer and currency. Conversion accounting routes every approved commission into the balance matching its accepted payer reference and `commission_currency`, creating the row on first use. Totals across different payers are reporting only.
 
 ```php
 use AIArmada\Affiliates\Features\Conversions\Api\BalanceReader;
 
 $reader = app(BalanceReader::class);
 
-// All balances for the affiliate, keyed by row.
+// All payer-and-currency balances for the affiliate.
 $balances = $reader->forAffiliate((string) $affiliate->getKey());
 
-// The USD balance, or null when the affiliate never earned USD.
-$balance = $reader->find((string) $affiliate->getKey(), 'USD');
+// Read USD for the explicitly approved legal payer.
+$balance = $reader->find((string) $affiliate->getKey(), 'USD', $payerReference);
 
 // Available for withdrawal
 $available = $balance?->availableMinor; // In cents
@@ -246,10 +246,10 @@ $holding = $balance?->holdingMinor;
 $lifetime = $balance?->lifetimeEarningsMinor;
 
 // Combined holding + available balance
-$total = $balance->getTotalBalanceMinor();
+$total = $balance === null ? null : \AIArmada\CommerceSupport\Support\MoneyNormalizer::addMinor($balance->holdingMinor, $balance->availableMinor);
 
 // True when available balance meets the minimum payout threshold
-$canRequestPayout = $balance->canRequestPayout();
+$canRequestPayout = $balance?->canRequestPayout() ?? false;
 ```
 
 The current maturity flow uses `holding_minor` for pre-payout commission state. There is no separate `pending_minor` balance field in the current model.
@@ -354,7 +354,7 @@ Explicit selections via `summarizePayoutIds()` must be visible in the requested 
 
 Provider reconciliation requires a nonblank provider reference for completed, failed and cancelled outcomes. An existing recorded reference must match exactly; both payout and reservation retain the same reference. An unresolved submission or reversal cannot be manually marked terminal. If lookup cannot find a known provider reference, retain the reservation for investigation rather than resubmitting. Provider confirmation and routing remain the responsibility of the configured authorized provider integration; a reference alone does not prove a real payment.
 
-Use `summarizePayoutIds($payoutIds, $start, $end)` for the same settlement summary over an explicit payout set (for example an owner-scoped batch). Conversions linked to a payout must share one currency and one affiliate: linking a conversion with a different currency or affiliate throws, and provider submission rechecks the linked affiliate set before sending. `PayoutReconciliation::reconcile()` also refuses to complete a mixed-currency payout — `currency_mismatches` in the report points at corrupt rows.
+Use `summarizePayoutIds($payoutIds, $start, $end)` for the same settlement summary over an explicit payout set (for example an owner-scoped batch). Conversions linked to a payout must share one legal payer, one currency and one affiliate: mismatched conversions are rejected, and provider submission rechecks the linked conversion set before sending. `PayoutReconciliation::reconcile()` also refuses to complete a mixed-currency payout — `currency_mismatches` in the report points at corrupt rows.
 
 ## Artisan Commands
 
@@ -428,7 +428,7 @@ Stripe reversals reuse a deterministic reversal idempotency key and are recorded
 balance with approved commissions, open payout reservations, completed payout
 debits, and paid conversions attached to completed payouts. Reservation and
 debit amounts come from unreleased operations with a balance sequence, using
-the operation's affiliate and currency even when the payout has another payee.
+the operation's affiliate, legal payer and currency. Pass that payer reference to the audit; payout payee identity must match the affiliate.
 Directly marked paid conversions are already removed from the approved total; a later direct
 paid reversal remains a negative available-balance clawback. This audit does
 not infer reservations for record-only payout rows.
