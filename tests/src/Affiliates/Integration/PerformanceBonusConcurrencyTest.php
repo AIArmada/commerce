@@ -40,7 +40,7 @@ beforeEach(function (): void {
     ]);
 });
 
-test('concurrent bonus awards do not create duplicate conversions', function (): void {
+test('sequential bonus award replay does not create duplicate conversions', function (): void {
     $bonuses = [
         [
             'affiliate_id' => $this->affiliate->id,
@@ -66,7 +66,7 @@ test('concurrent bonus awards do not create duplicate conversions', function ():
     expect(AffiliateConversion::where('affiliate_id', $this->affiliate->id)->count())->toBe(1);
 });
 
-test('bonus awards are atomic under concurrent load', function (): void {
+test('single bonus award credits balances atomically', function (): void {
     $bonuses = [
         [
             'affiliate_id' => $this->affiliate->id,
