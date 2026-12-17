@@ -108,7 +108,7 @@ it('retains successful independent bonus awards when another type throws unexpec
             'top_performer' => ['count' => 1, 'totals' => ['USD' => 1000]],
             'growth' => ['count' => 1, 'totals' => ['USD' => 1000]],
         ])
-        ->assertSet('deferred.recruitment', 'Award could not be confirmed. Recheck the award ledger before retrying.')
+        ->assertSet('deferred.recruitment', 'Calculation failed. Review the application logs.')
         ->assertSet('deferred.consistency', 'Award could not be confirmed. Recheck the award ledger before retrying.')
         ->assertDontSee('internal configuration details')
         ->assertDontSee('internal posting details');

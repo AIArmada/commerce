@@ -248,6 +248,8 @@ final class PerformanceBonusesPage extends Page implements HasForms, HasTable
         $awarded = 0;
 
         foreach (CommissionRuleType::performanceBonusCases() as $type) {
+            $postingAttempted = false;
+
             try {
                 $bonuses = $engine->calculatePerformanceBonuses($type->value, $from, $to);
 
@@ -263,6 +265,7 @@ final class PerformanceBonusesPage extends Page implements HasForms, HasTable
                 }
 
                 if ($award) {
+                    $postingAttempted = true;
                     $awarded += app(PerformanceBonusPosting::class)->award($bonuses);
                 }
 
@@ -273,7 +276,7 @@ final class PerformanceBonusesPage extends Page implements HasForms, HasTable
                 $deferred[$type->value] = 'Bonus totals exceed the supported integer range.';
             } catch (Throwable $exception) {
                 report($exception);
-                $deferred[$type->value] = $award
+                $deferred[$type->value] = $postingAttempted
                     ? 'Award could not be confirmed. Recheck the award ledger before retrying.'
                     : 'Calculation failed. Review the application logs.';
             }
