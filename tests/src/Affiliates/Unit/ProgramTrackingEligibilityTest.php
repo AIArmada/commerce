@@ -42,6 +42,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Links\Data\LinkGateContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -2392,6 +2393,111 @@ test('global standalone outcome records from a tenant context while foreign affi
 
         expect($foreignResult->disposition)->toBe(AffiliateOutcomeDisposition::NoAffiliate)
             ->and(AffiliateConversion::query()->withoutGlobalScopes()->where('affiliate_id', $foreignAffiliate->getKey())->count())->toBe(0);
+    } finally {
+        config([
+            'affiliates.owner.enabled' => $previousOwnerEnabled,
+            'affiliates.owner.include_global' => $previousIncludeGlobal,
+            'affiliates.owner.auto_assign_on_create' => $previousAutoAssign,
+        ]);
+    }
+});
+
+test('outcome idempotency replays across tenant and global beneficiaries within caller scope', function (): void {
+    $previousOwnerEnabled = config('affiliates.owner.enabled');
+    $previousIncludeGlobal = config('affiliates.owner.include_global');
+    $previousAutoAssign = config('affiliates.owner.auto_assign_on_create');
+
+    config([
+        'affiliates.owner.enabled' => true,
+        'affiliates.owner.include_global' => true,
+        'affiliates.owner.auto_assign_on_create' => true,
+    ]);
+
+    try {
+        $tenant = User::query()->create([
+            'name' => 'Idempotency Scope Tenant',
+            'email' => 'eligibility-idempotency-tenant@example.com',
+            'password' => 'secret',
+        ]);
+        $otherTenant = User::query()->create([
+            'name' => 'Idempotency Scope Other Tenant',
+            'email' => 'eligibility-idempotency-other@example.com',
+            'password' => 'secret',
+        ]);
+
+        $localAffiliate = OwnerContext::withOwner($tenant, fn () => Affiliate::create([
+            'code' => 'ELIG-IDEMP-LOCAL',
+            'name' => 'Idempotency Local Affiliate',
+            'status' => Active::class,
+            'commission_type' => 'percentage',
+            'commission_rate' => 1000,
+            'currency' => 'MYR',
+        ]));
+        $globalAffiliate = OwnerContext::withOwner(null, fn () => Affiliate::create([
+            'code' => 'ELIG-IDEMP-GLOBAL',
+            'name' => 'Idempotency Global Affiliate',
+            'status' => Active::class,
+            'commission_type' => 'percentage',
+            'commission_rate' => 1000,
+            'currency' => 'MYR',
+        ]));
+        $foreignAffiliate = OwnerContext::withOwner($otherTenant, fn () => Affiliate::create([
+            'code' => 'ELIG-IDEMP-FOREIGN',
+            'name' => 'Idempotency Foreign Affiliate',
+            'status' => Active::class,
+            'commission_type' => 'percentage',
+            'commission_rate' => 1000,
+            'currency' => 'MYR',
+        ]));
+
+        $post = static function (string $businessKey, Affiliate $affiliate) use ($tenant): mixed {
+            return OwnerContext::withOwner($tenant, fn () => app(OutcomePosting::class)->post(
+                null,
+                'signup',
+                $businessKey,
+                [
+                    'dispatch_event' => false,
+                    'subject_key' => 'user:eligibility-idempotency',
+                    'origin' => 'host_signal',
+                ],
+                (string) $affiliate->getKey(),
+            ));
+        };
+
+        $local = $post('eligibility-idempotency:tenant-first', $localAffiliate);
+        $globalRetry = $post('eligibility-idempotency:tenant-first', $globalAffiliate);
+
+        expect($local->disposition)->toBe(AffiliateOutcomeDisposition::Created)
+            ->and($globalRetry->disposition)->toBe(AffiliateOutcomeDisposition::Replayed)
+            ->and($globalRetry->conversion?->id)->toBe($local->conversion?->id)
+            ->and($globalRetry->conversion?->affiliateId)->toBe((string) $localAffiliate->getKey())
+            ->and(AffiliateConversion::query()->withoutGlobalScopes()->count())->toBe(1);
+
+        $global = $post('eligibility-idempotency:global-first', $globalAffiliate);
+        $localRetry = $post('eligibility-idempotency:global-first', $localAffiliate);
+
+        expect($global->disposition)->toBe(AffiliateOutcomeDisposition::Created)
+            ->and($localRetry->disposition)->toBe(AffiliateOutcomeDisposition::Replayed)
+            ->and($localRetry->conversion?->id)->toBe($global->conversion?->id)
+            ->and(AffiliateConversion::query()->withoutGlobalScopes()->count())->toBe(2);
+
+        $foreign = OwnerContext::withOwner($otherTenant, fn () => app(OutcomePosting::class)->post(
+            null,
+            'signup',
+            'eligibility-idempotency:foreign',
+            [
+                'dispatch_event' => false,
+                'subject_key' => 'user:eligibility-idempotency-foreign',
+                'origin' => 'host_signal',
+            ],
+            (string) $foreignAffiliate->getKey(),
+        ));
+
+        expect($foreign->disposition)->toBe(AffiliateOutcomeDisposition::Created)
+            ->and(fn () => $post('eligibility-idempotency:foreign', $localAffiliate))
+            ->toThrow(QueryException::class)
+            ->and(AffiliateConversion::query()->withoutGlobalScopes()->where('affiliate_id', $localAffiliate->getKey())->count())->toBe(1)
+            ->and(AffiliateConversion::query()->withoutGlobalScopes()->where('affiliate_id', $foreignAffiliate->getKey())->count())->toBe(1);
     } finally {
         config([
             'affiliates.owner.enabled' => $previousOwnerEnabled,

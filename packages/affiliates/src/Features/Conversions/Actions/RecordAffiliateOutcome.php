@@ -160,6 +160,13 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
         $actorUserId = $this->mergedValue($provenance, $payload, $attribution, 'actor_user_id');
 
         $beneficiaryOwner = OwnerContext::fromTypeAndId($affiliate->reference->ownerType, $affiliate->reference->ownerId);
+        $callerOwner = OwnerContext::resolve();
+        $callerIsExplicitGlobal = OwnerContext::isExplicitGlobal();
+        $existingConversionQuery = static function () use ($callerIsExplicitGlobal, $callerOwner, $idempotencyKey) {
+            $query = AffiliateConversion::query()->where('idempotency_key', $idempotencyKey);
+
+            return $callerIsExplicitGlobal ? $query : $query->forOwner($callerOwner, includeGlobal: true);
+        };
 
         /** @var array{disposition: AffiliateOutcomeDisposition, conversion_id: string} $committed */
         $committed = OwnerContext::withOwner($beneficiaryOwner, fn (): array => $connection->transaction(function () use (
@@ -178,7 +185,8 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
             $programId,
             $sharerUserId,
             $actorUserId,
-            $occurredAt
+            $occurredAt,
+            $existingConversionQuery
         ): array {
             $locked = app(ConversionBeneficiaryReader::class)->lock([$affiliate->reference->id], spl_object_id($connection), includeGlobal: true);
             $affiliate = $locked[$affiliate->reference->id];
@@ -191,10 +199,7 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
                 ? $this->attributions->lockForOutcome($attribution->id, spl_object_id($connection))
                 : null;
 
-            $existing = AffiliateConversion::query()
-                ->where('idempotency_key', $idempotencyKey)
-                ->lockForUpdate()
-                ->first();
+            $existing = $existingConversionQuery()->lockForUpdate()->first();
 
             if ($existing instanceof AffiliateConversion) {
                 return [
@@ -301,9 +306,7 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
                     throw $exception;
                 }
 
-                $raced = AffiliateConversion::query()
-                    ->where('idempotency_key', $idempotencyKey)
-                    ->first();
+                $raced = $existingConversionQuery()->first();
 
                 if (! $raced instanceof AffiliateConversion) {
                     throw $exception;
