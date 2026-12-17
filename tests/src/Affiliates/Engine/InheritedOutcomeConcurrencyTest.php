@@ -176,7 +176,7 @@ test('fraud review serializes after a source-first holder without signal deadloc
                 $result = app(FraudReviewApi::class)->execute(
                     $fixture['signal_id'],
                     FraudSignalStatus::Confirmed,
-                    'inherited-concurrency-reviewer',
+                    (string) Str::uuid(),
                     null,
                     false,
                 );
@@ -337,7 +337,7 @@ test('fraud review fails closed when signal linkage changes during review', func
                 app(FraudReviewApi::class)->execute(
                     $fixture['signal_id'],
                     FraudSignalStatus::Confirmed,
-                    'inherited-concurrency-linkage-reviewer',
+                    (string) Str::uuid(),
                     null,
                     false,
                 );

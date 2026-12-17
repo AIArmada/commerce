@@ -893,7 +893,7 @@ test('fraud review confirms a signal whose conversion attribution is missing', f
         'detected_at' => CarbonImmutable::now(),
     ]);
 
-    $result = app(FraudReviewApi::class)->execute((string) $signal->getKey(), FraudSignalStatus::Confirmed, 'inherited-missing-attribution-reviewer', null, false);
+    $result = app(FraudReviewApi::class)->execute((string) $signal->getKey(), FraudSignalStatus::Confirmed, (string) Str::uuid(), null, false);
 
     expect($result->linkedRejectionError)->toBeNull()
         ->and($signal->fresh()?->status)->toBe(FraudSignalStatus::Confirmed);
