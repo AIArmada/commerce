@@ -109,7 +109,7 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
         ]);
 
         [$defaultType, $defaultValue] = $authorization === null
-            ? $this->defaultTerms($context, $occurredAt, $authorization, $policySnapshot)
+            ? $this->defaultTerms($context, $occurredAt, $policySnapshot)
             : [$authorization->terms->type, $authorization->terms->value];
         $frozen = $this->frozenRatePolicy($context, $authorization, $policySnapshot);
         $rules = $frozen !== null
@@ -190,7 +190,7 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
      * @param  array<string, mixed>  $context
      * @return array{CommissionType, int}
      */
-    private function defaultTerms(array $context, CarbonImmutable $occurredAt, ?ProgramParticipationEligibility $authorization, ?ProgramPolicySnapshot $snapshot): array
+    private function defaultTerms(array $context, CarbonImmutable $occurredAt, ?ProgramPolicySnapshot $snapshot): array
     {
         $programId = $context['program_id'] ?? null;
 
@@ -409,7 +409,7 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
         ]);
 
         [$defaultType, $defaultValue] = $authorization === null
-            ? $this->defaultTerms($context, $occurredAt, $authorization, $policySnapshot)
+            ? $this->defaultTerms($context, $occurredAt, $policySnapshot)
             : [$authorization->terms->type, $authorization->terms->value];
         $frozen = $this->frozenRatePolicy($context, $authorization, $policySnapshot);
         $tierRate = $frozen !== null

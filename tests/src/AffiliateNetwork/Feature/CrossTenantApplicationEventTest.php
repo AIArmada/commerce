@@ -407,7 +407,7 @@ test('managed promotion assets retain the issuing grant across merchant and crea
         'commission_value' => 2000,
         'require_acceptance' => true,
     ]));
-    OwnerContext::withOwner($merchant, fn () => app(ProgramPolicyAdministration::class)->activate($policyVersionId, CarbonImmutable::now()->subDay()));
+    OwnerContext::withOwner($merchant, fn () => app(ProgramPolicyAdministration::class)->activate($policyVersionId, $occurredAt->subDays(2)));
 
     $policyRedemption = new VerifiedManagedRedemption('test-provider', 'delegated-policy-redemption', 'delegated-policy-evidence', $coupon->canonical_promotion_code_id, $site->id, $program->id, $affiliate->id, 'DELEGATED-POLICY-1', 'purchase', 10000, 'MYR', $occurredAt, $occurredAt);
     $policyEvent = new VerifiedManagedEvent('test-source', 'delegated-policy-event', $site->id, 'DELEGATED-POLICY-1', 'purchase', 10000, 'MYR', $occurredAt, null, null, $policyRedemption->evidenceReference);
@@ -480,7 +480,7 @@ test('managed promotion assets retain the issuing grant across merchant and crea
         'commission_value' => 2000,
         'require_acceptance' => true,
     ]));
-    OwnerContext::withOwner($merchant, fn () => app(ProgramPolicyAdministration::class)->activate($lateVersionId, CarbonImmutable::now()->subDay()));
+    OwnerContext::withOwner($merchant, fn () => app(ProgramPolicyAdministration::class)->activate($lateVersionId, $occurredAt->subDay()));
 
     $lateRedemption = new VerifiedManagedRedemption('test-provider', 'delegated-late-redemption', 'delegated-late-evidence', $coupon->canonical_promotion_code_id, $site->id, $program->id, $affiliate->id, 'DELEGATED-POLICY-2', 'purchase', 10000, 'MYR', $occurredAt, $occurredAt);
     $lateEvent = new VerifiedManagedEvent('test-source', 'delegated-late-event', $site->id, 'DELEGATED-POLICY-2', 'purchase', 10000, 'MYR', $occurredAt, null, null, $lateRedemption->evidenceReference);
@@ -499,7 +499,13 @@ test('managed promotion assets retain the issuing grant across merchant and crea
         sourceEvidence: $lateEvent,
     )))->toThrow(ProgramPolicyAcceptanceRequired::class);
 
-    OwnerContext::withOwner($merchant, fn () => app(ProgramPolicyAdministration::class)->accept($program->id, $lateVersionId, $affiliate->id, $affiliate->id, 'portal'));
+    CarbonImmutable::setTestNow($occurredAt->addHour());
+
+    try {
+        OwnerContext::withOwner($merchant, fn () => app(ProgramPolicyAdministration::class)->accept($program->id, $lateVersionId, $affiliate->id, $affiliate->id, 'portal'));
+    } finally {
+        CarbonImmutable::setTestNow(null);
+    }
 
     $verifyEvent($lateEvent);
 

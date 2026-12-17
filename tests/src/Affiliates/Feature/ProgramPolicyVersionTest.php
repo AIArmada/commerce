@@ -12,6 +12,7 @@ use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicyAdministration;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicyReader;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicySnapshot;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramPolicyVersion;
@@ -227,9 +228,54 @@ test('managed commission calculation enforces policy acceptance only at commitme
         ->and(fn () => $calculation->calculate((string) $affiliate->getKey(), 10000, $context, $occurredAt))
         ->toThrow(ProgramPolicyAcceptanceRequired::class);
 
-    $admin->accept((string) $program->getKey(), $versionId, (string) $affiliate->getKey(), (string) $affiliate->getKey(), 'portal');
+    CarbonImmutable::setTestNow($occurredAt->subHour());
+
+    try {
+        $admin->accept((string) $program->getKey(), $versionId, (string) $affiliate->getKey(), (string) $affiliate->getKey(), 'portal');
+    } finally {
+        CarbonImmutable::setTestNow(null);
+    }
 
     expect($calculation->calculate((string) $affiliate->getKey(), 10000, $context, $occurredAt)->finalCommissionMinor)->toBe(2000);
+});
+
+test('late acceptance does not commit an earlier occurrence', function (): void {
+    $affiliate = policyAffiliate('POLLATE1');
+    $program = policyProgram('policy-late');
+    AffiliateProgramMembership::create([
+        'affiliate_id' => (string) $affiliate->getKey(),
+        'program_id' => (string) $program->getKey(),
+        'status' => MembershipStatus::Approved,
+        'applied_at' => CarbonImmutable::now()->subDays(30),
+        'approved_at' => CarbonImmutable::now()->subDays(29),
+    ]);
+
+    $occurredAt = CarbonImmutable::now()->subDay();
+
+    $admin = app(ProgramPolicyAdministration::class);
+    $versionId = $admin->createDraft((string) $program->getKey(), [
+        'commission_type' => 'percentage',
+        'commission_value' => 2000,
+        'require_acceptance' => true,
+    ]);
+    $admin->activate($versionId, $occurredAt->subDay());
+
+    CarbonImmutable::setTestNow($occurredAt->addHour());
+
+    try {
+        $admin->accept((string) $program->getKey(), $versionId, (string) $affiliate->getKey(), (string) $affiliate->getKey(), 'portal');
+    } finally {
+        CarbonImmutable::setTestNow(null);
+    }
+
+    $calculation = app(CommissionRuleCalculation::class);
+
+    expect($calculation->quote((string) $affiliate->getKey(), 10000, [
+        'program_id' => (string) $program->getKey(),
+    ], $occurredAt)->finalCommissionMinor)->toBe(2000)
+        ->and(fn () => $calculation->calculate((string) $affiliate->getKey(), 10000, [
+            'program_id' => (string) $program->getKey(),
+        ], $occurredAt))->toThrow(ProgramPolicyAcceptanceRequired::class);
 });
 
 test('explicit policy version references must belong to the program and be effective', function (): void {
