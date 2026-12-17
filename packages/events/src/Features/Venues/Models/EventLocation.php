@@ -10,12 +10,11 @@ use AIArmada\CommerceSupport\Persistence\SavesAtomically;
 use AIArmada\Events\Database\Factories\EventLocationFactory;
 use AIArmada\Events\Features\Venues\Actions\DeleteEventLocationDependents;
 use AIArmada\Events\Features\Venues\Actions\GuardEventLocationReferenceAction;
-use AIArmada\Events\Platform\EventWriteGuard;
+use AIArmada\Events\Features\Venues\Actions\GuardEventVenueDeletionAction;
 use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\Events\Platform\ScopesByEventOwner;
 use Carbon\CarbonImmutable;
 use Eloquent;
-use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -24,7 +23,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Support\Carbon;
-use RuntimeException;
 
 /**
  * @property string $id
@@ -117,47 +115,12 @@ final class EventLocation extends Model
 
     protected function prepareAtomicDelete(): bool
     {
-        if (! $this->exists) {
-            return true;
-        }
-
-        $id = $this->getRawOriginal($this->getKeyName());
-        $eventId = $this->getRawOriginal('event_id');
-
-        if (! is_string($id) || $id !== $this->getKey() || ! is_string($eventId) || $eventId !== $this->event_id) {
-            throw new AuthorizationException('Invalid event location deletion identity.');
-        }
-
-        $eventClass = ModelResolver::eventClass();
-
-        if ((new $eventClass)->getConnection() !== $this->getConnection()) {
-            throw new RuntimeException('Event location deletion requires a shared database connection.');
-        }
-
-        EventWriteGuard::findOrFail($eventId, lockForUpdate: true);
-        $locked = $this->newQuery()->whereKey($id)->lockForUpdate()->first();
-
-        if ($locked === null) {
-            return false;
-        }
-
-        if ($locked->event_id !== $eventId) {
-            throw new AuthorizationException('Event location ownership changed before deletion.');
-        }
-
-        $this->setRawAttributes($locked->getAttributes(), true);
-        $this->unsetRelations();
-
-        return true;
+        return app(GuardEventVenueDeletionAction::class)->handle($this);
     }
 
     protected function performDeleteOnModel(): void
     {
-        if ($this->getRawOriginal($this->getKeyName()) !== $this->getKey()
-            || $this->getRawOriginal('event_id') !== $this->event_id) {
-            throw new AuthorizationException('Event location deletion identity changed during model events.');
-        }
-
+        app(GuardEventVenueDeletionAction::class)->assertIdentity($this);
         app(DeleteEventLocationDependents::class)->handle($this);
         parent::performDeleteOnModel();
     }

@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace AIArmada\Events\Features\Venues\Models;
 
 use AIArmada\Addressing\Features\AddressLifecycle\Traits\HasAddresses;
+use AIArmada\CommerceSupport\Persistence\DeletesAtomically;
 use AIArmada\CommerceSupport\Persistence\SavesAtomically;
 use AIArmada\Events\Database\Factories\EventFacilityFactory;
 use AIArmada\Events\Features\Venues\Actions\GuardEventFacilityLocationReferenceAction;
+use AIArmada\Events\Features\Venues\Actions\GuardEventVenueDeletionAction;
 use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\Events\Platform\ScopesByEventOwner;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -43,6 +45,7 @@ use Illuminate\Support\Carbon;
  */
 final class EventFacility extends Model
 {
+    use DeletesAtomically;
     use HasAddresses;
     use HasFactory;
     use HasUuids;
@@ -118,6 +121,17 @@ final class EventFacility extends Model
     protected function prepareAtomicSave(): void
     {
         app(GuardEventFacilityLocationReferenceAction::class)->handle($this);
+    }
+
+    protected function prepareAtomicDelete(): bool
+    {
+        return app(GuardEventVenueDeletionAction::class)->handle($this);
+    }
+
+    protected function performDeleteOnModel(): void
+    {
+        app(GuardEventVenueDeletionAction::class)->assertIdentity($this);
+        parent::performDeleteOnModel();
     }
 
     protected static function newFactory(): EventFacilityFactory

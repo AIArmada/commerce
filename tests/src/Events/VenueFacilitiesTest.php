@@ -1246,6 +1246,54 @@ it('does not dispatch a second location deletion for a stale instance', function
         ->and($deletions)->toBe(1);
 });
 
+it('does not dispatch a second facility deletion after its location cascade', function (): void {
+    $event = Event::factory()->create();
+    $location = EventLocation::factory()->create(['event_id' => $event->id]);
+    $facility = EventFacility::factory()->create([
+        'event_id' => $event->id,
+        'event_location_id' => $location->id,
+        'facility_type_id' => createVenueFacilityType()->id,
+    ]);
+    $stale = EventFacility::query()->whereKey($facility)->sole();
+    $deletions = 0;
+    EventFacility::deleted(static function (EventFacility $deleted) use ($facility, &$deletions): void {
+        if ($deleted->is($facility)) {
+            $deletions++;
+        }
+    });
+
+    expect($location->delete())->toBeTrue()
+        ->and($stale->delete())->toBeFalse()
+        ->and($deletions)->toBe(1);
+});
+
+it('rejects a facility deleting listener changing its locked identity', function (): void {
+    $event = Event::factory()->create();
+    $location = EventLocation::factory()->create(['event_id' => $event->id]);
+    $otherLocation = EventLocation::factory()->create(['event_id' => $event->id]);
+    $type = createVenueFacilityType();
+    $facility = EventFacility::factory()->create([
+        'event_id' => $event->id,
+        'event_location_id' => $location->id,
+        'facility_type_id' => $type->id,
+    ]);
+    $other = EventFacility::factory()->create([
+        'event_id' => $event->id,
+        'event_location_id' => $otherLocation->id,
+        'facility_type_id' => $type->id,
+    ]);
+    EventFacility::deleting(static function (EventFacility $deleting) use ($facility, $other): void {
+        if ($deleting->is($facility)) {
+            $deleting->id = $other->id;
+        }
+    });
+
+    expect(fn (): mixed => $location->delete())->toThrow(AuthorizationException::class)
+        ->and(EventLocation::query()->whereKey($location)->exists())->toBeTrue()
+        ->and(EventFacility::query()->whereKey($facility)->exists())->toBeTrue()
+        ->and(EventFacility::query()->whereKey($other)->exists())->toBeTrue();
+});
+
 it('rejects a changed location primary key before deleting dependents', function (): void {
     $event = Event::factory()->create();
     $location = EventLocation::factory()->create(['event_id' => $event->id]);

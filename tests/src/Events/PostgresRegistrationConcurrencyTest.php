@@ -522,6 +522,12 @@ it('serializes location deletion and facility writers and preserves native commi
                 'facility_type_id' => $type->id,
             ];
             $facility = EventFacility::factory()->create($attributes);
+            $facilityDeletions = 0;
+            EventFacility::deleting(static function (EventFacility $deleting) use ($facility, &$facilityDeletions): void {
+                if ($deleting->is($facility)) {
+                    $facilityDeletions++;
+                }
+            });
             $observed = [];
 
             EventLocation::deleted(static function (EventLocation $deleted) use ($location, &$observed): void {
@@ -534,20 +540,24 @@ it('serializes location deletion and facility writers and preserves native commi
 
             try {
                 $stale = EventLocation::query()->findOrFail($location->id);
+                $staleFacility = EventFacility::query()->findOrFail($facility->id);
                 $current = EventLocation::query()->findOrFail($location->id);
                 $current->update(['event_occurrence_id' => $newOccurrence->id]);
             } finally {
                 DB::setDefaultConnection('events_location_first');
             }
 
-            $first->transaction(function () use ($location, $stale, $attributes, $newOccurrence, &$observed): void {
+            $first->transaction(function () use ($location, $stale, $staleFacility, $attributes, $newOccurrence, &$observed, &$facilityDeletions): void {
                 expect($location->delete())->toBeTrue()
-                    ->and($observed)->toBe([$newOccurrence->id]);
+                    ->and($observed)->toBe([$newOccurrence->id])
+                    ->and($facilityDeletions)->toBe(1);
 
                 DB::setDefaultConnection('events_location_second');
 
                 try {
                     expect(fn () => $stale->delete())->toThrow(QueryException::class, '55P03')
+                        ->and(fn () => $staleFacility->delete())->toThrow(QueryException::class, '55P03')
+                        ->and($facilityDeletions)->toBe(1)
                         ->and(fn () => EventFacility::factory()->create($attributes))->toThrow(QueryException::class, '55P03');
                 } finally {
                     DB::setDefaultConnection('events_location_first');
@@ -558,6 +568,8 @@ it('serializes location deletion and facility writers and preserves native commi
 
             try {
                 expect($stale->delete())->toBeFalse()
+                    ->and($staleFacility->delete())->toBeFalse()
+                    ->and($facilityDeletions)->toBe(1)
                     ->and($observed)->toBe([$newOccurrence->id])
                     ->and(fn () => EventFacility::factory()->create($attributes))->toThrow(ValidationException::class)
                     ->and(EventFacility::query()->whereKey($facility)->exists())->toBeFalse();

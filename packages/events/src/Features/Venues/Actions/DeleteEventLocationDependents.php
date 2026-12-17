@@ -13,6 +13,7 @@ final class DeleteEventLocationDependents
     {
         $location->getConnection()->transaction(function () use ($location): void {
             $location->facilities()
+                ->lockForUpdate()
                 ->chunkById(200, function (iterable $facilities): void {
                     foreach ($facilities as $facility) {
                         if ($facility->delete() !== true) {
