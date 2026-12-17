@@ -11,6 +11,8 @@ use AIArmada\Affiliates\Features\Conversions\Api\CartConversionRecording;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateRemoval;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
+use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
 use AIArmada\Affiliates\States\Active;
 use AIArmada\Affiliates\States\Disabled;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
@@ -38,6 +40,33 @@ function assignmentAffiliate(string $code): Affiliate
 function consentEvidence(): array
 {
     return ['given_at' => '2026-01-01T00:00:00Z', 'source' => 'checkout'];
+}
+
+function assignmentRenewalProgram(string $slug): AffiliateProgram
+{
+    return AffiliateProgram::create([
+        'name' => "Assignment Renewal {$slug}",
+        'slug' => $slug . '-' . uniqid(),
+        'status' => 'active',
+        'visibility' => 'public',
+        'requires_approval' => false,
+        'commission_type' => 'percentage',
+        'default_commission_rate_basis_points' => 1000,
+        'currency' => 'USD',
+    ]);
+}
+
+function assignmentRenewalMembership(Affiliate $affiliate, AffiliateProgram $program): AffiliateProgramMembership
+{
+    $now = CarbonImmutable::now();
+
+    return AffiliateProgramMembership::create([
+        'affiliate_id' => (string) $affiliate->getKey(),
+        'program_id' => (string) $program->getKey(),
+        'status' => 'approved',
+        'applied_at' => $now->subDays(2),
+        'approved_at' => $now->subDay(),
+    ]);
 }
 
 test('customer assignments require consent evidence and reject conflicts', function (): void {
@@ -423,4 +452,59 @@ test('canceled customer assignment mutations fail closed', function (): void {
         ->and($assignment->terminated_at)->toBeNull()
         ->and($assignment->expires_at)->toBeNull()
         ->and(AffiliateCustomerAssignment::query()->where('customer_id', 'cust-cancel-mutation')->count())->toBe(1);
+});
+
+test('program-scoped renewal succeeds with an active membership', function (): void {
+    $affiliate = assignmentAffiliate('CUST-RENEW-PROG');
+    $program = assignmentRenewalProgram('renew-prog');
+    assignmentRenewalMembership($affiliate, $program);
+    $admin = app(CustomerAssignmentAdministration::class);
+    $id = $admin->assign((string) $affiliate->getKey(), (string) $program->getKey(), 'user', 'cust-renew-prog', [
+        'consent' => consentEvidence(),
+        'expires_at' => CarbonImmutable::now()->subDay(),
+    ]);
+
+    $admin->renew($id, CarbonImmutable::now()->addDays(30));
+
+    expect(app(CustomerAssignmentReader::class)->activeFor('user', 'cust-renew-prog', (string) $program->getKey())?->id)->toBe($id);
+    expect(fn () => app(AffiliateRemoval::class)->delete((string) $affiliate->getKey()))
+        ->toThrow(ValidationException::class);
+});
+
+test('program-scoped renewal rejects a revoked membership and keeps the original expiry', function (): void {
+    $affiliate = assignmentAffiliate('CUST-RENEW-REVOKED');
+    $program = assignmentRenewalProgram('renew-revoked');
+    $membership = assignmentRenewalMembership($affiliate, $program);
+    $admin = app(CustomerAssignmentAdministration::class);
+    $expiresAt = CarbonImmutable::now()->subDay();
+    $id = $admin->assign((string) $affiliate->getKey(), (string) $program->getKey(), 'user', 'cust-renew-revoked', [
+        'consent' => consentEvidence(),
+        'expires_at' => $expiresAt,
+    ]);
+
+    $membership->forceFill(['suspended_at' => CarbonImmutable::now()])->save();
+
+    expect(fn () => $admin->renew($id, CarbonImmutable::now()->addDays(30)))
+        ->toThrow(InvalidArgumentException::class);
+    expect(AffiliateCustomerAssignment::query()->findOrFail($id)->expires_at?->toIso8601String())->toBe($expiresAt->toIso8601String())
+        ->and(app(CustomerAssignmentReader::class)->activeFor('user', 'cust-renew-revoked', (string) $program->getKey()))->toBeNull();
+});
+
+test('program-scoped renewal rejects a removed program and keeps the original expiry', function (): void {
+    $affiliate = assignmentAffiliate('CUST-RENEW-REMOVED');
+    $program = assignmentRenewalProgram('renew-removed');
+    assignmentRenewalMembership($affiliate, $program);
+    $admin = app(CustomerAssignmentAdministration::class);
+    $expiresAt = CarbonImmutable::now()->subDay();
+    $id = $admin->assign((string) $affiliate->getKey(), (string) $program->getKey(), 'user', 'cust-renew-removed', [
+        'consent' => consentEvidence(),
+        'expires_at' => $expiresAt,
+    ]);
+
+    AffiliateProgram::query()->whereKey($program->getKey())->delete();
+
+    expect(fn () => $admin->renew($id, CarbonImmutable::now()->addDays(30)))
+        ->toThrow(InvalidArgumentException::class);
+    expect(AffiliateCustomerAssignment::query()->findOrFail($id)->expires_at?->toIso8601String())->toBe($expiresAt->toIso8601String())
+        ->and(app(CustomerAssignmentReader::class)->activeFor('user', 'cust-renew-removed', (string) $program->getKey()))->toBeNull();
 });

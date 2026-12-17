@@ -203,9 +203,10 @@ final readonly class ManageCustomerAssignments implements CustomerAssignmentAdmi
 
     public function renew(string $assignmentId, ?CarbonImmutable $expiresAt): void
     {
+        $now = CarbonImmutable::now()->utc();
         $connection = (new AffiliateCustomerAssignment)->getConnection();
 
-        $connection->transaction(function () use ($assignmentId, $expiresAt, $connection): void {
+        $connection->transaction(function () use ($assignmentId, $expiresAt, $connection, $now): void {
             $preview = AffiliateCustomerAssignment::query()
                 ->forOwner(includeGlobal: false)
                 ->whereKey($assignmentId)
@@ -230,6 +231,16 @@ final readonly class ManageCustomerAssignments implements CustomerAssignmentAdmi
 
             if ($assignment->status !== 'active') {
                 throw new LogicException('Only active customer assignments can be renewed.');
+            }
+
+            if ($assignment->program_id !== null) {
+                if (! app(ProgramReferenceReader::class)->existsForOwner((string) $assignment->program_id, $assignment->owner_type, $assignment->owner_id, spl_object_id($connection), false)) {
+                    throw new InvalidArgumentException('Customer assignment program is unavailable in the assignment owner scope.');
+                }
+
+                if (! app(ProgramMembershipReader::class)->isActiveAt((string) $assignment->affiliate_id, (string) $assignment->program_id, $now)) {
+                    throw new InvalidArgumentException('Customer assignment requires an active program membership.');
+                }
             }
 
             if (! $assignment->forceFill(['expires_at' => $expiresAt])->save()) {
