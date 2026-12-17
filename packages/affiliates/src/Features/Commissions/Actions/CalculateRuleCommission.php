@@ -16,6 +16,7 @@ use AIArmada\Affiliates\Features\Commissions\Models\AffiliateCommissionRule;
 use AIArmada\Affiliates\Features\Commissions\Models\AffiliateVolumeTier;
 use AIArmada\Affiliates\Features\Commissions\Queries\FindCommissionRules;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionStatisticsReader;
+use AIArmada\Affiliates\Features\Conversions\Support\OrderLineBasisCalculator;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateAccessGuard;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfile;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
@@ -42,6 +43,7 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
         private FindCommissionRules $rules,
         private ConsumePromotionUsage $promotionUsage,
         private ConversionStatisticsReader $statistics,
+        private OrderLineBasisCalculator $lineBasis,
     ) {}
 
     public function quote(string $affiliateId, int $orderAmountMinor, array $context = [], ?CarbonImmutable $occurredAt = null, ?ProgramParticipationScope $participation = null): CommissionCalculationResult
@@ -389,10 +391,154 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
     }
 
     /**
+     * @param  list<array<string, mixed>>  $lines
+     * @param  array<string, mixed>  $context
+     */
+    public function calculateForOrderLines(string $affiliateId, array $lines, int $orderDiscountMinor, int $orderShippingMinor, array $context = [], ?CarbonImmutable $occurredAt = null, ?ProgramParticipationScope $participation = null, bool $consumePromotions = true): CommissionLineCalculationResult
+    {
+        $occurredAt ??= CarbonImmutable::now();
+        $connection = (new AffiliateCommissionPromotion)->getConnection();
+        app(AffiliateAccessGuard::class)->assertConnection(spl_object_id($connection));
+        $this->statistics->assertConnection(spl_object_id($connection));
+
+        return $connection->transaction(function () use ($affiliateId, $lines, $orderDiscountMinor, $orderShippingMinor, $context, $occurredAt, $participation, $consumePromotions, $connection): CommissionLineCalculationResult {
+            $affiliate = app(AffiliateProfileReader::class)->lock($affiliateId, spl_object_id($connection))
+                ?? throw new ModelNotFoundException('Affiliate not found.');
+
+            $authorization = null;
+
+            if ($participation !== null) {
+                $programId = $context['program_id'] ?? null;
+
+                if (! is_string($programId)) {
+                    throw new LogicException('Delegated commission calculation requires an exact program ID.');
+                }
+
+                $authorization = app(ProgramParticipationReader::class)->lockEligible($affiliateId, $programId, $participation, $occurredAt, spl_object_id($connection));
+            }
+
+            $policySnapshot = $this->resolvePolicySnapshot($context, $occurredAt, $authorization);
+
+            if ($consumePromotions) {
+                $this->assertPolicyAccepted($affiliate, $policySnapshot, $occurredAt, $participation);
+            }
+
+            $configured = config('affiliates.commissions.line_pricing', []);
+            $configured = is_array($configured) ? $configured : [];
+            $options = $policySnapshot !== null
+                ? array_merge($configured, $policySnapshot->linePricingOptions())
+                : $configured;
+            $calculation = $this->lineBasis->calculate($lines, max(0, $orderDiscountMinor), max(0, $orderShippingMinor), $options);
+
+            $engineLines = [];
+
+            foreach ($calculation['lines'] as $line) {
+                if (! $line['is_eligible']) {
+                    continue;
+                }
+
+                $engineLines[] = [
+                    'key' => (string) $line['key'],
+                    'basis_minor' => (int) $line['basis_minor'],
+                    'context' => [
+                        'sku' => $line['sku'] ?? null,
+                        'purchasable_type' => $line['purchasable_type'] ?? null,
+                        'purchasable_id' => $line['purchasable_id'] ?? null,
+                        'category' => $line['category'] ?? null,
+                    ],
+                ];
+            }
+
+            $evidence = [
+                'eligible_basis_minor' => $calculation['eligible_basis_minor'],
+                'total_basis_minor' => $calculation['total_basis_minor'],
+                'order_discount_minor' => max(0, $orderDiscountMinor),
+                'order_shipping_minor' => max(0, $orderShippingMinor),
+                'line_calculation' => $calculation,
+            ];
+
+            if ($engineLines === []) {
+                [$defaultType, $defaultValue] = $authorization === null
+                    ? $this->defaultTerms($context, $occurredAt, $policySnapshot)
+                    : [$authorization->terms->type, $authorization->terms->value];
+                $frozen = $this->frozenRatePolicy($context, $authorization, $policySnapshot);
+                $configuredMaximum = config('affiliates.commissions.maximum_minor');
+                $maximum = $frozen !== null
+                    ? ($frozen['maximum_minor'] ?? null)
+                    : ($configuredMaximum === null ? null : (int) $configuredMaximum);
+                $minimum = $frozen !== null ? (int) ($frozen['minimum_minor'] ?? 0) : max(0, (int) config('affiliates.commissions.minimum_minor', 0));
+
+                return new CommissionLineCalculationResult(
+                    lines: [],
+                    promotionTotalMinor: 0,
+                    finalTotalMinor: 0,
+                    appliedRules: [],
+                    metadata: array_merge($evidence, [
+                        'order_amount_minor' => $calculation['eligible_basis_minor'],
+                        'occurred_at' => $occurredAt->toIso8601String(),
+                        'context' => $context,
+                        'schedule' => [
+                            'mode' => 'order_lines',
+                            'default_type' => $defaultType->value,
+                            'default_value' => $defaultValue,
+                            'base_type' => $defaultType->value,
+                            'base_value' => $defaultValue,
+                            'tier_rate' => null,
+                            'promotions' => [],
+                            'minimum' => $minimum,
+                            'maximum' => $maximum === null ? null : (int) $maximum,
+                            'lines' => [],
+                        ],
+                    ]),
+                );
+            }
+
+            $components = $this->lineComponentsForAffiliate($affiliate, $engineLines, $context, $occurredAt, $authorization, $policySnapshot, $consumePromotions);
+
+            return new CommissionLineCalculationResult(
+                lines: $components->lines,
+                promotionTotalMinor: $components->promotionTotalMinor,
+                finalTotalMinor: $components->finalTotalMinor,
+                appliedRules: $components->appliedRules,
+                metadata: array_merge($components->metadata, $evidence, [
+                    'schedule' => $this->lineSchedule($components->metadata, $components->lines),
+                ]),
+            );
+        });
+    }
+
+    /**
+     * @param  array<string, mixed>  $metadata
+     * @param  list<array<string, mixed>>  $lines
+     * @return array<string, mixed>
+     */
+    private function lineSchedule(array $metadata, array $lines): array
+    {
+        return [
+            'mode' => 'order_lines',
+            'default_type' => $metadata['default_type'] ?? null,
+            'default_value' => $metadata['default_value'] ?? null,
+            'base_type' => $metadata['default_type'] ?? null,
+            'base_value' => $metadata['default_value'] ?? null,
+            'tier_rate' => $metadata['tier_rate'] ?? null,
+            'promotions' => $metadata['promotions'] ?? [],
+            'minimum' => $metadata['minimum_minor'] ?? 0,
+            'maximum' => $metadata['maximum_minor'] ?? null,
+            'lines' => array_map(static fn (array $line): array => [
+                'key' => $line['key'] ?? null,
+                'basis_minor' => $line['basis_minor'] ?? 0,
+                'commission_type' => $line['commission_type'] ?? null,
+                'commission_value' => $line['commission_value'] ?? 0,
+                'rule_id' => $line['rule_id'] ?? null,
+            ], $lines),
+        ];
+    }
+
+    /**
      * @param  list<array{key: string, basis_minor: int, context: array<string, mixed>}>  $lines
      * @param  array<string, mixed>  $context
      */
-    private function lineComponentsForAffiliate(AffiliateProfile $affiliate, array $lines, array $context, CarbonImmutable $occurredAt, ?ProgramParticipationEligibility $authorization, ?ProgramPolicySnapshot $policySnapshot = null): CommissionLineCalculationResult
+    private function lineComponentsForAffiliate(AffiliateProfile $affiliate, array $lines, array $context, CarbonImmutable $occurredAt, ?ProgramParticipationEligibility $authorization, ?ProgramPolicySnapshot $policySnapshot = null, bool $consumePromotions = true): CommissionLineCalculationResult
     {
         $totalBasis = 0;
 
@@ -412,7 +558,7 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
         $tierRate = $frozen !== null
             ? $this->tierRateFromTiers($affiliate, $context, $occurredAt, $authorization, $this->frozenTierModels($frozen))
             : $this->selectVolumeRate($affiliate, $context, $occurredAt, $authorization);
-        $promotions = $this->selectPromotions($affiliate, $context, true, $occurredAt, $authorization, $frozen !== null ? $this->frozenPromotionModels($frozen) : null);
+        $promotions = $this->selectPromotions($affiliate, $context, $consumePromotions, $occurredAt, $authorization, $frozen !== null ? $this->frozenPromotionModels($frozen) : null);
 
         $lineResults = [];
         $appliedRules = [];

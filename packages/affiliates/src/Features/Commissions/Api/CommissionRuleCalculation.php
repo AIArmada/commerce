@@ -25,4 +25,17 @@ interface CommissionRuleCalculation
      * @param  array<string, mixed>  $context
      */
     public function calculateLineComponents(string $affiliateId, array $lines, array $context = [], ?CarbonImmutable $occurredAt = null, ?ProgramParticipationScope $participation = null): CommissionLineCalculationResult;
+
+    /**
+     * Price raw order lines: computes each line's commission basis from the
+     * configured/policy line-pricing options (discount and shipping totals
+     * apportioned across lines, exclusions applied), then prices each
+     * eligible line with its own rule context. The returned metadata carries
+     * the eligible basis, the full line calculation and an `order_lines`
+     * schedule describing the accepted per-line terms.
+     *
+     * @param  list<array<string, mixed>>  $lines
+     * @param  array<string, mixed>  $context
+     */
+    public function calculateForOrderLines(string $affiliateId, array $lines, int $orderDiscountMinor, int $orderShippingMinor, array $context = [], ?CarbonImmutable $occurredAt = null, ?ProgramParticipationScope $participation = null, bool $consumePromotions = true): CommissionLineCalculationResult;
 }
