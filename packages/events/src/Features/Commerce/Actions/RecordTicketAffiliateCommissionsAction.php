@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Events\Features\Commerce\Actions;
 
 use AIArmada\Affiliates\Data\AffiliateConversionData;
+use AIArmada\Affiliates\Exceptions\ProgramPolicyAcceptanceRequired;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use AIArmada\Affiliates\Features\Conversions\Api\CartConversionRecording;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
@@ -298,7 +299,9 @@ final readonly class RecordTicketAffiliateCommissionsAction
                 }
 
                 $externalReference = sprintf('ticket:%s:registration:%s', $order->getKey(), $registrationId);
-                $conversion = $this->recordAffiliateConversion->recordFrozen(
+
+                try {
+                    $conversion = $this->recordAffiliateConversion->recordFrozen(
                     $cart,
                     (string) $attribution->getKey(),
                     [
@@ -328,7 +331,10 @@ final readonly class RecordTicketAffiliateCommissionsAction
                             'registration_net_minor' => $netAmount,
                         ],
                     ],
-                );
+                    );
+                } catch (ProgramPolicyAcceptanceRequired) {
+                    continue;
+                }
 
                 if ($conversion instanceof AffiliateConversionData) {
                     $recorded[] = $registrationId;

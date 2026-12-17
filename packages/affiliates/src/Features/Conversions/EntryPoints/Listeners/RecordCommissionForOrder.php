@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Affiliates\Features\Conversions\EntryPoints\Listeners;
 
+use AIArmada\Affiliates\Exceptions\ProgramPolicyAcceptanceRequired;
 use AIArmada\Affiliates\Features\Attribution\Api\AttributionDecision;
 use AIArmada\Affiliates\Features\Attribution\Api\CustomerAssignmentReader;
 use AIArmada\Affiliates\Features\Conversions\Api\CartConversionRecording;
@@ -156,12 +157,20 @@ final readonly class RecordCommissionForOrder implements OrderCommissionPipeline
             return false;
         }
 
-        return $this->recordAffiliateConversion->recordForOrderPayload($this->orderPayload($order, $reference, cartLess: true)) !== null;
+        try {
+            return $this->recordAffiliateConversion->recordForOrderPayload($this->orderPayload($order, $reference, cartLess: true)) !== null;
+        } catch (ProgramPolicyAcceptanceRequired) {
+            return false;
+        }
     }
 
     private function record(Order $order, mixed $cart, mixed $reference): bool
     {
-        return $this->recordAffiliateConversion->record($cart, $this->orderPayload($order, $reference)) !== null;
+        try {
+            return $this->recordAffiliateConversion->record($cart, $this->orderPayload($order, $reference)) !== null;
+        } catch (ProgramPolicyAcceptanceRequired) {
+            return false;
+        }
     }
 
     /** @return array<string, mixed> */

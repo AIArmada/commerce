@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Affiliates\Data\AffiliateConversionData;
 use AIArmada\Affiliates\Enums\MembershipStatus;
+use AIArmada\Affiliates\Exceptions\ProgramPolicyAcceptanceRequired;
 use AIArmada\Affiliates\Enums\ProgramStatus;
 use AIArmada\Affiliates\Features\Conversions\Api\CartConversionRecording;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
@@ -123,7 +124,17 @@ test('policies requiring acceptance block commission until the affiliate accepts
     $admin->activate($versionId, CarbonImmutable::parse('2026-01-01T00:00:00Z'));
 
     expect(fn () => recordPolicyConversion($affiliate, $program, 'POL-A-003'))
-        ->toThrow(LogicException::class);
+        ->toThrow(ProgramPolicyAcceptanceRequired::class)
+        ->and(AffiliateConversion::query()->where('external_reference', 'POL-A-003')->exists())->toBeFalse();
+
+    try {
+        recordPolicyConversion($affiliate, $program, 'POL-A-003B');
+        expect(true)->toBeFalse();
+    } catch (ProgramPolicyAcceptanceRequired $exception) {
+        expect($exception->policyVersionId)->toBe($versionId)
+            ->and($exception->affiliateId)->toBe((string) $affiliate->getKey())
+            ->and($exception)->toBeInstanceOf(LogicException::class);
+    }
 
     AffiliateProgramMembership::create([
         'affiliate_id' => (string) $affiliate->getKey(),

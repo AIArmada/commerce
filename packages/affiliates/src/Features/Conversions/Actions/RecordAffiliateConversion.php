@@ -7,6 +7,7 @@ namespace AIArmada\Affiliates\Features\Conversions\Actions;
 use AIArmada\Affiliates\Data\AffiliateConversionData;
 use AIArmada\Affiliates\Enums\CommissionType;
 use AIArmada\Affiliates\Events\AffiliateConversionRecorded;
+use AIArmada\Affiliates\Exceptions\ProgramPolicyAcceptanceRequired;
 use AIArmada\Affiliates\Features\Attribution\Api\AttributionConversionReader;
 use AIArmada\Affiliates\Features\Attribution\Api\AttributionConversionRecord;
 use AIArmada\Affiliates\Features\Attribution\Api\AttributionDistribution;
@@ -479,7 +480,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
                     && $policySnapshot->requiresAcceptance()
                     && $beneficiary->commercial
                     && ! app(ProgramPolicyReader::class)->hasAccepted($affiliateId, $policySnapshot->id, $occurredAt)) {
-                    throw new LogicException('Program policy [' . $policySnapshot->id . '] acceptance is required before commission can be earned.');
+                    throw new ProgramPolicyAcceptanceRequired($policySnapshot->id, $affiliateId);
                 }
 
                 $resolved = $primaryResolved;
