@@ -256,7 +256,7 @@ it('propagates genuine operational failures instead of skipping commissions', fu
     OwnerContext::withOwner(null, function (): void {
         $fixture = ticketPolicyCommissionFixture();
 
-        DB::table(config('events.database.tables.events', 'events'))->whereKey($fixture['event_id'])->delete();
+        DB::table(config('events.database.tables.events', 'events'))->where('id', $fixture['event_id'])->delete();
 
         expect(fn () => app(RecordTicketAffiliateCommissionsAction::class)
             ->recordForCheckout((string) $fixture['session']->getKey(), $fixture['registration_ids']))

@@ -140,8 +140,12 @@ final readonly class AdministerProgramPolicy implements ProgramPolicyAdministrat
 
     public function accept(string $programId, string $policyVersionId, string $affiliateId, string $actorId, ?string $source = null, ?ProgramParticipationScope $participation = null): void
     {
-        if ($actorId !== $affiliateId || ! Str::isUuid($programId) || ! Str::isUuid($policyVersionId) || ! Str::isUuid($affiliateId)) {
-            throw new AuthorizationException('Program policy acceptance requires exact program, version and affiliate identities recorded by the accepting affiliate itself.');
+        if ($actorId !== $affiliateId) {
+            throw new LogicException('Program policy acceptance must be recorded by the accepting affiliate itself.');
+        }
+
+        if (! Str::isUuid($programId) || ! Str::isUuid($policyVersionId) || ! Str::isUuid($affiliateId)) {
+            throw new AuthorizationException('Program policy acceptance requires exact program, version and affiliate identities.');
         }
 
         $connection = (new AffiliatePolicyAcceptance)->getConnection();

@@ -18,7 +18,9 @@ use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicySnapshot;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliatePolicyAcceptance;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
+use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramParticipationGrant;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramPolicyVersion;
+use AIArmada\Affiliates\Features\Programs\Support\ProgramParticipationContext;
 use AIArmada\Affiliates\States\Active;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
@@ -464,13 +466,26 @@ test('policy acceptance rejects forged callers and ungranted delegated actors', 
         'owner_id' => $merchant->getKey(),
     ]));
 
-    OwnerContext::withOwner($creator, fn () => AffiliateProgramMembership::forceCreate([
-        'affiliate_id' => (string) $affiliate->getKey(),
-        'program_id' => (string) $program->getKey(),
-        'status' => MembershipStatus::Approved,
-        'applied_at' => CarbonImmutable::now()->subDays(30),
-        'approved_at' => CarbonImmutable::now()->subDays(29),
-    ]));
+    $grantId = OwnerContext::withOwner($merchant, fn (): string => app(ProgramParticipationAdministration::class)->issue(
+        (string) $program->getKey(),
+        (string) $affiliate->getKey(),
+        new ProgramParticipationScope('site-1', 'offer-1', 'operator-1'),
+    ));
+    $grant = AffiliateProgramParticipationGrant::query()->withoutGlobalScopes()->whereKey($grantId)->firstOrFail();
+
+    (new AffiliateProgramMembership)->getConnection()->transaction(function () use ($affiliate, $creator, $grant, $program): void {
+        OwnerContext::withOwner($creator, fn () => app(ProgramParticipationContext::class)->within(
+            $grant,
+            fn () => AffiliateProgramMembership::forceCreate([
+                'affiliate_id' => (string) $affiliate->getKey(),
+                'program_id' => (string) $program->getKey(),
+                'participation_grant_id' => $grant->id,
+                'status' => MembershipStatus::Approved,
+                'applied_at' => CarbonImmutable::now()->subDays(30),
+                'approved_at' => CarbonImmutable::now()->subDays(29),
+            ]),
+        ));
+    });
 
     $admin = app(ProgramPolicyAdministration::class);
     $versionId = OwnerContext::withOwner($merchant, fn (): string => $admin->createDraft((string) $program->getKey(), [
@@ -503,19 +518,6 @@ test('policy acceptance rejects forged callers and ungranted delegated actors', 
         (string) $affiliate->getKey(),
         'portal',
     )))->toThrow(AuthorizationException::class);
-
-    $grantId = OwnerContext::withOwner($merchant, fn (): string => app(ProgramParticipationAdministration::class)->issue(
-        (string) $program->getKey(),
-        (string) $affiliate->getKey(),
-        new ProgramParticipationScope('site-1', 'offer-1', 'operator-1'),
-    ));
-
-    OwnerContext::withOwner($creator, function () use ($affiliate, $program, $grantId): void {
-        AffiliateProgramMembership::query()
-            ->where('affiliate_id', $affiliate->getKey())
-            ->where('program_id', $program->getKey())
-            ->update(['participation_grant_id' => $grantId]);
-    });
 
     OwnerContext::withOwner($creator, fn () => $admin->accept(
         (string) $program->getKey(),
