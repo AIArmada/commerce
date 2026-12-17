@@ -188,7 +188,8 @@ final readonly class TrackAffiliateVisit implements AttributionTracking
                 spl_object_id((new AffiliateAttribution)->getConnection()),
             );
 
-            if ($reference === null || $reference->affiliateId !== $affiliate->reference->id || $reference->deactivatedAt !== null) {
+            if ($reference === null || $reference->affiliateId !== $affiliate->reference->id || $reference->deactivatedAt !== null
+                || $reference->programId !== null || $reference->externalReferralParameter !== null) {
                 return null;
             }
 

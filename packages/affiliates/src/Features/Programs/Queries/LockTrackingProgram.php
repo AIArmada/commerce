@@ -116,11 +116,11 @@ final readonly class LockTrackingProgram implements TrackingProgramGuard
         if ($linkId !== null) {
             $link = app(TrackingLinkReader::class)->lockProgramReference($linkId, $connectionIdentity);
 
-            if ($link === null || $link->affiliateId !== $affiliateId || $link->deactivatedAt !== null) {
+            if ($link === null || $link->affiliateId !== $affiliateId || $link->deactivatedAt !== null || $link->programId !== $programId) {
                 throw new AuthorizationException('Affiliate is not eligible for program tracking.');
             }
 
-            if ($link->participationGrantId !== null && $link->programId === $programId) {
+            if ($link->participationGrantId !== null) {
                 app(ProgramParticipationReader::class)->lockIssued($link->participationGrantId, $affiliateId, $programId, $occurredAt, $connectionIdentity);
 
                 return $this->cookieLifetimeDays($program, $occurredAt);
@@ -150,11 +150,11 @@ final readonly class LockTrackingProgram implements TrackingProgramGuard
         if ($linkId !== null) {
             $link = app(TrackingLinkReader::class)->programReference($linkId);
 
-            if ($link === null || $link->affiliateId !== $affiliateId || $link->deactivatedAt !== null) {
+            if ($link === null || $link->affiliateId !== $affiliateId || $link->deactivatedAt !== null || $link->programId !== $programId) {
                 return false;
             }
 
-            if ($link->participationGrantId !== null && $link->programId === $programId) {
+            if ($link->participationGrantId !== null) {
                 return $this->isDelegatedEligible($affiliateId, $programId, $link->participationGrantId, $occurredAt);
             }
         }

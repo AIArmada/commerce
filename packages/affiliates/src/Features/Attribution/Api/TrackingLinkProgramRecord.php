@@ -13,5 +13,6 @@ final readonly class TrackingLinkProgramRecord
         public ?string $programId,
         public ?string $participationGrantId,
         public ?CarbonImmutable $deactivatedAt,
+        public ?string $externalReferralParameter,
     ) {}
 }
