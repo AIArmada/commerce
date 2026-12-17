@@ -2,7 +2,11 @@
 
 declare(strict_types=1);
 
+use AIArmada\AffiliateNetwork\Contracts\Fulfillment;
+use AIArmada\AffiliateNetwork\Data\FulfillmentReceipt;
+use AIArmada\AffiliateNetwork\Data\FulfillmentResult;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
+use AIArmada\AffiliateNetwork\Data\NetworkLegSnapshot;
 use AIArmada\AffiliateNetwork\Data\OfferDiscoveryFilter;
 use AIArmada\AffiliateNetwork\Data\RestrictionContext;
 use AIArmada\AffiliateNetwork\Data\SettlementStatus;
@@ -139,6 +143,42 @@ describe('power feature: validation and locking window', function (): void {
         });
 
         expect($leg->fresh()->status)->toBe(LegStatus::Posted);
+    });
+
+    test('a fulfillment failure rolls back the lock without blocking other legs and rerun recovers it', function (): void {
+        $offer = powerOffer(['locking_days' => 7]);
+        AffiliateSite::query()->whereKey($offer->site_id)->update(['prepaid_balance_minor' => 100000, 'budget_currency' => 'MYR']);
+        $affiliate = powerAffiliate();
+        $failing = powerPost($offer, $affiliate, 'LOCK-RECOVER-FAIL', 10000);
+        $healthy = powerPost($offer, $affiliate, 'LOCK-RECOVER-OK', 10000);
+        $asOf = CarbonImmutable::now()->addDays(8);
+
+        $failReferences = ['LOCK-RECOVER-FAIL'];
+        $fulfillment = Mockery::mock(Fulfillment::class);
+        $fulfillment->shouldReceive('fulfillsAutomatically')->andReturnTrue();
+        $fulfillment->shouldReceive('fulfill')->andReturnUsing(function (NetworkLegSnapshot $leg) use (&$failReferences): FulfillmentResult {
+            if (in_array($leg->externalReference, $failReferences, true)) {
+                throw new RuntimeException('Fulfillment interrupted');
+            }
+
+            return new FulfillmentResult(receipt: new FulfillmentReceipt($leg->id, $leg->payoutOperator->value, 'fulfilled-reference', CarbonImmutable::now()));
+        });
+        app()->instance(Fulfillment::class, $fulfillment);
+
+        expect(fn () => CarbonImmutable::withTestNow($asOf, fn (): array => app(LockMaturedLegs::class)->execute($asOf)))
+            ->toThrow(RuntimeException::class, 'Maturity locking failed for 1 leg(s)')
+            ->and($failing->fresh()->status)->toBe(LegStatus::Pending)
+            ->and($failing->fresh()->fulfilled_at)->toBeNull()
+            ->and($healthy->fresh()->status)->toBe(LegStatus::Posted)
+            ->and($healthy->fresh()->fulfilled_at)->not->toBeNull();
+
+        $failReferences = [];
+
+        $locked = CarbonImmutable::withTestNow($asOf, fn (): array => app(LockMaturedLegs::class)->execute($asOf));
+
+        expect($locked)->toContain((string) $failing->getKey())
+            ->and($failing->fresh()->status)->toBe(LegStatus::Posted)
+            ->and($failing->fresh()->fulfilled_at)->not->toBeNull();
     });
 
     test('creator commercial outcomes distinguish pending, unfulfilled, recorded fulfillment and reversals', function (): void {
@@ -413,6 +453,58 @@ describe('power feature: marketplace discovery and metrics', function (): void {
             ->and($metrics->conversions)->toBeGreaterThanOrEqual(1)
             ->and($metrics->reversalRate)->toBeGreaterThan(0.0)
             ->and($metrics->epcMinor)->toBeGreaterThan(0.0);
+    });
+
+    test('offer metrics report windowed revenue in the offer currency only', function (): void {
+        $offer = powerOffer();
+        $affiliate = powerAffiliate();
+        AffiliateOfferLink::factory()->forOffer($offer)->forAffiliateId((string) $affiliate->getKey())->withStats(10, 1, 999999)->create();
+
+        NetworkConversionLeg::factory()->forOffer($offer)->create([
+            'affiliate_id' => (string) $affiliate->getKey(),
+            'status' => LegStatus::Posted,
+            'revenue_minor' => 1000,
+            'revenue_currency' => 'MYR',
+            'commission_minor' => 100,
+            'commission_currency' => 'MYR',
+            'fee_minor' => 0,
+            'payout_minor' => 100,
+            'external_reference' => 'METRIC-CUR-MYR',
+            'occurred_at' => CarbonImmutable::now()->subDay(),
+        ]);
+
+        NetworkConversionLeg::factory()->forOffer($offer)->create([
+            'affiliate_id' => (string) $affiliate->getKey(),
+            'status' => LegStatus::Posted,
+            'revenue_minor' => 7000,
+            'revenue_currency' => 'USD',
+            'commission_minor' => 700,
+            'commission_currency' => 'USD',
+            'fee_minor' => 0,
+            'payout_minor' => 700,
+            'external_reference' => 'METRIC-CUR-USD',
+            'occurred_at' => CarbonImmutable::now()->subDay(),
+        ]);
+
+        NetworkConversionLeg::factory()->forOffer($offer)->create([
+            'affiliate_id' => (string) $affiliate->getKey(),
+            'status' => LegStatus::Posted,
+            'revenue_minor' => 5000,
+            'revenue_currency' => 'MYR',
+            'commission_minor' => 500,
+            'commission_currency' => 'MYR',
+            'fee_minor' => 0,
+            'payout_minor' => 500,
+            'external_reference' => 'METRIC-CUR-OLD',
+            'occurred_at' => CarbonImmutable::now()->subDays(60),
+        ]);
+
+        $metrics = app(OfferMetricsQuery::class)->forOffer($offer->toRecord());
+
+        expect($metrics->revenueMinor)->toBe(1000)
+            ->and($metrics->payoutMinor)->toBe(100)
+            ->and($metrics->conversions)->toBe(2)
+            ->and($metrics->currency)->toBe('MYR');
     });
 });
 

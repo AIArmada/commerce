@@ -16,6 +16,7 @@ use AIArmada\AffiliateNetwork\Features\Postbacks\Actions\ConfigureCreatorPostbac
 use AIArmada\AffiliateNetwork\Features\Postbacks\Actions\DeleteCreatorPostback;
 use AIArmada\AffiliateNetwork\Features\Postbacks\Actions\DeliverCreatorPostback;
 use AIArmada\AffiliateNetwork\Features\Postbacks\Actions\EnqueueCreatorPostbacks;
+use AIArmada\AffiliateNetwork\Features\Postbacks\Api\PostbacksApi;
 use AIArmada\AffiliateNetwork\Features\Postbacks\EntryPoints\Jobs\DeliverCreatorPostbackJob;
 use AIArmada\AffiliateNetwork\Features\Postbacks\Models\CreatorPostbackDelivery;
 use AIArmada\AffiliateNetwork\Features\Postbacks\Models\CreatorPostbackEndpoint;
@@ -421,4 +422,42 @@ test('configuration rejects an unknown offer reference', function (): void {
         'http_method' => 'GET',
         'events' => [PostbackEventType::ConversionRecorded->value],
     ]))->toThrow(RuntimeException::class, 'does not exist');
+});
+
+describe('creator postback queue recovery', function (): void {
+    test('the delivery job defers to an active lease instead of burning retries', function (): void {
+        $endpoint = CreatorPostbackEndpoint::factory()->create(['is_active' => true]);
+        $delivery = CreatorPostbackDelivery::factory()->forEndpoint($endpoint)->create([
+            'status' => PostbackDeliveryStatus::Pending,
+            'attempt_token' => (string) Str::uuid(),
+            'lease_expires_at' => now()->addMinutes(5),
+            'attempts' => 1,
+        ]);
+
+        $transport = new RecordingPostbackTransport;
+        app()->instance(CreatorPostbackTransport::class, $transport);
+
+        (new DeliverCreatorPostbackJob((string) $delivery->getKey()))->handle(app(DeliverCreatorPostback::class));
+
+        expect($transport->sent)->toBe([])
+            ->and($delivery->fresh()->status)->toBe(PostbackDeliveryStatus::Pending)
+            ->and($delivery->fresh()->attempts)->toBe(1)
+            ->and((new DeliverCreatorPostbackJob((string) $delivery->getKey()))->tries)->toBeGreaterThan(3);
+    });
+
+    test('manual retry revives a delivery whose attempts were exhausted', function (): void {
+        $endpoint = CreatorPostbackEndpoint::factory()->create(['is_active' => true]);
+        $delivery = CreatorPostbackDelivery::factory()->forEndpoint($endpoint)->create([
+            'status' => PostbackDeliveryStatus::Failed,
+            'attempts' => 3,
+            'last_error' => 'transport_failed',
+        ]);
+
+        $transport = new RecordingPostbackTransport;
+        app()->instance(CreatorPostbackTransport::class, $transport);
+
+        expect(app(PostbacksApi::class)->retry((string) $delivery->getKey()))->toBe(PostbackDeliveryStatus::Delivered)
+            ->and($transport->sent)->toHaveCount(1)
+            ->and($delivery->fresh()->status)->toBe(PostbackDeliveryStatus::Delivered);
+    });
 });

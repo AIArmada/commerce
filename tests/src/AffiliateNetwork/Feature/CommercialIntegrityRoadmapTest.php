@@ -361,6 +361,32 @@ it('accepts authenticated isolated merchant test events without financial side e
         ->and(IntegrationHealthSignal::query()->withoutOwnerScope()->where('site_id', $site->id)->where('kind', 'test_event')->count())->toBe(2);
 });
 
+it('isolates merchant test events per site', function (): void {
+    Route::post('/integration/test-events', TestIntegrationEventController::class)->name('test.integration-events');
+
+    $siteA = roadmapSite(['catalog_token_encrypted' => encrypt('site-secret')]);
+    $siteB = roadmapSite(['catalog_token_encrypted' => encrypt('site-secret')]);
+
+    $this->withToken('site-secret')->postJson('/integration/test-events', [
+        'site' => $siteA->id, 'kind' => 'conversion', 'external_reference' => 'TEST-EVT-ISO', 'revenue_minor' => 10000, 'commission_minor' => 1000, 'currency' => 'MYR',
+    ])->assertOk()->assertJson(['duplicate' => false]);
+
+    $this->withToken('site-secret')->postJson('/integration/test-events', [
+        'site' => $siteB->id, 'kind' => 'dedup', 'external_reference' => 'TEST-EVT-ISO', 'revenue_minor' => 10000, 'currency' => 'MYR',
+    ])->assertStatus(422);
+
+    $this->withToken('site-secret')->postJson('/integration/test-events', [
+        'site' => $siteB->id, 'kind' => 'refund', 'external_reference' => 'TEST-EVT-ISO-REFUND', 'reverses_reference' => 'TEST-EVT-ISO', 'revenue_minor' => 10000, 'currency' => 'MYR',
+    ])->assertStatus(422);
+
+    $this->withToken('site-secret')->postJson('/integration/test-events', [
+        'site' => $siteB->id, 'kind' => 'conversion', 'external_reference' => 'TEST-EVT-ISO', 'revenue_minor' => 20000, 'commission_minor' => 2000, 'currency' => 'MYR',
+    ])->assertOk()->assertJson(['duplicate' => false]);
+
+    expect(IntegrationHealthSignal::query()->withoutOwnerScope()->where('kind', 'test_event')->count())->toBe(2)
+        ->and(NetworkConversionLeg::query()->withoutGlobalScopes()->whereIn('site_id', [$siteA->id, $siteB->id])->count())->toBe(0);
+});
+
 it('monitors failed requests and reports inactivity without treating it as proof of failure', function (): void {
     $site = roadmapSite();
     $signals = app(RecordIntegrationSignal::class);

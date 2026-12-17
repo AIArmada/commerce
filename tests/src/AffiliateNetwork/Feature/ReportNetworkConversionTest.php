@@ -7,14 +7,17 @@ use AIArmada\AffiliateNetwork\Contracts\ProgramAttributionAuthority;
 use AIArmada\AffiliateNetwork\Data\ExternalServiceSubject;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Data\PayoutOperator;
+use AIArmada\AffiliateNetwork\Data\PostbackEventType;
 use AIArmada\AffiliateNetwork\Data\VerifiedExternalServiceEvidence;
 use AIArmada\AffiliateNetwork\Data\VerifiedManagedCorrection;
 use AIArmada\AffiliateNetwork\Data\VerifiedManagedEvent;
+use AIArmada\AffiliateNetwork\Events\NetworkConversionRecorded;
 use AIArmada\AffiliateNetwork\Features\Attribution\Actions\AssignOfferCoupon;
 use AIArmada\AffiliateNetwork\Features\Attribution\Actions\CreateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\AdjustConversionLeg;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\PostConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\RecordNetworkConversion;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\ReverseConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\EntryPoints\Http\Controllers\AdjustNetworkConversionController;
@@ -25,6 +28,9 @@ use AIArmada\AffiliateNetwork\Features\Ledger\EntryPoints\Listeners\RecordProvis
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\IntegrationHealthSignal;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Queries\CreatorCommercialSummaryQuery;
+use AIArmada\AffiliateNetwork\Features\Postbacks\Actions\ConfigureCreatorPostback;
+use AIArmada\AffiliateNetwork\Features\Postbacks\EntryPoints\Jobs\DeliverCreatorPostbackJob;
+use AIArmada\AffiliateNetwork\Features\Postbacks\Models\CreatorPostbackDelivery;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\AffiliateNetwork\Platform\AttributionCookie;
 use AIArmada\Affiliates\Contracts\MerchantLedger;
@@ -54,6 +60,8 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Validation\ValidationException;
 
 function postbackRequest(array $payload, ?string $token): Request
@@ -1342,4 +1350,183 @@ test('external service correction rejects proof when commercial terms change aft
         ->toThrow(InvalidArgumentException::class, 'no longer matches')
         ->and(NetworkConversionLeg::query()->count())->toBe(1)
         ->and($leg->fresh()->status)->toBe(LegStatus::Posted);
+});
+
+describe('merchant ingestion recovery and isolation', function (): void {
+    test('padded references replay as the same commercial event and whitespace event types use the default', function (): void {
+        [, , , $link] = postbackFixtures('padded-reference.example');
+        $occurredAt = CarbonImmutable::now()->subMinute();
+
+        $payload = [
+            'site' => 'padded-reference.example',
+            'link_code' => $link->link->slug,
+            'external_reference' => 'ORDER-PADDED',
+            'revenue_minor' => 5000,
+            'currency' => 'MYR',
+            'commission_minor' => 750,
+            'commission_currency' => 'MYR',
+            'commission_evidence_reference' => 'EVID-PADDED',
+            'occurred_at' => $occurredAt->toIso8601String(),
+            'network_clicked_at' => $occurredAt->subMinute()->toIso8601String(),
+        ];
+
+        expect(reportConversion($payload, 'site-secret')->getData(true)['duplicate'])->toBeFalse()
+            ->and(reportConversion(array_merge($payload, ['external_reference' => ' ORDER-PADDED ', 'event_type' => '   ']), 'site-secret')->getData(true)['duplicate'])->toBeTrue()
+            ->and(NetworkConversionLeg::query()->count())->toBe(1)
+            ->and(NetworkConversionLeg::query()->sole()->external_reference)->toBe('ORDER-PADDED');
+    });
+
+    test('replay with a different sub-id conflicts instead of returning the original leg', function (): void {
+        [, , , $link] = postbackFixtures('sub-id-replay.example');
+        $occurredAt = CarbonImmutable::now()->subMinute();
+
+        $payload = [
+            'site' => 'sub-id-replay.example',
+            'link_code' => $link->link->slug,
+            'external_reference' => 'ORDER-SUBID',
+            'revenue_minor' => 5000,
+            'currency' => 'MYR',
+            'sub_id' => 'blog',
+            'occurred_at' => $occurredAt->toIso8601String(),
+            'network_clicked_at' => $occurredAt->subMinute()->toIso8601String(),
+        ];
+
+        expect(reportConversion($payload, 'site-secret')->getData(true)['duplicate'])->toBeFalse()
+            ->and(reportConversion(array_merge($payload, ['sub_id' => 'other']), 'site-secret')->getStatusCode())->toBe(409)
+            ->and(NetworkConversionLeg::query()->count())->toBe(1);
+    });
+
+    test('the same external reference on different sites records distinct legs', function (): void {
+        [, , , $linkA] = postbackFixtures('cross-site-a.example');
+        [$siteB, , , $linkB] = postbackFixtures('cross-site-b.example');
+        $occurredAt = CarbonImmutable::now()->subMinute();
+
+        $base = [
+            'external_reference' => 'ORDER-CROSS-SITE',
+            'revenue_minor' => 5000,
+            'currency' => 'MYR',
+            'occurred_at' => $occurredAt->toIso8601String(),
+            'network_clicked_at' => $occurredAt->subMinute()->toIso8601String(),
+        ];
+
+        expect(reportConversion(array_merge($base, ['site' => 'cross-site-a.example', 'link_code' => $linkA->link->slug]), 'site-secret')->getData(true)['duplicate'])->toBeFalse()
+            ->and(reportConversion(array_merge($base, ['site' => 'cross-site-b.example', 'link_code' => $linkB->link->slug]), 'site-secret')->getData(true)['duplicate'])->toBeFalse()
+            ->and(NetworkConversionLeg::query()->count())->toBe(2)
+            ->and(NetworkConversionLeg::query()->where('site_id', $siteB->id)->sole()->external_reference)->toBe('ORDER-CROSS-SITE');
+    });
+
+    test('replay through a different creator link conflicts', function (): void {
+        [$site, $offer, , $link] = postbackFixtures('link-variation.example');
+        $otherAffiliate = Affiliate::create([
+            'code' => 'OTH' . uniqid(),
+            'handle' => 'other-' . uniqid(),
+            'name' => 'Other Affiliate',
+            'status' => 'active',
+            'commission_type' => 'percentage',
+            'commission_rate' => 1000,
+            'currency' => 'MYR',
+        ]);
+        $otherLink = AffiliateOfferLink::factory()->forOffer($offer)->forAffiliateId((string) $otherAffiliate->getKey())->create(['currency' => 'MYR']);
+        $occurredAt = CarbonImmutable::now()->subMinute();
+
+        $payload = [
+            'site' => 'link-variation.example',
+            'link_code' => $link->link->slug,
+            'external_reference' => 'ORDER-LINK-VARIANT',
+            'revenue_minor' => 5000,
+            'currency' => 'MYR',
+            'occurred_at' => $occurredAt->toIso8601String(),
+            'network_clicked_at' => $occurredAt->subMinute()->toIso8601String(),
+        ];
+
+        expect(reportConversion($payload, 'site-secret')->getData(true)['duplicate'])->toBeFalse()
+            ->and(reportConversion(array_merge($payload, ['link_code' => $otherLink->link->slug]), 'site-secret')->getStatusCode())->toBe(409)
+            ->and(NetworkConversionLeg::query()->count())->toBe(1)
+            ->and($site->id)->not->toBeNull();
+    });
+
+    test('a duplicate report re-enqueues creator postbacks when the recorded event was lost', function (): void {
+        Queue::fake();
+        [, $offer, $affiliate, $link] = postbackFixtures('redrive.example');
+        $offer->update(['requires_approval' => false]);
+
+        app(ConfigureCreatorPostback::class)->execute((string) $affiliate->getKey(), [
+            'url_template' => 'https://creator.example/pb?leg={leg_id}',
+            'http_method' => 'GET',
+            'events' => [PostbackEventType::ConversionRecorded->value],
+        ]);
+
+        $occurredAt = CarbonImmutable::now()->subMinute();
+        $payload = [
+            'site' => 'redrive.example',
+            'link_code' => $link->link->slug,
+            'external_reference' => 'ORDER-REDRIVE',
+            'revenue_minor' => 5000,
+            'currency' => 'MYR',
+            'occurred_at' => $occurredAt->toIso8601String(),
+            'network_clicked_at' => $occurredAt->subMinute()->toIso8601String(),
+        ];
+
+        Event::fake([NetworkConversionRecorded::class]);
+
+        expect(reportConversion($payload, 'site-secret')->getData(true)['duplicate'])->toBeFalse()
+            ->and(CreatorPostbackDelivery::query()->count())->toBe(0);
+
+        expect(reportConversion($payload, 'site-secret')->getData(true)['duplicate'])->toBeTrue()
+            ->and(reportConversion($payload, 'site-secret')->getData(true)['duplicate'])->toBeTrue()
+            ->and(CreatorPostbackDelivery::query()->count())->toBe(1);
+
+        Queue::assertPushed(DeliverCreatorPostbackJob::class);
+    });
+
+    test('a coupon-only void reaches a link and coupon leg', function (): void {
+        [, $offer, $affiliate, $link] = postbackFixtures('coupon-void.example');
+        $offer->update(['requires_approval' => false]);
+        $coupon = app(AssignOfferCoupon::class)->execute((string) $offer->getKey(), (string) $affiliate->getKey(), 'LINK-COUPON-1');
+        $occurredAt = CarbonImmutable::now()->subMinute();
+
+        $reported = reportConversion([
+            'site' => 'coupon-void.example',
+            'link_code' => $link->link->slug,
+            'coupon_code' => $coupon->code,
+            'external_reference' => 'ORDER-LINK-COUPON',
+            'event_type' => 'purchase',
+            'revenue_minor' => 5000,
+            'currency' => 'MYR',
+            'occurred_at' => $occurredAt->toIso8601String(),
+            'network_clicked_at' => $occurredAt->subMinute()->toIso8601String(),
+        ], 'site-secret');
+
+        expect($reported->getStatusCode())->toBe(200);
+
+        $leg = NetworkConversionLeg::query()->sole();
+
+        $voidRequest = Request::create('/api/affiliate-network/conversions/void', 'POST', [
+            'site' => 'coupon-void.example',
+            'coupon_code' => $coupon->code,
+            'external_reference' => 'ORDER-LINK-COUPON',
+            'event_type' => 'purchase',
+            'reason' => 'refund',
+        ], [], [], ['HTTP_AUTHORIZATION' => 'Bearer site-secret']);
+
+        $voided = app()->call(VoidNetworkConversionController::class, ['request' => $voidRequest]);
+
+        expect($voided->getStatusCode())->toBe(200)
+            ->and($leg->fresh()->status)->toBe(LegStatus::Reversed);
+    });
+
+    test('direct posting rejects references beyond the storage bound', function (): void {
+        [, $offer, $affiliate] = postbackFixtures('direct-length.example');
+        $reference = str_repeat('A', 121);
+
+        expect(fn () => app(PostConversionLeg::class)->execute(
+            offerId: (string) $offer->getKey(),
+            affiliateId: (string) $affiliate->getKey(),
+            revenueMinor: 5000,
+            currency: 'MYR',
+            externalReference: $reference,
+            externalCommission: externalNetworkCommission((string) $offer->getKey(), $reference, 750, 'MYR'),
+        ))->toThrow(InvalidArgumentException::class)
+            ->and(NetworkConversionLeg::query()->count())->toBe(0);
+    });
 });
