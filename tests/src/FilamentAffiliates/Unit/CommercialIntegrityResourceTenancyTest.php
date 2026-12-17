@@ -472,3 +472,30 @@ it('denies foreign program draft creation on a tenant panel', function (): void 
         Filament::setCurrentPanel(null);
     }
 });
+
+it('rejects malformed program ids at the tenant boundary without a database error', function (): void {
+    $ownerA = User::create([
+        'name' => 'Malformed Owner A',
+        'email' => 'malformed-owner-a@example.com',
+        'password' => 'secret',
+    ]);
+
+    $panel = Panel::make()
+        ->id('policy-malformed-test')
+        ->path('policy-malformed-test')
+        ->tenant(User::class)
+        ->resources([AffiliateProgramPolicyVersionResource::class]);
+
+    Filament::setCurrentPanel($panel);
+    Filament::setTenant($ownerA);
+
+    try {
+        OwnerContext::withOwner($ownerA, function (): void {
+            expect(fn () => AffiliateProgramPolicyVersionResource::assertTenantProgramAccess('not-a-uuid'))
+                ->toThrow(HttpException::class);
+        });
+    } finally {
+        Filament::setTenant(null);
+        Filament::setCurrentPanel(null);
+    }
+});

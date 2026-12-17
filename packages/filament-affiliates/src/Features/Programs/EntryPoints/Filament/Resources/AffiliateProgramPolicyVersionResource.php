@@ -31,6 +31,7 @@ use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 use UnitEnum;
 
 final class AffiliateProgramPolicyVersionResource extends Resource
@@ -67,7 +68,7 @@ final class AffiliateProgramPolicyVersionResource extends Resource
 
         $tenant = Filament::getTenant();
 
-        if ($tenant === null || static::tenantContextMismatch($tenant)
+        if ($tenant === null || static::tenantContextMismatch($tenant) || ! Str::isUuid($programId)
             || ! AffiliateProgram::query()->whereKey($programId)->whereMorphedTo('owner', $tenant)->exists()) {
             abort(403);
         }
