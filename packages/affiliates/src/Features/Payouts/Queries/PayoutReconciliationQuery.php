@@ -247,7 +247,8 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
 
         $converter = $this->converter->forReport();
         $amounts = $this->amountsByCurrency($payouts);
-        $total = $converter->totalMinor($amounts, $default, $asOf);
+        $totalResult = $converter->totalMinorResult($amounts, $default, $asOf);
+        $total = $totalResult['amount_minor'];
         $completedAmount = $converter->totalMinor($this->amountsByCurrency($completed), $default, $asOf);
         $failedAmount = $converter->totalMinor($this->amountsByCurrency($failed), $default, $asOf);
         if ($total === null || $completedAmount === null || $failedAmount === null) {
@@ -268,7 +269,7 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
             'pending' => $pending,
             'currency' => $default,
             'converted' => $converted,
-            'conversion' => $converted ? $converter->conversionDisclosure($default, array_keys($amounts), $asOf) : null,
+            'conversion' => $converted ? $totalResult['conversion'] : null,
         ];
     }
 

@@ -327,7 +327,7 @@ final readonly class AffiliateReportQuery implements ReportingApi
             'commission_minor' => $complete ? $commission['amount_minor'] : null,
             'currency' => $default,
             'converted' => $converted,
-            'conversion' => $converted ? $converter->conversionDisclosure($default, array_keys($byCurrency), $asOf) : null,
+            'conversion' => $converted ? $revenue['conversion'] : null,
             'valuation_failures' => $failures,
             'by_currency' => $byCurrency,
         ];

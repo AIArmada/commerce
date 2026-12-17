@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\CommerceSupport\Contracts\ExchangeRateProvider;
 use AIArmada\CommerceSupport\Settings\ExchangeRateSettings;
 use AIArmada\CommerceSupport\Support\CurrencyConverter;
 use Illuminate\Support\Facades\Artisan;
@@ -65,4 +66,34 @@ it('converts different minor unit precisions and preserves exact identity', func
         ->and($converter->convertMinor(PHP_INT_MAX, 'USD', 'usd'))->toBe(PHP_INT_MAX)
         ->and($converter->convertMinor(PHP_INT_MAX, 'USD', 'JPY'))->toBeNull()
         ->and($converter->totalMinor(['USD' => PHP_INT_MAX, 'JPY' => 150], 'USD'))->toBeNull();
+});
+
+it('returns no invented disclosure for missing or identity rates and no dates for custom providers', function (): void {
+    $converter = currencyConverter(['MYR' => 4.0]);
+
+    expect($converter->convertMinorResult(100, 'USD', 'USD'))->toBe(['amount_minor' => 100, 'failure' => null, 'conversion' => null])
+        ->and($converter->convertMinorResult(100, 'USD', 'JPY'))->toBe(['amount_minor' => null, 'failure' => 'rate_unavailable', 'conversion' => null])
+        ->and($converter->totalMinorResult(['USD' => 100, 'JPY' => 100]))->toBe(['amount_minor' => null, 'failure' => 'rate_unavailable', 'conversion' => null])
+        ->and($converter->convertMinorResult(100, 'USD', 'MYR')['conversion'])->toBe([
+            'currency' => 'MYR', 'as_of' => null, 'source' => 'SettingsExchangeRateProvider', 'rate_dates' => ['MYR' => null],
+        ]);
+
+    $custom = new CurrencyConverter(new class implements ExchangeRateProvider
+    {
+        public function baseCurrency(): string
+        {
+            return 'USD';
+        }
+
+        public function rate(string $from, string $to, ?DateTimeInterface $asOf = null): ?float
+        {
+            return 4.0;
+        }
+    });
+
+    expect($custom->convertMinorResult(100, 'USD', 'MYR'))->toBe([
+        'amount_minor' => 400,
+        'failure' => null,
+        'conversion' => ['currency' => 'MYR', 'as_of' => null, 'source' => null, 'rate_dates' => null],
+    ]);
 });
