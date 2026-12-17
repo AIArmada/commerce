@@ -176,6 +176,8 @@ final class ReportNetworkConversionController extends Controller
                 || $existing->redemptionReference !== ($validated['redemption_reference'] ?? null)
                 || $existing->verifiedClickId !== ($validated['network_click_id'] ?? null)
                 || ($existing->status !== LegStatus::Superseded && ! ExternalCommissionOutcome::matchesRecorded($existing->metadata['external_commission_outcome'] ?? null, $externalCommission))) {
+                $signals->execute($site->id, 'request', 'failed', 'report:conflict');
+
                 return response()->json(['message' => 'Commercial event already has different recorded terms.'], 409);
             }
 
@@ -202,14 +204,20 @@ final class ReportNetworkConversionController extends Controller
                 }
 
                 if ($source->localOrderId !== $existing->localOrderId || $existing->status === LegStatus::Provisional) {
+                    $signals->execute($site->id, 'request', 'failed', 'report:conflict');
+
                     return response()->json(['message' => 'Native order correlation is unverified or its attribution is not finalized.'], 409);
                 }
 
                 if ($existing->localOrderId !== null && ! $source->matchesNativeAttribution($existing)) {
+                    $signals->execute($site->id, 'request', 'failed', 'report:conflict');
+
                     return response()->json(['message' => 'Verified event conflicts with finalized native attribution evidence.'], 409);
                 }
 
                 if ($existing->localOrderId === null && ! $source->matchesRecorded($existing->metadata['source_event_evidence'] ?? null)) {
+                    $signals->execute($site->id, 'request', 'failed', 'report:conflict');
+
                     return response()->json(['message' => 'Managed source event evidence conflicts with the recorded conversion.'], 409);
                 }
             }
@@ -311,6 +319,8 @@ final class ReportNetworkConversionController extends Controller
                         || $local->revenueMinor !== (int) $validated['revenue_minor']
                         || $local->revenueCurrency !== $currency || ! $local->occurredAt?->equalTo($occurredAt)
                         || ! $sourceEvidence->matchesNativeAttribution($local)) {
+                        $signals->execute($site->id, 'request', 'failed', 'report:conflict');
+
                         return response()->json(['message' => 'Native order attribution is pending or conflicts with the verified commercial event.'], 409);
                     }
 
