@@ -20,14 +20,13 @@ final readonly class AssertNoLiveCustomerAssignment implements CustomerAssignmen
 
         $now = CarbonImmutable::now()->utc();
 
-        $live = AffiliateCustomerAssignment::query()
+        foreach (AffiliateCustomerAssignment::query()
             ->withoutOwnerScope()
             ->where('affiliate_id', $affiliateId)
-            ->get()
-            ->contains(fn (AffiliateCustomerAssignment $assignment): bool => $assignment->isUsableAt($now));
-
-        if ($live) {
-            throw ValidationException::withMessages(['affiliate' => 'An affiliate with a live customer assignment cannot be deleted.']);
+            ->lazyById(100) as $assignment) {
+            if ($assignment->isUsableAt($now)) {
+                throw ValidationException::withMessages(['affiliate' => 'An affiliate with a live customer assignment cannot be deleted.']);
+            }
         }
     }
 }

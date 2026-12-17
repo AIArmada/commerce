@@ -319,3 +319,17 @@ test('customer assignment deletion respects owner scope', function (): void {
     expect(Affiliate::query()->withoutOwnerScope()->whereKey($affiliateA->getKey())->exists())->toBeTrue()
         ->and(AffiliateCustomerAssignment::query()->withoutOwnerScope()->findOrFail($id)->status)->toBe('active');
 });
+
+test('reassignment canonicalises customer and program keys like assignment', function (): void {
+    $first = assignmentAffiliate('CUST-TRIM-A');
+    $second = assignmentAffiliate('CUST-TRIM-B');
+    $admin = app(CustomerAssignmentAdministration::class);
+    $id = $admin->assign((string) $first->getKey(), null, 'user', 'cust-trim', ['consent' => consentEvidence()]);
+
+    $newId = $admin->reassign('  user  ', '  cust-trim  ', '   ', (string) $second->getKey(), ['consent' => consentEvidence()]);
+
+    expect($newId)->not->toBe($id)
+        ->and(AffiliateCustomerAssignment::query()->findOrFail($id)->status)->toBe('terminated')
+        ->and(app(CustomerAssignmentReader::class)->activeFor('user', 'cust-trim', null)?->id)->toBe($newId)
+        ->and(app(CustomerAssignmentReader::class)->activeFor('user', 'cust-trim', null)?->affiliateId)->toBe((string) $second->getKey());
+});

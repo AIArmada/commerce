@@ -57,12 +57,14 @@ test('customer assignment creation and affiliate deletion serialize on the affil
         'first' => function (string $workdir) use ($first, $affiliateId): array {
             return DB::transaction(function () use ($workdir, $first, $affiliateId): array {
                 Affiliate::query()->lockForUpdate()->findOrFail($affiliateId);
+                file_put_contents($workdir . '/affiliate-locked', '1');
                 EngineRace::awaitBlockedPeer($workdir . '/contender.pid');
 
                 return $first();
             });
         },
         'second' => function (string $workdir) use ($second): array {
+            EngineRace::awaitMarker($workdir . '/affiliate-locked');
             EngineRace::publishDatabasePid($workdir . '/contender.pid');
 
             return $second();

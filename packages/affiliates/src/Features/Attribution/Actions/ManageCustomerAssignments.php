@@ -157,6 +157,14 @@ final readonly class ManageCustomerAssignments implements CustomerAssignmentAdmi
 
     public function reassign(string $customerType, string $customerId, ?string $programId, string $affiliateId, array $options = []): string
     {
+        $customerType = mb_trim($customerType);
+        $customerId = mb_trim($customerId);
+        $programId = $programId === null ? null : mb_trim($programId);
+
+        if ($programId === '') {
+            $programId = null;
+        }
+
         $connection = (new AffiliateCustomerAssignment)->getConnection();
 
         return $connection->transaction(function () use ($customerType, $customerId, $programId, $affiliateId, $options, $connection): string {
@@ -192,6 +200,10 @@ final readonly class ManageCustomerAssignments implements CustomerAssignmentAdmi
                 ->first();
 
             if ($current !== null) {
+                if (! in_array((string) $current->affiliate_id, $affiliateIds, true)) {
+                    app(AffiliateProfileReader::class)->lock((string) $current->affiliate_id, spl_object_id($connection));
+                }
+
                 $current->forceFill([
                     'status' => 'terminated',
                     'terminated_at' => CarbonImmutable::now(),
@@ -223,11 +235,10 @@ final readonly class ManageCustomerAssignments implements CustomerAssignmentAdmi
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            if ($preview !== null
-                && ($identity === null
-                    || ! $identity->canBeAttributed
-                    || $identity->reference->id !== (string) $assignment->affiliate_id
-                    || ! $this->sameOwner($identity->reference->ownerType, $identity->reference->ownerId, $assignment->owner_type, $assignment->owner_id === null ? null : (string) $assignment->owner_id))) {
+            if ($identity === null
+                || ! $identity->canBeAttributed
+                || $identity->reference->id !== (string) $assignment->affiliate_id
+                || ! $this->sameOwner($identity->reference->ownerType, $identity->reference->ownerId, $assignment->owner_type, $assignment->owner_id === null ? null : (string) $assignment->owner_id)) {
                 throw new LogicException('Customer assignment affiliate is unavailable in the assignment owner scope.');
             }
 
