@@ -251,7 +251,7 @@ final readonly class AttachAffiliateToCart implements CartAttribution
         return ['programId' => null, 'linkId' => $attribution?->affiliate_link_id, 'cookieDays' => null, 'freshLink' => false];
     }
 
-    private function eligibleCookieDays(string $affiliateId, string $programId, int $connectionIdentity, ?string $linkId): false|int|null
+    private function eligibleCookieDays(string $affiliateId, string $programId, int $connectionIdentity, ?string $linkId): false | int | null
     {
         try {
             return $this->programs->lockEligibleForTracking($affiliateId, $programId, $connectionIdentity, CarbonImmutable::now(), $linkId);

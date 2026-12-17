@@ -112,7 +112,7 @@ final readonly class TouchAffiliateAttribution implements AttributionActivity
         }
     }
 
-    private function resolveTouchExpiry(AffiliateAttribution $attribution, string $affiliateId, int $connectionIdentity): CarbonImmutable|false|null
+    private function resolveTouchExpiry(AffiliateAttribution $attribution, string $affiliateId, int $connectionIdentity): CarbonImmutable | false | null
     {
         $programId = $attribution->affiliate_program_id;
 
