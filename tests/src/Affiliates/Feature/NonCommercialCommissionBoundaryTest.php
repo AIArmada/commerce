@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Affiliates\Enums\MembershipStatus;
 use AIArmada\Affiliates\Enums\ProgramStatus;
 use AIArmada\Affiliates\Features\Attribution\Api\CartAttribution;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
@@ -14,6 +15,7 @@ use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Payouts\Actions\CreatePayout;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
+use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 
@@ -78,9 +80,18 @@ test('program rule commission on opaque-purpose affiliate records zero', functio
         'default_commission_rate_basis_points' => 1000,
         'cookie_lifetime_days' => 30,
     ]);
+    AffiliateProgramMembership::create([
+        'affiliate_id' => (string) $tagged->getKey(),
+        'program_id' => (string) $program->getKey(),
+        'status' => MembershipStatus::Approved,
+        'applied_at' => CarbonImmutable::now()->subDays(2),
+        'approved_at' => CarbonImmutable::now()->subDay(),
+    ]);
 
     $cart = app('cart')->getCurrentCart();
-    app(CartAttribution::class)->attach((string) $tagged->getKey(), $cart);
+    app(CartAttribution::class)->attach((string) $tagged->getKey(), $cart, [
+        'affiliate_program_id' => (string) $program->getKey(),
+    ]);
     $cart->add('nccb-item', 'Order item', 10.00, 1);
 
     $reference = 'NCCB-PROGRAM-' . Str::uuid();

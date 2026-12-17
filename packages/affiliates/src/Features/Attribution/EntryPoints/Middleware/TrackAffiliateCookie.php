@@ -15,6 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
+use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\Response;
 
 final class TrackAffiliateCookie
@@ -55,6 +56,8 @@ final class TrackAffiliateCookie
             ? ($affiliate?->canBeAttributed ? $affiliate->code : null)
             : $this->resolveAffiliateCode($request);
         $context = $this->buildContext($request);
+        $attribution = null;
+        $touchRejected = false;
 
         if ($affiliateCode) {
             if ($link !== null && $affiliate !== null) {
@@ -75,10 +78,61 @@ final class TrackAffiliateCookie
             }
             $cookieValue = $attribution?->cookieValue;
         } elseif ($cookieValue) {
-            $this->attributionActivity->touch($cookieValue, $context);
+            $attribution = $this->attributionActivity->touch($cookieValue, $context);
+
+            if ($attribution !== null) {
+                $cookieValue = $attribution->cookieValue;
+            } else {
+                $touchRejected = true;
+            }
+        }
+
+        $path = (string) config('affiliates.cookies.path', '/');
+        $domain = config('affiliates.cookies.domain');
+        $domain = is_string($domain) && $domain !== '' ? $domain : null;
+        $secure = (bool) config('affiliates.cookies.secure');
+        $httpOnly = (bool) config('affiliates.cookies.http_only', true);
+        $rawSameSite = config('affiliates.cookies.same_site', 'lax');
+        $sameSite = match (is_string($rawSameSite) ? mb_strtolower($rawSameSite) : '') {
+            'strict' => 'strict',
+            'none' => 'none',
+            '' => '',
+            default => 'lax',
+        };
+
+        if ($touchRejected) {
+            $response->headers->setCookie(new Cookie(
+                name: $cookieName,
+                value: '',
+                expire: 1,
+                path: $path,
+                domain: $domain,
+                secure: $secure,
+                httpOnly: $httpOnly,
+                raw: false,
+                sameSite: $sameSite,
+            ));
+
+            return $response;
         }
 
         if (! $cookieValue) {
+            return $response;
+        }
+
+        if ($attribution !== null && $attribution->expiresAt !== null) {
+            $response->headers->setCookie(new Cookie(
+                name: $cookieName,
+                value: $cookieValue,
+                expire: $attribution->expiresAt,
+                path: $path,
+                domain: $domain,
+                secure: $secure,
+                httpOnly: $httpOnly,
+                raw: false,
+                sameSite: $sameSite,
+            ));
+
             return $response;
         }
 

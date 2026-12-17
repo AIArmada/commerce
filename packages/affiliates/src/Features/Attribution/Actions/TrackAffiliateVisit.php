@@ -6,17 +6,21 @@ namespace AIArmada\Affiliates\Features\Attribution\Actions;
 
 use AIArmada\Affiliates\Data\AffiliateAttributionData;
 use AIArmada\Affiliates\Features\Attribution\Api\AttributionTracking;
+use AIArmada\Affiliates\Features\Attribution\Api\TrackingLinkReader;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
+use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Attribution\Queries\ReadAttributions;
 use AIArmada\Affiliates\Features\Fraud\Api\FraudApi;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateDirectory;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfile;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
+use AIArmada\Affiliates\Features\Programs\Api\TrackingProgramGuard;
 use AIArmada\Affiliates\Support\IpHasher;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
@@ -30,6 +34,7 @@ final readonly class TrackAffiliateVisit implements AttributionTracking
         private AffiliateDirectory $affiliateLookup,
         private ReadAttributions $attributions,
         private FraudApi $fraud,
+        private TrackingProgramGuard $programs,
     ) {}
 
     public function track(string $code, array $context = [], ?string $cookieValue = null): ?AffiliateAttributionData
@@ -71,14 +76,28 @@ final readonly class TrackAffiliateVisit implements AttributionTracking
                 return null;
             }
 
-            return $this->storeCookieAttribution($locked, $context, $cookieValue)->toData();
+            return $this->storeCookieAttribution($locked, $context, $cookieValue)?->toData();
         }, attempts: 3);
     }
 
     /** @param array<string, mixed> $context */
-    private function storeCookieAttribution(AffiliateProfile $affiliate, array $context, ?string $cookieValue): AffiliateAttribution
+    private function storeCookieAttribution(AffiliateProfile $affiliate, array $context, ?string $cookieValue): ?AffiliateAttribution
     {
+        $resolved = $this->resolveLinkProgram($affiliate, $context);
+
+        if ($resolved === null) {
+            return null;
+        }
+
         $payload = $this->buildAttributionPayload($affiliate, $context);
+        $payload['affiliate_program_id'] = $resolved['programId'];
+        $payload['affiliate_link_id'] = $resolved['linkId'];
+
+        if ($resolved['programId'] !== null) {
+            $payload['expires_at'] = $resolved['cookieDays'] !== null
+                ? CarbonImmutable::now()->addDays($resolved['cookieDays'])
+                : null;
+        }
 
         if (! $cookieValue) {
             $cookieValue = (string) Str::uuid();
@@ -111,7 +130,13 @@ final readonly class TrackAffiliateVisit implements AttributionTracking
         $referredAt = CarbonImmutable::now();
 
         if ($attribution) {
-            $this->fillAttribution($attribution, $payload);
+            $explicitNullable = ['affiliate_program_id', 'affiliate_link_id'];
+
+            if ($resolved['linkId'] !== null || $attribution->affiliate_id !== $affiliate->reference->id) {
+                $explicitNullable = [...$explicitNullable, 'subject_type', 'subject_key', 'subject_id', 'subject_instance', 'subject_title_snapshot'];
+            }
+
+            $this->fillAttribution($attribution, $payload, $explicitNullable);
         } else {
             if (! isset($payload['cart_instance'])) {
                 $payload['cart_instance'] = 'default';
@@ -131,6 +156,59 @@ final readonly class TrackAffiliateVisit implements AttributionTracking
         }
 
         return $attribution;
+    }
+
+    /**
+     * @param  array<string, mixed>  $context
+     * @return array{programId: ?string, cookieDays: ?int, linkId: ?string}|null
+     */
+    private function resolveLinkProgram(AffiliateProfile $affiliate, array $context): ?array
+    {
+        $linkId = $context['affiliate_link_id'] ?? null;
+
+        if (! is_string($linkId) || $linkId === '') {
+            return ['programId' => null, 'cookieDays' => null, 'linkId' => null];
+        }
+
+        if (! Str::isUuid($linkId)) {
+            return null;
+        }
+
+        $link = AffiliateLink::query()->withoutGlobalScope('affiliate_owner')
+            ->whereKey($linkId)->first();
+
+        if ($link === null || $link->affiliate_id !== $affiliate->reference->id
+            || $link->deactivated_at !== null || $link->external_referral_parameter !== null) {
+            return null;
+        }
+
+        if ($link->program_id === null || $link->program_id === '') {
+            $reference = app(TrackingLinkReader::class)->lockProgramReference(
+                (string) $link->getKey(),
+                spl_object_id((new AffiliateAttribution)->getConnection()),
+            );
+
+            if ($reference === null || $reference->affiliateId !== $affiliate->reference->id || $reference->deactivatedAt !== null
+                || $reference->programId !== null || $reference->externalReferralParameter !== null) {
+                return null;
+            }
+
+            return ['programId' => null, 'cookieDays' => null, 'linkId' => (string) $link->getKey()];
+        }
+
+        try {
+            $cookieDays = $this->programs->lockEligibleForTracking(
+                $affiliate->reference->id,
+                (string) $link->program_id,
+                spl_object_id((new AffiliateAttribution)->getConnection()),
+                CarbonImmutable::now(),
+                (string) $link->getKey(),
+            );
+        } catch (AuthorizationException) {
+            return null;
+        }
+
+        return ['programId' => (string) $link->program_id, 'cookieDays' => $cookieDays, 'linkId' => (string) $link->getKey()];
     }
 
     /**
@@ -187,10 +265,13 @@ final readonly class TrackAffiliateVisit implements AttributionTracking
         ];
     }
 
-    /** @param array<string, mixed> $payload */
-    private function fillAttribution(AffiliateAttribution $attribution, array $payload): void
+    /**
+     * @param  array<string, mixed>  $payload
+     * @param  list<string>  $explicitNullableKeys
+     */
+    private function fillAttribution(AffiliateAttribution $attribution, array $payload, array $explicitNullableKeys = []): void
     {
-        $nullableKeys = ['expires_at'];
+        $nullableKeys = ['expires_at', ...$explicitNullableKeys];
 
         foreach ($payload as $key => $value) {
             if ($value === null && ! in_array($key, $nullableKeys, true)) {
@@ -367,7 +448,7 @@ final readonly class TrackAffiliateVisit implements AttributionTracking
         }
 
         return array_diff_key($metadata, array_flip([
-            'affiliate_id', 'affiliate_code', 'affiliate_attribution_id', 'affiliate_link_id',
+            'affiliate_id', 'affiliate_code', 'affiliate_attribution_id', 'affiliate_link_id', 'affiliate_program_id', 'program_id',
             'subject_type', 'subject_key', 'subject_id', 'subject_instance',
             'subject_title_snapshot', 'voucher_code', 'source', 'medium', 'campaign',
             'term', 'content', 'landing_url', 'referrer_url', 'user_agent', 'ip_address',

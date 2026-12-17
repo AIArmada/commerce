@@ -22,7 +22,11 @@ use AIArmada\Affiliates\Features\Fraud\Api\FraudSignalMaintenance;
 use AIArmada\Affiliates\Features\Identity\Api\ConversionBeneficiary;
 use AIArmada\Affiliates\Features\Identity\Api\ConversionBeneficiaryReader;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramReferenceReader;
+use AIArmada\Affiliates\Features\Programs\Api\TrackingProgramGuard;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
+use DateTimeInterface;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Arr;
@@ -58,6 +62,7 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
         private ApplyConversionAccounting $accounting,
         private FraudApi $fraud,
         private AttributionConversionReader $attributions,
+        private TrackingProgramGuard $programs,
     ) {}
 
     public function post(?string $attributionId, string $conversionType, string $businessKey, array $payload = [], ?string $affiliateId = null, array $provenance = []): AffiliateOutcomeResult
@@ -90,7 +95,7 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
             $affiliateId = $attribution->affiliateId;
         }
 
-        $affiliate = $affiliateId === null ? null : app(ConversionBeneficiaryReader::class)->find($affiliateId, spl_object_id($connection));
+        $affiliate = $affiliateId === null ? null : app(ConversionBeneficiaryReader::class)->find($affiliateId, spl_object_id($connection), includeGlobal: true);
 
         if ($affiliate === null) {
             return new AffiliateOutcomeResult(AffiliateOutcomeDisposition::NoAffiliate, null);
@@ -150,11 +155,21 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
 
         $linkId = $this->mergedValue($provenance, $payload, $attribution, 'affiliate_link_id');
         $programId = $this->mergedValue($provenance, $payload, $attribution, 'affiliate_program_id');
+        $occurredAt = $this->resolveOccurredAt($payload);
         $sharerUserId = $this->mergedValue($provenance, $payload, $attribution, 'sharer_user_id');
         $actorUserId = $this->mergedValue($provenance, $payload, $attribution, 'actor_user_id');
 
+        $beneficiaryOwner = OwnerContext::fromTypeAndId($affiliate->reference->ownerType, $affiliate->reference->ownerId);
+        $callerOwner = OwnerContext::resolve();
+        $callerIsExplicitGlobal = OwnerContext::isExplicitGlobal();
+        $existingConversionQuery = static function () use ($callerIsExplicitGlobal, $callerOwner, $idempotencyKey) {
+            $query = AffiliateConversion::query()->where('idempotency_key', $idempotencyKey);
+
+            return $callerIsExplicitGlobal ? $query : $query->forOwner($callerOwner, includeGlobal: true);
+        };
+
         /** @var array{disposition: AffiliateOutcomeDisposition, conversion_id: string} $committed */
-        $committed = $connection->transaction(function () use (
+        $committed = OwnerContext::withOwner($beneficiaryOwner, fn (): array => $connection->transaction(function () use (
             $connection,
             $affiliate,
             $attribution,
@@ -163,18 +178,59 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
             $externalReference,
             $metadata,
             $payload,
+            $provenance,
             $subjectKey,
             $origin,
             $linkId,
             $programId,
             $sharerUserId,
-            $actorUserId
+            $actorUserId,
+            $occurredAt,
+            $existingConversionQuery
         ): array {
-            $locked = app(ConversionBeneficiaryReader::class)->lock([$affiliate->reference->id], spl_object_id($connection));
+            $locked = app(ConversionBeneficiaryReader::class)->lock([$affiliate->reference->id], spl_object_id($connection), includeGlobal: true);
             $affiliate = $locked[$affiliate->reference->id];
 
             if ($attribution !== null) {
                 $this->assertSameOwner($attribution, $affiliate);
+            }
+
+            $lockedAttribution = $attribution !== null
+                ? $this->attributions->lockForOutcome($attribution->id, spl_object_id($connection))
+                : null;
+
+            $existing = $existingConversionQuery()->lockForUpdate()->first();
+
+            if ($existing instanceof AffiliateConversion) {
+                return [
+                    'disposition' => AffiliateOutcomeDisposition::Replayed,
+                    'conversion_id' => (string) $existing->getKey(),
+                ];
+            }
+
+            if ($lockedAttribution !== null) {
+                if ($lockedAttribution->affiliateId !== $attribution->affiliateId
+                    || $lockedAttribution->affiliateProgramId !== $attribution->affiliateProgramId
+                    || $lockedAttribution->affiliateLinkId !== $attribution->affiliateLinkId) {
+                    throw new InvalidArgumentException('Persisted attribution changed during outcome recording.');
+                }
+
+                $this->assertSameOwner($lockedAttribution, $affiliate);
+
+                if ($lockedAttribution->expiresAt !== null && $occurredAt->greaterThanOrEqualTo($lockedAttribution->expiresAt)) {
+                    throw new InvalidArgumentException('Outcome attribution has expired at the occurrence.');
+                }
+
+                $attribution = $lockedAttribution;
+
+                $subjectKey = $this->mergedValue($provenance, $payload, $lockedAttribution, 'subject_key');
+                $origin = $this->mergedValue($provenance, $payload, $lockedAttribution, 'origin');
+                $sharerUserId = $this->mergedValue($provenance, $payload, $lockedAttribution, 'sharer_user_id');
+                $actorUserId = $this->mergedValue($provenance, $payload, $lockedAttribution, 'actor_user_id');
+
+                if ($origin === VerifiedServicePosting::SOURCE) {
+                    throw new InvalidArgumentException('Verified service events require the independent posting API.');
+                }
             }
 
             $conversion = new AffiliateConversion([
@@ -213,17 +269,31 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
                 'owner_id' => $affiliate->reference->ownerId,
             ]);
 
-            $existing = AffiliateConversion::query()
-                ->where('idempotency_key', $idempotencyKey)
-                ->lockForUpdate()
-                ->first();
+            $canonicalProgramId = $this->resolveCanonicalProgramId($lockedAttribution ?? $attribution, $linkId, $programId, $affiliate->reference->id, spl_object_id($connection));
 
-            if ($existing instanceof AffiliateConversion) {
-                return [
-                    'disposition' => AffiliateOutcomeDisposition::Replayed,
-                    'conversion_id' => (string) $existing->getKey(),
-                ];
+            if ($canonicalProgramId !== null) {
+                $linkForEligibility = null;
+
+                if ($lockedAttribution !== null) {
+                    $linkForEligibility = $this->matchingLinkId($lockedAttribution->affiliateLinkId, $canonicalProgramId, $affiliate->reference->id, spl_object_id($connection));
+                } elseif (is_string($linkId)) {
+                    $linkForEligibility = $this->matchingLinkId($linkId, $canonicalProgramId, $affiliate->reference->id, spl_object_id($connection));
+                }
+
+                try {
+                    $this->programs->lockEligibleForTracking(
+                        $affiliate->reference->id,
+                        $canonicalProgramId,
+                        spl_object_id($connection),
+                        $occurredAt,
+                        $linkForEligibility,
+                    );
+                } catch (AuthorizationException) {
+                    throw new InvalidArgumentException('Outcome program is not eligible for this affiliate.');
+                }
             }
+
+            $conversion->affiliate_program_id = $canonicalProgramId;
 
             try {
                 $connection->transaction(static function () use ($conversion): void {
@@ -236,9 +306,7 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
                     throw $exception;
                 }
 
-                $raced = AffiliateConversion::query()
-                    ->where('idempotency_key', $idempotencyKey)
-                    ->first();
+                $raced = $existingConversionQuery()->first();
 
                 if (! $raced instanceof AffiliateConversion) {
                     throw $exception;
@@ -266,7 +334,7 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
                 'disposition' => $rejected ? AffiliateOutcomeDisposition::Rejected : AffiliateOutcomeDisposition::Created,
                 'conversion_id' => (string) $conversion->getKey(),
             ];
-        }, 3);
+        }, 3));
 
         $stored = AffiliateConversion::query()->whereKey($committed['conversion_id'])->firstOrFail();
         $result = new AffiliateOutcomeResult(
@@ -284,6 +352,62 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
         }
 
         return $result;
+    }
+
+    /** @param array<string, mixed> $payload */
+    private function resolveOccurredAt(array $payload): CarbonImmutable
+    {
+        $at = $payload['occurred_at'] ?? null;
+
+        if ($at instanceof DateTimeInterface) {
+            return CarbonImmutable::instance($at);
+        }
+
+        return is_string($at) && $at !== '' ? CarbonImmutable::parse($at) : CarbonImmutable::now();
+    }
+
+    private function resolveCanonicalProgramId(?AttributionConversionRecord $attribution, mixed $linkId, mixed $programId, string $affiliateId, int $connectionIdentity): ?string
+    {
+        $suppliedProgramId = is_string($programId) && $programId !== '' ? $programId : null;
+
+        if ($attribution !== null) {
+            return $attribution->affiliateProgramId;
+        }
+
+        if (is_string($linkId) && $linkId !== '') {
+            $link = app(TrackingLinkReader::class)->lockProgramReference($linkId, $connectionIdentity);
+
+            if ($link === null || $link->affiliateId !== $affiliateId) {
+                throw new InvalidArgumentException('The outcome link does not belong to its affiliate.');
+            }
+
+            if ($link->deactivatedAt !== null) {
+                throw new InvalidArgumentException('The outcome link is inactive.');
+            }
+
+            if ($link->programId !== null && $suppliedProgramId !== null && $link->programId !== $suppliedProgramId) {
+                throw new InvalidArgumentException('Outcome program must match the persisted tracking link.');
+            }
+
+            return $link->programId ?? $suppliedProgramId;
+        }
+
+        return $suppliedProgramId;
+    }
+
+    private function matchingLinkId(?string $linkId, ?string $programId, string $affiliateId, int $connectionIdentity): ?string
+    {
+        if ($linkId === null || $linkId === '' || $programId === null || $programId === '') {
+            return null;
+        }
+
+        $reference = app(TrackingLinkReader::class)->lockProgramReference($linkId, $connectionIdentity);
+
+        if ($reference === null || $reference->affiliateId !== $affiliateId || $reference->deactivatedAt !== null) {
+            throw new InvalidArgumentException('Persisted attribution link is unavailable for this affiliate.');
+        }
+
+        return $reference->programId === $programId ? $linkId : null;
     }
 
     private function assertSameOwner(AttributionConversionRecord $attribution, ConversionBeneficiary $affiliate): void

@@ -49,6 +49,30 @@ ProgramStatus::Paused;    // Temporarily closed
 ProgramStatus::Archived;  // Permanently closed
 ```
 
+## Program Eligibility for Tracking
+
+Program-bound tracking links, link visits, cart attributions, outcomes, and
+cart conversions require the affiliate to be eligible for the program at the
+event occurrence: the program must be active in its `starts_at`/`ends_at`
+window and the affiliate must hold an approved, unexpired, unsuspended
+membership. The only membership-less path is a public program that does not
+require approval, and it never applies when any membership row exists —
+pending, suspended, rejected, expired, and delegated memberships do not
+qualify through the ordinary path (delegated links are authorized by their
+participation grant instead). Program identity always comes from the
+persisted tracking link or attribution, never from request or payload values.
+
+## Program Attribution Lifetime
+
+When an attribution is bound to a program, its expiry uses the cookie
+lifetime effective at the event: the active policy version's
+`cookie_lifetime_days` when set, otherwise the program's
+`cookie_lifetime_days`. The program identity is persisted on the attribution
+and preserved when the attribution is attached to a cart. Passive cookie
+touches do not extend a program-bound attribution beyond the last explicit
+referral plus that lifetime. Programless attributions keep using
+`tracking.attribution_ttl_days`.
+
 ## Creating Program Tiers
 
 Tiers allow progressive commission rates based on performance:

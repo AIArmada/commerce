@@ -14,6 +14,7 @@ use AIArmada\Affiliates\Features\Attribution\Api\AttributionDistribution;
 use AIArmada\Affiliates\Features\Attribution\Api\CustomerAssignmentReader;
 use AIArmada\Affiliates\Features\Attribution\Api\CustomerAssignmentRecord;
 use AIArmada\Affiliates\Features\Attribution\Api\TouchpointReader;
+use AIArmada\Affiliates\Features\Attribution\Api\TrackingLinkReader;
 use AIArmada\Affiliates\Features\Commissions\Api\CommissionCalculationResult;
 use AIArmada\Affiliates\Features\Commissions\Api\CommissionPricing;
 use AIArmada\Affiliates\Features\Commissions\Api\CommissionRuleCalculation;
@@ -40,16 +41,19 @@ use AIArmada\Affiliates\Features\Identity\Api\ConversionBeneficiary;
 use AIArmada\Affiliates\Features\Identity\Api\ConversionBeneficiaryReader;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicyReader;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicySnapshot;
+use AIArmada\Affiliates\Features\Programs\Api\TrackingProgramGuard;
 use AIArmada\Affiliates\Features\Webhooks\Api\WebhookApi;
 use AIArmada\Cart\Cart;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Str;
 use Illuminate\Support\Stringable;
 use InvalidArgumentException;
 use LogicException;
@@ -68,6 +72,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
         private TouchpointReader $touchpoints,
         private AttributionConversionReader $attributions,
         private OrderLineBasisCalculator $lineBasis,
+        private TrackingProgramGuard $programs,
     ) {}
 
     public function record(Cart $cart, array $payload = []): ?AffiliateConversionData
@@ -264,11 +269,38 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
             $customerId = null;
         }
 
-        $attribution = $frozenAttribution ?? $this->resolveAttribution($cart, $payload);
+        $explicitAttributionId = $payload['affiliate_attribution_id'] ?? null;
+
+        if ($frozenAttribution === null && $explicitAttributionId !== null && (! is_string($explicitAttributionId) || ! Str::isUuid($explicitAttributionId))) {
+            throw new InvalidArgumentException('Invalid attribution identity.');
+        }
+
+        $explicitAttribution = $frozenAttribution === null && is_string($explicitAttributionId) && $explicitAttributionId !== '';
+
+        if ($frozenAttribution !== null) {
+            $attribution = $frozenAttribution;
+        } elseif ($explicitAttribution) {
+            $attribution = $this->attributions->forConversion($explicitAttributionId, spl_object_id((new AffiliateConversion)->getConnection()));
+
+            if ($attribution === null) {
+                return null;
+            }
+
+            if ($attribution->expiresAt !== null && $occurredAt->greaterThanOrEqualTo($attribution->expiresAt)) {
+                return null;
+            }
+        } else {
+            $attribution = $this->resolveAttribution($cart, $payload);
+        }
+
         $affiliate = $this->resolveAffiliate($payload, $attribution);
 
         if ($affiliate === null && $frozenAttribution === null && ! isset($payload['affiliate_id']) && ! isset($payload['affiliate_code']) && $hasCustomerIdentity) {
-            $programHint = $payload['affiliate_program_id'] ?? $attribution?->affiliateProgramId;
+            $programHint = $payload['affiliate_program_id'] ?? null;
+
+            if ($attribution !== null && $attribution->affiliateProgramId !== null) {
+                $programHint = $attribution->affiliateProgramId;
+            }
             $assignmentRecord = app(CustomerAssignmentReader::class)->activeFor(
                 $customerType,
                 $customerId,
@@ -288,7 +320,12 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
         $subtotalMinor = $this->resolveMinorAmount($payload['subtotal'] ?? null, fn () => $cart !== null ? $cart->subtotal()->getAmount() : 0);
         $totalMinor = $this->resolveMinorAmount($payload['total'] ?? null, fn () => $cart !== null ? $cart->total()->getAmount() : 0);
 
-        $programId = $payload['affiliate_program_id'] ?? $attribution?->affiliateProgramId;
+        $programId = is_string($payload['affiliate_program_id'] ?? null) ? $payload['affiliate_program_id'] : null;
+
+        if ($attribution !== null && $attribution->affiliateProgramId !== null) {
+            $programId = $attribution->affiliateProgramId;
+        }
+
         $policySnapshot = is_string($programId) && $programId !== ''
             ? app(ProgramPolicyReader::class)->effectiveAt($programId, $occurredAt)
             : null;
@@ -369,25 +406,197 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
         $ids = array_values(array_unique([$affiliate->reference->id, ...array_map('strval', array_keys($weights))]));
         $locked = app(ConversionBeneficiaryReader::class)->lock($ids, spl_object_id($connection), includeGlobal: true);
         $affiliate = $locked[$affiliate->reference->id];
-        $pricingContext = $this->buildPricingContext(
-            $affiliate,
-            $payload,
-            $conversionType,
-            $eventType,
-            $customerType,
-            $customerId,
-            is_string($programId) ? $programId : null,
-            $occurredAt,
-        );
-        $primaryResolved = $this->resolveCommission(
-            $affiliate,
-            $eligibleLineBasis ?? $subtotalMinor ?? $totalMinor ?? 0,
-            $payload,
-            $attribution,
-            $policySnapshot,
-            $lineCalculation,
-            $pricingContext,
-        );
+
+        $canonicalLinkId = $attribution?->affiliateLinkId;
+        $linkForEligibility = null;
+
+        if ($frozenAttribution !== null) {
+            $lockedFrozen = $this->attributions->lockFrozen($frozenAttribution->id, spl_object_id($connection));
+
+            if ($lockedFrozen->affiliateId !== $frozenAttribution->affiliateId
+                || $lockedFrozen->affiliateProgramId !== $frozenAttribution->affiliateProgramId
+                || $lockedFrozen->affiliateLinkId !== $frozenAttribution->affiliateLinkId) {
+                throw new InvalidArgumentException('Frozen commission attribution changed during recording.');
+            }
+
+            $attribution = $lockedFrozen;
+
+            $linkForEligibility = is_string($programId) && $programId !== ''
+                ? $this->matchingLinkId($lockedFrozen->affiliateLinkId, $programId, $affiliate->reference->id, spl_object_id($connection))
+                : null;
+
+            if ($linkForEligibility === false) {
+                return null;
+            }
+        } elseif ($attribution !== null) {
+            $lockedAttribution = $explicitAttribution
+                ? $this->attributions->lockForConversionById($attribution->id, spl_object_id($connection))
+                : $this->attributions->lockForConversion($attribution->id, spl_object_id($connection));
+
+            if ($lockedAttribution === null) {
+                return null;
+            }
+
+            if ($lockedAttribution->expiresAt !== null && $occurredAt->greaterThanOrEqualTo($lockedAttribution->expiresAt)) {
+                return null;
+            }
+
+            if ($lockedAttribution->affiliateId !== $attribution->affiliateId
+                || $lockedAttribution->affiliateProgramId !== $attribution->affiliateProgramId
+                || $lockedAttribution->affiliateLinkId !== $attribution->affiliateLinkId
+                || $lockedAttribution->ownerType !== $affiliate->reference->ownerType
+                || $lockedAttribution->ownerId !== $affiliate->reference->ownerId) {
+                return null;
+            }
+
+            $suppliedProgramId = is_string($payload['affiliate_program_id'] ?? null) && $payload['affiliate_program_id'] !== ''
+                ? $payload['affiliate_program_id'] : null;
+
+            if ($suppliedProgramId !== null && $suppliedProgramId !== $lockedAttribution->affiliateProgramId) {
+                throw new InvalidArgumentException('Conversion program must match the persisted attribution.');
+            }
+
+            $suppliedLinkId = $payload['affiliate_link_id'] ?? null;
+
+            if ($suppliedLinkId !== null && (string) $suppliedLinkId !== (string) $lockedAttribution->affiliateLinkId) {
+                throw new InvalidArgumentException('Conversion link must match the persisted attribution.');
+            }
+
+            $attribution = $lockedAttribution;
+
+            $linkForEligibility = is_string($programId) && $programId !== ''
+                ? $this->matchingLinkId($lockedAttribution->affiliateLinkId, $programId, $affiliate->reference->id, spl_object_id($connection))
+                : null;
+
+            if ($linkForEligibility === false) {
+                return null;
+            }
+        } elseif (array_key_exists('affiliate_link_id', $payload) && $payload['affiliate_link_id'] !== null) {
+            $standaloneLinkId = $payload['affiliate_link_id'];
+
+            if (! is_string($standaloneLinkId) || ! Str::isUuid($standaloneLinkId)) {
+                throw new InvalidArgumentException('Invalid conversion link identity.');
+            }
+
+            $reference = app(TrackingLinkReader::class)->lockProgramReference($standaloneLinkId, spl_object_id($connection));
+
+            if ($reference === null || $reference->affiliateId !== $affiliate->reference->id) {
+                throw new InvalidArgumentException('Conversion link does not belong to its affiliate.');
+            }
+
+            if ($reference->deactivatedAt !== null) {
+                throw new InvalidArgumentException('Conversion link is inactive.');
+            }
+
+            if ($reference->programId !== null) {
+                if ($programId !== null && $programId !== '' && $programId !== $reference->programId) {
+                    throw new InvalidArgumentException('Conversion program must match the persisted tracking link.');
+                }
+
+                $programId = $reference->programId;
+                $policySnapshot = app(ProgramPolicyReader::class)->effectiveAt($programId, $occurredAt);
+                $maturityDays = $policySnapshot !== null && $policySnapshot->maturityDays !== null
+                    ? $policySnapshot->maturityDays
+                    : max(0, (int) config('affiliates.payouts.maturity_days', 30));
+
+                if ($payloadLines !== []) {
+                    $lineCalculation = $this->lineBasis->calculate(
+                        $payloadLines,
+                        max(0, (int) ($payload['order_discount_minor'] ?? 0)),
+                        max(0, (int) ($payload['order_shipping_minor'] ?? 0)),
+                        $this->linePricingOptions($payload, $policySnapshot),
+                    );
+                    $eligibleLineBasis = $lineCalculation['eligible_basis_minor'];
+                }
+            }
+
+            $canonicalLinkId = $standaloneLinkId;
+            $linkForEligibility = $programId !== null && $programId !== '' && $reference->programId === $programId
+                ? $standaloneLinkId : null;
+        }
+
+        if ($frozenAttribution === null && $customerAssignment === null && $attribution !== null) {
+            $weights = $this->attributionModel->distribute(
+                $this->touchpoints->distributionTouches((string) $attribution->id),
+            );
+
+            if ($weights === []) {
+                $weights = [$affiliate->reference->id => 1.0];
+            }
+
+            if (array_diff(array_map('strval', array_keys($weights)), array_keys($locked)) !== []) {
+                return null;
+            }
+        }
+
+        $channel = $payload['channel'] ?? $attribution?->channel;
+
+        if (is_string($programId) && $programId !== '') {
+            $checkEligibility = function (string $beneficiaryKey, ?string $linkId) use ($connection, $locked, $occurredAt, $programId): void {
+                $beneficiary = $locked[$beneficiaryKey] ?? null;
+                $owner = OwnerContext::fromTypeAndId($beneficiary?->reference->ownerType, $beneficiary?->reference->ownerId);
+
+                OwnerContext::withOwner($owner, function () use ($beneficiaryKey, $connection, $linkId, $occurredAt, $programId): void {
+                    $this->programs->lockEligibleForTracking(
+                        $beneficiaryKey,
+                        $programId,
+                        spl_object_id($connection),
+                        $occurredAt,
+                        $linkId,
+                    );
+                });
+            };
+
+            try {
+                $checkEligibility($affiliate->reference->id, $linkForEligibility);
+            } catch (AuthorizationException) {
+                return null;
+            }
+
+            foreach ($weights as $beneficiaryId => $weight) {
+                $beneficiaryKey = (string) $beneficiaryId;
+
+                if ($beneficiaryKey === $affiliate->reference->id) {
+                    continue;
+                }
+
+                try {
+                    $checkEligibility($beneficiaryKey, null);
+                } catch (AuthorizationException) {
+                    if ((float) $weight > 0.0) {
+                        return null;
+                    }
+
+                    unset($weights[$beneficiaryId]);
+                }
+            }
+        }
+
+        $pricingOwner = OwnerContext::fromTypeAndId($affiliate->reference->ownerType, $affiliate->reference->ownerId);
+
+        [$pricingContext, $primaryResolved] = OwnerContext::withOwner($pricingOwner, function () use ($affiliate, $attribution, $conversionType, $customerId, $customerType, $eligibleLineBasis, $eventType, $lineCalculation, $occurredAt, $payload, $policySnapshot, $programId, $subtotalMinor, $totalMinor): array {
+            $pricingContext = $this->buildPricingContext(
+                $affiliate,
+                $payload,
+                $conversionType,
+                $eventType,
+                $customerType,
+                $customerId,
+                is_string($programId) ? $programId : null,
+                $occurredAt,
+            );
+            $primaryResolved = $this->resolveCommission(
+                $affiliate,
+                $eligibleLineBasis ?? $subtotalMinor ?? $totalMinor ?? 0,
+                $payload,
+                $attribution,
+                $policySnapshot,
+                $lineCalculation,
+                $pricingContext,
+            );
+
+            return [$pricingContext, $primaryResolved];
+        });
 
         $weightKeys = array_map(static fn (mixed $key): string => (string) $key, array_keys($weights));
         $weightValues = array_map(static fn (mixed $weight): float => max(0.0, (float) $weight), array_values($weights));
@@ -468,7 +677,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
 
             $owner = OwnerContext::fromTypeAndId($ownerType, $ownerId);
 
-            $outcome = OwnerContext::withOwner($owner, function () use ($idempotencyKey, $affiliate, $subtotalMinor, $totalMinor, $payload, $attribution, $beneficiary, $weight, $affiliateId, $portionRevenue, $conversionType, $eventType, $externalReference, $channel, $autoApprove, $statusEnum, $explicitIdempotencyKey, $cart, $ownerType, $ownerId, $lineCalculation, $eligibleLineBasis, $policySnapshot, $occurredAt, $customerAssignment, $frozenAttribution, $maturityDays, $primaryResolved, $portionCommissionsByAffiliate, $portionLinesByAffiliate, $portionBasisByAffiliate, $commissionWeights, $weightValues, $weightIndices, $pricingContext, $customerType, $customerId, $programId, $eventKey, $payloadHash, $weightKeys): array {
+            $outcome = OwnerContext::withOwner($owner, function () use ($idempotencyKey, $affiliate, $subtotalMinor, $totalMinor, $payload, $attribution, $beneficiary, $weight, $affiliateId, $portionRevenue, $conversionType, $eventType, $externalReference, $channel, $autoApprove, $statusEnum, $explicitIdempotencyKey, $cart, $ownerType, $ownerId, $lineCalculation, $eligibleLineBasis, $policySnapshot, $occurredAt, $customerAssignment, $frozenAttribution, $maturityDays, $primaryResolved, $portionCommissionsByAffiliate, $portionLinesByAffiliate, $portionBasisByAffiliate, $commissionWeights, $weightValues, $weightIndices, $pricingContext, $customerType, $customerId, $programId, $eventKey, $payloadHash, $weightKeys, $canonicalLinkId): array {
                 $existing = AffiliateConversion::query()->forOwner(includeGlobal: true)
                     ->where('idempotency_key', $idempotencyKey)->first();
 
@@ -504,8 +713,8 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
                     'affiliate_id' => $affiliateId,
                     'affiliate_code' => $beneficiary->code,
                     'affiliate_attribution_id' => $attribution?->id,
-                    'affiliate_link_id' => $payload['affiliate_link_id'] ?? $attribution?->affiliateLinkId,
-                    'affiliate_program_id' => $payload['affiliate_program_id'] ?? $attribution?->affiliateProgramId,
+                    'affiliate_link_id' => (string) $beneficiary->reference->id === (string) $affiliate->reference->id ? $canonicalLinkId : null,
+                    'affiliate_program_id' => $programId,
                     'program_policy_version_id' => $policySnapshot?->id,
                     'customer_assignment_id' => $customerAssignment?->id,
                     'customer_type' => $customerType,
@@ -821,6 +1030,21 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
         }
     }
 
+    private function matchingLinkId(?string $linkId, ?string $programId, string $affiliateId, int $connectionIdentity): string | false | null
+    {
+        if ($linkId === null || $linkId === '' || $programId === null || $programId === '') {
+            return null;
+        }
+
+        $reference = app(TrackingLinkReader::class)->lockProgramReference($linkId, $connectionIdentity);
+
+        if ($reference === null || $reference->affiliateId !== $affiliateId || $reference->deactivatedAt !== null) {
+            return false;
+        }
+
+        return $reference->programId === $programId ? $linkId : null;
+    }
+
     /** @param array<string, mixed> $payload */
     private function attributionReason(array $payload, ?AttributionConversionRecord $attribution, ?AttributionConversionRecord $frozenAttribution, ?CustomerAssignmentRecord $customerAssignment): string
     {
@@ -912,7 +1136,11 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
             ];
         }
 
-        $programId = $payload['affiliate_program_id'] ?? $attribution?->affiliateProgramId;
+        $programId = is_string($payload['affiliate_program_id'] ?? null) ? $payload['affiliate_program_id'] : null;
+
+        if ($attribution !== null && $attribution->affiliateProgramId !== null) {
+            $programId = $attribution->affiliateProgramId;
+        }
 
         if ($programId) {
             $at = $payload['occurred_at'] ?? null;
@@ -1126,9 +1354,15 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
             throw new InvalidArgumentException('Invalid attribution identity.');
         }
 
+        $cartIdentifier = $cart?->getIdentifier();
+
+        if ($attributionId === null && ($cartIdentifier === null || $cartIdentifier === '')) {
+            return null;
+        }
+
         return $this->attributions->active(
             $attributionId,
-            $cart?->getIdentifier(),
+            $cartIdentifier,
             $cart?->instance() ?? 'default',
             spl_object_id((new AffiliateConversion)->getConnection()),
         );

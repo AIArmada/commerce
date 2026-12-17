@@ -8,6 +8,7 @@ use AIArmada\Affiliates\Enums\ProgramStatus;
 use AIArmada\Affiliates\Exceptions\FinancialValuationUnavailable;
 use AIArmada\Affiliates\Features\Attribution\Api\CartAttribution;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
+use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Commissions\Models\AffiliateCommissionPromotion;
 use AIArmada\Affiliates\Features\Commissions\Models\AffiliateVolumeTier;
 use AIArmada\Affiliates\Features\Conversions\Actions\RecordAffiliateConversion;
@@ -157,6 +158,13 @@ it('uses the explicit checkout idempotency key for frozen commercial conversions
         'default_commission_rate_basis_points' => 1000,
         'currency' => 'MYR',
     ]);
+    AffiliateProgramMembership::create([
+        'affiliate_id' => (string) $affiliate->getKey(),
+        'program_id' => (string) $program->getKey(),
+        'status' => MembershipStatus::Approved,
+        'applied_at' => CarbonImmutable::now()->subDays(2),
+        'approved_at' => CarbonImmutable::now()->subDay(),
+    ]);
     $cart = app('cart')->getCurrentCart();
     app(CartAttribution::class)->attach((string) $affiliate->getKey(), $cart, [
         'affiliate_program_id' => $program->id,
@@ -258,10 +266,26 @@ it('rejects payload attribution overrides that disagree with the frozen row', fu
         'currency' => 'MYR',
     ]);
 
+    $program = AffiliateProgram::create([
+        'name' => 'Frozen override program',
+        'status' => ProgramStatus::Active,
+        'visibility' => 'public',
+        'requires_approval' => false,
+        'commission_type' => 'percentage',
+        'default_commission_rate_basis_points' => 1000,
+        'currency' => 'MYR',
+    ]);
+    $link = AffiliateLink::create([
+        'affiliate_id' => (string) $affiliate->getKey(),
+        'program_id' => (string) $program->getKey(),
+        'destination_url' => 'https://example.com/product',
+        'tracking_url' => 'https://example.com/go/frozen-override',
+    ]);
+
     $cart = app('cart')->getCurrentCart();
     app(CartAttribution::class)->attach((string) $affiliate->getKey(), $cart, [
-        'affiliate_program_id' => (string) Str::uuid(),
-        'affiliate_link_id' => (string) Str::uuid(),
+        'affiliate_program_id' => (string) $program->getKey(),
+        'affiliate_link_id' => (string) $link->getKey(),
     ]);
     $cart->add('frozen-override-item', 'Ticket registration', 100.00, 1);
     $attribution = AffiliateAttribution::query()
@@ -384,8 +408,17 @@ it('does not consume a promotion twice when a conversion is replayed', function 
         'ends_at' => now()->addDay(),
         'max_uses' => 3,
     ]);
+    AffiliateProgramMembership::create([
+        'affiliate_id' => (string) $affiliate->getKey(),
+        'program_id' => (string) $program->getKey(),
+        'status' => MembershipStatus::Approved,
+        'applied_at' => CarbonImmutable::now()->subDays(2),
+        'approved_at' => CarbonImmutable::now()->subDay(),
+    ]);
     $cart = app('cart')->getCurrentCart();
-    app(CartAttribution::class)->attach((string) $affiliate->getKey(), $cart);
+    app(CartAttribution::class)->attach((string) $affiliate->getKey(), $cart, [
+        'affiliate_program_id' => (string) $program->getKey(),
+    ]);
     $cart->add('promo-retry-item', 'Order item', 10.00, 1);
     $payload = [
         'affiliate_id' => $affiliate->id,
@@ -533,6 +566,13 @@ it('defers mixed-currency commission posting atomically and replays accepted obl
         'currency' => 'USD',
     ]);
     $at = CarbonImmutable::parse('2026-06-20 12:00:00');
+    AffiliateProgramMembership::create([
+        'affiliate_id' => (string) $affiliate->getKey(),
+        'program_id' => (string) $program->getKey(),
+        'status' => MembershipStatus::Approved,
+        'applied_at' => $at->subDays(30),
+        'approved_at' => $at->subDay(),
+    ]);
     AffiliateVolumeTier::create([
         'program_id' => $program->id,
         'name' => 'Financial tier',
@@ -566,7 +606,9 @@ it('defers mixed-currency commission posting atomically and replays accepted obl
     }
 
     $cart = app('cart')->getCurrentCart();
-    app(CartAttribution::class)->attach((string) $affiliate->getKey(), $cart);
+    app(CartAttribution::class)->attach((string) $affiliate->getKey(), $cart, [
+        'affiliate_program_id' => (string) $program->getKey(),
+    ]);
     $cart->add('fx-posting-item', 'Order item', 100.00, 1);
     $payload = [
         'affiliate_id' => $affiliate->id,
@@ -640,7 +682,9 @@ it('preserves the engine arbitration winner when policy acceptance is missing', 
     $policies->activate($versionId, CarbonImmutable::now()->subDay());
 
     $cart = app('cart')->getCurrentCart();
-    app(CartAttribution::class)->attach((string) $affiliate->getKey(), $cart);
+    app(CartAttribution::class)->attach((string) $affiliate->getKey(), $cart, [
+        'affiliate_program_id' => (string) $program->getKey(),
+    ]);
     $cart->add('order-policy-item', 'Order policy item', 100.00, 1);
 
     $order = Order::factory()->paid()->create([
@@ -709,7 +753,9 @@ it('posts order commission at policy terms when acceptance precedes the purchase
     }
 
     $cart = app('cart')->getCurrentCart();
-    app(CartAttribution::class)->attach((string) $affiliate->getKey(), $cart);
+    app(CartAttribution::class)->attach((string) $affiliate->getKey(), $cart, [
+        'affiliate_program_id' => (string) $program->getKey(),
+    ]);
     $cart->add('order-policy-accept-item', 'Order policy accept item', 100.00, 1);
 
     $order = Order::factory()->paid()->create([

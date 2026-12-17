@@ -12,5 +12,15 @@ interface AttributionConversionReader
 
     public function forOutcome(string $id, int $connectionIdentity): AttributionConversionRecord;
 
+    public function lockForOutcome(string $id, int $connectionIdentity): AttributionConversionRecord;
+
+    public function lockForConversion(string $id, int $connectionIdentity): ?AttributionConversionRecord;
+
+    public function forConversion(string $id, int $connectionIdentity): ?AttributionConversionRecord;
+
+    public function lockForConversionById(string $id, int $connectionIdentity): ?AttributionConversionRecord;
+
+    public function lockFrozen(string $id, int $connectionIdentity): AttributionConversionRecord;
+
     public function evidence(string $id, ?string $ownerType, ?string $ownerId, int $connectionIdentity): ?AttributionEvidence;
 }

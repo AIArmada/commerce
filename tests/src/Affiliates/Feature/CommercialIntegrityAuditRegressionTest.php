@@ -107,6 +107,7 @@ function auditOrder(string $number, array $items, array $metadata = [], array $o
 test('mixed-rate orders price each line with its matched rule and refund from the original line', function (): void {
     $program = auditProgram('audit-mixed');
     $affiliate = auditAffiliate('AUD001');
+    auditMembership($affiliate, $program);
 
     AffiliateCommissionRule::create([
         'program_id' => (string) $program->getKey(),
@@ -125,7 +126,9 @@ test('mixed-rate orders price each line with its matched rule and refund from th
     ]);
 
     $cart = app('cart')->getCurrentCart();
-    app(CartAttribution::class)->attach((string) $affiliate->getKey(), $cart);
+    app(CartAttribution::class)->attach((string) $affiliate->getKey(), $cart, [
+        'affiliate_program_id' => (string) $program->getKey(),
+    ]);
     $cart->add('audit-item', 'Audit item', 10.00, 1);
     $order->forceFill(['metadata' => [
         'cart_id' => $cart->getId(),
@@ -162,6 +165,14 @@ test('delayed events keep the frozen policy version effective at occurrence time
     $admin->activate($v1, CarbonImmutable::parse('2026-01-01T00:00:00Z'));
     $v2 = $admin->createDraft((string) $program->getKey(), ['commission_type' => 'percentage', 'commission_value' => 3000]);
     $admin->activate($v2, CarbonImmutable::parse('2026-07-01T00:00:00Z'));
+
+    AffiliateProgramMembership::create([
+        'affiliate_id' => (string) $affiliate->getKey(),
+        'program_id' => (string) $program->getKey(),
+        'status' => MembershipStatus::Approved,
+        'applied_at' => CarbonImmutable::parse('2025-12-01T00:00:00Z'),
+        'approved_at' => CarbonImmutable::parse('2025-12-15T00:00:00Z'),
+    ]);
 
     $cart = app('cart')->getCurrentCart();
     $data = app(CartConversionRecording::class)->record($cart, [
@@ -219,7 +230,13 @@ test('acceptance must precede the conversion event and require membership', func
     expect(fn () => $admin->accept((string) $program->getKey(), $versionId, (string) $affiliate->getKey(), (string) $affiliate->getKey(), 'portal'))
         ->toThrow(LogicException::class);
 
-    auditMembership($affiliate, $program);
+    AffiliateProgramMembership::create([
+        'affiliate_id' => (string) $affiliate->getKey(),
+        'program_id' => (string) $program->getKey(),
+        'status' => MembershipStatus::Approved,
+        'applied_at' => CarbonImmutable::now()->subDays(32),
+        'approved_at' => CarbonImmutable::now()->subDays(31),
+    ]);
     $admin->accept((string) $program->getKey(), $versionId, (string) $affiliate->getKey(), (string) $affiliate->getKey(), 'portal');
 
     $cart = app('cart')->getCurrentCart();
@@ -247,6 +264,8 @@ test('untrusted payload line pricing cannot override the accepted policy', funct
         'line_pricing' => ['excluded' => ['skus' => ['BLOCKED-SKU']]],
     ]);
     $admin->activate($versionId, CarbonImmutable::now()->subDay());
+
+    auditMembership($affiliate, $program);
 
     $cart = app('cart')->getCurrentCart();
     $data = app(CartConversionRecording::class)->record($cart, [
@@ -394,6 +413,9 @@ test('multi-touch line allocations conserve both beneficiary totals and line tot
     $distribution->shouldReceive('distribute')->andReturn([(string) $first->getKey() => 0.5, (string) $second->getKey() => 0.5]);
     app()->instance(AttributionDistribution::class, $distribution);
 
+    auditMembership($first, $program);
+    auditMembership($second, $program);
+
     $cart = app('cart')->getCurrentCart();
     app(CartConversionRecording::class)->record($cart, [
         'affiliate_id' => (string) $first->getKey(),
@@ -474,6 +496,8 @@ test('accepted policy blocks configured and direct approval until qualification 
     $admin->activate($version, CarbonImmutable::now()->subDays(10));
     config()->set('affiliates.commissions.default_status', 'approved');
 
+    auditMembership($affiliate, $program);
+
     $data = app(CartConversionRecording::class)->record(app('cart')->getCurrentCart(), [
         'affiliate_id' => (string) $affiliate->getKey(),
         'affiliate_program_id' => (string) $program->getKey(),
@@ -506,6 +530,7 @@ test('accepted policy blocks configured and direct approval until qualification 
 test('line replay verifies pricing inputs and stored line allocations independently of the snapshot hash', function (): void {
     $program = auditProgram('audit-replay-pricing');
     $affiliate = auditAffiliate('AUD-REPLAY-PRICING');
+    auditMembership($affiliate, $program);
     $data = app(CartConversionRecording::class)->record(app('cart')->getCurrentCart(), [
         'affiliate_id' => (string) $affiliate->getKey(),
         'affiliate_program_id' => (string) $program->getKey(),
@@ -550,6 +575,8 @@ test('uplines inherit qualification and cannot mature ahead of the original conv
     ]);
     $now = CarbonImmutable::now()->startOfSecond();
     $admin->activate($version, $now->subDays(10));
+
+    auditMembership($child, $program);
 
     $data = app(CartConversionRecording::class)->record(app('cart')->getCurrentCart(), [
         'affiliate_id' => $child->id,
@@ -598,6 +625,8 @@ test('replaying an allocation that excludes the primary affiliate does not consu
         'max_uses' => 2,
         'current_uses' => 0,
     ]);
+    auditMembership($primary, $program);
+    auditMembership($winner, $program);
     $recording = app(CartConversionRecording::class);
     $cart = app('cart')->getCurrentCart();
     $payload = [

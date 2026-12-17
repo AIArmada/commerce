@@ -6,12 +6,15 @@ namespace AIArmada\Affiliates\Features\Attribution\Actions;
 
 use AIArmada\Affiliates\Data\AffiliateAttributionData;
 use AIArmada\Affiliates\Features\Attribution\Api\AttributionActivity;
+use AIArmada\Affiliates\Features\Attribution\Api\TrackingLinkReader;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use AIArmada\Affiliates\Features\Attribution\Queries\ReadAttributions;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
+use AIArmada\Affiliates\Features\Programs\Api\TrackingProgramGuard;
 use AIArmada\Affiliates\Support\IpHasher;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
 use LogicException;
 use RuntimeException;
 
@@ -19,6 +22,7 @@ final readonly class TouchAffiliateAttribution implements AttributionActivity
 {
     public function __construct(
         private ReadAttributions $affiliateLookup,
+        private TrackingProgramGuard $programs,
     ) {}
 
     public function touch(string $cookieValue, array $context = []): ?AffiliateAttributionData
@@ -50,7 +54,13 @@ final readonly class TouchAffiliateAttribution implements AttributionActivity
                 return null;
             }
 
-            $this->fillAttribution($locked, $this->buildTouchPayload($locked, $context));
+            $expiresAt = $this->resolveTouchExpiry($locked, $affiliate->reference->id, spl_object_id($locked->getConnection()));
+
+            if ($expiresAt === false) {
+                return null;
+            }
+
+            $this->fillAttribution($locked, $this->buildTouchPayload($locked, $context, $expiresAt));
 
             $now = CarbonImmutable::now();
             $locked->last_seen_at = $now;
@@ -71,13 +81,62 @@ final readonly class TouchAffiliateAttribution implements AttributionActivity
             throw new LogicException('Passive landing attribution requires the caller transaction.');
         }
 
+        $preview = AffiliateAttribution::ownerScopeConfig()->enabled
+            ? OwnerWriteGuard::findOrFailForOwner(AffiliateAttribution::class, $attributionId)
+            : AffiliateAttribution::query()->whereKey($attributionId)->firstOrFail();
+
+        $affiliate = app(AffiliateProfileReader::class)->lock($preview->affiliate_id, spl_object_id($connection));
+
+        if ($affiliate === null || ! $affiliate->canBeAttributed) {
+            throw new RuntimeException('Only active landing attributions can be touched passively.');
+        }
+
         $attribution = AffiliateAttribution::ownerScopeConfig()->enabled
             ? OwnerWriteGuard::findOrFailForOwner(AffiliateAttribution::class, $attributionId, lockForUpdate: true)
             : AffiliateAttribution::query()->whereKey($attributionId)->lockForUpdate()->firstOrFail();
 
+        if ($attribution->affiliate_id !== $preview->affiliate_id
+            || $attribution->affiliate_program_id !== $preview->affiliate_program_id
+            || $attribution->affiliate_link_id !== $preview->affiliate_link_id) {
+            throw new RuntimeException('Only active landing attributions can be touched passively.');
+        }
+
         if ($attribution->attribution_type !== 'landing'
             || ($attribution->expires_at !== null && $attribution->expires_at->lessThanOrEqualTo(CarbonImmutable::now()))) {
             throw new RuntimeException('Only active landing attributions can be touched passively.');
+        }
+
+        if ($attribution->affiliate_program_id !== null && $attribution->affiliate_program_id !== '') {
+            $linkForEligibility = $this->matchingLinkId($attribution->affiliate_link_id, (string) $attribution->affiliate_program_id, $attribution->affiliate_id, spl_object_id($connection));
+
+            if ($linkForEligibility === false) {
+                throw new RuntimeException('Only active landing attributions can be touched passively.');
+            }
+
+            try {
+                $cookieDays = $this->programs->lockEligibleForTracking(
+                    $attribution->affiliate_id,
+                    (string) $attribution->affiliate_program_id,
+                    spl_object_id($connection),
+                    CarbonImmutable::now(),
+                    $linkForEligibility,
+                );
+            } catch (AuthorizationException) {
+                throw new RuntimeException('Only active landing attributions can be touched passively.');
+            }
+
+            if ($cookieDays !== null) {
+                $base = $attribution->last_referred_at ?? $attribution->first_seen_at ?? CarbonImmutable::now();
+                $bound = CarbonImmutable::instance($base)->addDays($cookieDays);
+                $existing = $attribution->expires_at !== null ? CarbonImmutable::instance($attribution->expires_at) : null;
+                $candidate = $existing !== null && $existing->lessThan($bound) ? $existing : $bound;
+
+                if (! $candidate->greaterThan(CarbonImmutable::now())) {
+                    throw new RuntimeException('Only active landing attributions can be touched passively.');
+                }
+
+                $attribution->expires_at = $candidate;
+            }
         }
 
         $now = CarbonImmutable::now();
@@ -89,15 +148,68 @@ final readonly class TouchAffiliateAttribution implements AttributionActivity
         }
     }
 
+    private function matchingLinkId(?string $linkId, ?string $programId, string $affiliateId, int $connectionIdentity): string | false | null
+    {
+        if ($linkId === null || $linkId === '' || $programId === null || $programId === '') {
+            return null;
+        }
+
+        $reference = app(TrackingLinkReader::class)->lockProgramReference($linkId, $connectionIdentity);
+
+        if ($reference === null || $reference->affiliateId !== $affiliateId || $reference->deactivatedAt !== null) {
+            return false;
+        }
+
+        return $reference->programId === $programId ? $linkId : null;
+    }
+
+    private function resolveTouchExpiry(AffiliateAttribution $attribution, string $affiliateId, int $connectionIdentity): CarbonImmutable | false | null
+    {
+        $programId = $attribution->affiliate_program_id;
+
+        if ($programId === null || $programId === '') {
+            $ttl = (int) config('affiliates.tracking.attribution_ttl_days', 30);
+
+            return $ttl > 0 ? CarbonImmutable::now()->addDays($ttl) : null;
+        }
+
+        $linkForEligibility = $this->matchingLinkId($attribution->affiliate_link_id, (string) $programId, $affiliateId, $connectionIdentity);
+
+        if ($linkForEligibility === false) {
+            return false;
+        }
+
+        try {
+            $cookieDays = $this->programs->lockEligibleForTracking(
+                $affiliateId,
+                (string) $programId,
+                $connectionIdentity,
+                CarbonImmutable::now(),
+                $linkForEligibility,
+            );
+        } catch (AuthorizationException) {
+            return false;
+        }
+
+        $existing = $attribution->expires_at !== null ? CarbonImmutable::instance($attribution->expires_at) : null;
+
+        if ($cookieDays === null) {
+            return $existing;
+        }
+
+        $base = $attribution->last_referred_at ?? $attribution->first_seen_at ?? CarbonImmutable::now();
+        $bound = CarbonImmutable::instance($base)->addDays($cookieDays);
+        $candidate = $existing !== null && $existing->lessThan($bound) ? $existing : $bound;
+
+        return $candidate->greaterThan(CarbonImmutable::now()) ? $candidate : false;
+    }
+
     /**
      * @param  array<string, mixed>  $context
      * @return array<string, mixed>
      */
-    private function buildTouchPayload(AffiliateAttribution $attribution, array $context): array
+    private function buildTouchPayload(AffiliateAttribution $attribution, array $context, ?CarbonImmutable $expiresAt): array
     {
-        $ttl = (int) config('affiliates.tracking.attribution_ttl_days', 30);
-        $expiresAt = $ttl > 0 ? CarbonImmutable::now()->addDays($ttl) : null;
-
         $payload = [
             'cart_identifier' => $context['cart_identifier'] ?? $attribution->cart_identifier,
             'cart_instance' => $context['cart_instance'] ?? $attribution->cart_instance,

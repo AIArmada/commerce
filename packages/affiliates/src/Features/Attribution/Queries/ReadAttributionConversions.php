@@ -61,6 +61,66 @@ final readonly class ReadAttributionConversions implements AttributionConversion
         return $this->record($row);
     }
 
+    public function lockForOutcome(string $id, int $connectionIdentity): AttributionConversionRecord
+    {
+        $this->assertConnection($connectionIdentity);
+        $this->assertId($id);
+
+        $row = OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled
+            ? OwnerWriteGuard::findOrFailForOwner(AffiliateAttribution::class, $id, lockForUpdate: true)
+            : AffiliateAttribution::query()->lockForUpdate()->findOrFail($id);
+
+        return $this->record($row);
+    }
+
+    public function lockForConversion(string $id, int $connectionIdentity): ?AttributionConversionRecord
+    {
+        $this->assertConnection($connectionIdentity);
+
+        if (! Str::isUuid($id)) {
+            return null;
+        }
+
+        $row = AffiliateAttribution::query()->active()->forOwner(includeGlobal: true)
+            ->whereKey($id)->lockForUpdate()->first();
+
+        return $row === null ? null : $this->record($row);
+    }
+
+    public function forConversion(string $id, int $connectionIdentity): ?AttributionConversionRecord
+    {
+        $this->assertConnection($connectionIdentity);
+
+        if (! Str::isUuid($id)) {
+            return null;
+        }
+
+        $row = AffiliateAttribution::query()->forOwner(includeGlobal: true)->whereKey($id)->first();
+
+        return $row === null ? null : $this->record($row);
+    }
+
+    public function lockForConversionById(string $id, int $connectionIdentity): ?AttributionConversionRecord
+    {
+        $this->assertConnection($connectionIdentity);
+
+        if (! Str::isUuid($id)) {
+            return null;
+        }
+
+        $row = AffiliateAttribution::query()->forOwner(includeGlobal: true)->whereKey($id)->lockForUpdate()->first();
+
+        return $row === null ? null : $this->record($row);
+    }
+
+    public function lockFrozen(string $id, int $connectionIdentity): AttributionConversionRecord
+    {
+        $this->assertConnection($connectionIdentity);
+        $this->assertId($id);
+
+        return $this->record(AffiliateAttribution::query()->forOwner()->lockForUpdate()->findOrFail($id));
+    }
+
     public function evidence(string $id, ?string $ownerType, ?string $ownerId, int $connectionIdentity): ?AttributionEvidence
     {
         $this->assertConnection($connectionIdentity);

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Affiliates\Enums\MembershipStatus;
 use AIArmada\Affiliates\Enums\ProgramStatus;
 use AIArmada\Affiliates\Features\Conversions\Api\AuthoritativeConversionSource;
 use AIArmada\Affiliates\Features\Conversions\Api\CartConversionRecording;
@@ -16,6 +17,7 @@ use AIArmada\Affiliates\Features\Conversions\States\PendingConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicyAdministration;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
+use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
 use AIArmada\Affiliates\States\Active;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
@@ -55,6 +57,15 @@ function secondAuditProgram(string $slug, array $terms): array
 
 function secondAuditRecord(Affiliate $affiliate, AffiliateProgram $program, string $reference): AffiliateConversion
 {
+    AffiliateProgramMembership::query()->createOrFirst([
+        'affiliate_id' => (string) $affiliate->getKey(),
+        'program_id' => (string) $program->getKey(),
+    ], [
+        'status' => MembershipStatus::Approved,
+        'applied_at' => CarbonImmutable::now()->subDays(2),
+        'approved_at' => CarbonImmutable::now()->subDay(),
+    ]);
+
     $cart = app('cart')->getCurrentCart();
     $data = app(CartConversionRecording::class)->record($cart, [
         'affiliate_id' => (string) $affiliate->getKey(),

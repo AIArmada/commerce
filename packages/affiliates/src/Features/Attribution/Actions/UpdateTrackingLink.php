@@ -12,6 +12,7 @@ use AIArmada\Affiliates\Features\Programs\Api\TrackingProgramGuard;
 use AIArmada\Links\Actions\UpdateLink;
 use AIArmada\Links\LinksServiceProvider;
 use AIArmada\Links\Models\Link;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Validator;
@@ -51,8 +52,9 @@ final readonly class UpdateTrackingLink
                     || (array_key_exists('destination_url', $updates) && $updates['destination_url'] !== $link->destination_url))) {
                 throw new InvalidArgumentException('An issued external referral cannot change its program or destination.');
             }
-            if (isset($updates['program_id'])) {
+            if (isset($updates['program_id']) && $updates['program_id'] !== $link->program_id) {
                 $this->programs->lockForTracking($updates['program_id'], spl_object_id($link->getConnection()));
+                $this->programs->lockEligibleForTracking($affiliate->reference->id, $updates['program_id'], spl_object_id($link->getConnection()), CarbonImmutable::now());
             }
             if (! $affiliate->commercial) {
                 unset($updates['destination_url']);

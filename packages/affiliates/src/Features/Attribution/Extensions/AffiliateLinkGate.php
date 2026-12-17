@@ -8,9 +8,11 @@ use AIArmada\Affiliates\Features\Attribution\Api\ExternalReferralAuthorization;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateAccessGuard;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateLifecycleReader;
+use AIArmada\Affiliates\Features\Programs\Api\TrackingProgramGuard;
 use AIArmada\CommerceSupport\Support\OwnerScope;
 use AIArmada\Links\Contracts\LinkGateInterface;
 use AIArmada\Links\Data\LinkGateContext;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 
 if (! \interface_exists(LinkGateInterface::class)) {
@@ -49,7 +51,20 @@ final class AffiliateLinkGate implements LinkGateInterface
             return 'link_unknown';
         }
 
-        return ! $affiliateLink->isEnabled() || ! $affiliate->canBeAttributed
-            ? 'affiliate_link_inactive' : null;
+        if (! $affiliateLink->isEnabled() || ! $affiliate->canBeAttributed) {
+            return 'affiliate_link_inactive';
+        }
+
+        if ($affiliateLink->program_id !== null
+            && ! app(TrackingProgramGuard::class)->isEligibleForTracking(
+                (string) $affiliateLink->affiliate_id,
+                (string) $affiliateLink->program_id,
+                CarbonImmutable::now(),
+                (string) $affiliateLink->getKey(),
+            )) {
+            return 'affiliate_link_inactive';
+        }
+
+        return null;
     }
 }

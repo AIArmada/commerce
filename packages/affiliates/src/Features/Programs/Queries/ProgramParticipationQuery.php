@@ -41,7 +41,7 @@ final readonly class ProgramParticipationQuery implements ProgramParticipationRe
 
         if ($membership === null || ! $membership->isActive() || $membership->approved_at === null
             || $membership->approved_at->gt($occurredAt)
-            || ($membership->expires_at !== null && $membership->expires_at->lt($occurredAt))
+            || ($membership->expires_at !== null && ! $membership->expires_at->greaterThan($occurredAt))
             || $grant->created_at === null || $grant->created_at->gt($occurredAt)
             || ($grant->expires_at !== null && $grant->expires_at->lte($occurredAt))) {
             throw new AuthorizationException('Program participation requires an approved membership and grant at the event occurrence.');
