@@ -24,6 +24,7 @@ use AIArmada\Events\Features\Venues\Models\FacilityType;
 use AIArmada\Events\Features\Venues\Models\Venue;
 use AIArmada\Events\Features\Venues\Models\VenueSpace;
 use Illuminate\Database\DatabaseTransactionsManager;
+use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Database\Events\TransactionCommitted;
 use Illuminate\Database\Events\TransactionCommitting;
 use Illuminate\Database\QueryException;
@@ -623,6 +624,46 @@ it('serializes location deletion and facility writers and preserves native commi
             } finally {
                 DB::setDefaultConnection('events_location_first');
             }
+
+            $beginFailure = EventLocation::factory()->create(['event_id' => $event->id]);
+            $beginDependent = EventFacility::factory()->create([
+                'event_id' => $event->id,
+                'event_location_id' => $beginFailure->id,
+                'facility_type_id' => $type->id,
+            ]);
+            $failBeginningLevel = 1;
+            app('events')->listen(TransactionBeginning::class, static function (TransactionBeginning $beginning) use ($first, &$failBeginningLevel): void {
+                if ($beginning->connection === $first && $first->transactionLevel() === $failBeginningLevel) {
+                    throw new RuntimeException('Transaction beginning failed.');
+                }
+            });
+
+            expect(fn () => $beginFailure->delete())->toThrow(RuntimeException::class, 'Transaction beginning failed.')
+                ->and($first->transactionLevel())->toBe(0)
+                ->and($beginFailure->exists)->toBeTrue()
+                ->and(EventLocation::query()->whereKey($beginFailure)->exists())->toBeTrue()
+                ->and(EventFacility::query()->whereKey($beginDependent)->exists())->toBeTrue();
+
+            $failBeginningLevel = 2;
+            $first->beginTransaction();
+
+            try {
+                expect(fn () => $beginFailure->delete())->toThrow(RuntimeException::class, 'Transaction beginning failed.')
+                    ->and($first->transactionLevel())->toBe(1)
+                    ->and($beginFailure->exists)->toBeTrue()
+                    ->and(EventLocation::query()->whereKey($beginFailure)->exists())->toBeTrue()
+                    ->and(EventFacility::query()->whereKey($beginDependent)->exists())->toBeTrue();
+            } finally {
+                $failBeginningLevel = 0;
+
+                if ($first->transactionLevel() > 0) {
+                    $first->rollBack();
+                }
+            }
+
+            expect($beginFailure->delete())->toBeTrue()
+                ->and($first->transactionLevel())->toBe(0)
+                ->and(EventFacility::query()->whereKey($beginDependent)->exists())->toBeFalse();
 
             $retry = EventLocation::factory()->create(['event_id' => $event->id]);
             $afterCommitCalls = 0;
