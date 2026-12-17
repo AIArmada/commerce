@@ -87,6 +87,32 @@ final readonly class ReadAttributionConversions implements AttributionConversion
         return $row === null ? null : $this->record($row);
     }
 
+    public function forConversion(string $id, int $connectionIdentity): ?AttributionConversionRecord
+    {
+        $this->assertConnection($connectionIdentity);
+
+        if (! Str::isUuid($id)) {
+            return null;
+        }
+
+        $row = AffiliateAttribution::query()->withoutOwnerScope()->whereKey($id)->first();
+
+        return $row === null ? null : $this->record($row);
+    }
+
+    public function lockForConversionById(string $id, int $connectionIdentity): ?AttributionConversionRecord
+    {
+        $this->assertConnection($connectionIdentity);
+
+        if (! Str::isUuid($id)) {
+            return null;
+        }
+
+        $row = AffiliateAttribution::query()->withoutOwnerScope()->whereKey($id)->lockForUpdate()->first();
+
+        return $row === null ? null : $this->record($row);
+    }
+
     public function lockFrozen(string $id, int $connectionIdentity): AttributionConversionRecord
     {
         $this->assertConnection($connectionIdentity);

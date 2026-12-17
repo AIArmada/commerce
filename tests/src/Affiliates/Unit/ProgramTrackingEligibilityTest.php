@@ -1966,6 +1966,161 @@ test('link-derived program cannot consume a programless customer assignment', fu
         ->and(AffiliateCustomerAssignment::query()->findOrFail($assignmentId)->conversions_used)->toBe(0);
 });
 
+test('cart-discovered attribution rejects occurrence at expiry', function (): void {
+    $program = programTrackingProgram();
+    $link = app(CreateTrackingLink::class)->handle((string) $this->affiliate->getKey(), 'https://example.test/event', [
+        'program_id' => $program->getKey(),
+    ]);
+    $data = app(AttributionTracking::class)->track(
+        $this->affiliate->code,
+        ['affiliate_link_id' => $link->getKey(), 'subject_key' => 'event:eligibility-cart-expiry', 'ip_address' => '203.0.113.81'],
+        'eligibility-cart-expiry-cookie',
+    );
+
+    $cart = app('cart')->getCurrentCart();
+    app(CartAttribution::class)->attachFromCookie($cart, 'eligibility-cart-expiry-cookie');
+
+    $storedExpiry = AffiliateAttribution::query()->findOrFail($data->id)->expires_at;
+
+    $recorded = app(CartConversionRecording::class)->record($cart, [
+        'idempotency_key' => 'eligibility-cart-expiry-1',
+        'conversion_type' => 'purchase',
+        'subtotal' => 10000,
+        'total' => 10000,
+        'commission_currency' => 'MYR',
+        'occurred_at' => $storedExpiry,
+    ]);
+
+    expect($recorded)->toBeNull()
+        ->and(AffiliateConversion::query()->count())->toBe(0);
+});
+
+test('standalone recording ignores an unrelated unbound attribution', function (): void {
+    $program = programTrackingProgram();
+    $other = Affiliate::create([
+        'code' => 'ELIG-UNBOUND-OTHER',
+        'name' => 'Unbound Other Affiliate',
+        'status' => Active::class,
+        'commission_type' => 'percentage',
+        'commission_rate' => 1000,
+        'currency' => 'MYR',
+    ]);
+    programTrackingMembership((string) $other->getKey(), (string) $program->getKey());
+    $otherLink = app(CreateTrackingLink::class)->handle((string) $other->getKey(), 'https://example.test/other', [
+        'program_id' => $program->getKey(),
+    ]);
+    app(AttributionTracking::class)->track(
+        $other->code,
+        ['affiliate_link_id' => $otherLink->getKey(), 'ip_address' => '203.0.113.82'],
+        'eligibility-unbound-cookie',
+    );
+
+    $base = [
+        'conversion_type' => 'purchase',
+        'subtotal' => 10000,
+        'total' => 10000,
+        'commission_currency' => 'MYR',
+        'occurred_at' => CarbonImmutable::now(),
+    ];
+    $recorder = app(CartConversionRecording::class);
+
+    expect($recorder->recordForOrderPayload([...$base, 'idempotency_key' => 'eligibility-unbound-0']))->toBeNull();
+
+    $ownLink = app(CreateTrackingLink::class)->handle((string) $this->affiliate->getKey(), 'https://example.test/own');
+    $recorded = $recorder->recordForOrderPayload([...$base, 'affiliate_id' => (string) $this->affiliate->getKey(), 'affiliate_link_id' => $ownLink->getKey(), 'idempotency_key' => 'eligibility-unbound-1']);
+
+    expect($recorded)->not->toBeNull()
+        ->and($recorded->affiliateId)->toBe((string) $this->affiliate->getKey())
+        ->and(AffiliateConversion::query()->findOrFail($recorded->id)->affiliate_program_id)->toBeNull();
+});
+
+test('malformed explicit attribution identifiers are rejected', function (): void {
+    $base = [
+        'affiliate_id' => (string) $this->affiliate->getKey(),
+        'conversion_type' => 'purchase',
+        'subtotal' => 10000,
+        'total' => 10000,
+        'commission_currency' => 'MYR',
+        'occurred_at' => CarbonImmutable::now(),
+    ];
+    $recorder = app(CartConversionRecording::class);
+
+    expect(fn () => $recorder->recordForOrderPayload([...$base, 'affiliate_attribution_id' => 'not-a-uuid', 'idempotency_key' => 'eligibility-malformed-1']))
+        ->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $recorder->recordForOrderPayload([...$base, 'affiliate_attribution_id' => '', 'idempotency_key' => 'eligibility-malformed-2']))
+        ->toThrow(InvalidArgumentException::class)
+        ->and(AffiliateConversion::query()->count())->toBe(0);
+});
+
+test('explicit global attribution records from a tenant context', function (): void {
+    $previousOwnerEnabled = config('affiliates.owner.enabled');
+    $previousIncludeGlobal = config('affiliates.owner.include_global');
+    $previousAutoAssign = config('affiliates.owner.auto_assign_on_create');
+
+    config([
+        'affiliates.owner.enabled' => true,
+        'affiliates.owner.include_global' => true,
+        'affiliates.owner.auto_assign_on_create' => true,
+    ]);
+
+    try {
+        $tenant = User::query()->create([
+            'name' => 'Global Attribution Tenant',
+            'email' => 'eligibility-global-tenant@example.com',
+            'password' => 'secret',
+        ]);
+
+        $affiliate = OwnerContext::withOwner(null, fn () => Affiliate::create([
+            'code' => 'ELIG-GLOBAL',
+            'name' => 'Global Attribution Affiliate',
+            'status' => Active::class,
+            'commission_type' => 'percentage',
+            'commission_rate' => 1000,
+            'currency' => 'MYR',
+        ]));
+        $program = OwnerContext::withOwner(null, fn () => programTrackingProgram());
+        $link = OwnerContext::withOwner(null, fn () => AffiliateLink::create([
+            'affiliate_id' => (string) $affiliate->getKey(),
+            'program_id' => (string) $program->getKey(),
+            'destination_url' => 'https://example.com/event',
+            'tracking_url' => 'https://example.com/go/global',
+        ]));
+        $attribution = OwnerContext::withOwner(null, fn () => AffiliateAttribution::create([
+            'affiliate_id' => (string) $affiliate->getKey(),
+            'affiliate_code' => $affiliate->code,
+            'affiliate_link_id' => (string) $link->getKey(),
+            'affiliate_program_id' => (string) $program->getKey(),
+            'subject_key' => 'event:eligibility-global',
+            'cookie_value' => 'eligibility-global-cookie',
+            'cart_instance' => 'default',
+            'first_seen_at' => CarbonImmutable::now(),
+            'last_referred_at' => CarbonImmutable::now(),
+            'last_seen_at' => CarbonImmutable::now(),
+            'expires_at' => CarbonImmutable::now()->addDays(30),
+        ]));
+
+        $recorded = OwnerContext::withOwner($tenant, fn () => app(CartConversionRecording::class)->recordForOrderPayload([
+            'affiliate_attribution_id' => (string) $attribution->getKey(),
+            'idempotency_key' => 'eligibility-global-1',
+            'conversion_type' => 'purchase',
+            'subtotal' => 10000,
+            'total' => 10000,
+            'commission_currency' => 'MYR',
+            'occurred_at' => CarbonImmutable::now(),
+        ]));
+
+        expect($recorded)->not->toBeNull()
+            ->and(AffiliateConversion::query()->findOrFail($recorded->id)->affiliate_program_id)->toBe((string) $program->getKey())
+            ->and(AffiliateConversion::query()->findOrFail($recorded->id)->owner_type)->toBeNull();
+    } finally {
+        config([
+            'affiliates.owner.enabled' => $previousOwnerEnabled,
+            'affiliates.owner.include_global' => $previousIncludeGlobal,
+            'affiliates.owner.auto_assign_on_create' => $previousAutoAssign,
+        ]);
+    }
+});
+
 test('standalone outcome rejects a cross-owner program', function (): void {
     $previousOwnerEnabled = config('affiliates.owner.enabled');
     $previousIncludeGlobal = config('affiliates.owner.include_global');

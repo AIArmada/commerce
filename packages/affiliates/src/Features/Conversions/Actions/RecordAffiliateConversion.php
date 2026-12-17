@@ -51,7 +51,6 @@ use DateTimeInterface;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
@@ -271,14 +270,19 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
         }
 
         $explicitAttributionId = $payload['affiliate_attribution_id'] ?? null;
+
+        if ($frozenAttribution === null && $explicitAttributionId !== null && (! is_string($explicitAttributionId) || ! Str::isUuid($explicitAttributionId))) {
+            throw new InvalidArgumentException('Invalid attribution identity.');
+        }
+
         $explicitAttribution = $frozenAttribution === null && is_string($explicitAttributionId) && $explicitAttributionId !== '';
 
         if ($frozenAttribution !== null) {
             $attribution = $frozenAttribution;
         } elseif ($explicitAttribution) {
-            try {
-                $attribution = $this->attributions->forOutcome($explicitAttributionId, spl_object_id((new AffiliateConversion)->getConnection()));
-            } catch (ModelNotFoundException) {
+            $attribution = $this->attributions->forConversion($explicitAttributionId, spl_object_id((new AffiliateConversion)->getConnection()));
+
+            if ($attribution === null) {
                 return null;
             }
 
@@ -425,22 +429,16 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
                 return null;
             }
         } elseif ($attribution !== null) {
-            if ($explicitAttribution) {
-                try {
-                    $lockedAttribution = $this->attributions->lockForOutcome($attribution->id, spl_object_id($connection));
-                } catch (ModelNotFoundException) {
-                    return null;
-                }
+            $lockedAttribution = $explicitAttribution
+                ? $this->attributions->lockForConversionById($attribution->id, spl_object_id($connection))
+                : $this->attributions->lockForConversion($attribution->id, spl_object_id($connection));
 
-                if ($lockedAttribution->expiresAt !== null && $occurredAt->greaterThanOrEqualTo($lockedAttribution->expiresAt)) {
-                    return null;
-                }
-            } else {
-                $lockedAttribution = $this->attributions->lockForConversion($attribution->id, spl_object_id($connection));
+            if ($lockedAttribution === null) {
+                return null;
+            }
 
-                if ($lockedAttribution === null) {
-                    return null;
-                }
+            if ($lockedAttribution->expiresAt !== null && $occurredAt->greaterThanOrEqualTo($lockedAttribution->expiresAt)) {
+                return null;
             }
 
             if ($lockedAttribution->affiliateId !== $attribution->affiliateId
@@ -1347,9 +1345,15 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
             throw new InvalidArgumentException('Invalid attribution identity.');
         }
 
+        $cartIdentifier = $cart?->getIdentifier();
+
+        if ($attributionId === null && ($cartIdentifier === null || $cartIdentifier === '')) {
+            return null;
+        }
+
         return $this->attributions->active(
             $attributionId,
-            $cart?->getIdentifier(),
+            $cartIdentifier,
             $cart?->instance() ?? 'default',
             spl_object_id((new AffiliateConversion)->getConnection()),
         );
