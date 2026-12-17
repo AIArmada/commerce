@@ -10,14 +10,20 @@ use AIArmada\Affiliates\Features\Commissions\Api\CommissionRuleCalculation;
 use AIArmada\Affiliates\Features\Conversions\Api\CartConversionRecording;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramParticipationAdministration;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramParticipationScope;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicyAdministration;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicyReader;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicySnapshot;
+use AIArmada\Affiliates\Features\Programs\Models\AffiliatePolicyAcceptance;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramPolicyVersion;
 use AIArmada\Affiliates\States\Active;
+use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
 
 function policyAffiliate(string $code): Affiliate
 {
@@ -426,4 +432,88 @@ test('malformed explicit policy version references are rejected instead of ignor
             'policy_version_id' => $malformed,
         ], CarbonImmutable::now()))->toThrow(LogicException::class);
     }
+});
+
+test('policy acceptance rejects forged callers and ungranted delegated actors', function (): void {
+    $merchant = User::factory()->create();
+    $creator = User::factory()->create();
+    $stranger = User::factory()->create();
+
+    $affiliate = OwnerContext::withOwner($creator, fn (): Affiliate => Affiliate::forceCreate([
+        'code' => 'POLFORGE1',
+        'name' => 'Forged Acceptance Affiliate',
+        'status' => Active::class,
+        'commission_type' => 'percentage',
+        'commission_rate' => 1000,
+        'currency' => 'USD',
+        'owner_type' => $creator->getMorphClass(),
+        'owner_id' => $creator->getKey(),
+    ]));
+
+    $program = OwnerContext::withOwner($merchant, fn (): AffiliateProgram => AffiliateProgram::create([
+        'name' => 'Forged Acceptance Program',
+        'slug' => 'policy-forged',
+        'status' => ProgramStatus::Active,
+        'commission_type' => 'percentage',
+        'default_commission_rate_basis_points' => 2000,
+        'currency' => 'USD',
+        'requires_approval' => false,
+        'owner_type' => $merchant->getMorphClass(),
+        'owner_id' => $merchant->getKey(),
+    ]));
+
+    OwnerContext::withOwner($creator, fn () => AffiliateProgramMembership::forceCreate([
+        'affiliate_id' => (string) $affiliate->getKey(),
+        'program_id' => (string) $program->getKey(),
+        'status' => MembershipStatus::Approved,
+        'applied_at' => CarbonImmutable::now()->subDays(30),
+        'approved_at' => CarbonImmutable::now()->subDays(29),
+    ]));
+
+    $admin = app(ProgramPolicyAdministration::class);
+    $versionId = OwnerContext::withOwner($merchant, fn (): string => $admin->createDraft((string) $program->getKey(), [
+        'commission_type' => 'percentage',
+        'commission_value' => 2000,
+        'require_acceptance' => true,
+    ]));
+    OwnerContext::withOwner($merchant, fn () => $admin->activate($versionId, CarbonImmutable::now()->subDay()));
+
+    expect(fn () => OwnerContext::withOwner($stranger, fn () => $admin->accept(
+        (string) $program->getKey(),
+        $versionId,
+        (string) $affiliate->getKey(),
+        (string) $affiliate->getKey(),
+        'portal',
+    )))->toThrow(AuthorizationException::class)
+        ->and(fn () => OwnerContext::withOwner($merchant, fn () => $admin->accept(
+            (string) $program->getKey(),
+            $versionId,
+            (string) $affiliate->getKey(),
+            (string) $affiliate->getKey(),
+            'portal',
+        )))->toThrow(AuthorizationException::class)
+        ->and(AffiliatePolicyAcceptance::query()->withoutGlobalScopes()->where('affiliate_id', $affiliate->getKey())->exists())->toBeFalse();
+
+    $grantId = OwnerContext::withOwner($merchant, fn (): string => app(ProgramParticipationAdministration::class)->issue(
+        (string) $program->getKey(),
+        (string) $affiliate->getKey(),
+        new ProgramParticipationScope('site-1', 'offer-1', 'operator-1'),
+    ));
+
+    OwnerContext::withOwner($creator, function () use ($affiliate, $program, $grantId): void {
+        AffiliateProgramMembership::query()
+            ->where('affiliate_id', $affiliate->getKey())
+            ->where('program_id', $program->getKey())
+            ->update(['participation_grant_id' => $grantId]);
+    });
+
+    OwnerContext::withOwner($merchant, fn () => $admin->accept(
+        (string) $program->getKey(),
+        $versionId,
+        (string) $affiliate->getKey(),
+        (string) $affiliate->getKey(),
+        'portal',
+    ));
+
+    expect(app(ProgramPolicyReader::class)->hasAccepted((string) $affiliate->getKey(), $versionId, CarbonImmutable::now()->addMinute()))->toBeTrue();
 });
