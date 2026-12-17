@@ -19,7 +19,7 @@ final readonly class ReportingValuationPeriod
         $now = CarbonImmutable::now();
 
         if ($end !== null) {
-            $now = $now->setTimezone($end->getTimezone() ?: 'UTC');
+            $now = $now->setTimezone($end->getTimezone());
         }
 
         $observedUntil = $end === null ? $now : CarbonImmutable::instance($end)->min($now);
