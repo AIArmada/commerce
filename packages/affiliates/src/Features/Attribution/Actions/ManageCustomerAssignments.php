@@ -165,33 +165,20 @@ final readonly class ManageCustomerAssignments implements CustomerAssignmentAdmi
             $programId = null;
         }
 
+        $config = OwnerScopeConfigFactory::fromConfig('affiliates.owner');
+        $owner = $config->enabled ? OwnerContext::resolve() : null;
+        $ownerType = $config->enabled && $owner !== null ? $owner->getMorphClass() : null;
+        $ownerId = $config->enabled && $owner !== null ? (string) $owner->getKey() : null;
+
         $connection = (new AffiliateCustomerAssignment)->getConnection();
 
-        return $connection->transaction(function () use ($customerType, $customerId, $programId, $affiliateId, $options, $connection): string {
-            $previewAffiliateId = AffiliateCustomerAssignment::query()
-                ->forOwner(includeGlobal: false)
-                ->where('customer_type', $customerType)
-                ->where('customer_id', $customerId)
-                ->when($programId !== null, fn ($query) => $query->where('program_id', $programId), fn ($query) => $query->whereNull('program_id'))
-                ->where('status', 'active')
-                ->value('affiliate_id');
-
-            $affiliateIds = [];
-
-            foreach ([$previewAffiliateId, $affiliateId] as $candidateAffiliateId) {
-                if (is_string($candidateAffiliateId) && $candidateAffiliateId !== '' && ! in_array($candidateAffiliateId, $affiliateIds, true)) {
-                    $affiliateIds[] = $candidateAffiliateId;
-                }
-            }
-
-            sort($affiliateIds, SORT_STRING);
-
-            foreach ($affiliateIds as $lockAffiliateId) {
-                app(AffiliateProfileReader::class)->lock($lockAffiliateId, spl_object_id($connection));
-            }
+        return $connection->transaction(function () use ($customerType, $customerId, $programId, $affiliateId, $options, $connection, $ownerType, $ownerId): string {
+            app(AffiliateProfileReader::class)->lock($affiliateId, spl_object_id($connection));
 
             $current = AffiliateCustomerAssignment::query()
                 ->forOwner(includeGlobal: false)
+                ->where('owner_type', $ownerType)
+                ->where('owner_id', $ownerId)
                 ->where('customer_type', $customerType)
                 ->where('customer_id', $customerId)
                 ->when($programId !== null, fn ($query) => $query->where('program_id', $programId), fn ($query) => $query->whereNull('program_id'))
@@ -200,10 +187,6 @@ final readonly class ManageCustomerAssignments implements CustomerAssignmentAdmi
                 ->first();
 
             if ($current !== null) {
-                if (! in_array((string) $current->affiliate_id, $affiliateIds, true)) {
-                    app(AffiliateProfileReader::class)->lock((string) $current->affiliate_id, spl_object_id($connection));
-                }
-
                 $current->forceFill([
                     'status' => 'terminated',
                     'terminated_at' => CarbonImmutable::now(),

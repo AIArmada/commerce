@@ -333,3 +333,45 @@ test('reassignment canonicalises customer and program keys like assignment', fun
         ->and(app(CustomerAssignmentReader::class)->activeFor('user', 'cust-trim', null)?->id)->toBe($newId)
         ->and(app(CustomerAssignmentReader::class)->activeFor('user', 'cust-trim', null)?->affiliateId)->toBe((string) $second->getKey());
 });
+
+test('reassignment terminates only the exact owner tuple assignment', function (): void {
+    $first = assignmentAffiliate('CUST-TUPLE-A');
+    $second = assignmentAffiliate('CUST-TUPLE-B');
+    $admin = app(CustomerAssignmentAdministration::class);
+    $id = $admin->assign((string) $first->getKey(), null, 'user', 'cust-reassign-tuple', ['consent' => consentEvidence()]);
+
+    $forged = new AffiliateCustomerAssignment;
+    $forged->forceFill([
+        'affiliate_id' => (string) $first->getKey(),
+        'owner_type' => 'other-owner-type',
+        'owner_id' => (string) $first->getKey(),
+        'program_id' => null,
+        'customer_type' => 'user',
+        'customer_id' => 'cust-reassign-tuple',
+        'status' => 'active',
+        'assigned_at' => CarbonImmutable::now()->subMinute(),
+        'consent' => consentEvidence(),
+    ])->save();
+
+    $newId = $admin->reassign('user', 'cust-reassign-tuple', null, (string) $second->getKey(), ['consent' => consentEvidence()]);
+
+    expect(AffiliateCustomerAssignment::query()->findOrFail($id)->status)->toBe('terminated')
+        ->and(AffiliateCustomerAssignment::query()->findOrFail($forged->getKey())->status)->toBe('active')
+        ->and(AffiliateCustomerAssignment::query()->findOrFail($newId)->affiliate_id)->toBe((string) $second->getKey());
+});
+
+test('renewal cannot revive an assignment terminated by reassignment', function (): void {
+    $first = assignmentAffiliate('CUST-REASSIGN-RENEW-A');
+    $second = assignmentAffiliate('CUST-REASSIGN-RENEW-B');
+    $admin = app(CustomerAssignmentAdministration::class);
+    $id = $admin->assign((string) $first->getKey(), null, 'user', 'cust-reassign-renew', ['consent' => consentEvidence()]);
+    $newId = $admin->reassign('user', 'cust-reassign-renew', null, (string) $second->getKey(), ['consent' => consentEvidence()]);
+
+    expect(fn () => $admin->renew($id, CarbonImmutable::now()->addDays(30)))
+        ->toThrow(LogicException::class);
+
+    $admin->renew($newId, CarbonImmutable::now()->addDays(30));
+
+    expect(AffiliateCustomerAssignment::query()->findOrFail($newId)->status)->toBe('active')
+        ->and(app(CustomerAssignmentReader::class)->activeFor('user', 'cust-reassign-renew', null)?->id)->toBe($newId);
+});
