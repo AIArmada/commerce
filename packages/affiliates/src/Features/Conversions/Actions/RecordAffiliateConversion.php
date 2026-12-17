@@ -10,11 +10,11 @@ use AIArmada\Affiliates\Events\AffiliateConversionRecorded;
 use AIArmada\Affiliates\Exceptions\ProgramPolicyAcceptanceRequired;
 use AIArmada\Affiliates\Features\Attribution\Api\AttributionConversionReader;
 use AIArmada\Affiliates\Features\Attribution\Api\AttributionConversionRecord;
-use AIArmada\Affiliates\Features\Attribution\Api\TrackingLinkReader;
 use AIArmada\Affiliates\Features\Attribution\Api\AttributionDistribution;
 use AIArmada\Affiliates\Features\Attribution\Api\CustomerAssignmentReader;
 use AIArmada\Affiliates\Features\Attribution\Api\CustomerAssignmentRecord;
 use AIArmada\Affiliates\Features\Attribution\Api\TouchpointReader;
+use AIArmada\Affiliates\Features\Attribution\Api\TrackingLinkReader;
 use AIArmada\Affiliates\Features\Commissions\Api\CommissionCalculationResult;
 use AIArmada\Affiliates\Features\Commissions\Api\CommissionPricing;
 use AIArmada\Affiliates\Features\Commissions\Api\CommissionRuleCalculation;
@@ -925,7 +925,6 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
         }
     }
 
-    /** @param array<string, mixed> $payload */
     private function matchingLinkId(?string $linkId, ?string $programId, string $affiliateId, int $connectionIdentity): ?string
     {
         if ($linkId === null || $linkId === '' || $programId === null || $programId === '') {
@@ -939,6 +938,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
             ? $linkId : null;
     }
 
+    /** @param array<string, mixed> $payload */
     private function attributionReason(array $payload, ?AttributionConversionRecord $attribution, ?AttributionConversionRecord $frozenAttribution, ?CustomerAssignmentRecord $customerAssignment): string
     {
         if ($customerAssignment !== null) {

@@ -235,10 +235,10 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
                 ];
             }
 
-            if ($attribution !== null && $lockedAttribution !== null) {
-                if ($lockedAttribution->affiliateId !== $attribution->affiliateId
-                    || $lockedAttribution->affiliateProgramId !== $attribution->affiliateProgramId
-                    || $lockedAttribution->affiliateLinkId !== $attribution->affiliateLinkId) {
+            if ($lockedAttribution !== null) {
+                if ($lockedAttribution->affiliateId !== $attribution?->affiliateId
+                    || $lockedAttribution->affiliateProgramId !== $attribution?->affiliateProgramId
+                    || $lockedAttribution->affiliateLinkId !== $attribution?->affiliateLinkId) {
                     throw new InvalidArgumentException('Persisted attribution changed during outcome recording.');
                 }
 
