@@ -213,3 +213,43 @@ test('current reporting uses undated rates without borrowing them for closed his
         ->and($historical['commission_minor'])->toBeNull()
         ->and($historical['conversion'])->toBeNull();
 });
+
+test('settlement rows and totals share the live cutoff and include the entire historical end date', function (): void {
+    settlementRates();
+    $affiliate = settlementAffiliate('SETTLE-CUTOFF');
+    $observed = CarbonImmutable::parse('2026-06-30 12:00:00');
+
+    foreach ([
+        ['2026-06-30 08:00:00', 'USD', 100, 'MORNING'],
+        ['2026-06-30 18:00:00', 'MYR', 500, 'EVENING'],
+        ['2026-07-01 00:00:00', 'USD', 1000, 'NEXT-MONTH'],
+    ] as [$createdAt, $currency, $amount, $reference]) {
+        $this->travelTo(CarbonImmutable::parse($createdAt));
+        AffiliatePayout::create([
+            'reference' => 'SETTLE-CUTOFF-' . $reference,
+            'payee_type' => $affiliate->getMorphClass(),
+            'payee_id' => $affiliate->id,
+            'total_minor' => $amount,
+            'currency' => $currency,
+            'status' => PendingPayout::class,
+        ]);
+    }
+
+    $queries = app(PayoutReconciliationQueries::class);
+    $this->travelTo($observed);
+    $live = $queries->settlementExport('2026-06-01', '2026-06-30');
+
+    expect($live['report']['summary']['total_payouts'])->toBe(1)
+        ->and($live['report']['period']['observed_until'])->toBe($observed->format('Y-m-d\TH:i:s.uP'))
+        ->and($live['rows'])->toHaveCount(1)
+        ->and($queries->generateReport()['summary']['total_payouts'])->toBe(1);
+
+    $this->travelTo($observed->addDay());
+    $closed = $queries->settlementExport('2026-06-01', '2026-06-30');
+
+    expect($closed['report']['summary']['total_payouts'])->toBe(2)
+        ->and($closed['report']['summary']['total_amount_minor'])->toBe(900)
+        ->and($closed['report']['summary']['conversion']['as_of'])->toBe('2026-06-30')
+        ->and($closed['rows'])->toHaveCount(2)
+        ->and($queries->generateReport('2026-06-01', '2026-06-30'))->toBe($closed['report']);
+});

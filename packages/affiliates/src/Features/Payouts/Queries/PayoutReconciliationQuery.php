@@ -102,9 +102,8 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
             $query->where($table . '.created_at', '>=', $startDate);
         }
 
-        if ($endDate !== null) {
-            $query->where($table . '.created_at', '<=', $endDate);
-        }
+        $period = $this->valuationPeriod($endDate);
+        $query->where($table . '.created_at', '<=', $period->observedUntil->format('Y-m-d H:i:s.uP'));
 
         $payouts = $query->get();
         $rows = [];
@@ -121,7 +120,7 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
             );
         }
 
-        return ['rows' => $rows, 'report' => $this->summarizePayouts($payouts, $startDate, $endDate)];
+        return ['rows' => $rows, 'report' => $this->summarizePayouts($payouts, $startDate, $endDate, $period)];
     }
 
     /** @return array<string, mixed> */
@@ -133,11 +132,10 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
             $query->where('created_at', '>=', $startDate);
         }
 
-        if ($endDate !== null) {
-            $query->where('created_at', '<=', $endDate);
-        }
+        $period = $this->valuationPeriod($endDate);
+        $query->where('created_at', '<=', $period->observedUntil->format('Y-m-d H:i:s.uP'));
 
-        return $this->summarizePayouts($query->get(), $startDate, $endDate);
+        return $this->summarizePayouts($query->get(), $startDate, $endDate, $period);
     }
 
     public function summarizePayoutIds(array $payoutIds, ?string $startDate = null, ?string $endDate = null, bool $includeGlobal = false): array
@@ -166,7 +164,7 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
      * @param  Collection<int, AffiliatePayout>  $payouts
      * @return array<string, mixed>
      */
-    private function summarizePayouts(Collection $payouts, ?string $startDate = null, ?string $endDate = null): array
+    private function summarizePayouts(Collection $payouts, ?string $startDate = null, ?string $endDate = null, ?ReportingValuationPeriod $period = null): array
     {
         $byStatus = $payouts->groupBy(fn (AffiliatePayout $item): string => $item->status->getValue())->map->count();
         $completed = $payouts->filter(fn (AffiliatePayout $item): bool => $item->status->equals(CompletedPayout::class));
@@ -179,8 +177,8 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
             ])
             ->all();
 
-        $period = ReportingValuationPeriod::endingAt($endDate !== null ? CarbonImmutable::parse($endDate) : null);
-        $summary = $this->summarizeAmounts($payouts, $completed, $failed, $period->valuationDate);
+        $valuation = $period ?? $this->valuationPeriod($endDate);
+        $summary = $this->summarizeAmounts($payouts, $completed, $failed, $valuation->valuationDate);
 
         $payoutOwners = [];
 
@@ -191,7 +189,7 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
         $conversionTotals = $this->conversions->reportTotals($payoutOwners, spl_object_id((new AffiliatePayout)->getConnection()));
 
         return [
-            'period' => ['start' => $startDate, 'end' => $endDate],
+            'period' => ['start' => $startDate, 'end' => $endDate, 'observed_until' => $period?->observedUntil->format('Y-m-d\TH:i:s.uP')],
             'summary' => [
                 'total_payouts' => $payouts->count(),
                 'total_amount_minor' => $summary['total'],
@@ -207,6 +205,17 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
             'discrepancies' => $this->findDiscrepancies($payouts, $conversionTotals),
             'currency_mismatches' => $this->findCurrencyMismatches($payouts, $conversionTotals),
         ];
+    }
+
+    private function valuationPeriod(?string $endDate): ReportingValuationPeriod
+    {
+        $end = $endDate === null ? null : CarbonImmutable::parse($endDate);
+
+        if ($end !== null && preg_match('/^\d{4}-\d{2}-\d{2}$/D', $endDate ?? '') === 1) {
+            $end = $end->endOfDay();
+        }
+
+        return ReportingValuationPeriod::endingAt($end);
     }
 
     /**
