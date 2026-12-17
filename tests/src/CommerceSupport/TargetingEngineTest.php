@@ -347,7 +347,12 @@ it('rejects contradictory numeric operands in every targeting mode without chang
         $between = [...$base, 'operator' => 'between', 'min' => 0, 'max' => 10];
         $comparison = [...$base, 'operator' => $base['type'] === 'product_quantity' ? 'gte' : '>=', 'value' => 0];
 
-        expect($engine->validate(['rules' => [$between]]))->toBeEmpty()
+        $evaluator = $engine->getEvaluator($base['type']);
+
+        expect($evaluator)->not->toBeNull()
+            ->and($evaluator->validate($between))->toBeEmpty()
+            ->and($evaluator->validate($comparison))->toBeEmpty()
+            ->and($engine->validate(['rules' => [$between]]))->toBeEmpty()
             ->and($engine->validate(['rules' => [$comparison]]))->toBeEmpty();
 
         foreach ([
@@ -357,8 +362,12 @@ it('rejects contradictory numeric operands in every targeting mode without chang
             [...$comparison, 'max' => null],
             [...$comparison, 'min' => 0, 'max' => 10],
             [...$base, 'value' => 0, 'max' => 10],
+            [...$comparison, 'values' => [0]],
+            [...$comparison, 'operator' => null],
         ] as $invalid) {
-            expect($engine->validate(['rules' => [$invalid]]))->not->toBeEmpty()
+            expect($evaluator->validate($invalid))->not->toBeEmpty()
+                ->and($evaluator->evaluate($invalid, $context))->toBeFalse()
+                ->and($engine->validate(['rules' => [$invalid]]))->not->toBeEmpty()
                 ->and($engine->evaluateRule($invalid, $context))->toBeFalse()
                 ->and($engine->evaluateExpression(['not' => $invalid], $context))->toBeFalse();
 
