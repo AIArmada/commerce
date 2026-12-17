@@ -494,9 +494,37 @@ test('usable-at query scope matches isUsableAt at every boundary', function (): 
         ])->save();
     }
 
+    $fractionalCases = [
+        ['code' => 'CUST-PARITY-17', 'status' => 'active', 'assigned_at' => $at->subDays(2), 'expires_at' => $at->addMilliseconds(500), 'terminated_at' => null, 'column' => 'expires_at', 'stored' => '2026-06-15 12:00:00.500000+00:00'],
+        ['code' => 'CUST-PARITY-18', 'status' => 'terminated', 'assigned_at' => $at->subDays(2), 'expires_at' => $at->addDays(2), 'terminated_at' => $at->addMilliseconds(250), 'column' => 'terminated_at', 'stored' => '2026-06-15 12:00:00.250000+00:00'],
+        ['code' => 'CUST-PARITY-19', 'status' => 'expired', 'assigned_at' => $at->subDays(2), 'expires_at' => $at->subMilliseconds(500), 'terminated_at' => null, 'column' => 'expires_at', 'stored' => '2026-06-15 11:59:59.500000+00:00'],
+        ['code' => 'CUST-PARITY-20', 'status' => 'active', 'assigned_at' => $at->addMilliseconds(500), 'expires_at' => null, 'terminated_at' => null, 'column' => 'assigned_at', 'stored' => '2026-06-15 12:00:00.500000+00:00'],
+    ];
+
+    foreach ($fractionalCases as $case) {
+        $affiliate = assignmentAffiliate($case['code']);
+        $assignment = new AffiliateCustomerAssignment;
+        $assignment->forceFill([
+            'affiliate_id' => (string) $affiliate->getKey(),
+            'program_id' => null,
+            'customer_type' => 'user',
+            'customer_id' => 'cust-parity-' . $case['code'],
+            'status' => $case['status'],
+            'assigned_at' => $case['assigned_at'],
+            'expires_at' => $case['expires_at'],
+            'conversion_limit' => null,
+            'conversions_used' => 0,
+            'terminated_at' => $case['terminated_at'],
+            'termination_reason' => $case['status'] === 'terminated' ? 'parity' : null,
+            'consent' => consentEvidence(),
+        ])->save();
+
+        AffiliateCustomerAssignment::query()->whereKey($assignment->getKey())->update([$case['column'] => $case['stored']]);
+    }
+
     $models = AffiliateCustomerAssignment::query()->withoutOwnerScope()->get();
 
-    foreach ([$at->subDays(3), $at->subDays(2), $at->subDay(), $at->subHours(2), $at->subHour(), $at, $at->addDay(), $at->addDays(2)] as $when) {
+    foreach ([$at->subDays(3), $at->subDays(2), $at->subDay(), $at->subHours(2), $at->subHour(), $at, $at->addDay(), $at->addDays(2), $at->subMilliseconds(501), $at->subMilliseconds(500), $at->addMilliseconds(250), $at->addMilliseconds(499), $at->addMilliseconds(500), $at->addMilliseconds(501), $at->setTimezone('Asia/Kuala_Lumpur'), $at->addMilliseconds(500)->setTimezone('America/New_York'), $at->subDay()->setTimezone('Pacific/Kiritimati'), $at->addDay()->setTimezone('Pacific/Kiritimati')] as $when) {
         $expected = $models->filter(fn (AffiliateCustomerAssignment $model): bool => $model->isUsableAt($when))
             ->map(fn (AffiliateCustomerAssignment $model): string => (string) $model->getKey())
             ->sort()->values()->all();
