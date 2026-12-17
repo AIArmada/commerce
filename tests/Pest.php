@@ -247,7 +247,7 @@ pest()->extend(DocsTestCase::class)->in(...commerceDatabaseHarnessPaths(__DIR__ 
 
 pest()->extend(DocumentDeletionTransactionTestCase::class)->in('src/Docs/Feature/DocumentDeletionTransactionTest.php');
 
-pest()->extend(EventsTestCase::class)->in('src/Events');
+pest()->extend(EventsTestCase::class)->in(...commerceDatabaseHarnessPaths(__DIR__ . '/src/Events', [__DIR__ . '/src/Events/RecordTicketAffiliateCommissionsActionTest.php']));
 
 pest()->extend(TicketAffiliateCommissionsTestCase::class)->in('src/Events/RecordTicketAffiliateCommissionsActionTest.php');
 
