@@ -547,6 +547,7 @@ test('live assignment exclusion filters affiliate selection before limit', funct
     expect($codes)->toBe(['CUST-EXCL-02-EXPIRED', 'CUST-EXCL-03-TERMINATED', 'CUST-EXCL-04-EMPTY']);
     expect($guard->excludeAffiliatesWithLiveAssignments(Affiliate::query()->orderBy('code')->limit(1), $identity)->first()?->code)->toBe('CUST-EXCL-02-EXPIRED');
     expect(fn () => $guard->excludeAffiliatesWithLiveAssignments(Affiliate::query(), -1))->toThrow(LogicException::class);
+    expect(fn () => $guard->excludeAffiliatesWithLiveAssignments(AffiliateCustomerAssignment::query(), $identity))->toThrow(InvalidArgumentException::class);
 });
 
 test('program-scoped renewal succeeds with an active membership', function (): void {
