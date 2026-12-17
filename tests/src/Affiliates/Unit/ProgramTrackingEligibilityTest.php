@@ -612,6 +612,125 @@ test('cart conversion without an eligible program membership records nothing', f
         ->and(AffiliateConversion::query()->count())->toBe(0);
 });
 
+/** @return array{0: User, 1: User, 2: Affiliate, 3: AffiliateProgram, 4: string, 5: AffiliateLink} */
+function delegatedEligibilityFixture(): array
+{
+    $suffix = Str::lower(Str::random(8));
+    $creator = User::query()->create([
+        'name' => 'Delegated Eligibility Creator',
+        'email' => 'delegated-eligibility-creator-' . $suffix . '@example.com',
+        'password' => 'secret',
+    ]);
+    $merchant = User::query()->create([
+        'name' => 'Delegated Eligibility Merchant',
+        'email' => 'delegated-eligibility-merchant-' . $suffix . '@example.com',
+        'password' => 'secret',
+    ]);
+
+    $affiliate = OwnerContext::withOwner($creator, fn () => Affiliate::create([
+        'code' => 'ELIG-DELEG-' . Str::upper(Str::random(6)),
+        'name' => 'Delegated Eligibility Affiliate',
+        'status' => Active::class,
+        'commission_type' => 'percentage',
+        'commission_rate' => 1000,
+        'currency' => 'MYR',
+    ]));
+    $program = OwnerContext::withOwner($merchant, fn () => programTrackingProgram([
+        'visibility' => ProgramVisibility::Private,
+        'requires_approval' => true,
+    ]));
+
+    $scope = new ProgramParticipationScope('merchant-site', 'commercial-offer', 'affiliate-ledger');
+    $grants = app(ProgramParticipationAdministration::class);
+    $grantId = OwnerContext::withOwner($merchant, fn (): string => $grants->issue($program->id, $affiliate->id, $scope));
+
+    OwnerContext::withOwner($creator, fn () => app(ProgramEnrollment::class)->join($affiliate->id, $program->id, $scope));
+
+    expect(OwnerContext::withOwner($merchant, fn (): bool => $grants->review($grantId, true)))->toBeTrue();
+
+    $linkData = OwnerContext::withOwner($creator, fn () => app(TrackingLinkAdministration::class)->createForExternalReferral(
+        (string) $affiliate->getKey(),
+        'https://merchant.example/offer',
+        'merchant.example',
+        'an_ref',
+        ['program_id' => $program->getKey()],
+        $grantId,
+    ));
+
+    $link = AffiliateLink::query()->withoutGlobalScope('affiliate_owner')->whereKey($linkData->id)->firstOrFail();
+
+    return [$creator, $merchant, $affiliate, $program, $grantId, $link];
+}
+
+function withDelegatedEligibilityOwnerConfig(Closure $callback): void
+{
+    $previousOwnerEnabled = config('affiliates.owner.enabled');
+    $previousIncludeGlobal = config('affiliates.owner.include_global');
+    $previousAutoAssign = config('affiliates.owner.auto_assign_on_create');
+
+    config([
+        'affiliates.owner.enabled' => true,
+        'affiliates.owner.include_global' => false,
+        'affiliates.owner.auto_assign_on_create' => true,
+    ]);
+
+    try {
+        $callback();
+    } finally {
+        config([
+            'affiliates.owner.enabled' => $previousOwnerEnabled,
+            'affiliates.owner.include_global' => $previousIncludeGlobal,
+            'affiliates.owner.auto_assign_on_create' => $previousAutoAssign,
+        ]);
+    }
+}
+
+test('delegated read and lock both reject membership expiry equality at occurrence', function (): void {
+    withDelegatedEligibilityOwnerConfig(function (): void {
+        [$creator, , $affiliate, $program, , $link] = delegatedEligibilityFixture();
+
+        $expiresAt = CarbonImmutable::now()->addDay();
+        DB::table((new AffiliateProgramMembership)->getTable())
+            ->where('affiliate_id', $affiliate->getKey())
+            ->where('program_id', $program->getKey())
+            ->update(['expires_at' => $expiresAt]);
+
+        $guard = app(TrackingProgramGuard::class);
+        $connectionId = spl_object_id((new AffiliateProgram)->getConnection());
+
+        expect(OwnerContext::withOwner($creator, fn (): bool => $guard->isEligibleForTracking((string) $affiliate->getKey(), (string) $program->getKey(), $expiresAt, (string) $link->getKey())))->toBeFalse()
+            ->and(fn () => OwnerContext::withOwner($creator, fn () => DB::transaction(fn () => $guard->lockEligibleForTracking((string) $affiliate->getKey(), (string) $program->getKey(), $connectionId, $expiresAt, (string) $link->getKey()))))
+            ->toThrow(AuthorizationException::class);
+    });
+});
+
+test('delegated read and lock both reject a historical occurrence in a now-ended program', function (): void {
+    withDelegatedEligibilityOwnerConfig(function (): void {
+        [$creator, $merchant, $affiliate, $program, $grantId, $link] = delegatedEligibilityFixture();
+
+        DB::table((new AffiliateProgramMembership)->getTable())
+            ->where('affiliate_id', $affiliate->getKey())
+            ->where('program_id', $program->getKey())
+            ->update([
+                'applied_at' => CarbonImmutable::now()->subDays(4),
+                'approved_at' => CarbonImmutable::now()->subDays(3),
+            ]);
+        DB::table(config('affiliates.database.tables.program_participation_grants', 'affiliate_program_participation_grants'))
+            ->whereKey($grantId)
+            ->update(['created_at' => CarbonImmutable::now()->subDays(3)]);
+
+        $occurredAt = CarbonImmutable::now()->subHours(2);
+        OwnerContext::withOwner($merchant, fn () => $program->update(['ends_at' => CarbonImmutable::now()->subHour()]));
+
+        $guard = app(TrackingProgramGuard::class);
+        $connectionId = spl_object_id((new AffiliateProgram)->getConnection());
+
+        expect(OwnerContext::withOwner($creator, fn (): bool => $guard->isEligibleForTracking((string) $affiliate->getKey(), (string) $program->getKey(), $occurredAt, (string) $link->getKey())))->toBeFalse()
+            ->and(fn () => OwnerContext::withOwner($creator, fn () => DB::transaction(fn () => $guard->lockEligibleForTracking((string) $affiliate->getKey(), (string) $program->getKey(), $connectionId, $occurredAt, (string) $link->getKey()))))
+            ->toThrow(AuthorizationException::class);
+    });
+});
+
 test('delegated cross-owner managed link stays eligible until its grant is revoked', function (): void {
     $previousOwnerEnabled = config('affiliates.owner.enabled');
     $previousIncludeGlobal = config('affiliates.owner.include_global');

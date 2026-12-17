@@ -181,7 +181,7 @@ final readonly class LockTrackingProgram implements TrackingProgramGuard
     {
         $program = AffiliateProgram::query()->withoutOwnerScope()->whereKey($programId)->first();
 
-        if ($program === null || ! $this->programActiveAt($program, $occurredAt)) {
+        if ($program === null || ! $program->isActive() || ! $this->programActiveAt($program, $occurredAt)) {
             return false;
         }
 
