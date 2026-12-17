@@ -34,9 +34,9 @@ $payoutId = app(PayoutAdministration::class)->create((string) $affiliate->getKey
 `owner_id` from `$attributes`. There is no `method` or `notes` key — both are
 silently ignored. The payout method is chosen later at processing time. A supplied payee must identify the same affiliate whose conversions are being reserved; the canonical affiliate morph type and ID are persisted. Substituted payees are rejected before reservation and again before provider submission or completion.
 
-### One Currency Per Payout
+### One Legal Payer and Currency Per Payout
 
-Every payout reserves exactly one payer-and-currency balance, so all conversions in a payout must share one legal payer and one `commission_currency`. Mixed-currency sets throw an `InvalidArgumentException` instead of summing silently — schedule one payout per payer and currency. A `currency` attribute that disagrees with the conversions also throws.
+Every payout reserves exactly one payer-and-currency balance, so all conversions in a payout must share one legal payer and one `commission_currency`. Mixed-payer or mixed-currency sets are rejected instead of summing silently — schedule one payout per payer and currency. A `currency` attribute that disagrees with the conversions also throws.
 
 ```php
 use AIArmada\Affiliates\Features\Payouts\Api\PayoutAdministration;
@@ -230,11 +230,11 @@ use AIArmada\Affiliates\Features\Conversions\Api\BalanceReader;
 
 $reader = app(BalanceReader::class);
 
-// All balances for the affiliate, keyed by row.
+// All payer-and-currency balances for the affiliate.
 $balances = $reader->forAffiliate((string) $affiliate->getKey());
 
-// The USD balance, or null when the affiliate never earned USD.
-$balance = $reader->find((string) $affiliate->getKey(), 'USD');
+// Read USD for the explicitly approved legal payer.
+$balance = $reader->find((string) $affiliate->getKey(), 'USD', $payerReference);
 
 // Available for withdrawal
 $available = $balance?->availableMinor; // In cents
@@ -246,10 +246,10 @@ $holding = $balance?->holdingMinor;
 $lifetime = $balance?->lifetimeEarningsMinor;
 
 // Combined holding + available balance
-$total = $balance->getTotalBalanceMinor();
+$total = $balance === null ? null : \AIArmada\CommerceSupport\Support\MoneyNormalizer::addMinor($balance->holdingMinor, $balance->availableMinor);
 
 // True when available balance meets the minimum payout threshold
-$canRequestPayout = $balance->canRequestPayout();
+$canRequestPayout = $balance?->canRequestPayout() ?? false;
 ```
 
 The current maturity flow uses `holding_minor` for pre-payout commission state. There is no separate `pending_minor` balance field in the current model.
@@ -425,7 +425,7 @@ Stripe reversals reuse a deterministic reversal idempotency key and are recorded
 balance with approved commissions, open payout reservations, completed payout
 debits, and paid conversions attached to completed payouts. Reservation and
 debit amounts come from unreleased operations with a balance sequence, using
-the operation's affiliate and currency even when the payout has another payee.
+the operation's affiliate, legal payer and currency. Pass that payer reference to the audit; payout payee identity must match the affiliate.
 Directly marked paid conversions are already removed from the approved total; a later direct
 paid reversal remains a negative available-balance clawback. This audit does
 not infer reservations for record-only payout rows.

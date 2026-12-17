@@ -416,7 +416,7 @@ $converter = app(CurrencyConverter::class);
 $converter->convertMinor(40000, 'MYR', 'USD', $periodEnd);
 ```
 
-Mixed-currency summaries return per-currency legs plus one converted total carrying a `conversion` provenance block (`currency`, `as_of`, `source`). Payout batches stay single-currency by construction: attaching a mismatched conversion throws, and reconciliation refuses to complete a mixed payout.
+Mixed-currency summaries return per-currency legs plus one converted total carrying a `conversion` provenance block (`currency`, `as_of`, `source`). Payout batches stay single-payer and single-currency by construction: attaching a mismatched conversion throws, and reconciliation refuses to complete a mixed payout.
 
 ## Creating Subject-Aware Tracking Links
 
@@ -695,9 +695,10 @@ $active = Affiliate::query()
 // Find by default voucher code
 $affiliate = $service->findByDefaultVoucherCode('SUMMER20');
 
-// Get affiliate with relationships
-$affiliate = Affiliate::with(['conversions', 'payouts', 'balance'])
-    ->find($id);
+// Read the affiliate and its separate payer-and-currency balances.
+$affiliate = Affiliate::query()->findOrFail($id);
+$balances = app(\AIArmada\Affiliates\Features\Conversions\Api\BalanceReader::class)
+    ->forAffiliate((string) $affiliate->getKey());
 ```
 
 ## Events
