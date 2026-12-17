@@ -26,6 +26,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 beforeEach(function (): void {
     config()->set('affiliates.owner.enabled', true);
@@ -320,4 +321,154 @@ it('fails closed on foreign activate, terminate, and resolve table actions', fun
     expect(AffiliateProgramPolicyVersion::query()->withoutGlobalScope('program_owner')->whereKey($versionB)->firstOrFail()->status)->toBe('draft')
         ->and($assignmentB->fresh()->status)->toBe('active')
         ->and($discrepancyB->fresh()->status)->toBe('open');
+});
+
+it('fails closed on tenant panels without a tenant or with a mismatched owner context', function (): void {
+    config()->set('affiliates.owner.enabled', false);
+
+    $ownerA = User::create([
+        'name' => 'FailClosed Owner A',
+        'email' => 'failclosed-owner-a@example.com',
+        'password' => 'secret',
+    ]);
+    $ownerB = User::create([
+        'name' => 'FailClosed Owner B',
+        'email' => 'failclosed-owner-b@example.com',
+        'password' => 'secret',
+    ]);
+
+    $draftFor = function (User $owner, string $slug): string {
+        return OwnerContext::withOwner($owner, function () use ($owner, $slug): string {
+            $program = AffiliateProgram::create([
+                'name' => 'FailClosed Program ' . $slug,
+                'slug' => $slug,
+                'status' => ProgramStatus::Active,
+                'commission_type' => CommissionType::Percentage,
+                'default_commission_rate_basis_points' => 1000,
+                'currency' => 'MYR',
+                'requires_approval' => false,
+                'owner_type' => $owner->getMorphClass(),
+                'owner_id' => $owner->getKey(),
+            ]);
+
+            return app(ProgramPolicyAdministration::class)->createDraft((string) $program->getKey(), [
+                'commission_type' => 'percentage',
+                'commission_value' => 2000,
+            ]);
+        });
+    };
+
+    $versionA = $draftFor($ownerA, 'failclosed-owner-a-program');
+    $versionB = $draftFor($ownerB, 'failclosed-owner-b-program');
+
+    $panel = Panel::make()
+        ->id('policy-failclosed-test')
+        ->path('policy-failclosed-test')
+        ->tenant(User::class)
+        ->resources([AffiliateProgramPolicyVersionResource::class]);
+
+    Filament::setCurrentPanel($panel);
+
+    try {
+        Filament::setTenant($ownerA);
+
+        OwnerContext::withOwner($ownerA, function () use ($versionA, $versionB): void {
+            $ids = AffiliateProgramPolicyVersionResource::getEloquentQuery()->pluck('id')->all();
+
+            expect($ids)->toContain($versionA)
+                ->and($ids)->not->toContain($versionB);
+        });
+
+        Filament::setTenant(null);
+
+        OwnerContext::withOwner($ownerA, function (): void {
+            expect(AffiliateProgramPolicyVersionResource::getEloquentQuery()->count())->toBe(0);
+        });
+
+        Filament::setTenant($ownerA);
+
+        OwnerContext::withOwner($ownerB, function (): void {
+            expect(AffiliateProgramPolicyVersionResource::getEloquentQuery()->count())->toBe(0);
+        });
+    } finally {
+        Filament::setTenant(null);
+        Filament::setCurrentPanel(null);
+    }
+});
+
+it('denies foreign program draft creation on a tenant panel', function (): void {
+    config()->set('affiliates.owner.enabled', false);
+
+    $ownerA = User::create([
+        'name' => 'Draft Owner A',
+        'email' => 'draft-owner-a@example.com',
+        'password' => 'secret',
+    ]);
+    $ownerB = User::create([
+        'name' => 'Draft Owner B',
+        'email' => 'draft-owner-b@example.com',
+        'password' => 'secret',
+    ]);
+
+    foreach (['affiliate.viewAny', 'affiliate.view', 'affiliate.create'] as $permission) {
+        Permission::firstOrCreate(['name' => $permission, 'guard_name' => 'web']);
+    }
+
+    $ownerA->givePermissionTo(['affiliate.viewAny', 'affiliate.view', 'affiliate.create']);
+
+    $programFor = function (User $owner, string $slug): string {
+        return OwnerContext::withOwner($owner, function () use ($owner, $slug): string {
+            $program = AffiliateProgram::create([
+                'name' => 'Draft Program ' . $slug,
+                'slug' => $slug,
+                'status' => ProgramStatus::Active,
+                'commission_type' => CommissionType::Percentage,
+                'default_commission_rate_basis_points' => 1000,
+                'currency' => 'MYR',
+                'requires_approval' => false,
+                'owner_type' => $owner->getMorphClass(),
+                'owner_id' => $owner->getKey(),
+            ]);
+
+            return (string) $program->getKey();
+        });
+    };
+
+    $programA = $programFor($ownerA, 'draft-owner-a-program');
+    $programB = $programFor($ownerB, 'draft-owner-b-program');
+
+    $panel = Panel::make()
+        ->id('policy-draft-tenant-test')
+        ->path('policy-draft-tenant-test')
+        ->tenant(User::class)
+        ->resources([AffiliateProgramPolicyVersionResource::class]);
+
+    Filament::setCurrentPanel($panel);
+    Filament::setTenant($ownerA);
+    $this->actingAs($ownerA);
+
+    try {
+        OwnerContext::withOwner($ownerA, function () use ($programA, $programB): void {
+            $list = Livewire::test(ListAffiliateProgramPolicyVersions::class);
+
+            expect(fn () => $list->callAction('createDraft', [
+                'program_id' => $programB,
+                'commission_type' => 'percentage',
+                'commission_value' => 2000,
+            ]))->toThrow(HttpException::class);
+
+            expect(AffiliateProgramPolicyVersion::query()->withoutGlobalScope('program_owner')->where('program_id', $programB)->count())->toBe(0);
+
+            $list->callAction('createDraft', [
+                'program_id' => $programA,
+                'commission_type' => 'percentage',
+                'commission_value' => 2000,
+            ]);
+
+            expect(AffiliateProgramPolicyVersion::query()->withoutGlobalScope('program_owner')->where('program_id', $programA)->count())->toBe(1);
+        });
+    } finally {
+        Filament::setTenant(null);
+        Filament::setCurrentPanel(null);
+    }
 });
