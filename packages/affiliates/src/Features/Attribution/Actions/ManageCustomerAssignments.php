@@ -6,7 +6,7 @@ namespace AIArmada\Affiliates\Features\Attribution\Actions;
 
 use AIArmada\Affiliates\Features\Attribution\Api\CustomerAssignmentAdministration;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateCustomerAssignment;
-use AIArmada\Affiliates\Features\Identity\Api\AffiliateLifecycleReader;
+use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramMembershipReader;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramReferenceReader;
 use AIArmada\CommerceSupport\Support\OwnerContext;
@@ -58,28 +58,28 @@ final readonly class ManageCustomerAssignments implements CustomerAssignmentAdmi
         $ownerType = $config->enabled && $owner !== null ? $owner->getMorphClass() : null;
         $ownerId = $config->enabled && $owner !== null ? (string) $owner->getKey() : null;
 
-        $identity = app(AffiliateLifecycleReader::class)->findById($affiliateId);
-
-        if ($identity === null
-            || ! $identity->canBeAttributed
-            || ! $this->sameOwner($identity->reference->ownerType, $identity->reference->ownerId, $ownerType, $ownerId)) {
-            throw new InvalidArgumentException('Customer assignment affiliate is unavailable in the assignment owner scope.');
-        }
-
         $connection = (new AffiliateCustomerAssignment)->getConnection();
         $connectionIdentity = spl_object_id($connection);
 
-        if ($programId !== null) {
-            if (! app(ProgramReferenceReader::class)->existsForOwner($programId, $ownerType, $ownerId, $connectionIdentity, false)) {
-                throw new InvalidArgumentException('Customer assignment program is unavailable in the assignment owner scope.');
+        return $connection->transaction(function () use ($affiliateId, $programId, $customerType, $customerId, $options, $consent, $now, $conversionLimit, $expiresAt, $ownerType, $ownerId, $connectionIdentity): string {
+            $identity = app(AffiliateProfileReader::class)->lock($affiliateId, $connectionIdentity);
+
+            if ($identity === null
+                || ! $identity->canBeAttributed
+                || ! $this->sameOwner($identity->reference->ownerType, $identity->reference->ownerId, $ownerType, $ownerId)) {
+                throw new InvalidArgumentException('Customer assignment affiliate is unavailable in the assignment owner scope.');
             }
 
-            if (! app(ProgramMembershipReader::class)->isActiveAt($affiliateId, $programId, $now)) {
-                throw new InvalidArgumentException('Customer assignment requires an active program membership.');
-            }
-        }
+            if ($programId !== null) {
+                if (! app(ProgramReferenceReader::class)->existsForOwner($programId, $ownerType, $ownerId, $connectionIdentity, false)) {
+                    throw new InvalidArgumentException('Customer assignment program is unavailable in the assignment owner scope.');
+                }
 
-        return $connection->transaction(function () use ($affiliateId, $programId, $customerType, $customerId, $options, $consent, $now, $conversionLimit, $expiresAt, $ownerType, $ownerId): string {
+                if (! app(ProgramMembershipReader::class)->isActiveAt($affiliateId, $programId, $now)) {
+                    throw new InvalidArgumentException('Customer assignment requires an active program membership.');
+                }
+            }
+
             $existing = AffiliateCustomerAssignment::query()
                 ->forOwner(includeGlobal: false)
                 ->where('owner_type', $ownerType)
@@ -147,21 +147,40 @@ final readonly class ManageCustomerAssignments implements CustomerAssignmentAdmi
                 return;
             }
 
-            $assignment->forceFill([
+            if (! $assignment->forceFill([
                 'status' => 'terminated',
                 'terminated_at' => CarbonImmutable::now(),
                 'termination_reason' => $reason,
-            ])->save();
+            ])->save()) {
+                throw new LogicException('Customer assignment termination was cancelled.');
+            }
         }, attempts: 3);
     }
 
     public function reassign(string $customerType, string $customerId, ?string $programId, string $affiliateId, array $options = []): string
     {
+        $customerType = mb_trim($customerType);
+        $customerId = mb_trim($customerId);
+        $programId = $programId === null ? null : mb_trim($programId);
+
+        if ($programId === '') {
+            $programId = null;
+        }
+
+        $config = OwnerScopeConfigFactory::fromConfig('affiliates.owner');
+        $owner = $config->enabled ? OwnerContext::resolve() : null;
+        $ownerType = $config->enabled && $owner !== null ? $owner->getMorphClass() : null;
+        $ownerId = $config->enabled && $owner !== null ? (string) $owner->getKey() : null;
+
         $connection = (new AffiliateCustomerAssignment)->getConnection();
 
-        return $connection->transaction(function () use ($customerType, $customerId, $programId, $affiliateId, $options): string {
+        return $connection->transaction(function () use ($customerType, $customerId, $programId, $affiliateId, $options, $connection, $ownerType, $ownerId): string {
+            app(AffiliateProfileReader::class)->lock($affiliateId, spl_object_id($connection));
+
             $current = AffiliateCustomerAssignment::query()
                 ->forOwner(includeGlobal: false)
+                ->where('owner_type', $ownerType)
+                ->where('owner_id', $ownerId)
                 ->where('customer_type', $customerType)
                 ->where('customer_id', $customerId)
                 ->when($programId !== null, fn ($query) => $query->where('program_id', $programId), fn ($query) => $query->whereNull('program_id'))
@@ -169,12 +188,13 @@ final readonly class ManageCustomerAssignments implements CustomerAssignmentAdmi
                 ->lockForUpdate()
                 ->first();
 
-            if ($current !== null) {
-                $current->forceFill([
+            if ($current !== null
+                && ! $current->forceFill([
                     'status' => 'terminated',
                     'terminated_at' => CarbonImmutable::now(),
                     'termination_reason' => 'reassigned',
-                ])->save();
+                ])->save()) {
+                throw new LogicException('Customer assignment termination was cancelled.');
             }
 
             return $this->assign($affiliateId, $programId, $customerType, $customerId, $options);
@@ -183,20 +203,49 @@ final readonly class ManageCustomerAssignments implements CustomerAssignmentAdmi
 
     public function renew(string $assignmentId, ?CarbonImmutable $expiresAt): void
     {
+        $now = CarbonImmutable::now()->utc();
         $connection = (new AffiliateCustomerAssignment)->getConnection();
 
-        $connection->transaction(function () use ($assignmentId, $expiresAt): void {
+        $connection->transaction(function () use ($assignmentId, $expiresAt, $connection, $now): void {
+            $preview = AffiliateCustomerAssignment::query()
+                ->forOwner(includeGlobal: false)
+                ->whereKey($assignmentId)
+                ->first();
+
+            $identity = $preview === null
+                ? null
+                : app(AffiliateProfileReader::class)->lock((string) $preview->affiliate_id, spl_object_id($connection));
+
             $assignment = AffiliateCustomerAssignment::query()
                 ->forOwner(includeGlobal: false)
                 ->whereKey($assignmentId)
                 ->lockForUpdate()
                 ->firstOrFail();
 
+            if ($identity === null
+                || ! $identity->canBeAttributed
+                || $identity->reference->id !== (string) $assignment->affiliate_id
+                || ! $this->sameOwner($identity->reference->ownerType, $identity->reference->ownerId, $assignment->owner_type, $assignment->owner_id === null ? null : (string) $assignment->owner_id)) {
+                throw new LogicException('Customer assignment affiliate is unavailable in the assignment owner scope.');
+            }
+
             if ($assignment->status !== 'active') {
                 throw new LogicException('Only active customer assignments can be renewed.');
             }
 
-            $assignment->forceFill(['expires_at' => $expiresAt])->save();
+            if ($assignment->program_id !== null) {
+                if (! app(ProgramReferenceReader::class)->existsForOwner((string) $assignment->program_id, $assignment->owner_type, $assignment->owner_id, spl_object_id($connection), false)) {
+                    throw new InvalidArgumentException('Customer assignment program is unavailable in the assignment owner scope.');
+                }
+
+                if (! app(ProgramMembershipReader::class)->isActiveAt((string) $assignment->affiliate_id, (string) $assignment->program_id, $now)) {
+                    throw new InvalidArgumentException('Customer assignment requires an active program membership.');
+                }
+            }
+
+            if (! $assignment->forceFill(['expires_at' => $expiresAt])->save()) {
+                throw new LogicException('Customer assignment renewal was cancelled.');
+            }
         }, attempts: 3);
     }
 

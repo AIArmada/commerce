@@ -92,6 +92,44 @@ class AffiliateCustomerAssignment extends Model
         return $scoped;
     }
 
+    public function scopeUsableAt(Builder $query, CarbonImmutable $at): Builder
+    {
+        $instant = $at->utc()->format('Y-m-d H:i:s.uP');
+        $status = $this->qualifyColumn('status');
+        $expiresAt = $this->qualifyColumn('expires_at');
+        $terminatedAt = $this->qualifyColumn('terminated_at');
+        $conversionLimit = $this->qualifyColumn('conversion_limit');
+        $conversionsUsed = $this->qualifyColumn('conversions_used');
+
+        return $query
+            ->where($this->qualifyColumn('assigned_at'), '<=', $instant)
+            ->where(static function (Builder $byStatus) use ($status, $expiresAt, $terminatedAt, $instant): void {
+                $byStatus->where($status, 'active')
+                    ->orWhere(static function (Builder $expired) use ($status, $expiresAt, $instant): void {
+                        $expired->where($status, 'expired')
+                            ->whereNotNull($expiresAt)
+                            ->where($expiresAt, '>', $instant);
+                    })
+                    ->orWhere(static function (Builder $terminated) use ($status, $terminatedAt, $instant): void {
+                        $terminated->where($status, 'terminated')
+                            ->whereNotNull($terminatedAt)
+                            ->where($terminatedAt, '>', $instant);
+                    });
+            })
+            ->where(static function (Builder $notTerminated) use ($terminatedAt, $instant): void {
+                $notTerminated->whereNull($terminatedAt)
+                    ->orWhere($terminatedAt, '>', $instant);
+            })
+            ->where(static function (Builder $notExpired) use ($expiresAt, $instant): void {
+                $notExpired->whereNull($expiresAt)
+                    ->orWhere($expiresAt, '>', $instant);
+            })
+            ->where(static function (Builder $withinLimit) use ($conversionLimit, $conversionsUsed): void {
+                $withinLimit->whereNull($conversionLimit)
+                    ->orWhereColumn($conversionsUsed, '<', $conversionLimit);
+            });
+    }
+
     public function isUsableAt(CarbonImmutable $at): bool
     {
         if ($this->assigned_at->greaterThan($at)) {
