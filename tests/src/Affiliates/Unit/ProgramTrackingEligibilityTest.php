@@ -716,7 +716,7 @@ test('delegated read and lock both reject a historical occurrence in a now-ended
                 'approved_at' => CarbonImmutable::now()->subDays(3),
             ]);
         DB::table(config('affiliates.database.tables.program_participation_grants', 'affiliate_program_participation_grants'))
-            ->whereKey($grantId)
+            ->where('id', $grantId)
             ->update(['created_at' => CarbonImmutable::now()->subDays(3)]);
 
         $occurredAt = CarbonImmutable::now()->subHours(2);
