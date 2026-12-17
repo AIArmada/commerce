@@ -15,6 +15,7 @@ use AIArmada\Affiliates\Settings\AffiliateBonusSettings;
 use AIArmada\Affiliates\States\Active;
 use AIArmada\CommerceSupport\Settings\ExchangeRateSettings;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Artisan;
 
 beforeEach(function (): void {
@@ -244,6 +245,12 @@ test('settlement rows and totals share the live cutoff and include the entire hi
         ->and($live['rows'])->toHaveCount(1)
         ->and($queries->generateReport()['summary']['total_payouts'])->toBe(1);
 
+    $morning = AffiliatePayout::query()->where('reference', 'SETTLE-CUTOFF-MORNING')->sole();
+    $evening = AffiliatePayout::query()->where('reference', 'SETTLE-CUTOFF-EVENING')->sole();
+
+    expect($queries->summarizePayoutIds([$morning->id], '2026-06-01', '2026-06-30'))->toBe($live['report'])
+        ->and(fn () => $queries->summarizePayoutIds([$morning->id, $evening->id], '2026-06-01', '2026-06-30'))->toThrow(AuthorizationException::class);
+
     $this->travelTo($observed->addDay());
     $closed = $queries->settlementExport('2026-06-01', '2026-06-30');
 
@@ -251,5 +258,6 @@ test('settlement rows and totals share the live cutoff and include the entire hi
         ->and($closed['report']['summary']['total_amount_minor'])->toBe(900)
         ->and($closed['report']['summary']['conversion']['as_of'])->toBe('2026-06-30')
         ->and($closed['rows'])->toHaveCount(2)
-        ->and($queries->generateReport('2026-06-01', '2026-06-30'))->toBe($closed['report']);
+        ->and($queries->generateReport('2026-06-01', '2026-06-30'))->toBe($closed['report'])
+        ->and($queries->summarizePayoutIds([$morning->id, $evening->id], '2026-06-01', '2026-06-30'))->toBe($closed['report']);
 });

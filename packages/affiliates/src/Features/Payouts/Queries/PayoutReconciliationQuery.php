@@ -148,13 +148,21 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
             }
         }
 
-        $payouts = AffiliatePayout::query()->forOwner(OwnerContext::CURRENT, $includeGlobal && ! OwnerScopeOverride::suppressIncludeGlobal())->whereKey($ids)->get();
+        $period = $this->valuationPeriod($endDate);
+        $query = AffiliatePayout::query()->forOwner(OwnerContext::CURRENT, $includeGlobal && ! OwnerScopeOverride::suppressIncludeGlobal())->whereKey($ids)
+            ->where('created_at', '<=', $period->observedUntil->format('Y-m-d H:i:s.uP'));
+
+        if ($startDate !== null) {
+            $query->where('created_at', '>=', $startDate);
+        }
+
+        $payouts = $query->get();
 
         if ($payouts->count() !== count($ids)) {
             throw new AuthorizationException('One or more payouts are not accessible.');
         }
 
-        return $this->summarizePayouts($payouts, $startDate, $endDate);
+        return $this->summarizePayouts($payouts, $startDate, $endDate, $period);
     }
 
     /**
@@ -164,7 +172,7 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
      * @param  Collection<int, AffiliatePayout>  $payouts
      * @return array<string, mixed>
      */
-    private function summarizePayouts(Collection $payouts, ?string $startDate = null, ?string $endDate = null, ?ReportingValuationPeriod $period = null): array
+    private function summarizePayouts(Collection $payouts, ?string $startDate, ?string $endDate, ReportingValuationPeriod $period): array
     {
         $byStatus = $payouts->groupBy(fn (AffiliatePayout $item): string => $item->status->getValue())->map->count();
         $completed = $payouts->filter(fn (AffiliatePayout $item): bool => $item->status->equals(CompletedPayout::class));
@@ -177,8 +185,7 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
             ])
             ->all();
 
-        $valuation = $period ?? $this->valuationPeriod($endDate);
-        $summary = $this->summarizeAmounts($payouts, $completed, $failed, $valuation->valuationDate);
+        $summary = $this->summarizeAmounts($payouts, $completed, $failed, $period->valuationDate);
 
         $payoutOwners = [];
 
@@ -189,7 +196,7 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
         $conversionTotals = $this->conversions->reportTotals($payoutOwners, spl_object_id((new AffiliatePayout)->getConnection()));
 
         return [
-            'period' => ['start' => $startDate, 'end' => $endDate, 'observed_until' => $period?->observedUntil->format('Y-m-d\TH:i:s.uP')],
+            'period' => ['start' => $startDate, 'end' => $endDate, 'observed_until' => $period->observedUntil->format('Y-m-d\TH:i:s.uP')],
             'summary' => [
                 'total_payouts' => $payouts->count(),
                 'total_amount_minor' => $summary['total'],

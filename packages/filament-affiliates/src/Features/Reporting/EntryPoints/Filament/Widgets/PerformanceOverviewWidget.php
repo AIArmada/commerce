@@ -50,7 +50,7 @@ final class PerformanceOverviewWidget extends StatsOverviewWidget
         $revenueTrendUp = $revenueKnown && $thisRevenue >= $lastRevenue;
         $revenueDescription = $thisRevenue !== null && $lastRevenue !== null
             ? $this->getChangeDescription($thisRevenue, $lastRevenue)
-            : 'Mixed currencies — set exchange rates';
+            : ($thisRevenue === null ? 'Mixed currencies — set exchange rates' : 'Last month valuation unavailable');
 
         return [
             Stat::make('Conversions This Month', Number::format($stats['this_month_conversions']))
@@ -216,12 +216,11 @@ final class PerformanceOverviewWidget extends StatsOverviewWidget
         $thisCommissionTotal = $converter->totalMinor($thisCommission, $display);
         $lastRevenueTotal = $converter->totalMinor($lastRevenue, $display, $lastEnd);
 
-        $complete = $thisRevenueTotal !== null && $thisCommissionTotal !== null && $lastRevenueTotal !== null;
+        $currentComplete = $thisRevenueTotal !== null && $thisCommissionTotal !== null;
 
-        if (! $complete) {
+        if (! $currentComplete) {
             $thisRevenueTotal = null;
             $thisCommissionTotal = null;
-            $lastRevenueTotal = null;
         }
 
         return [
@@ -229,7 +228,7 @@ final class PerformanceOverviewWidget extends StatsOverviewWidget
             'this_commission' => $thisCommissionTotal,
             'last_revenue' => $lastRevenueTotal,
             'currency' => $display,
-            'converted' => $complete && ($thisRevenue !== [] || $lastRevenue !== []),
+            'converted' => $currentComplete && array_any(array_keys($thisRevenue), static fn (string $currency): bool => $currency !== $display),
         ];
     }
 
