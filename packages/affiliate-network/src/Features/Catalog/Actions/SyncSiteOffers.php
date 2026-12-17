@@ -399,11 +399,11 @@ final class SyncSiteOffers
         $subjectKeys = [];
 
         foreach ($subjects as $subject) {
-            if (! is_array($subject) || ! is_scalar($subject['subject_key'] ?? null) || (string) $subject['subject_key'] === '') {
+            if (! is_array($subject) || ! is_string($subject['subject_key'] ?? null) || mb_trim($subject['subject_key']) === '') {
                 throw new InvalidArgumentException('Catalog subject is missing a stable subject key.');
             }
 
-            $key = (string) $subject['subject_key'];
+            $key = $subject['subject_key'];
 
             if (isset($subjectKeys[$key])) {
                 throw new InvalidArgumentException('Catalog snapshot contains duplicate subject identity.');

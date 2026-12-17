@@ -475,12 +475,46 @@ it('rejects non-string remote program identities before destructive archival', f
     $offer = AffiliateOffer::query()->where('subject_key', 'REMOTE-ID')->firstOrFail();
     $offer->update(['status' => OfferStatus::Published]);
 
+    $beforeRequests = Http::recorded()->count();
     $result = app(SyncSiteOffers::class)->execute($site->toRecord());
 
     expect($result['failed'])->toBe(1)
         ->and($result['archived'])->toBe(0)
         ->and($offer->fresh()->status)->toBe(OfferStatus::Published);
-    Http::assertSentCount(2);
+
+    Http::assertSentCount($beforeRequests + 1);
+})->with([
+    'boolean identity' => [true],
+    'integer identity' => [123],
+    'float identity' => [1.5],
+    'blank identity' => [' '],
+]);
+
+it('rejects malformed subject identities before updating or archiving any offer', function (mixed $subjectKey): void {
+    $site = remoteSyncSite();
+    bindRemoteCatalog();
+    $phase = 0;
+    Http::fake(['*' => function ($request) use (&$phase, $subjectKey) {
+        if ($phase === 0) {
+            return Http::response(catalogPage([catalogSubject('STABLE-ID', 'https://merchant.test/stable')]));
+        }
+
+        return Http::response(catalogPage([
+            array_replace(catalogSubject('STABLE-ID', 'https://merchant.test/stable'), ['subject_key' => $subjectKey]),
+        ]));
+    }]);
+
+    app(SyncSiteOffers::class)->execute($site->toRecord(), 'prog-1');
+    $offer = AffiliateOffer::query()->where('subject_key', 'STABLE-ID')->firstOrFail();
+    $offer->update(['status' => OfferStatus::Published]);
+    $phase = 1;
+    $beforeRequests = Http::recorded()->count();
+
+    expect(fn () => app(SyncSiteOffers::class)->execute($site->toRecord(), 'prog-1'))->toThrow(InvalidArgumentException::class, 'Catalog subject is missing a stable subject key.')
+        ->and($offer->fresh()->status)->toBe(OfferStatus::Published)
+        ->and(AffiliateOffer::query()->count())->toBe(1);
+
+    Http::assertSentCount($beforeRequests + 1);
 })->with([
     'boolean identity' => [true],
     'integer identity' => [123],
