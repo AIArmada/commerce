@@ -111,7 +111,7 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
         [$defaultType, $defaultValue] = $authorization === null
             ? $this->defaultTerms($context, $occurredAt, $authorization, $policySnapshot)
             : [$authorization->terms->type, $authorization->terms->value];
-        $frozen = $this->frozenRatePolicy($context, $authorization);
+        $frozen = $this->frozenRatePolicy($context, $authorization, $policySnapshot);
         $rules = $frozen !== null
             ? $this->matchingFrozenRules($frozen, $context, $occurredAt)
             : $this->withProgramConfiguration($authorization, fn () => $this->rules->matchingRules($context, $occurredAt));
@@ -190,7 +190,7 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
      * @param  array<string, mixed>  $context
      * @return array{CommissionType, int}
      */
-    private function defaultTerms(array $context, CarbonImmutable $occurredAt, ?ProgramParticipationEligibility $authorization = null, ?ProgramPolicySnapshot $snapshot = null): array
+    private function defaultTerms(array $context, CarbonImmutable $occurredAt, ?ProgramParticipationEligibility $authorization, ?ProgramPolicySnapshot $snapshot): array
     {
         $programId = $context['program_id'] ?? null;
 
@@ -201,8 +201,6 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
         if (! is_string($programId)) {
             throw new LogicException('A program ID must be a UUID string.');
         }
-
-        $snapshot ??= $this->policySnapshot($programId, $context, $occurredAt, $authorization);
 
         if ($snapshot !== null) {
             return [$snapshot->commissionType, $snapshot->commissionValue];
@@ -234,7 +232,12 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
     {
         $policyVersionId = $context['policy_version_id'] ?? null;
 
-        if (! is_string($policyVersionId) || $policyVersionId === '') {
+        if (array_key_exists('policy_version_id', $context) && $policyVersionId !== null
+            && (! is_string($policyVersionId) || mb_trim($policyVersionId) === '')) {
+            throw new LogicException('A program policy version ID must be a non-empty UUID string.');
+        }
+
+        if ($policyVersionId === null) {
             return $this->withProgramConfiguration(
                 $authorization,
                 fn (): ?ProgramPolicySnapshot => app(ProgramPolicyReader::class)->effectiveAt($programId, $occurredAt),
@@ -408,7 +411,7 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
         [$defaultType, $defaultValue] = $authorization === null
             ? $this->defaultTerms($context, $occurredAt, $authorization, $policySnapshot)
             : [$authorization->terms->type, $authorization->terms->value];
-        $frozen = $this->frozenRatePolicy($context, $authorization);
+        $frozen = $this->frozenRatePolicy($context, $authorization, $policySnapshot);
         $tierRate = $frozen !== null
             ? $this->tierRateFromTiers($affiliate, $context, $occurredAt, $authorization, $this->frozenTierModels($frozen))
             : $this->selectVolumeRate($affiliate, $context, $occurredAt, $authorization);
@@ -535,19 +538,12 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
      * @param  array<string, mixed>  $context
      * @return array<string, mixed>|null
      */
-    private function frozenRatePolicy(array $context, ?ProgramParticipationEligibility $authorization): ?array
+    private function frozenRatePolicy(array $context, ?ProgramParticipationEligibility $authorization, ?ProgramPolicySnapshot $snapshot): ?array
     {
         if ($authorization !== null) {
             return null;
         }
 
-        $policyVersionId = $context['policy_version_id'] ?? null;
-
-        if (! is_string($policyVersionId) || $policyVersionId === '') {
-            return null;
-        }
-
-        $snapshot = app(ProgramPolicyReader::class)->snapshotById($policyVersionId);
         $ratePolicy = $snapshot?->termsSnapshot['rate_policy'] ?? null;
 
         if (! is_array($ratePolicy)

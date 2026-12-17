@@ -312,3 +312,71 @@ test('inactive membership at the occurrence blocks commitment while recorded rep
 
     expect($replay?->id)->toBe($first->id);
 });
+
+test('calculation resolves the policy snapshot once for both decision and pricing', function (): void {
+    $affiliate = policyAffiliate('POLONCE1');
+    $program = policyProgram('policy-once');
+    AffiliateProgramMembership::create([
+        'affiliate_id' => (string) $affiliate->getKey(),
+        'program_id' => (string) $program->getKey(),
+        'status' => MembershipStatus::Approved,
+        'applied_at' => CarbonImmutable::now()->subDays(30),
+        'approved_at' => CarbonImmutable::now()->subDays(29),
+    ]);
+
+    $admin = app(ProgramPolicyAdministration::class);
+    $versionId = $admin->createDraft((string) $program->getKey(), [
+        'commission_type' => 'percentage',
+        'commission_value' => 2000,
+        'require_acceptance' => true,
+    ]);
+    $admin->activate($versionId, CarbonImmutable::now()->subDay());
+
+    $realReader = app(ProgramPolicyReader::class);
+    $spy = new class($realReader) implements ProgramPolicyReader
+    {
+        public int $effectiveCalls = 0;
+
+        public function __construct(private ProgramPolicyReader $real) {}
+
+        public function effectiveAt(string $programId, CarbonImmutable $at): ?ProgramPolicySnapshot
+        {
+            $this->effectiveCalls++;
+
+            return $this->effectiveCalls === 1 ? null : $this->real->effectiveAt($programId, $at);
+        }
+
+        public function snapshotById(string $policyVersionId): ?ProgramPolicySnapshot
+        {
+            return $this->real->snapshotById($policyVersionId);
+        }
+
+        public function hasAccepted(string $affiliateId, string $policyVersionId, ?CarbonImmutable $at = null): bool
+        {
+            return $this->real->hasAccepted($affiliateId, $policyVersionId, $at);
+        }
+    };
+
+    app()->instance(ProgramPolicyReader::class, $spy);
+
+    $result = app(CommissionRuleCalculation::class)->calculate((string) $affiliate->getKey(), 10000, [
+        'program_id' => (string) $program->getKey(),
+    ], CarbonImmutable::now());
+
+    expect($spy->effectiveCalls)->toBe(1)
+        ->and($result->finalCommissionMinor)->toBe(1000);
+});
+
+test('malformed explicit policy version references are rejected instead of ignored', function (): void {
+    $affiliate = policyAffiliate('POLMALF1');
+    $program = policyProgram('policy-malformed');
+
+    $calculation = app(CommissionRuleCalculation::class);
+
+    foreach ([123, ['version'], '', '   '] as $malformed) {
+        expect(fn () => $calculation->quote((string) $affiliate->getKey(), 10000, [
+            'program_id' => (string) $program->getKey(),
+            'policy_version_id' => $malformed,
+        ], CarbonImmutable::now()))->toThrow(LogicException::class);
+    }
+});
