@@ -92,6 +92,43 @@ class AffiliateCustomerAssignment extends Model
         return $scoped;
     }
 
+    public function scopeUsableAt(Builder $query, CarbonImmutable $at): Builder
+    {
+        $status = $this->qualifyColumn('status');
+        $expiresAt = $this->qualifyColumn('expires_at');
+        $terminatedAt = $this->qualifyColumn('terminated_at');
+        $conversionLimit = $this->qualifyColumn('conversion_limit');
+        $conversionsUsed = $this->qualifyColumn('conversions_used');
+
+        return $query
+            ->where($this->qualifyColumn('assigned_at'), '<=', $at)
+            ->where(static function (Builder $byStatus) use ($status, $expiresAt, $terminatedAt, $at): void {
+                $byStatus->where($status, 'active')
+                    ->orWhere(static function (Builder $expired) use ($status, $expiresAt, $at): void {
+                        $expired->where($status, 'expired')
+                            ->whereNotNull($expiresAt)
+                            ->where($expiresAt, '>', $at);
+                    })
+                    ->orWhere(static function (Builder $terminated) use ($status, $terminatedAt, $at): void {
+                        $terminated->where($status, 'terminated')
+                            ->whereNotNull($terminatedAt)
+                            ->where($terminatedAt, '>', $at);
+                    });
+            })
+            ->where(static function (Builder $notTerminated) use ($terminatedAt, $at): void {
+                $notTerminated->whereNull($terminatedAt)
+                    ->orWhere($terminatedAt, '>', $at);
+            })
+            ->where(static function (Builder $notExpired) use ($expiresAt, $at): void {
+                $notExpired->whereNull($expiresAt)
+                    ->orWhere($expiresAt, '>', $at);
+            })
+            ->where(static function (Builder $withinLimit) use ($conversionLimit, $conversionsUsed): void {
+                $withinLimit->whereNull($conversionLimit)
+                    ->orWhereColumn($conversionsUsed, '<', $conversionLimit);
+            });
+    }
+
     public function isUsableAt(CarbonImmutable $at): bool
     {
         if ($this->assigned_at->greaterThan($at)) {

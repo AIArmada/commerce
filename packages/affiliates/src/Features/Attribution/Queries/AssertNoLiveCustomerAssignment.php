@@ -7,8 +7,11 @@ namespace AIArmada\Affiliates\Features\Attribution\Queries;
 use AIArmada\Affiliates\Features\Attribution\Api\CustomerAssignmentRemovalGuard;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateCustomerAssignment;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
+use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 use LogicException;
 
 final readonly class AssertNoLiveCustomerAssignment implements CustomerAssignmentRemovalGuard
@@ -25,18 +28,11 @@ final readonly class AssertNoLiveCustomerAssignment implements CustomerAssignmen
             throw new LogicException('Customer assignment affiliate is unavailable in the assignment owner scope.');
         }
 
-        $now = CarbonImmutable::now()->utc();
-
-        foreach (AffiliateCustomerAssignment::query()
+        return AffiliateCustomerAssignment::query()
             ->withoutOwnerScope()
             ->where('affiliate_id', $affiliateId)
-            ->lazyById(100) as $assignment) {
-            if ($assignment->isUsableAt($now)) {
-                return true;
-            }
-        }
-
-        return false;
+            ->usableAt(CarbonImmutable::now()->utc())
+            ->exists();
     }
 
     public function assertCanRemove(string $affiliateId, int $connectionIdentity): void
@@ -44,5 +40,29 @@ final readonly class AssertNoLiveCustomerAssignment implements CustomerAssignmen
         if ($this->hasLiveAssignments($affiliateId, $connectionIdentity)) {
             throw ValidationException::withMessages(['affiliate' => 'An affiliate with a live customer assignment cannot be deleted.']);
         }
+    }
+
+    public function excludeAffiliatesWithLiveAssignments(Builder $query, int $connectionIdentity): Builder
+    {
+        $affiliate = $query->getModel();
+
+        if (! $affiliate instanceof Affiliate) {
+            throw new InvalidArgumentException('Live customer assignment exclusion requires an affiliate query.');
+        }
+
+        $connection = (new AffiliateCustomerAssignment)->getConnection();
+
+        if (spl_object_id($connection) !== $connectionIdentity || $query->getConnection() !== $connection) {
+            throw new LogicException('Affiliate operations require a shared database connection.');
+        }
+
+        $assignments = new AffiliateCustomerAssignment;
+
+        $live = AffiliateCustomerAssignment::query()
+            ->withoutOwnerScope()
+            ->usableAt(CarbonImmutable::now()->utc())
+            ->whereColumn($assignments->qualifyColumn('affiliate_id'), $affiliate->qualifyColumn('id'));
+
+        return $query->whereNotExists($live->getQuery());
     }
 }

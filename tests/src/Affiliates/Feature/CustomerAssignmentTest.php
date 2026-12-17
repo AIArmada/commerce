@@ -454,6 +454,102 @@ test('canceled customer assignment mutations fail closed', function (): void {
         ->and(AffiliateCustomerAssignment::query()->where('customer_id', 'cust-cancel-mutation')->count())->toBe(1);
 });
 
+test('usable-at query scope matches isUsableAt at every boundary', function (): void {
+    $at = CarbonImmutable::parse('2026-06-15T12:00:00Z');
+    $cases = [
+        ['code' => 'CUST-PARITY-01', 'status' => 'active', 'assigned_at' => $at->subDays(2), 'expires_at' => null, 'terminated_at' => null, 'conversion_limit' => null, 'conversions_used' => 0],
+        ['code' => 'CUST-PARITY-02', 'status' => 'active', 'assigned_at' => $at->subDays(2), 'expires_at' => $at->addDay(), 'terminated_at' => null, 'conversion_limit' => null, 'conversions_used' => 0],
+        ['code' => 'CUST-PARITY-03', 'status' => 'active', 'assigned_at' => $at->subDays(3), 'expires_at' => $at->subDay(), 'terminated_at' => null, 'conversion_limit' => null, 'conversions_used' => 0],
+        ['code' => 'CUST-PARITY-04', 'status' => 'active', 'assigned_at' => $at->subDays(2), 'expires_at' => $at, 'terminated_at' => null, 'conversion_limit' => null, 'conversions_used' => 0],
+        ['code' => 'CUST-PARITY-05', 'status' => 'terminated', 'assigned_at' => $at->subDays(3), 'expires_at' => $at->addDay(), 'terminated_at' => $at->subHour(), 'conversion_limit' => null, 'conversions_used' => 0],
+        ['code' => 'CUST-PARITY-06', 'status' => 'terminated', 'assigned_at' => $at->subDays(2), 'expires_at' => $at->addDays(2), 'terminated_at' => $at->addDay(), 'conversion_limit' => null, 'conversions_used' => 0],
+        ['code' => 'CUST-PARITY-07', 'status' => 'expired', 'assigned_at' => $at->subDays(2), 'expires_at' => $at->addDay(), 'terminated_at' => null, 'conversion_limit' => null, 'conversions_used' => 0],
+        ['code' => 'CUST-PARITY-08', 'status' => 'expired', 'assigned_at' => $at->subDays(3), 'expires_at' => $at->subDay(), 'terminated_at' => null, 'conversion_limit' => null, 'conversions_used' => 0],
+        ['code' => 'CUST-PARITY-09', 'status' => 'expired', 'assigned_at' => $at->subDays(2), 'expires_at' => null, 'terminated_at' => null, 'conversion_limit' => null, 'conversions_used' => 0],
+        ['code' => 'CUST-PARITY-10', 'status' => 'pending', 'assigned_at' => $at->subDays(2), 'expires_at' => null, 'terminated_at' => null, 'conversion_limit' => null, 'conversions_used' => 0],
+        ['code' => 'CUST-PARITY-11', 'status' => 'active', 'assigned_at' => $at->subDays(2), 'expires_at' => null, 'terminated_at' => null, 'conversion_limit' => 2, 'conversions_used' => 2],
+        ['code' => 'CUST-PARITY-12', 'status' => 'active', 'assigned_at' => $at->subDays(2), 'expires_at' => null, 'terminated_at' => null, 'conversion_limit' => 2, 'conversions_used' => 1],
+        ['code' => 'CUST-PARITY-13', 'status' => 'active', 'assigned_at' => $at->subDays(2), 'expires_at' => null, 'terminated_at' => null, 'conversion_limit' => null, 'conversions_used' => 99],
+        ['code' => 'CUST-PARITY-14', 'status' => 'active', 'assigned_at' => $at->addDay(), 'expires_at' => null, 'terminated_at' => null, 'conversion_limit' => null, 'conversions_used' => 0],
+        ['code' => 'CUST-PARITY-15', 'status' => 'active', 'assigned_at' => $at->subDays(3), 'expires_at' => null, 'terminated_at' => $at->subDay(), 'conversion_limit' => null, 'conversions_used' => 0],
+        ['code' => 'CUST-PARITY-16', 'status' => 'active', 'assigned_at' => $at->subDays(2), 'expires_at' => null, 'terminated_at' => $at, 'conversion_limit' => null, 'conversions_used' => 0],
+    ];
+
+    foreach ($cases as $case) {
+        $affiliate = assignmentAffiliate($case['code']);
+        $assignment = new AffiliateCustomerAssignment;
+        $assignment->forceFill([
+            'affiliate_id' => (string) $affiliate->getKey(),
+            'program_id' => null,
+            'customer_type' => 'user',
+            'customer_id' => 'cust-parity-' . $case['code'],
+            'status' => $case['status'],
+            'assigned_at' => $case['assigned_at'],
+            'expires_at' => $case['expires_at'],
+            'conversion_limit' => $case['conversion_limit'],
+            'conversions_used' => $case['conversions_used'],
+            'terminated_at' => $case['terminated_at'],
+            'termination_reason' => $case['status'] === 'terminated' ? 'parity' : null,
+            'consent' => consentEvidence(),
+        ])->save();
+    }
+
+    $models = AffiliateCustomerAssignment::query()->withoutOwnerScope()->get();
+
+    foreach ([$at->subDays(3), $at->subDays(2), $at->subDay(), $at->subHours(2), $at->subHour(), $at, $at->addDay(), $at->addDays(2)] as $when) {
+        $expected = $models->filter(fn (AffiliateCustomerAssignment $model): bool => $model->isUsableAt($when))
+            ->map(fn (AffiliateCustomerAssignment $model): string => (string) $model->getKey())
+            ->sort()->values()->all();
+        $actual = AffiliateCustomerAssignment::query()->withoutOwnerScope()->usableAt($when)->get()
+            ->map(fn (AffiliateCustomerAssignment $model): string => (string) $model->getKey())
+            ->sort()->values()->all();
+
+        expect($actual)->toBe($expected);
+    }
+});
+
+test('live assignment exclusion filters affiliate selection before limit', function (): void {
+    $liveAffiliate = assignmentAffiliate('CUST-EXCL-01-LIVE');
+    $expiredAffiliate = assignmentAffiliate('CUST-EXCL-02-EXPIRED');
+    $terminatedAffiliate = assignmentAffiliate('CUST-EXCL-03-TERMINATED');
+    $emptyAffiliate = assignmentAffiliate('CUST-EXCL-04-EMPTY');
+    $foreignAffiliate = assignmentAffiliate('CUST-EXCL-05-FOREIGN');
+    $admin = app(CustomerAssignmentAdministration::class);
+    $admin->assign((string) $liveAffiliate->getKey(), null, 'user', 'cust-excl-live', ['consent' => consentEvidence()]);
+    $admin->assign((string) $expiredAffiliate->getKey(), null, 'user', 'cust-excl-expired', [
+        'consent' => consentEvidence(),
+        'expires_at' => CarbonImmutable::now()->subDay(),
+    ]);
+    $terminatedId = $admin->assign((string) $terminatedAffiliate->getKey(), null, 'user', 'cust-excl-terminated', ['consent' => consentEvidence()]);
+    $admin->terminate($terminatedId, 'parity cleanup');
+    $admin->assign((string) $foreignAffiliate->getKey(), null, 'user', 'cust-excl-foreign-own', [
+        'consent' => consentEvidence(),
+        'expires_at' => CarbonImmutable::now()->subDay(),
+    ]);
+    $foreign = new AffiliateCustomerAssignment;
+    $foreign->forceFill([
+        'affiliate_id' => (string) $foreignAffiliate->getKey(),
+        'owner_type' => 'other-owner-type',
+        'owner_id' => (string) $foreignAffiliate->getKey(),
+        'program_id' => null,
+        'customer_type' => 'user',
+        'customer_id' => 'cust-excl-foreign-other',
+        'status' => 'active',
+        'assigned_at' => CarbonImmutable::now()->subMinute(),
+        'consent' => consentEvidence(),
+    ])->save();
+
+    $guard = app(CustomerAssignmentRemovalGuard::class);
+    $identity = spl_object_id((new AffiliateCustomerAssignment)->getConnection());
+
+    $codes = $guard->excludeAffiliatesWithLiveAssignments(Affiliate::query()->orderBy('code'), $identity)->pluck('code')->all();
+
+    expect($codes)->toBe(['CUST-EXCL-02-EXPIRED', 'CUST-EXCL-03-TERMINATED', 'CUST-EXCL-04-EMPTY']);
+    expect($guard->excludeAffiliatesWithLiveAssignments(Affiliate::query()->orderBy('code')->limit(1), $identity)->first()?->code)->toBe('CUST-EXCL-02-EXPIRED');
+    expect(fn () => $guard->excludeAffiliatesWithLiveAssignments(Affiliate::query(), -1))->toThrow(LogicException::class);
+    expect(fn () => $guard->excludeAffiliatesWithLiveAssignments(AffiliateCustomerAssignment::query(), $identity))->toThrow(InvalidArgumentException::class);
+});
+
 test('program-scoped renewal succeeds with an active membership', function (): void {
     $affiliate = assignmentAffiliate('CUST-RENEW-PROG');
     $program = assignmentRenewalProgram('renew-prog');
