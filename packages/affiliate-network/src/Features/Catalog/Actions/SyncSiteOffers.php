@@ -431,7 +431,7 @@ final class SyncSiteOffers
                 Log::warning('affiliate-network.sync.subject_failed', [
                     'site_id' => $site->id,
                     'program_id' => $programId,
-                    'subject_key' => $subjectKey !== '' ? $subjectKey : null,
+                    'subject_key' => $subjectKey,
                     'message' => $exception->getMessage(),
                 ]);
 
