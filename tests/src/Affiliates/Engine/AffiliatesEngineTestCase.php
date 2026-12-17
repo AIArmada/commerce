@@ -279,5 +279,10 @@ abstract class AffiliatesEngineTestCase extends Orchestra
             '--path' => __DIR__ . '/../../../../packages/affiliates/database/migrations',
             '--realpath' => true,
         ]);
+        $this->artisan('migrate', [
+            '--database' => $this->engineConnection,
+            '--path' => __DIR__ . '/../../../../packages/contacting/database/migrations',
+            '--realpath' => true,
+        ]);
     }
 }

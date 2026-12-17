@@ -43,6 +43,7 @@ final class FeatureServiceProvider extends ServiceProvider
         $app->bind(Api\TrackingLinkReader::class, Queries\ReadTrackingLinks::class);
         $app->bind(Api\CustomerAssignmentReader::class, Queries\ReadCustomerAssignments::class);
         $app->bind(Api\CustomerAssignmentAdministration::class, Actions\ManageCustomerAssignments::class);
+        $app->bind(Api\CustomerAssignmentRemovalGuard::class, Queries\AssertNoLiveCustomerAssignment::class);
     }
 
     public function boot(): void
