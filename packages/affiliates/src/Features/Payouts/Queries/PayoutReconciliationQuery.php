@@ -135,6 +135,8 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
         $period = $this->valuationPeriod($endDate);
         $query->where('created_at', '<=', $period->observedUntil->format('Y-m-d H:i:s.uP'));
 
+        $query->orderBy('currency')->orderBy('reference')->orderBy('id');
+
         return $this->summarizePayouts($query->get(), $startDate, $endDate, $period);
     }
 
@@ -156,7 +158,7 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
             $query->where('created_at', '>=', $startDate);
         }
 
-        $payouts = $query->get();
+        $payouts = $query->orderBy('currency')->orderBy('reference')->orderBy('id')->get();
 
         if ($payouts->count() !== count($ids)) {
             throw new AuthorizationException('One or more payouts are not accessible.');
