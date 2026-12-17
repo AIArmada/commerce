@@ -269,6 +269,9 @@ final class PayoutExportService
             ];
         }
 
+        $rows[] = [];
+        $rows[] = ['Observed until', $this->sanitizeCell((string) ($report['period']['observed_until'] ?? '')), '', '', '', '', ''];
+
         $summary = $report['summary'] ?? [];
         $conversion = $summary['conversion'] ?? null;
 

@@ -103,23 +103,26 @@ final class ReportsPage extends Page implements HasForms
     public function generateReport(): void
     {
         $service = app(ReportingApi::class);
+        $now = CarbonImmutable::now();
 
         $startDate = match ($this->period) {
-            'week' => CarbonImmutable::now()->subWeek(),
-            'month' => CarbonImmutable::now()->subMonth(),
-            'quarter' => CarbonImmutable::now()->subQuarter(),
-            'year' => CarbonImmutable::now()->subYear(),
-            'custom' => $this->parseCustomDate($this->startDate) ?? CarbonImmutable::now()->subMonth(),
-            default => CarbonImmutable::now()->subMonth(),
+            'week' => $now->subWeek(),
+            'month' => $now->subMonth(),
+            'quarter' => $now->subQuarter(),
+            'year' => $now->subYear(),
+            'custom' => $this->parseCustomDate($this->startDate)?->startOfDay() ?? $now->subMonth(),
+            default => $now->subMonth(),
         };
 
         $endDate = $this->period === 'custom'
-            ? ($this->parseCustomDate($this->endDate) ?? CarbonImmutable::now())
-            : CarbonImmutable::now();
+            ? ($this->parseCustomDate($this->endDate)?->endOfDay() ?? $now)
+            : $now;
 
         if ($endDate->lt($startDate)) {
-            [$startDate, $endDate] = [$endDate, $startDate];
+            [$startDate, $endDate] = [$endDate->startOfDay(), $startDate->endOfDay()];
         }
+
+        $endDate = $endDate->min($now);
 
         $this->reportData = [
             'summary' => $service->getSummary($startDate, $endDate),
