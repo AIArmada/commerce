@@ -12,5 +12,5 @@ interface ProgramPolicyReader
 
     public function snapshotById(string $policyVersionId): ?ProgramPolicySnapshot;
 
-    public function hasAccepted(string $affiliateId, string $policyVersionId, ?CarbonImmutable $at = null): bool;
+    public function hasAccepted(string $affiliateId, string $policyVersionId, ?CarbonImmutable $at = null, ?ProgramParticipationScope $participation = null): bool;
 }

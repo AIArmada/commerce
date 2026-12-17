@@ -16,5 +16,5 @@ interface ProgramPolicyAdministration
 
     public function activate(string $policyVersionId, ?CarbonImmutable $effectiveFrom = null): void;
 
-    public function accept(string $programId, string $policyVersionId, string $affiliateId, string $actorId, ?string $source = null): void;
+    public function accept(string $programId, string $policyVersionId, string $affiliateId, string $actorId, ?string $source = null, ?ProgramParticipationScope $participation = null): void;
 }

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\FilamentAffiliates\Features\Attribution\EntryPoints\Filament\Pages\ConversionEvidenceReviewPage;
+use AIArmada\FilamentAffiliates\Features\Attribution\EntryPoints\Filament\Resources\AffiliateCustomerAssignmentResource;
 use AIArmada\FilamentAffiliates\Features\Attribution\EntryPoints\Filament\Resources\AffiliateLinkResource;
 use AIArmada\FilamentAffiliates\Features\Attribution\EntryPoints\Filament\Resources\AffiliateTouchpointResource;
 use AIArmada\FilamentAffiliates\Features\Commissions\EntryPoints\Filament\Pages\ManageAffiliateBonusSettings;
@@ -12,7 +13,9 @@ use AIArmada\FilamentAffiliates\Features\Commissions\EntryPoints\Filament\Resour
 use AIArmada\FilamentAffiliates\Features\Commissions\EntryPoints\Filament\Resources\AffiliateVolumeTierResource;
 use AIArmada\FilamentAffiliates\Features\Compliance\EntryPoints\Filament\Resources\AffiliateSupportTicketResource;
 use AIArmada\FilamentAffiliates\Features\Compliance\EntryPoints\Filament\Resources\AffiliateTaxDocumentResource;
+use AIArmada\FilamentAffiliates\Features\Conversions\EntryPoints\Filament\Resources\AffiliateBudgetCommitmentResource;
 use AIArmada\FilamentAffiliates\Features\Conversions\EntryPoints\Filament\Resources\AffiliateConversionResource;
+use AIArmada\FilamentAffiliates\Features\Conversions\EntryPoints\Filament\Resources\AffiliateReconciliationDiscrepancyResource;
 use AIArmada\FilamentAffiliates\Features\Fraud\EntryPoints\Filament\Pages\FraudReviewPage;
 use AIArmada\FilamentAffiliates\Features\Fraud\EntryPoints\Filament\Resources\AffiliateFraudSignalResource;
 use AIArmada\FilamentAffiliates\Features\Fraud\EntryPoints\Filament\Widgets\FraudAlertWidget;
@@ -22,6 +25,7 @@ use AIArmada\FilamentAffiliates\Features\Payouts\EntryPoints\Filament\Pages\Payo
 use AIArmada\FilamentAffiliates\Features\Payouts\EntryPoints\Filament\Resources\AffiliatePayoutResource;
 use AIArmada\FilamentAffiliates\Features\Payouts\EntryPoints\Filament\Widgets\PayoutQueueWidget;
 use AIArmada\FilamentAffiliates\Features\Programs\EntryPoints\Filament\Resources\AffiliateCreativeResource;
+use AIArmada\FilamentAffiliates\Features\Programs\EntryPoints\Filament\Resources\AffiliateProgramPolicyVersionResource;
 use AIArmada\FilamentAffiliates\Features\Programs\EntryPoints\Filament\Resources\AffiliateProgramResource;
 use AIArmada\FilamentAffiliates\Features\Reporting\EntryPoints\Filament\Pages\ReportsPage;
 use AIArmada\FilamentAffiliates\Features\Reporting\EntryPoints\Filament\Widgets\AffiliateStatsWidget;
@@ -66,6 +70,10 @@ it('registers affiliate resources, pages, and widgets', function (): void {
         AffiliateUplineResource::class,
         AffiliateFraudSignalResource::class,
         AffiliateCreativeResource::class,
+        AffiliateProgramPolicyVersionResource::class,
+        AffiliateCustomerAssignmentResource::class,
+        AffiliateReconciliationDiscrepancyResource::class,
+        AffiliateBudgetCommitmentResource::class,
     ]);
     expect(array_values($panel->getPages()))->toEqualCanonicalizing([
         ConversionEvidenceReviewPage::class,
@@ -106,6 +114,7 @@ it('skips payout and program admin surfaces when commission tracking is disabled
         AffiliateUplineResource::class,
         AffiliateFraudSignalResource::class,
         AffiliateCreativeResource::class,
+        AffiliateCustomerAssignmentResource::class,
     ]);
     expect(array_values($panel->getPages()))->toEqualCanonicalizing([
         ConversionEvidenceReviewPage::class,
@@ -144,6 +153,10 @@ it('skips link admin surface when links feature is disabled', function (): void 
         AffiliateUplineResource::class,
         AffiliateFraudSignalResource::class,
         AffiliateCreativeResource::class,
+        AffiliateProgramPolicyVersionResource::class,
+        AffiliateCustomerAssignmentResource::class,
+        AffiliateReconciliationDiscrepancyResource::class,
+        AffiliateBudgetCommitmentResource::class,
     ]);
     expect(array_values($panel->getPages()))->toEqualCanonicalizing([
         ConversionEvidenceReviewPage::class,
@@ -187,6 +200,10 @@ it('skips commission template admin surface when commission management is disabl
         AffiliateUplineResource::class,
         AffiliateFraudSignalResource::class,
         AffiliateCreativeResource::class,
+        AffiliateProgramPolicyVersionResource::class,
+        AffiliateCustomerAssignmentResource::class,
+        AffiliateReconciliationDiscrepancyResource::class,
+        AffiliateBudgetCommitmentResource::class,
     ]);
     expect(array_values($panel->getPages()))->toEqualCanonicalizing([
         ConversionEvidenceReviewPage::class,
@@ -254,6 +271,10 @@ it('skips support and compliance admin surfaces when support compliance is disab
         AffiliateUplineResource::class,
         AffiliateFraudSignalResource::class,
         AffiliateCreativeResource::class,
+        AffiliateProgramPolicyVersionResource::class,
+        AffiliateCustomerAssignmentResource::class,
+        AffiliateReconciliationDiscrepancyResource::class,
+        AffiliateBudgetCommitmentResource::class,
     ]);
     expect(array_values($panel->getPages()))->toEqualCanonicalizing([
         ConversionEvidenceReviewPage::class,
@@ -273,6 +294,38 @@ it('skips support and compliance admin surfaces when support compliance is disab
         PayoutQueueWidget::class,
         UplineVisualizationWidget::class,
     ]);
+});
+
+it('omits commercial integrity resources when their admin features are disabled', function (): void {
+    config()->set('filament-affiliates.features.admin.policy_versions', false);
+    config()->set('filament-affiliates.features.admin.customer_assignments', false);
+    config()->set('filament-affiliates.features.admin.reconciliation', false);
+    config()->set('filament-affiliates.features.admin.budget_commitments', false);
+
+    $panel = Panel::make();
+    (new FilamentAffiliatesPlugin)->register($panel);
+
+    expect(array_values($panel->getResources()))
+        ->not->toContain(AffiliateProgramPolicyVersionResource::class)
+        ->not->toContain(AffiliateCustomerAssignmentResource::class)
+        ->not->toContain(AffiliateReconciliationDiscrepancyResource::class)
+        ->not->toContain(AffiliateBudgetCommitmentResource::class)
+        ->toContain(AffiliateConversionResource::class)
+        ->toContain(AffiliateProgramResource::class)
+        ->toContain(AffiliateLinkResource::class);
+});
+
+it('gates commission integrity resources behind commission tracking but not customer assignments', function (): void {
+    config()->set('affiliates.features.commission_tracking.enabled', false);
+
+    $panel = Panel::make();
+    (new FilamentAffiliatesPlugin)->register($panel);
+
+    expect(array_values($panel->getResources()))
+        ->not->toContain(AffiliateProgramPolicyVersionResource::class)
+        ->not->toContain(AffiliateReconciliationDiscrepancyResource::class)
+        ->not->toContain(AffiliateBudgetCommitmentResource::class)
+        ->toContain(AffiliateCustomerAssignmentResource::class);
 });
 
 it('omits the evidence review page when attribution is disabled', function (): void {

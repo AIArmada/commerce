@@ -9,6 +9,7 @@ use AIArmada\Affiliates\Models\Concerns\ScopesByProgramOwner;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 use LogicException;
 
@@ -64,6 +65,12 @@ class AffiliateProgramPolicyVersion extends Model
     public function getTable(): string
     {
         return config('affiliates.database.tables.program_policy_versions', 'affiliate_program_policy_versions');
+    }
+
+    /** @return BelongsTo<AffiliateProgram, $this> */
+    public function program(): BelongsTo
+    {
+        return $this->belongsTo(AffiliateProgram::class);
     }
 
     public function isEffectiveAt(CarbonImmutable $at): bool
