@@ -40,6 +40,8 @@ final class FeatureServiceProvider extends ServiceProvider
         $app->bind(Api\ConversionQualification::class, Actions\RecordConversionQualification::class);
         $app->bind(Api\BudgetCommitmentGuard::class, Actions\CommitConversionBudget::class);
         $app->bind(Api\ConversionClassificationReader::class, Actions\NullConversionClassificationReader::class);
+        $app->bind(Api\ConversionPricingContextReader::class, Actions\BuildConversionPricingContext::class);
+        $app->bind(Api\OrderLineBasisCalculation::class, Actions\CalculateOrderLineBasis::class);
         $app->bind(Api\ConversionDecisionReader::class, Queries\ReadConversionDecision::class);
         $app->bind(Api\AuthoritativeConversionSource::class, Actions\NullAuthoritativeConversionSource::class);
         $app->bind(Api\ConversionReconciliation::class, Actions\ReconcileAffiliateConversions::class);

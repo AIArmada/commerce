@@ -539,6 +539,10 @@ it('commits canonical managed commission and reserves funding atomically only on
     ]);
     $order = Order::factory()->paid()->create([
         'order_number' => 'MANAGED-ATOMIC',
+        'subtotal' => 10000,
+        'discount_total' => 0,
+        'shipping_total' => 0,
+        'tax_total' => 0,
         'grand_total' => 10000,
         'currency' => 'MYR',
         'metadata' => ['network_attribution' => AttributionCookie::sign([

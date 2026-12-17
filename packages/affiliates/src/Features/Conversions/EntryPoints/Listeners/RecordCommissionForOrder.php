@@ -9,23 +9,16 @@ use AIArmada\Affiliates\Features\Attribution\Api\AttributionDecision;
 use AIArmada\Affiliates\Features\Attribution\Api\CustomerAssignmentReader;
 use AIArmada\Affiliates\Features\Conversions\Api\CartConversionRecording;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionClassificationEvidence;
+use AIArmada\Affiliates\Features\Conversions\Api\ConversionPricingContextReader;
 use AIArmada\Affiliates\Features\Conversions\Api\OrderCommissionPipeline;
-use AIArmada\Affiliates\Features\Conversions\Api\PurchaseHistoryStatus;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
-use AIArmada\Affiliates\Features\Conversions\Support\ConversionCustomerLock;
 use AIArmada\Cart\Runtime\CartManagerInterface;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleParser;
 use AIArmada\Orders\Contracts\OrderMetadataWriter;
 use AIArmada\Orders\Events\CommissionAttributionRequired;
 use AIArmada\Orders\Models\Order;
-use AIArmada\Orders\States\Completed;
-use AIArmada\Orders\States\Delivered;
-use AIArmada\Orders\States\OnHold;
-use AIArmada\Orders\States\Processing;
-use AIArmada\Orders\States\Shipped;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\Eloquent\Builder;
 use InvalidArgumentException;
 use LogicException;
 use Throwable;
@@ -58,6 +51,7 @@ final readonly class RecordCommissionForOrder implements OrderCommissionPipeline
         private CartConversionRecording $recordAffiliateConversion,
         private CartManagerInterface $cartManager,
         private OrderMetadataWriter $orderMetadata,
+        private ConversionPricingContextReader $pricingContexts,
     ) {}
 
     public function handle(CommissionAttributionRequired $event): void
@@ -242,65 +236,17 @@ final readonly class RecordCommissionForOrder implements OrderCommissionPipeline
 
     private function classificationEvidence(Order $order): ConversionClassificationEvidence
     {
-        $ownerType = $order->owner_type;
-        $ownerId = $order->owner_id === null ? null : (string) $order->owner_id;
-        $customerType = $this->metadataString(['customer_type' => $order->customer_type], 'customer_type');
-        $customerId = $this->metadataString(['customer_id' => $order->customer_id === null ? null : (string) $order->customer_id], 'customer_id');
         $occurredAt = $order->paid_at !== null ? CarbonImmutable::instance($order->paid_at)->utc() : CarbonImmutable::now()->utc();
-        $purchaseHistory = PurchaseHistoryStatus::Unknown;
 
-        if ($customerType !== null && $customerId !== null) {
-            ConversionCustomerLock::acquire($order->getConnection(), $ownerType, $ownerId, $customerType, $customerId);
-            $purchaseHistory = $this->priorQualifyingOrderQuery(
-                $order,
-                $ownerType,
-                $ownerId,
-                $customerType,
-                $customerId,
-                $occurredAt,
-            )->exists()
-                ? PurchaseHistoryStatus::Repeat
-                : PurchaseHistoryStatus::First;
-        }
-
-        return new ConversionClassificationEvidence(
-            source: 'orders',
-            purchaseHistory: $purchaseHistory,
-            evidenceReference: 'order:' . $order->getKey(),
+        return $this->pricingContexts->orderEvidence(
+            $order->owner_type,
+            $order->owner_id === null ? null : (string) $order->owner_id,
+            $this->metadataString(['customer_type' => $order->customer_type], 'customer_type'),
+            $this->metadataString(['customer_id' => $order->customer_id === null ? null : (string) $order->customer_id], 'customer_id'),
+            (string) $order->getKey(),
+            $occurredAt,
+            spl_object_id($order->getConnection()),
         );
-    }
-
-    /** @return Builder<Order> */
-    private function priorQualifyingOrderQuery(
-        Order $order,
-        ?string $ownerType,
-        ?string $ownerId,
-        string $customerType,
-        string $customerId,
-        CarbonImmutable $occurredAt,
-    ): Builder {
-        $query = Order::query()
-            ->withoutOwnerScope()
-            ->where('customer_type', $customerType)
-            ->where('customer_id', $customerId)
-            ->whereKeyNot((string) $order->getKey())
-            ->whereNotNull('paid_at')
-            ->whereIn('status', [Processing::$name, OnHold::$name, Shipped::$name, Delivered::$name, Completed::$name])
-            ->where(function (Builder $query) use ($order, $occurredAt): void {
-                $query->where('paid_at', '<', $occurredAt)
-                    ->orWhere(function (Builder $tie) use ($order, $occurredAt): void {
-                        $tie->where('paid_at', '=', $occurredAt)
-                            ->where('id', '<', (string) $order->getKey());
-                    });
-            });
-
-        if ($ownerType === null || $ownerId === null) {
-            $query->whereNull('owner_type')->whereNull('owner_id');
-        } else {
-            $query->where('owner_type', $ownerType)->where('owner_id', $ownerId);
-        }
-
-        return $query;
     }
 
     /** @param array<string, mixed> $metadata */

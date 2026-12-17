@@ -295,7 +295,11 @@ subscription/renewal claims never establish a first merchant purchase or renewal
 repeat purchases still satisfy recurring pricing through `is_repeat_purchase`/`is_recurring`
 (or their explicit `is_repeat_affiliate_conversion` fields where configured), and
 `first_purchase`/`recurring` rule types only match their respective validated classification
-while caller-supplied booleans do not override evidence.
+while caller-supplied booleans do not override evidence. The same pricing context and
+order-evidence derivation back managed Network local-order commissions
+(`ConversionPricingContextReader`), so identical order facts price identically in
+independent and integrated modes; `CalculateRuleCommission` additionally exposes
+`calculateForOrderLines` for delegated per-line pricing from authoritative order lines.
 
 ### Qualification, Maturity, and Budgets
 
