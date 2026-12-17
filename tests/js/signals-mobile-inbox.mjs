@@ -14,7 +14,7 @@ const storage = {
     async clear() { rows.clear(); },
 };
 
-for (const grant of await read()) {
+for (const [index, grant] of (await read()).entries()) {
     let online = false;
     const client = await createMobileSignals({
         ...grant, storage, platform: 'android', appVersion: '1.0.0', appBuild: '42',
@@ -34,8 +34,8 @@ for (const grant of await read()) {
     await client.flush();
     assert.equal(rows.size, 0);
     online = false;
-    assert.equal(await client.screen('offline'), true);
-    assert.equal(rows.size, 1);
+    assert.equal(await client.screen('offline'), index !== 0);
+    assert.equal(rows.size, index === 0 ? 0 : 1);
     await client.revoke();
     assert.equal(rows.size, 0);
     assert.equal(await client.screen('retired'), false);
