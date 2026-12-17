@@ -25,6 +25,7 @@ final class ListAffiliateProgramPolicyVersions extends ListRecords
                 ->schema(AffiliateProgramPolicyVersionResource::draftFormSchema())
                 ->action(function (array $data): void {
                     abort_unless(AffiliateProgramPolicyVersionResource::canCreate(), 403);
+                    AffiliateProgramPolicyVersionResource::assertTenantProgramAccess((string) $data['program_id']);
 
                     $terms = [
                         'commission_type' => $data['commission_type'],
