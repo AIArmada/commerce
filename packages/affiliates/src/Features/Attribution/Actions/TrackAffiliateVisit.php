@@ -6,6 +6,7 @@ namespace AIArmada\Affiliates\Features\Attribution\Actions;
 
 use AIArmada\Affiliates\Data\AffiliateAttributionData;
 use AIArmada\Affiliates\Features\Attribution\Api\AttributionTracking;
+use AIArmada\Affiliates\Features\Attribution\Api\TrackingLinkReader;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Attribution\Queries\ReadAttributions;
@@ -90,6 +91,7 @@ final readonly class TrackAffiliateVisit implements AttributionTracking
 
         $payload = $this->buildAttributionPayload($affiliate, $context);
         $payload['affiliate_program_id'] = $resolved['programId'];
+        $payload['affiliate_link_id'] = $resolved['linkId'];
 
         if ($resolved['programId'] !== null) {
             $payload['expires_at'] = $resolved['cookieDays'] !== null
@@ -128,7 +130,13 @@ final readonly class TrackAffiliateVisit implements AttributionTracking
         $referredAt = CarbonImmutable::now();
 
         if ($attribution) {
-            $this->fillAttribution($attribution, $payload);
+            $explicitNullable = ['affiliate_program_id', 'affiliate_link_id'];
+
+            if ($resolved['linkId'] !== null || $attribution->affiliate_id !== $affiliate->reference->id) {
+                $explicitNullable = [...$explicitNullable, 'subject_type', 'subject_key', 'subject_id', 'subject_instance', 'subject_title_snapshot'];
+            }
+
+            $this->fillAttribution($attribution, $payload, $explicitNullable);
         } else {
             if (! isset($payload['cart_instance'])) {
                 $payload['cart_instance'] = 'default';
@@ -152,14 +160,14 @@ final readonly class TrackAffiliateVisit implements AttributionTracking
 
     /**
      * @param  array<string, mixed>  $context
-     * @return array{programId: ?string, cookieDays: ?int}|null
+     * @return array{programId: ?string, cookieDays: ?int, linkId: ?string}|null
      */
     private function resolveLinkProgram(AffiliateProfile $affiliate, array $context): ?array
     {
         $linkId = $context['affiliate_link_id'] ?? null;
 
         if (! is_string($linkId) || $linkId === '') {
-            return ['programId' => null, 'cookieDays' => null];
+            return ['programId' => null, 'cookieDays' => null, 'linkId' => null];
         }
 
         if (! Str::isUuid($linkId)) {
@@ -174,8 +182,17 @@ final readonly class TrackAffiliateVisit implements AttributionTracking
             return null;
         }
 
-        if ($link->program_id === null) {
-            return ['programId' => null, 'cookieDays' => null];
+        if ($link->program_id === null || $link->program_id === '') {
+            $reference = app(TrackingLinkReader::class)->lockProgramReference(
+                (string) $link->getKey(),
+                spl_object_id((new AffiliateAttribution)->getConnection()),
+            );
+
+            if ($reference === null || $reference->affiliateId !== $affiliate->reference->id || $reference->deactivatedAt !== null) {
+                return null;
+            }
+
+            return ['programId' => null, 'cookieDays' => null, 'linkId' => (string) $link->getKey()];
         }
 
         try {
@@ -190,7 +207,7 @@ final readonly class TrackAffiliateVisit implements AttributionTracking
             return null;
         }
 
-        return ['programId' => (string) $link->program_id, 'cookieDays' => $cookieDays];
+        return ['programId' => (string) $link->program_id, 'cookieDays' => $cookieDays, 'linkId' => (string) $link->getKey()];
     }
 
     /**
@@ -247,10 +264,13 @@ final readonly class TrackAffiliateVisit implements AttributionTracking
         ];
     }
 
-    /** @param array<string, mixed> $payload */
-    private function fillAttribution(AffiliateAttribution $attribution, array $payload): void
+    /**
+     * @param  array<string, mixed>  $payload
+     * @param  list<string>  $explicitNullableKeys
+     */
+    private function fillAttribution(AffiliateAttribution $attribution, array $payload, array $explicitNullableKeys = []): void
     {
-        $nullableKeys = ['expires_at'];
+        $nullableKeys = ['expires_at', ...$explicitNullableKeys];
 
         foreach ($payload as $key => $value) {
             if ($value === null && ! in_array($key, $nullableKeys, true)) {

@@ -117,6 +117,7 @@ final readonly class ReadTrackingLinks implements TrackingLinkReader
             (string) $link->affiliate_id,
             $link->program_id !== null && $link->program_id !== '' ? (string) $link->program_id : null,
             $link->participation_grant_id !== null && $link->participation_grant_id !== '' ? (string) $link->participation_grant_id : null,
+            $link->deactivated_at,
         );
     }
 

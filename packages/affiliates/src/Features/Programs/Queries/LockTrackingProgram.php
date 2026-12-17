@@ -116,7 +116,7 @@ final readonly class LockTrackingProgram implements TrackingProgramGuard
         if ($linkId !== null) {
             $link = app(TrackingLinkReader::class)->lockProgramReference($linkId, $connectionIdentity);
 
-            if ($link === null || $link->affiliateId !== $affiliateId) {
+            if ($link === null || $link->affiliateId !== $affiliateId || $link->deactivatedAt !== null) {
                 throw new AuthorizationException('Affiliate is not eligible for program tracking.');
             }
 
@@ -150,7 +150,7 @@ final readonly class LockTrackingProgram implements TrackingProgramGuard
         if ($linkId !== null) {
             $link = app(TrackingLinkReader::class)->programReference($linkId);
 
-            if ($link === null || $link->affiliateId !== $affiliateId) {
+            if ($link === null || $link->affiliateId !== $affiliateId || $link->deactivatedAt !== null) {
                 return false;
             }
 

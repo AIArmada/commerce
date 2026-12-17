@@ -10,12 +10,12 @@ use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateAccessGuard;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateLifecycleReader;
 use AIArmada\CommerceSupport\Support\OwnerContext;
-use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
+use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\Response;
 
 final class TrackAffiliateCookie
@@ -78,18 +78,57 @@ final class TrackAffiliateCookie
             $cookieValue = $attribution?->cookieValue;
         } elseif ($cookieValue) {
             $attribution = $this->attributionActivity->touch($cookieValue, $context);
+
+            if ($attribution !== null) {
+                $cookieValue = $attribution->cookieValue;
+            }
+        }
+
+        $path = (string) config('affiliates.cookies.path', '/');
+        $domain = config('affiliates.cookies.domain');
+        $domain = is_string($domain) && $domain !== '' ? $domain : null;
+        $secure = (bool) config('affiliates.cookies.secure');
+        $httpOnly = (bool) config('affiliates.cookies.http_only', true);
+        $sameSite = config('affiliates.cookies.same_site', 'lax');
+        $sameSite = is_string($sameSite) && $sameSite !== '' ? $sameSite : null;
+
+        if (($affiliateCode || $cookieValue) && $attribution === null) {
+            $response->headers->setCookie(new Cookie(
+                name: $cookieName,
+                value: '',
+                expire: 1,
+                path: $path,
+                domain: $domain,
+                secure: $secure,
+                httpOnly: $httpOnly,
+                raw: false,
+                sameSite: $sameSite,
+            ));
+
+            return $response;
         }
 
         if (! $cookieValue) {
             return $response;
         }
 
-        $minutes = (int) config('affiliates.cookies.ttl_minutes', 60 * 24 * 30);
-
         if ($attribution !== null && $attribution->expiresAt !== null) {
-            $seconds = $attribution->expiresAt->getTimestamp() - CarbonImmutable::now()->getTimestamp();
-            $minutes = max(1, (int) ceil($seconds / 60));
+            $response->headers->setCookie(new Cookie(
+                name: $cookieName,
+                value: $cookieValue,
+                expire: $attribution->expiresAt,
+                path: $path,
+                domain: $domain,
+                secure: $secure,
+                httpOnly: $httpOnly,
+                raw: false,
+                sameSite: $sameSite,
+            ));
+
+            return $response;
         }
+
+        $minutes = (int) config('affiliates.cookies.ttl_minutes', 60 * 24 * 30);
 
         $response->headers->setCookie(cookie(
             name: $cookieName,

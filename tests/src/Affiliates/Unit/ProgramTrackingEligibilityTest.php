@@ -378,7 +378,8 @@ test('cart attach from cookie preserves program identity and its expiry bound', 
     expect($attached)->not->toBeNull()
         ->and($attached->affiliateProgramId)->toBe((string) $program->getKey())
         ->and($attached->expiresAt->lessThan(CarbonImmutable::now()->addDays(4)))->toBeTrue()
-        ->and($attached->expiresAt->greaterThan(CarbonImmutable::now()->addDays(2)))->toBeTrue();
+        ->and($attached->expiresAt->greaterThan(CarbonImmutable::now()->addDays(2)))->toBeTrue()
+        ->and(AffiliateAttribution::query()->findOrFail($data->id)->affiliate_link_id)->toBe((string) $link->getKey());
 });
 
 test('cart attach trusts the persisted link program over context', function (): void {
@@ -683,6 +684,267 @@ test('delegated cross-owner managed link stays eligible until its grant is revok
             'affiliates.owner.auto_assign_on_create' => $previousAutoAssign,
         ]);
     }
+});
+
+test('a new programless referral on the same cookie clears stale program identity', function (): void {
+    $program = programTrackingProgram();
+    $link = app(CreateTrackingLink::class)->handle((string) $this->affiliate->getKey(), 'https://example.test/event', [
+        'program_id' => $program->getKey(),
+    ]);
+    $first = app(AttributionTracking::class)->track(
+        $this->affiliate->code,
+        ['affiliate_link_id' => $link->getKey(), 'ip_address' => '203.0.113.21'],
+        'eligibility-clear-cookie',
+    );
+
+    $second = app(AttributionTracking::class)->track(
+        $this->affiliate->code,
+        ['ip_address' => '203.0.113.21'],
+        'eligibility-clear-cookie',
+    );
+
+    $stored = AffiliateAttribution::query()->findOrFail($first->id);
+
+    expect($second->affiliateProgramId)->toBeNull()
+        ->and($second->id)->toBe($first->id)
+        ->and($stored->affiliate_program_id)->toBeNull()
+        ->and($stored->affiliate_link_id)->toBeNull();
+});
+
+test('a programless link referral replaces program identity on the same cookie', function (): void {
+    $program = programTrackingProgram();
+    $link = app(CreateTrackingLink::class)->handle((string) $this->affiliate->getKey(), 'https://example.test/event', [
+        'program_id' => $program->getKey(),
+    ]);
+    $programlessLink = app(CreateTrackingLink::class)->handle((string) $this->affiliate->getKey(), 'https://example.test/other');
+    $first = app(AttributionTracking::class)->track(
+        $this->affiliate->code,
+        ['affiliate_link_id' => $link->getKey(), 'ip_address' => '203.0.113.22'],
+        'eligibility-replace-link-cookie',
+    );
+
+    app(AttributionTracking::class)->track(
+        $this->affiliate->code,
+        ['affiliate_link_id' => $programlessLink->getKey(), 'ip_address' => '203.0.113.22'],
+        'eligibility-replace-link-cookie',
+    );
+
+    $stored = AffiliateAttribution::query()->findOrFail($first->id);
+
+    expect($stored->affiliate_program_id)->toBeNull()
+        ->and($stored->affiliate_link_id)->toBe((string) $programlessLink->getKey());
+});
+
+test('a referral for a different affiliate on the same cookie clears stale identity and subject', function (): void {
+    $program = programTrackingProgram();
+    $link = app(CreateTrackingLink::class)->handle((string) $this->affiliate->getKey(), 'https://example.test/event', [
+        'program_id' => $program->getKey(),
+        'subject_type' => 'event',
+        'subject_key' => 'event:eligibility-switch',
+    ]);
+    $first = app(AttributionTracking::class)->track(
+        $this->affiliate->code,
+        [
+            'affiliate_link_id' => $link->getKey(),
+            'subject_type' => 'event',
+            'subject_key' => 'event:eligibility-switch',
+            'ip_address' => '203.0.113.23',
+        ],
+        'eligibility-switch-cookie',
+    );
+
+    $other = Affiliate::create([
+        'code' => 'ELIG-SWITCH-' . Str::upper(Str::random(4)),
+        'name' => 'Switch Affiliate',
+        'status' => Active::class,
+        'commission_type' => 'percentage',
+        'commission_rate' => 1000,
+        'currency' => 'MYR',
+    ]);
+
+    $second = app(AttributionTracking::class)->track(
+        $other->code,
+        ['ip_address' => '203.0.113.23'],
+        'eligibility-switch-cookie',
+    );
+
+    $stored = AffiliateAttribution::query()->findOrFail($first->id);
+
+    expect($second->affiliateId)->toBe((string) $other->getKey())
+        ->and($stored->affiliate_id)->toBe((string) $other->getKey())
+        ->and($stored->affiliate_program_id)->toBeNull()
+        ->and($stored->affiliate_link_id)->toBeNull()
+        ->and($stored->subject_type)->toBeNull()
+        ->and($stored->subject_key)->toBeNull();
+});
+
+test('explicit cart attach with a programless link clears program identity', function (): void {
+    $program = programTrackingProgram();
+    $link = app(CreateTrackingLink::class)->handle((string) $this->affiliate->getKey(), 'https://example.test/event', [
+        'program_id' => $program->getKey(),
+    ]);
+    $programlessLink = app(CreateTrackingLink::class)->handle((string) $this->affiliate->getKey(), 'https://example.test/other');
+
+    $data = app(AttributionTracking::class)->track(
+        $this->affiliate->code,
+        ['affiliate_link_id' => $link->getKey(), 'ip_address' => '203.0.113.24'],
+        'eligibility-cart-clear-cookie',
+    );
+
+    $cart = app('cart')->getCurrentCart();
+    app(CartAttribution::class)->attachFromCookie($cart, 'eligibility-cart-clear-cookie');
+
+    $attached = app(CartAttribution::class)->attach((string) $this->affiliate->getKey(), $cart, [
+        'affiliate_link_id' => $programlessLink->getKey(),
+    ]);
+
+    $stored = AffiliateAttribution::query()->findOrFail($data->id);
+
+    expect($attached)->not->toBeNull()
+        ->and($attached->affiliateProgramId)->toBeNull()
+        ->and($stored->affiliate_program_id)->toBeNull()
+        ->and($stored->affiliate_link_id)->toBe((string) $programlessLink->getKey());
+});
+
+test('deactivated programless link visits are not attributed', function (): void {
+    $link = app(CreateTrackingLink::class)->handle((string) $this->affiliate->getKey(), 'https://example.test/event');
+    $link->update(['deactivated_at' => CarbonImmutable::now()]);
+
+    $data = app(AttributionTracking::class)->track(
+        $this->affiliate->code,
+        ['affiliate_link_id' => $link->getKey(), 'ip_address' => '203.0.113.25'],
+        'eligibility-deactivated-cookie',
+    );
+
+    expect($data)->toBeNull()
+        ->and(AffiliateAttribution::query()->where('cookie_value', 'eligibility-deactivated-cookie')->count())->toBe(0);
+});
+
+test('passive touch is capped at the earlier stored expiry', function (): void {
+    $program = programTrackingProgram(['cookie_lifetime_days' => 30]);
+    $link = app(CreateTrackingLink::class)->handle((string) $this->affiliate->getKey(), 'https://example.test/event', [
+        'program_id' => $program->getKey(),
+    ]);
+    $data = app(AttributionTracking::class)->track(
+        $this->affiliate->code,
+        ['affiliate_link_id' => $link->getKey(), 'ip_address' => '203.0.113.26'],
+        'eligibility-touch-cap-cookie',
+    );
+
+    $storedExpiry = CarbonImmutable::now()->addDays(3);
+    AffiliateAttribution::query()->whereKey($data->id)->update([
+        'last_referred_at' => CarbonImmutable::now()->subDays(25),
+        'expires_at' => $storedExpiry,
+    ]);
+
+    $touched = app(AttributionActivity::class)->touch('eligibility-touch-cap-cookie');
+
+    expect($touched)->not->toBeNull()
+        ->and($touched->expiresAt->greaterThan(CarbonImmutable::now()->addDays(2)))->toBeTrue()
+        ->and($touched->expiresAt->lessThan(CarbonImmutable::now()->addDays(4)))->toBeTrue();
+});
+
+test('passive touch under an unlimited program lifetime preserves the finite stored expiry', function (): void {
+    $program = programTrackingProgram(['cookie_lifetime_days' => 0]);
+    $link = app(CreateTrackingLink::class)->handle((string) $this->affiliate->getKey(), 'https://example.test/event', [
+        'program_id' => $program->getKey(),
+    ]);
+    $data = app(AttributionTracking::class)->track(
+        $this->affiliate->code,
+        ['affiliate_link_id' => $link->getKey(), 'ip_address' => '203.0.113.27'],
+        'eligibility-touch-unlimited-cookie',
+    );
+
+    AffiliateAttribution::query()->whereKey($data->id)->update([
+        'expires_at' => CarbonImmutable::now()->addDays(10),
+    ]);
+
+    $touched = app(AttributionActivity::class)->touch('eligibility-touch-unlimited-cookie');
+
+    expect($touched)->not->toBeNull()
+        ->and($touched->expiresAt)->not->toBeNull()
+        ->and($touched->expiresAt->greaterThan(CarbonImmutable::now()->addDays(9)))->toBeTrue()
+        ->and($touched->expiresAt->lessThan(CarbonImmutable::now()->addDays(11)))->toBeTrue();
+});
+
+test('passive landing touch shortens expiry to the policy bound and rejects an elapsed bound', function (): void {
+    $program = programTrackingProgram(['cookie_lifetime_days' => 30]);
+    $link = app(CreateTrackingLink::class)->handle((string) $this->affiliate->getKey(), 'https://example.test/event', [
+        'program_id' => $program->getKey(),
+    ]);
+
+    $makeLanding = function (string $cookie, CarbonImmutable $lastReferredAt, CarbonImmutable $expiresAt) use ($link, $program): AffiliateAttribution {
+        return AffiliateAttribution::create([
+            'affiliate_id' => (string) $this->affiliate->getKey(),
+            'affiliate_code' => $this->affiliate->code,
+            'attribution_type' => 'landing',
+            'affiliate_program_id' => (string) $program->getKey(),
+            'affiliate_link_id' => (string) $link->getKey(),
+            'cookie_value' => $cookie,
+            'cart_instance' => 'default',
+            'first_seen_at' => $lastReferredAt,
+            'last_referred_at' => $lastReferredAt,
+            'last_seen_at' => $lastReferredAt,
+            'expires_at' => $expiresAt,
+        ]);
+    };
+
+    $shortened = $makeLanding('eligibility-landing-shorten', CarbonImmutable::now()->subDays(25), CarbonImmutable::now()->addDays(60));
+    DB::transaction(fn () => app(AttributionActivity::class)->touchPassiveLanding((string) $shortened->getKey()));
+
+    expect($shortened->refresh()->expires_at->greaterThan(CarbonImmutable::now()->addDays(4)))->toBeTrue()
+        ->and($shortened->expires_at->lessThan(CarbonImmutable::now()->addDays(6)))->toBeTrue();
+
+    $elapsed = $makeLanding('eligibility-landing-elapsed', CarbonImmutable::now()->subDays(40), CarbonImmutable::now()->addDay());
+
+    expect(fn () => DB::transaction(fn () => app(AttributionActivity::class)->touchPassiveLanding((string) $elapsed->getKey())))
+        ->toThrow(RuntimeException::class)
+        ->and($elapsed->refresh()->expires_at->greaterThan(CarbonImmutable::now()))->toBeTrue();
+});
+
+test('middleware expires a cookie whose passive touch is rejected', function (): void {
+    $program = programTrackingProgram();
+    $link = app(CreateTrackingLink::class)->handle((string) $this->affiliate->getKey(), 'https://example.test/event', [
+        'program_id' => $program->getKey(),
+    ]);
+    app(AttributionTracking::class)->track(
+        $this->affiliate->code,
+        ['affiliate_link_id' => $link->getKey(), 'ip_address' => '203.0.113.28'],
+        'eligibility-mw-rejected',
+    );
+    programTrackingMembership((string) $this->affiliate->getKey(), (string) $program->getKey(), [
+        'status' => MembershipStatus::Suspended,
+        'suspended_at' => CarbonImmutable::now(),
+    ]);
+
+    $cookieName = (string) config('affiliates.cookies.name', 'affiliate_session');
+    $response = $this->withUnencryptedCookie($cookieName, 'eligibility-mw-rejected')->get('/');
+
+    $cookie = collect($response->headers->getCookies())->first(static fn ($candidate): bool => $candidate->getName() === $cookieName);
+
+    expect($cookie)->not->toBeNull()
+        ->and($cookie->getValue())->toBe('')
+        ->and($cookie->getExpiresTime())->toBeLessThanOrEqual(time() + 5);
+});
+
+test('middleware sets the cookie expiry exactly to the persisted attribution expiry', function (): void {
+    $program = programTrackingProgram(['cookie_lifetime_days' => 7]);
+    $link = app(CreateTrackingLink::class)->handle((string) $this->affiliate->getKey(), 'https://example.test/event', [
+        'program_id' => $program->getKey(),
+    ]);
+    $data = app(AttributionTracking::class)->track(
+        $this->affiliate->code,
+        ['affiliate_link_id' => $link->getKey(), 'ip_address' => '203.0.113.29'],
+        'eligibility-mw-exact',
+    );
+
+    $cookieName = (string) config('affiliates.cookies.name', 'affiliate_session');
+    $response = $this->withUnencryptedCookie($cookieName, 'eligibility-mw-exact')->get('/');
+
+    $cookie = collect($response->headers->getCookies())->first(static fn ($candidate): bool => $candidate->getName() === $cookieName);
+
+    expect($cookie)->not->toBeNull()
+        ->and(abs($cookie->getExpiresTime() - $data->expiresAt->getTimestamp()))->toBeLessThanOrEqual(2);
 });
 
 test('standalone outcome rejects a cross-owner program', function (): void {

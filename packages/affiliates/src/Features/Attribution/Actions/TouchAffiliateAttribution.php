@@ -91,7 +91,7 @@ final readonly class TouchAffiliateAttribution implements AttributionActivity
 
         if ($attribution->affiliate_program_id !== null && $attribution->affiliate_program_id !== '') {
             try {
-                $this->programs->lockEligibleForTracking(
+                $cookieDays = $this->programs->lockEligibleForTracking(
                     $attribution->affiliate_id,
                     (string) $attribution->affiliate_program_id,
                     spl_object_id($connection),
@@ -100,6 +100,19 @@ final readonly class TouchAffiliateAttribution implements AttributionActivity
                 );
             } catch (AuthorizationException) {
                 throw new RuntimeException('Only active landing attributions can be touched passively.');
+            }
+
+            if ($cookieDays !== null) {
+                $base = $attribution->last_referred_at ?? $attribution->first_seen_at ?? CarbonImmutable::now();
+                $bound = CarbonImmutable::instance($base)->addDays($cookieDays);
+                $existing = $attribution->expires_at !== null ? CarbonImmutable::instance($attribution->expires_at) : null;
+                $candidate = $existing !== null && $existing->lessThan($bound) ? $existing : $bound;
+
+                if (! $candidate->greaterThan(CarbonImmutable::now())) {
+                    throw new RuntimeException('Only active landing attributions can be touched passively.');
+                }
+
+                $attribution->expires_at = $candidate;
             }
         }
 
@@ -134,14 +147,17 @@ final readonly class TouchAffiliateAttribution implements AttributionActivity
             return false;
         }
 
+        $existing = $attribution->expires_at !== null ? CarbonImmutable::instance($attribution->expires_at) : null;
+
         if ($cookieDays === null) {
-            return null;
+            return $existing;
         }
 
         $base = $attribution->last_referred_at ?? $attribution->first_seen_at ?? CarbonImmutable::now();
-        $expiresAt = CarbonImmutable::instance($base)->addDays($cookieDays);
+        $bound = CarbonImmutable::instance($base)->addDays($cookieDays);
+        $candidate = $existing !== null && $existing->lessThan($bound) ? $existing : $bound;
 
-        return $expiresAt->greaterThan(CarbonImmutable::now()) ? $expiresAt : false;
+        return $candidate->greaterThan(CarbonImmutable::now()) ? $candidate : false;
     }
 
     /**
