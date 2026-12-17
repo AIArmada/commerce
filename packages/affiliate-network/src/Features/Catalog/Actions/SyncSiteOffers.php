@@ -399,7 +399,7 @@ final class SyncSiteOffers
         $subjectKeys = [];
 
         foreach ($subjects as $subject) {
-            if (! is_array($subject) || ! is_string($subject['subject_key'] ?? null) || mb_trim($subject['subject_key']) === '') {
+            if (! is_array($subject) || ! is_string($subject['subject_key'] ?? null) || $subject['subject_key'] === '' || $subject['subject_key'] !== mb_trim($subject['subject_key'])) {
                 throw new InvalidArgumentException('Catalog subject is missing a stable subject key.');
             }
 

@@ -488,6 +488,7 @@ it('rejects non-string remote program identities before destructive archival', f
     'integer identity' => [123],
     'float identity' => [1.5],
     'blank identity' => [' '],
+    'padded identity' => [' prog-1 '],
 ]);
 
 it('rejects malformed subject identities before updating or archiving any offer', function (mixed $subjectKey): void {
@@ -520,6 +521,7 @@ it('rejects malformed subject identities before updating or archiving any offer'
     'integer identity' => [123],
     'float identity' => [1.5],
     'blank identity' => [' '],
+    'padded identity' => [' prog-1 '],
 ]);
 
 it('fails closed for malformed custom program pages before destructive archival', function (array $programIds): void {
@@ -544,6 +546,7 @@ it('fails closed for malformed custom program pages before destructive archival'
         ->and($offer->fresh()->status)->toBe(OfferStatus::Published);
 })->with([
     'empty identity' => [['']],
+    'padded identity' => [[' prog-1 ']],
     'non-string identity' => [[123]],
     'non-list identities' => [['program' => 'prog-1']],
 ]);

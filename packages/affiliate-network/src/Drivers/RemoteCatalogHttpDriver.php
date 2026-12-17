@@ -73,7 +73,7 @@ final class RemoteCatalogHttpDriver implements CatalogReader
         $ids = [];
 
         foreach ($data['data'] as $row) {
-            if (! is_array($row) || ! is_string($row['program_id'] ?? null) || mb_trim($row['program_id']) === '') {
+            if (! is_array($row) || ! is_string($row['program_id'] ?? null) || $row['program_id'] === '' || $row['program_id'] !== mb_trim($row['program_id'])) {
                 throw new OfferNotFoundException('Invalid program list row.');
             }
 

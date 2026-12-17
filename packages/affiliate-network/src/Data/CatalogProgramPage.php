@@ -29,7 +29,7 @@ final readonly class CatalogProgramPage
         $ids = [];
 
         foreach ($programIds as $programId) {
-            if (! is_string($programId) || mb_trim($programId) === '') {
+            if (! is_string($programId) || $programId === '' || $programId !== mb_trim($programId)) {
                 throw new InvalidArgumentException('Invalid catalog program identity.');
             }
 
