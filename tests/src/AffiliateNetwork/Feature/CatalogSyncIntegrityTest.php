@@ -460,6 +460,33 @@ it('never archives published offers on a terminal page without affirmative compl
     }
 });
 
+it('rejects non-string remote program identities before destructive archival', function (mixed $programId): void {
+    $site = remoteSyncSite();
+    bindRemoteCatalog();
+    Http::fake(['*' => function ($request) use ($programId) {
+        if (str_ends_with((string) parse_url($request->url(), PHP_URL_PATH), '/programs')) {
+            return Http::response(['data' => [['program_id' => $programId]], 'complete' => true]);
+        }
+
+        return Http::response(catalogPage([catalogSubject('REMOTE-ID', 'https://merchant.test/remote')]));
+    }]);
+
+    app(SyncSiteOffers::class)->execute($site->toRecord(), 'prog-1');
+    $offer = AffiliateOffer::query()->where('subject_key', 'REMOTE-ID')->firstOrFail();
+    $offer->update(['status' => OfferStatus::Published]);
+
+    $result = app(SyncSiteOffers::class)->execute($site->toRecord());
+
+    expect($result['failed'])->toBe(1)
+        ->and($result['archived'])->toBe(0)
+        ->and($offer->fresh()->status)->toBe(OfferStatus::Published);
+})->with([
+    'boolean identity' => [true],
+    'integer identity' => [123],
+    'float identity' => [1.5],
+    'blank identity' => [' '],
+]);
+
 it('fails closed for malformed custom program pages before destructive archival', function (array $programIds): void {
     $site = remoteSyncSite();
     bindRemoteCatalog();

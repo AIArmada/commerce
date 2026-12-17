@@ -617,7 +617,11 @@ describe('ReportNetworkConversionController', function (): void {
             localOrderId: (string) Order::factory()->paid()->create()->getKey(),
         );
 
-        expect(reportConversion([...$payload, 'network_click_id' => $click->id], 'site-secret')->getStatusCode())->toBe(409);
+        $failures = IntegrationHealthSignal::query()->where('site_id', $site->id)
+            ->where('kind', 'request')->where('status', 'failed')->where('reference', 'report:conflict');
+        $beforeFailures = $failures->count();
+        expect(reportConversion([...$payload, 'network_click_id' => $click->id], 'site-secret')->getStatusCode())->toBe(409)
+            ->and($failures->count())->toBe($beforeFailures + 1);
 
         $replayEvidence = new VerifiedMerchantEvent(
             provider: $evidence->provider,
@@ -632,8 +636,6 @@ describe('ReportNetworkConversionController', function (): void {
             networkClickId: $click->id,
         );
 
-        $failures = IntegrationHealthSignal::query()->where('site_id', $site->id)
-            ->where('kind', 'request')->where('status', 'failed')->where('reference', 'report:conflict');
         $beforeFailures = $failures->count();
         $beforeLeg = NetworkConversionLeg::query()->sole()->getAttributes();
         $beforePosting = MerchantEventPosting::query()->sole()->getAttributes();
