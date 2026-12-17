@@ -52,9 +52,9 @@ it('round trips mobile SDK batches through withdrawal, renewal and account switc
         }
 
         $buffer .= $chunk;
-        while (($end = strpos($buffer, "\n")) !== false) {
-            $request = json_decode(substr($buffer, 0, $end), true, 512, JSON_THROW_ON_ERROR);
-            $buffer = substr($buffer, $end + 1);
+        while (($end = mb_strpos($buffer, "\n")) !== false) {
+            $request = json_decode(mb_substr($buffer, 0, $end), true, 512, JSON_THROW_ON_ERROR);
+            $buffer = mb_substr($buffer, $end + 1);
             $response = $this->postJson($request['url'], $request['body'], $request['headers'])->assertAccepted();
             $response->assertJsonCount(1, 'receipts');
             if ($count === 0) {
