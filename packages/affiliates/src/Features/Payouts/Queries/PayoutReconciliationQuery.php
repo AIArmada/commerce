@@ -24,6 +24,7 @@ use AIArmada\CommerceSupport\Support\MoneyNormalizer;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
+use AIArmada\CommerceSupport\Support\ReportingValuationPeriod;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -101,9 +102,8 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
             $query->where($table . '.created_at', '>=', $startDate);
         }
 
-        if ($endDate !== null) {
-            $query->where($table . '.created_at', '<=', $endDate);
-        }
+        $period = $this->valuationPeriod($endDate);
+        $query->where($table . '.created_at', '<=', $period->observedUntil->format('Y-m-d H:i:s.uP'));
 
         $payouts = $query->get();
         $rows = [];
@@ -120,7 +120,7 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
             );
         }
 
-        return ['rows' => $rows, 'report' => $this->summarizePayouts($payouts, $startDate, $endDate)];
+        return ['rows' => $rows, 'report' => $this->summarizePayouts($payouts, $startDate, $endDate, $period)];
     }
 
     /** @return array<string, mixed> */
@@ -132,11 +132,12 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
             $query->where('created_at', '>=', $startDate);
         }
 
-        if ($endDate !== null) {
-            $query->where('created_at', '<=', $endDate);
-        }
+        $period = $this->valuationPeriod($endDate);
+        $query->where('created_at', '<=', $period->observedUntil->format('Y-m-d H:i:s.uP'));
 
-        return $this->summarizePayouts($query->get(), $startDate, $endDate);
+        $query->orderBy('currency')->orderBy('reference')->orderBy('id');
+
+        return $this->summarizePayouts($query->get(), $startDate, $endDate, $period);
     }
 
     public function summarizePayoutIds(array $payoutIds, ?string $startDate = null, ?string $endDate = null, bool $includeGlobal = false): array
@@ -149,13 +150,21 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
             }
         }
 
-        $payouts = AffiliatePayout::query()->forOwner(OwnerContext::CURRENT, $includeGlobal && ! OwnerScopeOverride::suppressIncludeGlobal())->whereKey($ids)->get();
+        $period = $this->valuationPeriod($endDate);
+        $query = AffiliatePayout::query()->forOwner(OwnerContext::CURRENT, $includeGlobal && ! OwnerScopeOverride::suppressIncludeGlobal())->whereKey($ids)
+            ->where('created_at', '<=', $period->observedUntil->format('Y-m-d H:i:s.uP'));
+
+        if ($startDate !== null) {
+            $query->where('created_at', '>=', $startDate);
+        }
+
+        $payouts = $query->orderBy('currency')->orderBy('reference')->orderBy('id')->get();
 
         if ($payouts->count() !== count($ids)) {
             throw new AuthorizationException('One or more payouts are not accessible.');
         }
 
-        return $this->summarizePayouts($payouts, $startDate, $endDate);
+        return $this->summarizePayouts($payouts, $startDate, $endDate, $period);
     }
 
     /**
@@ -165,7 +174,7 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
      * @param  Collection<int, AffiliatePayout>  $payouts
      * @return array<string, mixed>
      */
-    private function summarizePayouts(Collection $payouts, ?string $startDate = null, ?string $endDate = null): array
+    private function summarizePayouts(Collection $payouts, ?string $startDate, ?string $endDate, ReportingValuationPeriod $period): array
     {
         $byStatus = $payouts->groupBy(fn (AffiliatePayout $item): string => $item->status->getValue())->map->count();
         $completed = $payouts->filter(fn (AffiliatePayout $item): bool => $item->status->equals(CompletedPayout::class));
@@ -178,8 +187,7 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
             ])
             ->all();
 
-        $asOf = $endDate !== null ? CarbonImmutable::parse($endDate) : null;
-        $summary = $this->summarizeAmounts($payouts, $completed, $failed, $asOf);
+        $summary = $this->summarizeAmounts($payouts, $completed, $failed, $period->valuationDate);
 
         $payoutOwners = [];
 
@@ -190,7 +198,7 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
         $conversionTotals = $this->conversions->reportTotals($payoutOwners, spl_object_id((new AffiliatePayout)->getConnection()));
 
         return [
-            'period' => ['start' => $startDate, 'end' => $endDate],
+            'period' => ['start' => $startDate, 'end' => $endDate, 'observed_until' => $period->observedUntil->format('Y-m-d\TH:i:s.uP')],
             'summary' => [
                 'total_payouts' => $payouts->count(),
                 'total_amount_minor' => $summary['total'],
@@ -206,6 +214,17 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
             'discrepancies' => $this->findDiscrepancies($payouts, $conversionTotals),
             'currency_mismatches' => $this->findCurrencyMismatches($payouts, $conversionTotals),
         ];
+    }
+
+    private function valuationPeriod(?string $endDate): ReportingValuationPeriod
+    {
+        $end = $endDate === null ? null : CarbonImmutable::parse($endDate);
+
+        if ($end !== null && preg_match('/^\d{4}-\d{2}-\d{2}$/D', $endDate) === 1) {
+            $end = $end->endOfDay();
+        }
+
+        return ReportingValuationPeriod::endingAt($end);
     }
 
     /**
@@ -247,7 +266,8 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
 
         $converter = $this->converter->forReport();
         $amounts = $this->amountsByCurrency($payouts);
-        $total = $converter->totalMinor($amounts, $default, $asOf);
+        $totalResult = $converter->totalMinorResult($amounts, $default, $asOf);
+        $total = $totalResult['amount_minor'];
         $completedAmount = $converter->totalMinor($this->amountsByCurrency($completed), $default, $asOf);
         $failedAmount = $converter->totalMinor($this->amountsByCurrency($failed), $default, $asOf);
         if ($total === null || $completedAmount === null || $failedAmount === null) {
@@ -268,7 +288,7 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
             'pending' => $pending,
             'currency' => $default,
             'converted' => $converted,
-            'conversion' => $converted ? $converter->conversionDisclosure($default, array_keys($amounts), $asOf) : null,
+            'conversion' => $converted ? $totalResult['conversion'] : null,
         ];
     }
 

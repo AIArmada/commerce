@@ -24,7 +24,7 @@ The `aiarmada/affiliates` package owns affiliate attribution, referral programs,
 ## Related packages
 
 - [`aiarmada/filament-affiliates`](../../filament-affiliates/docs/01-overview.md) — Filament admin UI and affiliate portal surfaces
-- [`aiarmada/affiliate-network`](../../affiliate-network/docs/01-overview.md) — marketplace/network extension on top of core affiliates
+- [`aiarmada/affiliate-network`](../../affiliate-network/docs/01-overview.md) — standalone marketplace with an explicitly enabled optional engine integration
 - [`aiarmada/cart`](../../cart/docs/01-overview.md) — automatic attribution metadata and cart helpers
 - [`aiarmada/vouchers`](../../vouchers/docs/01-overview.md) — native voucher-to-affiliate linking and default-code attribution
 - [`aiarmada/commerce-support`](../../commerce-support/docs/01-overview.md) — owner scoping and shared infrastructure
@@ -139,7 +139,7 @@ The package fully supports multi-tenant architectures using the `commerce-suppor
 | `aiarmada/filament-affiliates` | Full admin UI with resources, widgets, portal |
 | `aiarmada/affiliate-network` | Network seam adapters: identity resolution, ledger posting, program bridge, local catalog reader |
 
-All integrations are detected via `class_exists()` and enabled automatically. When the network package is present, it binds its seam adapters (`AffiliateIdentityResolver`, `NetworkLedger`, the local catalog reader) through the merchant identity and ledger APIs, including a read-only owner-table projection; without it, nothing network-related loads. The identity adapter resolves merchant affiliate rows first and falls back to the host user for reads. When `affiliate-network.owner.enabled` is true, network write actions require a merchant `Affiliate` row; with both `affiliate-network.owner.enabled` and `affiliates.owner.enabled` disabled, user fallback writes remain available.
+Affiliates runs independently of Network. Optional Cart and Voucher integrations are detected by the engine where the corresponding package is available. Network does not activate merely because its package is installed: the host must explicitly enable `affiliate-network.integrations.affiliates.enabled`. In that mode Network binds its engine-backed identity, ledger, managed program, promotion and catalog adapters and decorates the engine-owned order commission pipeline. Integrated identity requires an actual merchant affiliate profile; it does not fall back to a host user. Without explicit integration, Network uses its independently configured external/manual mode, and its local checkout integration is unavailable. The engine remains the canonical authority for managed program commission, eligibility and payout obligations; Network owns merchant marketplace, commercial agreements, fees, funding and reconciliation.
 
 ## Requirements
 

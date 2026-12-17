@@ -37,6 +37,7 @@ function settlementExportAffiliate(): Affiliate
 }
 
 it('downloads a settlement csv with per-currency legs and a labeled converted total', function (): void {
+    $this->travelTo(CarbonImmutable::parse('2026-06-15 12:00:00'));
     $affiliate = settlementExportAffiliate();
 
     foreach ([['USD', 10000, 'SETEXP-USD'], ['MYR', 40000, 'SETEXP-MYR']] as [$currency, $total, $ref]) {
@@ -51,6 +52,7 @@ it('downloads a settlement csv with per-currency legs and a labeled converted to
         ]);
     }
 
+    $this->travelTo(CarbonImmutable::parse('2027-01-01 12:00:00'));
     $response = app(PayoutExportService::class)->downloadSettlementCsv('2026-01-01', '2026-12-31');
 
     expect($response)->toBeInstanceOf(StreamedResponse::class);

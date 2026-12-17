@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Affiliates\Features\Commissions\Api\PerformanceBonusCalculation;
 use AIArmada\Affiliates\Features\Conversions\Api\PerformanceBonusPosting;
 use AIArmada\Affiliates\Features\Conversions\Api\PerformanceBonusQueries;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateBalance;
@@ -39,7 +40,7 @@ beforeEach(function (): void {
     ]);
 });
 
-test('concurrent bonus awards do not create duplicate conversions', function (): void {
+test('sequential bonus award replay does not create duplicate conversions', function (): void {
     $bonuses = [
         [
             'affiliate_id' => $this->affiliate->id,
@@ -52,6 +53,8 @@ test('concurrent bonus awards do not create duplicate conversions', function ():
         ],
     ];
 
+    $this->mock(PerformanceBonusCalculation::class)->shouldReceive('calculatePerformanceBonuses')->once()->andReturn($bonuses);
+
     $results = DB::transaction(function () use ($bonuses): array {
         return [
             $this->service->award($bonuses),
@@ -63,7 +66,7 @@ test('concurrent bonus awards do not create duplicate conversions', function ():
     expect(AffiliateConversion::where('affiliate_id', $this->affiliate->id)->count())->toBe(1);
 });
 
-test('bonus awards are atomic under concurrent load', function (): void {
+test('single bonus award credits balances atomically', function (): void {
     $bonuses = [
         [
             'affiliate_id' => $this->affiliate->id,
@@ -76,6 +79,7 @@ test('bonus awards are atomic under concurrent load', function (): void {
         ],
     ];
 
+    $this->mock(PerformanceBonusCalculation::class)->shouldReceive('calculatePerformanceBonuses')->once()->andReturn($bonuses);
     $this->service->award($bonuses);
 
     $balance = AffiliateBalance::where('affiliate_id', $this->affiliate->id)->first();

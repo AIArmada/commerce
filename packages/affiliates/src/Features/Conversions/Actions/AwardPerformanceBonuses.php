@@ -6,6 +6,7 @@ namespace AIArmada\Affiliates\Features\Conversions\Actions;
 
 use AIArmada\Affiliates\Exceptions\FinancialValuationUnavailable;
 use AIArmada\Affiliates\Features\Commissions\Api\CommissionPricing;
+use AIArmada\Affiliates\Features\Commissions\Api\PerformanceBonusCalculation;
 use AIArmada\Affiliates\Features\Conversions\Api\PerformanceBonusPosting;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
@@ -56,7 +57,7 @@ final readonly class AwardPerformanceBonuses implements PerformanceBonusPosting
                     throw new InvalidArgumentException('Ranked bonus batch requires unique positions and recipients.');
                 }
 
-                $rankedPeriods[$period][$position] = true;
+                $rankedPeriods[$period][$position] = $entry;
                 $rankedRecipients[$period][$entry['affiliate_id']] = true;
             }
 
@@ -87,6 +88,37 @@ final readonly class AwardPerformanceBonuses implements PerformanceBonusPosting
 
             foreach ($ids as $id) {
                 $recipients[$id] = $profiles->lock($id, spl_object_id($connection));
+            }
+
+            foreach ($rankedPeriods as $period => $submitted) {
+                if ($frozen[$period]) {
+                    continue;
+                }
+
+                $range = BonusMonth::parse($period);
+
+                if ($range === null) {
+                    throw new FinancialValuationUnavailable('Ranked bonus period is unavailable.');
+                }
+
+                $expected = [];
+
+                foreach (app(PerformanceBonusCalculation::class)->calculatePerformanceBonuses('top_performer', $range[0], $range[1]) as $bonus) {
+                    $entry = $this->validateBonus($bonus);
+
+                    if ($entry['position'] === null || $entry['period'] !== $period || isset($expected[$entry['position']])) {
+                        throw new FinancialValuationUnavailable('Authoritative ranked bonus evidence is invalid.');
+                    }
+
+                    $expected[$entry['position']] = $entry;
+                }
+
+                ksort($submitted);
+                ksort($expected);
+
+                if ($submitted !== $expected) {
+                    throw new FinancialValuationUnavailable('Ranked bonus batch does not match the complete current closed-month calculation.');
+                }
             }
 
             $pricing = app(CommissionPricing::class);

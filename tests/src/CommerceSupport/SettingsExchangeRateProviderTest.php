@@ -92,11 +92,44 @@ it('captures the actual fallback source and effective quote dates', function ():
 
     config(['commerce-support.currency.exchange_rates.history' => []]);
 
-    expect($converter->convertMinor(400, 'MYR', 'JPY', $date))->toBe(150)
-        ->and($converter->conversionDisclosure('JPY', ['MYR'], $date))->toBe([
+    $result = $converter->convertMinorResult(400, 'MYR', 'JPY', $date);
+
+    expect($result['amount_minor'])->toBe(150)
+        ->and($result['conversion'])->toBe([
             'currency' => 'JPY',
             'as_of' => '2026-03-01',
             'source' => 'ConfigExchangeRateProvider',
             'rate_dates' => ['JPY' => '2026-02-01', 'MYR' => '2026-01-01'],
         ]);
+});
+
+it('binds direct conversion and total disclosure to the actual immutable fallback evidence', function (): void {
+    config(['commerce-support.currency.exchange_rates' => [
+        'base' => 'USD',
+        'rates' => ['MYR' => 5.0],
+        'history' => ['2026-01-01' => ['MYR' => 4.0]],
+    ]]);
+    $unloadable = (new ReflectionClass(ExchangeRateSettings::class))->newInstanceWithoutConstructor();
+    app()->instance(ExchangeRateSettings::class, $unloadable);
+    $converter = app(CurrencyConverter::class);
+    $asOf = new DateTimeImmutable('2026-02-01');
+    $current = $converter->convertMinorResult(100, 'USD', 'MYR');
+    $historical = $converter->totalMinorResult(['USD' => 100, 'MYR' => 400], 'USD', $asOf);
+    $snapshot = $converter->forReport();
+
+    config(['commerce-support.currency.exchange_rates.rates' => ['MYR' => 6.0]]);
+    config(['commerce-support.currency.exchange_rates.history' => ['2026-02-01' => ['MYR' => 2.0]]]);
+
+    expect($current)->toBe([
+        'amount_minor' => 500,
+        'failure' => null,
+        'conversion' => ['currency' => 'MYR', 'as_of' => null, 'source' => 'ConfigExchangeRateProvider', 'rate_dates' => ['MYR' => null]],
+    ])->and($historical)->toBe([
+        'amount_minor' => 200,
+        'failure' => null,
+        'conversion' => ['currency' => 'USD', 'as_of' => '2026-02-01', 'source' => 'ConfigExchangeRateProvider', 'rate_dates' => ['MYR' => '2026-01-01']],
+    ])->and($snapshot->convertMinorResult(100, 'USD', 'MYR'))->toBe($current)
+        ->and($snapshot->totalMinorResult(['USD' => 100, 'MYR' => 400], 'USD', $asOf))->toBe($historical)
+        ->and($converter->convertMinorResult(100, 'USD', 'MYR')['amount_minor'])->toBe(600)
+        ->and($converter->totalMinorResult(['USD' => 100, 'MYR' => 400], 'USD', $asOf)['conversion']['rate_dates'])->toBe(['MYR' => '2026-02-01']);
 });

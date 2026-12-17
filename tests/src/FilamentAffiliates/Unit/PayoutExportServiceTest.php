@@ -10,6 +10,7 @@ use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayout;
 use AIArmada\Affiliates\Features\Payouts\States\PendingPayout;
 use AIArmada\Affiliates\States\Active;
 use AIArmada\FilamentAffiliates\Features\Payouts\Queries\PayoutExportService;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 use OpenSpout\Reader\XLSX\Reader;
 use Spatie\LaravelPdf\Drivers\BrowsershotDriver;
@@ -260,3 +261,17 @@ it('renders a real private affiliate payout PDF with Browsershot', function (): 
 
     expect($process->getOutput())->toContain('Affiliate Payout Report', 'REF-001', 'ORD-002');
 })->group('affiliate-pdf');
+
+it('includes the actual observation cutoff in a settlement CSV without conversion evidence', function (): void {
+    $this->travelTo(CarbonImmutable::parse('2026-06-30 12:00:00'));
+    createPayoutWithConversions();
+
+    $response = (new PayoutExportService)->downloadSettlementCsv('2026-06-01', '2026-06-30');
+
+    ob_start();
+    $response->sendContent();
+    $content = (string) ob_get_clean();
+
+    expect($content)->toContain('Observed until', CarbonImmutable::now()->format('Y-m-d\TH:i:s.uP'))
+        ->not->toContain('CONVERTED TOTAL');
+});

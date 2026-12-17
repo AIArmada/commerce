@@ -50,7 +50,7 @@ final class PerformanceOverviewWidget extends StatsOverviewWidget
         $revenueTrendUp = $revenueKnown && $thisRevenue >= $lastRevenue;
         $revenueDescription = $thisRevenue !== null && $lastRevenue !== null
             ? $this->getChangeDescription($thisRevenue, $lastRevenue)
-            : 'Mixed currencies — set exchange rates';
+            : ($thisRevenue === null ? 'Mixed currencies — set exchange rates' : 'Last month valuation unavailable');
 
         return [
             Stat::make('Conversions This Month', Number::format($stats['this_month_conversions']))
@@ -94,7 +94,7 @@ final class PerformanceOverviewWidget extends StatsOverviewWidget
     {
         $now = CarbonImmutable::now()->toImmutable();
         $startOfMonth = $now->startOfMonth();
-        $lastMonthStart = $now->subMonth()->startOfMonth();
+        $lastMonthStart = $startOfMonth->subMonth();
         $lastMonthEnd = $lastMonthStart->endOfMonth();
 
         $baseConversionQuery = fn () => AffiliateConversion::query()
@@ -105,7 +105,7 @@ final class PerformanceOverviewWidget extends StatsOverviewWidget
 
         $thisMonthRows = $baseConversionQuery()
             ->toBase()
-            ->where('occurred_at', '>=', $startOfMonth)
+            ->whereBetween('occurred_at', [$startOfMonth, $now])
             ->selectRaw('commission_currency as currency, COUNT(CASE WHEN parent_conversion_id IS NULL THEN 1 END) as conversions')
             ->selectRaw('COALESCE(SUM(COALESCE(NULLIF(value_minor, 0), 0)), 0) as revenue')
             ->selectRaw('COALESCE(SUM(commission_minor), 0) as commission')
@@ -134,7 +134,7 @@ final class PerformanceOverviewWidget extends StatsOverviewWidget
 
         $thisMonth = $this->foldMonth($thisMonthRows);
         $lastMonth = $this->foldMonth($lastMonthRows);
-        $money = $this->summarizeMonths($thisMonth, $lastMonth, $now, $lastMonthEnd);
+        $money = $this->summarizeMonths($thisMonth, $lastMonth, $lastMonthEnd);
 
         return [
             'this_month_conversions' => $thisMonth['conversions'],
@@ -177,7 +177,7 @@ final class PerformanceOverviewWidget extends StatsOverviewWidget
      * @param  array{conversions: int, by_currency: array<string, array{revenue: int, commission: int}>}  $lastMonth
      * @return array{this_revenue: int|null, this_commission: int|null, last_revenue: int|null, currency: string, converted: bool}
      */
-    private function summarizeMonths(array $thisMonth, array $lastMonth, CarbonImmutable $thisEnd, CarbonImmutable $lastEnd): array
+    private function summarizeMonths(array $thisMonth, array $lastMonth, CarbonImmutable $lastEnd): array
     {
         $currencies = array_unique([
             ...array_keys($thisMonth['by_currency']),
@@ -212,16 +212,15 @@ final class PerformanceOverviewWidget extends StatsOverviewWidget
             $lastRevenue[$currency] = $money['revenue'];
         }
 
-        $thisRevenueTotal = $converter->totalMinor($thisRevenue, $display, $thisEnd);
-        $thisCommissionTotal = $converter->totalMinor($thisCommission, $display, $thisEnd);
+        $thisRevenueTotal = $converter->totalMinor($thisRevenue, $display);
+        $thisCommissionTotal = $converter->totalMinor($thisCommission, $display);
         $lastRevenueTotal = $converter->totalMinor($lastRevenue, $display, $lastEnd);
 
-        $complete = $thisRevenueTotal !== null && $thisCommissionTotal !== null && $lastRevenueTotal !== null;
+        $currentComplete = $thisRevenueTotal !== null && $thisCommissionTotal !== null;
 
-        if (! $complete) {
+        if (! $currentComplete) {
             $thisRevenueTotal = null;
             $thisCommissionTotal = null;
-            $lastRevenueTotal = null;
         }
 
         return [
@@ -229,7 +228,7 @@ final class PerformanceOverviewWidget extends StatsOverviewWidget
             'this_commission' => $thisCommissionTotal,
             'last_revenue' => $lastRevenueTotal,
             'currency' => $display,
-            'converted' => $complete && ($thisRevenue !== [] || $lastRevenue !== []),
+            'converted' => $currentComplete && array_any(array_keys($thisRevenue), static fn (string $currency): bool => $currency !== $display),
         ];
     }
 
