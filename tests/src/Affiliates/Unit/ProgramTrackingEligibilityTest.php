@@ -1090,7 +1090,7 @@ test('eligibility requires exact link and program identity when a link is suppli
     $connectionId = spl_object_id((new AffiliateProgram)->getConnection());
 
     expect($guard->isEligibleForTracking((string) $this->affiliate->getKey(), (string) $program->getKey(), CarbonImmutable::now()))->toBeTrue()
-        ->and($guard->isEligibleForTracking((string) $this->affiliate->getKey(), (string) $program->getKey(), CarbonImmutable::now(), (string) $otherLink->getKey())))->toBeFalse()
+        ->and($guard->isEligibleForTracking((string) $this->affiliate->getKey(), (string) $program->getKey(), CarbonImmutable::now(), (string) $otherLink->getKey()))->toBeFalse()
         ->and(fn () => DB::transaction(static fn () => $guard->lockEligibleForTracking((string) $this->affiliate->getKey(), (string) $program->getKey(), $connectionId, CarbonImmutable::now(), (string) $otherLink->getKey())))
         ->toThrow(AuthorizationException::class);
 });
