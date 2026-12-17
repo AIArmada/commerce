@@ -13,6 +13,7 @@ use AIArmada\Affiliates\Features\Identity\Api\AffiliateReportingReader;
 use AIArmada\Affiliates\Features\Reporting\Api\ReportingApi;
 use AIArmada\CommerceSupport\Support\CurrencyConverter;
 use AIArmada\CommerceSupport\Support\MoneyNormalizer;
+use AIArmada\CommerceSupport\Support\ReportingValuationPeriod;
 use DateTimeInterface;
 use Illuminate\Support\Collection;
 use LogicException;
@@ -27,18 +28,20 @@ final readonly class AffiliateReportQuery implements ReportingApi
      * converted to the default currency for display, or null when a rate
      * is missing so callers render the per-currency breakdown instead.
      *
-     * @return array{attributions: int, conversions: int, revenue_minor: int|null, commission_minor: int|null, currency: string, converted: bool, conversion: array{currency: string, as_of: string|null, source: string|null, rate_dates: array<string, string|null>|null}|null, valuation_failures: array<string, 'rate_unavailable'|'numeric_limit'|'invalid_amount'>, by_currency: array<string, array{conversions: int, revenue_minor: int, commission_minor: int}>}
+     * @return array{attributions: int, observed_until: string, conversions: int, revenue_minor: int|null, commission_minor: int|null, currency: string, converted: bool, conversion: array{currency: string, as_of: string|null, source: string|null, rate_dates: array<string, string|null>|null}|null, valuation_failures: array<string, 'rate_unavailable'|'numeric_limit'|'invalid_amount'>, by_currency: array<string, array{conversions: int, revenue_minor: int, commission_minor: int}>}
      */
     public function getSummary(DateTimeInterface $startDate, DateTimeInterface $endDate): array
     {
-        $rows = collect($this->conversions->money($startDate, $endDate));
+        $period = ReportingValuationPeriod::endingAt($endDate);
+        $rows = collect($this->conversions->money($startDate, $period->observedUntil));
 
-        $attributions = $this->attributions->countWindow($startDate, $endDate);
+        $attributions = $this->attributions->countWindow($startDate, $period->observedUntil);
 
-        $totals = $this->summarizeMoney($rows, $endDate);
+        $totals = $this->summarizeMoney($rows, $this->converter->forReport(), $period->valuationDate);
 
         return [
             'attributions' => $attributions,
+            'observed_until' => $period->observedUntil->format('Y-m-d\TH:i:s.uP'),
             ...$totals,
         ];
     }
@@ -48,7 +51,8 @@ final readonly class AffiliateReportQuery implements ReportingApi
      */
     public function getTopAffiliates(DateTimeInterface $startDate, DateTimeInterface $endDate, int $limit = 10): array
     {
-        $rows = collect($this->conversions->byAffiliate($startDate, $endDate));
+        $period = ReportingValuationPeriod::endingAt($endDate);
+        $rows = collect($this->conversions->byAffiliate($startDate, $period->observedUntil));
 
         $affiliateNamesById = app(AffiliateReportingReader::class)->names(array_values($rows->map(static fn (ConversionReportRow $row): string => (string) $row->affiliateId)->all()));
 
@@ -65,9 +69,9 @@ final readonly class AffiliateReportQuery implements ReportingApi
                 'revenue_minor' => (int) $row->revenueMinor,
                 'commission_minor' => (int) $row->commissionMinor,
             ])
-            ->sort(function (array $left, array $right) use ($default, $endDate, $converter): int {
-                $leftRank = $converter->convertMinor($left['commission_minor'], $left['currency'], $default, $endDate);
-                $rightRank = $converter->convertMinor($right['commission_minor'], $right['currency'], $default, $endDate);
+            ->sort(function (array $left, array $right) use ($default, $period, $converter): int {
+                $leftRank = $converter->convertMinor($left['commission_minor'], $left['currency'], $default, $period->valuationDate);
+                $rightRank = $converter->convertMinor($right['commission_minor'], $right['currency'], $default, $period->valuationDate);
 
                 if ($leftRank === null && $rightRank === null) {
                     return [$left['currency'], $right['commission_minor'], $left['affiliate_id']]
@@ -94,7 +98,8 @@ final readonly class AffiliateReportQuery implements ReportingApi
      */
     public function getConversionTrend(DateTimeInterface $startDate, DateTimeInterface $endDate): array
     {
-        $rows = collect($this->conversions->byDay($startDate, $endDate));
+        $period = ReportingValuationPeriod::endingAt($endDate);
+        $rows = collect($this->conversions->byDay($startDate, $period->observedUntil));
 
         return $rows
             ->map(fn (ConversionReportRow $row): array => [
@@ -112,7 +117,9 @@ final readonly class AffiliateReportQuery implements ReportingApi
      */
     public function getTrafficSources(DateTimeInterface $startDate, DateTimeInterface $endDate): array
     {
-        return $this->conversions->traffic($startDate, $endDate)->toArray();
+        $period = ReportingValuationPeriod::endingAt($endDate);
+
+        return $this->conversions->traffic($startDate, $period->observedUntil)->toArray();
     }
 
     /**
@@ -120,10 +127,12 @@ final readonly class AffiliateReportQuery implements ReportingApi
      */
     public function getTopSubjects(DateTimeInterface $startDate, DateTimeInterface $endDate, int $limit = 10): array
     {
+        $period = ReportingValuationPeriod::endingAt($endDate);
+        $converter = $this->converter->forReport();
         $subjects = [];
         $moneyBySubject = [];
 
-        $visitRows = $this->touchpoints->subjectVisits($startDate, $endDate);
+        $visitRows = $this->touchpoints->subjectVisits($startDate, $period->observedUntil);
 
         foreach ($visitRows as $row) {
             $key = $this->subjectKey((string) $row['subject_type'], (string) $row['subject_key']);
@@ -140,7 +149,7 @@ final readonly class AffiliateReportQuery implements ReportingApi
             ];
         }
 
-        $attributionRows = $this->attributions->subjectCounts($startDate, $endDate);
+        $attributionRows = $this->attributions->subjectCounts($startDate, $period->observedUntil);
 
         foreach ($attributionRows as $row) {
             $key = $this->subjectKey((string) $row['subject_type'], (string) $row['subject_key']);
@@ -160,7 +169,7 @@ final readonly class AffiliateReportQuery implements ReportingApi
             $subjects[$key]['attributions'] = (int) $row['attributions'];
         }
 
-        $conversionRows = $this->conversions->bySubject($startDate, $endDate);
+        $conversionRows = $this->conversions->bySubject($startDate, $period->observedUntil);
 
         foreach ($conversionRows as $row) {
             $key = $this->subjectKey((string) $row->subjectType, (string) $row->subjectKey);
@@ -185,7 +194,7 @@ final readonly class AffiliateReportQuery implements ReportingApi
                 throw new LogicException('Conversion totals have no matching subject.');
             }
 
-            $totals = $this->summarizeMoney(collect($moneyRows), $endDate);
+            $totals = $this->summarizeMoney(collect($moneyRows), $converter, $period->valuationDate);
 
             $subjects[$key]['conversions'] = $totals['conversions'];
             $subjects[$key]['revenue_minor'] = $totals['revenue_minor'];
@@ -227,7 +236,7 @@ final readonly class AffiliateReportQuery implements ReportingApi
 
         $moneyRows = collect($this->conversions->money(affiliateId: $affiliateId));
 
-        $money = $this->summarizeMoney($moneyRows);
+        $money = $this->summarizeMoney($moneyRows, $this->converter->forReport());
 
         $totalCommission = $money['commission_minor'];
         $totalRevenue = $money['revenue_minor'];
@@ -274,7 +283,7 @@ final readonly class AffiliateReportQuery implements ReportingApi
      * @param  Collection<int, ConversionReportRow>  $rows
      * @return array{conversions: int, revenue_minor: int|null, commission_minor: int|null, currency: string, converted: bool, conversion: array{currency: string, as_of: string|null, source: string|null, rate_dates: array<string, string|null>|null}|null, valuation_failures: array<string, 'rate_unavailable'|'numeric_limit'|'invalid_amount'>, by_currency: array<string, array{conversions: int, revenue_minor: int, commission_minor: int}>}
      */
-    private function summarizeMoney(Collection $rows, ?DateTimeInterface $asOf = null): array
+    private function summarizeMoney(Collection $rows, CurrencyConverter $converter, ?DateTimeInterface $asOf = null): array
     {
         $byCurrency = [];
         $conversions = 0;
@@ -314,7 +323,6 @@ final readonly class AffiliateReportQuery implements ReportingApi
             $commissionByCurrency[$currency] = $money['commission_minor'];
         }
 
-        $converter = $this->converter->forReport();
         $revenue = $converter->totalMinorResult($revenueByCurrency, $default, $asOf);
         $commission = $converter->totalMinorResult($commissionByCurrency, $default, $asOf);
         $failures = array_filter(['revenue' => $revenue['failure'], 'commission' => $commission['failure']], static fn (?string $failure): bool => $failure !== null);
