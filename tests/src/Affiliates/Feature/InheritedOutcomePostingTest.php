@@ -8,6 +8,7 @@ use AIArmada\Affiliates\Enums\CommissionType;
 use AIArmada\Affiliates\Enums\MembershipStatus;
 use AIArmada\Affiliates\Enums\ProgramStatus;
 use AIArmada\Affiliates\Enums\ProgramVisibility;
+use AIArmada\Affiliates\Features\Attribution\Api\TrackingLinkAdministration;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Conversions\Api\OutcomePosting;
@@ -20,13 +21,15 @@ use AIArmada\Affiliates\Features\Fraud\Api\FraudSeverity;
 use AIArmada\Affiliates\Features\Fraud\Api\FraudSignalStatus;
 use AIArmada\Affiliates\Features\Fraud\Models\AffiliateFraudSignal;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramEnrollment;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramParticipationAdministration;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramParticipationScope;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
 use AIArmada\Affiliates\States\Active;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 function inheritedOutcomeAffiliate(string $code, ?string $purpose = null): Affiliate
@@ -121,6 +124,84 @@ function inheritedOutcomeChildPayload(CarbonImmutable $occurredAt, array $payloa
         'subject_key' => 'event:inherited-outcome:checkin',
         'subject_instance' => 'default',
     ], $payload);
+}
+
+function inheritedOutcomeWithOwnerConfig(Closure $callback): void
+{
+    $previousOwnerEnabled = config('affiliates.owner.enabled');
+    $previousIncludeGlobal = config('affiliates.owner.include_global');
+    $previousAutoAssign = config('affiliates.owner.auto_assign_on_create');
+
+    config([
+        'affiliates.owner.enabled' => true,
+        'affiliates.owner.include_global' => false,
+        'affiliates.owner.auto_assign_on_create' => true,
+    ]);
+
+    try {
+        $callback();
+    } finally {
+        config([
+            'affiliates.owner.enabled' => $previousOwnerEnabled,
+            'affiliates.owner.include_global' => $previousIncludeGlobal,
+            'affiliates.owner.auto_assign_on_create' => $previousAutoAssign,
+        ]);
+    }
+}
+
+/** @return array{owner: User, affiliate: Affiliate, program: AffiliateProgram, grant_id: string, link: AffiliateLink} */
+function inheritedOutcomeDelegatedFixture(): array
+{
+    $owner = User::query()->create([
+        'name' => 'Delegated Inherited Owner',
+        'email' => 'delegated-inherited-owner-' . Str::lower(Str::random(8)) . '@example.test',
+        'password' => 'secret',
+    ]);
+    $affiliate = OwnerContext::withOwner($owner, fn (): Affiliate => Affiliate::create([
+        'code' => 'INH-DELEG-' . Str::upper(Str::random(6)),
+        'name' => 'Delegated Inherited Affiliate',
+        'status' => Active::class,
+        'commission_type' => 'percentage',
+        'commission_rate' => 1000,
+        'currency' => 'MYR',
+    ]));
+    $program = OwnerContext::withOwner($owner, fn (): AffiliateProgram => AffiliateProgram::create([
+        'name' => 'Delegated Inherited Program ' . Str::uuid(),
+        'slug' => 'delegated-inherited-program-' . Str::uuid(),
+        'status' => ProgramStatus::Active,
+        'visibility' => ProgramVisibility::Private,
+        'requires_approval' => true,
+        'default_commission_rate_basis_points' => 1000,
+        'commission_type' => CommissionType::Percentage,
+        'cookie_lifetime_days' => 30,
+    ]));
+
+    $scope = new ProgramParticipationScope('merchant-site', 'commercial-offer', 'affiliate-ledger');
+    $grants = app(ProgramParticipationAdministration::class);
+    $grantId = OwnerContext::withOwner($owner, fn (): string => $grants->issue((string) $program->getKey(), (string) $affiliate->getKey(), $scope));
+
+    OwnerContext::withOwner($owner, fn () => app(ProgramEnrollment::class)->join((string) $affiliate->getKey(), (string) $program->getKey(), $scope));
+
+    expect(OwnerContext::withOwner($owner, fn (): bool => $grants->review($grantId, true)))->toBeTrue();
+
+    $linkData = OwnerContext::withOwner($owner, fn () => app(TrackingLinkAdministration::class)->createForExternalReferral(
+        (string) $affiliate->getKey(),
+        'https://merchant.example/offer',
+        'merchant.example',
+        'an_ref',
+        ['program_id' => (string) $program->getKey()],
+        $grantId,
+    ));
+
+    $link = AffiliateLink::query()->withoutGlobalScope('affiliate_owner')->whereKey($linkData->id)->firstOrFail();
+
+    return [
+        'owner' => $owner,
+        'affiliate' => $affiliate,
+        'program' => $program,
+        'grant_id' => $grantId,
+        'link' => $link,
+    ];
 }
 
 test('inherited outcome succeeds after attribution expiry and link deactivation and replays', function (): void {
@@ -642,46 +723,72 @@ test('inherited outcome rejects chaining from an inherited child', function (): 
         ->and(AffiliateConversion::query()->count())->toBe(2);
 });
 
-test('inherited outcome fails closed for a deactivated delegated program', function (): void {
-    $affiliate = inheritedOutcomeAffiliate('INH-DELEGATED');
-    $occurredAt = CarbonImmutable::now()->startOfSecond();
-    $expiresAt = $occurredAt->addDays(30);
-    $program = AffiliateProgram::create([
-        'name' => 'Inherited Delegated Program ' . Str::uuid(),
-        'slug' => 'inherited-delegated-program-' . Str::uuid(),
-        'status' => ProgramStatus::Active,
-        'visibility' => ProgramVisibility::Public,
-        'requires_approval' => false,
-        'default_commission_rate_basis_points' => 1000,
-        'commission_type' => CommissionType::Percentage,
-        'cookie_lifetime_days' => 30,
-    ]);
-    $membership = AffiliateProgramMembership::create([
-        'affiliate_id' => (string) $affiliate->getKey(),
-        'program_id' => (string) $program->getKey(),
-        'status' => MembershipStatus::Approved,
-        'applied_at' => $occurredAt->subDays(3),
-        'approved_at' => $occurredAt->subDays(2),
-    ]);
-    $link = inheritedOutcomeLink($affiliate, (string) $program->getKey());
-    $attribution = inheritedOutcomeAttribution($affiliate, $link, $expiresAt, (string) $program->getKey());
-    $sourceKey = 'inherited-outcome:registration:' . Str::uuid();
+test('inherited outcome rejects a deactivated delegated link even with an ordinary membership', function (): void {
+    inheritedOutcomeWithOwnerConfig(function (): void {
+        $fixture = inheritedOutcomeDelegatedFixture();
+        $owner = $fixture['owner'];
+        $affiliate = $fixture['affiliate'];
+        $program = $fixture['program'];
+        $link = $fixture['link'];
+        $occurredAt = CarbonImmutable::now()->addMinutes(5)->startOfSecond();
+        $expiresAt = $occurredAt->addDays(30);
+        $sourceKey = 'inherited-outcome:registration:' . Str::uuid();
 
-    $source = inheritedOutcomeSource($attribution, $sourceKey, $occurredAt);
+        expect($link->participation_grant_id)->not->toBeNull();
 
-    expect($source->disposition)->toBe(AffiliateOutcomeDisposition::Created);
+        $attribution = OwnerContext::withOwner($owner, fn (): AffiliateAttribution => AffiliateAttribution::create([
+            'affiliate_id' => (string) $affiliate->getKey(),
+            'affiliate_code' => $affiliate->code,
+            'affiliate_link_id' => (string) $link->getKey(),
+            'affiliate_program_id' => (string) $program->getKey(),
+            'subject_type' => 'event',
+            'subject_key' => 'event:delegated-inherited-outcome',
+            'subject_instance' => 'default',
+            'cookie_value' => 'delegated-inherited-outcome-' . Str::uuid(),
+            'cart_instance' => 'default',
+            'channel' => 'share',
+            'origin' => 'share_link',
+            'sharer_user_id' => (string) Str::uuid(),
+            'expires_at' => $expiresAt,
+            'first_seen_at' => $occurredAt->subDay(),
+            'last_referred_at' => $occurredAt->subDay(),
+            'last_seen_at' => $occurredAt->subDay(),
+        ]));
 
-    DB::table((new AffiliateProgramMembership)->getTable())
-        ->whereKey($membership->getKey())
-        ->update(['participation_grant_id' => (string) Str::uuid()]);
+        $source = OwnerContext::withOwner($owner, fn (): AffiliateOutcomeResult => inheritedOutcomeSource($attribution, $sourceKey, $occurredAt));
 
-    $link->update(['deactivated_at' => CarbonImmutable::now()]);
+        expect($source->disposition)->toBe(AffiliateOutcomeDisposition::Created)
+            ->and($source->conversion?->affiliateProgramId)->toBe((string) $program->getKey());
 
-    expect(fn () => app(OutcomePosting::class)->postInherited(
-        sourceBusinessKey: $sourceKey,
-        conversionType: 'event_checkin',
-        businessKey: 'inherited-outcome:checkin:' . Str::uuid(),
-        payload: inheritedOutcomeChildPayload($occurredAt->addDays(31)),
-    ))->toThrow(InvalidArgumentException::class, 'not eligible')
-        ->and(AffiliateConversion::query()->count())->toBe(1);
+        OwnerContext::withOwner($owner, function () use ($affiliate, $program, $link, $fixture, $occurredAt): void {
+            expect(app(ProgramParticipationAdministration::class)->revoke($fixture['grant_id']))->toBeTrue();
+
+            $delegatedMembership = AffiliateProgramMembership::query()
+                ->withoutGlobalScope('affiliate_owner')
+                ->where('affiliate_id', $affiliate->getKey())
+                ->where('program_id', $program->getKey())
+                ->firstOrFail();
+            $delegatedMembership->delete();
+
+            AffiliateProgramMembership::create([
+                'affiliate_id' => (string) $affiliate->getKey(),
+                'program_id' => (string) $program->getKey(),
+                'status' => MembershipStatus::Approved,
+                'applied_at' => $occurredAt->subDays(3),
+                'approved_at' => $occurredAt->subDays(2),
+            ]);
+
+            $link->update(['deactivated_at' => CarbonImmutable::now()]);
+        });
+
+        OwnerContext::withOwner($owner, function () use ($sourceKey, $occurredAt): void {
+            expect(fn () => app(OutcomePosting::class)->postInherited(
+                sourceBusinessKey: $sourceKey,
+                conversionType: 'event_checkin',
+                businessKey: 'inherited-outcome:checkin:' . Str::uuid(),
+                payload: inheritedOutcomeChildPayload($occurredAt->addDays(31)),
+            ))->toThrow(InvalidArgumentException::class, 'delegated')
+                ->and(AffiliateConversion::query()->count())->toBe(1);
+        });
+    });
 });

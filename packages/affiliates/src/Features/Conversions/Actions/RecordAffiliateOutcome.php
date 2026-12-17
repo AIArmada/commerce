@@ -99,7 +99,7 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
             throw new InvalidArgumentException('Business key must be a non-empty caller-owned namespaced identity of at most 191 characters.');
         }
 
-        /** @var array{business_key: string, affiliate_id: string, attribution_id: string, occurred_at: CarbonImmutable}|null $inheritedSource */
+        /** @var array{id: string, business_key: string, affiliate_id: string, attribution_id: string, occurred_at: CarbonImmutable}|null $inheritedSource */
         $inheritedSource = null;
 
         if ($sourceBusinessKey !== null) {
@@ -126,6 +126,7 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
             }
 
             $inheritedSource = [
+                'id' => (string) $source->getKey(),
                 'business_key' => $sourceBusinessKey,
                 'affiliate_id' => (string) $source->affiliate_id,
                 'attribution_id' => (string) $source->affiliate_attribution_id,
@@ -529,11 +530,15 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
             throw new InvalidArgumentException('Persisted attribution link is unavailable for this affiliate.');
         }
 
+        if ($reference->deactivatedAt !== null && $reference->participationGrantId !== null) {
+            throw new InvalidArgumentException('Inherited outcome program requires an active delegated link.');
+        }
+
         return $reference->deactivatedAt === null ? $linkId : null;
     }
 
     /**
-     * @param  array{business_key: string, affiliate_id: string, attribution_id: string, occurred_at: CarbonImmutable}  $expected
+     * @param  array{id: string, business_key: string, affiliate_id: string, attribution_id: string, occurred_at: CarbonImmutable}  $expected
      * @return array{source: AffiliateConversion, business_key: string, occurred_at: CarbonImmutable}
      */
     private function lockInheritedSource(array $expected): array
@@ -548,6 +553,7 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
             : null;
 
         if ($source === null
+            || (string) $source->getKey() !== $expected['id']
             || (string) $source->affiliate_id !== $expected['affiliate_id']
             || $source->affiliate_attribution_id === null
             || (string) $source->affiliate_attribution_id !== $expected['attribution_id']
