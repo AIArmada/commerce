@@ -132,19 +132,27 @@ final readonly class RecordCommissionForOrder implements OrderCommissionPipeline
                 $engineTouch = $assignment !== null ? $assignment->assignedAt : $cartTouch;
                 $decision = AttributionDecision::resolve($engineTouch?->startOfSecond(), $networkTouch, $networkPresent);
 
-                if ($decision->winner === 'engine') {
-                    $posted = $assignment !== null || $cart === null
-                        ? $this->postFromOrderIdentity($order, $reference)
-                        : $this->record($order, $cart, $reference);
+                /** @var ProgramPolicyAcceptanceRequired|null $policyRejection */
+                $policyRejection = null;
 
-                    if ($posted === false) {
+                if ($decision->winner === 'engine') {
+                    try {
+                        $posted = $assignment !== null || $cart === null
+                            ? $this->postFromOrderIdentity($order, $reference)
+                            : $this->record($order, $cart, $reference);
+                    } catch (ProgramPolicyAcceptanceRequired $exception) {
+                        $posted = false;
+                        $policyRejection = $exception;
+                    }
+
+                    if ($posted === false && $policyRejection === null) {
                         $decision = AttributionDecision::resolve(null, $networkTouch, $networkPresent);
                         $engineTouch = null;
                     }
                 }
 
                 if ($decision->winner !== null || $networkPresent || $engineTouch !== null) {
-                    $this->writeDecision($order, $engineTouch?->startOfSecond(), $decision->winner, $decision->reason);
+                    $this->writeDecision($order, $engineTouch?->startOfSecond(), $decision->winner, $decision->reason, $policyRejection);
                 }
             });
         });
@@ -157,20 +165,12 @@ final readonly class RecordCommissionForOrder implements OrderCommissionPipeline
             return false;
         }
 
-        try {
-            return $this->recordAffiliateConversion->recordForOrderPayload($this->orderPayload($order, $reference, cartLess: true)) !== null;
-        } catch (ProgramPolicyAcceptanceRequired) {
-            return false;
-        }
+        return $this->recordAffiliateConversion->recordForOrderPayload($this->orderPayload($order, $reference, cartLess: true)) !== null;
     }
 
     private function record(Order $order, mixed $cart, mixed $reference): bool
     {
-        try {
-            return $this->recordAffiliateConversion->record($cart, $this->orderPayload($order, $reference)) !== null;
-        } catch (ProgramPolicyAcceptanceRequired) {
-            return false;
-        }
+        return $this->recordAffiliateConversion->record($cart, $this->orderPayload($order, $reference)) !== null;
     }
 
     /** @return array<string, mixed> */
@@ -363,13 +363,23 @@ final readonly class RecordCommissionForOrder implements OrderCommissionPipeline
         }
     }
 
-    private function writeDecision(Order $order, ?CarbonImmutable $engineTouch, ?string $winner, string $reason): void
+    private function writeDecision(Order $order, ?CarbonImmutable $engineTouch, ?string $winner, string $reason, ?ProgramPolicyAcceptanceRequired $policyRejection = null): void
     {
-        $this->orderMetadata->merge((string) $order->getKey(), [
+        $metadata = [
             'engine_touch_at' => $engineTouch?->toIso8601String(),
             'attribution_winner' => $winner,
             'attribution_decision_reason' => $reason,
-        ]);
+        ];
+
+        if ($policyRejection !== null) {
+            $metadata['attribution_policy_rejection'] = [
+                'policy_version_id' => $policyRejection->policyVersionId,
+                'affiliate_id' => $policyRejection->affiliateId,
+                'reason' => 'program_policy_acceptance_required',
+            ];
+        }
+
+        $this->orderMetadata->merge((string) $order->getKey(), $metadata);
         $order->refresh();
     }
 }

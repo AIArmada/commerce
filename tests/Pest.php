@@ -44,6 +44,7 @@ use AIArmada\Commerce\Tests\Docs\DocsTestCase;
 use AIArmada\Commerce\Tests\Docs\DocumentDeletionTransactionTestCase;
 use AIArmada\Commerce\Tests\Engagement\EngagementTestCase;
 use AIArmada\Commerce\Tests\Events\EventsTestCase;
+use AIArmada\Commerce\Tests\Events\TicketAffiliateCommissionsTestCase;
 use AIArmada\Commerce\Tests\Feedback\FeedbackTestCase;
 use AIArmada\Commerce\Tests\FilamentAddressing\FilamentAddressingTestCase;
 use AIArmada\Commerce\Tests\FilamentAffiliateNetwork\FilamentAffiliateNetworkTestCase;
@@ -247,6 +248,8 @@ pest()->extend(DocsTestCase::class)->in(...commerceDatabaseHarnessPaths(__DIR__ 
 pest()->extend(DocumentDeletionTransactionTestCase::class)->in('src/Docs/Feature/DocumentDeletionTransactionTest.php');
 
 pest()->extend(EventsTestCase::class)->in('src/Events');
+
+pest()->extend(TicketAffiliateCommissionsTestCase::class)->in('src/Events/RecordTicketAffiliateCommissionsActionTest.php');
 
 pest()->extend(EngagementTestCase::class)->in('src/Engagement');
 
