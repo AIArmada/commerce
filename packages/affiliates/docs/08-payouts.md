@@ -36,7 +36,7 @@ silently ignored. The payout method is chosen later at processing time. A suppli
 
 ### One Currency Per Payout
 
-Every payout reserves exactly one per-currency balance, so all conversions in a payout must share one `commission_currency`. Mixed-currency sets throw an `InvalidArgumentException` instead of summing silently — schedule one payout per currency. A `currency` attribute that disagrees with the conversions also throws.
+Every payout reserves exactly one payer-and-currency balance, so all conversions in a payout must share one legal payer and one `commission_currency`. Mixed-currency sets throw an `InvalidArgumentException` instead of summing silently — schedule one payout per payer and currency. A `currency` attribute that disagrees with the conversions also throws.
 
 ```php
 use AIArmada\Affiliates\Features\Payouts\Api\PayoutAdministration;
@@ -223,7 +223,7 @@ Configure in `config/affiliates.php`:
 
 ## Balance Management
 
-Balances are per currency: each affiliate holds one `AffiliateBalance` row per currency earned. Conversion accounting routes every approved commission into the balance matching its `commission_currency`, creating the row on first use.
+Balances are partitioned by affiliate, legal payer and currency. Conversion accounting routes every approved commission into the balance matching its accepted payer reference and `commission_currency`, creating the row on first use. Totals across different payers are reporting only.
 
 ```php
 use AIArmada\Affiliates\Features\Conversions\Api\BalanceReader;
