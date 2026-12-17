@@ -10,6 +10,7 @@ use AIArmada\Affiliates\Features\Reporting\Models\AffiliateDailyStat;
 use AIArmada\CommerceSupport\Support\CurrencyConverter;
 use AIArmada\CommerceSupport\Support\MoneyNormalizer;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
+use AIArmada\CommerceSupport\Support\ReportingValuationPeriod;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 
@@ -27,6 +28,7 @@ final readonly class DailyStatsQuery implements DailyStatsReader
      */
     public function getAggregatedStats(string $affiliateId, CarbonImmutable $from, CarbonImmutable $to): array
     {
+        $period = ReportingValuationPeriod::endingAt($to);
         $affiliate = app(AffiliateProfileReader::class)->find($affiliateId, spl_object_id((new AffiliateDailyStat)->getConnection()), includeGlobal: true)
             ?? throw new ModelNotFoundException('Affiliate not found.');
         $query = AffiliateDailyStat::query()->where('affiliate_id', $affiliate->reference->id);
@@ -36,7 +38,7 @@ final readonly class DailyStatsQuery implements DailyStatsReader
         }
 
         $rows = $query
-            ->whereBetween('date', [$from->toDateString(), $to->toDateString()])
+            ->whereBetween('date', [$from->toDateString(), $period->observedUntil->toDateString()])
             ->toBase()
             ->selectRaw('currency, COALESCE(SUM(clicks), 0) as clicks, COALESCE(SUM(unique_clicks), 0) as unique_clicks, COALESCE(SUM(attributions), 0) as attributions, COALESCE(SUM(conversions), 0) as conversions, COALESCE(SUM(revenue_cents), 0) as revenue_cents, COALESCE(SUM(commission_cents), 0) as commission_cents')
             ->groupBy('currency')
@@ -106,8 +108,8 @@ final readonly class DailyStatsQuery implements DailyStatsReader
         }
 
         $converter = $this->converter->forReport();
-        $revenue = $converter->totalMinor($revenueByCurrency, $reference, $to);
-        $commission = $converter->totalMinor($commissionByCurrency, $reference, $to);
+        $revenue = $converter->totalMinor($revenueByCurrency, $reference, $period->valuationDate);
+        $commission = $converter->totalMinor($commissionByCurrency, $reference, $period->valuationDate);
 
         if ($revenue === null || $commission === null) {
             $revenue = null;
