@@ -18,7 +18,6 @@ beforeEach(function (): void {
     $makeState = static fn (string $name): State => State::query()->create([
         'country_id' => $country->id,
         'name' => $name,
-        'label' => $name,
     ]);
 
     $makeArea = static fn (string $type, int $level, string $name): AddressArea => AddressArea::query()->create([
