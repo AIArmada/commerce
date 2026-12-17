@@ -17,6 +17,7 @@ use AIArmada\AffiliateNetwork\Events\NetworkConversionRecorded;
 use AIArmada\AffiliateNetwork\Events\OfferCreated;
 use AIArmada\AffiliateNetwork\Events\OfferUpdated;
 use AIArmada\AffiliateNetwork\Exceptions\CommercialEventConflict;
+use AIArmada\AffiliateNetwork\Exceptions\ProgramPolicyAcceptanceRequired;
 use AIArmada\AffiliateNetwork\Features\Attribution\Actions\AssignOfferCoupon;
 use AIArmada\AffiliateNetwork\Features\Attribution\Actions\CreateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Attribution\Actions\RevokeOfferCoupon;
@@ -42,7 +43,6 @@ use AIArmada\Affiliates\Contracts\MerchantLedger;
 use AIArmada\Affiliates\Data\ExternalConversion;
 use AIArmada\Affiliates\Enums\CommissionType;
 use AIArmada\Affiliates\Enums\ProgramStatus;
-use AIArmada\Affiliates\Exceptions\ProgramPolicyAcceptanceRequired;
 use AIArmada\Affiliates\Features\Attribution\Api\MerchantEventEvidenceVerifier;
 use AIArmada\Affiliates\Features\Attribution\Api\VerifiedMerchantEvent;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
@@ -54,6 +54,7 @@ use AIArmada\Affiliates\Features\Programs\Api\ProgramParticipationAdministration
 use AIArmada\Affiliates\Features\Programs\Api\ProgramParticipationScope;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicyAdministration;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
+use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
@@ -432,7 +433,14 @@ test('managed promotion assets retain the issuing grant across merchant and crea
         ->and(NetworkConversionLeg::query()->withoutGlobalScopes()->count())->toBe($legCountBeforePolicy)
         ->and(MerchantFundingReservation::query()->withoutOwnerScope()->count())->toBe($reservationCountBeforePolicy);
 
-    CarbonImmutable::setTestNow($occurredAt->subHour());
+    OwnerContext::withOwner($merchant, function () use ($affiliate, $program, $occurredAt): void {
+        AffiliateProgramMembership::query()
+            ->where('affiliate_id', $affiliate->id)
+            ->where('program_id', $program->id)
+            ->update(['approved_at' => $occurredAt->subHour()]);
+    });
+
+    CarbonImmutable::setTestNow($occurredAt->subMinute());
 
     try {
         OwnerContext::withOwner($merchant, fn () => app(ProgramPolicyAdministration::class)->accept($program->id, $policyVersionId, $affiliate->id, $affiliate->id, 'portal'));
