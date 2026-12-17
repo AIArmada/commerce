@@ -12,7 +12,9 @@ use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramPolicyVersion;
 use AIArmada\Authz\Features\Authorization\Models\Permission;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use AIArmada\FilamentAffiliates\Features\Attribution\EntryPoints\Filament\Resources\AffiliateCustomerAssignmentResource;
 use AIArmada\FilamentAffiliates\Features\Attribution\EntryPoints\Filament\Resources\AffiliateCustomerAssignmentResource\Pages\ListAffiliateCustomerAssignments;
 use AIArmada\FilamentAffiliates\Features\Conversions\EntryPoints\Filament\Resources\AffiliateBudgetCommitmentResource;
@@ -500,6 +502,104 @@ it('rejects malformed program ids at the tenant boundary without a database erro
         OwnerContext::withOwner($ownerA, function (): void {
             expect(fn () => AffiliateProgramPolicyVersionResource::assertTenantProgramAccess('not-a-uuid'))
                 ->toThrow(HttpException::class);
+        });
+    } finally {
+        Filament::setTenant(null);
+        Filament::setCurrentPanel(null);
+    }
+});
+
+it('fails closed without owner exceptions under enabled scope when tenant context is absent or mismatched', function (): void {
+    $ownerA = User::create([
+        'name' => 'Enabled Owner A',
+        'email' => 'enabled-owner-a@example.com',
+        'password' => 'secret',
+    ]);
+    $ownerB = User::create([
+        'name' => 'Enabled Owner B',
+        'email' => 'enabled-owner-b@example.com',
+        'password' => 'secret',
+    ]);
+
+    $program = OwnerContext::withOwner($ownerA, function () use ($ownerA): AffiliateProgram {
+        return AffiliateProgram::create([
+            'name' => 'Enabled Scope Program',
+            'slug' => 'enabled-scope-program',
+            'status' => ProgramStatus::Active,
+            'commission_type' => CommissionType::Percentage,
+            'default_commission_rate_basis_points' => 1000,
+            'currency' => 'MYR',
+            'requires_approval' => false,
+            'owner_type' => $ownerA->getMorphClass(),
+            'owner_id' => $ownerA->getKey(),
+        ]);
+    });
+    $programId = (string) $program->getKey();
+    $versionId = OwnerContext::withOwner($ownerA, fn (): string => app(ProgramPolicyAdministration::class)->createDraft($programId, [
+        'commission_type' => 'percentage',
+        'commission_value' => 2000,
+    ]));
+
+    $panel = Panel::make()
+        ->id('policy-enabled-scope-test')
+        ->path('policy-enabled-scope-test')
+        ->tenant(User::class)
+        ->resources([AffiliateProgramPolicyVersionResource::class]);
+
+    $programOptions = function (): array {
+        $programField = collect(AffiliateProgramPolicyVersionResource::draftFormSchema())
+            ->first(fn ($field): bool => $field instanceof Select && $field->getName() === 'program_id');
+
+        return $programField->getOptions();
+    };
+
+    Filament::setCurrentPanel($panel);
+
+    try {
+        app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver(null));
+
+        Filament::setTenant(null);
+
+        expect(AffiliateProgramPolicyVersionResource::getEloquentQuery()->count())->toBe(0)
+            ->and(fn () => AffiliateProgramPolicyVersionResource::assertTenantProgramAccess($programId))
+            ->toThrow(HttpException::class)
+            ->and($programOptions())->toBe([]);
+
+        Filament::setTenant($ownerA, true);
+
+        expect(AffiliateProgramPolicyVersionResource::getEloquentQuery()->count())->toBe(0)
+            ->and(fn () => AffiliateProgramPolicyVersionResource::assertTenantProgramAccess($programId))
+            ->toThrow(HttpException::class)
+            ->and($programOptions())->toBe([]);
+
+        app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerB));
+
+        expect(AffiliateProgramPolicyVersionResource::getEloquentQuery()->count())->toBe(0)
+            ->and(fn () => AffiliateProgramPolicyVersionResource::assertTenantProgramAccess($programId))
+            ->toThrow(HttpException::class)
+            ->and($programOptions())->toBe([]);
+
+        app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerA));
+
+        expect(AffiliateProgramPolicyVersionResource::getEloquentQuery()->pluck('id')->all())->toBe([$versionId])
+            ->and(fn () => AffiliateProgramPolicyVersionResource::assertTenantProgramAccess($programId))
+            ->not->toThrow(HttpException::class)
+            ->and($programOptions())->toHaveKey($programId);
+
+        app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver(null));
+
+        OwnerContext::withOwner($ownerA, function () use ($programId, $programOptions, $versionId): void {
+            expect(AffiliateProgramPolicyVersionResource::getEloquentQuery()->pluck('id')->all())->toBe([$versionId])
+                ->and(fn () => AffiliateProgramPolicyVersionResource::assertTenantProgramAccess($programId))
+                ->not->toThrow(HttpException::class)
+                ->and($programOptions())->toHaveKey($programId);
+        });
+
+        OwnerContext::withOwner($ownerB, function () use ($programId, $programOptions): void {
+            expect(AffiliateProgramPolicyVersionResource::getEloquentQuery()->count())->toBe(0)
+                ->and(fn () => AffiliateProgramPolicyVersionResource::assertTenantProgramAccess($programId))
+                ->toThrow(HttpException::class)
+                ->and($programOptions())->toBe([]);
         });
     } finally {
         Filament::setTenant(null);

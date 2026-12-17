@@ -49,6 +49,7 @@ final class AffiliateProgramPolicyVersionResource extends Resource
 
         if ($panel?->hasTenancy()) {
             $tenant = Filament::getTenant();
+            $query->withoutGlobalScope('program_owner');
 
             if ($tenant === null || static::tenantContextMismatch($tenant)) {
                 $query->whereRaw('1 = 0');
@@ -85,11 +86,15 @@ final class AffiliateProgramPolicyVersionResource extends Resource
 
     private static function tenantContextMismatch(Model $tenant): bool
     {
-        if (! OwnerContext::hasOverride()) {
+        $config = OwnerScopeConfigFactory::fromConfig('affiliates.owner');
+
+        if ($config->enabled) {
+            $owner = OwnerContext::resolveConfigured($config);
+        } elseif (OwnerContext::hasOverride()) {
+            $owner = OwnerContext::resolve();
+        } else {
             return false;
         }
-
-        $owner = OwnerContext::resolve();
 
         return $owner === null || $owner->getMorphClass() !== $tenant->getMorphClass() || (string) $owner->getKey() !== (string) $tenant->getKey();
     }
