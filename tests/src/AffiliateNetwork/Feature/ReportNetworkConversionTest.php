@@ -11,6 +11,7 @@ use AIArmada\AffiliateNetwork\Data\PostbackEventType;
 use AIArmada\AffiliateNetwork\Data\VerifiedExternalServiceEvidence;
 use AIArmada\AffiliateNetwork\Data\VerifiedManagedCorrection;
 use AIArmada\AffiliateNetwork\Data\VerifiedManagedEvent;
+use AIArmada\AffiliateNetwork\Events\NetworkConversionRecorded;
 use AIArmada\AffiliateNetwork\Features\Attribution\Actions\AssignOfferCoupon;
 use AIArmada\AffiliateNetwork\Features\Attribution\Actions\CreateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
@@ -28,6 +29,7 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Models\IntegrationHealthSignal;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Queries\CreatorCommercialSummaryQuery;
 use AIArmada\AffiliateNetwork\Features\Postbacks\Actions\ConfigureCreatorPostback;
+use AIArmada\AffiliateNetwork\Features\Postbacks\EntryPoints\Jobs\DeliverCreatorPostbackJob;
 use AIArmada\AffiliateNetwork\Features\Postbacks\Models\CreatorPostbackDelivery;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\AffiliateNetwork\Platform\AttributionCookie;
@@ -1465,7 +1467,7 @@ describe('merchant ingestion recovery and isolation', function (): void {
             'network_clicked_at' => $occurredAt->subMinute()->toIso8601String(),
         ];
 
-        Event::fake([\AIArmada\AffiliateNetwork\Events\NetworkConversionRecorded::class]);
+        Event::fake([NetworkConversionRecorded::class]);
 
         expect(reportConversion($payload, 'site-secret')->getData(true)['duplicate'])->toBeFalse()
             ->and(CreatorPostbackDelivery::query()->count())->toBe(0);
@@ -1474,7 +1476,7 @@ describe('merchant ingestion recovery and isolation', function (): void {
             ->and(reportConversion($payload, 'site-secret')->getData(true)['duplicate'])->toBeTrue()
             ->and(CreatorPostbackDelivery::query()->count())->toBe(1);
 
-        Queue::assertPushed(\AIArmada\AffiliateNetwork\Features\Postbacks\EntryPoints\Jobs\DeliverCreatorPostbackJob::class);
+        Queue::assertPushed(DeliverCreatorPostbackJob::class);
     });
 
     test('a coupon-only void reaches a link and coupon leg', function (): void {
