@@ -14,6 +14,7 @@ trait DeletesAtomically
         $initialLevel = $connection->transactionLevel();
         $wasExisting = $this->exists;
         $originalKey = $this->getRawOriginal($this->getKeyName()) ?? $this->getKey();
+
         try {
             $connection->beginTransaction();
             $deleted = $this->prepareAtomicDelete() ? parent::delete() : false;
