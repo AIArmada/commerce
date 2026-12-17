@@ -271,7 +271,11 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
         $affiliate = $this->resolveAffiliate($payload, $attribution);
 
         if ($affiliate === null && $frozenAttribution === null && ! isset($payload['affiliate_id']) && ! isset($payload['affiliate_code']) && $hasCustomerIdentity) {
-            $programHint = $attribution?->affiliateProgramId ?? $payload['affiliate_program_id'] ?? null;
+            $programHint = $payload['affiliate_program_id'] ?? null;
+
+            if ($attribution !== null && $attribution->affiliateProgramId !== null) {
+                $programHint = $attribution->affiliateProgramId;
+            }
             $assignmentRecord = app(CustomerAssignmentReader::class)->activeFor(
                 $customerType,
                 $customerId,
@@ -291,7 +295,12 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
         $subtotalMinor = $this->resolveMinorAmount($payload['subtotal'] ?? null, fn () => $cart !== null ? $cart->subtotal()->getAmount() : 0);
         $totalMinor = $this->resolveMinorAmount($payload['total'] ?? null, fn () => $cart !== null ? $cart->total()->getAmount() : 0);
 
-        $programId = $attribution?->affiliateProgramId ?? (is_string($payload['affiliate_program_id'] ?? null) ? $payload['affiliate_program_id'] : null);
+        $programId = is_string($payload['affiliate_program_id'] ?? null) ? $payload['affiliate_program_id'] : null;
+
+        if ($attribution !== null && $attribution->affiliateProgramId !== null) {
+            $programId = $attribution->affiliateProgramId;
+        }
+
         $policySnapshot = is_string($programId) && $programId !== ''
             ? app(ProgramPolicyReader::class)->effectiveAt($programId, $occurredAt)
             : null;
@@ -930,7 +939,11 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
             ];
         }
 
-        $programId = $attribution?->affiliateProgramId ?? (is_string($payload['affiliate_program_id'] ?? null) ? $payload['affiliate_program_id'] : null);
+        $programId = is_string($payload['affiliate_program_id'] ?? null) ? $payload['affiliate_program_id'] : null;
+
+        if ($attribution !== null && $attribution->affiliateProgramId !== null) {
+            $programId = $attribution->affiliateProgramId;
+        }
 
         if ($programId) {
             $at = $payload['occurred_at'] ?? null;

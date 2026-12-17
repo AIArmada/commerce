@@ -78,6 +78,14 @@ test('active policy versions drive commission terms and stamp the conversion', f
     ]);
     $admin->activate($versionId, CarbonImmutable::parse('2026-01-01T00:00:00Z'));
 
+    AffiliateProgramMembership::create([
+        'affiliate_id' => (string) $affiliate->getKey(),
+        'program_id' => (string) $program->getKey(),
+        'status' => MembershipStatus::Approved,
+        'applied_at' => CarbonImmutable::parse('2025-12-01T00:00:00Z'),
+        'approved_at' => CarbonImmutable::parse('2025-12-02T00:00:00Z'),
+    ]);
+
     $data = recordPolicyConversion($affiliate, $program, 'POL-A-001', CarbonImmutable::parse('2026-06-01T00:00:00Z'));
 
     expect($data)->not->toBeNull()
@@ -98,6 +106,14 @@ test('conversions before the effective date keep the historical program terms', 
         'commission_value' => 2500,
     ]);
     $admin->activate($versionId, CarbonImmutable::parse('2026-01-01T00:00:00Z'));
+
+    AffiliateProgramMembership::create([
+        'affiliate_id' => (string) $affiliate->getKey(),
+        'program_id' => (string) $program->getKey(),
+        'status' => MembershipStatus::Approved,
+        'applied_at' => CarbonImmutable::parse('2025-01-01T00:00:00Z'),
+        'approved_at' => CarbonImmutable::parse('2025-01-02T00:00:00Z'),
+    ]);
 
     $data = recordPolicyConversion($affiliate, $program, 'POL-A-002', CarbonImmutable::parse('2025-06-01T00:00:00Z'));
 
@@ -133,6 +149,14 @@ test('policies requiring acceptance block commission until the affiliate accepts
     ]);
     $admin->activate($versionId, CarbonImmutable::parse('2026-01-01T00:00:00Z'));
 
+    AffiliateProgramMembership::create([
+        'affiliate_id' => (string) $affiliate->getKey(),
+        'program_id' => (string) $program->getKey(),
+        'status' => MembershipStatus::Approved,
+        'applied_at' => CarbonImmutable::now()->subDays(30),
+        'approved_at' => CarbonImmutable::now()->subDays(29),
+    ]);
+
     expect(fn () => recordPolicyConversion($affiliate, $program, 'POL-A-003'))
         ->toThrow(ProgramPolicyAcceptanceRequired::class)
         ->and(AffiliateConversion::query()->where('external_reference', 'POL-A-003')->exists())->toBeFalse();
@@ -145,14 +169,6 @@ test('policies requiring acceptance block commission until the affiliate accepts
             ->and($exception->affiliateId)->toBe((string) $affiliate->getKey())
             ->and($exception)->toBeInstanceOf(LogicException::class);
     }
-
-    AffiliateProgramMembership::create([
-        'affiliate_id' => (string) $affiliate->getKey(),
-        'program_id' => (string) $program->getKey(),
-        'status' => MembershipStatus::Approved,
-        'applied_at' => CarbonImmutable::now()->subDays(30),
-        'approved_at' => CarbonImmutable::now()->subDays(29),
-    ]);
 
     $admin->accept((string) $program->getKey(), $versionId, (string) $affiliate->getKey(), (string) $affiliate->getKey(), 'portal');
 

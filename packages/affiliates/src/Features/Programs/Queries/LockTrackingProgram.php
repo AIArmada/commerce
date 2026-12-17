@@ -255,8 +255,9 @@ final readonly class LockTrackingProgram implements TrackingProgramGuard
     private function cookieLifetimeDays(AffiliateProgram $program, CarbonImmutable $occurredAt): ?int
     {
         $policy = app(ProgramPolicyReader::class)->effectiveAt((string) $program->getKey(), $occurredAt);
-        $days = $policy?->cookieLifetimeDays ?? $program->cookie_lifetime_days;
+        $days = $policy !== null ? $policy->cookieLifetimeDays : null;
+        $days ??= $program->cookie_lifetime_days;
 
-        return $days !== null && $days > 0 ? $days : null;
+        return $days > 0 ? $days : null;
     }
 }

@@ -104,6 +104,15 @@ function thirdAuditOrder(string $number, array $metadata, ?string $customerId = 
 
 function thirdAuditRecordLines(Affiliate $affiliate, AffiliateProgram $program, string $reference, array $lines): AffiliateConversion
 {
+    AffiliateProgramMembership::query()->createOrFirst([
+        'affiliate_id' => (string) $affiliate->getKey(),
+        'program_id' => (string) $program->getKey(),
+    ], [
+        'status' => MembershipStatus::Approved,
+        'applied_at' => CarbonImmutable::now()->subDays(2),
+        'approved_at' => CarbonImmutable::now()->subDay(),
+    ]);
+
     $cart = app('cart')->getCurrentCart();
     $data = app(CartConversionRecording::class)->record($cart, [
         'affiliate_id' => (string) $affiliate->getKey(),
