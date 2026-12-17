@@ -416,7 +416,9 @@ it('does not consume a promotion twice when a conversion is replayed', function 
         'approved_at' => CarbonImmutable::now()->subDay(),
     ]);
     $cart = app('cart')->getCurrentCart();
-    app(CartAttribution::class)->attach((string) $affiliate->getKey(), $cart);
+    app(CartAttribution::class)->attach((string) $affiliate->getKey(), $cart, [
+        'affiliate_program_id' => (string) $program->getKey(),
+    ]);
     $cart->add('promo-retry-item', 'Order item', 10.00, 1);
     $payload = [
         'affiliate_id' => $affiliate->id,
@@ -604,7 +606,9 @@ it('defers mixed-currency commission posting atomically and replays accepted obl
     }
 
     $cart = app('cart')->getCurrentCart();
-    app(CartAttribution::class)->attach((string) $affiliate->getKey(), $cart);
+    app(CartAttribution::class)->attach((string) $affiliate->getKey(), $cart, [
+        'affiliate_program_id' => (string) $program->getKey(),
+    ]);
     $cart->add('fx-posting-item', 'Order item', 100.00, 1);
     $payload = [
         'affiliate_id' => $affiliate->id,
@@ -678,7 +682,9 @@ it('preserves the engine arbitration winner when policy acceptance is missing', 
     $policies->activate($versionId, CarbonImmutable::now()->subDay());
 
     $cart = app('cart')->getCurrentCart();
-    app(CartAttribution::class)->attach((string) $affiliate->getKey(), $cart);
+    app(CartAttribution::class)->attach((string) $affiliate->getKey(), $cart, [
+        'affiliate_program_id' => (string) $program->getKey(),
+    ]);
     $cart->add('order-policy-item', 'Order policy item', 100.00, 1);
 
     $order = Order::factory()->paid()->create([
@@ -747,7 +753,9 @@ it('posts order commission at policy terms when acceptance precedes the purchase
     }
 
     $cart = app('cart')->getCurrentCart();
-    app(CartAttribution::class)->attach((string) $affiliate->getKey(), $cart);
+    app(CartAttribution::class)->attach((string) $affiliate->getKey(), $cart, [
+        'affiliate_program_id' => (string) $program->getKey(),
+    ]);
     $cart->add('order-policy-accept-item', 'Order policy accept item', 100.00, 1);
 
     $order = Order::factory()->paid()->create([

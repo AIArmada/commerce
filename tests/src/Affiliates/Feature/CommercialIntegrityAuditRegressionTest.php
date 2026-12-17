@@ -126,7 +126,9 @@ test('mixed-rate orders price each line with its matched rule and refund from th
     ]);
 
     $cart = app('cart')->getCurrentCart();
-    app(CartAttribution::class)->attach((string) $affiliate->getKey(), $cart);
+    app(CartAttribution::class)->attach((string) $affiliate->getKey(), $cart, [
+        'affiliate_program_id' => (string) $program->getKey(),
+    ]);
     $cart->add('audit-item', 'Audit item', 10.00, 1);
     $order->forceFill(['metadata' => [
         'cart_id' => $cart->getId(),
@@ -412,6 +414,7 @@ test('multi-touch line allocations conserve both beneficiary totals and line tot
     app()->instance(AttributionDistribution::class, $distribution);
 
     auditMembership($first, $program);
+    auditMembership($second, $program);
 
     $cart = app('cart')->getCurrentCart();
     app(CartConversionRecording::class)->record($cart, [
@@ -623,6 +626,7 @@ test('replaying an allocation that excludes the primary affiliate does not consu
         'current_uses' => 0,
     ]);
     auditMembership($primary, $program);
+    auditMembership($winner, $program);
     $recording = app(CartConversionRecording::class);
     $cart = app('cart')->getCurrentCart();
     $payload = [

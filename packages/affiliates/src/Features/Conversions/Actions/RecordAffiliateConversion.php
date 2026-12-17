@@ -515,9 +515,9 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
                 ? $standaloneLinkId : null;
         }
 
-        if ($frozenAttribution === null && $customerAssignment === null) {
+        if ($frozenAttribution === null && $customerAssignment === null && $attribution !== null) {
             $weights = $this->attributionModel->distribute(
-                $attribution === null ? [] : $this->touchpoints->distributionTouches((string) $attribution->id),
+                $this->touchpoints->distributionTouches((string) $attribution->id),
             );
 
             if ($weights === []) {
@@ -532,14 +532,23 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
         $channel = $payload['channel'] ?? $attribution?->channel;
 
         if (is_string($programId) && $programId !== '') {
+            $checkEligibility = function (string $beneficiaryKey, ?string $linkId) use ($connection, $locked, $occurredAt, $programId): void {
+                $beneficiary = $locked[$beneficiaryKey] ?? null;
+                $owner = OwnerContext::fromTypeAndId($beneficiary?->reference->ownerType, $beneficiary?->reference->ownerId);
+
+                OwnerContext::withOwner($owner, function () use ($beneficiaryKey, $connection, $linkId, $occurredAt, $programId): void {
+                    $this->programs->lockEligibleForTracking(
+                        $beneficiaryKey,
+                        $programId,
+                        spl_object_id($connection),
+                        $occurredAt,
+                        $linkId,
+                    );
+                });
+            };
+
             try {
-                $this->programs->lockEligibleForTracking(
-                    $affiliate->reference->id,
-                    $programId,
-                    spl_object_id($connection),
-                    $occurredAt,
-                    $linkForEligibility,
-                );
+                $checkEligibility($affiliate->reference->id, $linkForEligibility);
             } catch (AuthorizationException) {
                 return null;
             }
@@ -552,13 +561,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
                 }
 
                 try {
-                    $this->programs->lockEligibleForTracking(
-                        $beneficiaryKey,
-                        $programId,
-                        spl_object_id($connection),
-                        $occurredAt,
-                        null,
-                    );
+                    $checkEligibility($beneficiaryKey, null);
                 } catch (AuthorizationException) {
                     if ((float) $weight > 0.0) {
                         return null;
@@ -569,25 +572,31 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
             }
         }
 
-        $pricingContext = $this->buildPricingContext(
-            $affiliate,
-            $payload,
-            $conversionType,
-            $eventType,
-            $customerType,
-            $customerId,
-            is_string($programId) ? $programId : null,
-            $occurredAt,
-        );
-        $primaryResolved = $this->resolveCommission(
-            $affiliate,
-            $eligibleLineBasis ?? $subtotalMinor ?? $totalMinor ?? 0,
-            $payload,
-            $attribution,
-            $policySnapshot,
-            $lineCalculation,
-            $pricingContext,
-        );
+        $pricingOwner = OwnerContext::fromTypeAndId($affiliate->reference->ownerType, $affiliate->reference->ownerId);
+
+        [$pricingContext, $primaryResolved] = OwnerContext::withOwner($pricingOwner, function () use ($affiliate, $attribution, $conversionType, $customerId, $customerType, $eligibleLineBasis, $eventType, $lineCalculation, $occurredAt, $payload, $policySnapshot, $programId, $subtotalMinor, $totalMinor): array {
+            $pricingContext = $this->buildPricingContext(
+                $affiliate,
+                $payload,
+                $conversionType,
+                $eventType,
+                $customerType,
+                $customerId,
+                is_string($programId) ? $programId : null,
+                $occurredAt,
+            );
+            $primaryResolved = $this->resolveCommission(
+                $affiliate,
+                $eligibleLineBasis ?? $subtotalMinor ?? $totalMinor ?? 0,
+                $payload,
+                $attribution,
+                $policySnapshot,
+                $lineCalculation,
+                $pricingContext,
+            );
+
+            return [$pricingContext, $primaryResolved];
+        });
 
         $weightKeys = array_map(static fn (mixed $key): string => (string) $key, array_keys($weights));
         $weightValues = array_map(static fn (mixed $weight): float => max(0.0, (float) $weight), array_values($weights));

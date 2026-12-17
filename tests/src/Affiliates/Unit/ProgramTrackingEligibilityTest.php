@@ -548,7 +548,7 @@ test('attributed outcome replay survives later suspension but new outcomes are r
         ->and(AffiliateConversion::query()->count())->toBe(1);
 });
 
-test('cart conversion uses the attribution program over payload and replays after suspension', function (): void {
+test('cart conversion rejects a conflicting payload program, uses the attribution program and replays after suspension', function (): void {
     $program = programTrackingProgram();
     $otherProgram = programTrackingProgram();
     $link = app(CreateTrackingLink::class)->handle((string) $this->affiliate->getKey(), 'https://example.test/event', [
@@ -566,7 +566,6 @@ test('cart conversion uses the attribution program over payload and replays afte
 
     $payload = [
         'affiliate_attribution_id' => (string) $data->id,
-        'affiliate_program_id' => $otherProgram->getKey(),
         'idempotency_key' => 'eligibility-conversion-1',
         'conversion_type' => 'purchase',
         'subtotal' => 10000,
@@ -574,6 +573,10 @@ test('cart conversion uses the attribution program over payload and replays afte
         'commission_currency' => 'MYR',
         'occurred_at' => CarbonImmutable::now(),
     ];
+
+    expect(fn () => app(CartConversionRecording::class)->recordForOrderPayload([...$payload, 'affiliate_program_id' => $otherProgram->getKey()]))
+        ->toThrow(InvalidArgumentException::class)
+        ->and(AffiliateConversion::query()->count())->toBe(0);
 
     $recorded = app(CartConversionRecording::class)->recordForOrderPayload($payload);
 
@@ -1429,8 +1432,9 @@ test('conversion fails closed when the attribution is rebound under lock', funct
     );
 
     $reader = Mockery::mock(AttributionConversionReader::class);
-    $reader->shouldReceive('active')->andReturn($stale);
-    $reader->shouldReceive('lockForConversion')->once()->andReturn($rebound);
+    $reader->shouldReceive('forConversion')->andReturn($stale);
+    $reader->shouldReceive('lockForConversionById')->once()->andReturn($rebound);
+    $reader->shouldReceive('evidence')->andReturn(null);
     app()->instance(AttributionConversionReader::class, $reader);
 
     $recorded = app(CartConversionRecording::class)->recordForOrderPayload([
@@ -1865,6 +1869,7 @@ test('outcome uses locked attribution evidence captured after the beneficiary lo
     $reader = Mockery::mock(AttributionConversionReader::class);
     $reader->shouldReceive('forOutcome')->once()->andReturn($record('event:stale', 'web'));
     $reader->shouldReceive('lockForOutcome')->once()->andReturn($record('event:locked', 'web'));
+    $reader->shouldReceive('evidence')->andReturn(null);
     app()->instance(AttributionConversionReader::class, $reader);
 
     $result = app(OutcomePosting::class)->post(

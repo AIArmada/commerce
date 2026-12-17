@@ -89,7 +89,9 @@ test('program rule commission on opaque-purpose affiliate records zero', functio
     ]);
 
     $cart = app('cart')->getCurrentCart();
-    app(CartAttribution::class)->attach((string) $tagged->getKey(), $cart);
+    app(CartAttribution::class)->attach((string) $tagged->getKey(), $cart, [
+        'affiliate_program_id' => (string) $program->getKey(),
+    ]);
     $cart->add('nccb-item', 'Order item', 10.00, 1);
 
     $reference = 'NCCB-PROGRAM-' . Str::uuid();
