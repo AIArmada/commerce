@@ -23,6 +23,7 @@ use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Conversions\Api\CartConversionRecording;
 use AIArmada\Affiliates\Features\Conversions\Api\OutcomePosting;
+use AIArmada\Affiliates\Features\Conversions\Api\VerifiedServicePosting;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramEnrollment;
@@ -1651,6 +1652,176 @@ test('zero-weight ineligible beneficiaries receive no allocation row', function 
     expect($recorded)->not->toBeNull()
         ->and(AffiliateConversion::query()->count())->toBe(1)
         ->and(AffiliateConversion::query()->where('affiliate_id', $other->getKey())->exists())->toBeFalse();
+});
+
+test('passive cart attach fails closed for a foreign historical link', function (): void {
+    $program = programTrackingProgram();
+    $other = Affiliate::create([
+        'code' => 'ELIG-ATTACH-FOREIGN',
+        'name' => 'Attach Foreign Affiliate',
+        'status' => Active::class,
+        'commission_type' => 'percentage',
+        'commission_rate' => 1000,
+        'currency' => 'MYR',
+    ]);
+    $foreignLink = app(CreateTrackingLink::class)->handle((string) $other->getKey(), 'https://example.test/foreign', [
+        'program_id' => $program->getKey(),
+    ]);
+
+    $attribution = AffiliateAttribution::create([
+        'affiliate_id' => (string) $this->affiliate->getKey(),
+        'affiliate_code' => $this->affiliate->code,
+        'affiliate_link_id' => (string) $foreignLink->getKey(),
+        'affiliate_program_id' => (string) $program->getKey(),
+        'cookie_value' => 'eligibility-attach-foreign-cookie',
+        'cart_instance' => 'default',
+        'first_seen_at' => CarbonImmutable::now(),
+        'last_referred_at' => CarbonImmutable::now(),
+        'last_seen_at' => CarbonImmutable::now(),
+        'expires_at' => CarbonImmutable::now()->addDays(30),
+    ]);
+
+    $cart = app('cart')->getCurrentCart();
+    $attached = app(CartAttribution::class)->attachFromCookie($cart, 'eligibility-attach-foreign-cookie');
+
+    expect($attached)->toBeNull()
+        ->and($attribution->refresh()->cart_identifier)->toBeNull();
+});
+
+test('passive cart attach fails closed for a deactivated historical link', function (): void {
+    $program = programTrackingProgram();
+    $link = app(CreateTrackingLink::class)->handle((string) $this->affiliate->getKey(), 'https://example.test/event', [
+        'program_id' => $program->getKey(),
+    ]);
+    $data = app(AttributionTracking::class)->track(
+        $this->affiliate->code,
+        ['affiliate_link_id' => $link->getKey(), 'ip_address' => '203.0.113.61'],
+        'eligibility-attach-deactivated-cookie',
+    );
+
+    $link->update(['deactivated_at' => CarbonImmutable::now()]);
+
+    $cart = app('cart')->getCurrentCart();
+    $attached = app(CartAttribution::class)->attachFromCookie($cart, 'eligibility-attach-deactivated-cookie');
+
+    expect($attached)->toBeNull()
+        ->and(AffiliateAttribution::query()->findOrFail($data->id)->cart_identifier)->toBeNull();
+});
+
+test('outcome uses locked attribution evidence captured after the beneficiary lock', function (): void {
+    $affiliateId = (string) $this->affiliate->getKey();
+    $attributionId = (string) Str::uuid();
+
+    $record = fn (?string $subjectKey, ?string $origin): AttributionConversionRecord => new AttributionConversionRecord(
+        id: $attributionId,
+        affiliateId: $affiliateId,
+        affiliateCode: $this->affiliate->code,
+        affiliateLinkId: null,
+        affiliateProgramId: null,
+        subjectType: 'event',
+        subjectKey: $subjectKey,
+        subjectId: null,
+        subjectInstance: 'default',
+        subjectTitleSnapshot: null,
+        voucherCode: null,
+        commissionOverride: null,
+        uplineLevels: null,
+        channel: null,
+        origin: $origin,
+        sharerUserId: null,
+        ownerType: null,
+        ownerId: null,
+        lastReferredAt: CarbonImmutable::now(),
+        expiresAt: CarbonImmutable::now()->addDays(30),
+    );
+
+    $reader = Mockery::mock(AttributionConversionReader::class);
+    $reader->shouldReceive('forOutcome')->once()->andReturn($record('event:stale', 'web'));
+    $reader->shouldReceive('lockForOutcome')->once()->andReturn($record('event:locked', 'web'));
+    app()->instance(AttributionConversionReader::class, $reader);
+
+    $result = app(OutcomePosting::class)->post(
+        attributionId: $attributionId,
+        conversionType: 'event_checkin',
+        businessKey: 'eligibility-outcome:locked-evidence',
+        payload: ['dispatch_event' => false],
+    );
+
+    expect($result->disposition)->toBe(AffiliateOutcomeDisposition::Created)
+        ->and($result->conversion?->subjectKey)->toBe('event:locked');
+});
+
+test('outcome rejects a forbidden origin introduced by the locked attribution', function (): void {
+    $affiliateId = (string) $this->affiliate->getKey();
+    $attributionId = (string) Str::uuid();
+
+    $record = fn (?string $origin): AttributionConversionRecord => new AttributionConversionRecord(
+        id: $attributionId,
+        affiliateId: $affiliateId,
+        affiliateCode: $this->affiliate->code,
+        affiliateLinkId: null,
+        affiliateProgramId: null,
+        subjectType: 'event',
+        subjectKey: 'event:eligibility-origin',
+        subjectId: null,
+        subjectInstance: 'default',
+        subjectTitleSnapshot: null,
+        voucherCode: null,
+        commissionOverride: null,
+        uplineLevels: null,
+        channel: null,
+        origin: $origin,
+        sharerUserId: null,
+        ownerType: null,
+        ownerId: null,
+        lastReferredAt: CarbonImmutable::now(),
+        expiresAt: CarbonImmutable::now()->addDays(30),
+    );
+
+    $reader = Mockery::mock(AttributionConversionReader::class);
+    $reader->shouldReceive('forOutcome')->once()->andReturn($record('web'));
+    $reader->shouldReceive('lockForOutcome')->once()->andReturn($record(VerifiedServicePosting::SOURCE));
+    app()->instance(AttributionConversionReader::class, $reader);
+
+    expect(fn () => app(OutcomePosting::class)->post(
+        attributionId: $attributionId,
+        conversionType: 'event_checkin',
+        businessKey: 'eligibility-outcome:locked-origin',
+        payload: ['dispatch_event' => false],
+    ))->toThrow(InvalidArgumentException::class)
+        ->and(AffiliateConversion::query()->count())->toBe(0);
+});
+
+test('conversion rejects payload program and link conflicts with the persisted attribution', function (): void {
+    $program = programTrackingProgram();
+    $otherProgram = programTrackingProgram();
+    $link = app(CreateTrackingLink::class)->handle((string) $this->affiliate->getKey(), 'https://example.test/event', [
+        'program_id' => $program->getKey(),
+    ]);
+    $otherLink = app(CreateTrackingLink::class)->handle((string) $this->affiliate->getKey(), 'https://example.test/other', [
+        'program_id' => $otherProgram->getKey(),
+    ]);
+    $data = app(AttributionTracking::class)->track(
+        $this->affiliate->code,
+        ['affiliate_link_id' => $link->getKey(), 'subject_key' => 'event:eligibility-conflict', 'ip_address' => '203.0.113.62'],
+        'eligibility-conflict-cookie',
+    );
+
+    $base = [
+        'affiliate_attribution_id' => (string) $data->id,
+        'conversion_type' => 'purchase',
+        'subtotal' => 10000,
+        'total' => 10000,
+        'commission_currency' => 'MYR',
+        'occurred_at' => CarbonImmutable::now(),
+    ];
+    $recorder = app(CartConversionRecording::class);
+
+    expect(fn () => $recorder->recordForOrderPayload([...$base, 'idempotency_key' => 'eligibility-conflict-1', 'affiliate_program_id' => $otherProgram->getKey()]))
+        ->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $recorder->recordForOrderPayload([...$base, 'idempotency_key' => 'eligibility-conflict-2', 'affiliate_link_id' => $otherLink->getKey()]))
+        ->toThrow(InvalidArgumentException::class)
+        ->and(AffiliateConversion::query()->count())->toBe(0);
 });
 
 test('standalone outcome rejects a cross-owner program', function (): void {

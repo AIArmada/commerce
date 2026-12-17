@@ -213,6 +213,15 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
                 }
 
                 $attribution = $lockedAttribution;
+
+                $subjectKey = $this->mergedValue($provenance, $payload, $lockedAttribution, 'subject_key');
+                $origin = $this->mergedValue($provenance, $payload, $lockedAttribution, 'origin');
+                $sharerUserId = $this->mergedValue($provenance, $payload, $lockedAttribution, 'sharer_user_id');
+                $actorUserId = $this->mergedValue($provenance, $payload, $lockedAttribution, 'actor_user_id');
+
+                if ($origin === VerifiedServicePosting::SOURCE) {
+                    throw new InvalidArgumentException('Verified service events require the independent posting API.');
+                }
             }
 
             $conversion = new AffiliateConversion([

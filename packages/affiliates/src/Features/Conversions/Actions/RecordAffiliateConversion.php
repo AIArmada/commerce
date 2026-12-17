@@ -420,6 +420,19 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
                 return null;
             }
 
+            $suppliedProgramId = is_string($payload['affiliate_program_id'] ?? null) && $payload['affiliate_program_id'] !== ''
+                ? $payload['affiliate_program_id'] : null;
+
+            if ($suppliedProgramId !== null && $lockedAttribution->affiliateProgramId !== null && $suppliedProgramId !== $lockedAttribution->affiliateProgramId) {
+                throw new InvalidArgumentException('Conversion program must match the persisted attribution.');
+            }
+
+            $suppliedLinkId = $payload['affiliate_link_id'] ?? null;
+
+            if ($suppliedLinkId !== null && (string) $suppliedLinkId !== (string) $lockedAttribution->affiliateLinkId) {
+                throw new InvalidArgumentException('Conversion link must match the persisted attribution.');
+            }
+
             $attribution = $lockedAttribution;
 
             $linkForEligibility = is_string($programId) && $programId !== ''
