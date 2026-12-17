@@ -14,6 +14,7 @@ use AIArmada\FilamentAffiliates\Features\Programs\EntryPoints\Filament\Resources
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -26,12 +27,28 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 final class AffiliateProgramPolicyVersionResource extends Resource
 {
     protected static ?string $model = AffiliateProgramPolicyVersion::class;
+
+    protected static bool $isScopedToTenant = false;
+
+    public static function getEloquentQuery(): Builder
+    {
+        $query = parent::getEloquentQuery();
+        $panel = Filament::getCurrentPanel();
+        $tenant = Filament::getTenant();
+
+        if ($panel?->hasTenancy() && $tenant !== null) {
+            $query->whereHas('program', fn (Builder $programQuery): Builder => $programQuery->whereMorphedTo('owner', $tenant));
+        }
+
+        return $query;
+    }
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-document-text';
 

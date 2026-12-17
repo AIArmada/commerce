@@ -10,14 +10,22 @@ use AIArmada\Affiliates\Features\Conversions\Models\AffiliateReconciliationDiscr
 use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicyAdministration;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramPolicyVersion;
+use AIArmada\Authz\Features\Authorization\Models\Permission;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentAffiliates\Features\Attribution\EntryPoints\Filament\Resources\AffiliateCustomerAssignmentResource;
+use AIArmada\FilamentAffiliates\Features\Attribution\EntryPoints\Filament\Resources\AffiliateCustomerAssignmentResource\Pages\ListAffiliateCustomerAssignments;
 use AIArmada\FilamentAffiliates\Features\Conversions\EntryPoints\Filament\Resources\AffiliateBudgetCommitmentResource;
 use AIArmada\FilamentAffiliates\Features\Conversions\EntryPoints\Filament\Resources\AffiliateReconciliationDiscrepancyResource;
+use AIArmada\FilamentAffiliates\Features\Conversions\EntryPoints\Filament\Resources\AffiliateReconciliationDiscrepancyResource\Pages\ListAffiliateReconciliationDiscrepancies;
 use AIArmada\FilamentAffiliates\Features\Programs\EntryPoints\Filament\Resources\AffiliateProgramPolicyVersionResource;
+use AIArmada\FilamentAffiliates\Features\Programs\EntryPoints\Filament\Resources\AffiliateProgramPolicyVersionResource\Pages\ListAffiliateProgramPolicyVersions;
+use Filament\Facades\Filament;
+use Filament\Panel;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Str;
+use Livewire\Livewire;
 
 beforeEach(function (): void {
     config()->set('affiliates.owner.enabled', true);
@@ -90,7 +98,7 @@ it('scopes customer assignment, budget commitment, and discrepancy resources to 
         'password' => 'secret',
     ]);
 
-    $makeAssignment = static fn (User $owner): AffiliateCustomerAssignment => AffiliateCustomerAssignment::query()->forceCreate([
+    $makeAssignment = static fn (User $owner): AffiliateCustomerAssignment => OwnerContext::withOwner($owner, static fn (): AffiliateCustomerAssignment => AffiliateCustomerAssignment::query()->forceCreate([
         'affiliate_id' => Str::uuid()->toString(),
         'owner_type' => $owner->getMorphClass(),
         'owner_id' => $owner->getKey(),
@@ -103,8 +111,8 @@ it('scopes customer assignment, budget commitment, and discrepancy resources to 
             'given_at' => now()->subDay()->toIso8601String(),
             'source' => 'host-checkout',
         ],
-    ]);
-    $makeCommitment = static fn (User $owner): AffiliateBudgetCommitment => AffiliateBudgetCommitment::query()->forceCreate([
+    ]));
+    $makeCommitment = static fn (User $owner): AffiliateBudgetCommitment => OwnerContext::withOwner($owner, static fn (): AffiliateBudgetCommitment => AffiliateBudgetCommitment::query()->forceCreate([
         'scope_type' => 'program',
         'scope_key' => (string) Str::uuid(),
         'currency' => 'MYR',
@@ -113,15 +121,15 @@ it('scopes customer assignment, budget commitment, and discrepancy resources to 
         'period_type' => 'monthly',
         'owner_type' => $owner->getMorphClass(),
         'owner_id' => $owner->getKey(),
-    ]);
-    $makeDiscrepancy = static fn (User $owner): AffiliateReconciliationDiscrepancy => AffiliateReconciliationDiscrepancy::query()->forceCreate([
+    ]));
+    $makeDiscrepancy = static fn (User $owner): AffiliateReconciliationDiscrepancy => OwnerContext::withOwner($owner, static fn (): AffiliateReconciliationDiscrepancy => AffiliateReconciliationDiscrepancy::query()->forceCreate([
         'kind' => 'missing_conversion',
         'status' => 'open',
         'idempotency_key' => hash('sha256', (string) Str::uuid()),
         'evidence_hash' => hash('sha256', (string) Str::uuid()),
         'owner_type' => $owner->getMorphClass(),
         'owner_id' => $owner->getKey(),
-    ]);
+    ]));
 
     $assignmentA = $makeAssignment($ownerA);
     $assignmentB = $makeAssignment($ownerB);
@@ -144,4 +152,172 @@ it('scopes customer assignment, budget commitment, and discrepancy resources to 
             ->and(AffiliateReconciliationDiscrepancyResource::canEdit($discrepancyA))->toBeFalse()
             ->and(AffiliateReconciliationDiscrepancyResource::canDelete($discrepancyA))->toBeFalse();
     });
+});
+
+it('scopes program policy versions to the Filament tenant through the program owner', function (): void {
+    $ownerA = User::create([
+        'name' => 'Tenant Policy Owner A',
+        'email' => 'tenant-policy-owner-a@example.com',
+        'password' => 'secret',
+    ]);
+    $ownerB = User::create([
+        'name' => 'Tenant Policy Owner B',
+        'email' => 'tenant-policy-owner-b@example.com',
+        'password' => 'secret',
+    ]);
+
+    $draftFor = function (User $owner, string $slug): string {
+        return OwnerContext::withOwner($owner, function () use ($owner, $slug): string {
+            $program = AffiliateProgram::create([
+                'name' => 'Tenant Policy Program ' . $slug,
+                'slug' => $slug,
+                'status' => ProgramStatus::Active,
+                'commission_type' => CommissionType::Percentage,
+                'default_commission_rate_basis_points' => 1000,
+                'currency' => 'MYR',
+                'requires_approval' => false,
+                'owner_type' => $owner->getMorphClass(),
+                'owner_id' => $owner->getKey(),
+            ]);
+
+            return app(ProgramPolicyAdministration::class)->createDraft((string) $program->getKey(), [
+                'commission_type' => 'percentage',
+                'commission_value' => 2000,
+            ]);
+        });
+    };
+
+    $versionA = $draftFor($ownerA, 'tenant-policy-owner-a-program');
+    $versionB = $draftFor($ownerB, 'tenant-policy-owner-b-program');
+
+    $panel = Panel::make()
+        ->id('policy-tenant-test')
+        ->path('policy-tenant-test')
+        ->tenant(User::class)
+        ->resources([AffiliateProgramPolicyVersionResource::class]);
+
+    Filament::setCurrentPanel($panel);
+
+    try {
+        Filament::setTenant($ownerA);
+
+        OwnerContext::withOwner($ownerA, function () use ($versionA, $versionB): void {
+            $ids = AffiliateProgramPolicyVersionResource::getEloquentQuery()->pluck('id')->all();
+
+            expect($ids)->toContain($versionA)
+                ->and($ids)->not->toContain($versionB)
+                ->and(AffiliateProgramPolicyVersionResource::getEloquentQuery()->whereKey($versionB)->first())->toBeNull();
+        });
+    } finally {
+        Filament::setTenant(null);
+        Filament::setCurrentPanel(null);
+    }
+});
+
+it('fails closed on foreign activate, terminate, and resolve table actions', function (): void {
+    $ownerA = User::create([
+        'name' => 'Action Owner A',
+        'email' => 'action-owner-a@example.com',
+        'password' => 'secret',
+    ]);
+    $ownerB = User::create([
+        'name' => 'Action Owner B',
+        'email' => 'action-owner-b@example.com',
+        'password' => 'secret',
+    ]);
+
+    foreach (['affiliate.viewAny', 'affiliate.view', 'affiliate.update'] as $permission) {
+        Permission::firstOrCreate(['name' => $permission, 'guard_name' => 'web']);
+    }
+
+    $ownerA->givePermissionTo(['affiliate.viewAny', 'affiliate.view', 'affiliate.update']);
+
+    $draftFor = function (User $owner, string $slug): string {
+        return OwnerContext::withOwner($owner, function () use ($owner, $slug): string {
+            $program = AffiliateProgram::create([
+                'name' => 'Action Program ' . $slug,
+                'slug' => $slug,
+                'status' => ProgramStatus::Active,
+                'commission_type' => CommissionType::Percentage,
+                'default_commission_rate_basis_points' => 1000,
+                'currency' => 'MYR',
+                'requires_approval' => false,
+                'owner_type' => $owner->getMorphClass(),
+                'owner_id' => $owner->getKey(),
+            ]);
+
+            return app(ProgramPolicyAdministration::class)->createDraft((string) $program->getKey(), [
+                'commission_type' => 'percentage',
+                'commission_value' => 2000,
+            ]);
+        });
+    };
+
+    $versionA = $draftFor($ownerA, 'action-owner-a-program');
+    $versionB = $draftFor($ownerB, 'action-owner-b-program');
+
+    $assignmentA = OwnerContext::withOwner($ownerA, static fn (): AffiliateCustomerAssignment => AffiliateCustomerAssignment::query()->forceCreate([
+        'affiliate_id' => Str::uuid()->toString(),
+        'owner_type' => $ownerA->getMorphClass(),
+        'owner_id' => $ownerA->getKey(),
+        'customer_type' => User::class,
+        'customer_id' => (string) Str::uuid(),
+        'status' => 'active',
+        'assigned_at' => now()->subDay(),
+        'conversions_used' => 0,
+        'consent' => ['given_at' => now()->subDay()->toIso8601String(), 'source' => 'host-checkout'],
+    ]));
+    $assignmentB = OwnerContext::withOwner($ownerB, static fn (): AffiliateCustomerAssignment => AffiliateCustomerAssignment::query()->forceCreate([
+        'affiliate_id' => Str::uuid()->toString(),
+        'owner_type' => $ownerB->getMorphClass(),
+        'owner_id' => $ownerB->getKey(),
+        'customer_type' => User::class,
+        'customer_id' => (string) Str::uuid(),
+        'status' => 'active',
+        'assigned_at' => now()->subDay(),
+        'conversions_used' => 0,
+        'consent' => ['given_at' => now()->subDay()->toIso8601String(), 'source' => 'host-checkout'],
+    ]));
+    $discrepancyA = OwnerContext::withOwner($ownerA, static fn (): AffiliateReconciliationDiscrepancy => AffiliateReconciliationDiscrepancy::query()->forceCreate([
+        'kind' => 'missing_conversion',
+        'status' => 'open',
+        'idempotency_key' => hash('sha256', (string) Str::uuid()),
+        'evidence_hash' => hash('sha256', (string) Str::uuid()),
+        'owner_type' => $ownerA->getMorphClass(),
+        'owner_id' => $ownerA->getKey(),
+    ]));
+    $discrepancyB = OwnerContext::withOwner($ownerB, static fn (): AffiliateReconciliationDiscrepancy => AffiliateReconciliationDiscrepancy::query()->forceCreate([
+        'kind' => 'missing_conversion',
+        'status' => 'open',
+        'idempotency_key' => hash('sha256', (string) Str::uuid()),
+        'evidence_hash' => hash('sha256', (string) Str::uuid()),
+        'owner_type' => $ownerB->getMorphClass(),
+        'owner_id' => $ownerB->getKey(),
+    ]));
+
+    $this->actingAs($ownerA);
+
+    OwnerContext::withOwner($ownerA, function () use ($versionA, $versionB, $assignmentA, $assignmentB, $discrepancyA, $discrepancyB): void {
+        $policyList = Livewire::test(ListAffiliateProgramPolicyVersions::class)
+            ->assertTableActionVisible('activate', $versionA);
+
+        expect(fn () => $policyList->callTableAction('activate', $versionB))
+            ->toThrow(ModelNotFoundException::class);
+
+        $assignmentList = Livewire::test(ListAffiliateCustomerAssignments::class)
+            ->assertTableActionVisible('terminate', $assignmentA);
+
+        expect(fn () => $assignmentList->callTableAction('terminate', $assignmentB, ['reason' => 'foreign attempt']))
+            ->toThrow(ModelNotFoundException::class);
+
+        $discrepancyList = Livewire::test(ListAffiliateReconciliationDiscrepancies::class)
+            ->assertTableActionVisible('resolve', $discrepancyA);
+
+        expect(fn () => $discrepancyList->callTableAction('resolve', $discrepancyB))
+            ->toThrow(ModelNotFoundException::class);
+    });
+
+    expect(AffiliateProgramPolicyVersion::query()->withoutGlobalScope('program_owner')->whereKey($versionB)->firstOrFail()->status)->toBe('draft')
+        ->and($assignmentB->fresh()->status)->toBe('active')
+        ->and($discrepancyB->fresh()->status)->toBe('open');
 });
