@@ -117,8 +117,11 @@ function ticketPolicyCommissionFixture(): array
     ]);
     $session->forceFill(['order_id' => $order->getKey()])->save();
 
-    $orderItem = OrderItem::factory()->create([
+    $orderItem = OrderItem::query()->create([
+        'id' => (string) Str::uuid(),
         'order_id' => $order->getKey(),
+        'name' => 'Paid Event Ticket',
+        'sku' => 'TICKET-POLICY-ITEM',
         'quantity' => 2,
         'unit_price' => 5000,
         'discount_amount' => 999,
