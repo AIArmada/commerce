@@ -337,7 +337,7 @@ Provider statuses map case-insensitively: `completed`/`paid`/`success`/`succeede
 
 Reconciliation is guarded by the payout state machine: the payout row and its operation are locked, and only declared transitions run — stale or out-of-order provider events (including ones targeting terminal payouts) are ignored rather than forced, so a `Completed` payout can never be resurrected to `Failed`. An operation with an active processing lease (`submitting`, `submitted`, `unknown`, or `reversing`) is left to its worker and returns `false`; the reconciliation queue applies the same exclusion. On completion the linked conversions sync to `Paid`; on failure or cancellation reserved funds are released in the same transaction and conversions detach back to `Approved`. The boolean return tells you whether anything changed.
 
-`generateReport()` folds amounts without blending currencies. Single-currency sets pass raw sums through; mixed sets convert to `affiliates.currency.default` with the rates effective at the period end, and legs without an exchange rate null the whole total — read `by_currency` for the exact per-currency amounts:
+`generateReport()` folds amounts without blending currencies. Single-currency sets pass raw sums through; mixed sets convert to `affiliates.currency.default` with current rates for live periods or dated rates for historical periods, and legs without an exchange rate null the whole total — read `by_currency` for the exact per-currency amounts:
 
 ```php
 $report = $service->generateReport('2026-01-01', '2026-03-31');
@@ -345,13 +345,16 @@ $report = $service->generateReport('2026-01-01', '2026-03-31');
 $report['summary']['total_amount_minor']; // int|null, converted when mixed
 $report['summary']['currency'];           // denomination of the totals
 $report['summary']['converted'];          // true when FX math was applied
-$report['summary']['conversion'];         // ['currency', 'as_of', 'source'] provenance, or null
+$report['summary']['conversion'];         // ['currency', 'as_of', 'source', 'rate_dates'] provenance, or null
+$report['period']['observed_until'];      // Actual cutoff, separate from rate valuation date
 $report['by_currency']['USD']['total_minor'];
 ```
 
+Explicit selections via `summarizePayoutIds()` must be visible in the requested owner scope and fall within the requested window and observation cutoff; out-of-window selections are rejected rather than silently omitted. Date-only end dates include the full day, capped at the actual observation time.
+
 Provider reconciliation requires a nonblank provider reference for completed, failed and cancelled outcomes. An existing recorded reference must match exactly; both payout and reservation retain the same reference. An unresolved submission or reversal cannot be manually marked terminal. If lookup cannot find a known provider reference, retain the reservation for investigation rather than resubmitting. Provider confirmation and routing remain the responsibility of the configured authorized provider integration; a reference alone does not prove a real payment.
 
-Use `summarizePayoutIds($payoutIds, $start, $end)` for the same settlement summary over an explicit payout set (for example an owner-scoped batch). Every selected payout must be visible in the current owner scope and fall within the requested window and observation cutoff; out-of-window selections are rejected rather than silently omitted. The report discloses its observation cutoff separately from the rate valuation date. Conversions linked to a payout must share one currency and one affiliate: linking a conversion with a different currency or affiliate throws, and provider submission rechecks the linked affiliate set before sending. `PayoutReconciliation::reconcile()` also refuses to complete a mixed-currency payout — `currency_mismatches` in the report points at corrupt rows.
+Use `summarizePayoutIds($payoutIds, $start, $end)` for the same settlement summary over an explicit payout set (for example an owner-scoped batch). Conversions linked to a payout must share one currency and one affiliate: linking a conversion with a different currency or affiliate throws, and provider submission rechecks the linked affiliate set before sending. `PayoutReconciliation::reconcile()` also refuses to complete a mixed-currency payout — `currency_mismatches` in the report points at corrupt rows.
 
 ## Artisan Commands
 
