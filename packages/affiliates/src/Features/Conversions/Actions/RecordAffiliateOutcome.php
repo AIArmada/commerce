@@ -183,6 +183,10 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
                 $this->assertSameOwner($attribution, $affiliate);
             }
 
+            $lockedAttribution = $attribution !== null
+                ? $this->attributions->lockForOutcome($attribution->id, spl_object_id($connection))
+                : null;
+
             $conversion = new AffiliateConversion([
                 'idempotency_key' => $idempotencyKey,
                 'affiliate_id' => $affiliate->reference->id,
@@ -231,16 +235,38 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
                 ];
             }
 
-            $canonicalProgramId = $this->resolveCanonicalProgramId($attribution, $linkId, $programId, $affiliate->reference->id, spl_object_id($connection));
+            if ($attribution !== null && $lockedAttribution !== null) {
+                if ($lockedAttribution->affiliateId !== $attribution->affiliateId
+                    || $lockedAttribution->affiliateProgramId !== $attribution->affiliateProgramId
+                    || $lockedAttribution->affiliateLinkId !== $attribution->affiliateLinkId) {
+                    throw new InvalidArgumentException('Persisted attribution changed during outcome recording.');
+                }
+
+                $this->assertSameOwner($lockedAttribution, $affiliate);
+
+                if ($lockedAttribution->expiresAt !== null && $occurredAt->greaterThanOrEqualTo($lockedAttribution->expiresAt)) {
+                    throw new InvalidArgumentException('Outcome attribution has expired at the occurrence.');
+                }
+            }
+
+            $canonicalProgramId = $this->resolveCanonicalProgramId($lockedAttribution ?? $attribution, $linkId, $programId, $affiliate->reference->id, spl_object_id($connection));
 
             if ($canonicalProgramId !== null) {
+                $linkForEligibility = null;
+
+                if ($lockedAttribution !== null) {
+                    $linkForEligibility = $this->matchingLinkId($lockedAttribution->affiliateLinkId, $canonicalProgramId, $affiliate->reference->id, spl_object_id($connection));
+                } elseif (is_string($linkId)) {
+                    $linkForEligibility = $this->matchingLinkId($linkId, $canonicalProgramId, $affiliate->reference->id, spl_object_id($connection));
+                }
+
                 try {
                     $this->programs->lockEligibleForTracking(
                         $affiliate->reference->id,
                         $canonicalProgramId,
                         spl_object_id($connection),
                         $occurredAt,
-                        is_string($linkId) ? $linkId : null,
+                        $linkForEligibility,
                     );
                 } catch (AuthorizationException) {
                     throw new InvalidArgumentException('Outcome program is not eligible for this affiliate.');
@@ -337,6 +363,10 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
                 throw new InvalidArgumentException('The outcome link does not belong to its affiliate.');
             }
 
+            if ($link->deactivatedAt !== null) {
+                throw new InvalidArgumentException('The outcome link is inactive.');
+            }
+
             if ($link->programId !== null && $suppliedProgramId !== null && $link->programId !== $suppliedProgramId) {
                 throw new InvalidArgumentException('Outcome program must match the persisted tracking link.');
             }
@@ -345,6 +375,19 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
         }
 
         return $suppliedProgramId;
+    }
+
+    private function matchingLinkId(?string $linkId, ?string $programId, string $affiliateId, int $connectionIdentity): ?string
+    {
+        if ($linkId === null || $linkId === '' || $programId === null || $programId === '') {
+            return null;
+        }
+
+        $reference = app(TrackingLinkReader::class)->lockProgramReference($linkId, $connectionIdentity);
+
+        return $reference !== null && $reference->programId === $programId
+            && $reference->affiliateId === $affiliateId && $reference->deactivatedAt === null
+            ? $linkId : null;
     }
 
     private function assertSameOwner(AttributionConversionRecord $attribution, ConversionBeneficiary $affiliate): void

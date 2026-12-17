@@ -6,6 +6,7 @@ namespace AIArmada\Affiliates\Features\Attribution\Actions;
 
 use AIArmada\Affiliates\Data\AffiliateAttributionData;
 use AIArmada\Affiliates\Features\Attribution\Api\AttributionActivity;
+use AIArmada\Affiliates\Features\Attribution\Api\TrackingLinkReader;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use AIArmada\Affiliates\Features\Attribution\Queries\ReadAttributions;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
@@ -80,9 +81,25 @@ final readonly class TouchAffiliateAttribution implements AttributionActivity
             throw new LogicException('Passive landing attribution requires the caller transaction.');
         }
 
+        $preview = AffiliateAttribution::ownerScopeConfig()->enabled
+            ? OwnerWriteGuard::findOrFailForOwner(AffiliateAttribution::class, $attributionId)
+            : AffiliateAttribution::query()->whereKey($attributionId)->firstOrFail();
+
+        $affiliate = app(AffiliateProfileReader::class)->lock($preview->affiliate_id, spl_object_id($connection));
+
+        if ($affiliate === null || ! $affiliate->canBeAttributed) {
+            throw new RuntimeException('Only active landing attributions can be touched passively.');
+        }
+
         $attribution = AffiliateAttribution::ownerScopeConfig()->enabled
             ? OwnerWriteGuard::findOrFailForOwner(AffiliateAttribution::class, $attributionId, lockForUpdate: true)
             : AffiliateAttribution::query()->whereKey($attributionId)->lockForUpdate()->firstOrFail();
+
+        if ($attribution->affiliate_id !== $preview->affiliate_id
+            || $attribution->affiliate_program_id !== $preview->affiliate_program_id
+            || $attribution->affiliate_link_id !== $preview->affiliate_link_id) {
+            throw new RuntimeException('Only active landing attributions can be touched passively.');
+        }
 
         if ($attribution->attribution_type !== 'landing'
             || ($attribution->expires_at !== null && $attribution->expires_at->lessThanOrEqualTo(CarbonImmutable::now()))) {
@@ -96,7 +113,7 @@ final readonly class TouchAffiliateAttribution implements AttributionActivity
                     (string) $attribution->affiliate_program_id,
                     spl_object_id($connection),
                     CarbonImmutable::now(),
-                    $attribution->affiliate_link_id,
+                    $this->matchingLinkId($attribution->affiliate_link_id, (string) $attribution->affiliate_program_id, $attribution->affiliate_id, spl_object_id($connection)),
                 );
             } catch (AuthorizationException) {
                 throw new RuntimeException('Only active landing attributions can be touched passively.');
@@ -125,6 +142,19 @@ final readonly class TouchAffiliateAttribution implements AttributionActivity
         }
     }
 
+    private function matchingLinkId(?string $linkId, ?string $programId, string $affiliateId, int $connectionIdentity): ?string
+    {
+        if ($linkId === null || $linkId === '' || $programId === null || $programId === '') {
+            return null;
+        }
+
+        $reference = app(TrackingLinkReader::class)->lockProgramReference($linkId, $connectionIdentity);
+
+        return $reference !== null && $reference->programId === $programId
+            && $reference->affiliateId === $affiliateId && $reference->deactivatedAt === null
+            ? $linkId : null;
+    }
+
     private function resolveTouchExpiry(AffiliateAttribution $attribution, string $affiliateId, int $connectionIdentity): CarbonImmutable | false | null
     {
         $programId = $attribution->affiliate_program_id;
@@ -141,7 +171,7 @@ final readonly class TouchAffiliateAttribution implements AttributionActivity
                 (string) $programId,
                 $connectionIdentity,
                 CarbonImmutable::now(),
-                $attribution->affiliate_link_id,
+                $this->matchingLinkId($attribution->affiliate_link_id, (string) $programId, $affiliateId, $connectionIdentity),
             );
         } catch (AuthorizationException) {
             return false;

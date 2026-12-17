@@ -188,9 +188,12 @@ final readonly class LockTrackingProgram implements TrackingProgramGuard
         $grant = AffiliateProgramParticipationGrant::query()->withoutGlobalScope('program_owner')
             ->whereKey($grantId)->where('program_id', $programId)->where('affiliate_id', $affiliateId)->first();
 
+        $now = CarbonImmutable::now();
+
         if ($grant === null || $grant->created_at === null || $grant->created_at->gt($occurredAt)
             || ($grant->expires_at !== null && ! $grant->expires_at->gt($occurredAt))
-            || ($grant->revoked_at !== null && ! $grant->revoked_at->gt($occurredAt))) {
+            || ($grant->expires_at !== null && ! $grant->expires_at->gt($now))
+            || $grant->revoked_at !== null) {
             return false;
         }
 
@@ -198,7 +201,8 @@ final readonly class LockTrackingProgram implements TrackingProgramGuard
             ->where('affiliate_id', $affiliateId)->where('program_id', $programId)->first();
 
         return $membership !== null && $membership->participation_grant_id === $grantId
-            && $this->membershipApprovedAt($membership, $occurredAt);
+            && $this->membershipApprovedAt($membership, $occurredAt)
+            && ($membership->expires_at === null || $membership->expires_at->gt($now));
     }
 
     private function assertEligible(AffiliateLifecycleReference $reference, AffiliateProgram $program, ?AffiliateProgramMembership $membership, CarbonImmutable $occurredAt): void

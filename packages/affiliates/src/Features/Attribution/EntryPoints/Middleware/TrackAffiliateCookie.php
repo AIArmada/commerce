@@ -57,6 +57,7 @@ final class TrackAffiliateCookie
             : $this->resolveAffiliateCode($request);
         $context = $this->buildContext($request);
         $attribution = null;
+        $touchRejected = false;
 
         if ($affiliateCode) {
             if ($link !== null && $affiliate !== null) {
@@ -81,6 +82,8 @@ final class TrackAffiliateCookie
 
             if ($attribution !== null) {
                 $cookieValue = $attribution->cookieValue;
+            } else {
+                $touchRejected = true;
             }
         }
 
@@ -97,7 +100,7 @@ final class TrackAffiliateCookie
             default => 'lax',
         };
 
-        if (($affiliateCode || $cookieValue) && $attribution === null) {
+        if ($touchRejected) {
             $response->headers->setCookie(new Cookie(
                 name: $cookieName,
                 value: '',
