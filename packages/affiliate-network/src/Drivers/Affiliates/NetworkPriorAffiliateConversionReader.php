@@ -8,10 +8,10 @@ use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\Affiliates\Features\Conversions\Api\PriorAffiliateConversionReader;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\CommerceSupport\Support\IdentifierExpression;
 use AIArmada\Orders\Models\Order;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Query\Expression;
 use Illuminate\Database\Query\JoinClause;
 use LogicException;
 
@@ -32,15 +32,11 @@ final readonly class NetworkPriorAffiliateConversionReader implements PriorAffil
         $legsTable = (new NetworkConversionLeg)->getTable();
         $ordersTable = (new Order)->getTable();
         $affiliatesTable = (new Affiliate)->getTable();
-        $grammar = $connection->getQueryGrammar();
-        $affiliateIdColumn = $grammar->wrap($affiliatesTable . '.id');
-        $legAffiliateIdColumn = $grammar->wrap($legsTable . '.affiliate_id');
-
         $query = NetworkConversionLeg::query()
             ->withoutGlobalScopes()
             ->join($ordersTable, $ordersTable . '.id', '=', $legsTable . '.local_order_id')
-            ->join($affiliatesTable, static function (JoinClause $join) use ($affiliateIdColumn, $legAffiliateIdColumn): void {
-                $join->whereRaw(new Expression('CAST(' . $affiliateIdColumn . ' AS TEXT) = ' . $legAffiliateIdColumn));
+            ->join($affiliatesTable, static function (JoinClause $join) use ($affiliatesTable, $legsTable): void {
+                $join->whereRaw(new IdentifierExpression('CAST(%s AS TEXT) = %s', [$affiliatesTable . '.id', $legsTable . '.affiliate_id']));
             })
             ->where($legsTable . '.managed_program_id', $programId)
             ->whereNull($legsTable . '.parent_leg_id')
