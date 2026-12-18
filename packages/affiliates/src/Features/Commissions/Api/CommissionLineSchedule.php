@@ -157,6 +157,10 @@ final readonly class CommissionLineSchedule
             throw new InvalidArgumentException('Mixed-rate line commission corrections require authoritative corrected line evidence.');
         }
 
+        if ($this->lines !== [] && ! self::basisEqualsRevenue($this->lines, $this->originalRevenueMinor)) {
+            throw new InvalidArgumentException('Line commission corrections require authoritative corrected line evidence when the recorded basis differs from revenue.');
+        }
+
         $scaledBases = self::scaledBases($this->lines, $this->originalRevenueMinor, $newRevenueMinor);
         $lines = [];
 
@@ -328,6 +332,22 @@ final readonly class CommissionLineSchedule
         }
 
         return count($rates) > 1 || count($fixedKeys) > 1;
+    }
+
+    /**
+     * @param  list<array{key: string, basis_minor: int, type: CommissionType, value: int, rule_id: string|null}>  $lines
+     */
+    private static function basisEqualsRevenue(array $lines, int $revenueMinor): bool
+    {
+        $totalBasis = BigInteger::zero();
+
+        foreach ($lines as $line) {
+            $totalBasis = $totalBasis->plus($line['basis_minor']);
+        }
+
+        $revenue = BigInteger::of($revenueMinor);
+
+        return ! $totalBasis->isLessThan($revenue) && ! $totalBasis->isGreaterThan($revenue);
     }
 
     private static function percentage(int $value, BigInteger $amount): BigInteger

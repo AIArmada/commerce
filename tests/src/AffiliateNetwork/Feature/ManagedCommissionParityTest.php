@@ -13,6 +13,7 @@ use AIArmada\AffiliateNetwork\Features\Ledger\EntryPoints\Listeners\RecordProvis
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\AffiliateNetwork\Platform\AttributionCookie;
+use AIArmada\Affiliates\Enums\MembershipStatus;
 use AIArmada\Affiliates\Features\Commissions\Models\AffiliateCommissionPromotion;
 use AIArmada\Affiliates\Features\Commissions\Models\AffiliateCommissionRule;
 use AIArmada\Affiliates\Features\Conversions\Api\CartConversionRecording;
@@ -23,8 +24,10 @@ use AIArmada\Affiliates\Features\Conversions\Api\PurchaseHistoryStatus;
 use AIArmada\Affiliates\Features\Conversions\Api\RenewalEvidenceRecord;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicyAdministration;
+use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
 use AIArmada\Cart\Runtime\CartManagerInterface;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Links\Models\LinkClick;
 use AIArmada\Orders\Events\CommissionAttributionRequired;
 use AIArmada\Orders\Models\Order;
@@ -614,4 +617,85 @@ test('managed leg schedule records the resolved policy provenance', function ():
 
     expect($leg->commission_minor)->toBe(1000)
         ->and($leg->metadata['managed_commission_schedule']['policy_version_id'] ?? null)->toBe($versionId);
+});
+
+test('managed repeat history does not count prior conversions of another affiliate owner', function (): void {
+    [$site, $offer, $affiliate, $link] = parityManagedFixtures();
+    $programId = (string) $offer->fresh()->managed_program_id;
+    parityCommissionRule($programId, 'Repeat affiliate conversion', 'product', 100, ['is_repeat_affiliate_conversion' => true], 3000);
+    $customerId = (string) Str::uuid();
+
+    $otherOwner = User::factory()->create();
+    $otherAffiliate = OwnerContext::withOwner($otherOwner, fn (): Affiliate => Affiliate::forceCreate([
+        'code' => 'OTHER' . uniqid(),
+        'handle' => 'other-' . uniqid(),
+        'name' => 'Other owner affiliate',
+        'status' => 'active',
+        'commission_type' => 'percentage',
+        'commission_rate' => 1000,
+        'currency' => 'MYR',
+        'owner_type' => $otherOwner->getMorphClass(),
+        'owner_id' => (string) $otherOwner->getKey(),
+    ]));
+    AffiliateProgramMembership::create([
+        'affiliate_id' => (string) $otherAffiliate->getKey(),
+        'program_id' => $programId,
+        'status' => MembershipStatus::Approved,
+        'applied_at' => CarbonImmutable::now()->subMinutes(2),
+        'approved_at' => CarbonImmutable::now()->subMinute(),
+    ]);
+    $otherLink = app(CreateOfferLink::class)->execute((string) $offer->getKey(), (string) $otherAffiliate->getKey());
+
+    $first = parityManagedOrder($otherLink, $site, $offer, $otherAffiliate, 'PARITY-REPEAT-OWNER-001', [
+        ['sku' => 'GOOD-SKU', 'unit_price' => 10000, 'total' => 10000],
+    ], ['customer_type' => User::class, 'customer_id' => $customerId]);
+    $firstLeg = parityFinalizeManaged($first);
+
+    $second = parityManagedOrder($link, $site, $offer, $affiliate, 'PARITY-REPEAT-OWNER-002', [
+        ['sku' => 'GOOD-SKU', 'unit_price' => 10000, 'total' => 10000],
+    ], ['customer_type' => User::class, 'customer_id' => $customerId]);
+    $secondLeg = parityFinalizeManaged($second);
+
+    expect($firstLeg->commission_minor)->toBe(1000)
+        ->and($secondLeg->commission_minor)->toBe(1000)
+        ->and($secondLeg->metadata['managed_pricing_context']['is_repeat_affiliate_conversion'] ?? null)->toBeFalse();
+
+    $third = parityManagedOrder($link, $site, $offer, $affiliate, 'PARITY-REPEAT-OWNER-003', [
+        ['sku' => 'GOOD-SKU', 'unit_price' => 10000, 'total' => 10000],
+    ], ['customer_type' => User::class, 'customer_id' => $customerId]);
+    $thirdLeg = parityFinalizeManaged($third);
+
+    expect($thirdLeg->commission_minor)->toBe(3000)
+        ->and($thirdLeg->metadata['managed_pricing_context']['is_repeat_affiliate_conversion'] ?? null)->toBeTrue();
+});
+
+test('managed repeat history ignores prior non-purchase events', function (): void {
+    [$site, $offer, $affiliate, $link] = parityManagedFixtures();
+    $programId = (string) $offer->fresh()->managed_program_id;
+    parityCommissionRule($programId, 'Repeat affiliate conversion', 'product', 100, ['is_repeat_affiliate_conversion' => true], 3000);
+    $customerId = (string) Str::uuid();
+
+    $priorOrder = Order::factory()->paid()->create([
+        'customer_type' => User::class,
+        'customer_id' => $customerId,
+        'currency' => 'MYR',
+        'paid_at' => CarbonImmutable::now()->subHour(),
+    ]);
+    NetworkConversionLeg::factory()->forOffer($offer)->create([
+        'affiliate_id' => (string) $affiliate->getKey(),
+        'managed_program_id' => $programId,
+        'local_order_id' => (string) $priorOrder->getKey(),
+        'event_type' => 'lead',
+        'status' => LegStatus::Posted,
+        'occurred_at' => CarbonImmutable::now()->subHour(),
+        'commission_currency' => 'MYR',
+    ]);
+
+    $order = parityManagedOrder($link, $site, $offer, $affiliate, 'PARITY-REPEAT-NONPURCHASE-001', [
+        ['sku' => 'GOOD-SKU', 'unit_price' => 10000, 'total' => 10000],
+    ], ['customer_type' => User::class, 'customer_id' => $customerId]);
+    $leg = parityFinalizeManaged($order);
+
+    expect($leg->commission_minor)->toBe(1000)
+        ->and($leg->metadata['managed_pricing_context']['is_repeat_affiliate_conversion'] ?? null)->toBeFalse();
 });

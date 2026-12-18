@@ -166,6 +166,27 @@ it('reprices homogeneous rates proportionally across distinct rules', function (
         ->and($schedule->reprice(9000))->toBe(900);
 });
 
+it('fails closed when the recorded basis differs from revenue', function (): void {
+    $schedule = new CommissionLineSchedule(
+        defaultType: CommissionType::Percentage,
+        defaultValue: 1000,
+        tierRate: null,
+        promotions: [],
+        minimum: 0,
+        maximum: null,
+        lines: [
+            commissionLineScheduleTerm('line-a', 9000, CommissionType::Percentage, 1000, 'rule-a'),
+            commissionLineScheduleTerm('line-b', 9000, CommissionType::Percentage, 1000, 'rule-a'),
+        ],
+        originalRevenueMinor: 29800,
+    );
+
+    expect($schedule->evaluate()['final'])->toBe(1800)
+        ->and($schedule->reprice(29800))->toBe(1800)
+        ->and($schedule->reprice(0))->toBe(0)
+        ->and(fn (): int => $schedule->reprice(14900))->toThrow(InvalidArgumentException::class);
+});
+
 it('conserves the scaled total across lines with deterministic remainder order', function (): void {
     $schedule = new CommissionLineSchedule(
         defaultType: CommissionType::Percentage,
@@ -178,10 +199,10 @@ it('conserves the scaled total across lines with deterministic remainder order',
             commissionLineScheduleTerm('line-a', 1, CommissionType::Percentage, 10000),
             commissionLineScheduleTerm('line-b', 1, CommissionType::Percentage, 10000),
         ],
-        originalRevenueMinor: 3,
+        originalRevenueMinor: 2,
     );
 
-    expect($schedule->reprice(2))->toBe(1);
+    expect($schedule->reprice(1))->toBe(1);
 
     $weighted = new CommissionLineSchedule(
         defaultType: CommissionType::Percentage,
@@ -212,10 +233,10 @@ it('reprices large monetary inputs with exact intermediate math', function (): v
             commissionLineScheduleTerm('line-a', 3000000000, CommissionType::Percentage, 10000),
             commissionLineScheduleTerm('line-b', 3000000000, CommissionType::Percentage, 10000),
         ],
-        originalRevenueMinor: 2,
+        originalRevenueMinor: 6000000000,
     );
 
-    expect($schedule->reprice(3000000000))->toBe(9000000000000000000);
+    expect($schedule->reprice(3000000000))->toBe(3000000000);
 });
 
 it('round-trips accepted line terms through array form', function (): void {
@@ -227,7 +248,7 @@ it('round-trips accepted line terms through array form', function (): void {
         minimum: 100,
         maximum: 9000,
         lines: [commissionLineScheduleTerm('line-a', 10000, CommissionType::Fixed, 500, 'rule-1')],
-        originalRevenueMinor: 31000,
+        originalRevenueMinor: 10000,
         policyVersionId: 'policy-123',
         ratePolicyFrozen: true,
         ratePolicyCapturedAt: '2026-01-01T00:00:00+00:00',
@@ -237,7 +258,7 @@ it('round-trips accepted line terms through array form', function (): void {
 
     expect($restored->toArray())->toBe($schedule->toArray())
         ->and($restored->evaluate())->toBe($schedule->evaluate())
-        ->and($restored->reprice(15500))->toBe($schedule->reprice(15500));
+        ->and($restored->reprice(5000))->toBe($schedule->reprice(5000));
 });
 
 it('rejects tampered or missing accepted line terms', function (): void {

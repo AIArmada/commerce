@@ -310,9 +310,14 @@ strictly validated on reconstruction; missing or tampered terms are rejected. Co
 to zero revenue reprice to zero; fixed and flat terms otherwise apply exactly as priced.
 Per-line rule context exposes the line's own `sku`, `purchasable_type`/`purchasable_id`,
 `product_id` (from the line purchasable), `category` and `category_id`; aggregate pricing
-additionally carries the subject context. Aggregate-only corrections against mixed-rate
-line terms fail closed because the surviving line mix cannot be derived from a corrected
-total alone. Accepted schedules record policy provenance (`policy_version_id`,
+additionally carries the subject context. Aggregate-only corrections fail closed when the
+surviving composition cannot be derived from a corrected total alone: mixed-rate line
+terms, multiple fixed-rule dedup keys, a recorded line basis that differs from revenue
+(excluded items, shipping, tax or discounts inside the corrected total), or an aggregate
+basis that differs from revenue. Proportional repricing is accepted only when the
+recorded basis equals revenue (and, for lines, rates are homogeneous); standalone
+per-line quantity refunds remain the authoritative path when corrected line evidence
+exists. Accepted schedules record policy provenance (`policy_version_id`,
 `rate_policy_frozen`, `rate_policy_captured_at`) when a policy snapshot priced them.
 Repeat affiliate-conversion context also counts prior confirmed managed Network
 conversions when the Network integration supplies that history evidence.

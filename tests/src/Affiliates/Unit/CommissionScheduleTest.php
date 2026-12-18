@@ -62,6 +62,26 @@ it('reprices from recorded original basis and revenue with exact intermediate ma
         ->and(CommissionSchedule::fromArray($schedule->toArray())->reprice(2000000000))->toBe(400000100);
 });
 
+it('fails closed on aggregate corrections when the original basis differs from revenue', function (): void {
+    $schedule = new CommissionSchedule(
+        defaultType: CommissionType::Percentage,
+        defaultValue: 1000,
+        baseType: CommissionType::Percentage,
+        baseValue: 1000,
+        tierRate: null,
+        promotions: [],
+        minimum: 0,
+        maximum: null,
+        originalBasisMinor: 10000,
+        originalRevenueMinor: 31000,
+    );
+
+    expect($schedule->evaluate(10000)['final'])->toBe(1000)
+        ->and($schedule->reprice(31000))->toBe(1000)
+        ->and($schedule->reprice(0))->toBe(0)
+        ->and(fn (): int => $schedule->reprice(15500))->toThrow(InvalidArgumentException::class);
+});
+
 it('reprices a schedule without recorded originals directly on the corrected revenue', function (): void {
     $schedule = new CommissionSchedule(
         defaultType: CommissionType::Fixed,

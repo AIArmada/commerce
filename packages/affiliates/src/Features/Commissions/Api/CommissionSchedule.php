@@ -81,7 +81,15 @@ final readonly class CommissionSchedule
             throw new InvalidArgumentException('Accepted commission terms do not record the original revenue.');
         }
 
-        return $this->lineSchedule($this->originalBasisMinor, $this->originalRevenueMinor)->reprice($newRevenueMinor);
+        if ($newRevenueMinor === $this->originalRevenueMinor) {
+            return $this->evaluate($this->originalBasisMinor)['final'];
+        }
+
+        if ($this->originalBasisMinor !== $this->originalRevenueMinor) {
+            throw new InvalidArgumentException('Aggregate commission corrections require authoritative corrected basis evidence when the original basis differs from revenue.');
+        }
+
+        return $this->evaluate($newRevenueMinor)['final'];
     }
 
     public function withOriginals(int $originalBasisMinor, int $originalRevenueMinor): self
