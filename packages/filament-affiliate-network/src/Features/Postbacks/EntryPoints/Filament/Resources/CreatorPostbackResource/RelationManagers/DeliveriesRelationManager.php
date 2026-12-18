@@ -75,11 +75,17 @@ final class DeliveriesRelationManager extends RelationManager
                             $status = app(PostbacksApi::class)->retry((string) $record->getKey());
 
                             $notification = Notification::make()
-                                ->title('Delivery retried')
+                                ->title(match ($status) {
+                                    PostbackDeliveryStatus::Delivered => 'Delivery retried',
+                                    PostbackDeliveryStatus::Pending => 'Delivery in progress',
+                                    default => 'Delivery retry did not deliver',
+                                })
                                 ->body($status->label());
 
                             if ($status === PostbackDeliveryStatus::Delivered) {
                                 $notification->success();
+                            } elseif ($status === PostbackDeliveryStatus::Pending) {
+                                $notification->warning();
                             } else {
                                 $notification->danger();
                             }
