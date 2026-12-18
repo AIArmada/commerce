@@ -129,7 +129,10 @@ When fulfilled into merchant books, the canonical source reference is the link I
 prevents collisions between merchants using the same coupon code. The event type
 is preserved across fulfillment and reversal.
 Redeliveries return `duplicate: true` with the original conversion and decision.
-A retry cannot change the winner even if it reports different touch times. Merchant site, external reference and event type identify the commercial event independently of the link or coupon. References and event types are trimmed before identification, and a whitespace-only event type uses the `purchase` default. Conflicting recorded terms (including amount, currency, promotional reference and `sub_id` values) return `409`. A genuine duplicate redelivery also re-drives creator postback enqueueing idempotently, so a crash after the original commit does not lose the delivery.
+A retry cannot change the winner even if it reports different touch times. Merchant site, external reference and event type identify the commercial event independently of the link or coupon. References and event types are trimmed before identification, and a whitespace-only event type uses the `purchase` default. Conflicting recorded terms (including amount, currency, promotional reference and `sub_id` values) return `409`. A genuine duplicate redelivery also re-drives creator postback enqueueing idempotently, so a crash after the original commit does not lose the delivery. Duplicate void and adjustment requests likewise re-drive only the creator-postback enqueue for the already-recorded companion leg; the full `ConversionReversed`/`ConversionAdjusted` events are not re-fired.
+
+> **warning**
+> Deployment prerequisite for canonicalized merchant identity: earlier releases stored untrimmed `external_reference`/`event_type` values and idempotency keys derived from them. This release does not backfill or dual-read those rows. Before deploying, verify no conversion legs carry untrimmed identity values (for example `SELECT COUNT(*) FROM affiliate_network_conversion_legs WHERE external_reference <> btrim(external_reference) OR event_type <> btrim(event_type)`, using your configured legs table) and reconcile any found out of band first; otherwise those historical events will not match canonical duplicate reports after deploy.
 Reasons: `last_touch` (both touches present, engine won),
 `network_last_touch` (network won on a later touch), `engine_unattributed`
 (independent source confirms no engine attribution for managed offers, or the external authority reports no engine attribution).
@@ -273,10 +276,14 @@ releasing in place, so lease contention never consumes the job's delivery tries
 delivery under a row lock before reviving exhausted attempts, so it cannot
 clear an attempt token or lease claimed concurrently; under a live lease it
 returns the current status without resetting or sending. The maturity
-scheduler (`affiliate-network:lock-matured`) also redrives deliveries that are
-still pending, unattempted and unleased 15 minutes after creation — the state
-left behind if a process dies between transaction commit and the after-commit
-job dispatch — without touching deliveries already claimed or recently queued.
+scheduler (`affiliate-network:lock-matured`) also redrives stuck pending
+deliveries: those never claimed 15 minutes after creation (the state left
+behind if a process dies between transaction commit and the after-commit job
+dispatch) and those whose claim lease has expired without an outcome (crash
+after claim). Deliveries under a live lease or recently queued are untouched,
+and on the sync queue driver a lease-deferred job simply returns instead of
+redispatching itself recursively, leaving recovery to this sweep or manual
+retry.
 
 ## Merchant SDK (`aiarmada/affiliates`)
 

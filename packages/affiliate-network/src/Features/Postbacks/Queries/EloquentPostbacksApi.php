@@ -82,12 +82,20 @@ final class EloquentPostbacksApi implements PostbacksApi
         $queue = config('affiliate-network.creator_postbacks.queue');
         $queue = is_string($queue) && $queue !== '' ? $queue : null;
         $redriven = 0;
+        $now = CarbonImmutable::now();
 
         CreatorPostbackDelivery::query()
             ->where('status', PostbackDeliveryStatus::Pending)
-            ->where('attempts', 0)
-            ->whereNull('lease_expires_at')
-            ->where('created_at', '<=', CarbonImmutable::now()->subMinutes(15))
+            ->where(static function ($query) use ($now): void {
+                $query->where(static fn ($query) => $query
+                    ->where('attempts', 0)
+                    ->whereNull('lease_expires_at')
+                    ->where('created_at', '<=', $now->subMinutes(15)))
+                    ->orWhere(static fn ($query) => $query
+                        ->where('attempts', '>', 0)
+                        ->whereNotNull('lease_expires_at')
+                        ->where('lease_expires_at', '<=', $now));
+            })
             ->chunkById(500, function (Collection $deliveries) use ($queue, &$redriven): void {
                 foreach ($deliveries as $delivery) {
                     $job = DeliverCreatorPostbackJob::dispatch((string) $delivery->getKey());

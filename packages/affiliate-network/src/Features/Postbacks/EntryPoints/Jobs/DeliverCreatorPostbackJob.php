@@ -10,6 +10,7 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Queue\Jobs\SyncJob;
 use Illuminate\Queue\SerializesModels;
 
 final class DeliverCreatorPostbackJob implements ShouldQueue
@@ -32,7 +33,7 @@ final class DeliverCreatorPostbackJob implements ShouldQueue
         try {
             $deliver->execute($this->deliveryId);
         } catch (PostbackDeliveryInProgress $exception) {
-            if ($this->job === null) {
+            if ($this->job === null || $this->job instanceof SyncJob) {
                 return;
             }
 

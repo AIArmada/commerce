@@ -8,11 +8,15 @@ use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Data\PostbackDeliveryStatus;
 use AIArmada\AffiliateNetwork\Data\PostbackEventType;
 use AIArmada\AffiliateNetwork\Drivers\HttpCreatorPostbackDriver;
+use AIArmada\AffiliateNetwork\Events\ConversionAdjusted;
 use AIArmada\AffiliateNetwork\Events\ConversionLocked;
+use AIArmada\AffiliateNetwork\Events\ConversionReversed;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\AdjustConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\LockMaturedLegs;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\PostConversionLeg;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\ReverseConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Postbacks\Actions\ConfigureCreatorPostback;
 use AIArmada\AffiliateNetwork\Features\Postbacks\Actions\DeleteCreatorPostback;
@@ -27,6 +31,7 @@ use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\CommerceSupport\Support\PublicHttpUrlGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Queue\Job as JobContract;
+use Illuminate\Queue\Jobs\SyncJob;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
 
@@ -524,10 +529,44 @@ describe('creator postback queue recovery', function (): void {
         ]);
         $claimed->forceFill(['created_at' => CarbonImmutable::now()->subHour()])->save();
 
+        $crashed = CreatorPostbackDelivery::factory()->forEndpoint($endpoint)->create([
+            'status' => PostbackDeliveryStatus::Pending,
+            'attempts' => 2,
+            'attempt_token' => (string) Str::uuid(),
+            'lease_expires_at' => now()->subMinutes(10),
+        ]);
+        $crashed->forceFill(['created_at' => CarbonImmutable::now()->subHour()])->save();
+
         app(LockMaturedLegs::class)->execute();
 
-        Queue::assertPushedTimes(DeliverCreatorPostbackJob::class, 1);
+        Queue::assertPushedTimes(DeliverCreatorPostbackJob::class, 2);
         Queue::assertPushed(DeliverCreatorPostbackJob::class, fn (DeliverCreatorPostbackJob $pushed): bool => $pushed->deliveryId === (string) $stuck->getKey());
+        Queue::assertPushed(DeliverCreatorPostbackJob::class, fn (DeliverCreatorPostbackJob $pushed): bool => $pushed->deliveryId === (string) $crashed->getKey());
+    });
+
+    test('the delivery job does not redispatch itself on the sync queue driver', function (): void {
+        Queue::fake();
+
+        $endpoint = CreatorPostbackEndpoint::factory()->create(['is_active' => true]);
+        $delivery = CreatorPostbackDelivery::factory()->forEndpoint($endpoint)->create([
+            'status' => PostbackDeliveryStatus::Pending,
+            'attempt_token' => (string) Str::uuid(),
+            'lease_expires_at' => now()->addMinutes(5),
+            'attempts' => 1,
+        ]);
+
+        $transport = new RecordingPostbackTransport;
+        app()->instance(CreatorPostbackTransport::class, $transport);
+
+        $job = new DeliverCreatorPostbackJob((string) $delivery->getKey());
+        $job->setJob(Mockery::mock(SyncJob::class));
+        $job->handle(app(DeliverCreatorPostback::class));
+
+        expect($transport->sent)->toBe([])
+            ->and($delivery->fresh()->status)->toBe(PostbackDeliveryStatus::Pending)
+            ->and($delivery->fresh()->attempts)->toBe(1);
+
+        Queue::assertNothingPushed();
     });
 
     test('a ConversionLocked listener failure rolls the maturity lock back for scheduler retry', function (): void {
@@ -584,6 +623,78 @@ describe('creator postback queue recovery', function (): void {
             ->and($leg->fresh()->status)->toBe(LegStatus::Posted)
             ->and(CreatorPostbackDelivery::query()->sole()->status)->toBe(PostbackDeliveryStatus::Pending)
             ->and(CreatorPostbackDelivery::query()->sole()->event_type)->toBe(PostbackEventType::ConversionLocked->value);
+
+        Queue::assertPushedTimes(DeliverCreatorPostbackJob::class, 1);
+    });
+
+    test('a duplicate reversal redrives the reversed postback enqueue after a lost event', function (): void {
+        Queue::fake();
+
+        $affiliate = postbackAffiliate();
+        $offer = postbackOffer();
+
+        app(ConfigureCreatorPostback::class)->execute((string) $affiliate->getKey(), [
+            'url_template' => 'https://creator.example/pb?leg={leg_id}',
+            'http_method' => 'GET',
+            'events' => [PostbackEventType::ConversionReversed->value],
+        ]);
+
+        $leg = app(PostConversionLeg::class)->execute(
+            offerId: (string) $offer->getKey(),
+            affiliateId: (string) $affiliate->getKey(),
+            revenueMinor: 10000,
+            currency: 'MYR',
+            externalReference: 'DUP-REVERSE-1',
+            externalCommission: externalNetworkCommission((string) $offer->getKey(), 'DUP-REVERSE-1', 1000, 'MYR'),
+        );
+
+        Event::fake([ConversionReversed::class]);
+
+        $first = app(ReverseConversionLeg::class)->execute((string) $leg->getKey(), 'refund');
+
+        expect(CreatorPostbackDelivery::query()->count())->toBe(0);
+
+        $second = app(ReverseConversionLeg::class)->execute((string) $leg->getKey(), 'refund');
+
+        expect((string) $second->getKey())->toBe((string) $first->getKey())
+            ->and(CreatorPostbackDelivery::query()->sole()->event_type)->toBe(PostbackEventType::ConversionReversed->value)
+            ->and(CreatorPostbackDelivery::query()->sole()->status)->toBe(PostbackDeliveryStatus::Pending);
+
+        Queue::assertPushedTimes(DeliverCreatorPostbackJob::class, 1);
+    });
+
+    test('a duplicate adjustment redrives the adjusted postback enqueue after a lost event', function (): void {
+        Queue::fake();
+
+        $affiliate = postbackAffiliate();
+        $offer = postbackOffer();
+
+        app(ConfigureCreatorPostback::class)->execute((string) $affiliate->getKey(), [
+            'url_template' => 'https://creator.example/pb?leg={leg_id}',
+            'http_method' => 'GET',
+            'events' => [PostbackEventType::ConversionAdjusted->value],
+        ]);
+
+        $leg = app(PostConversionLeg::class)->execute(
+            offerId: (string) $offer->getKey(),
+            affiliateId: (string) $affiliate->getKey(),
+            revenueMinor: 10000,
+            currency: 'MYR',
+            externalReference: 'DUP-ADJUST-1',
+            externalCommission: externalNetworkCommission((string) $offer->getKey(), 'DUP-ADJUST-1', 1000, 'MYR'),
+        );
+
+        Event::fake([ConversionAdjusted::class]);
+
+        $first = app(AdjustConversionLeg::class)->execute((string) $leg->getKey(), 'ADJ-DUP-1', 5000, 'price correction', newCommissionMinor: 1500, commissionEvidenceReference: 'EVID-ADJ-DUP-1');
+
+        expect(CreatorPostbackDelivery::query()->count())->toBe(0);
+
+        $second = app(AdjustConversionLeg::class)->execute((string) $leg->getKey(), 'ADJ-DUP-1', 5000, 'price correction', newCommissionMinor: 1500, commissionEvidenceReference: 'EVID-ADJ-DUP-1');
+
+        expect((string) $second->getKey())->toBe((string) $first->getKey())
+            ->and(CreatorPostbackDelivery::query()->sole()->event_type)->toBe(PostbackEventType::ConversionAdjusted->value)
+            ->and(CreatorPostbackDelivery::query()->sole()->status)->toBe(PostbackDeliveryStatus::Pending);
 
         Queue::assertPushedTimes(DeliverCreatorPostbackJob::class, 1);
     });

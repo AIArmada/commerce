@@ -40,16 +40,11 @@ final class OfferMetricsQuery
         $linkClicks = $this->attribution->offerLinkClicksSince($ids, $since);
         $legMetrics = $this->ledger->offerConversionMetrics($ids, $since);
         $scores = [];
-        $offersById = [];
-
-        foreach ($offers as $offer) {
-            $offersById[$offer->id] = $this->offerCurrency($offer);
-        }
 
         foreach ($ids as $id) {
             $clicks = $linkClicks[$id] ?? 0;
             $value = $sort === 'epc'
-                ? $this->convertedPayout($legMetrics[$id]['payout_by_currency'] ?? [], $offersById[$id])
+                ? $this->convertedPayout($legMetrics[$id]['payout_by_currency'] ?? [])
                 : ($legMetrics[$id]['conversions'] ?? 0);
             $scores[$id] = self::rate($value, $clicks, $sort === 'epc' ? 2 : 4);
         }
@@ -115,15 +110,31 @@ final class OfferMetricsQuery
     }
 
     /** @param array<string, int> $payoutByCurrency */
-    private function convertedPayout(array $payoutByCurrency, string $offerCurrency): int
+    private function convertedPayout(array $payoutByCurrency): int
     {
-        $amountMinor = (int) ($payoutByCurrency[$offerCurrency] ?? 0);
         $defaultCurrency = mb_strtoupper((string) config('affiliate-network.currency.default', 'MYR'));
+        $converter = null;
+        $totalMinor = 0;
 
-        if ($amountMinor === 0 || $offerCurrency === $defaultCurrency) {
-            return $amountMinor;
+        foreach ($payoutByCurrency as $currency => $amountMinor) {
+            $amountMinor = (int) $amountMinor;
+
+            if ($amountMinor === 0) {
+                continue;
+            }
+
+            $currency = mb_strtoupper((string) $currency);
+
+            if ($currency === $defaultCurrency) {
+                $totalMinor += $amountMinor;
+
+                continue;
+            }
+
+            $converter ??= $this->converter ?? app(CurrencyConverter::class);
+            $totalMinor += $converter->convertMinor($amountMinor, $currency, $defaultCurrency) ?? 0;
         }
 
-        return ($this->converter ?? app(CurrencyConverter::class))->convertMinor($amountMinor, $offerCurrency, $defaultCurrency) ?? 0;
+        return $totalMinor;
     }
 }

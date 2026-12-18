@@ -13,6 +13,7 @@ use AIArmada\AffiliateNetwork\Data\SettlementStatus;
 use AIArmada\AffiliateNetwork\Events\ConversionLocked;
 use AIArmada\AffiliateNetwork\Exceptions\CapExceededException;
 use AIArmada\AffiliateNetwork\Exceptions\RestrictionViolatedException;
+use AIArmada\AffiliateNetwork\Features\Attribution\Api\AttributionApi;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOfferCategory;
@@ -30,9 +31,13 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Actions\RecordMerchantPayment;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\ReverseConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\VoidMerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
+use AIArmada\AffiliateNetwork\Features\Enrollment\Api\EnrollmentApi;
+use AIArmada\AffiliateNetwork\Features\Ledger\Api\LedgerApi;
 use AIArmada\AffiliateNetwork\Features\Ledger\Queries\CreatorCommercialSummaryQuery;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\CommerceSupport\Contracts\ExchangeRateProvider;
+use AIArmada\CommerceSupport\Support\CurrencyConverter;
 use AIArmada\Links\Models\Link;
 use AIArmada\Links\Models\LinkClick;
 use Carbon\CarbonImmutable;
@@ -595,6 +600,52 @@ describe('power feature: marketplace discovery and metrics', function (): void {
         $metrics = app(OfferMetricsQuery::class)->forOffer($offer->toRecord());
 
         expect($metrics->clicks)->toBe(2);
+    });
+
+    test('offer metrics epc ranking converts payout in every currency', function (): void {
+        $offer = powerOffer();
+        $affiliate = powerAffiliate();
+        $link = AffiliateOfferLink::factory()->forOffer($offer)->forAffiliateId((string) $affiliate->getKey())->withStats(0, 0, 0)->create();
+        powerRecordedClicks($link, 10);
+
+        foreach ([['MYR', 1000, 'EPC-MYR'], ['USD', 10000, 'EPC-USD'], ['SGD', 5000, 'EPC-SGD']] as [$currency, $payoutMinor, $reference]) {
+            NetworkConversionLeg::factory()->forOffer($offer)->create([
+                'affiliate_id' => (string) $affiliate->getKey(),
+                'status' => LegStatus::Posted,
+                'revenue_minor' => $payoutMinor * 10,
+                'revenue_currency' => $currency,
+                'commission_minor' => $payoutMinor,
+                'commission_currency' => $currency,
+                'fee_minor' => 0,
+                'payout_minor' => $payoutMinor,
+                'external_reference' => $reference,
+                'occurred_at' => CarbonImmutable::now(),
+            ]);
+        }
+
+        $converter = new CurrencyConverter(new class implements ExchangeRateProvider
+        {
+            public function baseCurrency(): string
+            {
+                return 'MYR';
+            }
+
+            public function rate(string $from, string $to, ?DateTimeInterface $asOf = null): ?float
+            {
+                return $from === 'USD' && $to === 'MYR' ? 4.0 : null;
+            }
+        });
+
+        $query = new OfferMetricsQuery(
+            app(AttributionApi::class),
+            app(LedgerApi::class),
+            app(EnrollmentApi::class),
+            $converter,
+        );
+
+        $scores = $query->rankingScores([$offer->toRecord()], 'epc', CarbonImmutable::now()->subDays(30));
+
+        expect($scores[$offer->id] ?? null)->toBe(4100.0);
     });
 });
 
