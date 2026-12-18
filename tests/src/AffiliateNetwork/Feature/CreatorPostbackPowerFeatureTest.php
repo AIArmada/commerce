@@ -449,6 +449,7 @@ describe('creator postback queue recovery', function (): void {
 
         $job = new DeliverCreatorPostbackJob((string) $delivery->getKey());
         $job->setJob($queueJob);
+        $job->onQueue('postbacks-deferred')->onConnection('sync');
         $job->handle(app(DeliverCreatorPostback::class));
 
         expect($transport->sent)->toBe([])
@@ -456,7 +457,11 @@ describe('creator postback queue recovery', function (): void {
             ->and($delivery->fresh()->attempts)->toBe(1)
             ->and($job->tries)->toBe(3);
 
-        Queue::assertPushed(DeliverCreatorPostbackJob::class, fn (DeliverCreatorPostbackJob $pushed): bool => $pushed->deliveryId === (string) $delivery->getKey());
+        Queue::assertPushed(DeliverCreatorPostbackJob::class, fn (DeliverCreatorPostbackJob $pushed): bool => $pushed->deliveryId === (string) $delivery->getKey()
+            && $pushed->queue === 'postbacks-deferred'
+            && $pushed->connection === 'sync'
+            && is_numeric($pushed->delay)
+            && (int) $pushed->delay > 0);
         Queue::assertPushedTimes(DeliverCreatorPostbackJob::class, 1);
     });
 
@@ -494,6 +499,35 @@ describe('creator postback queue recovery', function (): void {
             ->and($transport->sent)->toBe([])
             ->and($delivery->fresh()->attempts)->toBe(3)
             ->and($delivery->fresh()->attempt_token)->toBe($token);
+    });
+
+    test('the scheduler redrives only stuck undispatched deliveries', function (): void {
+        Queue::fake();
+
+        $endpoint = CreatorPostbackEndpoint::factory()->create(['is_active' => true]);
+        $stuck = CreatorPostbackDelivery::factory()->forEndpoint($endpoint)->create([
+            'status' => PostbackDeliveryStatus::Pending,
+            'attempts' => 0,
+        ]);
+        $stuck->forceFill(['created_at' => CarbonImmutable::now()->subHour()])->save();
+
+        CreatorPostbackDelivery::factory()->forEndpoint($endpoint)->create([
+            'status' => PostbackDeliveryStatus::Pending,
+            'attempts' => 0,
+        ]);
+
+        $claimed = CreatorPostbackDelivery::factory()->forEndpoint($endpoint)->create([
+            'status' => PostbackDeliveryStatus::Pending,
+            'attempts' => 1,
+            'attempt_token' => (string) Str::uuid(),
+            'lease_expires_at' => now()->addMinutes(5),
+        ]);
+        $claimed->forceFill(['created_at' => CarbonImmutable::now()->subHour()])->save();
+
+        app(LockMaturedLegs::class)->execute();
+
+        Queue::assertPushedTimes(DeliverCreatorPostbackJob::class, 1);
+        Queue::assertPushed(DeliverCreatorPostbackJob::class, fn (DeliverCreatorPostbackJob $pushed): bool => $pushed->deliveryId === (string) $stuck->getKey());
     });
 
     test('a ConversionLocked listener failure rolls the maturity lock back for scheduler retry', function (): void {

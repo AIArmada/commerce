@@ -14,8 +14,11 @@ use AIArmada\AffiliateNetwork\Features\Postbacks\Actions\DeliverCreatorPostback;
 use AIArmada\AffiliateNetwork\Features\Postbacks\Actions\EnqueueCreatorPostbacks;
 use AIArmada\AffiliateNetwork\Features\Postbacks\Api\CreatorPostbackRecord;
 use AIArmada\AffiliateNetwork\Features\Postbacks\Api\PostbacksApi;
+use AIArmada\AffiliateNetwork\Features\Postbacks\EntryPoints\Jobs\DeliverCreatorPostbackJob;
 use AIArmada\AffiliateNetwork\Features\Postbacks\Models\CreatorPostbackDelivery;
 use AIArmada\AffiliateNetwork\Features\Postbacks\Models\CreatorPostbackEndpoint;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 
 final class EloquentPostbacksApi implements PostbacksApi
 {
@@ -68,6 +71,36 @@ final class EloquentPostbacksApi implements PostbacksApi
     public function enqueueForLeg(NetworkLegSnapshot $leg, PostbackEventType $eventType): int
     {
         return app(EnqueueCreatorPostbacks::class)->execute($leg, $eventType);
+    }
+
+    public function redriveStuckPendingDeliveries(): int
+    {
+        if (! config('affiliate-network.creator_postbacks.enabled', true)) {
+            return 0;
+        }
+
+        $queue = config('affiliate-network.creator_postbacks.queue');
+        $queue = is_string($queue) && $queue !== '' ? $queue : null;
+        $redriven = 0;
+
+        CreatorPostbackDelivery::query()
+            ->where('status', PostbackDeliveryStatus::Pending)
+            ->where('attempts', 0)
+            ->whereNull('lease_expires_at')
+            ->where('created_at', '<=', CarbonImmutable::now()->subMinutes(15))
+            ->chunkById(500, function (Collection $deliveries) use ($queue, &$redriven): void {
+                foreach ($deliveries as $delivery) {
+                    $job = DeliverCreatorPostbackJob::dispatch((string) $delivery->getKey());
+
+                    if ($queue !== null) {
+                        $job->onQueue($queue);
+                    }
+
+                    $redriven++;
+                }
+            });
+
+        return $redriven;
     }
 
     public function endpointsFor(string $affiliateId, ?string $offerId, PostbackEventType $eventType): array

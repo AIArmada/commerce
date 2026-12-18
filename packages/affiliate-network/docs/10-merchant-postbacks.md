@@ -272,7 +272,11 @@ releasing in place, so lease contention never consumes the job's delivery tries
 (`tries` equals `creator_postbacks.max_attempts`). Manual retry rechecks the
 delivery under a row lock before reviving exhausted attempts, so it cannot
 clear an attempt token or lease claimed concurrently; under a live lease it
-returns the current status without resetting or sending.
+returns the current status without resetting or sending. The maturity
+scheduler (`affiliate-network:lock-matured`) also redrives deliveries that are
+still pending, unattempted and unleased 15 minutes after creation — the state
+left behind if a process dies between transaction commit and the after-commit
+job dispatch — without touching deliveries already claimed or recently queued.
 
 ## Merchant SDK (`aiarmada/affiliates`)
 

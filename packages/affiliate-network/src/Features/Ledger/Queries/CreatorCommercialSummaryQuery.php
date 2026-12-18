@@ -16,6 +16,7 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Models\CreatorPayment;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Platform\LedgerSourceRef;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use InvalidArgumentException;
 use RuntimeException;
@@ -139,15 +140,13 @@ final readonly class CreatorCommercialSummaryQuery
 
         $query = NetworkConversionLeg::query()
             ->where('affiliate_id', $affiliateId)
-            ->whereNull('parent_leg_id')
-            ->orderBy('occurred_at')
-            ->orderBy('id');
+            ->whereNull('parent_leg_id');
 
         if ($currency !== null && $currency !== '') {
             $query->where('commission_currency', mb_strtoupper($currency));
         }
 
-        $query->chunk(500, function (Collection $roots) use ($affiliateId, $cutoff, $onObligation): void {
+        $this->chunkRoots($query, function (Collection $roots) use ($affiliateId, $cutoff, $onObligation): void {
             $rootIds = $roots->modelKeys();
             $adjustments = $this->childrenFor($rootIds);
             $manualPayments = $this->paymentsFor($affiliateId, $rootIds);
@@ -163,6 +162,45 @@ final readonly class CreatorCommercialSummaryQuery
                 $onObligation($this->reconcile($root, $children, $payments, $ledgerEvidence, $cutoff), $root, $payments);
             }
         });
+    }
+
+    /**
+     * @param  Builder<NetworkConversionLeg>  $query
+     * @param  callable(Collection<int, NetworkConversionLeg> $roots): void  $onChunk
+     */
+    private function chunkRoots(Builder $query, callable $onChunk): void
+    {
+        $lastOccurredAt = null;
+        $lastId = null;
+
+        while (true) {
+            $page = clone $query;
+
+            if ($lastOccurredAt !== null && $lastId !== null) {
+                $page->where(static fn (Builder $query): Builder => $query
+                    ->where('occurred_at', '>', $lastOccurredAt)
+                    ->orWhere(static fn (Builder $query): Builder => $query
+                        ->where('occurred_at', $lastOccurredAt)
+                        ->where('id', '>', $lastId)));
+            }
+
+            $roots = $page->orderBy('occurred_at')->orderBy('id')->limit(500)->get();
+
+            if ($roots->isEmpty()) {
+                return;
+            }
+
+            $onChunk($roots);
+
+            $last = $roots->last();
+
+            if ($last === null || $roots->count() < 500) {
+                return;
+            }
+
+            $lastOccurredAt = $last->occurred_at;
+            $lastId = (string) $last->getKey();
+        }
     }
 
     /**
@@ -406,15 +444,12 @@ final readonly class CreatorCommercialSummaryQuery
         $paidInPeriod = 0;
         $periodObligations = [];
 
-        NetworkConversionLeg::query()
+        $this->chunkRoots(NetworkConversionLeg::query()
             ->where('affiliate_id', $affiliateId)
             ->whereNull('parent_leg_id')
             ->where('commission_currency', $currency)
             ->where('occurred_at', '<=', $periodEnd)
-            ->whereNotIn('status', [LegStatus::Provisional->value, LegStatus::Superseded->value])
-            ->orderBy('occurred_at')
-            ->orderBy('id')
-            ->chunk(500, function (Collection $roots) use ($affiliateId, $periodStart, $periodEnd, $before, &$opening, &$openingOverpaid, &$closing, &$closingOverpaid, &$earned, &$reversed, &$paidInPeriod, &$periodObligations): void {
+            ->whereNotIn('status', [LegStatus::Provisional->value, LegStatus::Superseded->value]), function (Collection $roots) use ($affiliateId, $periodStart, $periodEnd, $before, &$opening, &$openingOverpaid, &$closing, &$closingOverpaid, &$earned, &$reversed, &$paidInPeriod, &$periodObligations): void {
                 $rootIds = $roots->modelKeys();
                 $children = $this->childrenFor($rootIds);
                 $payments = $this->paymentsFor($affiliateId, $rootIds);

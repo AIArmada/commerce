@@ -22,7 +22,9 @@ use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 
 describe('CreatorCommercialSummaryQuery', function (): void {
     test('commercial outcomes sum unfulfilled legs per currency', function (): void {
@@ -75,6 +77,44 @@ describe('CreatorCommercialSummaryQuery', function (): void {
             ->and($statement->earnedMinor)->toBe(5010)
             ->and($statement->closingOutstandingMinor)->toBe(5010)
             ->and($statement->obligations)->toHaveCount(501);
+    });
+
+    test('chunked commercial outcomes are not shifted by roots inserted behind the cursor', function (): void {
+        $site = AffiliateSite::factory()->verified()->create();
+        $offer = AffiliateOffer::factory()->published()->forSite($site)->create();
+
+        NetworkConversionLeg::factory()->count(501)->forOffer($offer)->create([
+            'affiliate_id' => 'chunk-race',
+            'status' => LegStatus::Posted,
+            'commission_currency' => 'MYR',
+            'payout_minor' => 10,
+            'occurred_at' => CarbonImmutable::now(),
+        ]);
+
+        $table = (new NetworkConversionLeg)->getTable();
+        $inserted = false;
+
+        Event::listen(QueryExecuted::class, function (QueryExecuted $event) use (&$inserted, $offer, $table): void {
+            if ($inserted || ! str_starts_with($event->sql, 'select') || ! str_contains($event->sql, $table) || ! str_contains($event->sql, 'occurred_at')) {
+                return;
+            }
+
+            $inserted = true;
+
+            NetworkConversionLeg::factory()->forOffer($offer)->create([
+                'affiliate_id' => 'chunk-race',
+                'status' => LegStatus::Posted,
+                'commission_currency' => 'MYR',
+                'payout_minor' => 10,
+                'occurred_at' => CarbonImmutable::now()->subHour(),
+            ]);
+        });
+
+        $obligations = app(CreatorCommercialSummaryQuery::class)->obligations('chunk-race', 'MYR');
+
+        expect($inserted)->toBeTrue()
+            ->and($obligations)->toHaveCount(501)
+            ->and(collect($obligations)->pluck('legId')->unique())->toHaveCount(501);
     });
 
     test('provisional and superseded legs do not contribute to outstanding outcomes', function (): void {

@@ -38,6 +38,7 @@ use AIArmada\Links\Models\LinkClick;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Str;
 
 function powerAffiliate(): Affiliate
 {
@@ -553,6 +554,47 @@ describe('power feature: marketplace discovery and metrics', function (): void {
             ->and($metrics->conversions)->toBe(1)
             ->and($metrics->conversionRate)->toEqual(0.3333)
             ->and($metrics->epcMinor)->toEqual(66.67);
+    });
+
+    test('offer metrics count managed canonical link clicks by tracked subject identity', function (): void {
+        $offer = powerOffer();
+        $affiliate = powerAffiliate();
+        $link = AffiliateOfferLink::factory()->forOffer($offer)->forAffiliateId((string) $affiliate->getKey())->withStats(0, 0, 0)->create();
+
+        $canonicalId = (string) Str::uuid();
+        $tracked = Link::query()->withoutOwnerScope()->findOrFail($link->link_id);
+        $tracked->forceFill(['subject_type' => 'managed-tracking-link', 'subject_id' => $canonicalId])->save();
+        $link->forceFill(['canonical_tracking_link_id' => $canonicalId])->save();
+
+        for ($index = 0; $index < 2; $index++) {
+            LinkClick::create([
+                'link_id' => $tracked->id,
+                'subject_type' => 'managed-tracking-link',
+                'subject_id' => $canonicalId,
+                'occurred_at' => CarbonImmutable::now(),
+                'is_bot' => false,
+            ]);
+        }
+
+        LinkClick::create([
+            'link_id' => $tracked->id,
+            'subject_type' => 'bogus-subject',
+            'subject_id' => $canonicalId,
+            'occurred_at' => CarbonImmutable::now(),
+            'is_bot' => false,
+        ]);
+
+        LinkClick::create([
+            'link_id' => $tracked->id,
+            'subject_type' => 'managed-tracking-link',
+            'subject_id' => (string) Str::uuid(),
+            'occurred_at' => CarbonImmutable::now(),
+            'is_bot' => false,
+        ]);
+
+        $metrics = app(OfferMetricsQuery::class)->forOffer($offer->toRecord());
+
+        expect($metrics->clicks)->toBe(2);
     });
 });
 

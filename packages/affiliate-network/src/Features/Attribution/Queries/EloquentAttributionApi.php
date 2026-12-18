@@ -163,24 +163,18 @@ final class EloquentAttributionApi implements AttributionApi
 
         $linkTable = (new AffiliateOfferLink)->getTable();
         $clickTable = (new LinkClick)->getTable();
-        $nativeSubject = (new AffiliateOfferLink)->getMorphClass();
+        $trackedTable = (new Link)->getTable();
+        $trackedAlias = 'tracked_link_clicks_source';
 
         $rows = LinkClick::query()
             ->withoutOwnerScope()
             ->join($linkTable, $linkTable . '.link_id', '=', $clickTable . '.link_id')
+            ->join($trackedTable . ' AS ' . $trackedAlias, $trackedAlias . '.id', '=', $clickTable . '.link_id')
             ->whereIn($linkTable . '.offer_id', array_keys($totals))
             ->where($clickTable . '.occurred_at', '>=', $since)
             ->where($clickTable . '.is_bot', false)
-            ->where(function ($query) use ($linkTable, $clickTable, $nativeSubject): void {
-                $query->where(function ($native) use ($linkTable, $clickTable, $nativeSubject): void {
-                    $native->whereNull($linkTable . '.canonical_tracking_link_id')
-                        ->where($clickTable . '.subject_type', $nativeSubject)
-                        ->whereColumn($clickTable . '.subject_id', $linkTable . '.id');
-                })->orWhere(function ($managed) use ($linkTable, $clickTable): void {
-                    $managed->whereNotNull($linkTable . '.canonical_tracking_link_id')
-                        ->whereColumn($clickTable . '.subject_id', $linkTable . '.canonical_tracking_link_id');
-                });
-            })
+            ->whereColumn($clickTable . '.subject_type', $trackedAlias . '.subject_type')
+            ->whereColumn($clickTable . '.subject_id', $trackedAlias . '.subject_id')
             ->select($linkTable . '.offer_id AS offer_id')
             ->selectRaw('COUNT(*) AS clicks')
             ->groupBy($linkTable . '.offer_id')
