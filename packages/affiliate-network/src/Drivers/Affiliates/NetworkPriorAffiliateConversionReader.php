@@ -11,6 +11,7 @@ use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Orders\Models\Order;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\JoinClause;
 use LogicException;
 
 final readonly class NetworkPriorAffiliateConversionReader implements PriorAffiliateConversionReader
@@ -30,11 +31,16 @@ final readonly class NetworkPriorAffiliateConversionReader implements PriorAffil
         $legsTable = (new NetworkConversionLeg)->getTable();
         $ordersTable = (new Order)->getTable();
         $affiliatesTable = (new Affiliate)->getTable();
+        $grammar = $connection->getQueryGrammar();
+        $affiliateIdColumn = $grammar->wrap($affiliatesTable . '.id');
+        $legAffiliateIdColumn = $grammar->wrap($legsTable . '.affiliate_id');
 
         $query = NetworkConversionLeg::query()
             ->withoutGlobalScopes()
             ->join($ordersTable, $ordersTable . '.id', '=', $legsTable . '.local_order_id')
-            ->join($affiliatesTable, $affiliatesTable . '.id', '=', $legsTable . '.affiliate_id')
+            ->join($affiliatesTable, static function (JoinClause $join) use ($affiliateIdColumn, $legAffiliateIdColumn): void {
+                $join->whereRaw('CAST(' . $affiliateIdColumn . ' AS TEXT) = ' . $legAffiliateIdColumn);
+            })
             ->where($legsTable . '.managed_program_id', $programId)
             ->whereNull($legsTable . '.parent_leg_id')
             ->whereIn($legsTable . '.event_type', ['purchase', 'renewal', 'recurring', 'subscription_renewal'])
