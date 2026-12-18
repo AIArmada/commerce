@@ -322,7 +322,12 @@ function lineCommissionRule(AffiliateProgram $program, string $name, int $priori
 function dispatchLineOrderWithMetadata(Affiliate $affiliate, Order $order, array $metadata): AffiliateConversion
 {
     $cart = app('cart')->getCurrentCart();
-    app(CartAttribution::class)->attach((string) $affiliate->getKey(), $cart);
+    $programId = $metadata['affiliate_program_id'] ?? null;
+    app(CartAttribution::class)->attach(
+        (string) $affiliate->getKey(),
+        $cart,
+        is_string($programId) && $programId !== '' ? ['affiliate_program_id' => $programId] : [],
+    );
     $cart->add('line-item-' . $affiliate->code, 'Line item', 10.00, 1);
 
     $order->forceFill(['metadata' => array_merge($order->metadata ?? [], $metadata, ['cart_id' => $cart->getId()])])->save();
