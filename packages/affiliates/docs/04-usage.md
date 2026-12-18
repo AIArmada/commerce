@@ -300,6 +300,27 @@ order-evidence derivation back managed Network local-order commissions
 (`ConversionPricingContextReader`), so identical order facts price identically in
 independent and integrated modes; `CalculateRuleCommission` additionally exposes
 `calculateForOrderLines` for delegated per-line pricing from authoritative order lines.
+Accepted per-line terms are the immutable `CommissionLineSchedule` in the Commissions Api:
+one exact monetary evaluation (fixed-rate deduplication, volume bonuses, promotions and
+bounds, all in arbitrary-precision integer math) prices initial lines and, via `reprice()`,
+reprices corrected revenue proportionally with a conserved scaled basis total. The
+aggregate `CommissionSchedule` delegates to the same evaluation as a single line and
+records its original basis/revenue pair when repricing is basis-scaled. Stored terms are
+strictly validated on reconstruction; missing or tampered terms are rejected. Corrections
+to zero revenue reprice to zero; fixed and flat terms otherwise apply exactly as priced.
+Per-line rule context exposes the line's own `sku`, `purchasable_type`/`purchasable_id`,
+`product_id` (from the line purchasable), `category` and `category_id`; aggregate pricing
+additionally carries the subject context. Aggregate-only corrections fail closed when the
+surviving composition cannot be derived from a corrected total alone: mixed-rate line
+terms, multiple fixed-rule dedup keys, a recorded line basis that differs from revenue
+(excluded items, shipping, tax or discounts inside the corrected total), or an aggregate
+basis that differs from revenue. Proportional repricing is accepted only when the
+recorded basis equals revenue (and, for lines, rates are homogeneous); standalone
+per-line quantity refunds remain the authoritative path when corrected line evidence
+exists. Accepted schedules record policy provenance (`policy_version_id`,
+`rate_policy_frozen`, `rate_policy_captured_at`) when a policy snapshot priced them.
+Repeat affiliate-conversion context also counts prior confirmed managed Network
+conversions when the Network integration supplies that history evidence.
 
 ### Qualification, Maturity, and Budgets
 

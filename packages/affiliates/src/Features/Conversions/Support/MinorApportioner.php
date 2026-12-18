@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\Affiliates\Features\Conversions\Support;
 
+use Brick\Math\BigInteger;
+use Brick\Math\RoundingMode;
 use InvalidArgumentException;
 
 final class MinorApportioner
@@ -31,16 +33,20 @@ final class MinorApportioner
         }
 
         $sign = $totalMinor < 0 ? -1 : 1;
-        $total = abs($totalMinor);
-        $weightSum = array_sum($weights);
+        $total = BigInteger::of($totalMinor)->abs();
+        $weightSum = BigInteger::zero();
 
-        if ($weightSum === 0) {
-            if ($total === 0) {
+        foreach ($weights as $weight) {
+            $weightSum = $weightSum->plus($weight);
+        }
+
+        if ($weightSum->isZero()) {
+            if ($total->isZero()) {
                 return array_fill(0, count($weights), 0);
             }
 
             $shares = array_fill(0, count($weights), 0);
-            $shares[0] = $sign * $total;
+            $shares[0] = $sign * $total->toInt();
 
             return $shares;
         }
@@ -49,16 +55,27 @@ final class MinorApportioner
         $remainders = [];
 
         foreach ($weights as $index => $weight) {
-            $numerator = $total * $weight;
-            $shares[$index] = intdiv($numerator, $weightSum);
-            $remainders[$index] = $numerator % $weightSum;
+            $numerator = $total->multipliedBy($weight);
+            $share = $numerator->dividedBy($weightSum, RoundingMode::Down);
+            $shares[$index] = $share->toInt();
+            $remainders[$index] = $numerator->minus($share->multipliedBy($weightSum));
         }
 
-        $leftover = $total - array_sum($shares);
+        $leftover = $total->minus(array_sum($shares))->toInt();
 
         if ($leftover > 0) {
             $order = array_keys($remainders);
-            usort($order, static fn (int $left, int $right): int => ($remainders[$right] <=> $remainders[$left]) ?: ($left <=> $right));
+            usort($order, static function (int $left, int $right) use ($remainders): int {
+                if ($remainders[$right]->isGreaterThan($remainders[$left])) {
+                    return 1;
+                }
+
+                if ($remainders[$left]->isGreaterThan($remainders[$right])) {
+                    return -1;
+                }
+
+                return $left <=> $right;
+            });
 
             for ($i = 0; $i < $leftover; $i++) {
                 $shares[$order[$i % count($order)]]++;

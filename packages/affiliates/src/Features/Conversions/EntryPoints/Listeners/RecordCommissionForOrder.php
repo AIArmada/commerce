@@ -174,12 +174,8 @@ final readonly class RecordCommissionForOrder implements OrderCommissionPipeline
         $renewalOf = $this->metadataString($metadata, 'renewal_of');
         $subscriptionReference = $this->metadataString($metadata, 'subscription_reference')
             ?? $this->metadataString($metadata, 'subscription_id');
-        $conversionType = 'purchase';
-
-        if ($cartLess) {
-            $explicitConversionType = $this->metadataString($metadata, 'affiliate_conversion_type');
-            $conversionType = $explicitConversionType ?? ($renewalOf !== null ? 'renewal' : 'purchase');
-        }
+        $explicitConversionType = $this->metadataString($metadata, 'affiliate_conversion_type');
+        $conversionType = $explicitConversionType ?? ($renewalOf !== null ? 'renewal' : 'purchase');
 
         $payload = [
             'external_reference' => $reference,
@@ -266,7 +262,7 @@ final readonly class RecordCommissionForOrder implements OrderCommissionPipeline
     /** @return list<array<string, mixed>> */
     private function orderLines(Order $order): array
     {
-        $items = $order->items;
+        $items = $order->items->sortBy(fn ($item): string => (string) $item->getKey())->values();
 
         if ($items->isEmpty()) {
             return [];

@@ -9,6 +9,7 @@ use AIArmada\Affiliates\Exceptions\ProgramPolicyAcceptanceRequired;
 use AIArmada\Affiliates\Features\Attribution\Api\TrackingLinkReader;
 use AIArmada\Affiliates\Features\Commissions\Api\CommissionCalculationResult;
 use AIArmada\Affiliates\Features\Commissions\Api\CommissionLineCalculationResult;
+use AIArmada\Affiliates\Features\Commissions\Api\CommissionLineSchedule;
 use AIArmada\Affiliates\Features\Commissions\Api\CommissionRuleCalculation;
 use AIArmada\Affiliates\Features\Commissions\Api\CommissionSchedule;
 use AIArmada\Affiliates\Features\Commissions\Models\AffiliateCommissionPromotion;
@@ -28,8 +29,6 @@ use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicySnapshot;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramReferenceReader;
 use AIArmada\Affiliates\Support\RevenueVolume;
 use AIArmada\CommerceSupport\Support\OwnerContext;
-use Brick\Math\BigDecimal;
-use Brick\Math\RoundingMode;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
@@ -133,6 +132,9 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
             promotions: $this->selectPromotions($affiliate, $context, $consumePromotions, $occurredAt, $authorization, $frozen !== null ? $this->frozenPromotionModels($frozen) : null),
             minimum: $frozen !== null ? (int) ($frozen['minimum_minor'] ?? 0) : max(0, (int) config('affiliates.commissions.minimum_minor', 0)),
             maximum: $maximum === null ? null : (int) $maximum,
+            policyVersionId: $policySnapshot?->id,
+            ratePolicyFrozen: $frozen !== null,
+            ratePolicyCapturedAt: isset($frozen['captured_at']) && is_string($frozen['captured_at']) ? $frozen['captured_at'] : null,
         );
         $amounts = $schedule->evaluate($orderAmountMinor);
 
@@ -147,6 +149,7 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
                 'occurred_at' => $occurredAt->toIso8601String(),
                 'context' => $context,
                 'schedule' => $schedule->toArray(),
+                'policy_version_id' => $policySnapshot?->id,
                 'rate_policy_frozen' => $frozen !== null,
                 'rate_policy_captured_at' => $frozen['captured_at'] ?? null,
                 'participation_grant_id' => $authorization?->grantId,
@@ -440,7 +443,9 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
                         'sku' => $line['sku'] ?? null,
                         'purchasable_type' => $line['purchasable_type'] ?? null,
                         'purchasable_id' => $line['purchasable_id'] ?? null,
+                        'product_id' => $line['purchasable_id'] ?? null,
                         'category' => $line['category'] ?? null,
+                        'category_id' => $line['category'] ?? null,
                     ],
                 ];
             }
@@ -463,28 +468,30 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
                     ? ($frozen['maximum_minor'] ?? null)
                     : ($configuredMaximum === null ? null : (int) $configuredMaximum);
                 $minimum = $frozen !== null ? (int) ($frozen['minimum_minor'] ?? 0) : max(0, (int) config('affiliates.commissions.minimum_minor', 0));
+                $schedule = new CommissionLineSchedule(
+                    defaultType: $defaultType,
+                    defaultValue: $defaultValue,
+                    tierRate: null,
+                    promotions: [],
+                    minimum: $minimum,
+                    maximum: $maximum === null ? null : (int) $maximum,
+                    lines: [],
+                    policyVersionId: $policySnapshot?->id,
+                    ratePolicyFrozen: $frozen !== null,
+                    ratePolicyCapturedAt: isset($frozen['captured_at']) && is_string($frozen['captured_at']) ? $frozen['captured_at'] : null,
+                );
 
                 return new CommissionLineCalculationResult(
                     lines: [],
                     promotionTotalMinor: 0,
-                    finalTotalMinor: 0,
+                    finalTotalMinor: $schedule->evaluate()['final'],
                     appliedRules: [],
                     metadata: array_merge($evidence, [
                         'order_amount_minor' => $calculation['eligible_basis_minor'],
                         'occurred_at' => $occurredAt->toIso8601String(),
                         'context' => $context,
-                        'schedule' => [
-                            'mode' => 'order_lines',
-                            'default_type' => $defaultType->value,
-                            'default_value' => $defaultValue,
-                            'base_type' => $defaultType->value,
-                            'base_value' => $defaultValue,
-                            'tier_rate' => null,
-                            'promotions' => [],
-                            'minimum' => $minimum,
-                            'maximum' => $maximum === null ? null : (int) $maximum,
-                            'lines' => [],
-                        ],
+                        'schedule' => $schedule->toArray(),
+                        'policy_version_id' => $policySnapshot?->id,
                     ]),
                 );
             }
@@ -500,38 +507,9 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
                 promotionTotalMinor: $components->promotionTotalMinor,
                 finalTotalMinor: $components->finalTotalMinor,
                 appliedRules: $components->appliedRules,
-                metadata: array_merge($components->metadata, $evidence, [
-                    'schedule' => $this->lineSchedule($components->metadata, $components->lines),
-                ]),
+                metadata: array_merge($components->metadata, $evidence),
             );
         });
-    }
-
-    /**
-     * @param  array<string, mixed>  $metadata
-     * @param  list<array<string, mixed>>  $lines
-     * @return array<string, mixed>
-     */
-    private function lineSchedule(array $metadata, array $lines): array
-    {
-        return [
-            'mode' => 'order_lines',
-            'default_type' => $metadata['default_type'] ?? null,
-            'default_value' => $metadata['default_value'] ?? null,
-            'base_type' => $metadata['default_type'] ?? null,
-            'base_value' => $metadata['default_value'] ?? null,
-            'tier_rate' => $metadata['tier_rate'] ?? null,
-            'promotions' => $metadata['promotions'] ?? [],
-            'minimum' => $metadata['minimum_minor'] ?? 0,
-            'maximum' => $metadata['maximum_minor'] ?? null,
-            'lines' => array_map(static fn (array $line): array => [
-                'key' => $line['key'] ?? null,
-                'basis_minor' => $line['basis_minor'] ?? 0,
-                'commission_type' => $line['commission_type'] ?? null,
-                'commission_value' => $line['commission_value'] ?? 0,
-                'rule_id' => $line['rule_id'] ?? null,
-            ], $lines),
-        ];
     }
 
     /**
@@ -560,12 +538,8 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
             : $this->selectVolumeRate($affiliate, $context, $occurredAt, $authorization);
         $promotions = $this->selectPromotions($affiliate, $context, $consumePromotions, $occurredAt, $authorization, $frozen !== null ? $this->frozenPromotionModels($frozen) : null);
 
-        $lineResults = [];
+        $terms = [];
         $appliedRules = [];
-        $fixedApplied = [];
-        $remainingFixedDefault = $defaultType === CommissionType::Fixed ? $defaultValue : 0;
-        $eventBase = 0;
-        $eventVolume = 0;
 
         foreach ($lines as $line) {
             $basis = max(0, (int) $line['basis_minor']);
@@ -574,65 +548,19 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
                 ? $this->matchingFrozenRules($frozen, $lineContext, $occurredAt)
                 : $this->withProgramConfiguration($authorization, fn () => $this->rules->matchingRules($lineContext, $occurredAt));
             $rule = $rules->first();
-            $baseType = $rule->commission_type ?? $defaultType;
-            $baseValue = $rule->commission_value ?? $defaultValue;
             $ruleId = $rule !== null ? (string) $rule->getKey() : null;
 
             if ($ruleId !== null && ! in_array($ruleId, $appliedRules, true)) {
                 $appliedRules[] = $ruleId;
             }
 
-            if ($baseType === CommissionType::Fixed) {
-                $fixedKey = $ruleId ?? '__default__';
-
-                if (isset($fixedApplied[$fixedKey])) {
-                    $base = 0;
-                } else {
-                    $fixedApplied[$fixedKey] = true;
-                    $base = $baseValue;
-                }
-            } else {
-                $base = self::pricePercentage($baseValue, $basis);
-            }
-
-            $volume = 0;
-
-            if ($tierRate !== null) {
-                $tierMinor = self::pricePercentage($tierRate, $basis);
-                $defaultPrice = $defaultType === CommissionType::Percentage
-                    ? self::pricePercentage($defaultValue, $basis)
-                    : min($tierMinor, $remainingFixedDefault);
-
-                if ($defaultType === CommissionType::Fixed) {
-                    $remainingFixedDefault -= $defaultPrice;
-                }
-
-                $volume = max(0, $tierMinor - $defaultPrice);
-            }
-
-            $eventBase += $base;
-            $eventVolume += $volume;
-
-            $lineResults[] = [
+            $terms[] = [
                 'key' => (string) $line['key'],
                 'basis_minor' => $basis,
-                'base_minor' => $base,
-                'volume_minor' => $volume,
+                'type' => $rule->commission_type ?? $defaultType,
+                'value' => $rule->commission_value ?? $defaultValue,
                 'rule_id' => $ruleId,
-                'commission_type' => $baseType->value,
-                'commission_value' => $baseValue,
             ];
-        }
-
-        $promotionTotal = 0;
-
-        foreach ($promotions as $promotion) {
-            $promotionTotal += match ($promotion['type']) {
-                'percentage' => self::pricePercentage($promotion['value'], $eventBase),
-                'flat' => $promotion['value'],
-                'multiplier' => BigDecimal::of($eventBase)->multipliedBy(BigDecimal::of($promotion['value'])->minus(100))->dividedBy(100, 0, RoundingMode::HalfUp)->toInt(),
-                default => 0,
-            };
         }
 
         $configuredMaximum = config('affiliates.commissions.maximum_minor');
@@ -640,19 +568,24 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
             ? ($frozen['maximum_minor'] ?? null)
             : ($configuredMaximum === null ? null : (int) $configuredMaximum);
         $minimum = $frozen !== null ? (int) ($frozen['minimum_minor'] ?? 0) : max(0, (int) config('affiliates.commissions.minimum_minor', 0));
-        $amount = $eventBase + $eventVolume + $promotionTotal;
-        $bounded = $amount < 0 ? 0 : $amount;
-
-        if ($maximum !== null && $bounded > (int) $maximum) {
-            $bounded = (int) $maximum;
-        }
-
-        $final = $amount === 0 ? 0 : max($minimum, $bounded);
+        $schedule = new CommissionLineSchedule(
+            defaultType: $defaultType,
+            defaultValue: $defaultValue,
+            tierRate: $tierRate,
+            promotions: $promotions,
+            minimum: $minimum,
+            maximum: $maximum === null ? null : (int) $maximum,
+            lines: $terms,
+            policyVersionId: $policySnapshot?->id,
+            ratePolicyFrozen: $frozen !== null,
+            ratePolicyCapturedAt: isset($frozen['captured_at']) && is_string($frozen['captured_at']) ? $frozen['captured_at'] : null,
+        );
+        $evaluation = $schedule->evaluate();
 
         return new CommissionLineCalculationResult(
-            lines: $lineResults,
-            promotionTotalMinor: $promotionTotal,
-            finalTotalMinor: $final,
+            lines: $evaluation['lines'],
+            promotionTotalMinor: $evaluation['promotion'],
+            finalTotalMinor: $evaluation['final'],
             appliedRules: $appliedRules,
             metadata: [
                 'order_amount_minor' => $totalBasis,
@@ -664,17 +597,14 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
                 'promotions' => $promotions,
                 'minimum_minor' => $minimum,
                 'maximum_minor' => $maximum === null ? null : (int) $maximum,
-                'fixed_applied_rule_ids' => array_keys($fixedApplied),
+                'fixed_applied_rule_ids' => $evaluation['fixed_applied_rule_ids'],
+                'schedule' => $schedule->toArray(),
+                'policy_version_id' => $policySnapshot?->id,
                 'rate_policy_frozen' => $frozen !== null,
                 'rate_policy_captured_at' => $frozen['captured_at'] ?? null,
                 'participation_grant_id' => $authorization?->grantId,
             ],
         );
-    }
-
-    private static function pricePercentage(int $value, int $amountMinor): int
-    {
-        return BigDecimal::of($amountMinor)->multipliedBy($value)->dividedBy(10000, 0, RoundingMode::HalfUp)->toInt();
     }
 
     /**

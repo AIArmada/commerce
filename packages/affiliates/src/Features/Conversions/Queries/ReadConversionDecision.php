@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Affiliates\Features\Conversions\Queries;
 
 use AIArmada\Affiliates\Enums\CommissionType;
+use AIArmada\Affiliates\Features\Commissions\Api\CommissionLineSchedule;
 use AIArmada\Affiliates\Features\Commissions\Api\CommissionSchedule;
 use AIArmada\Affiliates\Features\Conversions\Actions\RecordConversionDecision;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionDecisionReader;
@@ -12,8 +13,7 @@ use AIArmada\Affiliates\Features\Conversions\Api\ConversionDecisionRecord;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversionDecision;
 use AIArmada\Affiliates\Features\Conversions\Support\MinorApportioner;
-use Brick\Math\BigDecimal;
-use Brick\Math\RoundingMode;
+use Brick\Math\Exception\IntegerOverflowException;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
@@ -112,7 +112,7 @@ final readonly class ReadConversionDecision implements ConversionDecisionReader
 
         try {
             return CommissionSchedule::fromArray($schedule)->evaluate((int) $base)['final'];
-        } catch (InvalidArgumentException) {
+        } catch (InvalidArgumentException | IntegerOverflowException) {
             return null;
         }
     }
@@ -143,11 +143,18 @@ final readonly class ReadConversionDecision implements ConversionDecisionReader
             return null;
         }
 
-        $fixed = [];
-        $remainingFixedDefault = $defaultType === CommissionType::Fixed ? $defaultValue : 0;
-        $eventBase = 0;
-        $eventVolume = 0;
-        $subtotals = [];
+        $acceptedPromotions = [];
+
+        foreach ($promotions as $promotion) {
+            if (! is_array($promotion) || ! is_string($promotion['type'] ?? null) || ! is_int($promotion['value'] ?? null)) {
+                return null;
+            }
+
+            $acceptedPromotions[] = ['type' => $promotion['type'], 'value' => $promotion['value']];
+        }
+
+        $terms = [];
+        $eligiblePositions = [];
         $weights = [];
         $eligible = [];
 
@@ -166,68 +173,65 @@ final readonly class ReadConversionDecision implements ConversionDecisionReader
                 return null;
             }
 
-            $base = 0;
-            $volume = 0;
-
             if ($eligible[$index]) {
                 $type = CommissionType::tryFrom((string) ($line['commission_type'] ?? ''));
                 $value = $line['commission_value'] ?? null;
+                $ruleId = $line['rule_id'] ?? null;
 
-                if ($type === null || ! is_int($value)) {
+                if ($type === null || ! is_int($value) || ($ruleId !== null && ! is_string($ruleId))) {
                     return null;
                 }
 
-                if ($type === CommissionType::Fixed) {
-                    $key = (string) ($line['rule_id'] ?? '__default__');
-                    $base = isset($fixed[$key]) ? 0 : $value;
-                    $fixed[$key] = true;
-                } else {
-                    $base = self::percentage($value, $basis);
-                }
-
-                if ($tier !== null) {
-                    $tierMinor = self::percentage($tier, $basis);
-                    $default = $defaultType === CommissionType::Fixed
-                        ? min($tierMinor, $remainingFixedDefault)
-                        : self::percentage($defaultValue, $basis);
-
-                    if ($defaultType === CommissionType::Fixed) {
-                        $remainingFixedDefault -= $default;
-                    }
-
-                    $volume = max(0, $tierMinor - $default);
-                }
+                $eligiblePositions[$index] = count($terms);
+                $terms[] = [
+                    'key' => (string) ($line['key'] ?? ''),
+                    'basis_minor' => $basis,
+                    'type' => $type,
+                    'value' => $value,
+                    'rule_id' => $ruleId,
+                ];
             }
-
-            if (($line['base_minor'] ?? null) !== $base || ($line['volume_minor'] ?? null) !== $volume) {
-                return null;
-            }
-
-            $eventBase += $base;
-            $eventVolume += $volume;
-            $subtotals[] = $base + $volume;
         }
 
-        $promotion = 0;
-
-        foreach ($promotions as $terms) {
-            if (! is_array($terms) || ! is_int($terms['value'] ?? null)) {
-                return null;
-            }
-
-            $value = $terms['value'];
-            $promotion += match ($terms['type'] ?? null) {
-                'percentage' => self::percentage($value, $eventBase),
-                'flat' => $value,
-                'multiplier' => BigDecimal::of($eventBase)->multipliedBy(BigDecimal::of($value)->minus(100))->dividedBy(100, 0, RoundingMode::HalfUp)->toInt(),
-                default => 0,
-            };
-        }
-
-        if ($promotion !== ($params['promotion_total_minor'] ?? null)) {
+        try {
+            $evaluation = new CommissionLineSchedule(
+                defaultType: $defaultType,
+                defaultValue: $defaultValue,
+                tierRate: $tier,
+                promotions: $acceptedPromotions,
+                minimum: $minimum,
+                maximum: $maximum,
+                lines: $terms,
+            )->evaluate();
+        } catch (InvalidArgumentException | IntegerOverflowException) {
             return null;
         }
 
+        if ($evaluation['promotion'] !== ($params['promotion_total_minor'] ?? null)) {
+            return null;
+        }
+
+        $subtotals = [];
+
+        foreach (array_values($lines) as $index => $line) {
+            if ($eligible[$index]) {
+                $evaluated = $evaluation['lines'][$eligiblePositions[$index]];
+
+                if (($line['base_minor'] ?? null) !== $evaluated['base_minor'] || ($line['volume_minor'] ?? null) !== $evaluated['volume_minor']) {
+                    return null;
+                }
+
+                $subtotals[$index] = $evaluated['base_minor'] + $evaluated['volume_minor'];
+            } else {
+                if (($line['base_minor'] ?? null) !== 0 || ($line['volume_minor'] ?? null) !== 0) {
+                    return null;
+                }
+
+                $subtotals[$index] = 0;
+            }
+        }
+
+        $promotion = $evaluation['promotion'];
         $totalWeight = array_sum($weights);
         $shares = $promotion === 0 ? array_fill(0, count($weights), 0) : MinorApportioner::apportionWeightedTotals(array_map(
             static fn (float $weight): float => $totalWeight > 0 ? $promotion * $weight / $totalWeight : 0.0,
@@ -242,14 +246,12 @@ final readonly class ReadConversionDecision implements ConversionDecisionReader
             $subtotals[$index] = $subtotal + $shares[$index];
         }
 
-        $amount = $eventBase + $eventVolume + $promotion;
-        $bounded = max(0, $amount);
-        $final = $amount === 0 ? 0 : max($minimum, $maximum === null ? $bounded : min($bounded, $maximum));
+        $final = $evaluation['final'];
         $sum = array_sum($subtotals);
 
         if ($sum !== $final) {
             if ($sum > 0) {
-                $subtotals = MinorApportioner::apportionWeightedTotals(array_map(static fn (int $subtotal): float => $final * $subtotal / $sum, $subtotals));
+                $subtotals = MinorApportioner::apportionWeightedTotals(array_values(array_map(static fn (int $subtotal): float => $final * $subtotal / $sum, $subtotals)));
             } else {
                 $subtotals = array_fill(0, count($weights), 0);
                 $largest = null;
@@ -275,11 +277,6 @@ final readonly class ReadConversionDecision implements ConversionDecisionReader
         }
 
         return $final === ($params['final_total_minor'] ?? null) ? $final : null;
-    }
-
-    private static function percentage(int $rate, int $basis): int
-    {
-        return BigDecimal::of($basis)->multipliedBy($rate)->dividedBy(10000, 0, RoundingMode::HalfUp)->toInt();
     }
 
     /** @param array<string, mixed> $snapshot */
