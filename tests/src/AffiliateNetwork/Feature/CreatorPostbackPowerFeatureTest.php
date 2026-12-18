@@ -40,6 +40,8 @@ final class RecordingPostbackTransport implements CreatorPostbackTransport
     /** @var list<array{method: string, url: string, headers: array<string, string>}> */
     public array $sent = [];
 
+    public ?Closure $onSend = null;
+
     public CreatorPostbackResponse $response;
 
     public function __construct(?CreatorPostbackResponse $response = null)
@@ -49,6 +51,10 @@ final class RecordingPostbackTransport implements CreatorPostbackTransport
 
     public function send(string $method, string $url, array $headers = [], ?array $body = null): CreatorPostbackResponse
     {
+        if ($this->onSend !== null) {
+            ($this->onSend)();
+        }
+
         $this->sent[] = ['method' => $method, 'url' => $url, 'headers' => $headers];
 
         return $this->response;
@@ -506,42 +512,167 @@ describe('creator postback queue recovery', function (): void {
             ->and($delivery->fresh()->attempt_token)->toBe($token);
     });
 
-    test('the scheduler redrives only stuck undispatched deliveries', function (): void {
+    test('the scheduler redrives stuck undispatched, crashed-claim and lost-retry deliveries only', function (): void {
         Queue::fake();
 
         $endpoint = CreatorPostbackEndpoint::factory()->create(['is_active' => true]);
-        $stuck = CreatorPostbackDelivery::factory()->forEndpoint($endpoint)->create([
+
+        $staleDelivery = static function (array $attributes) use ($endpoint): CreatorPostbackDelivery {
+            $delivery = CreatorPostbackDelivery::factory()->forEndpoint($endpoint)->create($attributes);
+            $delivery->forceFill([
+                'created_at' => CarbonImmutable::now()->subHour(),
+                'updated_at' => CarbonImmutable::now()->subHour(),
+            ])->save();
+
+            return $delivery;
+        };
+
+        $stuck = $staleDelivery([
             'status' => PostbackDeliveryStatus::Pending,
             'attempts' => 0,
         ]);
-        $stuck->forceFill(['created_at' => CarbonImmutable::now()->subHour()])->save();
 
         CreatorPostbackDelivery::factory()->forEndpoint($endpoint)->create([
             'status' => PostbackDeliveryStatus::Pending,
             'attempts' => 0,
         ]);
 
-        $claimed = CreatorPostbackDelivery::factory()->forEndpoint($endpoint)->create([
-            'status' => PostbackDeliveryStatus::Pending,
-            'attempts' => 1,
-            'attempt_token' => (string) Str::uuid(),
-            'lease_expires_at' => now()->addMinutes(5),
-        ]);
-        $claimed->forceFill(['created_at' => CarbonImmutable::now()->subHour()])->save();
-
-        $crashed = CreatorPostbackDelivery::factory()->forEndpoint($endpoint)->create([
+        $crashed = $staleDelivery([
             'status' => PostbackDeliveryStatus::Pending,
             'attempts' => 2,
             'attempt_token' => (string) Str::uuid(),
             'lease_expires_at' => now()->subMinutes(10),
         ]);
-        $crashed->forceFill(['created_at' => CarbonImmutable::now()->subHour()])->save();
+
+        $failedClaim = $staleDelivery([
+            'status' => PostbackDeliveryStatus::Failed,
+            'attempts' => 2,
+            'attempt_token' => (string) Str::uuid(),
+            'lease_expires_at' => now()->subMinutes(10),
+            'last_error' => null,
+        ]);
+
+        $lostRetry = $staleDelivery([
+            'status' => PostbackDeliveryStatus::Failed,
+            'attempts' => 1,
+            'last_error' => 'transport_failed',
+        ]);
+
+        $finalClaim = $staleDelivery([
+            'status' => PostbackDeliveryStatus::Failed,
+            'attempts' => 3,
+            'attempt_token' => (string) Str::uuid(),
+            'lease_expires_at' => now()->subMinutes(10),
+            'last_error' => null,
+        ]);
+
+        $staleDelivery([
+            'status' => PostbackDeliveryStatus::Pending,
+            'attempts' => 1,
+            'attempt_token' => (string) Str::uuid(),
+            'lease_expires_at' => now()->addMinutes(5),
+        ]);
+
+        foreach (['endpoint_missing', 'endpoint_disabled', 'signing_secret_invalid'] as $terminalError) {
+            $staleDelivery([
+                'status' => PostbackDeliveryStatus::Failed,
+                'attempts' => 1,
+                'lease_expires_at' => now()->subMinutes(10),
+                'last_error' => $terminalError,
+            ]);
+        }
+
+        $staleDelivery([
+            'status' => PostbackDeliveryStatus::Failed,
+            'attempts' => 3,
+            'last_error' => 'transport_failed',
+        ]);
+
+        $staleDelivery([
+            'status' => PostbackDeliveryStatus::Failed,
+            'attempts' => 3,
+            'last_error' => 'max_attempts_exhausted',
+        ]);
 
         app(LockMaturedLegs::class)->execute();
 
-        Queue::assertPushedTimes(DeliverCreatorPostbackJob::class, 2);
-        Queue::assertPushed(DeliverCreatorPostbackJob::class, fn (DeliverCreatorPostbackJob $pushed): bool => $pushed->deliveryId === (string) $stuck->getKey());
-        Queue::assertPushed(DeliverCreatorPostbackJob::class, fn (DeliverCreatorPostbackJob $pushed): bool => $pushed->deliveryId === (string) $crashed->getKey());
+        Queue::assertPushedTimes(DeliverCreatorPostbackJob::class, 5);
+
+        foreach ([$stuck, $crashed, $failedClaim, $lostRetry, $finalClaim] as $eligible) {
+            Queue::assertPushed(DeliverCreatorPostbackJob::class, fn (DeliverCreatorPostbackJob $pushed): bool => $pushed->deliveryId === (string) $eligible->getKey());
+        }
+
+        app(LockMaturedLegs::class)->execute();
+
+        Queue::assertPushedTimes(DeliverCreatorPostbackJob::class, 5);
+    });
+
+    test('a claimed retry is canonically pending and a crash after claim recovers exactly once', function (): void {
+        $endpoint = CreatorPostbackEndpoint::factory()->create(['is_active' => true]);
+        $delivery = CreatorPostbackDelivery::factory()->forEndpoint($endpoint)->create([
+            'status' => PostbackDeliveryStatus::Failed,
+            'attempts' => 1,
+            'last_error' => 'transport_failed',
+        ]);
+
+        $transport = new RecordingPostbackTransport;
+        $duringSend = null;
+        $transport->onSend = function () use (&$duringSend, $delivery): void {
+            $fresh = $delivery->fresh();
+            $duringSend = [$fresh->status, $fresh->attempts];
+        };
+        app()->instance(CreatorPostbackTransport::class, $transport);
+
+        $result = app(DeliverCreatorPostback::class)->execute((string) $delivery->getKey());
+
+        expect($duringSend)->toBe([PostbackDeliveryStatus::Pending, 2])
+            ->and($result->status)->toBe(PostbackDeliveryStatus::Delivered)
+            ->and($transport->sent)->toHaveCount(1);
+
+        $crashed = CreatorPostbackDelivery::factory()->forEndpoint($endpoint)->create([
+            'status' => PostbackDeliveryStatus::Pending,
+            'attempts' => 1,
+            'attempt_token' => (string) Str::uuid(),
+            'lease_expires_at' => now()->subMinutes(10),
+        ]);
+        $crashed->forceFill([
+            'created_at' => CarbonImmutable::now()->subHour(),
+            'updated_at' => CarbonImmutable::now()->subHour(),
+        ])->save();
+
+        Queue::fake();
+        app(LockMaturedLegs::class)->execute();
+        Queue::assertPushedTimes(DeliverCreatorPostbackJob::class, 1);
+
+        $recoveryTransport = new RecordingPostbackTransport;
+        app()->instance(CreatorPostbackTransport::class, $recoveryTransport);
+        (new DeliverCreatorPostbackJob((string) $crashed->getKey()))->handle(app(DeliverCreatorPostback::class));
+
+        expect($crashed->fresh()->status)->toBe(PostbackDeliveryStatus::Delivered)
+            ->and($crashed->fresh()->attempts)->toBe(2)
+            ->and($recoveryTransport->sent)->toHaveCount(1);
+    });
+
+    test('a final expired claim terminalizes explicitly without sending', function (): void {
+        $endpoint = CreatorPostbackEndpoint::factory()->create(['is_active' => true]);
+        $delivery = CreatorPostbackDelivery::factory()->forEndpoint($endpoint)->create([
+            'status' => PostbackDeliveryStatus::Failed,
+            'attempts' => 3,
+            'attempt_token' => (string) Str::uuid(),
+            'lease_expires_at' => now()->subMinutes(10),
+            'last_error' => null,
+        ]);
+
+        $transport = new RecordingPostbackTransport;
+        app()->instance(CreatorPostbackTransport::class, $transport);
+
+        $result = app(DeliverCreatorPostback::class)->execute((string) $delivery->getKey());
+
+        expect($result->status)->toBe(PostbackDeliveryStatus::Failed)
+            ->and($result->last_error)->toBe('max_attempts_exhausted')
+            ->and($result->attempt_token)->toBeNull()
+            ->and($result->lease_expires_at)->toBeNull()
+            ->and($transport->sent)->toBe([]);
     });
 
     test('the delivery job does not redispatch itself on the sync queue driver', function (): void {

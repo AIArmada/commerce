@@ -279,9 +279,18 @@ returns the current status without resetting or sending. The maturity
 scheduler (`affiliate-network:lock-matured`) also redrives stuck pending
 deliveries: those never claimed 15 minutes after creation (the state left
 behind if a process dies between transaction commit and the after-commit job
-dispatch) and those whose claim lease has expired without an outcome (crash
-after claim). Deliveries under a live lease or recently queued are untouched,
-and on the sync queue driver a lease-deferred job simply returns instead of
+dispatch), those whose claim lease has expired without an outcome (crash
+after claim, including a retry claim of a previously failed delivery — claims
+canonically record `Pending`), nonterminal failed deliveries whose queue
+retry was lost (attempts remaining, no live lease, transport-style error),
+and exhausted claims whose final attempt crashed before any outcome (the
+redriven claim terminalizes them as `max_attempts_exhausted` without
+sending). Terminal failures (`endpoint_missing`, `endpoint_disabled`,
+`signing_secret_invalid`, `max_attempts_exhausted`) and exhausted outcomes
+with a settled lease are never swept. Redriven rows are touched so a
+still-queued delivery is redispatched at most once per stale window.
+Deliveries under a live lease or recently queued are untouched, and on the
+sync queue driver a lease-deferred job simply returns instead of
 redispatching itself recursively, leaving recovery to this sweep or manual
 retry.
 

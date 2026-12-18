@@ -38,10 +38,15 @@ final readonly class DeliverCreatorPostback
             }
 
             if ((int) $delivery->attempts >= $maxAttempts) {
-                if ($delivery->status !== PostbackDeliveryStatus::Failed) {
+                if ($delivery->status !== PostbackDeliveryStatus::Failed
+                    || $delivery->attempt_token !== null
+                    || $delivery->lease_expires_at !== null
+                    || $delivery->last_error !== 'max_attempts_exhausted') {
                     $delivery->forceFill([
                         'status' => PostbackDeliveryStatus::Failed,
                         'last_error' => 'max_attempts_exhausted',
+                        'attempt_token' => null,
+                        'lease_expires_at' => null,
                     ])->save();
                 }
 
@@ -54,6 +59,8 @@ final readonly class DeliverCreatorPostback
                 $delivery->forceFill([
                     'status' => PostbackDeliveryStatus::Failed,
                     'last_error' => 'endpoint_missing',
+                    'attempt_token' => null,
+                    'lease_expires_at' => null,
                 ])->save();
 
                 return ['delivery' => $delivery];
@@ -63,6 +70,8 @@ final readonly class DeliverCreatorPostback
                 $delivery->forceFill([
                     'status' => PostbackDeliveryStatus::Failed,
                     'last_error' => 'endpoint_disabled',
+                    'attempt_token' => null,
+                    'lease_expires_at' => null,
                 ])->save();
 
                 return ['delivery' => $delivery];
@@ -74,6 +83,8 @@ final readonly class DeliverCreatorPostback
                 $delivery->forceFill([
                     'status' => PostbackDeliveryStatus::Failed,
                     'last_error' => 'signing_secret_invalid',
+                    'attempt_token' => null,
+                    'lease_expires_at' => null,
                 ])->save();
 
                 return ['delivery' => $delivery];
@@ -85,6 +96,7 @@ final readonly class DeliverCreatorPostback
 
             $token = (string) Str::uuid();
             $delivery->forceFill([
+                'status' => PostbackDeliveryStatus::Pending,
                 'attempt_token' => $token,
                 'lease_expires_at' => CarbonImmutable::now()->addMinutes(5),
                 'attempts' => (int) $delivery->attempts + 1,

@@ -87,7 +87,7 @@ final class LockMaturedLegs
 
             if ($postbacks !== null) {
                 try {
-                    $postbacks->redriveStuckPendingDeliveries();
+                    $postbacks->redriveStuckDeliveries();
                 } catch (Throwable $exception) {
                     $failures[] = $exception;
                 }

@@ -22,7 +22,7 @@ interface PostbacksApi
 
     public function enqueueForLeg(NetworkLegSnapshot $leg, PostbackEventType $eventType): int;
 
-    public function redriveStuckPendingDeliveries(): int;
+    public function redriveStuckDeliveries(): int;
 
     /**
      * @return list<CreatorPostbackRecord>

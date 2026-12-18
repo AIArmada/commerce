@@ -73,7 +73,7 @@ final class EloquentPostbacksApi implements PostbacksApi
         return app(EnqueueCreatorPostbacks::class)->execute($leg, $eventType);
     }
 
-    public function redriveStuckPendingDeliveries(): int
+    public function redriveStuckDeliveries(): int
     {
         if (! config('affiliate-network.creator_postbacks.enabled', true)) {
             return 0;
@@ -83,18 +83,37 @@ final class EloquentPostbacksApi implements PostbacksApi
         $queue = is_string($queue) && $queue !== '' ? $queue : null;
         $redriven = 0;
         $now = CarbonImmutable::now();
+        $staleBefore = $now->subMinutes(15);
+        $terminalErrors = ['endpoint_missing', 'endpoint_disabled', 'signing_secret_invalid', 'max_attempts_exhausted'];
+        $maxAttempts = max(1, (int) config('affiliate-network.creator_postbacks.max_attempts', 3));
 
         CreatorPostbackDelivery::query()
-            ->where('status', PostbackDeliveryStatus::Pending)
-            ->where(static function ($query) use ($now): void {
+            ->whereIn('status', [PostbackDeliveryStatus::Pending, PostbackDeliveryStatus::Failed])
+            ->where('updated_at', '<=', $staleBefore)
+            ->where(static function ($query) use ($now, $staleBefore, $terminalErrors, $maxAttempts): void {
                 $query->where(static fn ($query) => $query
+                    ->where('status', PostbackDeliveryStatus::Pending)
                     ->where('attempts', 0)
                     ->whereNull('lease_expires_at')
-                    ->where('created_at', '<=', $now->subMinutes(15)))
+                    ->where('created_at', '<=', $staleBefore))
                     ->orWhere(static fn ($query) => $query
-                        ->where('attempts', '>', 0)
+                        ->where('attempts', '>=', 1)
+                        ->where('attempts', '<', $maxAttempts)
                         ->whereNotNull('lease_expires_at')
-                        ->where('lease_expires_at', '<=', $now));
+                        ->where('lease_expires_at', '<=', $now)
+                        ->where(static fn ($query) => $query->whereNull('last_error')->orWhereNotIn('last_error', $terminalErrors)))
+                    ->orWhere(static fn ($query) => $query
+                        ->where('status', PostbackDeliveryStatus::Failed)
+                        ->where('attempts', '>=', 1)
+                        ->where('attempts', '<', $maxAttempts)
+                        ->whereNull('lease_expires_at')
+                        ->whereNotNull('last_error')
+                        ->whereNotIn('last_error', $terminalErrors))
+                    ->orWhere(static fn ($query) => $query
+                        ->where('attempts', '>=', $maxAttempts)
+                        ->whereNotNull('lease_expires_at')
+                        ->where('lease_expires_at', '<=', $now)
+                        ->whereNull('last_error'));
             })
             ->chunkById(500, function (Collection $deliveries) use ($queue, &$redriven): void {
                 foreach ($deliveries as $delivery) {
@@ -104,6 +123,7 @@ final class EloquentPostbacksApi implements PostbacksApi
                         $job->onQueue($queue);
                     }
 
+                    $delivery->touch();
                     $redriven++;
                 }
             });
