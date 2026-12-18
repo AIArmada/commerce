@@ -402,7 +402,9 @@ test('weighted apportionment conserves totals deterministically', function (): v
     expect(MinorApportioner::apportionWeightedTotals([33.333, 33.333, 33.334]))->toBe([33, 33, 34])
         ->and(array_sum(MinorApportioner::apportionWeightedTotals([33.333, 33.333, 33.334])))->toBe(100)
         ->and(MinorApportioner::apportionWeightedTotals([0.5, 0.5]))->toBe([1, 0])
-        ->and(MinorApportioner::apportionWeightedTotals([1000.0]))->toBe([1000]);
+        ->and(MinorApportioner::apportionWeightedTotals([1000.0]))->toBe([1000])
+        ->and(MinorApportioner::apportion(3000000000, [3000000000, 3000000000]))->toBe([1500000000, 1500000000])
+        ->and(MinorApportioner::apportion(1, [1, 1]))->toBe([1, 0]);
 });
 
 test('multi-touch line allocations conserve both beneficiary totals and line totals and replay exact rounding', function (): void {

@@ -5,14 +5,13 @@ declare(strict_types=1);
 namespace AIArmada\Affiliates\Features\Commissions\Api;
 
 use AIArmada\Affiliates\Enums\CommissionType;
-use AIArmada\CommerceSupport\Support\MoneyNormalizer;
-use Brick\Math\BigDecimal;
-use Brick\Math\BigInteger;
-use Brick\Math\RoundingMode;
 use InvalidArgumentException;
 
 final readonly class CommissionSchedule
 {
+    /** @var list<string> */
+    private const PROMOTION_TYPES = ['percentage', 'flat', 'multiplier'];
+
     /** @param  list<array{type: string, value: int}>  $promotions */
     public function __construct(
         public CommissionType $defaultType,
@@ -23,7 +22,31 @@ final readonly class CommissionSchedule
         public array $promotions,
         public int $minimum,
         public ?int $maximum,
-    ) {}
+        public ?int $originalBasisMinor = null,
+        public ?int $originalRevenueMinor = null,
+    ) {
+        if ($this->minimum < 0 || ($this->maximum !== null && $this->maximum < 0)) {
+            throw new InvalidArgumentException('Accepted commission bounds are invalid.');
+        }
+
+        if (! array_is_list($this->promotions)) {
+            throw new InvalidArgumentException('Accepted promotion terms are invalid.');
+        }
+
+        foreach ($this->promotions as $promotion) {
+            if (! is_array($promotion) || count($promotion) !== 2
+                || ! in_array($promotion['type'] ?? null, self::PROMOTION_TYPES, true)
+                || ! is_int($promotion['value'] ?? null)) {
+                throw new InvalidArgumentException('Accepted promotion terms are invalid.');
+            }
+        }
+
+        if (($this->originalBasisMinor === null) !== ($this->originalRevenueMinor === null)
+            || ($this->originalBasisMinor !== null && $this->originalBasisMinor < 0)
+            || ($this->originalRevenueMinor !== null && $this->originalRevenueMinor < 0)) {
+            throw new InvalidArgumentException('Accepted commission terms record invalid original amounts.');
+        }
+    }
 
     /** @return array{base: int, volume: int, promotion: int, final: int} */
     public function evaluate(int $revenueMinor): array
@@ -32,31 +55,51 @@ final readonly class CommissionSchedule
             throw new InvalidArgumentException('Commission revenue must not be negative.');
         }
 
-        $base = self::price($this->baseType, $this->baseValue, $revenueMinor);
-        $default = self::price($this->defaultType, $this->defaultValue, $revenueMinor);
-        $volume = $this->tierRate === null ? 0 : max(0, MoneyNormalizer::subtractMinor(self::price(CommissionType::Percentage, $this->tierRate, $revenueMinor), $default));
-        $promotionTotal = BigInteger::zero();
+        $evaluation = $this->lineSchedule($revenueMinor)->evaluate();
 
-        foreach ($this->promotions as $terms) {
-            $promotionTotal = $promotionTotal->plus(match ($terms['type']) {
-                'percentage' => self::price(CommissionType::Percentage, $terms['value'], $base),
-                'flat' => $terms['value'],
-                'multiplier' => BigDecimal::of($base)->multipliedBy(BigDecimal::of($terms['value'])->minus(100))->dividedBy(100, 0, RoundingMode::HalfUp)->toInt(),
-                default => 0,
-            });
+        return [
+            'base' => $evaluation['base'],
+            'volume' => $evaluation['volume'],
+            'promotion' => $evaluation['promotion'],
+            'final' => $evaluation['final'],
+        ];
+    }
+
+    public function reprice(int $newRevenueMinor): int
+    {
+        if ($newRevenueMinor < 0) {
+            throw new InvalidArgumentException('Commission revenue must not be negative.');
         }
 
-        $promotion = $promotionTotal->toInt();
-        $amount = BigInteger::of($base)->plus($volume)->plus($promotion);
-        $bounded = $amount->isLessThan(0) ? BigInteger::zero() : $amount;
-
-        if ($this->maximum !== null && $bounded->isGreaterThan($this->maximum)) {
-            $bounded = BigInteger::of($this->maximum);
+        if ($newRevenueMinor === 0) {
+            return 0;
         }
 
-        $final = $amount->isZero() ? 0 : max($this->minimum, $bounded->toInt());
+        if ($this->originalBasisMinor === null || $this->originalRevenueMinor === null) {
+            return $this->evaluate($newRevenueMinor)['final'];
+        }
 
-        return ['base' => $base, 'volume' => $volume, 'promotion' => $promotion, 'final' => $final];
+        if ($this->originalRevenueMinor <= 0) {
+            throw new InvalidArgumentException('Accepted commission terms do not record the original revenue.');
+        }
+
+        return $this->lineSchedule($this->originalBasisMinor, $this->originalRevenueMinor)->reprice($newRevenueMinor);
+    }
+
+    public function withOriginals(int $originalBasisMinor, int $originalRevenueMinor): self
+    {
+        return new self(
+            $this->defaultType,
+            $this->defaultValue,
+            $this->baseType,
+            $this->baseValue,
+            $this->tierRate,
+            $this->promotions,
+            $this->minimum,
+            $this->maximum,
+            $originalBasisMinor,
+            $originalRevenueMinor,
+        );
     }
 
     /** @return array<string, mixed> */
@@ -71,6 +114,10 @@ final readonly class CommissionSchedule
             'promotions' => $this->promotions,
             'minimum' => $this->minimum,
             'maximum' => $this->maximum,
+            ...($this->originalBasisMinor !== null && $this->originalRevenueMinor !== null ? [
+                'original_basis_minor' => $this->originalBasisMinor,
+                'original_revenue_minor' => $this->originalRevenueMinor,
+            ] : []),
         ];
     }
 
@@ -86,12 +133,32 @@ final readonly class CommissionSchedule
         $maximum = $terms['maximum'] ?? null;
         $promotions = $terms['promotions'] ?? null;
 
-        if (! is_string($defaultType) || ! is_string($baseType)
+        $defaultTypeEnum = is_string($defaultType) ? CommissionType::tryFrom($defaultType) : null;
+        $baseTypeEnum = is_string($baseType) ? CommissionType::tryFrom($baseType) : null;
+
+        if ($defaultTypeEnum === null || $baseTypeEnum === null
             || ! is_int($defaultValue) || ! is_int($baseValue)
-            || ($tier !== null && ! is_int($tier))
-            || ! is_int($minimum) || ($maximum !== null && ! is_int($maximum))
+            || ! array_key_exists('tier_rate', $terms) || ($tier !== null && ! is_int($tier))
+            || ! is_int($minimum) || ! array_key_exists('maximum', $terms) || ($maximum !== null && ! is_int($maximum))
             || ! is_array($promotions) || ! array_is_list($promotions)) {
             throw new InvalidArgumentException('Accepted commission terms are missing or invalid.');
+        }
+
+        $hasOriginalBasis = array_key_exists('original_basis_minor', $terms);
+        $hasOriginalRevenue = array_key_exists('original_revenue_minor', $terms);
+        $originalBasis = null;
+        $originalRevenue = null;
+
+        if ($hasOriginalBasis || $hasOriginalRevenue) {
+            $basisValue = $terms['original_basis_minor'] ?? null;
+            $revenueValue = $terms['original_revenue_minor'] ?? null;
+
+            if ($hasOriginalBasis !== $hasOriginalRevenue || ! is_int($basisValue) || ! is_int($revenueValue)) {
+                throw new InvalidArgumentException('Accepted commission terms are missing or invalid.');
+            }
+
+            $originalBasis = $basisValue;
+            $originalRevenue = $revenueValue;
         }
 
         $bonuses = [];
@@ -104,14 +171,26 @@ final readonly class CommissionSchedule
             $bonuses[] = ['type' => $promotion['type'], 'value' => $promotion['value']];
         }
 
-        return new self(CommissionType::from($defaultType), $defaultValue, CommissionType::from($baseType), $baseValue, $tier, $bonuses, $minimum, $maximum);
+        return new self($defaultTypeEnum, $defaultValue, $baseTypeEnum, $baseValue, $tier, $bonuses, $minimum, $maximum, $originalBasis, $originalRevenue);
     }
 
-    private static function price(CommissionType $type, int $value, int $revenueMinor): int
+    private function lineSchedule(int $basisMinor, ?int $originalRevenueMinor = null): CommissionLineSchedule
     {
-        return match ($type) {
-            CommissionType::Percentage => BigDecimal::of($revenueMinor)->multipliedBy($value)->dividedBy(10000, 0, RoundingMode::HalfUp)->toInt(),
-            CommissionType::Fixed => $value,
-        };
+        return new CommissionLineSchedule(
+            defaultType: $this->defaultType,
+            defaultValue: $this->defaultValue,
+            tierRate: $this->tierRate,
+            promotions: $this->promotions,
+            minimum: $this->minimum,
+            maximum: $this->maximum,
+            lines: [[
+                'key' => 'aggregate',
+                'basis_minor' => $basisMinor,
+                'type' => $this->baseType,
+                'value' => $this->baseValue,
+                'rule_id' => null,
+            ]],
+            originalRevenueMinor: $originalRevenueMinor,
+        );
     }
 }

@@ -300,6 +300,14 @@ order-evidence derivation back managed Network local-order commissions
 (`ConversionPricingContextReader`), so identical order facts price identically in
 independent and integrated modes; `CalculateRuleCommission` additionally exposes
 `calculateForOrderLines` for delegated per-line pricing from authoritative order lines.
+Accepted per-line terms are the immutable `CommissionLineSchedule` in the Commissions Api:
+one exact monetary evaluation (fixed-rate deduplication, volume bonuses, promotions and
+bounds, all in arbitrary-precision integer math) prices initial lines and, via `reprice()`,
+reprices corrected revenue proportionally with a conserved scaled basis total. The
+aggregate `CommissionSchedule` delegates to the same evaluation as a single line and
+records its original basis/revenue pair when repricing is basis-scaled. Stored terms are
+strictly validated on reconstruction; missing or tampered terms are rejected. Corrections
+to zero revenue reprice to zero; fixed and flat terms otherwise apply exactly as priced.
 
 ### Qualification, Maturity, and Budgets
 

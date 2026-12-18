@@ -430,3 +430,39 @@ test('managed order with only excluded lines earns no commission', function (): 
     expect($leg->commission_minor)->toBe(0)
         ->and($leg->metadata['managed_commission_schedule']['lines'] ?? null)->toBe([]);
 });
+
+test('managed adjustment rejects a same-revenue correction without creating a companion leg', function (): void {
+    [$leg] = parityMixedLineLeg();
+
+    expect(fn () => app(AdjustConversionLeg::class)->execute((string) $leg->getKey(), 'PARITY-SAME-REVENUE', null, 'same revenue', 29800))
+        ->toThrow(InvalidArgumentException::class)
+        ->and(NetworkConversionLeg::query()->where('parent_leg_id', $leg->getKey())->count())->toBe(0);
+});
+
+test('managed adjustment rejects tampered accepted line terms without creating a companion leg', function (): void {
+    [$leg] = parityMixedLineLeg();
+    $schedule = $leg->metadata['managed_commission_schedule'];
+    unset($schedule['original_revenue_minor']);
+    $leg->forceFill(['metadata' => array_merge($leg->metadata, ['managed_commission_schedule' => $schedule])])->save();
+
+    expect(fn () => app(AdjustConversionLeg::class)->execute((string) $leg->getKey(), 'PARITY-TAMPERED-TERMS', null, 'partial refund', 14900))
+        ->toThrow(InvalidArgumentException::class)
+        ->and(NetworkConversionLeg::query()->where('parent_leg_id', $leg->getKey())->count())->toBe(0);
+});
+
+test('managed line commission reprices large monetary inputs exactly', function (): void {
+    [$site, $offer, $affiliate, $link] = parityManagedFixtures();
+
+    $order = parityManagedOrder($link, $site, $offer, $affiliate, 'PARITY-LARGE-001', [
+        ['sku' => 'GOOD-SKU', 'unit_price' => 3000000000, 'total' => 3000000000],
+    ]);
+
+    $leg = parityFinalizeManaged($order);
+
+    expect($leg->commission_minor)->toBe(300000000);
+
+    $partial = app(AdjustConversionLeg::class)->execute((string) $leg->getKey(), 'PARITY-LARGE-REFUND', null, 'partial refund', 2000000000);
+
+    expect($partial->revenue_minor)->toBe(-1000000000)
+        ->and($partial->commission_minor)->toBe(-100000000);
+});

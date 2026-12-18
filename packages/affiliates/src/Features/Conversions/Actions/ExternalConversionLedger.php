@@ -259,7 +259,7 @@ final readonly class ExternalConversionLedger implements MerchantLedger, Verifie
                 throw new InvalidArgumentException('Verified service correction conflicts with current revenue or original commission terms.');
             }
 
-            $target = $evidence->newRevenueMinor === 0 ? 0 : CommissionSchedule::fromArray($schedule)->evaluate($evidence->newRevenueMinor)['final'];
+            $target = CommissionSchedule::fromArray($schedule)->reprice($evidence->newRevenueMinor);
 
             return $this->adjust(
                 VerifiedServicePosting::SOURCE,
