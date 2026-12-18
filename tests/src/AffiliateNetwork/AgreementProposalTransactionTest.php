@@ -393,7 +393,7 @@ it('rechecks management authority inside the locked transaction for rejection, t
         public function assertCanManage(string $agreementId, ?string $actorReference): void
         {
             if (DB::transactionLevel() > 0) {
-                ++$this->lockedManageCalls;
+                $this->lockedManageCalls++;
 
                 throw new AuthorizationException('Management authority was revoked.');
             }
@@ -502,7 +502,7 @@ it('denies renewals when management authority is revoked inside the transaction'
         public function assertCanManage(string $agreementId, ?string $actorReference): void
         {
             if (DB::transactionLevel() > 0) {
-                ++$this->lockedManageCalls;
+                $this->lockedManageCalls++;
 
                 throw new AuthorizationException('Management authority was revoked.');
             }

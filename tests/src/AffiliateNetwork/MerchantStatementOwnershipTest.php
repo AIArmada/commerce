@@ -215,13 +215,16 @@ it('honors an explicitly bounded statement period and rejects an inverted period
 });
 
 it('refuses statement generation for another owner or explicit global context', function (): void {
+    $merchant = User::factory()->create();
+    $other = User::factory()->create();
+    $site = OwnerContext::withOwner($merchant, fn (): AffiliateSite => AffiliateSite::factory()->verified()->forOwner($merchant)->create());
+    $offer = AffiliateOffer::factory()->published()->forSite($site)->create();
+    NetworkConversionLeg::factory()->forOffer($offer)->create();
+
     config([
         'affiliate-network.owner.enabled' => true,
         'affiliate-network.owner.include_global' => false,
     ]);
-    $merchant = User::factory()->create();
-    $other = User::factory()->create();
-    $site = OwnerContext::withOwner($merchant, fn (): AffiliateSite => AffiliateSite::factory()->verified()->forOwner($merchant)->create());
 
     $generate = fn (): MerchantStatement => app(GenerateMerchantStatement::class)->execute(
         (string) $site->getKey(),
