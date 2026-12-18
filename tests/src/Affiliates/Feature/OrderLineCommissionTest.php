@@ -288,7 +288,7 @@ function lineCommissionProgram(string $slug): AffiliateProgram
         'requires_approval' => false,
         'commission_type' => CommissionType::Percentage,
         'default_commission_rate_basis_points' => 1000,
-        'currency' => 'USD',
+        'currency' => 'MYR',
     ]);
 }
 
@@ -343,7 +343,6 @@ test('standalone order line discount apportionment is deterministic by item key'
         ['sku' => 'A-SKU', 'unit_price' => 100, 'total' => 100],
         ['sku' => 'B-SKU', 'unit_price' => 100, 'total' => 100],
     ], discountTotal: 5);
-    $order->forceFill(['currency' => 'USD'])->save();
     $order->items->firstWhere('sku', 'A-SKU')->forceFill(['id' => 'ffffffff-ffff-4fff-8fff-ffffffffffff'])->save();
     $order->items->firstWhere('sku', 'B-SKU')->forceFill(['id' => '00000000-0000-4000-8000-000000000001'])->save();
 
@@ -379,7 +378,6 @@ test('standalone cart orders honor explicit affiliate conversion type', function
         ['sku' => 'GOOD-SKU', 'unit_price' => 10000, 'total' => 10000],
     ]);
     $order->forceFill([
-        'currency' => 'USD',
         'customer_type' => 'user',
         'customer_id' => '44444444-4444-4444-8444-444444444444',
     ])->save();

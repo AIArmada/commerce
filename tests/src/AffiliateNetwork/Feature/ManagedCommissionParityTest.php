@@ -506,14 +506,14 @@ test('managed aggregate pricing with facts applies offer subject context', funct
 test('managed line pricing maps line product and category vocabulary without leaking offer subject', function (): void {
     [$site, $offer, $affiliate, $link] = parityManagedFixtures();
     $programId = (string) $offer->fresh()->managed_program_id;
-    $offer->forceFill(['subject_type' => 'product', 'subject_key' => 'SHARED-PROD'])->save();
-    parityCommissionRule($programId, 'Shared product', 'product', 100, ['product_id' => 'SHARED-PROD'], 2000);
+    $offer->forceFill(['subject_type' => 'product', 'subject_key' => '11111111-1111-4111-8111-111111111111'])->save();
+    parityCommissionRule($programId, 'Shared product', 'product', 100, ['product_id' => '11111111-1111-4111-8111-111111111111'], 2000);
     parityCommissionRule($programId, 'Shoes category', 'category', 90, ['category_id' => 'shoes'], 5000);
 
     $order = parityManagedOrder($link, $site, $offer, $affiliate, 'PARITY-LINE-VOCAB-001', [
-        ['sku' => 'A-SKU', 'unit_price' => 10000, 'total' => 10000, 'purchasable_type' => 'product', 'purchasable_id' => 'SHARED-PROD'],
-        ['sku' => 'B-SKU', 'unit_price' => 10000, 'total' => 10000, 'purchasable_type' => 'product', 'purchasable_id' => 'OTHER-PROD', 'metadata' => ['category' => 'shoes']],
-        ['sku' => 'C-SKU', 'unit_price' => 10000, 'total' => 10000, 'purchasable_type' => 'product', 'purchasable_id' => 'PLAIN-PROD'],
+        ['sku' => 'A-SKU', 'unit_price' => 10000, 'total' => 10000, 'purchasable_type' => 'product', 'purchasable_id' => '11111111-1111-4111-8111-111111111111'],
+        ['sku' => 'B-SKU', 'unit_price' => 10000, 'total' => 10000, 'purchasable_type' => 'product', 'purchasable_id' => '22222222-2222-4222-8222-222222222222', 'metadata' => ['category' => 'shoes']],
+        ['sku' => 'C-SKU', 'unit_price' => 10000, 'total' => 10000, 'purchasable_type' => 'product', 'purchasable_id' => '33333333-3333-4333-8333-333333333333'],
     ]);
 
     $leg = parityFinalizeManaged($order);
