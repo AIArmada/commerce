@@ -132,6 +132,9 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
             promotions: $this->selectPromotions($affiliate, $context, $consumePromotions, $occurredAt, $authorization, $frozen !== null ? $this->frozenPromotionModels($frozen) : null),
             minimum: $frozen !== null ? (int) ($frozen['minimum_minor'] ?? 0) : max(0, (int) config('affiliates.commissions.minimum_minor', 0)),
             maximum: $maximum === null ? null : (int) $maximum,
+            policyVersionId: $policySnapshot?->id,
+            ratePolicyFrozen: $frozen !== null,
+            ratePolicyCapturedAt: isset($frozen['captured_at']) && is_string($frozen['captured_at']) ? $frozen['captured_at'] : null,
         );
         $amounts = $schedule->evaluate($orderAmountMinor);
 
@@ -146,6 +149,7 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
                 'occurred_at' => $occurredAt->toIso8601String(),
                 'context' => $context,
                 'schedule' => $schedule->toArray(),
+                'policy_version_id' => $policySnapshot?->id,
                 'rate_policy_frozen' => $frozen !== null,
                 'rate_policy_captured_at' => $frozen['captured_at'] ?? null,
                 'participation_grant_id' => $authorization?->grantId,
@@ -439,7 +443,9 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
                         'sku' => $line['sku'] ?? null,
                         'purchasable_type' => $line['purchasable_type'] ?? null,
                         'purchasable_id' => $line['purchasable_id'] ?? null,
+                        'product_id' => $line['purchasable_id'] ?? null,
                         'category' => $line['category'] ?? null,
+                        'category_id' => $line['category'] ?? null,
                     ],
                 ];
             }
@@ -470,6 +476,9 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
                     minimum: $minimum,
                     maximum: $maximum === null ? null : (int) $maximum,
                     lines: [],
+                    policyVersionId: $policySnapshot?->id,
+                    ratePolicyFrozen: $frozen !== null,
+                    ratePolicyCapturedAt: isset($frozen['captured_at']) && is_string($frozen['captured_at']) ? $frozen['captured_at'] : null,
                 );
 
                 return new CommissionLineCalculationResult(
@@ -482,6 +491,7 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
                         'occurred_at' => $occurredAt->toIso8601String(),
                         'context' => $context,
                         'schedule' => $schedule->toArray(),
+                        'policy_version_id' => $policySnapshot?->id,
                     ]),
                 );
             }
@@ -566,6 +576,9 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
             minimum: $minimum,
             maximum: $maximum === null ? null : (int) $maximum,
             lines: $terms,
+            policyVersionId: $policySnapshot?->id,
+            ratePolicyFrozen: $frozen !== null,
+            ratePolicyCapturedAt: isset($frozen['captured_at']) && is_string($frozen['captured_at']) ? $frozen['captured_at'] : null,
         );
         $evaluation = $schedule->evaluate();
 
@@ -586,6 +599,7 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
                 'maximum_minor' => $maximum === null ? null : (int) $maximum,
                 'fixed_applied_rule_ids' => $evaluation['fixed_applied_rule_ids'],
                 'schedule' => $schedule->toArray(),
+                'policy_version_id' => $policySnapshot?->id,
                 'rate_policy_frozen' => $frozen !== null,
                 'rate_policy_captured_at' => $frozen['captured_at'] ?? null,
                 'participation_grant_id' => $authorization?->grantId,

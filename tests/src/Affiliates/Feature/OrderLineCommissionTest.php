@@ -2,10 +2,20 @@
 
 declare(strict_types=1);
 
+use AIArmada\Affiliates\Enums\CommissionType;
+use AIArmada\Affiliates\Enums\MembershipStatus;
+use AIArmada\Affiliates\Enums\ProgramStatus;
+use AIArmada\Affiliates\Enums\ProgramVisibility;
 use AIArmada\Affiliates\Features\Attribution\Api\CartAttribution;
+use AIArmada\Affiliates\Features\Commissions\Models\AffiliateCommissionRule;
 use AIArmada\Affiliates\Features\Conversions\Api\CartConversionRecording;
+use AIArmada\Affiliates\Features\Conversions\Api\ConversionClassificationEvidence;
+use AIArmada\Affiliates\Features\Conversions\Api\ConversionClassificationQuery;
+use AIArmada\Affiliates\Features\Conversions\Api\ConversionClassificationReader;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionMaturity;
 use AIArmada\Affiliates\Features\Conversions\Api\OrderLineRefundReversal;
+use AIArmada\Affiliates\Features\Conversions\Api\PurchaseHistoryStatus;
+use AIArmada\Affiliates\Features\Conversions\Api\RenewalEvidenceRecord;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateBalance;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
@@ -14,12 +24,15 @@ use AIArmada\Affiliates\Features\Conversions\States\RejectedConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ReversedConversion;
 use AIArmada\Affiliates\Features\Conversions\Support\OrderLineBasisCalculator;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
+use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
 use AIArmada\Affiliates\States\Active;
 use AIArmada\Orders\Events\CommissionAttributionRequired;
 use AIArmada\Orders\Events\OrderRefundRecorded;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Orders\Models\OrderItem;
 use AIArmada\Orders\Models\OrderRefund;
+use Carbon\CarbonImmutable;
 
 function lineAffiliate(string $code): Affiliate
 {
@@ -263,4 +276,118 @@ test('native order maturity releases the net of held line refund adjustments', f
         ->and($adjustment->fresh()->status->equals(ApprovedConversion::class))->toBeTrue()
         ->and($adjustment->fresh()->held_minor)->toBe(0)
         ->and(app(ConversionMaturity::class)->mature((string) $conversion->getKey()))->toBeFalse();
+});
+
+function lineCommissionProgram(string $slug): AffiliateProgram
+{
+    return AffiliateProgram::create([
+        'name' => 'Line Commission ' . $slug,
+        'slug' => $slug . '-' . uniqid(),
+        'status' => ProgramStatus::Active,
+        'visibility' => ProgramVisibility::Public,
+        'requires_approval' => false,
+        'commission_type' => CommissionType::Percentage,
+        'default_commission_rate_basis_points' => 1000,
+        'currency' => 'USD',
+    ]);
+}
+
+function lineCommissionMembership(Affiliate $affiliate, AffiliateProgram $program): void
+{
+    AffiliateProgramMembership::create([
+        'affiliate_id' => (string) $affiliate->getKey(),
+        'program_id' => (string) $program->getKey(),
+        'status' => MembershipStatus::Approved,
+        'applied_at' => CarbonImmutable::now()->subMinutes(2),
+        'approved_at' => CarbonImmutable::now()->subMinute(),
+    ]);
+}
+
+/** @param array<string, mixed> $conditions */
+function lineCommissionRule(AffiliateProgram $program, string $name, int $priority, array $conditions, int $value): void
+{
+    AffiliateCommissionRule::create([
+        'program_id' => (string) $program->getKey(),
+        'name' => $name,
+        'rule_type' => 'product',
+        'priority' => $priority,
+        'conditions' => $conditions,
+        'commission_type' => 'percentage',
+        'commission_value' => $value,
+        'is_active' => true,
+    ]);
+}
+
+/** @param array<string, mixed> $metadata */
+function dispatchLineOrderWithMetadata(Affiliate $affiliate, Order $order, array $metadata): AffiliateConversion
+{
+    $cart = app('cart')->getCurrentCart();
+    app(CartAttribution::class)->attach((string) $affiliate->getKey(), $cart);
+    $cart->add('line-item-' . $affiliate->code, 'Line item', 10.00, 1);
+
+    $order->forceFill(['metadata' => array_merge($order->metadata ?? [], $metadata, ['cart_id' => $cart->getId()])])->save();
+
+    event(new CommissionAttributionRequired($order->fresh()));
+
+    return AffiliateConversion::query()->where('external_reference', $order->order_number)->firstOrFail();
+}
+
+test('standalone order line discount apportionment is deterministic by item key', function (): void {
+    $affiliate = lineAffiliate('LINE-ORDER');
+    $program = lineCommissionProgram('line-order');
+    lineCommissionMembership($affiliate, $program);
+    lineCommissionRule($program, 'A sku', 100, ['sku' => 'A-SKU'], 10000);
+    lineCommissionRule($program, 'B sku', 100, ['sku' => 'B-SKU'], 0);
+
+    $order = lineOrderWithItems('ORD-LINE-ORDER', [
+        ['sku' => 'A-SKU', 'unit_price' => 100, 'total' => 100],
+        ['sku' => 'B-SKU', 'unit_price' => 100, 'total' => 100],
+    ], discountTotal: 5);
+    $order->forceFill(['currency' => 'USD'])->save();
+    $order->items->firstWhere('sku', 'A-SKU')->forceFill(['id' => 'ffffffff-ffff-4fff-8fff-ffffffffffff'])->save();
+    $order->items->firstWhere('sku', 'B-SKU')->forceFill(['id' => '00000000-0000-4000-8000-000000000001'])->save();
+
+    $conversion = dispatchLineOrderWithMetadata($affiliate, $order->fresh(), [
+        'affiliate_program_id' => (string) $program->getKey(),
+    ]);
+
+    expect($conversion->commission_minor)->toBe(98)
+        ->and($conversion->lines->firstWhere('sku', 'B-SKU')->discount_minor)->toBe(3)
+        ->and($conversion->lines->firstWhere('sku', 'A-SKU')->discount_minor)->toBe(2);
+});
+
+test('standalone cart orders honor explicit affiliate conversion type', function (): void {
+    $affiliate = lineAffiliate('LINE-CART-TYPE');
+    $program = lineCommissionProgram('line-cart-type');
+    lineCommissionMembership($affiliate, $program);
+    lineCommissionRule($program, 'Renewal', 90, ['is_renewal' => true], 4000);
+
+    app()->instance(ConversionClassificationReader::class, new class implements ConversionClassificationReader
+    {
+        public function resolve(ConversionClassificationQuery $query): ?ConversionClassificationEvidence
+        {
+            return new ConversionClassificationEvidence(
+                'subscriptions',
+                PurchaseHistoryStatus::Repeat,
+                new RenewalEvidenceRecord('ORIGINAL-REF', 'sub-123', 'renewal:1'),
+                'history:renewal',
+            );
+        }
+    });
+
+    $order = lineOrderWithItems('ORD-LINE-CART-TYPE', [
+        ['sku' => 'GOOD-SKU', 'unit_price' => 10000, 'total' => 10000],
+    ]);
+    $order->forceFill([
+        'currency' => 'USD',
+        'customer_type' => 'user',
+        'customer_id' => '44444444-4444-4444-8444-444444444444',
+    ])->save();
+
+    $conversion = dispatchLineOrderWithMetadata($affiliate, $order, [
+        'affiliate_program_id' => (string) $program->getKey(),
+        'affiliate_conversion_type' => 'renewal',
+    ]);
+
+    expect($conversion->commission_minor)->toBe(4000);
 });

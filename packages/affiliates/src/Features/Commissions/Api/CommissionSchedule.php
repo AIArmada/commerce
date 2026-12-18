@@ -24,6 +24,9 @@ final readonly class CommissionSchedule
         public ?int $maximum,
         public ?int $originalBasisMinor = null,
         public ?int $originalRevenueMinor = null,
+        public ?string $policyVersionId = null,
+        public bool $ratePolicyFrozen = false,
+        public ?string $ratePolicyCapturedAt = null,
     ) {
         if ($this->minimum < 0 || ($this->maximum !== null && $this->maximum < 0)) {
             throw new InvalidArgumentException('Accepted commission bounds are invalid.');
@@ -35,6 +38,11 @@ final readonly class CommissionSchedule
             || ($this->originalBasisMinor !== null && $this->originalBasisMinor < 0)
             || ($this->originalRevenueMinor !== null && $this->originalRevenueMinor < 0)) {
             throw new InvalidArgumentException('Accepted commission terms record invalid original amounts.');
+        }
+
+        if (($this->policyVersionId !== null && $this->policyVersionId === '')
+            || ($this->ratePolicyCapturedAt !== null && $this->ratePolicyCapturedAt === '')) {
+            throw new InvalidArgumentException('Accepted commission terms record invalid policy provenance.');
         }
     }
 
@@ -89,6 +97,9 @@ final readonly class CommissionSchedule
             $this->maximum,
             $originalBasisMinor,
             $originalRevenueMinor,
+            $this->policyVersionId,
+            $this->ratePolicyFrozen,
+            $this->ratePolicyCapturedAt,
         );
     }
 
@@ -107,6 +118,11 @@ final readonly class CommissionSchedule
             ...($this->originalBasisMinor !== null && $this->originalRevenueMinor !== null ? [
                 'original_basis_minor' => $this->originalBasisMinor,
                 'original_revenue_minor' => $this->originalRevenueMinor,
+            ] : []),
+            ...($this->policyVersionId !== null || $this->ratePolicyFrozen || $this->ratePolicyCapturedAt !== null ? [
+                'policy_version_id' => $this->policyVersionId,
+                'rate_policy_frozen' => $this->ratePolicyFrozen,
+                'rate_policy_captured_at' => $this->ratePolicyCapturedAt,
             ] : []),
         ];
     }
@@ -151,6 +167,16 @@ final readonly class CommissionSchedule
             $originalRevenue = $revenueValue;
         }
 
+        $policyVersionId = $terms['policy_version_id'] ?? null;
+        $ratePolicyFrozen = $terms['rate_policy_frozen'] ?? false;
+        $ratePolicyCapturedAt = $terms['rate_policy_captured_at'] ?? null;
+
+        if (($policyVersionId !== null && (! is_string($policyVersionId) || $policyVersionId === ''))
+            || ! is_bool($ratePolicyFrozen)
+            || ($ratePolicyCapturedAt !== null && (! is_string($ratePolicyCapturedAt) || $ratePolicyCapturedAt === ''))) {
+            throw new InvalidArgumentException('Accepted commission terms are missing or invalid.');
+        }
+
         $bonuses = [];
 
         foreach ($promotions as $promotion) {
@@ -161,7 +187,7 @@ final readonly class CommissionSchedule
             $bonuses[] = ['type' => $promotion['type'], 'value' => $promotion['value']];
         }
 
-        return new self($defaultTypeEnum, $defaultValue, $baseTypeEnum, $baseValue, $tier, $bonuses, $minimum, $maximum, $originalBasis, $originalRevenue);
+        return new self($defaultTypeEnum, $defaultValue, $baseTypeEnum, $baseValue, $tier, $bonuses, $minimum, $maximum, $originalBasis, $originalRevenue, $policyVersionId, $ratePolicyFrozen, $ratePolicyCapturedAt);
     }
 
     /** @param array<mixed> $promotions */
@@ -197,6 +223,9 @@ final readonly class CommissionSchedule
                 'rule_id' => null,
             ]],
             originalRevenueMinor: $originalRevenueMinor,
+            policyVersionId: $this->policyVersionId,
+            ratePolicyFrozen: $this->ratePolicyFrozen,
+            ratePolicyCapturedAt: $this->ratePolicyCapturedAt,
         );
     }
 }

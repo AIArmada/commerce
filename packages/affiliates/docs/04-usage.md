@@ -308,6 +308,14 @@ aggregate `CommissionSchedule` delegates to the same evaluation as a single line
 records its original basis/revenue pair when repricing is basis-scaled. Stored terms are
 strictly validated on reconstruction; missing or tampered terms are rejected. Corrections
 to zero revenue reprice to zero; fixed and flat terms otherwise apply exactly as priced.
+Per-line rule context exposes the line's own `sku`, `purchasable_type`/`purchasable_id`,
+`product_id` (from the line purchasable), `category` and `category_id`; aggregate pricing
+additionally carries the subject context. Aggregate-only corrections against mixed-rate
+line terms fail closed because the surviving line mix cannot be derived from a corrected
+total alone. Accepted schedules record policy provenance (`policy_version_id`,
+`rate_policy_frozen`, `rate_policy_captured_at`) when a policy snapshot priced them.
+Repeat affiliate-conversion context also counts prior confirmed managed Network
+conversions when the Network integration supplies that history evidence.
 
 ### Qualification, Maturity, and Budgets
 

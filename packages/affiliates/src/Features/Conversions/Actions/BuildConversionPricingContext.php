@@ -8,6 +8,7 @@ use AIArmada\Affiliates\Features\Conversions\Api\ConversionClassificationEvidenc
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionClassificationQuery;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionClassificationReader;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionPricingContextReader;
+use AIArmada\Affiliates\Features\Conversions\Api\PriorAffiliateConversionReader;
 use AIArmada\Affiliates\Features\Conversions\Api\PurchaseHistoryStatus;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\RejectedConversion;
@@ -27,6 +28,8 @@ use LogicException;
 
 final readonly class BuildConversionPricingContext implements ConversionPricingContextReader
 {
+    public function __construct(private PriorAffiliateConversionReader $priorAffiliateConversions) {}
+
     /**
      * @param  array<string, mixed>  $payload
      * @return array<string, mixed>
@@ -159,7 +162,16 @@ final readonly class BuildConversionPricingContext implements ConversionPricingC
                 ->where(function (Builder $query) use ($occurredAt): void {
                     $query->whereNull('occurred_at')->orWhere('occurred_at', '<=', $occurredAt);
                 })
-                ->exists();
+                ->exists()
+                || $this->priorAffiliateConversions->hasPriorAffiliateConversion(
+                    $ownerType,
+                    $ownerId,
+                    $customerType,
+                    $customerId,
+                    $programId !== null && $programId !== '' ? $programId : null,
+                    $occurredAt,
+                    spl_object_id((new AffiliateConversion)->getConnection()),
+                );
             $affiliateFirst = ! $hasPriorAffiliatePurchase;
             $affiliateRepeat = $hasPriorAffiliatePurchase;
             $affiliateClassification = $hasPriorAffiliatePurchase ? 'repeat' : 'first';

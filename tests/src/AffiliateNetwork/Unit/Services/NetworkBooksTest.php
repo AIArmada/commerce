@@ -264,10 +264,21 @@ describe('ledger leg actions', function (): void {
             ->and($again->getKey())->toBe($confirmed->getKey());
 
         $loser = postBooksLeg($link, 10000, 'MYR', 'BOOKS-LOSE', LegStatus::Provisional);
-        $superseded = app(SupersedeConversionLeg::class)->execute($loser, 'engine_won');
+        $loser->forceFill(['metadata' => array_merge($loser->metadata ?? [], [
+            'managed_commission_schedule' => ['mode' => 'order_lines'],
+            'managed_pricing_facts_hash' => 'stored-hash',
+            'managed_pricing_context' => ['is_renewal' => true],
+        ])])->save();
+        $superseded = app(SupersedeConversionLeg::class)->execute($loser, 'engine_won', [
+            'managed_pricing_facts_hash' => 'forged',
+            'managed_pricing_context' => ['is_renewal' => true],
+        ]);
 
         expect($superseded->status)->toBe(LegStatus::Superseded)
-            ->and($superseded->metadata['superseded_reason'])->toBe('engine_won');
+            ->and($superseded->metadata['superseded_reason'])->toBe('engine_won')
+            ->and($superseded->metadata)->not->toHaveKey('managed_commission_schedule')
+            ->and($superseded->metadata)->not->toHaveKey('managed_pricing_facts_hash')
+            ->and($superseded->metadata)->not->toHaveKey('managed_pricing_context');
     });
 
     test('confirming a provisional leg reserves merchant funds exactly once', function (): void {

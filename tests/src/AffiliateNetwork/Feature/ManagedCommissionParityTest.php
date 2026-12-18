@@ -22,6 +22,7 @@ use AIArmada\Affiliates\Features\Conversions\Api\ConversionClassificationReader;
 use AIArmada\Affiliates\Features\Conversions\Api\PurchaseHistoryStatus;
 use AIArmada\Affiliates\Features\Conversions\Api\RenewalEvidenceRecord;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicyAdministration;
 use AIArmada\Cart\Runtime\CartManagerInterface;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Links\Models\LinkClick;
@@ -316,25 +317,44 @@ test('provisional replay and finalization replay do not change the managed line 
         ->and($provisional->fresh()->commission_minor)->toBe(2000);
 });
 
-test('managed line commission reprices proportionally on partial and full refunds idempotently', function (): void {
+test('managed mixed-rate line commission fails closed on partial refunds and zeroes on full refund', function (): void {
     [$leg] = parityMixedLineLeg();
     $adjust = app(AdjustConversionLeg::class);
 
-    $partial = $adjust->execute((string) $leg->getKey(), 'PARITY-REFUND-HALF', null, 'partial refund', 14900);
-
-    expect($partial->revenue_minor)->toBe(-14900)
-        ->and($partial->commission_minor)->toBe(-1125);
-
-    $replay = $adjust->execute((string) $leg->getKey(), 'PARITY-REFUND-HALF', null, 'partial refund', 14900);
-
-    expect((string) $replay->getKey())->toBe((string) $partial->getKey())
-        ->and(NetworkConversionLeg::query()->where('parent_leg_id', $leg->getKey())->count())->toBe(1);
+    expect(fn () => $adjust->execute((string) $leg->getKey(), 'PARITY-REFUND-HALF', null, 'partial refund', 14900))
+        ->toThrow(InvalidArgumentException::class)
+        ->and(NetworkConversionLeg::query()->where('parent_leg_id', $leg->getKey())->count())->toBe(0);
 
     $full = $adjust->execute((string) $leg->getKey(), 'PARITY-REFUND-FULL', null, 'full refund', 0);
 
-    expect($full->revenue_minor)->toBe(-14900)
-        ->and($full->commission_minor)->toBe(-1125)
-        ->and((int) $leg->fresh()->commission_minor + (int) $partial->commission_minor + (int) $full->commission_minor)->toBe(0);
+    expect($full->revenue_minor)->toBe(-29800)
+        ->and($full->commission_minor)->toBe(-2250)
+        ->and((int) $leg->fresh()->commission_minor + (int) $full->commission_minor)->toBe(0);
+});
+
+test('managed homogeneous line commission reprices proportionally on partial refunds idempotently', function (): void {
+    [$site, $offer, $affiliate, $link] = parityManagedFixtures();
+    parityCommissionRule((string) $offer->fresh()->managed_program_id, 'Premium sku', 'product', 100, ['sku' => 'PREMIUM-SKU'], 2000);
+
+    $order = parityManagedOrder($link, $site, $offer, $affiliate, 'PARITY-HOMOGENEOUS-001', [
+        ['sku' => 'PREMIUM-SKU', 'unit_price' => 10000, 'total' => 10000],
+        ['sku' => 'PREMIUM-SKU', 'unit_price' => 10000, 'total' => 10000],
+    ]);
+
+    $leg = parityFinalizeManaged($order);
+    $adjust = app(AdjustConversionLeg::class);
+
+    expect($leg->commission_minor)->toBe(4000);
+
+    $partial = $adjust->execute((string) $leg->getKey(), 'PARITY-HOMOGENEOUS-HALF', null, 'partial refund', 10000);
+
+    expect($partial->revenue_minor)->toBe(-10000)
+        ->and($partial->commission_minor)->toBe(-2000);
+
+    $replay = $adjust->execute((string) $leg->getKey(), 'PARITY-HOMOGENEOUS-HALF', null, 'partial refund', 10000);
+
+    expect((string) $replay->getKey())->toBe((string) $partial->getKey())
+        ->and(NetworkConversionLeg::query()->where('parent_leg_id', $leg->getKey())->count())->toBe(1);
 });
 
 test('managed provisional quote does not consume promotions and confirmation consumes exactly once', function (): void {
@@ -465,4 +485,133 @@ test('managed line commission reprices large monetary inputs exactly', function 
 
     expect($partial->revenue_minor)->toBe(-1000000000)
         ->and($partial->commission_minor)->toBe(-100000000);
+});
+
+test('managed aggregate pricing with facts applies offer subject context', function (): void {
+    [$site, $offer, $affiliate, $link] = parityManagedFixtures();
+    $offer->forceFill(['subject_type' => 'product', 'subject_key' => 'OFFER-PROD-1'])->save();
+    parityCommissionRule((string) $offer->fresh()->managed_program_id, 'Offer product', 'product', 100, ['product_id' => 'OFFER-PROD-1'], 2000);
+
+    $order = parityManagedOrder($link, $site, $offer, $affiliate, 'PARITY-AGGREGATE-SUBJECT-001', [], [
+        'subtotal' => 10000,
+        'shipping_total' => 1000,
+        'grand_total' => 11000,
+    ]);
+
+    $leg = parityFinalizeManaged($order);
+
+    expect($leg->commission_minor)->toBe(2000);
+});
+
+test('managed line pricing maps line product and category vocabulary without leaking offer subject', function (): void {
+    [$site, $offer, $affiliate, $link] = parityManagedFixtures();
+    $programId = (string) $offer->fresh()->managed_program_id;
+    $offer->forceFill(['subject_type' => 'product', 'subject_key' => 'SHARED-PROD'])->save();
+    parityCommissionRule($programId, 'Shared product', 'product', 100, ['product_id' => 'SHARED-PROD'], 2000);
+    parityCommissionRule($programId, 'Shoes category', 'category', 90, ['category_id' => 'shoes'], 5000);
+
+    $order = parityManagedOrder($link, $site, $offer, $affiliate, 'PARITY-LINE-VOCAB-001', [
+        ['sku' => 'A-SKU', 'unit_price' => 10000, 'total' => 10000, 'purchasable_type' => 'product', 'purchasable_id' => 'SHARED-PROD'],
+        ['sku' => 'B-SKU', 'unit_price' => 10000, 'total' => 10000, 'purchasable_type' => 'product', 'purchasable_id' => 'OTHER-PROD', 'metadata' => ['category' => 'shoes']],
+        ['sku' => 'C-SKU', 'unit_price' => 10000, 'total' => 10000, 'purchasable_type' => 'product', 'purchasable_id' => 'PLAIN-PROD'],
+    ]);
+
+    $leg = parityFinalizeManaged($order);
+
+    expect($leg->commission_minor)->toBe(8000);
+});
+
+test('managed repeat affiliate conversion history counts prior managed conversions', function (): void {
+    [$site, $offer, $affiliate, $link] = parityManagedFixtures();
+    parityCommissionRule((string) $offer->fresh()->managed_program_id, 'Repeat affiliate conversion', 'product', 100, ['is_repeat_affiliate_conversion' => true], 3000);
+    $customerId = (string) Str::uuid();
+
+    $first = parityManagedOrder($link, $site, $offer, $affiliate, 'PARITY-REPEAT-HISTORY-001', [
+        ['sku' => 'GOOD-SKU', 'unit_price' => 10000, 'total' => 10000],
+    ], ['customer_type' => User::class, 'customer_id' => $customerId]);
+    $firstLeg = parityFinalizeManaged($first);
+
+    expect($firstLeg->commission_minor)->toBe(1000)
+        ->and($firstLeg->metadata['managed_pricing_context']['is_repeat_affiliate_conversion'] ?? null)->toBeFalse();
+
+    $second = parityManagedOrder($link, $site, $offer, $affiliate, 'PARITY-REPEAT-HISTORY-002', [
+        ['sku' => 'GOOD-SKU', 'unit_price' => 10000, 'total' => 10000],
+    ], ['customer_type' => User::class, 'customer_id' => $customerId]);
+    $secondLeg = parityFinalizeManaged($second);
+
+    expect($secondLeg->commission_minor)->toBe(3000)
+        ->and($secondLeg->metadata['managed_pricing_context']['is_repeat_affiliate_conversion'] ?? null)->toBeTrue();
+});
+
+test('managed confirmation honors explicit conversion type without renewal claims', function (): void {
+    [$site, $offer, $affiliate, $link] = parityManagedFixtures();
+    parityCommissionRule((string) $offer->fresh()->managed_program_id, 'Renewal', 'product', 90, ['is_renewal' => true], 4000);
+    $customerId = (string) Str::uuid();
+
+    app()->instance(ConversionClassificationReader::class, new class implements ConversionClassificationReader
+    {
+        public function resolve(ConversionClassificationQuery $query): ?ConversionClassificationEvidence
+        {
+            if ($query->eventReference !== 'PARITY-EXPLICIT-RENEWAL-001') {
+                return null;
+            }
+
+            return new ConversionClassificationEvidence(
+                'subscriptions',
+                PurchaseHistoryStatus::Repeat,
+                new RenewalEvidenceRecord('ORIGINAL-REF', 'sub-123', 'renewal:1'),
+                'history:renewal',
+            );
+        }
+    });
+
+    $order = parityManagedOrder($link, $site, $offer, $affiliate, 'PARITY-EXPLICIT-RENEWAL-001', [
+        ['sku' => 'GOOD-SKU', 'unit_price' => 10000, 'total' => 10000],
+    ], [
+        'customer_type' => User::class,
+        'customer_id' => $customerId,
+    ], [
+        'affiliate_conversion_type' => 'renewal',
+    ]);
+
+    $leg = parityFinalizeManaged($order);
+
+    expect($leg->commission_minor)->toBe(4000)
+        ->and($leg->metadata['managed_pricing_context']['is_renewal'] ?? null)->toBeTrue();
+});
+
+test('managed line discount apportionment is deterministic by item key', function (): void {
+    [$site, $offer, $affiliate, $link] = parityManagedFixtures();
+    $programId = (string) $offer->fresh()->managed_program_id;
+    parityCommissionRule($programId, 'A sku', 'product', 100, ['sku' => 'A-SKU'], 10000);
+    parityCommissionRule($programId, 'B sku', 'product', 100, ['sku' => 'B-SKU'], 0);
+
+    $order = parityManagedOrder($link, $site, $offer, $affiliate, 'PARITY-ORDER-001', [
+        ['sku' => 'A-SKU', 'unit_price' => 100, 'total' => 100],
+        ['sku' => 'B-SKU', 'unit_price' => 100, 'total' => 100],
+    ], ['discount_total' => 5, 'grand_total' => 195]);
+
+    $order->items->firstWhere('sku', 'A-SKU')->forceFill(['id' => 'ffffffff-ffff-4fff-8fff-ffffffffffff'])->save();
+    $order->items->firstWhere('sku', 'B-SKU')->forceFill(['id' => '00000000-0000-4000-8000-000000000001'])->save();
+
+    $leg = parityFinalizeManaged($order->fresh());
+
+    expect($leg->commission_minor)->toBe(98);
+});
+
+test('managed leg schedule records the resolved policy provenance', function (): void {
+    [$site, $offer, $affiliate, $link] = parityManagedFixtures();
+    $programId = (string) $offer->fresh()->managed_program_id;
+    $admin = app(ProgramPolicyAdministration::class);
+    $versionId = $admin->createDraft($programId, ['commission_type' => 'percentage', 'commission_value' => 1000]);
+    $admin->activate($versionId, CarbonImmutable::now()->subDay());
+
+    $order = parityManagedOrder($link, $site, $offer, $affiliate, 'PARITY-POLICY-001', [
+        ['sku' => 'GOOD-SKU', 'unit_price' => 10000, 'total' => 10000],
+    ]);
+
+    $leg = parityFinalizeManaged($order);
+
+    expect($leg->commission_minor)->toBe(1000)
+        ->and($leg->metadata['managed_commission_schedule']['policy_version_id'] ?? null)->toBe($versionId);
 });

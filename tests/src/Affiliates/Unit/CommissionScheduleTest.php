@@ -90,6 +90,29 @@ it('rejects tampered accepted schedule terms and invalid bounds', function (): v
         ->and(fn (): CommissionSchedule => new CommissionSchedule(CommissionType::Percentage, 1000, CommissionType::Percentage, 1000, null, [], 0, null, originalBasisMinor: 10000))->toThrow(InvalidArgumentException::class);
 });
 
+it('round-trips accepted policy provenance through array form', function (): void {
+    $schedule = new CommissionSchedule(
+        defaultType: CommissionType::Percentage,
+        defaultValue: 1000,
+        baseType: CommissionType::Percentage,
+        baseValue: 1000,
+        tierRate: null,
+        promotions: [],
+        minimum: 0,
+        maximum: null,
+        policyVersionId: 'policy-123',
+        ratePolicyFrozen: true,
+        ratePolicyCapturedAt: '2026-01-01T00:00:00+00:00',
+    );
+
+    expect(CommissionSchedule::fromArray($schedule->toArray())->toArray())->toBe($schedule->toArray());
+
+    $terms = $schedule->toArray();
+    $terms['policy_version_id'] = 123;
+
+    expect(fn (): CommissionSchedule => CommissionSchedule::fromArray($terms))->toThrow(InvalidArgumentException::class);
+});
+
 it('rejects unrepresentable uncapped obligations and honors an explicit financial cap', function (): void {
     $promotion = [['type' => 'flat', 'value' => 1]];
     $uncapped = new CommissionSchedule(CommissionType::Percentage, 10000, CommissionType::Percentage, 10000, null, $promotion, 0, null);

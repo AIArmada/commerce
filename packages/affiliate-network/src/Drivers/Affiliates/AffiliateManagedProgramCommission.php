@@ -129,9 +129,10 @@ final readonly class AffiliateManagedProgramCommission implements ManagedProgram
                 }
 
                 $basisMinor = (int) $pricingFacts['subtotal_minor'];
+                $aggregateContext = array_merge($context, $subjectContext);
                 $result = $commit
-                    ? $this->commissions->calculate($affiliateId, $basisMinor, $context, $occurredAt, $scope)
-                    : $this->commissions->quote($affiliateId, $basisMinor, $context, $occurredAt, $scope);
+                    ? $this->commissions->calculate($affiliateId, $basisMinor, $aggregateContext, $occurredAt, $scope)
+                    : $this->commissions->quote($affiliateId, $basisMinor, $aggregateContext, $occurredAt, $scope);
                 $schedule = $result->metadata['schedule'] ?? null;
 
                 if (! is_array($schedule)) {

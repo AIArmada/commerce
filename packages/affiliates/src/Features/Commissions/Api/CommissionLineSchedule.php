@@ -27,6 +27,9 @@ final readonly class CommissionLineSchedule
         public ?int $maximum,
         public array $lines,
         public ?int $originalRevenueMinor = null,
+        public ?string $policyVersionId = null,
+        public bool $ratePolicyFrozen = false,
+        public ?string $ratePolicyCapturedAt = null,
     ) {
         self::assertValidBounds($this->minimum, $this->maximum);
         self::assertValidPromotions($this->promotions);
@@ -34,6 +37,11 @@ final readonly class CommissionLineSchedule
 
         if ($this->originalRevenueMinor !== null && $this->originalRevenueMinor < 0) {
             throw new InvalidArgumentException('Accepted line commission terms record an invalid original revenue.');
+        }
+
+        if (($this->policyVersionId !== null && $this->policyVersionId === '')
+            || ($this->ratePolicyCapturedAt !== null && $this->ratePolicyCapturedAt === '')) {
+            throw new InvalidArgumentException('Accepted commission terms record invalid policy provenance.');
         }
     }
 
@@ -145,6 +153,10 @@ final readonly class CommissionLineSchedule
             return $this->evaluate()['final'];
         }
 
+        if (self::hasAmbiguousMixedRates($this->lines)) {
+            throw new InvalidArgumentException('Mixed-rate line commission corrections require authoritative corrected line evidence.');
+        }
+
         $scaledBases = self::scaledBases($this->lines, $this->originalRevenueMinor, $newRevenueMinor);
         $lines = [];
 
@@ -167,6 +179,9 @@ final readonly class CommissionLineSchedule
             $this->maximum,
             $lines,
             $this->originalRevenueMinor,
+            $this->policyVersionId,
+            $this->ratePolicyFrozen,
+            $this->ratePolicyCapturedAt,
         )->evaluate()['final'];
     }
 
@@ -181,6 +196,9 @@ final readonly class CommissionLineSchedule
             $this->maximum,
             $this->lines,
             $originalRevenueMinor,
+            $this->policyVersionId,
+            $this->ratePolicyFrozen,
+            $this->ratePolicyCapturedAt,
         );
     }
 
@@ -203,6 +221,11 @@ final readonly class CommissionLineSchedule
                 'rule_id' => $line['rule_id'],
             ], $this->lines),
             ...($this->originalRevenueMinor !== null ? ['original_revenue_minor' => $this->originalRevenueMinor] : []),
+            ...($this->policyVersionId !== null || $this->ratePolicyFrozen || $this->ratePolicyCapturedAt !== null ? [
+                'policy_version_id' => $this->policyVersionId,
+                'rate_policy_frozen' => $this->ratePolicyFrozen,
+                'rate_policy_captured_at' => $this->ratePolicyCapturedAt,
+            ] : []),
         ];
     }
 
@@ -221,6 +244,15 @@ final readonly class CommissionLineSchedule
         $promotions = $terms['promotions'] ?? null;
         $lines = $terms['lines'] ?? null;
         $originalRevenue = $terms['original_revenue_minor'] ?? null;
+        $policyVersionId = $terms['policy_version_id'] ?? null;
+        $ratePolicyFrozen = $terms['rate_policy_frozen'] ?? false;
+        $ratePolicyCapturedAt = $terms['rate_policy_captured_at'] ?? null;
+
+        if (($policyVersionId !== null && (! is_string($policyVersionId) || $policyVersionId === ''))
+            || ! is_bool($ratePolicyFrozen)
+            || ($ratePolicyCapturedAt !== null && (! is_string($ratePolicyCapturedAt) || $ratePolicyCapturedAt === ''))) {
+            throw new InvalidArgumentException('Accepted line commission terms are missing or invalid.');
+        }
 
         $defaultTypeEnum = is_string($defaultType) ? CommissionType::tryFrom($defaultType) : null;
 
@@ -276,7 +308,26 @@ final readonly class CommissionLineSchedule
             ];
         }
 
-        return new self($defaultTypeEnum, $defaultValue, $tierRate, $acceptedPromotions, $minimum, $maximum, $acceptedLines, $originalRevenue);
+        return new self($defaultTypeEnum, $defaultValue, $tierRate, $acceptedPromotions, $minimum, $maximum, $acceptedLines, $originalRevenue, $policyVersionId, $ratePolicyFrozen, $ratePolicyCapturedAt);
+    }
+
+    /**
+     * @param  list<array{key: string, basis_minor: int, type: CommissionType, value: int, rule_id: string|null}>  $lines
+     */
+    private static function hasAmbiguousMixedRates(array $lines): bool
+    {
+        $rates = [];
+        $fixedKeys = [];
+
+        foreach ($lines as $line) {
+            $rates[$line['type']->value . ':' . $line['value']] = true;
+
+            if ($line['type'] === CommissionType::Fixed) {
+                $fixedKeys[$line['rule_id'] ?? '__default__'] = true;
+            }
+        }
+
+        return count($rates) > 1 || count($fixedKeys) > 1;
     }
 
     private static function percentage(int $value, BigInteger $amount): BigInteger

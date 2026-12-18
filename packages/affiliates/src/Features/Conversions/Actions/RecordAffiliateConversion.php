@@ -1199,7 +1199,9 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
                     'sku' => $line['sku'] ?? null,
                     'purchasable_type' => $line['purchasable_type'] ?? null,
                     'purchasable_id' => $line['purchasable_id'] ?? null,
+                    'product_id' => $line['purchasable_id'] ?? null,
                     'category' => $line['category'] ?? null,
+                    'category_id' => $line['category'] ?? null,
                 ],
             ];
         }
