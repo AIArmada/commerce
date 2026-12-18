@@ -37,7 +37,7 @@ final class OfferMetricsQuery
         }
 
         $ids = array_map(static fn (OfferRecord $offer): string => $offer->id, $offers);
-        $linkTotals = $this->attribution->offerLinkTotals($ids);
+        $linkClicks = $this->attribution->offerLinkClicksSince($ids, $since);
         $legMetrics = $this->ledger->offerConversionMetrics($ids, $since);
         $scores = [];
         $offersById = [];
@@ -47,7 +47,7 @@ final class OfferMetricsQuery
         }
 
         foreach ($ids as $id) {
-            $clicks = $linkTotals[$id]['clicks'] ?? 0;
+            $clicks = $linkClicks[$id] ?? 0;
             $value = $sort === 'epc'
                 ? $this->convertedPayout($legMetrics[$id]['payout_by_currency'] ?? [], $offersById[$id])
                 : ($legMetrics[$id]['conversions'] ?? 0);
@@ -71,18 +71,18 @@ final class OfferMetricsQuery
         $since = CarbonImmutable::now()->subDays($windowDays);
         $offerIds = array_map(static fn (OfferRecord $offer): string => $offer->id, $offers);
 
-        $linkTotals = $this->attribution->offerLinkTotals($offerIds);
+        $linkClicks = $this->attribution->offerLinkClicksSince($offerIds, $since);
         $legMetrics = $this->ledger->offerConversionMetrics($offerIds, $since);
+        $approvalHours = $this->enrollments->averageApprovalHoursForOffers($offerIds, $since);
 
         $metrics = [];
 
         foreach ($offers as $offer) {
-            $totals = $linkTotals[$offer->id] ?? ['clicks' => 0, 'conversions' => 0, 'revenue_minor' => 0];
             $legs = $legMetrics[$offer->id] ?? ['conversions' => 0, 'reversed' => 0, 'payout_by_currency' => [], 'revenue_by_currency' => []];
             $currency = $this->offerCurrency($offer);
             $payoutMinor = (int) ($legs['payout_by_currency'][$currency] ?? 0);
 
-            $clicks = $totals['clicks'];
+            $clicks = $linkClicks[$offer->id] ?? 0;
             $conversions = $legs['conversions'];
             $reversed = $legs['reversed'];
 
@@ -96,7 +96,7 @@ final class OfferMetricsQuery
                 conversionRate: self::rate($conversions, $clicks, 4),
                 reversalRate: $conversions > 0 ? round($reversed / $conversions, 4) : 0.0,
                 epcMinor: self::rate($payoutMinor, $clicks, 2),
-                avgApprovalHours: $this->enrollments->averageApprovalHoursForOffer($offer->id, $since),
+                avgApprovalHours: $approvalHours[$offer->id] ?? null,
                 currency: $currency,
             );
         }

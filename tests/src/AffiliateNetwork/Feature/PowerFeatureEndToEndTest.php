@@ -33,6 +33,8 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Queries\CreatorCommercialSummaryQuery;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\Links\Models\Link;
+use AIArmada\Links\Models\LinkClick;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\Event;
@@ -61,6 +63,21 @@ function powerOffer(array $attributes = []): AffiliateOffer
         'requires_approval' => false,
         'network_fee_bp' => null,
     ], $attributes));
+}
+
+function powerRecordedClicks(AffiliateOfferLink $link, int $count, ?CarbonImmutable $at = null, bool $isBot = false): void
+{
+    $tracked = Link::query()->withoutOwnerScope()->findOrFail($link->link_id);
+
+    for ($index = 0; $index < $count; $index++) {
+        LinkClick::create([
+            'link_id' => $tracked->id,
+            'subject_type' => $tracked->subject_type,
+            'subject_id' => $tracked->subject_id,
+            'occurred_at' => $at ?? CarbonImmutable::now(),
+            'is_bot' => $isBot,
+        ]);
+    }
 }
 
 function powerPost(AffiliateOffer $offer, Affiliate $affiliate, string $reference, int $revenue = 10000, array $extra = []): NetworkConversionLeg
@@ -442,6 +459,7 @@ describe('power feature: marketplace discovery and metrics', function (): void {
         $offer = powerOffer();
         $affiliate = powerAffiliate();
         $link = AffiliateOfferLink::factory()->forOffer($offer)->forAffiliateId((string) $affiliate->getKey())->withStats(10, 0, 0)->create();
+        powerRecordedClicks($link, 10);
 
         powerPost($offer, $affiliate, 'METRIC-1', 10000, ['link_id' => (string) $link->getKey(), 'link_code' => $link->link->slug]);
         $reversed = powerPost($offer, $affiliate, 'METRIC-2', 10000, ['link_id' => (string) $link->getKey(), 'link_code' => $link->link->slug]);
@@ -505,6 +523,36 @@ describe('power feature: marketplace discovery and metrics', function (): void {
             ->and($metrics->payoutMinor)->toBe(100)
             ->and($metrics->conversions)->toBe(2)
             ->and($metrics->currency)->toBe('MYR');
+    });
+
+    test('offer metrics count only timestamped human clicks inside the window', function (): void {
+        $offer = powerOffer();
+        $affiliate = powerAffiliate();
+        $link = AffiliateOfferLink::factory()->forOffer($offer)->forAffiliateId((string) $affiliate->getKey())->withStats(999, 0, 0)->create();
+
+        powerRecordedClicks($link, 3);
+        powerRecordedClicks($link, 2, CarbonImmutable::now()->subDays(60));
+        powerRecordedClicks($link, 1, null, true);
+
+        NetworkConversionLeg::factory()->forOffer($offer)->create([
+            'affiliate_id' => (string) $affiliate->getKey(),
+            'status' => LegStatus::Posted,
+            'revenue_minor' => 1000,
+            'revenue_currency' => 'MYR',
+            'commission_minor' => 200,
+            'commission_currency' => 'MYR',
+            'fee_minor' => 0,
+            'payout_minor' => 200,
+            'external_reference' => 'METRIC-CLICKS',
+            'occurred_at' => CarbonImmutable::now(),
+        ]);
+
+        $metrics = app(OfferMetricsQuery::class)->forOffer($offer->toRecord());
+
+        expect($metrics->clicks)->toBe(3)
+            ->and($metrics->conversions)->toBe(1)
+            ->and($metrics->conversionRate)->toEqual(0.3333)
+            ->and($metrics->epcMinor)->toEqual(66.67);
     });
 });
 
@@ -585,6 +633,7 @@ test('metric discovery ranks the complete eligible set and pages ties determinis
     $leader = powerOffer(['is_featured' => false, 'published_at' => now()->subDays(2)]);
     $affiliate = powerAffiliate();
     $link = AffiliateOfferLink::factory()->forOffer($leader)->forAffiliateId((string) $affiliate->getKey())->withStats(10, 0, 0)->create();
+    powerRecordedClicks($link, 10);
     powerPost($leader, $affiliate, 'DISCOVERY-LEADER', 10000, ['link_id' => (string) $link->getKey(), 'link_code' => $link->link->slug]);
 
     $query = app(OfferDiscoveryQuery::class);

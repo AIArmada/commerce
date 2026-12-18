@@ -7,6 +7,7 @@ namespace AIArmada\AffiliateNetwork\Features\Postbacks\Queries;
 use AIArmada\AffiliateNetwork\Data\NetworkLegSnapshot;
 use AIArmada\AffiliateNetwork\Data\PostbackDeliveryStatus;
 use AIArmada\AffiliateNetwork\Data\PostbackEventType;
+use AIArmada\AffiliateNetwork\Exceptions\PostbackDeliveryInProgress;
 use AIArmada\AffiliateNetwork\Features\Postbacks\Actions\ConfigureCreatorPostback;
 use AIArmada\AffiliateNetwork\Features\Postbacks\Actions\DeleteCreatorPostback;
 use AIArmada\AffiliateNetwork\Features\Postbacks\Actions\DeliverCreatorPostback;
@@ -35,22 +36,31 @@ final class EloquentPostbacksApi implements PostbacksApi
 
     public function retry(string $deliveryId): PostbackDeliveryStatus
     {
-        $delivery = CreatorPostbackDelivery::query()->whereKey($deliveryId)->first();
+        $connection = (new CreatorPostbackDelivery)->getConnection();
+        $maxAttempts = max(1, (int) config('affiliate-network.creator_postbacks.max_attempts', 3));
 
-        if ($delivery instanceof CreatorPostbackDelivery
-            && $delivery->status !== PostbackDeliveryStatus::Delivered
-            && ! $delivery->lease_expires_at?->isFuture()
-            && (int) $delivery->attempts >= max(1, (int) config('affiliate-network.creator_postbacks.max_attempts', 3))) {
-            $delivery->forceFill([
-                'status' => PostbackDeliveryStatus::Pending,
-                'attempts' => 0,
-                'attempt_token' => null,
-                'lease_expires_at' => null,
-                'last_error' => null,
-            ])->save();
+        $connection->transaction(function () use ($deliveryId, $maxAttempts): void {
+            $delivery = CreatorPostbackDelivery::query()->lockForUpdate()->whereKey($deliveryId)->first();
+
+            if ($delivery instanceof CreatorPostbackDelivery
+                && $delivery->status !== PostbackDeliveryStatus::Delivered
+                && ! $delivery->lease_expires_at?->isFuture()
+                && (int) $delivery->attempts >= $maxAttempts) {
+                $delivery->forceFill([
+                    'status' => PostbackDeliveryStatus::Pending,
+                    'attempts' => 0,
+                    'attempt_token' => null,
+                    'lease_expires_at' => null,
+                    'last_error' => null,
+                ])->save();
+            }
+        }, attempts: 3);
+
+        try {
+            return app(DeliverCreatorPostback::class)->execute($deliveryId)->status;
+        } catch (PostbackDeliveryInProgress) {
+            return CreatorPostbackDelivery::query()->whereKey($deliveryId)->first()?->status ?? PostbackDeliveryStatus::Pending;
         }
-
-        return app(DeliverCreatorPostback::class)->execute($deliveryId)->status;
     }
 
     public function enqueueForLeg(NetworkLegSnapshot $leg, PostbackEventType $eventType): int

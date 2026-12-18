@@ -24,6 +24,8 @@ use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
+use AIArmada\Links\Models\Link;
+use AIArmada\Links\Models\LinkClick;
 use AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filament\Resources\AffiliateOfferResource\Pages\CreateAffiliateOffer;
 use AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filament\Resources\AffiliateOfferResource\Pages\EditAffiliateOffer;
 use AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filament\Resources\AffiliateOfferResource\Schemas\AffiliateOfferForm;
@@ -648,10 +650,21 @@ describe('offer metrics and network stats', function (): void {
         $site = powerFeatureSite();
         $offer = AffiliateOffer::factory()->published()->forSite($site)->create(['currency' => 'MYR']);
 
-        AffiliateOfferLink::factory()->forOffer($offer)->forAffiliateId('metric-aff')->create([
+        $link = AffiliateOfferLink::factory()->forOffer($offer)->forAffiliateId('metric-aff')->create([
             'clicks' => 10,
             'conversions' => 2,
         ]);
+        $tracked = Link::query()->withoutOwnerScope()->findOrFail($link->link_id);
+
+        for ($index = 0; $index < 10; $index++) {
+            LinkClick::create([
+                'link_id' => $tracked->id,
+                'subject_type' => $tracked->subject_type,
+                'subject_id' => $tracked->subject_id,
+                'occurred_at' => CarbonImmutable::now(),
+                'is_bot' => false,
+            ]);
+        }
 
         NetworkConversionLeg::factory()->forOffer($offer)->create([
             'status' => LegStatus::Posted,

@@ -222,6 +222,11 @@ it('refuses statement generation for another owner or explicit global context', 
     $merchant = User::factory()->create();
     $other = User::factory()->create();
     $site = OwnerContext::withOwner($merchant, fn (): AffiliateSite => AffiliateSite::factory()->verified()->forOwner($merchant)->create());
+    $leg = OwnerContext::withOwner($merchant, function () use ($site): NetworkConversionLeg {
+        $offer = AffiliateOffer::factory()->published()->forSite($site)->create();
+
+        return NetworkConversionLeg::factory()->forOffer($offer)->create();
+    });
 
     $generate = fn (): MerchantStatement => app(GenerateMerchantStatement::class)->execute(
         (string) $site->getKey(),
@@ -239,5 +244,6 @@ it('refuses statement generation for another owner or explicit global context', 
     $statement = OwnerContext::withOwner($merchant, $generate);
 
     expect($statement->site_id)->toBe($site->getKey())
+        ->and($leg->fresh()->statement_id)->toBe($statement->getKey())
         ->and(MerchantStatement::query()->withoutOwnerScope()->where('site_id', $site->getKey())->count())->toBe(1);
 });

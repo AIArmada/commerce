@@ -140,19 +140,14 @@ final class LockMaturedLegs
             $this->fulfillIfEligible((string) $leg->getKey());
             $leg->refresh();
 
-            return $leg->toSnapshot();
+            $finalSnapshot = $leg->toSnapshot();
+
+            event(new ConversionLocked($finalSnapshot));
+
+            return $finalSnapshot;
         });
 
-        if ($snapshot === null) {
-            return null;
-        }
-
-        $fresh = NetworkConversionLeg::query()->withoutGlobalScopes()->whereKey($snapshot->id)->first();
-        $finalSnapshot = $fresh instanceof NetworkConversionLeg ? $fresh->toSnapshot() : $snapshot;
-
-        event(new ConversionLocked($finalSnapshot));
-
-        return $snapshot->id;
+        return $snapshot?->id;
     }
 
     private function fulfillIfEligible(string $legId): void

@@ -8,8 +8,10 @@ use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Data\PostbackDeliveryStatus;
 use AIArmada\AffiliateNetwork\Data\PostbackEventType;
 use AIArmada\AffiliateNetwork\Drivers\HttpCreatorPostbackDriver;
+use AIArmada\AffiliateNetwork\Events\ConversionLocked;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\LockMaturedLegs;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\PostConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Postbacks\Actions\ConfigureCreatorPostback;
@@ -23,6 +25,9 @@ use AIArmada\AffiliateNetwork\Features\Postbacks\Models\CreatorPostbackEndpoint;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\CommerceSupport\Support\PublicHttpUrlGuard;
+use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Queue\Job as JobContract;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
 
 final class RecordingPostbackTransport implements CreatorPostbackTransport
@@ -426,6 +431,8 @@ test('configuration rejects an unknown offer reference', function (): void {
 
 describe('creator postback queue recovery', function (): void {
     test('the delivery job defers to an active lease instead of burning retries', function (): void {
+        Queue::fake();
+
         $endpoint = CreatorPostbackEndpoint::factory()->create(['is_active' => true]);
         $delivery = CreatorPostbackDelivery::factory()->forEndpoint($endpoint)->create([
             'status' => PostbackDeliveryStatus::Pending,
@@ -437,12 +444,20 @@ describe('creator postback queue recovery', function (): void {
         $transport = new RecordingPostbackTransport;
         app()->instance(CreatorPostbackTransport::class, $transport);
 
-        (new DeliverCreatorPostbackJob((string) $delivery->getKey()))->handle(app(DeliverCreatorPostback::class));
+        $queueJob = Mockery::mock(JobContract::class);
+        $queueJob->shouldReceive('delete')->once()->andReturnTrue();
+
+        $job = new DeliverCreatorPostbackJob((string) $delivery->getKey());
+        $job->setJob($queueJob);
+        $job->handle(app(DeliverCreatorPostback::class));
 
         expect($transport->sent)->toBe([])
             ->and($delivery->fresh()->status)->toBe(PostbackDeliveryStatus::Pending)
             ->and($delivery->fresh()->attempts)->toBe(1)
-            ->and((new DeliverCreatorPostbackJob((string) $delivery->getKey()))->tries)->toBeGreaterThan(3);
+            ->and($job->tries)->toBe(3);
+
+        Queue::assertPushed(DeliverCreatorPostbackJob::class, fn (DeliverCreatorPostbackJob $pushed): bool => $pushed->deliveryId === (string) $delivery->getKey());
+        Queue::assertPushedTimes(DeliverCreatorPostbackJob::class, 1);
     });
 
     test('manual retry revives a delivery whose attempts were exhausted', function (): void {
@@ -459,5 +474,81 @@ describe('creator postback queue recovery', function (): void {
         expect(app(PostbacksApi::class)->retry((string) $delivery->getKey()))->toBe(PostbackDeliveryStatus::Delivered)
             ->and($transport->sent)->toHaveCount(1)
             ->and($delivery->fresh()->status)->toBe(PostbackDeliveryStatus::Delivered);
+    });
+
+    test('manual retry does not reset or claim a delivery under an active lease', function (): void {
+        $endpoint = CreatorPostbackEndpoint::factory()->create(['is_active' => true]);
+        $token = (string) Str::uuid();
+        $delivery = CreatorPostbackDelivery::factory()->forEndpoint($endpoint)->create([
+            'status' => PostbackDeliveryStatus::Failed,
+            'attempts' => 3,
+            'attempt_token' => $token,
+            'lease_expires_at' => now()->addMinutes(5),
+            'last_error' => 'transport_failed',
+        ]);
+
+        $transport = new RecordingPostbackTransport;
+        app()->instance(CreatorPostbackTransport::class, $transport);
+
+        expect(app(PostbacksApi::class)->retry((string) $delivery->getKey()))->toBe(PostbackDeliveryStatus::Failed)
+            ->and($transport->sent)->toBe([])
+            ->and($delivery->fresh()->attempts)->toBe(3)
+            ->and($delivery->fresh()->attempt_token)->toBe($token);
+    });
+
+    test('a ConversionLocked listener failure rolls the maturity lock back for scheduler retry', function (): void {
+        Queue::fake();
+
+        $affiliate = postbackAffiliate();
+        $site = AffiliateSite::factory()->verified()->create(['domain' => 'pb-lock-' . uniqid() . '.example']);
+        $offer = AffiliateOffer::factory()->published()->forSite($site)->create([
+            'rate_base_bp' => 1000,
+            'network_fee_bp' => null,
+            'currency' => 'MYR',
+            'requires_approval' => false,
+            'locking_days' => 7,
+        ]);
+
+        app(ConfigureCreatorPostback::class)->execute((string) $affiliate->getKey(), [
+            'url_template' => 'https://creator.example/pb?leg={leg_id}',
+            'http_method' => 'GET',
+            'events' => [PostbackEventType::ConversionLocked->value],
+        ]);
+
+        $leg = app(PostConversionLeg::class)->execute(
+            offerId: (string) $offer->getKey(),
+            affiliateId: (string) $affiliate->getKey(),
+            revenueMinor: 10000,
+            currency: 'MYR',
+            externalReference: 'LOCK-POSTBACK-1',
+            externalCommission: externalNetworkCommission((string) $offer->getKey(), 'LOCK-POSTBACK-1', 1000, 'MYR'),
+        );
+
+        expect($leg->status)->toBe(LegStatus::Pending);
+
+        $failListener = true;
+        Event::listen(ConversionLocked::class, function () use (&$failListener): void {
+            if ($failListener) {
+                throw new RuntimeException('Postback enqueue interrupted.');
+            }
+        });
+
+        $asOf = CarbonImmutable::now()->addDays(8);
+
+        expect(fn () => CarbonImmutable::withTestNow($asOf, fn (): array => app(LockMaturedLegs::class)->execute($asOf)))
+            ->toThrow(RuntimeException::class, 'Maturity locking failed for 1 leg(s)')
+            ->and($leg->fresh()->status)->toBe(LegStatus::Pending)
+            ->and(CreatorPostbackDelivery::query()->count())->toBe(0);
+
+        $failListener = false;
+
+        $locked = CarbonImmutable::withTestNow($asOf, fn (): array => app(LockMaturedLegs::class)->execute($asOf));
+
+        expect($locked)->toContain((string) $leg->getKey())
+            ->and($leg->fresh()->status)->toBe(LegStatus::Posted)
+            ->and(CreatorPostbackDelivery::query()->sole()->status)->toBe(PostbackDeliveryStatus::Pending)
+            ->and(CreatorPostbackDelivery::query()->sole()->event_type)->toBe(PostbackEventType::ConversionLocked->value);
+
+        Queue::assertPushedTimes(DeliverCreatorPostbackJob::class, 1);
     });
 });

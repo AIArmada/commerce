@@ -266,7 +266,13 @@ match. Overlapping retries do not call the transport concurrently, and a stale
 worker cannot overwrite a newer attempt. The transport call runs outside the
 database transaction. Attempts are counted once per claimed send and stored
 errors are sanitized; delivery is at-least-once from the network's perspective,
-not an external exactly-once guarantee.
+not an external exactly-once guarantee. A queued job that finds a live lease
+dispatches a fresh delayed replacement job and deletes itself rather than
+releasing in place, so lease contention never consumes the job's delivery tries
+(`tries` equals `creator_postbacks.max_attempts`). Manual retry rechecks the
+delivery under a row lock before reviving exhausted attempts, so it cannot
+clear an attempt token or lease claimed concurrently; under a live lease it
+returns the current status without resetting or sending.
 
 ## Merchant SDK (`aiarmada/affiliates`)
 

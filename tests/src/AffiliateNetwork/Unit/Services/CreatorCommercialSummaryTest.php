@@ -54,6 +54,29 @@ describe('CreatorCommercialSummaryQuery', function (): void {
             ->and(app(CreatorCommercialSummaryQuery::class)->for('bal-nobody'))->toBe([]);
     });
 
+    test('commercial outcomes span chunk boundaries without dropping or duplicating roots', function (): void {
+        $site = AffiliateSite::factory()->verified()->create();
+        $offer = AffiliateOffer::factory()->published()->forSite($site)->create();
+
+        NetworkConversionLeg::factory()->count(501)->forOffer($offer)->create([
+            'affiliate_id' => 'chunk-aff',
+            'status' => LegStatus::Posted,
+            'commission_currency' => 'MYR',
+            'payout_minor' => 10,
+        ]);
+
+        $query = app(CreatorCommercialSummaryQuery::class);
+        $summary = $query->for('chunk-aff')['MYR'];
+        $statement = $query->statementForPeriod('chunk-aff', 'MYR', CarbonImmutable::now()->subDay(), CarbonImmutable::now()->addDay());
+
+        expect($summary->unfulfilledMinor)->toBe(5010)
+            ->and($summary->outstandingMinor)->toBe(5010)
+            ->and($query->obligations('chunk-aff', 'MYR'))->toHaveCount(501)
+            ->and($statement->earnedMinor)->toBe(5010)
+            ->and($statement->closingOutstandingMinor)->toBe(5010)
+            ->and($statement->obligations)->toHaveCount(501);
+    });
+
     test('provisional and superseded legs do not contribute to outstanding outcomes', function (): void {
         NetworkConversionLeg::factory()->create([
             'affiliate_id' => 'bal-aff-2',
