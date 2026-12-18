@@ -332,7 +332,7 @@ final readonly class CommissionLineSchedule
             $shares[$order[$i]] = $shares[$order[$i]]->plus(1);
         }
 
-        return array_map(static fn (BigInteger $share): int => $share->toInt(), $shares);
+        return array_values(array_map(static fn (BigInteger $share): int => $share->toInt(), $shares));
     }
 
     private static function assertValidBounds(int $minimum, ?int $maximum): void

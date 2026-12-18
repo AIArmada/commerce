@@ -29,17 +29,7 @@ final readonly class CommissionSchedule
             throw new InvalidArgumentException('Accepted commission bounds are invalid.');
         }
 
-        if (! array_is_list($this->promotions)) {
-            throw new InvalidArgumentException('Accepted promotion terms are invalid.');
-        }
-
-        foreach ($this->promotions as $promotion) {
-            if (! is_array($promotion) || count($promotion) !== 2
-                || ! in_array($promotion['type'] ?? null, self::PROMOTION_TYPES, true)
-                || ! is_int($promotion['value'] ?? null)) {
-                throw new InvalidArgumentException('Accepted promotion terms are invalid.');
-            }
-        }
+        self::assertValidPromotions($this->promotions);
 
         if (($this->originalBasisMinor === null) !== ($this->originalRevenueMinor === null)
             || ($this->originalBasisMinor !== null && $this->originalBasisMinor < 0)
@@ -172,6 +162,22 @@ final readonly class CommissionSchedule
         }
 
         return new self($defaultTypeEnum, $defaultValue, $baseTypeEnum, $baseValue, $tier, $bonuses, $minimum, $maximum, $originalBasis, $originalRevenue);
+    }
+
+    /** @param array<mixed> $promotions */
+    private static function assertValidPromotions(array $promotions): void
+    {
+        if (! array_is_list($promotions)) {
+            throw new InvalidArgumentException('Accepted promotion terms are invalid.');
+        }
+
+        foreach ($promotions as $promotion) {
+            if (! is_array($promotion) || count($promotion) !== 2
+                || ! in_array($promotion['type'] ?? null, self::PROMOTION_TYPES, true)
+                || ! is_int($promotion['value'] ?? null)) {
+                throw new InvalidArgumentException('Accepted promotion terms are invalid.');
+            }
+        }
     }
 
     private function lineSchedule(int $basisMinor, ?int $originalRevenueMinor = null): CommissionLineSchedule

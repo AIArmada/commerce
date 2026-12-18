@@ -251,7 +251,7 @@ final readonly class ReadConversionDecision implements ConversionDecisionReader
 
         if ($sum !== $final) {
             if ($sum > 0) {
-                $subtotals = MinorApportioner::apportionWeightedTotals(array_map(static fn (int $subtotal): float => $final * $subtotal / $sum, $subtotals));
+                $subtotals = MinorApportioner::apportionWeightedTotals(array_values(array_map(static fn (int $subtotal): float => $final * $subtotal / $sum, $subtotals)));
             } else {
                 $subtotals = array_fill(0, count($weights), 0);
                 $largest = null;
@@ -271,7 +271,7 @@ final readonly class ReadConversionDecision implements ConversionDecisionReader
         }
 
         foreach ($subtotals as $index => $subtotal) {
-            if (! is_int($subtotal) || ($lines[$index]['commission_minor'] ?? null) !== $subtotal) {
+            if (($lines[$index]['commission_minor'] ?? null) !== $subtotal) {
                 return null;
             }
         }
