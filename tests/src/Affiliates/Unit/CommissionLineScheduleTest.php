@@ -223,23 +223,57 @@ it('rejects tampered or missing accepted line terms', function (): void {
     };
 
     $cases = [
-        $tampered(static function (array &$terms): void { unset($terms['mode']); }),
-        $tampered(static function (array &$terms): void { $terms['mode'] = 'aggregate'; }),
-        $tampered(static function (array &$terms): void { unset($terms['lines']); }),
-        $tampered(static function (array &$terms): void { $terms['lines'][0]['basis_minor'] = -1; }),
-        $tampered(static function (array &$terms): void { $terms['lines'][0]['basis_minor'] = '10000'; }),
-        $tampered(static function (array &$terms): void { $terms['lines'][0]['commission_type'] = 'bogus'; }),
-        $tampered(static function (array &$terms): void { $terms['lines'][0]['commission_value'] = 10.5; }),
-        $tampered(static function (array &$terms): void { unset($terms['lines'][0]['rule_id']); }),
-        $tampered(static function (array &$terms): void { $terms['lines'][1]['key'] = $terms['lines'][0]['key']; }),
-        $tampered(static function (array &$terms): void { $terms['promotions'] = [['type' => 'bogus', 'value' => 1]]; }),
-        $tampered(static function (array &$terms): void { $terms['promotions'] = [['type' => 'flat', 'value' => '100']]; }),
-        $tampered(static function (array &$terms): void { $terms['minimum'] = -1; }),
-        $tampered(static function (array &$terms): void { $terms['maximum'] = -5; }),
-        $tampered(static function (array &$terms): void { $terms['default_value'] = '1000'; }),
-        $tampered(static function (array &$terms): void { $terms['tier_rate'] = '1500'; }),
-        $tampered(static function (array &$terms): void { unset($terms['maximum']); }),
-        $tampered(static function (array &$terms): void { $terms['original_revenue_minor'] = '31000'; }),
+        $tampered(static function (array &$terms): void {
+            unset($terms['mode']);
+        }),
+        $tampered(static function (array &$terms): void {
+            $terms['mode'] = 'aggregate';
+        }),
+        $tampered(static function (array &$terms): void {
+            unset($terms['lines']);
+        }),
+        $tampered(static function (array &$terms): void {
+            $terms['lines'][0]['basis_minor'] = -1;
+        }),
+        $tampered(static function (array &$terms): void {
+            $terms['lines'][0]['basis_minor'] = '10000';
+        }),
+        $tampered(static function (array &$terms): void {
+            $terms['lines'][0]['commission_type'] = 'bogus';
+        }),
+        $tampered(static function (array &$terms): void {
+            $terms['lines'][0]['commission_value'] = 10.5;
+        }),
+        $tampered(static function (array &$terms): void {
+            unset($terms['lines'][0]['rule_id']);
+        }),
+        $tampered(static function (array &$terms): void {
+            $terms['lines'][1]['key'] = $terms['lines'][0]['key'];
+        }),
+        $tampered(static function (array &$terms): void {
+            $terms['promotions'] = [['type' => 'bogus', 'value' => 1]];
+        }),
+        $tampered(static function (array &$terms): void {
+            $terms['promotions'] = [['type' => 'flat', 'value' => '100']];
+        }),
+        $tampered(static function (array &$terms): void {
+            $terms['minimum'] = -1;
+        }),
+        $tampered(static function (array &$terms): void {
+            $terms['maximum'] = -5;
+        }),
+        $tampered(static function (array &$terms): void {
+            $terms['default_value'] = '1000';
+        }),
+        $tampered(static function (array &$terms): void {
+            $terms['tier_rate'] = '1500';
+        }),
+        $tampered(static function (array &$terms): void {
+            unset($terms['maximum']);
+        }),
+        $tampered(static function (array &$terms): void {
+            $terms['original_revenue_minor'] = '31000';
+        }),
     ];
 
     foreach ($cases as $terms) {
