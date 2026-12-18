@@ -219,7 +219,20 @@ it('refuses statement generation for another owner or explicit global context', 
     $other = User::factory()->create();
     $site = OwnerContext::withOwner($merchant, fn (): AffiliateSite => AffiliateSite::factory()->verified()->forOwner($merchant)->create());
     $offer = AffiliateOffer::factory()->published()->forSite($site)->create();
-    NetworkConversionLeg::factory()->forOffer($offer)->create();
+    $affiliate = Affiliate::forceCreate([
+        'code' => 'STMT' . uniqid(),
+        'handle' => 'statement-' . uniqid(),
+        'name' => 'Statement owner affiliate',
+        'status' => 'active',
+        'commission_type' => 'percentage',
+        'commission_rate' => 1000,
+        'currency' => 'MYR',
+        'owner_type' => $merchant->getMorphClass(),
+        'owner_id' => (string) $merchant->getKey(),
+    ]);
+    $leg = NetworkConversionLeg::factory()->forOffer($offer)->create([
+        'affiliate_id' => (string) $affiliate->getKey(),
+    ]);
 
     config([
         'affiliate-network.owner.enabled' => true,
@@ -242,5 +255,6 @@ it('refuses statement generation for another owner or explicit global context', 
     $statement = OwnerContext::withOwner($merchant, $generate);
 
     expect($statement->site_id)->toBe($site->getKey())
+        ->and($leg->fresh()->statement_id)->toBe($statement->getKey())
         ->and(MerchantStatement::query()->withoutOwnerScope()->where('site_id', $site->getKey())->count())->toBe(1);
 });

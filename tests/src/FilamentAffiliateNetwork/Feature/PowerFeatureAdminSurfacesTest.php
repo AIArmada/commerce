@@ -41,6 +41,8 @@ use AIArmada\FilamentAffiliateNetwork\Features\Postbacks\EntryPoints\Filament\Re
 use AIArmada\FilamentAffiliateNetwork\Features\Sites\EntryPoints\Filament\Resources\AffiliateSiteResource;
 use AIArmada\FilamentAffiliateNetwork\Features\Sites\EntryPoints\Filament\Resources\AffiliateSiteResource\RelationManagers\StatementsRelationManager;
 use AIArmada\FilamentAffiliateNetwork\Features\Sites\EntryPoints\Filament\Resources\AffiliateSiteResource\Tables\AffiliateSitesTable;
+use AIArmada\Links\Models\Link;
+use AIArmada\Links\Models\LinkClick;
 use Carbon\CarbonImmutable;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Repeater;
@@ -648,10 +650,21 @@ describe('offer metrics and network stats', function (): void {
         $site = powerFeatureSite();
         $offer = AffiliateOffer::factory()->published()->forSite($site)->create(['currency' => 'MYR']);
 
-        AffiliateOfferLink::factory()->forOffer($offer)->forAffiliateId('metric-aff')->create([
+        $link = AffiliateOfferLink::factory()->forOffer($offer)->forAffiliateId('metric-aff')->create([
             'clicks' => 10,
             'conversions' => 2,
         ]);
+        $tracked = Link::query()->withoutOwnerScope()->findOrFail($link->link_id);
+
+        for ($index = 0; $index < 10; $index++) {
+            LinkClick::create([
+                'link_id' => $tracked->id,
+                'subject_type' => $tracked->subject_type,
+                'subject_id' => $tracked->subject_id,
+                'occurred_at' => CarbonImmutable::now(),
+                'is_bot' => false,
+            ]);
+        }
 
         NetworkConversionLeg::factory()->forOffer($offer)->create([
             'status' => LegStatus::Posted,

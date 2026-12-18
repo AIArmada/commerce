@@ -13,12 +13,14 @@ use AIArmada\AffiliateNetwork\Data\SettlementStatus;
 use AIArmada\AffiliateNetwork\Events\ConversionLocked;
 use AIArmada\AffiliateNetwork\Exceptions\CapExceededException;
 use AIArmada\AffiliateNetwork\Exceptions\RestrictionViolatedException;
+use AIArmada\AffiliateNetwork\Features\Attribution\Api\AttributionApi;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOfferCategory;
 use AIArmada\AffiliateNetwork\Features\Catalog\Queries\EvaluateOfferRestrictions;
 use AIArmada\AffiliateNetwork\Features\Catalog\Queries\OfferDiscoveryQuery;
 use AIArmada\AffiliateNetwork\Features\Catalog\Queries\OfferMetricsQuery;
+use AIArmada\AffiliateNetwork\Features\Enrollment\Api\EnrollmentApi;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\AdjustConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\CheckOfferCaps;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\FulfillConversionLeg;
@@ -29,13 +31,19 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Actions\PostConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\RecordMerchantPayment;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\ReverseConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\VoidMerchantStatement;
+use AIArmada\AffiliateNetwork\Features\Ledger\Api\LedgerApi;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Queries\CreatorCommercialSummaryQuery;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\CommerceSupport\Contracts\ExchangeRateProvider;
+use AIArmada\CommerceSupport\Support\CurrencyConverter;
+use AIArmada\Links\Models\Link;
+use AIArmada\Links\Models\LinkClick;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Str;
 
 function powerAffiliate(): Affiliate
 {
@@ -61,6 +69,21 @@ function powerOffer(array $attributes = []): AffiliateOffer
         'requires_approval' => false,
         'network_fee_bp' => null,
     ], $attributes));
+}
+
+function powerRecordedClicks(AffiliateOfferLink $link, int $count, ?CarbonImmutable $at = null, bool $isBot = false): void
+{
+    $tracked = Link::query()->withoutOwnerScope()->findOrFail($link->link_id);
+
+    for ($index = 0; $index < $count; $index++) {
+        LinkClick::create([
+            'link_id' => $tracked->id,
+            'subject_type' => $tracked->subject_type,
+            'subject_id' => $tracked->subject_id,
+            'occurred_at' => $at ?? CarbonImmutable::now(),
+            'is_bot' => $isBot,
+        ]);
+    }
 }
 
 function powerPost(AffiliateOffer $offer, Affiliate $affiliate, string $reference, int $revenue = 10000, array $extra = []): NetworkConversionLeg
@@ -442,6 +465,7 @@ describe('power feature: marketplace discovery and metrics', function (): void {
         $offer = powerOffer();
         $affiliate = powerAffiliate();
         $link = AffiliateOfferLink::factory()->forOffer($offer)->forAffiliateId((string) $affiliate->getKey())->withStats(10, 0, 0)->create();
+        powerRecordedClicks($link, 10);
 
         powerPost($offer, $affiliate, 'METRIC-1', 10000, ['link_id' => (string) $link->getKey(), 'link_code' => $link->link->slug]);
         $reversed = powerPost($offer, $affiliate, 'METRIC-2', 10000, ['link_id' => (string) $link->getKey(), 'link_code' => $link->link->slug]);
@@ -505,6 +529,115 @@ describe('power feature: marketplace discovery and metrics', function (): void {
             ->and($metrics->payoutMinor)->toBe(100)
             ->and($metrics->conversions)->toBe(2)
             ->and($metrics->currency)->toBe('MYR');
+    });
+
+    test('offer metrics count only timestamped human clicks inside the window', function (): void {
+        $offer = powerOffer();
+        $affiliate = powerAffiliate();
+        $link = AffiliateOfferLink::factory()->forOffer($offer)->forAffiliateId((string) $affiliate->getKey())->withStats(999, 0, 0)->create();
+
+        powerRecordedClicks($link, 3);
+        powerRecordedClicks($link, 2, CarbonImmutable::now()->subDays(60));
+        powerRecordedClicks($link, 1, null, true);
+
+        NetworkConversionLeg::factory()->forOffer($offer)->create([
+            'affiliate_id' => (string) $affiliate->getKey(),
+            'status' => LegStatus::Posted,
+            'revenue_minor' => 1000,
+            'revenue_currency' => 'MYR',
+            'commission_minor' => 200,
+            'commission_currency' => 'MYR',
+            'fee_minor' => 0,
+            'payout_minor' => 200,
+            'external_reference' => 'METRIC-CLICKS',
+            'occurred_at' => CarbonImmutable::now(),
+        ]);
+
+        $metrics = app(OfferMetricsQuery::class)->forOffer($offer->toRecord());
+
+        expect($metrics->clicks)->toBe(3)
+            ->and($metrics->conversions)->toBe(1)
+            ->and($metrics->conversionRate)->toEqual(0.3333)
+            ->and($metrics->epcMinor)->toEqual(66.67);
+    });
+
+    test('offer metrics count managed canonical link clicks by tracked subject identity', function (): void {
+        $offer = powerOffer();
+        $affiliate = powerAffiliate();
+        $link = AffiliateOfferLink::factory()->forOffer($offer)->forAffiliateId((string) $affiliate->getKey())->withStats(0, 0, 0)->create();
+
+        $canonicalId = (string) Str::uuid();
+        $tracked = Link::query()->withoutOwnerScope()->findOrFail($link->link_id);
+        $tracked->forceFill(['subject_type' => 'managed-tracking-link', 'subject_id' => $canonicalId])->save();
+        $link->forceFill(['canonical_tracking_link_id' => $canonicalId])->save();
+
+        for ($index = 0; $index < 2; $index++) {
+            LinkClick::create([
+                'link_id' => $tracked->id,
+                'subject_type' => 'managed-tracking-link',
+                'subject_id' => $canonicalId,
+                'occurred_at' => CarbonImmutable::now(),
+                'is_bot' => false,
+            ]);
+        }
+
+        LinkClick::create([
+            'link_id' => $tracked->id,
+            'subject_type' => 'bogus-subject',
+            'subject_id' => $canonicalId,
+            'occurred_at' => CarbonImmutable::now(),
+            'is_bot' => false,
+        ]);
+
+        LinkClick::create([
+            'link_id' => $tracked->id,
+            'subject_type' => 'managed-tracking-link',
+            'subject_id' => (string) Str::uuid(),
+            'occurred_at' => CarbonImmutable::now(),
+            'is_bot' => false,
+        ]);
+
+        $metrics = app(OfferMetricsQuery::class)->forOffer($offer->toRecord());
+
+        expect($metrics->clicks)->toBe(2);
+    });
+
+    test('offer metrics epc ranking converts payout in every currency', function (): void {
+        $offer = powerOffer();
+        $affiliate = powerAffiliate();
+        $link = AffiliateOfferLink::factory()->forOffer($offer)->forAffiliateId((string) $affiliate->getKey())->withStats(0, 0, 0)->create();
+        powerRecordedClicks($link, 10);
+
+        foreach ([['MYR', 1000, 'EPC-MYR'], ['USD', 10000, 'EPC-USD'], ['SGD', 5000, 'EPC-SGD']] as [$currency, $payoutMinor, $reference]) {
+            NetworkConversionLeg::factory()->forOffer($offer)->create([
+                'affiliate_id' => (string) $affiliate->getKey(),
+                'status' => LegStatus::Posted,
+                'revenue_minor' => $payoutMinor * 10,
+                'revenue_currency' => $currency,
+                'commission_minor' => $payoutMinor,
+                'commission_currency' => $currency,
+                'fee_minor' => 0,
+                'payout_minor' => $payoutMinor,
+                'external_reference' => $reference,
+                'occurred_at' => CarbonImmutable::now(),
+            ]);
+        }
+
+        $rates = Mockery::mock(ExchangeRateProvider::class);
+        $rates->shouldReceive('rate')->with('USD', 'MYR', Mockery::any())->andReturn(4.0);
+        $rates->shouldReceive('rate')->with(Mockery::on(static fn (string $from): bool => $from !== 'USD'), 'MYR', Mockery::any())->andReturnNull();
+        $converter = new CurrencyConverter($rates);
+
+        $query = new OfferMetricsQuery(
+            app(AttributionApi::class),
+            app(LedgerApi::class),
+            app(EnrollmentApi::class),
+            $converter,
+        );
+
+        $scores = $query->rankingScores([$offer->toRecord()], 'epc', CarbonImmutable::now()->subDays(30));
+
+        expect($scores[$offer->id] ?? null)->toBe(4100.0);
     });
 });
 
@@ -585,6 +718,7 @@ test('metric discovery ranks the complete eligible set and pages ties determinis
     $leader = powerOffer(['is_featured' => false, 'published_at' => now()->subDays(2)]);
     $affiliate = powerAffiliate();
     $link = AffiliateOfferLink::factory()->forOffer($leader)->forAffiliateId((string) $affiliate->getKey())->withStats(10, 0, 0)->create();
+    powerRecordedClicks($link, 10);
     powerPost($leader, $affiliate, 'DISCOVERY-LEADER', 10000, ['link_id' => (string) $link->getKey(), 'link_code' => $link->link->slug]);
 
     $query = app(OfferDiscoveryQuery::class);

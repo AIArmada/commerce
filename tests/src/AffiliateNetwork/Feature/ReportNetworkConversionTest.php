@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\AffiliateNetwork\Contracts\ExternalServiceEvidenceVerifier;
 use AIArmada\AffiliateNetwork\Contracts\ProgramAttributionAuthority;
+use AIArmada\AffiliateNetwork\Data\CommercialEventIdentity;
 use AIArmada\AffiliateNetwork\Data\ExternalServiceSubject;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Data\PayoutOperator;
@@ -57,6 +58,7 @@ use AIArmada\Links\Models\LinkClick;
 use AIArmada\Orders\Events\CommissionAttributionRequired;
 use AIArmada\Orders\Models\Order;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -348,7 +350,9 @@ describe('ReportNetworkConversionController', function (): void {
             ->and($alias['duplicate'])->toBeTrue()
             ->and($alias['conversion']['id'])->toBe($finalized->id)
             ->and(NetworkConversionLeg::query()->count())->toBe(1)
-            ->and(AffiliateConversion::query()->exists())->toBeFalse();
+            ->and(AffiliateConversion::query()->exists())->toBeFalse()
+            ->and(reportConversion([...$payload, 'external_reference' => 'CHECKOUT-LEG-ALIAS', 'sub_id' => 'changed-sub'], 'site-secret')->getStatusCode())->toBe(409)
+            ->and(NetworkConversionLeg::query()->count())->toBe(1);
     });
 
     test('registration-line entitlement cannot be replaced by native order or remote network attribution', function (): void {
@@ -1393,6 +1397,52 @@ describe('merchant ingestion recovery and isolation', function (): void {
 
         expect(reportConversion($payload, 'site-secret')->getData(true)['duplicate'])->toBeFalse()
             ->and(reportConversion(array_merge($payload, ['sub_id' => 'other']), 'site-secret')->getStatusCode())->toBe(409)
+            ->and(NetworkConversionLeg::query()->count())->toBe(1);
+    });
+
+    test('a concurrent locked replay compares recorded sub-ids instead of treating replay sub-ids as absent', function (): void {
+        [$site, $offer, $affiliate] = postbackFixtures('locked-replay-sub.example');
+        $occurredAt = CarbonImmutable::now()->startOfSecond();
+        $table = (new NetworkConversionLeg)->getTable();
+        $inserted = false;
+        $insertedId = null;
+
+        Event::listen(QueryExecuted::class, function (QueryExecuted $event) use (&$inserted, &$insertedId, $affiliate, $offer, $occurredAt, $site, $table): void {
+            if ($inserted || ! str_starts_with($event->sql, 'select') || ! str_contains($event->sql, $table) || ! str_contains($event->sql, 'idempotency_key')) {
+                return;
+            }
+
+            $inserted = true;
+            $insertedId = (string) NetworkConversionLeg::factory()->forOffer($offer)->create([
+                'affiliate_id' => (string) $affiliate->getKey(),
+                'site_id' => $site->id,
+                'external_reference' => 'ORDER-LOCKED-REPLAY',
+                'event_type' => 'purchase',
+                'idempotency_key' => CommercialEventIdentity::key((string) $site->id, 'ORDER-LOCKED-REPLAY', 'purchase'),
+                'status' => LegStatus::Posted,
+                'revenue_minor' => 5000,
+                'revenue_currency' => 'MYR',
+                'occurred_at' => $occurredAt,
+                'sub_id' => 'blog',
+                'sub_id_2' => 'two',
+                'sub_id_3' => 'three',
+            ])->getKey();
+        });
+
+        $leg = app(PostConversionLeg::class)->execute(
+            offerId: (string) $offer->getKey(),
+            affiliateId: (string) $affiliate->getKey(),
+            revenueMinor: 5000,
+            currency: 'MYR',
+            externalReference: 'ORDER-LOCKED-REPLAY',
+            occurredAt: $occurredAt,
+            subId: 'blog',
+            subId2: 'two',
+            subId3: 'three',
+        );
+
+        expect($inserted)->toBeTrue()
+            ->and((string) $leg->getKey())->toBe($insertedId)
             ->and(NetworkConversionLeg::query()->count())->toBe(1);
     });
 
