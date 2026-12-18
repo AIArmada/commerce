@@ -542,6 +542,8 @@ describe('creator postback queue recovery', function (): void {
 
         $failListener = false;
 
+        Queue::fake();
+
         $locked = CarbonImmutable::withTestNow($asOf, fn (): array => app(LockMaturedLegs::class)->execute($asOf));
 
         expect($locked)->toContain((string) $leg->getKey())

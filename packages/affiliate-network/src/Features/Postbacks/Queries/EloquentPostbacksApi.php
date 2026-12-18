@@ -59,7 +59,9 @@ final class EloquentPostbacksApi implements PostbacksApi
         try {
             return app(DeliverCreatorPostback::class)->execute($deliveryId)->status;
         } catch (PostbackDeliveryInProgress) {
-            return CreatorPostbackDelivery::query()->whereKey($deliveryId)->first()?->status ?? PostbackDeliveryStatus::Pending;
+            $delivery = CreatorPostbackDelivery::query()->whereKey($deliveryId)->first();
+
+            return $delivery === null ? PostbackDeliveryStatus::Pending : $delivery->status;
         }
     }
 

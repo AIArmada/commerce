@@ -181,7 +181,8 @@ final class EloquentAttributionApi implements AttributionApi
                         ->whereColumn($clickTable . '.subject_id', $linkTable . '.canonical_tracking_link_id');
                 });
             })
-            ->selectRaw($linkTable . '.offer_id AS offer_id, COUNT(*) AS clicks')
+            ->select($linkTable . '.offer_id AS offer_id')
+            ->selectRaw('COUNT(*) AS clicks')
             ->groupBy($linkTable . '.offer_id')
             ->get();
 
