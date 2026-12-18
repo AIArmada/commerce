@@ -282,7 +282,10 @@ behind if a process dies between transaction commit and the after-commit job
 dispatch), those whose claim lease has expired without an outcome (crash
 after claim, including a retry claim of a previously failed delivery — claims
 canonically record `Pending`), nonterminal failed deliveries whose queue
-retry was lost (attempts remaining, no live lease, transport-style error),
+retry was lost (attempts remaining, no live lease, and a transport-style or
+canonical `delivery_failed` reason — unsuccessful outcomes always store a
+non-null reason, and pre-existing null-error outcomes remain sweep-eligible
+under the same predicate without any backfill),
 and exhausted claims whose final attempt crashed before any outcome (the
 redriven claim terminalizes them as `max_attempts_exhausted` without
 sending). Terminal failures (`endpoint_missing`, `endpoint_disabled`,

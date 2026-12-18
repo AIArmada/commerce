@@ -107,8 +107,7 @@ final class EloquentPostbacksApi implements PostbacksApi
                         ->where('attempts', '>=', 1)
                         ->where('attempts', '<', $maxAttempts)
                         ->whereNull('lease_expires_at')
-                        ->whereNotNull('last_error')
-                        ->whereNotIn('last_error', $terminalErrors))
+                        ->where(static fn ($query) => $query->whereNull('last_error')->orWhereNotIn('last_error', $terminalErrors)))
                     ->orWhere(static fn ($query) => $query
                         ->where('attempts', '>=', $maxAttempts)
                         ->whereNotNull('lease_expires_at')

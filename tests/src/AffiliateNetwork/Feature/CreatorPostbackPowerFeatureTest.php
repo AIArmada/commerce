@@ -558,6 +558,12 @@ describe('creator postback queue recovery', function (): void {
             'last_error' => 'transport_failed',
         ]);
 
+        $nullErrorRetry = $staleDelivery([
+            'status' => PostbackDeliveryStatus::Failed,
+            'attempts' => 1,
+            'last_error' => null,
+        ]);
+
         $finalClaim = $staleDelivery([
             'status' => PostbackDeliveryStatus::Failed,
             'attempts' => 3,
@@ -596,15 +602,15 @@ describe('creator postback queue recovery', function (): void {
 
         app(LockMaturedLegs::class)->execute();
 
-        Queue::assertPushedTimes(DeliverCreatorPostbackJob::class, 5);
+        Queue::assertPushedTimes(DeliverCreatorPostbackJob::class, 6);
 
-        foreach ([$stuck, $crashed, $failedClaim, $lostRetry, $finalClaim] as $eligible) {
+        foreach ([$stuck, $crashed, $failedClaim, $lostRetry, $nullErrorRetry, $finalClaim] as $eligible) {
             Queue::assertPushed(DeliverCreatorPostbackJob::class, fn (DeliverCreatorPostbackJob $pushed): bool => $pushed->deliveryId === (string) $eligible->getKey());
         }
 
         app(LockMaturedLegs::class)->execute();
 
-        Queue::assertPushedTimes(DeliverCreatorPostbackJob::class, 5);
+        Queue::assertPushedTimes(DeliverCreatorPostbackJob::class, 6);
     });
 
     test('a claimed retry is canonically pending and a crash after claim recovers exactly once', function (): void {
@@ -673,6 +679,32 @@ describe('creator postback queue recovery', function (): void {
             ->and($result->attempt_token)->toBeNull()
             ->and($result->lease_expires_at)->toBeNull()
             ->and($transport->sent)->toBe([]);
+    });
+
+    test('an unsuccessful outcome without a transport error stores a canonical retryable reason and is swept', function (): void {
+        $endpoint = CreatorPostbackEndpoint::factory()->create(['is_active' => true]);
+        $delivery = CreatorPostbackDelivery::factory()->forEndpoint($endpoint)->create([
+            'status' => PostbackDeliveryStatus::Pending,
+            'attempts' => 0,
+        ]);
+
+        $transport = new RecordingPostbackTransport(new CreatorPostbackResponse(false, 503));
+        app()->instance(CreatorPostbackTransport::class, $transport);
+
+        expect(fn () => app(DeliverCreatorPostback::class)->execute((string) $delivery->getKey()))
+            ->toThrow(RuntimeException::class, 'retry scheduled')
+            ->and($delivery->fresh()->status)->toBe(PostbackDeliveryStatus::Failed)
+            ->and($delivery->fresh()->last_error)->toBe('delivery_failed')
+            ->and($delivery->fresh()->attempts)->toBe(1)
+            ->and($delivery->fresh()->lease_expires_at)->toBeNull();
+
+        $delivery->forceFill(['updated_at' => CarbonImmutable::now()->subHour()])->save();
+
+        Queue::fake();
+        app(LockMaturedLegs::class)->execute();
+
+        Queue::assertPushedTimes(DeliverCreatorPostbackJob::class, 1);
+        Queue::assertPushed(DeliverCreatorPostbackJob::class, fn (DeliverCreatorPostbackJob $pushed): bool => $pushed->deliveryId === (string) $delivery->getKey());
     });
 
     test('the delivery job does not redispatch itself on the sync queue driver', function (): void {

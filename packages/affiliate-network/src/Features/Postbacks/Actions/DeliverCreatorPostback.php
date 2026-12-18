@@ -184,10 +184,10 @@ final readonly class DeliverCreatorPostback
         return is_string($secret) && $secret !== '' ? $secret : null;
     }
 
-    private function safeError(?string $error): ?string
+    private function safeError(?string $error): string
     {
         if ($error === null || mb_trim($error) === '') {
-            return null;
+            return 'delivery_failed';
         }
 
         $safe = preg_replace('/[^A-Za-z0-9_.:-]/', '_', $error) ?? '';
