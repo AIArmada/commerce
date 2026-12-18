@@ -11,6 +11,7 @@ use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Orders\Models\Order;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Expression;
 use Illuminate\Database\Query\JoinClause;
 use LogicException;
 
@@ -39,7 +40,7 @@ final readonly class NetworkPriorAffiliateConversionReader implements PriorAffil
             ->withoutGlobalScopes()
             ->join($ordersTable, $ordersTable . '.id', '=', $legsTable . '.local_order_id')
             ->join($affiliatesTable, static function (JoinClause $join) use ($affiliateIdColumn, $legAffiliateIdColumn): void {
-                $join->whereRaw('CAST(' . $affiliateIdColumn . ' AS TEXT) = ' . $legAffiliateIdColumn);
+                $join->whereRaw(new Expression('CAST(' . $affiliateIdColumn . ' AS TEXT) = ' . $legAffiliateIdColumn));
             })
             ->where($legsTable . '.managed_program_id', $programId)
             ->whereNull($legsTable . '.parent_leg_id')
