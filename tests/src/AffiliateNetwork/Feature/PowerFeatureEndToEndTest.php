@@ -20,6 +20,7 @@ use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOfferCategory;
 use AIArmada\AffiliateNetwork\Features\Catalog\Queries\EvaluateOfferRestrictions;
 use AIArmada\AffiliateNetwork\Features\Catalog\Queries\OfferDiscoveryQuery;
 use AIArmada\AffiliateNetwork\Features\Catalog\Queries\OfferMetricsQuery;
+use AIArmada\AffiliateNetwork\Features\Enrollment\Api\EnrollmentApi;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\AdjustConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\CheckOfferCaps;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\FulfillConversionLeg;
@@ -30,9 +31,8 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Actions\PostConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\RecordMerchantPayment;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\ReverseConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\VoidMerchantStatement;
-use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
-use AIArmada\AffiliateNetwork\Features\Enrollment\Api\EnrollmentApi;
 use AIArmada\AffiliateNetwork\Features\Ledger\Api\LedgerApi;
+use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Queries\CreatorCommercialSummaryQuery;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
@@ -623,18 +623,10 @@ describe('power feature: marketplace discovery and metrics', function (): void {
             ]);
         }
 
-        $converter = new CurrencyConverter(new class implements ExchangeRateProvider
-        {
-            public function baseCurrency(): string
-            {
-                return 'MYR';
-            }
-
-            public function rate(string $from, string $to, ?DateTimeInterface $asOf = null): ?float
-            {
-                return $from === 'USD' && $to === 'MYR' ? 4.0 : null;
-            }
-        });
+        $rates = Mockery::mock(ExchangeRateProvider::class);
+        $rates->shouldReceive('rate')->with('USD', 'MYR', Mockery::any())->andReturn(4.0);
+        $rates->shouldReceive('rate')->with(Mockery::on(static fn (string $from): bool => $from !== 'USD'), 'MYR', Mockery::any())->andReturnNull();
+        $converter = new CurrencyConverter($rates);
 
         $query = new OfferMetricsQuery(
             app(AttributionApi::class),

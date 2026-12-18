@@ -351,7 +351,7 @@ describe('ReportNetworkConversionController', function (): void {
             ->and($alias['conversion']['id'])->toBe($finalized->id)
             ->and(NetworkConversionLeg::query()->count())->toBe(1)
             ->and(AffiliateConversion::query()->exists())->toBeFalse()
-            ->and(reportConversion([...$payload, 'external_reference' => 'CHECKOUT-LEG-ALIAS', 'sub_id' => 'changed-sub'])->getStatusCode())->toBe(409)
+            ->and(reportConversion([...$payload, 'external_reference' => 'CHECKOUT-LEG-ALIAS', 'sub_id' => 'changed-sub'], 'site-secret')->getStatusCode())->toBe(409)
             ->and(NetworkConversionLeg::query()->count())->toBe(1);
     });
 
@@ -1408,7 +1408,7 @@ describe('merchant ingestion recovery and isolation', function (): void {
         $insertedId = null;
 
         Event::listen(QueryExecuted::class, function (QueryExecuted $event) use (&$inserted, &$insertedId, $affiliate, $offer, $occurredAt, $site, $table): void {
-            if ($inserted || $event->connection->transactionLevel() !== 0 || ! str_starts_with($event->sql, 'select') || ! str_contains($event->sql, $table) || ! str_contains($event->sql, 'idempotency_key')) {
+            if ($inserted || ! str_starts_with($event->sql, 'select') || ! str_contains($event->sql, $table) || ! str_contains($event->sql, 'idempotency_key')) {
                 return;
             }
 
