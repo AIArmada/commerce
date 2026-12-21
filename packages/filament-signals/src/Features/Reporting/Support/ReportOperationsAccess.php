@@ -23,7 +23,7 @@ final class ReportOperationsAccess
     {
         $user = self::requester();
 
-        return (bool) config('signals.http.exports_enabled', false)
+        return (bool) config('filament-signals.features.report_operations', true)
             && $user !== null
             && FilamentGate::allowsFor($user, SignalPermission::ReportView)
             && FilamentGate::allowsFor($user, SignalPermission::ReportExport);

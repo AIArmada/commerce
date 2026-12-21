@@ -223,3 +223,39 @@ it('binds the typed report read contracts for sibling packages', function (): vo
         expect(app($contract))->toBeInstanceOf($contract);
     }
 });
+
+it('isolates analytics middleware from tracker and collect routes when configured', function (): void {
+    $previous = config('signals.http.analytics_middleware');
+    config()->set('signals.http.analytics_middleware', ['web', 'custom-analytics']);
+
+    try {
+        $packageSrc = dirname(__DIR__, 4) . '/packages/signals/src';
+        $routes = app('router')->getRoutes();
+        require $packageSrc . '/Features/Ingestion/Routes/api.php';
+        require $packageSrc . '/Features/Reporting/Routes/api.php';
+        $routes->refreshNameLookups();
+
+        expect($routes->getByName('signals.analytics.query')?->middleware())
+            ->toBe(['web', 'custom-analytics', 'auth', 'throttle:60,1'])
+            ->and($routes->getByName('signals.analytics.exports.index')?->middleware())
+            ->toBe(['web', 'custom-analytics', 'auth', 'throttle:60,1'])
+            ->and($routes->getByName('signals.analytics.schedules.index')?->middleware())
+            ->toBe(['web', 'custom-analytics', 'auth', 'throttle:60,1'])
+            ->and($routes->getByName('signals.collect.browser-batch')?->middleware())
+            ->toBe([...config('signals.http.middleware', ['api']), 'throttle:signals-collect'])
+            ->and($routes->getByName('signals.tracker.script')?->middleware())
+            ->toBe(config('signals.http.middleware', ['api']));
+
+        config()->set('signals.http.analytics_middleware', 'web');
+        require $packageSrc . '/Features/Ingestion/Routes/api.php';
+        require $packageSrc . '/Features/Reporting/Routes/api.php';
+        $routes->refreshNameLookups();
+
+        expect($routes->getByName('signals.analytics.query')?->middleware())
+            ->toBe(['web', 'auth', 'throttle:60,1'])
+            ->and($routes->getByName('signals.analytics.exports.index')?->middleware())
+            ->toBe(['web', 'auth', 'throttle:60,1']);
+    } finally {
+        config()->set('signals.http.analytics_middleware', $previous);
+    }
+});
