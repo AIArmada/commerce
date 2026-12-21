@@ -10,6 +10,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 final class UpdateAttachmentTestOwner extends Model
@@ -39,6 +40,7 @@ it('updates one attachment type and preserves its identity and metadata', functi
     ]));
 
     expect($updated->getKey())->toBe($id)
+        ->and(Str::isUuid($id, 7))->toBeTrue()
         ->and($updated->type)->toBe('shipping')
         ->and($updated->label)->toBe('Front desk')
         ->and($updated->valid_from->format('Y-m-d H:i:s'))->toBe($validFrom->format('Y-m-d H:i:s'))

@@ -17,7 +17,6 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Throwable;
@@ -108,7 +107,7 @@ final class CustomerTable
 
                 TextColumn::make('trial_ends_at')
                     ->label('Trial Ends')
-                    ->getStateUsing(fn (Model $record): ?Carbon => self::trialEndsAt($record))
+                    ->getStateUsing(fn (Model $record): ?CarbonImmutable => self::trialEndsAt($record))
                     ->dateTime(config('filament-cashier-chip.tables.date_format', 'Y-m-d H:i:s'))
                     ->sortable(query: function (Builder $query, string $direction): Builder {
                         if (! self::supportsGenericTrialQuery($query->getModel())) {
@@ -286,7 +285,7 @@ final class CustomerTable
         return $query;
     }
 
-    private static function trialEndsAt(Model $record): ?Carbon
+    private static function trialEndsAt(Model $record): ?CarbonImmutable
     {
         if (! self::supportsGenericTrialValue($record)) {
             return null;
@@ -294,16 +293,16 @@ final class CustomerTable
 
         $trialEndsAt = $record->getAttribute('trial_ends_at');
 
-        if ($trialEndsAt instanceof Carbon) {
+        if ($trialEndsAt instanceof CarbonImmutable) {
             return $trialEndsAt;
         }
 
         if ($trialEndsAt instanceof DateTimeInterface) {
-            return Carbon::instance($trialEndsAt);
+            return CarbonImmutable::instance($trialEndsAt);
         }
 
         if (is_string($trialEndsAt) && $trialEndsAt !== '') {
-            return Carbon::parse($trialEndsAt);
+            return CarbonImmutable::parse($trialEndsAt);
         }
 
         return null;

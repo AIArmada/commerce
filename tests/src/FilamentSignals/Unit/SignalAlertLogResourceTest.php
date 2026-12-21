@@ -10,13 +10,18 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use AIArmada\FilamentSignals\Features\Alerts\EntryPoints\Filament\Policies\SignalAlertLogPolicy;
 use AIArmada\FilamentSignals\Features\Alerts\EntryPoints\Filament\Resources\SignalAlertLogResource;
+use AIArmada\FilamentSignals\Features\Alerts\EntryPoints\Filament\Resources\SignalAlertLogResource\Pages\ListSignalAlertLogs;
+use AIArmada\FilamentSignals\Features\Alerts\EntryPoints\Filament\Resources\SignalAlertLogResource\Tables\SignalAlertLogTable;
 use AIArmada\FilamentSignals\Features\Alerts\EntryPoints\Filament\Widgets\PendingSignalAlertsWidget;
 use AIArmada\Signals\Features\Alerts\Api\AlertLogAdministration;
 use AIArmada\Signals\Features\Alerts\Models\SignalAlertDelivery;
 use AIArmada\Signals\Features\Alerts\Models\SignalAlertLog;
 use AIArmada\Signals\Features\Alerts\Models\SignalAlertRule;
+use Carbon\CarbonImmutable;
 use Filament\Panel;
 use Filament\PanelRegistry;
+use Filament\Tables\Filters\TernaryFilter;
+use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Gate;
 
@@ -206,4 +211,64 @@ it('isolates pending alerts and deletes logs through the alerts boundary', funct
         ->and(SignalAlertLog::query()->withoutOwnerScope()->whereKey($logB->id)->exists())->toBeTrue()
         ->and(SignalAlertLog::query()->withoutOwnerScope()->whereKey($globalLog->id)->exists())->toBeTrue()
         ->and(OwnerContext::withOwner(null, fn (): bool => app(AlertLogAdministration::class)->delete((string) $globalLog->id)))->toBeTrue();
+});
+
+it('filters read_at timestamps, nulls, and blank values within the current owner scope', function (): void {
+    $seedOwnerLogs = static function (string $key): array {
+        $slug = mb_strtolower($key);
+        $owner = User::query()->create([
+            'name' => "Alert Log Filter Owner {$key}",
+            'email' => "alert-log-filter-{$slug}@signals.test",
+            'password' => 'secret',
+        ]);
+
+        app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($owner));
+
+        return OwnerContext::withOwner($owner, static function () use ($owner, $key, $slug): array {
+            $rule = SignalAlertRule::query()->create([
+                'name' => "Filter Rule {$key}",
+                'slug' => "filter-rule-{$slug}",
+                'metric_key' => 'events',
+                'operator' => '>=',
+                'threshold' => 1,
+            ]);
+
+            $createLog = static fn (string $label, ?CarbonImmutable $readAt): SignalAlertLog => SignalAlertLog::query()->create([
+                'signal_alert_rule_id' => $rule->id,
+                'metric_key' => 'events',
+                'operator' => '>=',
+                'metric_value' => 3,
+                'threshold_value' => 1,
+                'severity' => $readAt === null ? 'warning' : 'info',
+                'title' => "Owner {$key} {$label} Alert",
+                'read_at' => $readAt,
+            ]);
+
+            return [
+                $owner,
+                $createLog('Read', CarbonImmutable::now()),
+                $createLog('Unread', null),
+            ];
+        });
+    };
+
+    [$ownerA, $readLogA, $unreadLogA] = $seedOwnerLogs('A');
+    $seedOwnerLogs('B');
+
+    app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerA));
+
+    $table = SignalAlertLogTable::configure(Table::make(app(ListSignalAlertLogs::class)));
+    $filter = $table->getFilter('read_at');
+
+    expect($filter)->toBeInstanceOf(TernaryFilter::class);
+
+    $filteredIds = static fn (?string $value): array => $filter
+        ->apply(SignalAlertLogResource::getEloquentQuery(), ['value' => $value])
+        ->pluck('id')
+        ->all();
+
+    expect($filteredIds('1'))->toBe([$readLogA->id])
+        ->and($filteredIds('0'))->toBe([$unreadLogA->id])
+        ->and($filteredIds(null))->toEqualCanonicalizing([$readLogA->id, $unreadLogA->id])
+        ->and($filteredIds(''))->toEqualCanonicalizing([$readLogA->id, $unreadLogA->id]);
 });

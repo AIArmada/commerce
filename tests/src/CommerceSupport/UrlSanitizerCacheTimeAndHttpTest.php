@@ -94,7 +94,11 @@ test('user timezone resolver and datetime formatter honor precedence and parse u
         ->and(UserDateTimeFormatter::format(null))->toBe('');
 
     $rangeStart = UserDateTimeFormatter::parseUserDateToUtc('2026-03-10', false, $headerRequest);
-    expect($rangeStart?->toIso8601String())->toBe('2026-03-10T00:00:00+00:00')
+    $rangeEnd = UserDateTimeFormatter::parseUserDateToUtc('2026-03-10', true, $headerRequest);
+    expect($rangeStart)->toBeInstanceOf(CarbonImmutable::class)
+        ->and($rangeStart?->toIso8601String())->toBe('2026-03-10T00:00:00+00:00')
+        ->and($rangeEnd)->toBeInstanceOf(CarbonImmutable::class)
+        ->and($rangeEnd?->toIso8601String())->toBe('2026-03-10T23:59:59+00:00')
         ->and(UserDateTimeFormatter::parseUserDateToUtc('invalid-date', false, $headerRequest))->toBeNull();
 
     $fallbackRequest = Request::create('/events', 'GET');

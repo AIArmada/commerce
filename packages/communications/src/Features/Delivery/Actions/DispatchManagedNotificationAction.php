@@ -16,7 +16,7 @@ use AIArmada\Communications\Features\Delivery\Models\CommunicationDelivery;
 use AIArmada\Communications\Models\Communication;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Notifications\Notification;
 use InvalidArgumentException;
 use RuntimeException;
@@ -91,8 +91,8 @@ final class DispatchManagedNotificationAction
 
             try {
                 $communicationId = $this->creator->handle($context, queued: true);
-            } catch (QueryException $exception) {
-                if ($idempotencyKey === null || ! $this->isUniqueConstraintViolation($exception)) {
+            } catch (UniqueConstraintViolationException $exception) {
+                if ($idempotencyKey === null) {
                     throw $exception;
                 }
 
@@ -198,10 +198,5 @@ final class DispatchManagedNotificationAction
         }
 
         return ['communication' => $communication, 'created' => $created];
-    }
-
-    private function isUniqueConstraintViolation(QueryException $exception): bool
-    {
-        return (string) ($exception->errorInfo[0] ?? $exception->getCode()) === '23505';
     }
 }

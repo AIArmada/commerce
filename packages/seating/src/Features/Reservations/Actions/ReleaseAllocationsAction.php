@@ -62,7 +62,7 @@ final readonly class ReleaseAllocationsAction
                     releasedAt: $allocation->released_at,
                 );
 
-                $allocation->getConnection()->afterCommit(fn () => event(new SeatAllocationReleased($payload)));
+                event(new SeatAllocationReleased($payload));
             }
 
             return $allocations->count();

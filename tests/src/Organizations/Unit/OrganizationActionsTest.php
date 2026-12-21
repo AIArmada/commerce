@@ -160,3 +160,64 @@ it('rejects a second organization owner at the database boundary', function (): 
 
     expect($organization->ownerMember()->count())->toBe(1);
 });
+
+it('retries organization creation only on the organizations_slug_unique constraint', function (): void {
+    $creator = User::factory()->create();
+    $attempts = 0;
+    $event = 'eloquent.creating: ' . Organization::class;
+    $dispatcher = Organization::getEventDispatcher();
+
+    Organization::creating(function (Organization $organization) use (&$attempts, $creator): void {
+        $attempts++;
+
+        if ($attempts === 1) {
+            DB::table($organization->getTable())->insert([
+                'id' => (string) Str::uuid(),
+                'name' => 'Competing Organization',
+                'slug' => $organization->slug,
+                'status' => OrganizationStatus::Active->value,
+                'visibility' => OrganizationVisibility::Private->value,
+                'created_by' => (string) $creator->getKey(),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+    });
+
+    try {
+        $organization = CreateOrganizationAction::make()->handle($creator, ['name' => 'Race Circle']);
+    } finally {
+        $dispatcher?->forget($event);
+    }
+
+    expect($attempts)->toBe(2)
+        ->and($organization->exists)->toBeTrue()
+        ->and($organization->slug)->toBe('race-circle');
+});
+
+it('propagates non-slug unique constraint violations without retrying organization creation', function (): void {
+    $creator = User::factory()->create();
+    $existing = CreateOrganizationAction::make()->handle($creator, ['name' => 'Existing Circle']);
+    $attempts = 0;
+    $event = 'eloquent.creating: ' . Organization::class;
+    $dispatcher = Organization::getEventDispatcher();
+
+    Organization::creating(function (Organization $organization) use (&$attempts, $existing): void {
+        $attempts++;
+        $organization->setAttribute('id', $existing->getKey());
+    });
+
+    $caught = null;
+
+    try {
+        CreateOrganizationAction::make()->handle($creator, ['name' => 'Conflict Circle']);
+    } catch (UniqueConstraintViolationException $exception) {
+        $caught = $exception;
+    } finally {
+        $dispatcher?->forget($event);
+    }
+
+    expect($caught)->toBeInstanceOf(UniqueConstraintViolationException::class)
+        ->and($caught?->index)->toBe($existing->getTable() . '_pkey')
+        ->and($attempts)->toBe(1);
+});

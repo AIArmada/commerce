@@ -44,7 +44,7 @@ final readonly class ExpirePassAction
             );
 
             $payload = $this->mapPassData->handle($locked);
-            $locked->getConnection()->afterCommit(fn () => event(new PassExpired($payload)));
+            event(new PassExpired($payload));
 
             return $locked;
         });

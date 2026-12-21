@@ -3,10 +3,14 @@
 declare(strict_types=1);
 
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
+use AIArmada\Ticketing\Events\PassTransferred;
 use AIArmada\Ticketing\Features\Passes\Actions\TransferPassToHolderAction;
 use AIArmada\Ticketing\Features\Passes\Models\Pass;
 use AIArmada\Ticketing\Features\Passes\Models\PassHolder;
+use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Notification;
 
 it('transfers a pass to a new holder without changing its codes', function (): void {
     $pass = Pass::factory()->forHost(ticketingHost())->create();
@@ -46,4 +50,36 @@ it('transfers global passes when owner scoping is disabled without a resolver', 
     expect($result->name)->toBe('Disabled Owner Holder')
         ->and($result->owner_type)->toBeNull()
         ->and($result->owner_id)->toBeNull();
+});
+
+it('defers PassTransferred until outer commit and skips dispatch on rollback', function (): void {
+    Notification::fake();
+
+    expect(PassTransferred::class)->toImplement(ShouldDispatchAfterCommit::class);
+
+    $rolledBackPass = Pass::factory()->forHost(ticketingHost())->create();
+    $rollbackHolder = PassHolder::factory()->make(['name' => 'Rollback Holder']);
+    $committedPass = Pass::factory()->forHost(ticketingHost())->create();
+    $commitHolder = PassHolder::factory()->make(['name' => 'Commit Holder']);
+    $received = [];
+
+    Event::listen(PassTransferred::class, function (PassTransferred $event) use (&$received): void {
+        $received[] = $event->transfer->pass->id;
+    });
+
+    expect(fn () => $rolledBackPass->getConnection()->transaction(function () use ($rolledBackPass, $rollbackHolder): void {
+        app(TransferPassToHolderAction::class)->handle($rolledBackPass, $rollbackHolder);
+
+        throw new RuntimeException('outer rollback');
+    }))->toThrow(RuntimeException::class, 'outer rollback');
+
+    expect($received)->toBe([]);
+
+    $committedPass->getConnection()->transaction(function () use ($committedPass, $commitHolder, &$received): void {
+        app(TransferPassToHolderAction::class)->handle($committedPass, $commitHolder);
+
+        expect($received)->toBe([]);
+    });
+
+    expect($received)->toBe([(string) $committedPass->getKey()]);
 });

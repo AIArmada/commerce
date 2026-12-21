@@ -15,7 +15,7 @@ use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Contacting\Data\ContactMethodData;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use LogicException;
@@ -94,8 +94,8 @@ final readonly class CreateAffiliate
 
                     return $affiliate;
                 });
-            } catch (QueryException $exception) {
-                if ($codeProvided || ! $this->isUniqueConstraintViolation($exception) || $attempt === $attempts) {
+            } catch (UniqueConstraintViolationException $exception) {
+                if ($codeProvided || $attempt === $attempts) {
                     throw $exception;
                 }
             }
@@ -210,10 +210,5 @@ final readonly class CreateAffiliate
     private function getDefaultCommissionRate(): int
     {
         return (int) config('affiliates.registration.default_commission_rate', 1000);
-    }
-
-    private function isUniqueConstraintViolation(QueryException $exception): bool
-    {
-        return (string) ($exception->errorInfo[0] ?? $exception->getCode()) === '23505';
     }
 }

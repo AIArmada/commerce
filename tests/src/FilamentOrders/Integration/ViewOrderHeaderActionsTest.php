@@ -10,16 +10,22 @@ use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
 use AIArmada\FilamentOrders\Resources\OrderResource\Pages\ViewOrder;
+use AIArmada\Orders\Contracts\FulfillmentHandler;
 use AIArmada\Orders\Models\Order;
+use AIArmada\Orders\Models\OrderItem;
 use AIArmada\Orders\OrdersServiceProvider;
 use AIArmada\Orders\States\PendingPayment;
 use AIArmada\Orders\States\Processing;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\Select;
+use Filament\Schemas\Schema as FilamentSchema;
 use Illuminate\Contracts\Auth\Guard;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 
 uses(FilamentTestCase::class);
 
@@ -164,3 +170,124 @@ it('shows shipping for processing orders and respects the invoice download featu
     config()->set('filament-orders.features.enable_invoice_download', false);
     expect($downloadInvoice->record($order)->isVisible())->toBeFalse();
 });
+
+it('computes package unit options once in the ship_order carrier form and revalidates forged units on submit', function (bool $hasShippableComponents): void {
+    $owner = TestOwner::query()->create(['name' => 'Owner A']);
+
+    makeAuthedUser($owner);
+
+    $handler = Mockery::mock(FulfillmentHandler::class);
+    $handler->shouldReceive('availableCarriers')->andReturn(['jnt' => 'J&T Express']);
+    if ($hasShippableComponents) {
+        $handler->shouldNotReceive('createShipment');
+    }
+    app()->instance(FulfillmentHandler::class, $handler);
+
+    $amount = $hasShippableComponents ? 10000 : 5000;
+    $order = Order::query()->make([
+        'status' => Processing::class,
+        'currency' => 'MYR',
+        'subtotal' => $amount,
+        'grand_total' => $amount,
+    ]);
+    $order->assignOwner($owner);
+    $order->save();
+
+    $item = null;
+    if ($hasShippableComponents) {
+        $componentId = (string) Str::uuid();
+        $item = OrderItem::query()->make([
+            'order_id' => $order->getKey(),
+            'name' => 'Starter Bundle',
+            'quantity' => 2,
+            'unit_price' => 5000,
+            'discount_amount' => 0,
+            'tax_amount' => 0,
+            'total' => 10000,
+            'currency' => 'MYR',
+            'metadata' => [
+                'requires_shipping' => true,
+                'components' => [
+                    [
+                        'product_id' => $componentId,
+                        'variant_id' => null,
+                        'inventoryable_type' => 'catalog-item',
+                        'inventoryable_id' => $componentId,
+                        'quantity' => 1,
+                        'sku' => 'SKU-1',
+                        'name' => 'Box',
+                        'weight' => 100,
+                        'dimensions' => null,
+                        'requires_shipping' => true,
+                        'tracks_inventory' => true,
+                    ],
+                ],
+            ],
+        ]);
+        $item->assignOwner($owner);
+        $item->save();
+    }
+
+    $page = new class extends ViewOrder
+    {
+        public function headerActions(): array
+        {
+            return $this->getHeaderActions();
+        }
+
+        public function refreshFormData(array $attributes): void {}
+    };
+
+    /** @var Action $shipOrder */
+    $shipOrder = collect($page->headerActions())->firstWhere(fn ($action) => $action->getName() === 'ship_order');
+    expect($shipOrder)->not->toBeNull();
+    $shipOrder->record($order);
+
+    $itemTable = (new OrderItem)->getTable();
+    $orderItemSelects = 0;
+
+    DB::listen(static function (object $query) use ($itemTable, &$orderItemSelects): void {
+        $sql = mb_strtolower(mb_ltrim($query->sql));
+
+        if (str_starts_with($sql, 'select') && str_contains($sql, $itemTable)) {
+            $orderItemSelects++;
+        }
+    });
+
+    $schema = $shipOrder->getSchema(FilamentSchema::make($page));
+    $components = $schema?->getComponents(withHidden: true) ?? [];
+    $packageUnits = collect($components)->first(
+        static fn (mixed $component): bool => $component instanceof Select && $component->getName() === 'package_units'
+    );
+
+    $expectedOptions = $item instanceof OrderItem
+        ? [
+            $item->getKey() . ':1' => 'Starter Bundle / unit 1',
+            $item->getKey() . ':2' => 'Starter Bundle / unit 2',
+        ]
+        : [];
+
+    expect($packageUnits)->toBeInstanceOf(Select::class)
+        ->and($packageUnits->isVisible())->toBe($hasShippableComponents)
+        ->and($packageUnits->getOptions())->toBe($expectedOptions)
+        ->and($orderItemSelects)->toBe(1);
+
+    if (! $item instanceof OrderItem) {
+        return;
+    }
+
+    $selectsBeforeAction = $orderItemSelects;
+    $handlerFn = $shipOrder->getActionFunction();
+    expect($handlerFn)->not->toBeNull();
+
+    $handlerFn($order, [
+        'carrier' => 'jnt',
+        'service' => 'standard',
+        'package_units' => [$item->getKey() . ':99'],
+    ]);
+
+    expect($orderItemSelects)->toBe($selectsBeforeAction + 1);
+})->with([
+    'shippable components' => [true],
+    'no shippable components' => [false],
+]);

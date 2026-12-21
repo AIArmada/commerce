@@ -19,7 +19,7 @@ use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
 use AIArmada\Affiliates\Support\PayoutMinimums;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
-use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
@@ -452,15 +452,11 @@ final readonly class ApplyConversionAccounting
 
                 return $balance;
             }, 1);
-        } catch (QueryException $exception) {
+        } catch (UniqueConstraintViolationException) {
             // Concurrent first conversion in this currency: the unique
             // (affiliate_id, payer_reference, currency) row already exists, so reuse it.
             // The nested savepoint keeps the caller's outer transaction
             // usable on PostgreSQL after the unique violation.
-            if ((string) ($exception->errorInfo[0] ?? $exception->getCode()) !== '23505') {
-                throw $exception;
-            }
-
             return AffiliateBalance::query()->where('affiliate_id', $affiliateId)->where('payer_reference', $payer)->where('currency', $currency)->lockForUpdate()->firstOrFail();
         }
     }

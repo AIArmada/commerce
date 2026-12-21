@@ -195,7 +195,8 @@ describe('ProcessJntWebhook', function (): void {
 
         expect($events)->toHaveCount(2)
             ->and($events->pluck('scan_type_code')->all())->toBe(['301', '602'])
-            ->and($events->pluck('owner_id')->unique()->all())->toBe([(string) $owner->getKey()]);
+            ->and($events->pluck('owner_id')->unique()->all())->toBe([(string) $owner->getKey()])
+            ->and($events->every(static fn (JntTrackingEvent $event): bool => Str::isUuid($event->id, 7)))->toBeTrue();
     });
 
     it('rejects a mismatched order reference without updating the shipment', function (): void {
@@ -433,4 +434,36 @@ it('does not let stale J&T workers overwrite delivery metadata after losing a cl
         ->and($row?->getAttribute('processing_error'))->toBe('Newer worker outcome')
         ->and($row?->processed_at)->toBeNull()
         ->and($row?->getAttribute('tracking_number'))->toBeNull();
+});
+
+it('rejects unencodable tracking detail payloads in webhooks without persisting false', function (): void {
+    config()->set('jnt.owner.enabled', false);
+
+    $order = JntOrder::query()->create([
+        'order_id' => 'ORDER-BAD-UTF8-1',
+        'tracking_number' => 'JNTBADUTF8001',
+        'customer_code' => 'CUST',
+        'status' => 'pending',
+    ]);
+
+    $webhookCall = Mockery::mock(WebhookCall::class)->makePartial();
+    $webhookCall->id = 1001;
+
+    $processor = new ProcessTrackingWebhook($webhookCall);
+
+    expect(fn (): array => $processor->execute('POD', [], [
+        'billCode' => 'JNTBADUTF8001',
+        'txlogisticId' => 'ORDER-BAD-UTF8-1',
+        'details' => [[
+            'scanTime' => '2024-01-16 12:34:56',
+            'desc' => 'Delivered',
+            'scanTypeCode' => '602',
+            'scanTypeName' => 'Delivered',
+            'scanType' => 'POD',
+            'raw' => "\xB1\x31",
+        ]],
+    ], []))->toThrow(JsonException::class);
+
+    expect(JntTrackingEvent::query()->where('order_id', $order->id)->count())->toBe(0)
+        ->and($order->refresh()->status)->toBe('pending');
 });

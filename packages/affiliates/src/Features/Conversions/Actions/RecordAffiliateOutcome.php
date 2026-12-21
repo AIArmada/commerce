@@ -31,7 +31,7 @@ use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Events\Dispatcher;
-use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Arr;
 use InvalidArgumentException;
 use LogicException;
@@ -420,11 +420,7 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
                         throw new RuntimeException('Affiliate outcome persistence was vetoed.');
                     }
                 }, 1);
-            } catch (QueryException $exception) {
-                if (! $this->isUniqueViolation($exception)) {
-                    throw $exception;
-                }
-
+            } catch (UniqueConstraintViolationException $exception) {
                 $raced = $existingConversionQuery()->first();
 
                 if (! $raced instanceof AffiliateConversion) {
@@ -814,10 +810,5 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
         }
 
         app(FraudSignalMaintenance::class)->assertConnection($connection->getName(), spl_object_id($connection));
-    }
-
-    private function isUniqueViolation(QueryException $exception): bool
-    {
-        return (string) ($exception->errorInfo[0] ?? $exception->getCode()) === '23505';
     }
 }

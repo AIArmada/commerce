@@ -12,7 +12,7 @@ use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherCatalog;
 use AIArmada\Vouchers\Features\Wallet\Api\WalletClaim;
 use AIArmada\Vouchers\Features\Wallet\Models\VoucherWallet;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use LogicException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
@@ -72,11 +72,7 @@ final class AddVoucherToWallet implements WalletClaim
                 }
 
                 return $this->snapshot($wallet, $holder, true);
-            } catch (QueryException $exception) {
-                if (! $this->isUniqueConstraintViolation($exception)) {
-                    throw $exception;
-                }
-
+            } catch (UniqueConstraintViolationException $exception) {
                 $raced = VoucherWallet::query()->forOwner($owner, false)->where('voucher_id', $id)
                     ->where('holder_type', $holder->type)
                     ->where('holder_id', $holder->id)
@@ -102,10 +98,5 @@ final class AddVoucherToWallet implements WalletClaim
             metadata: $wallet->metadata,
             created: $created,
         );
-    }
-
-    private function isUniqueConstraintViolation(QueryException $exception): bool
-    {
-        return (string) ($exception->errorInfo[0] ?? $exception->getCode()) === '23505';
     }
 }

@@ -6,7 +6,7 @@ namespace AIArmada\Events\Features\Catalog\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\Events\Features\Catalog\Models\EventSeries;
-use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Arr;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
@@ -47,9 +47,8 @@ final readonly class SaveEventSeriesAction
 
                 return $series;
             });
-        } catch (QueryException $exception) {
-            if ((string) ($exception->errorInfo[0] ?? $exception->getCode()) !== '23505'
-                || ! str_contains((string) ($exception->errorInfo[2] ?? ''), 'event_series_owner_slug_unique')) {
+        } catch (UniqueConstraintViolationException $exception) {
+            if ($exception->index !== 'event_series_owner_slug_unique') {
                 throw $exception;
             }
 

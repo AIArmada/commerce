@@ -11,6 +11,10 @@ use Illuminate\Support\Facades\DB;
 
 final class ApplyAttributeChanges
 {
+    public function __construct(
+        private readonly CustomAttributeValues $customAttributeValues,
+    ) {}
+
     /**
      * @param  array<string, mixed>  $attributes
      */
@@ -36,17 +40,12 @@ final class ApplyAttributeChanges
     }
 
     /**
-     * Unknown codes fail loudly via firstOrFail inside setCustomAttribute;
-     * values are serialized through the attribute type.
-     *
      * @param  array<string, mixed>  $attributes
      */
     private function applyToProduct(Product $product, array $attributes): Product
     {
         return DB::transaction(function () use ($product, $attributes): Product {
-            foreach ($attributes as $attributeCode => $value) {
-                app(CustomAttributeValues::class)->set($product, $attributeCode, $value);
-            }
+            $this->customAttributeValues->setMany($product, $attributes);
 
             return $product->fresh() ?? $product;
         });
@@ -58,9 +57,7 @@ final class ApplyAttributeChanges
     private function applyToVariant(Variant $variant, array $attributes): Variant
     {
         return DB::transaction(function () use ($variant, $attributes): Variant {
-            foreach ($attributes as $attributeCode => $value) {
-                app(CustomAttributeValues::class)->set($variant, $attributeCode, $value);
-            }
+            $this->customAttributeValues->setMany($variant, $attributes);
 
             return $variant->fresh() ?? $variant;
         });

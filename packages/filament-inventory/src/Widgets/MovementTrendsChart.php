@@ -7,7 +7,7 @@ namespace AIArmada\FilamentInventory\Widgets;
 use AIArmada\FilamentInventory\Persistence\InventoryStatsCache;
 use AIArmada\FilamentInventory\Resources\InventoryMovementResource;
 use AIArmada\Inventory\Features\Stock\Queries\MovementAnalysisReport;
-use Carbon\Carbon;
+use Carbon\CarbonImmutable;
 use Filament\Widgets\ChartWidget;
 
 final class MovementTrendsChart extends ChartWidget
@@ -66,7 +66,7 @@ final class MovementTrendsChart extends ChartWidget
                 ],
             ],
             'labels' => $trends->pluck('date')->map(
-                fn ($date) => Carbon::parse($date)->format('M d')
+                fn ($date) => CarbonImmutable::parse($date)->format('M d')
             )->toArray(),
         ];
     }

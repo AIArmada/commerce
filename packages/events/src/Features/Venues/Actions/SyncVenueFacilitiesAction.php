@@ -57,24 +57,33 @@ final class SyncVenueFacilitiesAction
         $connection->transaction(function () use ($venue, $facilities, $types, &$synced): void {
             Venue::query()->whereKey($venue->getKey())->lockForUpdate()->firstOrFail();
 
+            /** @var Collection<int, VenueFacility> $existing */
             $existing = VenueFacility::query()
                 ->where('venue_id', $venue->getKey())
                 ->whereNull('venue_space_id')
-                ->get()
-                ->keyBy(fn (VenueFacility $vf): string => $vf->facility_type_id);
+                ->get();
 
+            /** @var array<string, VenueFacility> $rowsByTypeId */
+            $rowsByTypeId = [];
+
+            foreach ($existing as $existingRow) {
+                $rowsByTypeId[$existingRow->facility_type_id] ??= $existingRow;
+            }
+
+            /** @var array<string, true> $incomingIds */
             $incomingIds = [];
 
             foreach ($facilities as $facility) {
                 $type = $types->get($facility['code']) ?? throw new InvalidArgumentException('Unknown facility code: ' . $facility['code']);
+                $typeId = (string) $type->getKey();
 
-                $row = VenueFacility::query()->firstOrNew(
-                    [
-                        'venue_id' => $venue->getKey(),
-                        'facility_type_id' => $type->getKey(),
-                        'venue_space_id' => null,
-                    ],
-                )->fill([
+                $row = $rowsByTypeId[$typeId] ??= new VenueFacility([
+                    'venue_id' => $venue->getKey(),
+                    'facility_type_id' => $typeId,
+                    'venue_space_id' => null,
+                ]);
+
+                $row->fill([
                     'availability' => $facility['availability'] ?? 'available',
                     'visibility' => $facility['visibility'] ?? 'public',
                     'quantity' => null,
@@ -91,23 +100,18 @@ final class SyncVenueFacilitiesAction
                     throw new RuntimeException('Venue facility persistence was cancelled.');
                 }
 
-                $incomingIds[] = $type->getKey();
+                $incomingIds[$typeId] = true;
                 $synced++;
             }
 
-            $toRemove = $existing->keys()->diff($incomingIds);
+            foreach ($existing as $existingRow) {
+                if (isset($incomingIds[$existingRow->facility_type_id])) {
+                    continue;
+                }
 
-            if ($toRemove->isNotEmpty()) {
-                VenueFacility::query()
-                    ->where('venue_id', $venue->getKey())
-                    ->whereNull('venue_space_id')
-                    ->whereIn('facility_type_id', $toRemove->all())
-                    ->get()
-                    ->each(function (VenueFacility $row): void {
-                        if ($row->delete() !== true) {
-                            throw new RuntimeException('Venue facility deletion was cancelled.');
-                        }
-                    });
+                if ($existingRow->delete() !== true) {
+                    throw new RuntimeException('Venue facility deletion was cancelled.');
+                }
             }
         });
 

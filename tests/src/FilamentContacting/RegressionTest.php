@@ -48,7 +48,11 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Component;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -432,6 +436,101 @@ it('importers are insert-only', function (): void {
     expect(fn () => OwnerContext::withOwner($owner, fn (): mixed => $methodImporter($row)))
         ->toThrow(RowImportFailedException::class, 'already exists and imports never update existing records');
     expect(OwnerContext::withOwner($owner, fn (): int => ContactMethod::query()->where('contactable_id', $customer->getKey())->count()))->toBe(1);
+});
+
+it('discriminates duplicate-key and generic query errors in importers', function (): void {
+    $owner = makeContactingTestOwner();
+    $this->actingAs($owner);
+    Gate::define('contact-method.create', fn (User $user): bool => $user->is($owner));
+    Gate::define('social-profile.create', fn (User $user): bool => $user->is($owner));
+    $customer = makeContactingTestCustomer($owner, 'disc');
+
+    $methodImporter = new ContactMethodImporter(new Import, [
+        'contactable_type' => 'contactable_type',
+        'contactable_id' => 'contactable_id',
+        'type' => 'type',
+        'value' => 'value',
+    ], []);
+
+    $profileImporter = new SocialProfileImporter(new Import, [
+        'socialable_type' => 'socialable_type',
+        'socialable_id' => 'socialable_id',
+        'platform' => 'platform',
+        'handle' => 'handle',
+        'is_primary' => 'is_primary',
+    ], []);
+
+    $methodCreating = 'eloquent.creating: ' . ContactMethod::class;
+    Event::listen($methodCreating, static function (): void {
+        throw new QueryException(
+            DB::connection()->getName(),
+            'insert into contact_methods',
+            [],
+            new PDOException('not null violation', 23502),
+        );
+    });
+
+    try {
+        expect(fn () => OwnerContext::withOwner($owner, fn (): mixed => $methodImporter([
+            'contactable_type' => $customer->getMorphClass(),
+            'contactable_id' => $customer->getKey(),
+            'type' => 'email',
+            'value' => 'nondup-' . uniqid() . '@example.com',
+        ])))->toThrow(RowImportFailedException::class, 'This contact method could not be saved.');
+    } finally {
+        Event::forget($methodCreating);
+    }
+
+    $profileCreating = 'eloquent.creating: ' . SocialProfile::class;
+    Event::listen($profileCreating, static function (SocialProfile $profile): void {
+        DB::table($profile->getTable())->insert([
+            'id' => (string) Str::uuid(),
+            'owner_type' => $profile->owner_type,
+            'owner_id' => $profile->owner_id,
+            'socialable_type' => $profile->socialable_type,
+            'socialable_id' => $profile->socialable_id,
+            'platform' => $profile->platform,
+            'purpose' => $profile->purpose,
+            'handle' => 'raced-handle',
+            'is_primary' => true,
+            'is_public' => true,
+            'is_verified' => false,
+            'sort_order' => 0,
+        ]);
+    });
+
+    try {
+        expect(fn () => OwnerContext::withOwner($owner, fn (): mixed => $profileImporter([
+            'socialable_type' => $customer->getMorphClass(),
+            'socialable_id' => $customer->getKey(),
+            'platform' => 'instagram',
+            'handle' => 'dup-handle-' . uniqid(),
+            'is_primary' => '1',
+        ])))->toThrow(RowImportFailedException::class, 'This social profile already exists and imports never update existing records.');
+    } finally {
+        Event::forget($profileCreating);
+    }
+
+    Event::listen($profileCreating, static function (): void {
+        throw new QueryException(
+            DB::connection()->getName(),
+            'insert into contact_social_profiles',
+            [],
+            new PDOException('not null violation', 23502),
+        );
+    });
+
+    try {
+        expect(fn () => OwnerContext::withOwner($owner, fn (): mixed => $profileImporter([
+            'socialable_type' => $customer->getMorphClass(),
+            'socialable_id' => $customer->getKey(),
+            'platform' => 'instagram',
+            'handle' => 'nondup-handle-' . uniqid(),
+            'is_primary' => '0',
+        ])))->toThrow(RowImportFailedException::class, 'This social profile could not be saved.');
+    } finally {
+        Event::forget($profileCreating);
+    }
 });
 
 it('relation owner scope passes through parents without owner columns', function (): void {

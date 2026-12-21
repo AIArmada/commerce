@@ -75,7 +75,8 @@ final class SignalAlertLogTable
                         'critical' => 'Critical',
                     ]),
                 TernaryFilter::make('read_at')
-                    ->label('Read'),
+                    ->label('Read')
+                    ->nullable(),
             ])
             ->actions([
                 Action::make('mark_read')

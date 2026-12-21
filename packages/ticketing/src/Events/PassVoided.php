@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace AIArmada\Ticketing\Events;
 
 use AIArmada\Ticketing\Data\PassData;
+use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
 use Illuminate\Foundation\Events\Dispatchable;
 
-final class PassVoided
+final class PassVoided implements ShouldDispatchAfterCommit
 {
     use Dispatchable;
 

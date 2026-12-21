@@ -43,7 +43,7 @@ use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use InvalidArgumentException;
 use RuntimeException;
 
@@ -663,11 +663,7 @@ final readonly class ExternalConversionLedger implements MerchantLedger, Verifie
 
                 return $conversion;
             }, attempts: 1);
-        } catch (QueryException $exception) {
-            if (! self::isUniqueViolation($exception)) {
-                throw $exception;
-            }
-
+        } catch (UniqueConstraintViolationException $exception) {
             $existing = AffiliateConversion::query()
                 ->withoutOwnerScope()
                 ->where('idempotency_key', $attributes['idempotency_key'])
@@ -699,11 +695,6 @@ final readonly class ExternalConversionLedger implements MerchantLedger, Verifie
                 throw new InvalidArgumentException('External conversion idempotency key conflicts with an existing posting.');
             }
         }
-    }
-
-    private static function isUniqueViolation(QueryException $exception): bool
-    {
-        return (string) ($exception->errorInfo[0] ?? $exception->getCode()) === '23505';
     }
 
     /**

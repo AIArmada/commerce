@@ -26,7 +26,7 @@ use AIArmada\Affiliates\Support\Awards\NullAffiliateAwardPolicy;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\Events\Dispatcher;
-use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -273,11 +273,7 @@ final readonly class RecordAffiliateAward implements AwardPosting
 
             try {
                 $connection->transaction(static fn (): mixed => $conversion->save(), 1);
-            } catch (QueryException $exception) {
-                if (! $this->isUniqueViolation($exception)) {
-                    throw $exception;
-                }
-
+            } catch (UniqueConstraintViolationException $exception) {
                 $raced = AffiliateConversion::query()
                     ->where('idempotency_key', $idempotencyKey)
                     ->first();
@@ -558,10 +554,5 @@ final readonly class RecordAffiliateAward implements AwardPosting
         if (! $matches) {
             throw new InvalidArgumentException('Award key is already recorded with a different recipient, owner, amount, currency, or backing type.');
         }
-    }
-
-    private function isUniqueViolation(QueryException $exception): bool
-    {
-        return (string) ($exception->errorInfo[0] ?? $exception->getCode()) === '23505';
     }
 }

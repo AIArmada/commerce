@@ -9,10 +9,12 @@ use AIArmada\Jnt\Data\TrackingStatus;
 use AIArmada\Jnt\Features\Orders\Actions\SyncOrderTracking;
 use AIArmada\Jnt\Features\Orders\Models\JntOrder;
 use AIArmada\Jnt\Features\Tracking\Actions\JntTrackingService;
+use AIArmada\Jnt\Features\Tracking\Models\JntTrackingEvent;
 use AIArmada\Jnt\Features\Tracking\Support\JntStatusMapper;
 use AIArmada\Jnt\Services\JntExpressService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Str;
 
 /**
  * Helper function to create a TrackingDetailData object with all required fields
@@ -319,5 +321,59 @@ describe('JntTrackingService', function (): void {
 
         expect(fn (): Collection => $service->getOrdersNeedingTrackingUpdate(limit: 10))
             ->toThrow(AuthorizationException::class);
+    });
+
+    it('uses uuid v7 ids and rejects unencodable tracking payloads during sync', function (): void {
+        config()->set('jnt.owner.enabled', false);
+
+        $order = JntOrder::query()->create([
+            'order_id' => 'ORD-SYNC-UTF8-1',
+            'customer_code' => 'CUST',
+            'tracking_number' => 'JNT-SYNC-UTF8-1',
+            'status' => 'pending',
+        ]);
+
+        $validDetail = new TrackingDetailData(
+            scanTime: '2024-01-15 10:00:00',
+            description: 'Delivered at café/hub',
+            scanTypeCode: '602',
+            scanTypeName: 'Delivered',
+            scanType: 'POD',
+            signUrl: 'https://example.test/sig/1',
+        );
+        $invalidDetail = new TrackingDetailData(
+            scanTime: '2024-01-16 10:00:00',
+            description: 'Corrupt detail',
+            scanTypeCode: '602',
+            scanTypeName: 'Delivered',
+            scanType: 'POD',
+            remark: "\xB1\x31",
+        );
+
+        $expressService = Mockery::mock(JntExpressService::class);
+        $expressService->shouldReceive('trackParcel')
+            ->twice()
+            ->with(trackingNumber: 'JNT-SYNC-UTF8-1')
+            ->andReturn(
+                new TrackingData(trackingNumber: 'JNT-SYNC-UTF8-1', orderId: 'ORD-SYNC-UTF8-1', details: [$validDetail]),
+                new TrackingData(trackingNumber: 'JNT-SYNC-UTF8-1', orderId: 'ORD-SYNC-UTF8-1', details: [$invalidDetail]),
+            );
+
+        $statusMapper = Mockery::mock(JntStatusMapper::class);
+        $statusMapper->shouldReceive('resolve')->andReturn(TrackingStatus::Delivered);
+
+        $service = new SyncOrderTracking($expressService, new JntTrackingService($expressService, $statusMapper));
+
+        $service->syncOrderTracking($order);
+
+        $event = JntTrackingEvent::query()->where('order_id', $order->id)->sole();
+        expect(Str::isUuid($event->id, 7))->toBeTrue()
+            ->and($event->payload)->toBeArray()
+            ->and($event->payload['desc'])->toBe('Delivered at café/hub')
+            ->and($event->payload['signUrl'])->toBe('https://example.test/sig/1');
+
+        expect(fn (): JntOrder => $service->syncOrderTracking($order->refresh()))
+            ->toThrow(JsonException::class)
+            ->and(JntTrackingEvent::query()->where('order_id', $order->id)->count())->toBe(1);
     });
 });

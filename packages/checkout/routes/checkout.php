@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Checkout\EntryPoints\Http\Controllers\CheckoutWebhookController;
 use AIArmada\Checkout\EntryPoints\Http\Controllers\PaymentCallbackController;
-use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
-use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix(config('checkout.routes.prefix', 'checkout'))
@@ -22,23 +21,23 @@ Route::prefix(config('checkout.routes.prefix', 'checkout'))
                 }
 
                 Route::match(['GET', 'POST'], $path, [PaymentCallbackController::class, $type])
-                    ->withoutMiddleware([VerifyCsrfToken::class, ValidateCsrfToken::class])
+                    ->withoutMiddleware(PreventRequestForgery::class)
                     ->name("checkout.payment.{$gateway}.{$type}");
             }
         }
 
         Route::match(['GET', 'POST'], 'payment/{gateway}/success', [PaymentCallbackController::class, 'success'])
-            ->withoutMiddleware([VerifyCsrfToken::class, ValidateCsrfToken::class])
+            ->withoutMiddleware(PreventRequestForgery::class)
             ->where('gateway', '[A-Za-z0-9_-]+')
             ->name('checkout.payment.gateway.success');
 
         Route::match(['GET', 'POST'], 'payment/{gateway}/failure', [PaymentCallbackController::class, 'failure'])
-            ->withoutMiddleware([VerifyCsrfToken::class, ValidateCsrfToken::class])
+            ->withoutMiddleware(PreventRequestForgery::class)
             ->where('gateway', '[A-Za-z0-9_-]+')
             ->name('checkout.payment.gateway.failure');
 
         Route::match(['GET', 'POST'], 'payment/{gateway}/cancel', [PaymentCallbackController::class, 'cancel'])
-            ->withoutMiddleware([VerifyCsrfToken::class, ValidateCsrfToken::class])
+            ->withoutMiddleware(PreventRequestForgery::class)
             ->where('gateway', '[A-Za-z0-9_-]+')
             ->name('checkout.payment.gateway.cancel');
     });

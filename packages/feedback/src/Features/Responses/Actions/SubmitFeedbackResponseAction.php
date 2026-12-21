@@ -17,7 +17,7 @@ use AIArmada\Feedback\Support\FeedbackModelReferenceGuard;
 use AIArmada\Feedback\Support\FeedbackSubmissionGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\DeadlockException;
-use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use RuntimeException;
 use Throwable;
 
@@ -147,11 +147,7 @@ final class SubmitFeedbackResponseAction
 
                     return $response;
                 }, 5);
-            } catch (QueryException $exception) {
-                if (! $this->isDuplicateResponseConstraintViolation($exception)) {
-                    throw $exception;
-                }
-
+            } catch (UniqueConstraintViolationException $exception) {
                 $existingResponse = $this->findExistingSubmittedResponse($form, $respondentType, $respondentId);
 
                 if ($existingResponse === null) {
@@ -181,11 +177,6 @@ final class SubmitFeedbackResponseAction
             ->where('respondent_id', $respondentId)
             ->whereIn('status', [FeedbackResponseStatus::Submitted, FeedbackResponseStatus::Reviewed])
             ->first();
-    }
-
-    private function isDuplicateResponseConstraintViolation(QueryException $exception): bool
-    {
-        return (string) ($exception->errorInfo[0] ?? $exception->getPrevious()?->getCode() ?? $exception->getCode()) === '23505';
     }
 
     private function assertSubmittedQuestionsBelongToForm(
