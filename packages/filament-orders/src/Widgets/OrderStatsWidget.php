@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentOrders\Widgets;
 
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\FilamentOrders\Persistence\FilamentOrdersCache;
@@ -11,7 +12,6 @@ use AIArmada\Orders\Models\Order;
 use Filament\Facades\Filament;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
-use Illuminate\Support\Facades\Gate;
 
 final class OrderStatsWidget extends StatsOverviewWidget
 {
@@ -21,7 +21,7 @@ final class OrderStatsWidget extends StatsOverviewWidget
     {
         $user = Filament::auth()->user();
 
-        return $user !== null && Gate::forUser($user)->allows('viewAny', Order::class);
+        return $user !== null && FilamentGate::allowsFor($user, 'viewAny', Order::class);
     }
 
     protected function getStats(): array

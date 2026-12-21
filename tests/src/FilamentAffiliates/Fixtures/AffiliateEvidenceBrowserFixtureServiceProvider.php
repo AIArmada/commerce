@@ -111,6 +111,6 @@ final class AffiliateEvidenceBrowserFixtureServiceProvider extends ServiceProvid
             throw new RuntimeException('The affiliate evidence browser fixture must use its isolated PostgreSQL database.');
         }
 
-        Gate::define('affiliate.evidence.review', static fn (AffiliateEvidencePanelUser $user): bool => in_array($user->email, ['reviewer@example.test', 'other-reviewer@example.test'], true));
+        Gate::define('affiliate.reviewEvidence', static fn (AffiliateEvidencePanelUser $user): bool => in_array($user->email, ['reviewer@example.test', 'other-reviewer@example.test'], true));
     }
 }

@@ -6,10 +6,11 @@ namespace AIArmada\FilamentAffiliates\Features\Attribution\EntryPoints\Filament\
 
 use AIArmada\Affiliates\Features\Attribution\Api\CustomerAssignmentAdministration;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateCustomerAssignment;
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
-use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\FilamentAffiliates\Features\Attribution\EntryPoints\Filament\Resources\AffiliateCustomerAssignmentResource\Pages\ListAffiliateCustomerAssignments;
 use AIArmada\FilamentAffiliates\Features\Attribution\EntryPoints\Filament\Resources\AffiliateCustomerAssignmentResource\Pages\ViewAffiliateCustomerAssignment;
+use AIArmada\FilamentAffiliates\Support\AffiliateGate;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
@@ -23,7 +24,6 @@ use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 final class AffiliateCustomerAssignmentResource extends Resource
@@ -51,31 +51,6 @@ final class AffiliateCustomerAssignmentResource extends Resource
     public static function getNavigationSort(): ?int
     {
         return config('filament-affiliates.resources.navigation_sort.affiliate_customer_assignments', 65);
-    }
-
-    public static function canViewAny(): bool
-    {
-        return FilamentPermission::hasAbility('affiliate.viewAny');
-    }
-
-    public static function canView(Model $record): bool
-    {
-        return FilamentPermission::hasAbility('affiliate.view');
-    }
-
-    public static function canCreate(): bool
-    {
-        return false;
-    }
-
-    public static function canEdit(Model $record): bool
-    {
-        return false;
-    }
-
-    public static function canDelete(Model $record): bool
-    {
-        return false;
     }
 
     public static function shouldRegisterNavigation(): bool
@@ -107,7 +82,7 @@ final class AffiliateCustomerAssignmentResource extends Resource
             ->recordActions([
                 ViewAction::make(),
                 Action::make('terminate')
-                    ->authorize(fn (): bool => FilamentPermission::hasAbility('affiliate.update'))
+                    ->authorize(fn (?AffiliateCustomerAssignment $record = null): bool => AffiliateGate::recordOrPermission('update', AffiliateCustomerAssignment::class, $record))
                     ->label('Terminate')
                     ->icon('heroicon-o-x-circle')
                     ->color('danger')
@@ -116,7 +91,7 @@ final class AffiliateCustomerAssignmentResource extends Resource
                         Textarea::make('reason')->label('Reason')->required(),
                     ])
                     ->action(function (AffiliateCustomerAssignment $record, array $data): void {
-                        abort_unless(FilamentPermission::hasAbility('affiliate.update'), 403);
+                        abort_unless(FilamentGate::allows('update', $record), 403);
 
                         app(CustomerAssignmentAdministration::class)->terminate((string) $record->getKey(), (string) $data['reason']);
 

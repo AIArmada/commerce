@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentProducts\Resources\ProductResource\RelationManagers;
 
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Support\MoneyNormalizer;
@@ -258,6 +259,8 @@ final class VariantsRelationManager extends RelationManager
                     BulkAction::make('enable')
                         ->label('Enable')
                         ->icon('heroicon-o-check-circle')
+                        ->authorize(fn (): bool => FilamentGate::allows('updateAny', Variant::class))
+                        ->authorizeIndividualRecords('update')
                         ->action(function (Collection $records): void {
                             /** @var Collection<int, Variant> $records */
                             $records->each(function (Variant $record): void {
@@ -267,6 +270,8 @@ final class VariantsRelationManager extends RelationManager
                     BulkAction::make('disable')
                         ->label('Disable')
                         ->icon('heroicon-o-x-circle')
+                        ->authorize(fn (): bool => FilamentGate::allows('updateAny', Variant::class))
+                        ->authorizeIndividualRecords('update')
                         ->action(function (Collection $records): void {
                             /** @var Collection<int, Variant> $records */
                             $records->each(function (Variant $record): void {

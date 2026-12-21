@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentTax\Resources\TaxRateResource\Schemas;
 
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\Tax\Actions\SaveTaxZoneAction;
 use AIArmada\Tax\Models\TaxClass;
-use Filament\Facades\Filament;
+use AIArmada\Tax\Models\TaxZone;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Select;
@@ -19,7 +20,6 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get as GetFormState;
 use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\Gate;
 
 final class TaxRateForm
 {
@@ -41,12 +41,12 @@ final class TaxRateForm
                                     ->required()
                                     ->searchable()
                                     ->preload()
-                                    ->createOptionForm(fn (): ?array => Filament::auth()->user()?->can('tax.zones.create') ? [
+                                    ->createOptionForm(fn (): ?array => FilamentGate::allows('create', TaxZone::class) ? [
                                         TextInput::make('name')->required()->maxLength(255),
                                         TextInput::make('code')->required()->maxLength(20),
                                     ] : null)
                                     ->createOptionUsing(function (array $data): string {
-                                        Gate::forUser(Filament::auth()->user())->authorize('tax.zones.create');
+                                        FilamentGate::authorize('create', TaxZone::class);
 
                                         return (string) app(SaveTaxZoneAction::class)->execute($data)->getKey();
                                     }),

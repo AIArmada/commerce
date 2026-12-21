@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Persistence\OwnerFilesystem;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
+use AIArmada\Signals\Authorization\SignalPermission;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalSubject;
 use AIArmada\Signals\Features\Ingestion\Api\AnalyticsQuery;
@@ -46,10 +47,10 @@ it('creates a complete encrypted export beyond the interactive limit and enforce
     $this->postJson($url, $payload)->assertUnauthorized();
     $this->actingAs($user)->postJson($url, $payload)->assertNotFound();
     config()->set('signals.http.exports_enabled', true);
-    Gate::define('signal-report.view', static fn (): bool => true);
-    Gate::define('signal-report.export', static fn (): bool => false);
+    Gate::define(SignalPermission::ReportView, static fn (): bool => true);
+    Gate::define(SignalPermission::ReportExport, static fn (): bool => false);
     $this->postJson($url, $payload)->assertForbidden();
-    Gate::define('signal-report.export', static fn (): bool => true);
+    Gate::define(SignalPermission::ReportExport, static fn (): bool => true);
     $id = $this->postJson($url, $payload)->assertAccepted()->json('id');
 
     $this->getJson($url . '/' . $id)->assertOk()->assertJsonPath('status', 'pending');
@@ -85,8 +86,8 @@ it('invalidates both pending and generated exports when subject data is erased',
     $property = TrackedProperty::query()->create(['name' => 'Export privacy', 'slug' => 'export-privacy']);
     $unrelated = TrackedProperty::query()->create(['name' => 'Other exports', 'slug' => 'other-exports']);
     $user = User::query()->firstOrFail();
-    Gate::define('signal-report.view', static fn (): bool => true);
-    Gate::define('signal-report.export', static fn (): bool => true);
+    Gate::define(SignalPermission::ReportView, static fn (): bool => true);
+    Gate::define(SignalPermission::ReportExport, static fn (): bool => true);
     $consent = app(ManageSignalConsent::class);
     $consent->grant($property->id, 'export-subject', ['analytics'], CarbonImmutable::now()->addDay());
     $exports = app(RequestReportExport::class);
@@ -106,15 +107,15 @@ it('rechecks requester authorization before generating a queued export', functio
     $property = TrackedProperty::query()->create(['name' => 'Revoked export', 'slug' => 'revoked-export']);
     $user = User::query()->firstOrFail();
     config()->set('signals.http.exports_enabled', true);
-    Gate::define('signal-report.view', static fn (): bool => true);
-    Gate::define('signal-report.export', static fn (): bool => true);
+    Gate::define(SignalPermission::ReportView, static fn (): bool => true);
+    Gate::define(SignalPermission::ReportExport, static fn (): bool => true);
     $url = '/api/signals/analytics/exports';
     $id = $this->actingAs($user)->postJson($url, [
         'from' => '2026-10-01', 'until' => '2026-10-01', 'property_id' => $property->id,
         'settings' => ['metric' => 'count'], 'format' => 'json',
     ])->assertAccepted()->json('id');
 
-    Gate::define('signal-report.export', static fn (): bool => false);
+    Gate::define(SignalPermission::ReportExport, static fn (): bool => false);
 
     expect(app(ProcessReportExports::class)->run()['failed'])->toBe(1);
     $record = SignalReportExport::query()->findOrFail($id);
@@ -123,7 +124,7 @@ it('rechecks requester authorization before generating a queued export', functio
         ->and($record->storage_path)->toBeNull()
         ->and($record->claim_token)->toBeNull();
 
-    Gate::define('signal-report.export', static fn (): bool => true);
+    Gate::define(SignalPermission::ReportExport, static fn (): bool => true);
     $this->getJson($url . '/' . $id . '/download')->assertNotFound();
     expect(app(ProcessReportExports::class)->run()['ready'])->toBe(0);
 });

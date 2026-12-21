@@ -2,9 +2,14 @@
 
 declare(strict_types=1);
 
+use AIArmada\Authz\Features\Authorization\Api\AuthorizationApi;
+use AIArmada\Authz\Features\Authorization\Authz as CoreAuthz;
 use AIArmada\Authz\Services\PermissionKeyBuilder;
 use AIArmada\FilamentAuthz\Authz;
 use AIArmada\FilamentAuthz\Facades\FilamentAuthz;
+use AIArmada\FilamentAuthz\Services\EntityDiscoveryService;
+use Filament\Panel;
+use Filament\PanelRegistry;
 use Laravel\Octane\Events\RequestReceived;
 use Laravel\Octane\Events\RequestTerminated;
 use Spatie\Permission\PermissionRegistrar;
@@ -12,8 +17,7 @@ use Spatie\Permission\PermissionRegistrar;
 require_once dirname(__DIR__, 3) . '/Support/OctaneEventShims.php';
 
 beforeEach(function (): void {
-    $this->keyBuilder = new PermissionKeyBuilder;
-    $this->authz = new Authz($this->keyBuilder);
+    $this->authz = new Authz(app(EntityDiscoveryService::class));
 });
 
 describe('Authz Service', function (): void {
@@ -48,17 +52,24 @@ describe('Authz Service', function (): void {
     it('can build permission keys', function (): void {
         $permission = $this->authz->buildPermissionKey('Order', 'view');
 
-        expect($permission)->toBeString();
-        expect($permission)->toContain('order');
-        expect($permission)->toContain('view');
+        expect($permission)->toBe('order.view');
     });
 
-    it('can use custom permission key builder', function (): void {
-        $this->authz->buildPermissionKeyUsing(fn ($subject, $action) => mb_strtoupper("{$subject}_{$action}"));
+    it('builds canonical keys across core Authz, AuthorizationApi, FilamentAuthz, and EntityDiscoveryService', function (): void {
+        $coreAuthz = app(CoreAuthz::class);
+        $authorizationApi = app(AuthorizationApi::class);
+        $filamentAuthz = app(Authz::class);
+        $discovery = app(EntityDiscoveryService::class);
 
-        $permission = $this->authz->buildPermissionKey('Order', 'view');
+        $panel = Panel::make()->id('hook-panel')->path('hook-panel');
+        app(PanelRegistry::class)->register($panel);
+        config()->set('filament-authz.panels.prefix', 'panel');
 
-        expect($permission)->toBe('ORDER_VIEW');
+        expect($coreAuthz->buildPermissionKey('Order', 'view'))->toBe('order.view')
+            ->and($authorizationApi->buildPermissionKey('Order', 'view'))->toBe('order.view')
+            ->and($filamentAuthz->buildPermissionKey('Order', 'view'))->toBe('order.view')
+            ->and(app(PermissionKeyBuilder::class)->build('Order', 'view'))->toBe('order.view')
+            ->and($discovery->discoverPanels()->pluck('permission')->all())->toContain('panel.hookPanel');
     });
 
     it('can get custom permissions from config', function (): void {
@@ -100,79 +111,21 @@ describe('Authz Service', function (): void {
 });
 
 describe('Permission Key Builder', function (): void {
-    it('builds keys with default separator', function (): void {
-        config()->set('authz.permissions.separator', '.');
-        config()->set('authz.permissions.case', 'kebab');
-
+    it('builds canonical kebab subject and camel action keys', function (string $subject, string $action, string $expected): void {
         $builder = new PermissionKeyBuilder;
-        $key = $builder->build('Order', 'viewAny');
 
-        expect($key)->toBe('order.view-any');
-    });
-
-    it('supports snake case', function (): void {
-        config()->set('authz.permissions.case', 'snake');
-
-        $builder = new PermissionKeyBuilder;
-        $key = $builder->build('OrderItem', 'viewAny');
-
-        expect($key)->toBe('order_item.view_any');
-    });
-
-    it('supports kebab case', function (): void {
-        config()->set('authz.permissions.case', 'kebab');
-
-        $builder = new PermissionKeyBuilder;
-        $key = $builder->build('OrderItem', 'viewAny');
-
-        expect($key)->toBe('order-item.view-any');
-    });
-
-    it('supports camel case', function (): void {
-        config()->set('authz.permissions.case', 'camel');
-
-        $builder = new PermissionKeyBuilder;
-        $key = $builder->build('OrderItem', 'viewAny');
-
-        expect($key)->toBe('orderItem.viewAny');
-    });
-
-    it('supports pascal case', function (): void {
-        config()->set('authz.permissions.case', 'pascal');
-
-        $builder = new PermissionKeyBuilder;
-        $key = $builder->build('order_item', 'view_any');
-
-        expect($key)->toBe('OrderItem.ViewAny');
-    });
-
-    it('supports upper snake case', function (): void {
-        config()->set('authz.permissions.case', 'upper_snake');
-
-        $builder = new PermissionKeyBuilder;
-        $key = $builder->build('OrderItem', 'viewAny');
-
-        expect($key)->toBe('ORDER_ITEM.VIEW_ANY');
-    });
-
-    it('supports lower case', function (): void {
-        config()->set('authz.permissions.case', 'lower');
-
-        $builder = new PermissionKeyBuilder;
-        $key = $builder->build('OrderItem', 'ViewAny');
-
-        expect($key)->toBe('orderitem.viewany');
-    });
-
-    it('uses custom separator', function (): void {
-        config()->set('authz.permissions.separator', '_');
-        config()->set('authz.permissions.case', 'snake');
-
-        $builder = new PermissionKeyBuilder;
-        $key = $builder->build('Order', 'view');
-
-        expect($key)->toBe('order_view');
-    });
+        expect($builder->build($subject, $action))->toBe($expected);
+    })->with([
+        'multiword resource' => ['OrderItem', 'viewAny', 'order-item.viewAny'],
+        'single word resource' => ['User', 'viewAny', 'user.viewAny'],
+        'saved signal report' => ['SavedSignalReport', 'viewAny', 'saved-signal-report.viewAny'],
+        'kebab subject single action' => ['signal-report', 'view', 'signal-report.view'],
+        'page key' => ['page', 'SignalsDashboard', 'page.signalsDashboard'],
+        'panel key' => ['panel', 'admin', 'panel.admin'],
+        'dotted action preserved' => ['signal-report', 'deliver.email', 'signal-report.deliver.email'],
+        'kebab action camelized' => ['commerce-support', 'delete-report', 'commerce-support.deleteReport'],
+        'dotted subject and kebab action' => ['shipping.shipments', 'print-label', 'shipping.shipments.printLabel'],
+    ]);
 });
 
 describe('request cache flushing', function (): void {

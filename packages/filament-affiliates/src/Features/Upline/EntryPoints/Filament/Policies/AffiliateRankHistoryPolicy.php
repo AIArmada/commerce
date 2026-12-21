@@ -4,32 +4,36 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliates\Features\Upline\EntryPoints\Filament\Policies;
 
-use Illuminate\Foundation\Auth\User;
+use AIArmada\Affiliates\Features\Upline\Models\AffiliateRankHistory;
+use AIArmada\CommerceSupport\Policies\AuthorizesModelPermissions;
+use Illuminate\Contracts\Auth\Access\Authorizable;
 
 final class AffiliateRankHistoryPolicy
 {
-    public function viewAny(User $user): bool
+    use AuthorizesModelPermissions;
+
+    public function viewAny(Authorizable $user): bool
     {
-        return $user->can('affiliate-rank-history.viewAny') || $user->can('affiliate.viewAny');
+        return $this->hasModelPermission($user, AffiliateRankHistory::class, 'viewAny');
     }
 
-    public function view(User $user, mixed $model): bool
+    public function view(Authorizable $user, AffiliateRankHistory $history): bool
     {
-        return $user->can('affiliate-rank-history.view') || $user->can('affiliate.view');
+        return $this->hasModelPermission($user, AffiliateRankHistory::class, 'view');
     }
 
-    public function create(User $user): bool
+    public function create(Authorizable $user): bool
     {
-        return $user->can('affiliate-rank-history.create') || $user->can('affiliate.create');
+        return false;
     }
 
-    public function update(User $user, mixed $model): bool
+    public function update(Authorizable $user, AffiliateRankHistory $history): bool
     {
-        return $user->can('affiliate-rank-history.update') || $user->can('affiliate.update');
+        return false;
     }
 
-    public function delete(User $user, mixed $model): bool
+    public function delete(Authorizable $user, AffiliateRankHistory $history): bool
     {
-        return $user->can('affiliate-rank-history.delete') || $user->can('affiliate.delete');
+        return false;
     }
 }

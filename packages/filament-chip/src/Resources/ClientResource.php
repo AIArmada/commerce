@@ -6,7 +6,6 @@ namespace AIArmada\FilamentChip\Resources;
 
 use AIArmada\Chip\Features\Collect\Models\Client;
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
-use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentChip\Resources\ClientResource\Pages\ListClients;
 use AIArmada\FilamentChip\Resources\ClientResource\Pages\ViewClient;
@@ -27,7 +26,6 @@ use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Model;
 use Override;
 
 final class ClientResource extends BaseChipResource
@@ -41,16 +39,6 @@ final class ClientResource extends BaseChipResource
     protected static ?string $pluralModelLabel = 'Clients';
 
     protected static ?string $recordTitleAttribute = 'email';
-
-    public static function canViewAny(): bool
-    {
-        return FilamentPermission::hasAbility('purchase.viewAny');
-    }
-
-    public static function canView(Model $record): bool
-    {
-        return FilamentPermission::hasAbility('purchase.view');
-    }
 
     public static function shouldRegisterNavigation(): bool
     {

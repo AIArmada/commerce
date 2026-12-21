@@ -6,6 +6,7 @@ namespace AIArmada\Tax\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
+use AIArmada\Tax\Authorization\TaxPermission;
 use AIArmada\Tax\Settings\TaxSettings;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -22,7 +23,7 @@ final readonly class UpdateTaxSettingsAction
      */
     public function execute(?Authenticatable $actor, array $state): void
     {
-        Gate::forUser($actor)->authorize('tax.settings.manage');
+        Gate::forUser($actor)->authorize(TaxPermission::ManageSettings);
 
         if (OwnerScopeConfigFactory::fromConfig('tax.owner')->enabled && (OwnerContext::resolve() !== null || ! OwnerContext::isExplicitGlobal())) {
             throw new AuthorizationException('Global tax settings require an explicit global owner context.');

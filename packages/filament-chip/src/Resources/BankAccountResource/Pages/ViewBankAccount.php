@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentChip\Resources\BankAccountResource\Pages;
 
 use AIArmada\Chip\Features\Payouts\Actions\DeleteBankAccount;
-use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\FilamentChip\Resources\BankAccountResource;
 use Filament\Actions;
 use Filament\Notifications\Notification;
@@ -39,7 +39,7 @@ final class ViewBankAccount extends ViewRecord
     {
         return [
             Actions\Action::make('delete')
-                ->authorize(fn (): bool => FilamentPermission::hasAbility('bank-account.delete'))
+                ->authorize(fn (): bool => FilamentGate::allows('delete', $this->getRecord()))
                 ->label('Delete Account')
                 ->icon(Heroicon::OutlinedTrash)
                 ->color('danger')

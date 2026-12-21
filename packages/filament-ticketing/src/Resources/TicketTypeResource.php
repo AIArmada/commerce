@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\FilamentTicketing\Resources;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
-use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\FilamentTicketing\Resources\TicketTypeResource\RelationManagers\TicketTypeComponentsRelationManager;
 use AIArmada\FilamentTicketing\Resources\TicketTypeResource\RelationManagers\TicketTypeProductsRelationManager;
@@ -21,7 +20,6 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 final class TicketTypeResource extends Resource
@@ -41,31 +39,6 @@ final class TicketTypeResource extends Resource
         }
 
         return (int) $min > (int) $max;
-    }
-
-    public static function canViewAny(): bool
-    {
-        return FilamentPermission::hasAbility('ticket-type.viewAny');
-    }
-
-    public static function canView(Model $record): bool
-    {
-        return FilamentPermission::hasAbility('ticket-type.view') && OwnerUiScope::canAccessRecord($record);
-    }
-
-    public static function canCreate(): bool
-    {
-        return FilamentPermission::hasAbility('ticket-type.create') && OwnerUiScope::canCreate(TicketType::class);
-    }
-
-    public static function canEdit(Model $record): bool
-    {
-        return FilamentPermission::hasAbility('ticket-type.update') && OwnerUiScope::canMutateRecord($record);
-    }
-
-    public static function canDelete(Model $record): bool
-    {
-        return FilamentPermission::hasAbility('ticket-type.delete') && OwnerUiScope::canMutateRecord($record);
     }
 
     public static function shouldRegisterNavigation(): bool

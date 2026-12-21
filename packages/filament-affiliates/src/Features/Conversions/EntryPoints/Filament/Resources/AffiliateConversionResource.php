@@ -6,7 +6,6 @@ namespace AIArmada\FilamentAffiliates\Features\Conversions\EntryPoints\Filament\
 
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
-use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\FilamentAffiliates\Features\Conversions\EntryPoints\Filament\Resources\AffiliateConversionResource\Pages\ListAffiliateConversions;
 use AIArmada\FilamentAffiliates\Features\Conversions\EntryPoints\Filament\Resources\AffiliateConversionResource\Pages\ViewAffiliateConversion;
 use AIArmada\FilamentAffiliates\Features\Conversions\EntryPoints\Filament\Resources\AffiliateConversionResource\Schemas\AffiliateConversionInfolist;
@@ -17,7 +16,6 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 final class AffiliateConversionResource extends Resource
@@ -36,39 +34,6 @@ final class AffiliateConversionResource extends Resource
     protected static ?string $modelLabel = 'Conversion';
 
     protected static ?string $pluralModelLabel = 'Conversions';
-
-    public static function canViewAny(): bool
-    {
-        return FilamentPermission::hasAnyAbility([
-            'affiliate_conversion.viewAny',
-            'affiliate_conversion.update',
-            'affiliate.approve',
-        ]);
-    }
-
-    public static function canView(Model $record): bool
-    {
-        return FilamentPermission::hasAnyAbility([
-            'affiliate_conversion.view',
-            'affiliate_conversion.update',
-            'affiliate.approve',
-        ]);
-    }
-
-    public static function canCreate(): bool
-    {
-        return false;
-    }
-
-    public static function canEdit(Model $record): bool
-    {
-        return false;
-    }
-
-    public static function canDelete(Model $record): bool
-    {
-        return false;
-    }
 
     public static function shouldRegisterNavigation(): bool
     {

@@ -6,13 +6,14 @@ namespace AIArmada\FilamentVouchers\Extensions;
 
 use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot as Cart;
 use AIArmada\Cart\Runtime\CartInstanceManager;
-use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\FilamentVouchers\Support\CartSnapshotAccess;
 use AIArmada\Vouchers\Conditions\VoucherCondition;
 use AIArmada\Vouchers\Exceptions\VoucherException;
 use AIArmada\Vouchers\Features\CartIntegration\Api\CartVoucherApplicator;
 use AIArmada\Vouchers\Features\CartIntegration\Api\CartVoucherRemoval;
 use AIArmada\Vouchers\Features\CartIntegration\EntryPoints\CartWithVouchers;
+use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\TextInput;
@@ -35,7 +36,7 @@ final class CartVoucherActions
             ->modalDescription('Enter a voucher code to apply a discount to this cart.')
             ->modalSubmitActionLabel('Apply')
             ->modalWidth('md')
-            ->authorize(static fn (): bool => FilamentPermission::hasAbility('voucher.update'))
+            ->authorize(static fn (): bool => FilamentGate::allows('updateAny', Voucher::class))
             ->form([
                 TextInput::make('voucher_code')
                     ->label('Voucher Code')
@@ -140,7 +141,7 @@ final class CartVoucherActions
             ->requiresConfirmation()
             ->modalHeading('Remove Voucher')
             ->modalDescription("Are you sure you want to remove the voucher '{$voucherCode}'?")
-            ->authorize(static fn (): bool => FilamentPermission::hasAbility('voucher.update'))
+            ->authorize(static fn (): bool => FilamentGate::allows('updateAny', Voucher::class))
             ->action(function (Cart $record) use ($voucherCode): void {
                 if (! CartSnapshotAccess::allows($record)) {
                     Notification::make()

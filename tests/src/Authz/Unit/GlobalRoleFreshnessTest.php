@@ -6,7 +6,6 @@ use AIArmada\Authz\Features\Authorization\Authz;
 use AIArmada\Authz\Features\Authorization\Models\Role;
 use AIArmada\Authz\Support\UserRoleChecker;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
-use AIArmada\CommerceSupport\Support\FilamentPermission;
 use Spatie\Permission\DefaultTeamResolver;
 use Spatie\Permission\PermissionRegistrar;
 
@@ -44,24 +43,26 @@ function az02bSuperAdminRole(): Role
     ]);
 }
 
-it('keeps filament super-admin verdicts fresh through the authz integration', function (): void {
+it('keeps super-admin verdicts fresh through the authz integration', function (): void {
     az02bUseTeams(false);
     config()->set('authz.super_admin_role', 'Super Admin');
 
     $user = az02bUser('filament-role-freshness@example.com');
     $viewer = User::query()->findOrFail($user->getKey());
     $role = az02bSuperAdminRole();
-    $check = new ReflectionMethod(FilamentPermission::class, 'isSuperAdmin');
 
-    expect($check->invoke(null, $viewer))->toBeFalse();
+    expect(UserRoleChecker::hasGlobalRole($viewer, 'Super Admin'))->toBeFalse()
+        ->and($viewer->can('anything.at.all'))->toBeFalse();
 
     $user->assignRole($role);
 
-    expect($check->invoke(null, $viewer))->toBeTrue();
+    expect(UserRoleChecker::hasGlobalRole($viewer, 'Super Admin'))->toBeTrue()
+        ->and($viewer->can('anything.at.all'))->toBeTrue();
 
     $user->removeRole($role);
 
-    expect($check->invoke(null, $viewer))->toBeFalse();
+    expect(UserRoleChecker::hasGlobalRole($viewer, 'Super Admin'))->toBeFalse()
+        ->and($viewer->can('anything.at.all'))->toBeFalse();
 });
 
 it('reflects a super-admin revocation on the next gate check when teams are disabled', function (): void {

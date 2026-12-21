@@ -37,6 +37,11 @@ final class UnifiedSubscriptionResource extends Resource
         return User::class;
     }
 
+    public static function canViewAny(): bool
+    {
+        return true;
+    }
+
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedCreditCard;
 
     public static function getNavigationSort(): int

@@ -9,11 +9,12 @@ use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicyAdministration;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramReferenceReader;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramPolicyVersion;
-use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\FilamentAffiliates\Features\Programs\EntryPoints\Filament\Resources\AffiliateProgramPolicyVersionResource\Pages\ListAffiliateProgramPolicyVersions;
 use AIArmada\FilamentAffiliates\Features\Programs\EntryPoints\Filament\Resources\AffiliateProgramPolicyVersionResource\Pages\ViewAffiliateProgramPolicyVersion;
+use AIArmada\FilamentAffiliates\Support\AffiliateGate;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
@@ -115,31 +116,6 @@ final class AffiliateProgramPolicyVersionResource extends Resource
         return config('filament-affiliates.resources.navigation_sort.affiliate_program_policy_versions', 64);
     }
 
-    public static function canViewAny(): bool
-    {
-        return FilamentPermission::hasAbility('affiliate.viewAny');
-    }
-
-    public static function canView(Model $record): bool
-    {
-        return FilamentPermission::hasAbility('affiliate.view');
-    }
-
-    public static function canCreate(): bool
-    {
-        return FilamentPermission::hasAbility('affiliate.create');
-    }
-
-    public static function canEdit(Model $record): bool
-    {
-        return false;
-    }
-
-    public static function canDelete(Model $record): bool
-    {
-        return false;
-    }
-
     public static function shouldRegisterNavigation(): bool
     {
         return static::canViewAny();
@@ -176,14 +152,14 @@ final class AffiliateProgramPolicyVersionResource extends Resource
             ->recordActions([
                 ViewAction::make(),
                 Action::make('activate')
-                    ->authorize(fn (): bool => FilamentPermission::hasAbility('affiliate.update'))
+                    ->authorize(fn (?AffiliateProgramPolicyVersion $record = null): bool => AffiliateGate::recordOrPermission('update', AffiliateProgramPolicyVersion::class, $record))
                     ->label('Activate')
                     ->icon('heroicon-o-check-circle')
                     ->color('success')
                     ->visible(fn (AffiliateProgramPolicyVersion $record): bool => $record->status === 'draft')
                     ->requiresConfirmation()
                     ->action(function (AffiliateProgramPolicyVersion $record): void {
-                        abort_unless(FilamentPermission::hasAbility('affiliate.update'), 403);
+                        abort_unless(FilamentGate::allows('update', $record), 403);
                         static::assertTenantProgramAccess((string) $record->program_id);
 
                         app(ProgramPolicyAdministration::class)->activate((string) $record->getKey());

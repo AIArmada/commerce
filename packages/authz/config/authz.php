@@ -21,10 +21,6 @@ return [
         'name_column' => 'name',
     ],
     'wildcard_permissions' => env('AUTHZ_WILDCARD_PERMISSIONS', true),
-    'permissions' => [
-        'separator' => env('AUTHZ_PERMISSION_SEPARATOR', '.'),
-        'case' => env('AUTHZ_PERMISSION_CASE', 'camel'),
-    ],
     'custom_permissions' => [],
     'sync' => [
         'permissions' => [],

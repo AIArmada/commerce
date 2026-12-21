@@ -72,14 +72,14 @@ it('exposes origin and source ref columns', function (): void {
 });
 
 it('reverses a conversion through the table reverse helper', function (): void {
-    Permission::create(['name' => 'affiliate_conversion.update', 'guard_name' => 'web']);
+    Permission::create(['name' => 'affiliate-conversion.update', 'guard_name' => 'web']);
 
     $user = User::create([
         'name' => 'Attribution Reverser',
         'email' => 'attribution-reverser@example.com',
         'password' => bcrypt('password'),
     ]);
-    $user->givePermissionTo('affiliate_conversion.update');
+    $user->givePermissionTo('affiliate-conversion.update');
 
     $this->actingAs($user);
 

@@ -13,7 +13,6 @@ use AIArmada\Authz\Features\Authorization\Models\Role as AuthzRole;
 use AIArmada\Authz\Features\Authorization\Support\AuthzScopeTeamResolver;
 use AIArmada\Authz\Features\Impersonation\Api\ImpersonationApi;
 use AIArmada\Authz\Features\Impersonation\EntryPoints\Auth\SessionGuard;
-use AIArmada\Authz\Services\PermissionKeyBuilder;
 use AIArmada\Authz\Services\WildcardPermissionResolver;
 use AIArmada\Authz\Support\UserRoleChecker;
 use AIArmada\Authz\Support\UserWildcardPermissions;
@@ -91,20 +90,12 @@ final class AuthzServiceProvider extends PackageServiceProvider
 
     private function assertConfiguration(): void
     {
-        $separator = config('authz.permissions.separator', '.');
-
-        if (! is_string($separator) || mb_strlen($separator) !== 1 || ctype_alnum($separator)) {
-            throw new InvalidArgumentException('authz.permissions.separator must be exactly one non-alphanumeric character.');
-        }
-
-        $case = config('authz.permissions.case', 'camel');
-
-        if (! in_array($case, PermissionKeyBuilder::SUPPORTED_CASES, true)) {
-            throw new InvalidArgumentException('authz.permissions.case must be one of: ' . implode(', ', PermissionKeyBuilder::SUPPORTED_CASES) . '.');
-        }
-
         if (config('authz.scopes.enabled', false) && ! config('permission.teams', false)) {
             throw new InvalidArgumentException('Authz scopes require Spatie permission teams to be enabled.');
+        }
+
+        if (config('authz.wildcard_permissions', true) && config('permission.enable_wildcard_permission', false)) {
+            throw new InvalidArgumentException('Spatie permission.enable_wildcard_permission must be disabled when authz.wildcard_permissions is enabled.');
         }
     }
 
@@ -113,8 +104,12 @@ final class AuthzServiceProvider extends PackageServiceProvider
         $superAdminRole = (string) config('authz.super_admin_role');
 
         if ($superAdminRole !== '') {
-            Gate::before(static function ($user, string $ability) use ($superAdminRole) {
-                if (! method_exists($user, 'hasRole')) {
+            Gate::before(static function ($user, string $ability, array $arguments = []) use ($superAdminRole) {
+                if (self::hasRegisteredPolicyForTarget($arguments)) {
+                    return null;
+                }
+
+                if (! is_object($user) || ! method_exists($user, 'hasRole')) {
                     return null;
                 }
 
@@ -123,7 +118,11 @@ final class AuthzServiceProvider extends PackageServiceProvider
         }
 
         if (config('authz.wildcard_permissions', true)) {
-            Gate::before(function ($user, string $ability) {
+            Gate::before(function ($user, string $ability, array $arguments = []) {
+                if (self::hasRegisteredPolicyForTarget($arguments)) {
+                    return null;
+                }
+
                 if (! is_object($user) || ! method_exists($user, 'getAllPermissions')) {
                     return null;
                 }
@@ -145,6 +144,24 @@ final class AuthzServiceProvider extends PackageServiceProvider
                 return null;
             });
         }
+    }
+
+    /**
+     * @param  array<int|string, mixed>  $arguments
+     */
+    private static function hasRegisteredPolicyForTarget(array $arguments): bool
+    {
+        if ($arguments === []) {
+            return false;
+        }
+
+        $target = $arguments[0] ?? null;
+
+        if (! is_object($target) && ! (is_string($target) && class_exists($target))) {
+            return false;
+        }
+
+        return Gate::getPolicyFor($target) !== null;
     }
 
     private function registerTeamResolver(): void

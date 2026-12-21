@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentDocs\Resources\DocResource\RelationManagers;
 
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Docs\Contracts\DocumentApprovalRequests;
 use AIArmada\Docs\Contracts\DocumentApprovals;
-use AIArmada\Docs\Models\Doc;
 use AIArmada\Docs\Features\Approvals\Models\DocApproval;
-use AIArmada\FilamentDocs\Support\DocPermissions;
+use AIArmada\Docs\Models\Doc;
 use AIArmada\FilamentDocs\Support\DocsOwnerScope;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
@@ -119,9 +119,9 @@ final class ApprovalsRelationManager extends RelationManager
             ->headerActions([
                 CreateAction::make()
                     ->label('Request Approval')
-                    ->authorize(fn (): bool => DocPermissions::allows(DocPermissions::DOCUMENT, 'update'))
+                    ->authorize(fn (): bool => FilamentGate::allows('update', $this->getOwnerRecord()))
                     ->using(function (array $data): DocApproval {
-                        abort_unless(DocPermissions::allows(DocPermissions::DOCUMENT, 'update'), 403);
+                        abort_unless(FilamentGate::allows('update', $this->getOwnerRecord()), 403);
 
                         $doc = $this->getOwnerRecord();
                         abort_unless($doc instanceof Doc, 404);
@@ -173,7 +173,7 @@ final class ApprovalsRelationManager extends RelationManager
                             (string) auth()->id(),
                             true,
                             $data['comments'] ?? null,
-                            DocPermissions::allows(DocPermissions::DOCUMENT_APPROVAL, 'approve'),
+                            FilamentGate::allows('approve', $record),
                         );
                     })
                     ->visible(fn (DocApproval $record): bool => $record->isPending() && ! $record->isExpired() && self::userCanActOnApproval($record)),
@@ -199,7 +199,7 @@ final class ApprovalsRelationManager extends RelationManager
                             (string) auth()->id(),
                             false,
                             $data['comments'],
-                            DocPermissions::allows(DocPermissions::DOCUMENT_APPROVAL, 'approve'),
+                            FilamentGate::allows('approve', $record),
                         );
                     })
                     ->visible(fn (DocApproval $record): bool => $record->isPending() && ! $record->isExpired() && self::userCanActOnApproval($record)),
@@ -211,9 +211,9 @@ final class ApprovalsRelationManager extends RelationManager
                         ->icon('heroicon-o-trash')
                         ->color('danger')
                         ->requiresConfirmation()
-                        ->authorize(fn (): bool => DocPermissions::allows(DocPermissions::DOCUMENT, 'update'))
+                        ->authorize(fn (): bool => FilamentGate::allows('update', $this->getOwnerRecord()))
                         ->action(function (Collection $records): void {
-                            abort_unless(DocPermissions::allows(DocPermissions::DOCUMENT, 'update'), 403);
+                            abort_unless(FilamentGate::allows('update', $this->getOwnerRecord()), 403);
 
                             $doc = $this->getOwnerRecord();
                             abort_unless($doc instanceof Doc, 404);
@@ -284,7 +284,7 @@ final class ApprovalsRelationManager extends RelationManager
         }
 
         if ($approval->assigned_to === null) {
-            return DocPermissions::allows(DocPermissions::DOCUMENT_APPROVAL, 'approve');
+            return FilamentGate::allows('approve', $approval);
         }
 
         return (string) $approval->assigned_to === (string) $userId;

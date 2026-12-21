@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Exceptions\NoCurrentOwnerException;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
+use AIArmada\Signals\Authorization\SignalPermission;
 use AIArmada\Signals\Features\Ingestion\Api\AnalyticsQuery;
 use AIArmada\Signals\Features\Ingestion\Api\AnalyticsRead;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
@@ -26,9 +27,9 @@ it('requires opt-in authentication and authorization and isolates owner-scoped q
     $this->postJson($url, $payload)->assertUnauthorized();
     $this->actingAs($user)->postJson($url, $payload)->assertNotFound();
     config()->set('signals.http.analytics_enabled', true);
-    Gate::define('signal-report.view', static fn (): bool => false);
+    Gate::define(SignalPermission::ReportView, static fn (): bool => false);
     $this->postJson($url, $payload)->assertForbidden();
-    Gate::define('signal-report.view', static fn (): bool => true);
+    Gate::define(SignalPermission::ReportView, static fn (): bool => true);
     $this->postJson($url, $payload)->assertOk()->assertJsonPath('rows.0.value', '1');
     $this->postJson($url, [...$payload, 'settings' => ['sql' => 'SELECT 1']])->assertUnprocessable();
 

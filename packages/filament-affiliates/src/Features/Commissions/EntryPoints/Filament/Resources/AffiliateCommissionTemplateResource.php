@@ -6,7 +6,6 @@ namespace AIArmada\FilamentAffiliates\Features\Commissions\EntryPoints\Filament\
 
 use AIArmada\Affiliates\Features\Commissions\Api\CommissionTemplateAdministration;
 use AIArmada\Affiliates\Features\Commissions\Models\AffiliateCommissionTemplate;
-use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerUniqueRule;
 use AIArmada\FilamentAffiliates\Features\Commissions\EntryPoints\Filament\Resources\AffiliateCommissionTemplateResource\Pages\CreateAffiliateCommissionTemplate;
@@ -51,31 +50,6 @@ final class AffiliateCommissionTemplateResource extends Resource
     protected static ?string $modelLabel = 'Commission Template';
 
     protected static ?string $pluralModelLabel = 'Commission Templates';
-
-    public static function canViewAny(): bool
-    {
-        return FilamentPermission::hasAbility('affiliate.viewAny');
-    }
-
-    public static function canView(Model $record): bool
-    {
-        return FilamentPermission::hasAbility('affiliate.view');
-    }
-
-    public static function canCreate(): bool
-    {
-        return FilamentPermission::hasAbility('affiliate.create');
-    }
-
-    public static function canEdit(Model $record): bool
-    {
-        return FilamentPermission::hasAbility('affiliate.update');
-    }
-
-    public static function canDelete(Model $record): bool
-    {
-        return FilamentPermission::hasAbility('affiliate.delete');
-    }
 
     public static function shouldRegisterNavigation(): bool
     {

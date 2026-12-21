@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Organizations\Actions;
 
+use AIArmada\CommerceSupport\Authorization\PermissionKey;
 use AIArmada\Organizations\Authorization\OrganizationAuthorization;
 use AIArmada\Organizations\Enums\OrganizationStatus;
 use AIArmada\Organizations\Extensions\OrganizationLifecycleHook;
@@ -27,7 +28,7 @@ final class SuspendOrganizationAction
         return $organization->getConnection()->transaction(function () use ($actor, $organization): Organization {
             $locked = $organization->newQuery()->whereKey($organization->getKey())->lockForUpdate()->firstOrFail();
             $organization->setRawAttributes($locked->getAttributes(), true)->unsetRelations();
-            $this->authorization->authorize($actor, $organization, 'organization.change-status');
+            $this->authorization->authorize($actor, $organization, PermissionKey::forModel(Organization::class, 'changeStatus'));
 
             $from = $organization->status;
 

@@ -31,7 +31,7 @@ The shipped `config/membership.php` top-level keys, with their default values:
 ],
 'role_permissions' => [
     'owner' => ['*'],
-    'admin' => ['update', 'manage-members'],
+    'admin' => ['update', 'manageMembers'],
     'editor' => ['update'],
     'viewer' => ['view'],
 ],
@@ -56,7 +56,7 @@ The shipped `config/membership.php` top-level keys, with their default values:
 
 - `role_permissions` lists permission names granted when `SyncMembershipRolesAction` ensures a role
 - `owner => ['*']` expands to every permission registered for the default guard
-- Non-wildcard entries are prefixed with the subject class basename in snake case (for example `Team` → `team.update`) when a subject is available
+- Non-wildcard entries are built with `PermissionKey::for()` using the subject class basename and action (for example `Organization` + `manageMembers` → `organization.manageMembers`, `Team` + `update` → `team.update`) when a subject is available
 - Apps should override `role_permissions` rather than hard-coding host permission names in the package
 - Role reconciliation is additive by default. Use `membership:sync-roles --prune` when unconfigured permissions should be removed from mapped membership roles.
 

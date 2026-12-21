@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\FilamentAffiliates\Features\Upline\EntryPoints\Filament\Resources;
 
 use AIArmada\Affiliates\Features\Upline\Models\AffiliateRankHistory;
-use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\FilamentAffiliates\Features\Upline\EntryPoints\Filament\Resources\AffiliateRankHistoryResource\Pages\ListAffiliateRankHistories;
 use AIArmada\FilamentAffiliates\Features\Upline\EntryPoints\Filament\Resources\AffiliateRankHistoryResource\Pages\ViewAffiliateRankHistory;
 use AIArmada\FilamentAffiliates\Support\AffiliateReferenceProjection;
@@ -19,7 +18,6 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 final class AffiliateRankHistoryResource extends Resource
@@ -35,31 +33,6 @@ final class AffiliateRankHistoryResource extends Resource
     protected static ?string $modelLabel = 'Rank History';
 
     protected static ?string $pluralModelLabel = 'Rank History';
-
-    public static function canViewAny(): bool
-    {
-        return FilamentPermission::hasAbility('affiliate.viewAny');
-    }
-
-    public static function canView(Model $record): bool
-    {
-        return FilamentPermission::hasAbility('affiliate.view');
-    }
-
-    public static function canCreate(): bool
-    {
-        return false;
-    }
-
-    public static function canEdit(Model $record): bool
-    {
-        return false;
-    }
-
-    public static function canDelete(Model $record): bool
-    {
-        return false;
-    }
 
     public static function shouldRegisterNavigation(): bool
     {

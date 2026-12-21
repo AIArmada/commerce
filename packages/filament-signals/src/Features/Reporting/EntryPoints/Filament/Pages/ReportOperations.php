@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages;
 
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\FilamentSignals\Features\Reporting\Support\ReportOperationsAccess;
+use AIArmada\Signals\Authorization\SignalPermission;
 use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
 use AIArmada\Signals\Features\Reporting\Api\ReportConfiguration;
 use AIArmada\Signals\Features\Reporting\Api\ReportExportRead;
@@ -16,7 +18,6 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -101,7 +102,11 @@ final class ReportOperations extends Page
             return [];
         }
 
-        return array_filter(['email' => 'Email', 'slack' => 'Slack', 'webhook' => 'Webhook'], static fn (string $channel): bool => Gate::forUser($requester)->allows('signal-report.deliver.' . $channel), ARRAY_FILTER_USE_KEY);
+        return array_filter(['email' => 'Email', 'slack' => 'Slack', 'webhook' => 'Webhook'], static function (string $channel) use ($requester): bool {
+            $permission = SignalPermission::forChannel($channel);
+
+            return $permission !== null && FilamentGate::allowsFor($requester, $permission);
+        }, ARRAY_FILTER_USE_KEY);
     }
 
     /** @return list<array<string, mixed>> */

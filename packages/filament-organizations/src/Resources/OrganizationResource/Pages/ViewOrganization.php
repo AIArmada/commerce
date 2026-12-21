@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentOrganizations\Resources\OrganizationResource\Pages;
 
+use AIArmada\CommerceSupport\Authorization\PermissionKey;
 use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\FilamentOrganizations\Resources\OrganizationResource;
 use AIArmada\Organizations\Actions\ArchiveOrganizationAction;
@@ -53,7 +54,7 @@ final class ViewOrganization extends ViewRecord
                 ->action(function (Organization $record): void {
                     $actor = Filament::auth()->user();
                     abort_unless($actor instanceof Model, 403);
-                    OrganizationResource::authorizeRecord($record, 'organization.change-visibility');
+                    OrganizationResource::authorizeRecord($record, PermissionKey::forModel(Organization::class, 'changeVisibility'));
                     app(MakeOrganizationPublicAction::class)->handle($record, $actor);
                 }),
             Action::make('makePrivate')
@@ -63,7 +64,7 @@ final class ViewOrganization extends ViewRecord
                 ->action(function (Organization $record): void {
                     $actor = Filament::auth()->user();
                     abort_unless($actor instanceof Model, 403);
-                    OrganizationResource::authorizeRecord($record, 'organization.change-visibility');
+                    OrganizationResource::authorizeRecord($record, PermissionKey::forModel(Organization::class, 'changeVisibility'));
                     app(MakeOrganizationPrivateAction::class)->handle($record, $actor);
                 }),
             Action::make('suspend')
@@ -72,7 +73,7 @@ final class ViewOrganization extends ViewRecord
                 ->action(function (Organization $record): void {
                     $actor = Filament::auth()->user();
                     abort_unless($actor instanceof Model, 403);
-                    OrganizationResource::authorizeRecord($record, 'organization.change-status');
+                    OrganizationResource::authorizeRecord($record, PermissionKey::forModel(Organization::class, 'changeStatus'));
                     app(SuspendOrganizationAction::class)->handle($record, $actor);
                 }),
             Action::make('archive')
@@ -81,7 +82,7 @@ final class ViewOrganization extends ViewRecord
                 ->action(function (Organization $record): void {
                     $actor = Filament::auth()->user();
                     abort_unless($actor instanceof Model, 403);
-                    OrganizationResource::authorizeRecord($record, 'organization.change-status');
+                    OrganizationResource::authorizeRecord($record, PermissionKey::forModel(Organization::class, 'changeStatus'));
                     app(ArchiveOrganizationAction::class)->handle($record, $actor);
                 }),
             Action::make('restore')
@@ -89,7 +90,7 @@ final class ViewOrganization extends ViewRecord
                 ->action(function (Organization $record): void {
                     $actor = Filament::auth()->user();
                     abort_unless($actor instanceof Model, 403);
-                    OrganizationResource::authorizeRecord($record, 'organization.change-status');
+                    OrganizationResource::authorizeRecord($record, PermissionKey::forModel(Organization::class, 'changeStatus'));
                     app(RestoreOrganizationAction::class)->handle($record, $actor);
                 }),
             Action::make('transferOwnership')
@@ -130,7 +131,7 @@ final class ViewOrganization extends ViewRecord
                 ->action(function (Organization $record, array $data): void {
                     $actor = Filament::auth()->user();
                     abort_unless($actor instanceof Model, 403);
-                    OrganizationResource::authorizeRecord($record, 'organization.transfer-ownership');
+                    OrganizationResource::authorizeRecord($record, PermissionKey::forModel(Organization::class, 'transferOwnership'));
                     $userId = $data['user_id'] ?? null;
                     abort_unless(is_string($userId) && $userId !== '', 422);
                     $newOwner = $record->members()->whereKey($userId)->first();

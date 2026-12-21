@@ -13,6 +13,7 @@ use AIArmada\CashierChip\Billing\BillableModel;
 use AIArmada\CommerceSupport\Features\Reporting\Concerns\HasReports;
 use AIArmada\CommerceSupport\Features\UserPreferences\Concerns\HasNotificationPreferences;
 use AIArmada\CommerceSupport\Features\UserPreferences\Concerns\HasSavedSearches;
+use AIArmada\CommerceSupport\Policies\AuthorizesModelPermissions;
 use AIArmada\CommerceSupport\Traits\FormatsMoney;
 use AIArmada\CommerceSupport\Traits\HasCommerceTranslations;
 use AIArmada\CommerceSupport\Traits\HasLanguages;
@@ -164,6 +165,11 @@ abstract class UnifiedCashierBillableHarness extends Authenticatable implements 
 abstract class ReportableHarness extends Model
 {
     use HasReports;
+}
+
+abstract class ModelPermissionsHarness
+{
+    use AuthorizesModelPermissions;
 }
 
 abstract class UserPreferencesHarness extends Authenticatable

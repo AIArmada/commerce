@@ -11,6 +11,7 @@ use AIArmada\Shipping\Features\Rates\Models\ShippingRate;
 use AIArmada\Shipping\Features\Rates\Models\ShippingZone;
 use AIArmada\Shipping\Features\Rates\Policies\ShippingZonePolicy;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Contracts\Auth\Access\Authorizable;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Str;
 
@@ -25,7 +26,7 @@ function zonePolicyOwner(string $label): User
 
 function zonePolicyUser(array $permissions): Authenticatable
 {
-    return new class($permissions) implements Authenticatable
+    return new class($permissions) implements Authenticatable, Authorizable
     {
         public function __construct(private array $permissions) {}
 
@@ -65,6 +66,13 @@ function zonePolicyUser(array $permissions): Authenticatable
         {
             return in_array($permission, $this->permissions, true);
         }
+
+        public function can($abilities, $arguments = []): bool
+        {
+            $abilities = is_array($abilities) ? $abilities : [$abilities];
+
+            return array_intersect($abilities, $this->permissions) !== [];
+        }
     };
 }
 
@@ -90,7 +98,7 @@ describe('ShippingZonePolicy owner boundary', function (): void {
         $zoneB = zonePolicyZone($ownerB, 'ZB-' . Str::upper(Str::random(6)));
 
         $policy = new ShippingZonePolicy;
-        $user = zonePolicyUser(['shipping.zones.view']);
+        $user = zonePolicyUser(['shipping-zone.view']);
 
         $denied = OwnerContext::withOwner($ownerA, fn (): bool => $policy->view($user, $zoneB));
         $allowed = OwnerContext::withOwner($ownerB, fn (): bool => $policy->view($user, $zoneB));
@@ -108,9 +116,9 @@ describe('ShippingZonePolicy owner boundary', function (): void {
 
         $results = OwnerContext::withOwner($ownerA, function () use ($policy, $zoneB): array {
             return [
-                $policy->update(zonePolicyUser(['shipping.zones.update']), $zoneB),
-                $policy->delete(zonePolicyUser(['shipping.zones.delete']), $zoneB),
-                $policy->manageRates(zonePolicyUser(['shipping.zones.manage-rates']), $zoneB),
+                $policy->update(zonePolicyUser(['shipping-zone.update']), $zoneB),
+                $policy->delete(zonePolicyUser(['shipping-zone.delete']), $zoneB),
+                $policy->manageRates(zonePolicyUser(['shipping-zone.manageRates']), $zoneB),
             ];
         });
 
@@ -132,7 +140,7 @@ describe('ShippingZonePolicy owner boundary', function (): void {
 
         $allowed = OwnerContext::withOwner(
             $owner,
-            fn (): bool => $policy->view(zonePolicyUser(['shipping.zones.view']), $globalZone)
+            fn (): bool => $policy->view(zonePolicyUser(['shipping-zone.view']), $globalZone)
         );
 
         expect($allowed)->toBeTrue();

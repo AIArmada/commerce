@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliateNetwork\Platform;
 
-use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use Illuminate\Contracts\Auth\Access\Authorizable;
 
 final class NetworkAdminAccess
@@ -18,7 +18,7 @@ final class NetworkAdminAccess
         }
 
         return $user instanceof Authorizable
-            ? $user->can($ability)
-            : FilamentPermission::hasAbility($ability);
+            ? FilamentGate::allowsFor($user, $ability)
+            : FilamentGate::allows($ability);
     }
 }

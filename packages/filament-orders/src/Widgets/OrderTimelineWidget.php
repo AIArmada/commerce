@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentOrders\Widgets;
 
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRecordOwnerContext;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\Orders\Contracts\OrderNotes;
@@ -16,7 +17,6 @@ use Filament\Notifications\Notification;
 use Filament\Schemas\Schema;
 use Filament\Widgets\Widget;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Locked;
 use Throwable;
 
@@ -162,7 +162,7 @@ final class OrderTimelineWidget extends Widget implements HasForms
 
         $user = Filament::auth()->user();
 
-        if (! $user || ! Gate::forUser($user)->allows('addNote', $this->record)) {
+        if (! $user || ! FilamentGate::allowsFor($user, 'addNote', $this->record)) {
             Notification::make()
                 ->title('Not authorized')
                 ->danger()

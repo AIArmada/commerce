@@ -32,6 +32,11 @@ final class UnifiedInvoiceResource extends Resource
         return User::class;
     }
 
+    public static function canViewAny(): bool
+    {
+        return true;
+    }
+
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedDocumentText;
 
     public static function getNavigationSort(): int

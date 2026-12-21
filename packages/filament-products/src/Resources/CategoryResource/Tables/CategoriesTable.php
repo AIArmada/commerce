@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentProducts\Resources\CategoryResource\Tables;
 
-use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
@@ -119,11 +119,11 @@ class CategoriesTable
             ->bulkActions([
                 BulkActionGroup::make([
                     DeleteCatalogBulkAction::make()
-                        ->authorize(fn (): bool => FilamentPermission::hasAbility('category.delete')),
+                        ->authorize(fn (): bool => FilamentGate::allows('deleteAny', Category::class)),
                     BulkAction::make('show')
                         ->label('Set Active')
                         ->icon('heroicon-o-eye')
-                        ->authorize(fn (): bool => FilamentPermission::hasAbility('category.update'))
+                        ->authorize(fn (): bool => FilamentGate::allows('updateAny', Category::class))
                         ->authorizeIndividualRecords('update')
                         ->action(function (Collection $records): void {
                             $records->each(function (Category $record): void {
@@ -133,7 +133,7 @@ class CategoriesTable
                     BulkAction::make('hide')
                         ->label('Set Hidden')
                         ->icon('heroicon-o-eye-slash')
-                        ->authorize(fn (): bool => FilamentPermission::hasAbility('category.update'))
+                        ->authorize(fn (): bool => FilamentGate::allows('updateAny', Category::class))
                         ->authorizeIndividualRecords('update')
                         ->action(function (Collection $records): void {
                             $records->each(function (Category $record): void {

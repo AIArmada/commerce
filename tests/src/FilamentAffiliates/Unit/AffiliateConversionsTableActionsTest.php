@@ -58,15 +58,15 @@ it('blocks conversion status updates when user lacks moderation permissions', fu
         ->toThrow(AuthorizationException::class);
 });
 
-it('updates conversion status when user has affiliate_conversion.update permission', function (): void {
-    Permission::create(['name' => 'affiliate_conversion.update', 'guard_name' => 'web']);
+it('updates conversion status when user has affiliate-conversion.update permission', function (): void {
+    Permission::create(['name' => 'affiliate-conversion.update', 'guard_name' => 'web']);
 
     $user = User::create([
         'name' => 'Conversion Moderator',
         'email' => 'conversion-moderator@example.com',
         'password' => bcrypt('password'),
     ]);
-    $user->givePermissionTo('affiliate_conversion.update');
+    $user->givePermissionTo('affiliate-conversion.update');
 
     $this->actingAs($user);
 
@@ -101,15 +101,15 @@ it('updates conversion status when user has affiliate_conversion.update permissi
         ->and($conversion->approved_at)->not->toBeNull();
 });
 
-it('updates conversion status when user has affiliate.approve permission', function (): void {
-    Permission::create(['name' => 'affiliate.approve', 'guard_name' => 'web']);
+it('updates conversion status for canonical conversion moderators', function (): void {
+    Permission::create(['name' => 'affiliate-conversion.update', 'guard_name' => 'web']);
 
     $user = User::create([
         'name' => 'Affiliate Approver',
         'email' => 'affiliate-approver-conversions@example.com',
         'password' => bcrypt('password'),
     ]);
-    $user->givePermissionTo('affiliate.approve');
+    $user->givePermissionTo('affiliate-conversion.update');
 
     $this->actingAs($user);
 
@@ -145,14 +145,14 @@ it('updates conversion status when user has affiliate.approve permission', funct
 });
 
 it('refuses to reset an approved conversion back to pending', function (): void {
-    Permission::create(['name' => 'affiliate_conversion.update', 'guard_name' => 'web']);
+    Permission::create(['name' => 'affiliate-conversion.update', 'guard_name' => 'web']);
 
     $user = User::create([
         'name' => 'Conversion Reset Reviewer',
         'email' => 'conversion-reset-reviewer@example.com',
         'password' => bcrypt('password'),
     ]);
-    $user->givePermissionTo('affiliate_conversion.update');
+    $user->givePermissionTo('affiliate-conversion.update');
 
     $this->actingAs($user);
 
@@ -193,14 +193,14 @@ it('refuses to reset an approved conversion back to pending', function (): void 
 });
 
 it('requires approval before a conversion can be marked as paid', function (): void {
-    Permission::create(['name' => 'affiliate_conversion.update', 'guard_name' => 'web']);
+    Permission::create(['name' => 'affiliate-conversion.update', 'guard_name' => 'web']);
 
     $user = User::create([
         'name' => 'Conversion Paid Marker',
         'email' => 'conversion-paid-marker@example.com',
         'password' => bcrypt('password'),
     ]);
-    $user->givePermissionTo('affiliate_conversion.update');
+    $user->givePermissionTo('affiliate-conversion.update');
 
     $this->actingAs($user);
 

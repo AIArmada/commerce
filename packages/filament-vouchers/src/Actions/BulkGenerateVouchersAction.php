@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentVouchers\Actions;
 
-use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\FilamentVouchers\Support\MoneyHelper;
 use AIArmada\Vouchers\Data\VoucherType;
 use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherBatchIssuer;
+use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -23,7 +24,7 @@ final class BulkGenerateVouchersAction extends Action
     {
         parent::setUp();
 
-        $this->authorize(static fn (): bool => FilamentPermission::hasAbility('voucher.create'));
+        $this->authorize(static fn (): bool => FilamentGate::allows('create', Voucher::class));
 
         $this->label('Bulk Generate');
         $this->icon(Heroicon::OutlinedSquare2Stack);

@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentOrders\Widgets;
 
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\FilamentOrders\Persistence\FilamentOrdersCache;
 use AIArmada\Orders\Models\Order;
 use Filament\Facades\Filament;
 use Filament\Widgets\ChartWidget;
-use Illuminate\Support\Facades\Gate;
 
 final class OrderStatusDistributionWidget extends ChartWidget
 {
@@ -21,7 +21,7 @@ final class OrderStatusDistributionWidget extends ChartWidget
     {
         $user = Filament::auth()->user();
 
-        return $user !== null && Gate::forUser($user)->allows('viewAny', Order::class);
+        return $user !== null && FilamentGate::allowsFor($user, 'viewAny', Order::class);
     }
 
     protected function getData(): array

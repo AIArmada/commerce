@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentCustomers\Pages;
 
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
@@ -69,7 +70,7 @@ final class MergeCustomersPage extends Page implements HasForms
     {
         $user = Filament::auth()->user();
 
-        return $user !== null && Gate::forUser($user)->allows('viewAny', Customer::class);
+        return $user !== null && FilamentGate::allowsFor($user, 'viewAny', Customer::class);
     }
 
     public function form(Schema $form): Schema
@@ -135,7 +136,7 @@ final class MergeCustomersPage extends Page implements HasForms
             })
             ->limit(20)
             ->get()
-            ->filter(fn (Customer $customer): bool => $gate->allows('view', $customer))
+            ->filter(fn (Customer $customer): bool => FilamentGate::allowsFor($user, 'view', $customer))
             ->mapWithKeys(fn (Customer $customer): array => [
                 $customer->id => self::labelForCustomer($customer),
             ])

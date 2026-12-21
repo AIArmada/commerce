@@ -23,6 +23,7 @@ use Illuminate\Support\Facades\Gate;
 beforeEach(function (): void {
     $this->actingAs(User::factory()->create());
     Gate::define('inventory-level.viewAny', fn (): bool => true);
+    Gate::define('inventory-movement.viewAny', fn (): bool => true);
     config()->set('inventory.owner.enabled', false);
     config()->set('filament-inventory.cache.stats_ttl', 0);
 });

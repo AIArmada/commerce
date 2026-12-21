@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentDocs\Resources\DocResource\Tables;
 
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\Docs\Contracts\DocServiceInterface;
 use AIArmada\Docs\Contracts\DocumentLifecycle;
@@ -17,7 +18,6 @@ use AIArmada\Docs\States\Refunded;
 use AIArmada\FilamentDocs\Actions\RecordPaymentAction;
 use AIArmada\FilamentDocs\Exports\DocExporter;
 use AIArmada\FilamentDocs\Support\DocBulkActions;
-use AIArmada\FilamentDocs\Support\DocPermissions;
 use AIArmada\FilamentDocs\Support\DocsOwnerScope;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
@@ -163,7 +163,7 @@ final class DocsTable
 
                 ActionGroup::make([
                     Action::make('generate_pdf')
-                        ->authorize(fn (): bool => DocPermissions::allows(DocPermissions::DOCUMENT, 'update'))
+                        ->authorize(fn (Doc $record): bool => FilamentGate::allows('update', $record))
                         ->label('Generate PDF')
                         ->icon(Heroicon::OutlinedDocumentArrowDown)
                         ->action(function (Doc $record): void {
@@ -175,7 +175,7 @@ final class DocsTable
                     RecordPaymentAction::make(),
 
                     Action::make('mark_sent')
-                        ->authorize(fn (): bool => DocPermissions::allows(DocPermissions::DOCUMENT, 'update'))
+                        ->authorize(fn (Doc $record): bool => FilamentGate::allows('update', $record))
                         ->label('Mark as Sent')
                         ->icon(Heroicon::OutlinedPaperAirplane)
                         ->visible(fn (Doc $record): bool => self::canMarkAsSent($record))
@@ -186,7 +186,7 @@ final class DocsTable
                         }),
 
                     Action::make('mark_paid')
-                        ->authorize(fn (): bool => DocPermissions::allows(DocPermissions::DOCUMENT, 'update'))
+                        ->authorize(fn (Doc $record): bool => FilamentGate::allows('update', $record))
                         ->label('Mark as Paid')
                         ->icon(Heroicon::OutlinedBanknotes)
                         ->color('success')
@@ -198,7 +198,7 @@ final class DocsTable
                         }),
 
                     Action::make('delete')
-                        ->authorize(fn (): bool => DocPermissions::allows(DocPermissions::DOCUMENT, 'delete'))
+                        ->authorize(fn (Doc $record): bool => FilamentGate::allows('delete', $record))
                         ->label('Delete')
                         ->icon(Heroicon::OutlinedTrash)
                         ->color('danger')
@@ -213,7 +213,8 @@ final class DocsTable
             ])
             ->toolbarActions([
                 BulkAction::make('generate_pdfs')
-                    ->authorize(fn (): bool => DocPermissions::allows(DocPermissions::DOCUMENT, 'update'))
+                    ->authorize(fn (): bool => FilamentGate::allows('updateAny', Doc::class))
+                    ->authorizeIndividualRecords('update')
                     ->label('Generate PDFs')
                     ->icon(Heroicon::OutlinedDocumentArrowDown)
                     ->requiresConfirmation()
@@ -224,7 +225,8 @@ final class DocsTable
                     ->deselectRecordsAfterCompletion(),
 
                 BulkAction::make('mark_as_sent')
-                    ->authorize(fn (): bool => DocPermissions::allows(DocPermissions::DOCUMENT, 'update'))
+                    ->authorize(fn (): bool => FilamentGate::allows('updateAny', Doc::class))
+                    ->authorizeIndividualRecords('update')
                     ->label('Mark as Sent')
                     ->icon(Heroicon::OutlinedPaperAirplane)
                     ->action(function (Collection $records): void {
@@ -234,7 +236,8 @@ final class DocsTable
                     ->deselectRecordsAfterCompletion(),
 
                 BulkAction::make('delete_selected')
-                    ->authorize(fn (): bool => DocPermissions::allows(DocPermissions::DOCUMENT, 'delete'))
+                    ->authorize(fn (): bool => FilamentGate::allows('deleteAny', Doc::class))
+                    ->authorizeIndividualRecords('delete')
                     ->label('Delete Selected')
                     ->icon(Heroicon::OutlinedTrash)
                     ->color('danger')

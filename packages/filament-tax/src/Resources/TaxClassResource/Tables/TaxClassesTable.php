@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentTax\Resources\TaxClassResource\Tables;
 
+use AIArmada\CommerceSupport\Authorization\PermissionKey;
 use AIArmada\FilamentTax\Support\FilamentTaxAuthz;
 use AIArmada\Tax\Actions\DeleteTaxClassesAction;
+use AIArmada\Tax\Models\TaxClass;
 use Filament\Actions\BulkAction;
 use Filament\Actions\EditAction;
-use Filament\Facades\Filament;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
@@ -51,18 +52,18 @@ final class TaxClassesTable
                     ->sortable(),
             ])
             ->defaultSort('position')
-            ->reorderable('position', condition: fn (): bool => Filament::auth()->user()?->can('tax.classes.update') ?? false)
+            ->reorderable('position', condition: fn (): bool => FilamentTaxAuthz::can('reorder', TaxClass::class))
             ->filters([
                 TernaryFilter::make('is_active')
                     ->label('Active'),
             ])
             ->recordActions([
                 EditAction::make()
-                    ->authorize(fn (?Model $record = null): bool => FilamentTaxAuthz::recordOrPermission('update', $record, 'tax.classes.update')),
+                    ->authorize(fn (?Model $record = null): bool => FilamentTaxAuthz::recordOrPermission('update', $record, PermissionKey::forModel(TaxClass::class, 'update'))),
             ])
             ->toolbarActions([
                 BulkAction::make('delete')
-                    ->authorize(fn (): bool => FilamentTaxAuthz::check('tax.classes.delete'))
+                    ->authorize(fn (): bool => FilamentTaxAuthz::can('deleteAny', TaxClass::class))
                     ->authorizeIndividualRecords('delete')
                     ->label('Delete Selected')
                     ->icon(Heroicon::OutlinedTrash)

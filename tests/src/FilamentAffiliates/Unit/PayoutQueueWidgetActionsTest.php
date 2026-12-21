@@ -59,9 +59,9 @@ it('processes a payout via the queue widget action', function (): void {
         'password' => 'secret',
     ]);
 
-    Permission::create(['name' => 'affiliates.payout.update', 'guard_name' => 'web']);
+    Permission::create(['name' => 'affiliate-payout.update', 'guard_name' => 'web']);
 
-    $user->givePermissionTo('affiliates.payout.update');
+    $user->givePermissionTo('affiliate-payout.update');
     $this->actingAs($user);
 
     $affiliate = Affiliate::create([

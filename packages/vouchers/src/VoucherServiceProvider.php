@@ -7,17 +7,24 @@ namespace AIArmada\Vouchers;
 use AIArmada\Cart\Facades\Cart as CartFacade;
 use AIArmada\Cart\Runtime\CartManagerInterface;
 use AIArmada\Cart\Services\CartConditionResolver;
+use AIArmada\CommerceSupport\Authorization\PermissionCatalog;
 use AIArmada\Vouchers\Conditions\VoucherCondition;
 use AIArmada\Vouchers\Data\VoucherData;
 use AIArmada\Vouchers\Facades\Voucher;
 use AIArmada\Vouchers\Features\CartIntegration\Api\VoucherValidation;
 use AIArmada\Vouchers\Features\CartIntegration\EntryPoints\CartManagerWithVouchers;
+use AIArmada\Vouchers\Features\Lifecycle\Models\VoucherUsage;
 use AIArmada\Vouchers\Features\Lifecycle\Support\OrdersTableAvailability;
+use AIArmada\Vouchers\Features\Wallet\Models\VoucherWallet;
+use AIArmada\Vouchers\Policies\VoucherPolicy;
+use AIArmada\Vouchers\Policies\VoucherUsagePolicy;
+use AIArmada\Vouchers\Policies\VoucherWalletPolicy;
 use AIArmada\Vouchers\Runtime\VoucherServiceInterface;
 use AIArmada\Vouchers\Services\VoucherService;
 use AIArmada\Vouchers\Stacking\Contracts\StackingPolicyInterface;
 use AIArmada\Vouchers\Stacking\StackingPolicy;
 use AIArmada\Vouchers\Support\VoucherRulesFactory;
+use Illuminate\Support\Facades\Gate;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
 
@@ -92,6 +99,14 @@ final class VoucherServiceProvider extends PackageServiceProvider
 
     public function packageBooted(): void
     {
+        Gate::policy(Features\Lifecycle\Models\Voucher::class, VoucherPolicy::class);
+        Gate::policy(VoucherUsage::class, VoucherUsagePolicy::class);
+        Gate::policy(VoucherWallet::class, VoucherWalletPolicy::class);
+
+        if ($this->app->bound(PermissionCatalog::class)) {
+            $this->app->make(PermissionCatalog::class)->registerModelActions(Features\Lifecycle\Models\Voucher::class, ['apply']);
+        }
+
         $this->app->extend('cart', function (CartManagerInterface $manager): CartManagerInterface {
             if ($manager instanceof CartManagerWithVouchers) {
                 return $manager;

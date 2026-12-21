@@ -36,7 +36,7 @@ enum MemberRole: string
     {
         return config('membership.role_permissions', [
             'owner' => ['*'],
-            'admin' => ['update', 'manage-members'],
+            'admin' => ['update', 'manageMembers'],
             'editor' => ['update'],
             'viewer' => ['view'],
         ])[$this->value] ?? $this->defaultPermissions();
@@ -49,7 +49,7 @@ enum MemberRole: string
     {
         return match ($this) {
             self::Owner => ['*'],
-            self::Admin => ['update', 'manage-members'],
+            self::Admin => ['update', 'manageMembers'],
             self::Editor => ['update'],
             self::Viewer => ['view'],
         };

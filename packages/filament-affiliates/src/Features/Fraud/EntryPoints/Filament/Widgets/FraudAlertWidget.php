@@ -7,9 +7,12 @@ namespace AIArmada\FilamentAffiliates\Features\Fraud\EntryPoints\Filament\Widget
 use AIArmada\Affiliates\Features\Fraud\Api\FraudSeverity;
 use AIArmada\Affiliates\Features\Fraud\Api\FraudSignalStatus;
 use AIArmada\Affiliates\Features\Fraud\Models\AffiliateFraudSignal;
-use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
+use AIArmada\CommerceSupport\Authorization\PermissionKey;
 use AIArmada\FilamentAffiliates\Features\Fraud\EntryPoints\Filament\Actions\UpdateAffiliateFraudSignalStatus;
 use AIArmada\FilamentAffiliates\Features\Fraud\EntryPoints\Filament\Resources\AffiliateFraudSignalResource;
+use AIArmada\FilamentAffiliates\Support\AffiliateGate;
 use AIArmada\FilamentAffiliates\Support\AffiliateReferenceProjection;
 use Filament\Actions\Action;
 use Filament\Tables;
@@ -29,7 +32,7 @@ final class FraudAlertWidget extends BaseWidget
 
     public static function canView(): bool
     {
-        return FilamentPermission::hasAnyAbility(['affiliates.fraud.view-any', 'affiliate.viewAny', 'affiliate.approve']);
+        return FilamentGate::allowsAny([PermissionKey::forModel(AffiliateFraudSignal::class, 'viewAny'), PermissionKey::forModel(Affiliate::class, 'viewAny'), PermissionKey::forModel(Affiliate::class, 'approve')]);
     }
 
     public function table(Table $table): Table
@@ -82,7 +85,7 @@ final class FraudAlertWidget extends BaseWidget
                     ->icon('heroicon-o-x-mark')
                     ->color('gray')
                     ->requiresConfirmation()
-                    ->authorize(fn (): bool => FilamentPermission::hasAnyAbility(['affiliate.approve', 'affiliates.fraud.update']))
+                    ->authorize(fn (?AffiliateFraudSignal $record = null): bool => AffiliateGate::recordOrPermission('update', AffiliateFraudSignal::class, $record))
                     ->action(fn (AffiliateFraudSignal $record): AffiliateFraudSignal => UpdateAffiliateFraudSignalStatus::run(
                         $record,
                         FraudSignalStatus::Dismissed,

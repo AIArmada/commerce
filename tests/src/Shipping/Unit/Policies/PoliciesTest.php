@@ -20,7 +20,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 function createUserWithPermissions(array $permissions): Authenticatable
 {
-    return new class($permissions) implements Authenticatable
+    return new class($permissions) implements Authenticatable, Authorizable
     {
         public function __construct(private array $permissions) {}
 
@@ -59,6 +59,13 @@ function createUserWithPermissions(array $permissions): Authenticatable
         public function hasPermissionTo(string $permission): bool
         {
             return in_array($permission, $this->permissions, true);
+        }
+
+        public function can($abilities, $arguments = []): bool
+        {
+            $abilities = is_array($abilities) ? $abilities : [$abilities];
+
+            return array_intersect($abilities, $this->permissions) !== [];
         }
     };
 }
@@ -154,7 +161,7 @@ describe('ShipmentPolicy', function (): void {
     });
 
     it('allows viewAny when user has permission', function (): void {
-        $user = createUserWithPermissions(['shipping.shipments.view']);
+        $user = createUserWithPermissions(['shipment.viewAny']);
         expect($this->policy->viewAny($user))->toBeTrue();
     });
 
@@ -169,12 +176,12 @@ describe('ShipmentPolicy', function (): void {
     });
 
     it('uses can() method as fallback for viewAny', function (): void {
-        $user = createUserWithCan(['shipping.shipments.view']);
+        $user = createUserWithCan(['shipment.viewAny']);
         expect($this->policy->viewAny($user))->toBeTrue();
     });
 
     it('allows view when user has permission', function (): void {
-        $user = createUserWithPermissions(['shipping.shipments.view']);
+        $user = createUserWithPermissions(['shipment.view']);
         $shipment = Mockery::mock(Shipment::class)->makePartial();
         expect($this->policy->view($user, $shipment))->toBeTrue();
     });
@@ -221,7 +228,7 @@ describe('ShipmentPolicy', function (): void {
     });
 
     it('allows create when user has permission', function (): void {
-        $user = createUserWithPermissions(['shipping.shipments.create']);
+        $user = createUserWithPermissions(['shipment.create']);
         expect($this->policy->create($user))->toBeTrue();
     });
 
@@ -231,7 +238,7 @@ describe('ShipmentPolicy', function (): void {
     });
 
     it('denies update for terminal shipment', function (): void {
-        $user = createUserWithPermissions(['shipping.shipments.update']);
+        $user = createUserWithPermissions(['shipment.update']);
         $shipment = Mockery::mock(Shipment::class)->makePartial();
         $shipment->shouldReceive('isTerminal')->andReturn(true);
 
@@ -239,7 +246,7 @@ describe('ShipmentPolicy', function (): void {
     });
 
     it('allows update when user has permission and shipment is not terminal', function (): void {
-        $user = createUserWithPermissions(['shipping.shipments.update']);
+        $user = createUserWithPermissions(['shipment.update']);
         $shipment = Mockery::mock(Shipment::class)->makePartial();
         $shipment->shouldReceive('isTerminal')->andReturn(false);
 
@@ -255,7 +262,7 @@ describe('ShipmentPolicy', function (): void {
     });
 
     it('denies delete for non-cancellable shipment', function (): void {
-        $user = createUserWithPermissions(['shipping.shipments.delete']);
+        $user = createUserWithPermissions(['shipment.delete']);
         $shipment = Mockery::mock(Shipment::class)->makePartial();
         $shipment->shouldReceive('isCancellable')->andReturn(false);
 
@@ -263,7 +270,7 @@ describe('ShipmentPolicy', function (): void {
     });
 
     it('allows delete when user has permission and shipment is cancellable', function (): void {
-        $user = createUserWithPermissions(['shipping.shipments.delete']);
+        $user = createUserWithPermissions(['shipment.delete']);
         $shipment = Mockery::mock(Shipment::class)->makePartial();
         $shipment->shouldReceive('isCancellable')->andReturn(true);
 
@@ -271,7 +278,7 @@ describe('ShipmentPolicy', function (): void {
     });
 
     it('denies ship for non-pending shipment', function (): void {
-        $user = createUserWithPermissions(['shipping.shipments.ship']);
+        $user = createUserWithPermissions(['shipment.ship']);
         $shipment = Mockery::mock(Shipment::class)->makePartial();
         $shipment->shouldReceive('isPending')->andReturn(false);
 
@@ -279,7 +286,7 @@ describe('ShipmentPolicy', function (): void {
     });
 
     it('allows ship when user has permission and shipment is pending', function (): void {
-        $user = createUserWithPermissions(['shipping.shipments.ship']);
+        $user = createUserWithPermissions(['shipment.ship']);
         $shipment = Mockery::mock(Shipment::class)->makePartial();
         $shipment->shouldReceive('isPending')->andReturn(true);
 
@@ -287,7 +294,7 @@ describe('ShipmentPolicy', function (): void {
     });
 
     it('denies cancel for non-cancellable shipment', function (): void {
-        $user = createUserWithPermissions(['shipping.shipments.cancel']);
+        $user = createUserWithPermissions(['shipment.cancel']);
         $shipment = Mockery::mock(Shipment::class)->makePartial();
         $shipment->shouldReceive('isCancellable')->andReturn(false);
 
@@ -295,7 +302,7 @@ describe('ShipmentPolicy', function (): void {
     });
 
     it('allows cancel when user has permission and shipment is cancellable', function (): void {
-        $user = createUserWithPermissions(['shipping.shipments.cancel']);
+        $user = createUserWithPermissions(['shipment.cancel']);
         $shipment = Mockery::mock(Shipment::class)->makePartial();
         $shipment->shouldReceive('isCancellable')->andReturn(true);
 
@@ -303,7 +310,7 @@ describe('ShipmentPolicy', function (): void {
     });
 
     it('denies printLabel when no tracking number', function (): void {
-        $user = createUserWithPermissions(['shipping.shipments.print-label']);
+        $user = createUserWithPermissions(['shipment.printLabel']);
         $shipment = Mockery::mock(Shipment::class)->makePartial();
         $shipment->shouldReceive('getAttribute')
             ->with('tracking_number')
@@ -313,7 +320,7 @@ describe('ShipmentPolicy', function (): void {
     });
 
     it('allows printLabel when user has permission and tracking number exists', function (): void {
-        $user = createUserWithPermissions(['shipping.shipments.print-label']);
+        $user = createUserWithPermissions(['shipment.printLabel']);
         $shipment = Mockery::mock(Shipment::class)->makePartial();
         $shipment->shouldReceive('getAttribute')
             ->with('tracking_number')
@@ -323,7 +330,7 @@ describe('ShipmentPolicy', function (): void {
     });
 
     it('denies syncTracking when no tracking number', function (): void {
-        $user = createUserWithPermissions(['shipping.shipments.sync-tracking']);
+        $user = createUserWithPermissions(['shipment.syncTracking']);
         $shipment = Mockery::mock(Shipment::class)->makePartial();
         $shipment->shouldReceive('getAttribute')
             ->with('tracking_number')
@@ -333,7 +340,7 @@ describe('ShipmentPolicy', function (): void {
     });
 
     it('allows syncTracking when user has permission', function (): void {
-        $user = createUserWithPermissions(['shipping.shipments.sync-tracking']);
+        $user = createUserWithPermissions(['shipment.syncTracking']);
         $shipment = Mockery::mock(Shipment::class)->makePartial();
         $shipment->shouldReceive('getAttribute')
             ->with('tracking_number')
@@ -349,7 +356,7 @@ describe('ShippingZonePolicy', function (): void {
     });
 
     it('allows viewAny when user has permission', function (): void {
-        $user = createUserWithPermissions(['shipping.zones.view']);
+        $user = createUserWithPermissions(['shipping-zone.viewAny']);
         expect($this->policy->viewAny($user))->toBeTrue();
     });
 
@@ -359,13 +366,13 @@ describe('ShippingZonePolicy', function (): void {
     });
 
     it('allows view when user has permission', function (): void {
-        $user = createUserWithPermissions(['shipping.zones.view']);
+        $user = createUserWithPermissions(['shipping-zone.view']);
         $zone = Mockery::mock(ShippingZone::class)->makePartial();
         expect($this->policy->view($user, $zone))->toBeTrue();
     });
 
     it('allows create when user has permission', function (): void {
-        $user = createUserWithPermissions(['shipping.zones.create']);
+        $user = createUserWithPermissions(['shipping-zone.create']);
         expect($this->policy->create($user))->toBeTrue();
     });
 
@@ -375,13 +382,13 @@ describe('ShippingZonePolicy', function (): void {
     });
 
     it('allows update when user has permission', function (): void {
-        $user = createUserWithPermissions(['shipping.zones.update']);
+        $user = createUserWithPermissions(['shipping-zone.update']);
         $zone = Mockery::mock(ShippingZone::class)->makePartial();
         expect($this->policy->update($user, $zone))->toBeTrue();
     });
 
     it('denies delete when zone has active rates', function (): void {
-        $user = createUserWithPermissions(['shipping.zones.delete']);
+        $user = createUserWithPermissions(['shipping-zone.delete']);
 
         $ratesRelation = Mockery::mock(HasMany::class);
         $ratesRelation->shouldReceive('exists')->andReturn(true);
@@ -393,7 +400,7 @@ describe('ShippingZonePolicy', function (): void {
     });
 
     it('allows delete when zone has no rates and user has permission', function (): void {
-        $user = createUserWithPermissions(['shipping.zones.delete']);
+        $user = createUserWithPermissions(['shipping-zone.delete']);
 
         $ratesRelation = Mockery::mock(HasMany::class);
         $ratesRelation->shouldReceive('exists')->andReturn(false);
@@ -417,7 +424,7 @@ describe('ShippingZonePolicy', function (): void {
     });
 
     it('allows manageRates when user has permission', function (): void {
-        $user = createUserWithPermissions(['shipping.zones.manage-rates']);
+        $user = createUserWithPermissions(['shipping-zone.manageRates']);
         $zone = Mockery::mock(ShippingZone::class)->makePartial();
         expect($this->policy->manageRates($user, $zone))->toBeTrue();
     });
@@ -435,7 +442,7 @@ describe('ReturnAuthorizationPolicy', function (): void {
     });
 
     it('allows viewAny when user has permission', function (): void {
-        $user = createUserWithPermissions(['shipping.returns.view']);
+        $user = createUserWithPermissions(['return-authorization.viewAny']);
         expect($this->policy->viewAny($user))->toBeTrue();
     });
 
@@ -445,7 +452,7 @@ describe('ReturnAuthorizationPolicy', function (): void {
     });
 
     it('allows view when user has permission', function (): void {
-        $user = createUserWithPermissions(['shipping.returns.view']);
+        $user = createUserWithPermissions(['return-authorization.view']);
         $rma = Mockery::mock(ReturnAuthorization::class)->makePartial();
         expect($this->policy->view($user, $rma))->toBeTrue();
     });
@@ -492,12 +499,12 @@ describe('ReturnAuthorizationPolicy', function (): void {
     });
 
     it('allows create when user has permission', function (): void {
-        $user = createUserWithPermissions(['shipping.returns.create']);
+        $user = createUserWithPermissions(['return-authorization.create']);
         expect($this->policy->create($user))->toBeTrue();
     });
 
     it('denies update when RMA is completed', function (): void {
-        $user = createUserWithPermissions(['shipping.returns.update']);
+        $user = createUserWithPermissions(['return-authorization.update']);
         $rma = Mockery::mock(ReturnAuthorization::class)->makePartial();
         $rma->shouldReceive('isCompleted')->andReturn(true);
         $rma->shouldReceive('isCancelled')->andReturn(false);
@@ -506,7 +513,7 @@ describe('ReturnAuthorizationPolicy', function (): void {
     });
 
     it('denies update when RMA is cancelled', function (): void {
-        $user = createUserWithPermissions(['shipping.returns.update']);
+        $user = createUserWithPermissions(['return-authorization.update']);
         $rma = Mockery::mock(ReturnAuthorization::class)->makePartial();
         $rma->shouldReceive('isCompleted')->andReturn(false);
         $rma->shouldReceive('isCancelled')->andReturn(true);
@@ -515,7 +522,7 @@ describe('ReturnAuthorizationPolicy', function (): void {
     });
 
     it('allows update when RMA is active and user has permission', function (): void {
-        $user = createUserWithPermissions(['shipping.returns.update']);
+        $user = createUserWithPermissions(['return-authorization.update']);
         $rma = Mockery::mock(ReturnAuthorization::class)->makePartial();
         $rma->shouldReceive('isCompleted')->andReturn(false);
         $rma->shouldReceive('isCancelled')->andReturn(false);
@@ -524,7 +531,7 @@ describe('ReturnAuthorizationPolicy', function (): void {
     });
 
     it('denies delete when RMA is not pending', function (): void {
-        $user = createUserWithPermissions(['shipping.returns.delete']);
+        $user = createUserWithPermissions(['return-authorization.delete']);
         $rma = Mockery::mock(ReturnAuthorization::class)->makePartial();
         $rma->shouldReceive('isPending')->andReturn(false);
 
@@ -532,7 +539,7 @@ describe('ReturnAuthorizationPolicy', function (): void {
     });
 
     it('allows delete when RMA is pending and user has permission', function (): void {
-        $user = createUserWithPermissions(['shipping.returns.delete']);
+        $user = createUserWithPermissions(['return-authorization.delete']);
         $rma = Mockery::mock(ReturnAuthorization::class)->makePartial();
         $rma->shouldReceive('isPending')->andReturn(true);
 
@@ -540,7 +547,7 @@ describe('ReturnAuthorizationPolicy', function (): void {
     });
 
     it('denies approve for non-pending RMA', function (): void {
-        $user = createUserWithPermissions(['shipping.returns.approve']);
+        $user = createUserWithPermissions(['return-authorization.approve']);
         $rma = Mockery::mock(ReturnAuthorization::class)->makePartial();
         $rma->shouldReceive('isPending')->andReturn(false);
 
@@ -548,7 +555,7 @@ describe('ReturnAuthorizationPolicy', function (): void {
     });
 
     it('allows approve when user has permission and RMA is pending', function (): void {
-        $user = createUserWithPermissions(['shipping.returns.approve']);
+        $user = createUserWithPermissions(['return-authorization.approve']);
         $rma = Mockery::mock(ReturnAuthorization::class)->makePartial();
         $rma->shouldReceive('isPending')->andReturn(true);
 
@@ -556,7 +563,7 @@ describe('ReturnAuthorizationPolicy', function (): void {
     });
 
     it('denies reject for non-pending RMA', function (): void {
-        $user = createUserWithPermissions(['shipping.returns.reject']);
+        $user = createUserWithPermissions(['return-authorization.reject']);
         $rma = Mockery::mock(ReturnAuthorization::class)->makePartial();
         $rma->shouldReceive('isPending')->andReturn(false);
 
@@ -564,7 +571,7 @@ describe('ReturnAuthorizationPolicy', function (): void {
     });
 
     it('allows reject when user has permission and RMA is pending', function (): void {
-        $user = createUserWithPermissions(['shipping.returns.reject']);
+        $user = createUserWithPermissions(['return-authorization.reject']);
         $rma = Mockery::mock(ReturnAuthorization::class)->makePartial();
         $rma->shouldReceive('isPending')->andReturn(true);
 
@@ -572,7 +579,7 @@ describe('ReturnAuthorizationPolicy', function (): void {
     });
 
     it('denies receive for non-approved RMA', function (): void {
-        $user = createUserWithPermissions(['shipping.returns.receive']);
+        $user = createUserWithPermissions(['return-authorization.receive']);
         $rma = Mockery::mock(ReturnAuthorization::class)->makePartial();
         $rma->shouldReceive('isApproved')->andReturn(false);
 
@@ -580,7 +587,7 @@ describe('ReturnAuthorizationPolicy', function (): void {
     });
 
     it('allows receive when user has permission and RMA is approved', function (): void {
-        $user = createUserWithPermissions(['shipping.returns.receive']);
+        $user = createUserWithPermissions(['return-authorization.receive']);
         $rma = Mockery::mock(ReturnAuthorization::class)->makePartial();
         $rma->shouldReceive('isApproved')->andReturn(true);
 
@@ -588,7 +595,7 @@ describe('ReturnAuthorizationPolicy', function (): void {
     });
 
     it('denies complete for non-received RMA', function (): void {
-        $user = createUserWithPermissions(['shipping.returns.complete']);
+        $user = createUserWithPermissions(['return-authorization.complete']);
         $rma = Mockery::mock(ReturnAuthorization::class)->makePartial();
         $rma->shouldReceive('isReceived')->andReturn(false);
 
@@ -596,7 +603,7 @@ describe('ReturnAuthorizationPolicy', function (): void {
     });
 
     it('allows complete when user has permission and RMA is received', function (): void {
-        $user = createUserWithPermissions(['shipping.returns.complete']);
+        $user = createUserWithPermissions(['return-authorization.complete']);
         $rma = Mockery::mock(ReturnAuthorization::class)->makePartial();
         $rma->shouldReceive('isReceived')->andReturn(true);
 
@@ -609,7 +616,7 @@ describe('Owner-aware mutation boundaries', function (): void {
         config(['shipping.owner.enabled' => true, 'shipping.owner.include_global' => true]);
 
         $owner = User::factory()->create();
-        $user = createUserWithPermissions(['shipping.shipments.update']);
+        $user = createUserWithPermissions(['shipment.update']);
         $shipment = Mockery::mock(Shipment::class)->makePartial();
         $shipment->forceFill(['owner_type' => null, 'owner_id' => null]);
         $shipment->shouldReceive('isTerminal')->andReturnFalse();
@@ -631,7 +638,7 @@ describe('Owner-aware mutation boundaries', function (): void {
         config(['shipping.owner.enabled' => true, 'shipping.owner.include_global' => true]);
 
         $owner = User::factory()->create();
-        $user = createUserWithPermissions(['shipping.zones.manage-rates']);
+        $user = createUserWithPermissions(['shipping-zone.manageRates']);
         $zone = Mockery::mock(ShippingZone::class)->makePartial();
         $zone->forceFill(['owner_type' => null, 'owner_id' => null]);
 
@@ -652,7 +659,7 @@ describe('Owner-aware mutation boundaries', function (): void {
         config(['shipping.owner.enabled' => true, 'shipping.owner.include_global' => true]);
 
         $owner = User::factory()->create();
-        $user = createUserWithPermissions(['shipping.returns.update']);
+        $user = createUserWithPermissions(['return-authorization.update']);
         $rma = Mockery::mock(ReturnAuthorization::class)->makePartial();
         $rma->forceFill(['owner_type' => null, 'owner_id' => null]);
         $rma->shouldReceive('isCompleted')->andReturnFalse();

@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentShipping\Pages;
 
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
+use AIArmada\CommerceSupport\Authorization\PermissionKey;
+use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\FilamentShipping\Resources\ShipmentResource;
 use AIArmada\FilamentShipping\Support\OwnerScopedQuery;
 use AIArmada\Shipping\Features\Shipments\Api\MarkShipmentPickedUp;
@@ -165,7 +169,9 @@ class ManifestPage extends Page implements HasTable
                     ->color('success')
                     ->requiresConfirmation()
                     ->deselectRecordsAfterCompletion()
-                    ->authorize(fn (): bool => auth()->user()?->can('shipping.shipments.update') ?? false)
+                    ->authorize(fn (): bool => FilamentGate::allows(PermissionKey::forModel(Shipment::class, 'update'))
+                        && (! OwnerScopeConfigFactory::fromConfig('shipping.owner')->enabled || OwnerUiScope::canCreate(Shipment::class)))
+                    ->authorizeIndividualRecords('update')
                     ->action(function ($records): void {
                         $user = auth()->user();
 
@@ -207,7 +213,8 @@ class ManifestPage extends Page implements HasTable
                 ->icon('heroicon-o-check-circle')
                 ->color('success')
                 ->requiresConfirmation()
-                ->authorize(fn (): bool => auth()->user()?->can('shipping.shipments.update') ?? false)
+                ->authorize(fn (): bool => FilamentGate::allows(PermissionKey::forModel(Shipment::class, 'update'))
+                    && (! OwnerScopeConfigFactory::fromConfig('shipping.owner')->enabled || OwnerUiScope::canCreate(Shipment::class)))
                 ->action(function (): void {
                     $updated = $this->markFilteredShipmentsPickedUp();
 

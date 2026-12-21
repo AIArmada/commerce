@@ -7,8 +7,8 @@ namespace AIArmada\FilamentChip\Resources\CompanyStatementResource\Pages;
 use AIArmada\Chip\Features\Statements\Actions\CancelCompanyStatement;
 use AIArmada\Chip\Features\Statements\Models\CompanyStatement;
 use AIArmada\Chip\Services\ChipCollectService;
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\CommerceSupport\Filament\Pages\ReadOnlyViewRecord;
-use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentChip\Resources\CompanyStatementResource;
 use Filament\Actions;
@@ -44,7 +44,7 @@ final class ViewCompanyStatement extends ReadOnlyViewRecord
     {
         return [
             Actions\Action::make('download')
-                ->authorize(fn (): bool => FilamentPermission::hasAbility('company-statement.view'))
+                ->authorize(fn (): bool => FilamentGate::allows('view', $this->getRecord()))
                 ->label('Download Statement')
                 ->icon('heroicon-o-arrow-down-tray')
                 ->color('primary')
@@ -90,8 +90,7 @@ final class ViewCompanyStatement extends ReadOnlyViewRecord
                 ->visible(fn (): bool => in_array((string) $this->getRecord()->getAttribute('status'), ['completed', 'ready'], true)),
 
             Actions\Action::make('cancel')
-
-                ->authorize(fn (): bool => FilamentPermission::hasAbility('company-statement.update'))
+                ->authorize(fn (): bool => FilamentGate::allows('update', $this->getRecord()))
                 ->label('Cancel Request')
                 ->icon('heroicon-o-x-circle')
                 ->color('danger')

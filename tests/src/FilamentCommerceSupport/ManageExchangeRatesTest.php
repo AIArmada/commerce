@@ -35,9 +35,9 @@ function authorizeExchangeRates(): void
         'password' => 'secret',
     ]);
 
-    config()->set('filament-commerce-support.exchange_rates.permission', 'manage-exchange-rates');
+    config()->set('filament-commerce-support.exchange_rates.permission', 'exchange-rates.manage');
 
-    Gate::define('manage-exchange-rates', fn (): bool => true);
+    Gate::define('exchange-rates.manage', fn (): bool => true);
 
     Filament::auth()->login($user);
 }
@@ -54,7 +54,7 @@ it('registers exchange rates navigation from config', function (): void {
 });
 
 it('denies access without the configured permission', function (): void {
-    config(['filament-commerce-support.exchange_rates.permission' => 'manage-exchange-rates']);
+    config(['filament-commerce-support.exchange_rates.permission' => 'exchange-rates.manage']);
 
     expect(ManageExchangeRates::canAccess())->toBeFalse();
 });
@@ -77,7 +77,7 @@ it('exposes save and snapshot header actions', function (): void {
 });
 
 it('denies save and snapshot without the configured permission', function (): void {
-    config(['filament-commerce-support.exchange_rates.permission' => 'manage-exchange-rates']);
+    config(['filament-commerce-support.exchange_rates.permission' => 'exchange-rates.manage']);
 
     $page = new ManageExchangeRates('exchange-rates-guard-test');
 

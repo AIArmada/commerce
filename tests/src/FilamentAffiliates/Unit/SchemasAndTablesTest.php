@@ -32,11 +32,11 @@ it('conversion resource schemas use neutral reference fields', function (): void
         ->not->toContain("Section::make('Cart Integration')")
         ->and($tableSource)
         ->toContain("TextColumn::make('external_reference')")
-        ->toContain("FilamentPermission::hasAnyAbility(['affiliate_conversion.update', 'affiliate.approve'])")
+        ->toContain("AffiliateGate::recordOrPermission('update', AffiliateConversion::class, \$record)")
         ->not->toContain("->label('Order / Ref')");
 });
 
-it('fraud review surfaces share dual-permission authorization semantics', function (): void {
+it('fraud review surfaces share canonical authorization semantics', function (): void {
     $repositoryRoot = dirname(__DIR__, 4);
 
     $fraudResourceSource = file_get_contents($repositoryRoot . '/packages/filament-affiliates/src/Features/Fraud/EntryPoints/Filament/Resources/AffiliateFraudSignalResource.php');
@@ -44,11 +44,12 @@ it('fraud review surfaces share dual-permission authorization semantics', functi
     $fraudWidgetSource = file_get_contents($repositoryRoot . '/packages/filament-affiliates/src/Features/Fraud/EntryPoints/Filament/Widgets/FraudAlertWidget.php');
 
     expect($fraudResourceSource)
-        ->toContain("FilamentPermission::hasAnyAbility(['affiliate.approve', 'affiliates.fraud.update'])")
+        ->toContain("AffiliateGate::recordOrPermission('update', AffiliateFraudSignal::class, \$record)")
         ->and($fraudPageSource)
-        ->toContain("FilamentPermission::hasAnyAbility(['affiliate.approve', 'affiliates.fraud.update'])")
+        ->toContain("AffiliateGate::recordOrPermission('update', AffiliateFraudSignal::class, \$record)")
+        ->toContain("PermissionKey::forModel(Affiliate::class, 'approve')")
         ->and($fraudWidgetSource)
-        ->toContain("FilamentPermission::hasAnyAbility(['affiliate.approve', 'affiliates.fraud.update'])");
+        ->toContain("AffiliateGate::recordOrPermission('update', AffiliateFraudSignal::class, \$record)");
 });
 
 it('affiliate portal views and schemas use state helpers instead of enum value properties', function (): void {

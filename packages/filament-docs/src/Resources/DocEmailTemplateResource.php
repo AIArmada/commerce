@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentDocs\Resources;
 
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\OwnerUniqueRule;
 use AIArmada\Docs\Contracts\DocumentEmailTemplates;
 use AIArmada\Docs\Data\DocType;
 use AIArmada\Docs\Features\Delivery\Models\DocEmailTemplate;
-use AIArmada\FilamentDocs\Support\DocPermissions;
 use AIArmada\FilamentDocs\Support\DocsOwnerScope;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -34,7 +34,6 @@ use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\Rules\Unique;
 use UnitEnum;
 
@@ -51,31 +50,6 @@ final class DocEmailTemplateResource extends Resource
     protected static ?string $modelLabel = 'Email Template';
 
     protected static ?string $pluralModelLabel = 'Email Templates';
-
-    public static function canViewAny(): bool
-    {
-        return DocPermissions::allows(DocPermissions::DOCUMENT_EMAIL_TEMPLATE, 'viewAny');
-    }
-
-    public static function canView(Model $record): bool
-    {
-        return DocPermissions::allows(DocPermissions::DOCUMENT_EMAIL_TEMPLATE, 'view');
-    }
-
-    public static function canCreate(): bool
-    {
-        return DocPermissions::allows(DocPermissions::DOCUMENT_EMAIL_TEMPLATE, 'create');
-    }
-
-    public static function canEdit(Model $record): bool
-    {
-        return DocPermissions::allows(DocPermissions::DOCUMENT_EMAIL_TEMPLATE, 'update');
-    }
-
-    public static function canDelete(Model $record): bool
-    {
-        return DocPermissions::allows(DocPermissions::DOCUMENT_EMAIL_TEMPLATE, 'delete');
-    }
 
     public static function shouldRegisterNavigation(): bool
     {
@@ -218,9 +192,10 @@ final class DocEmailTemplateResource extends Resource
                         ->icon(Heroicon::OutlinedTrash)
                         ->color('danger')
                         ->requiresConfirmation()
-                        ->authorize(fn (): bool => DocPermissions::allows(DocPermissions::DOCUMENT_EMAIL_TEMPLATE, 'delete'))
+                        ->authorize(fn (): bool => FilamentGate::allows('deleteAny', DocEmailTemplate::class))
+                        ->authorizeIndividualRecords('delete')
                         ->action(function (Collection $records): void {
-                            abort_unless(DocPermissions::allows(DocPermissions::DOCUMENT_EMAIL_TEMPLATE, 'delete'), 403);
+                            abort_unless(FilamentGate::allows('deleteAny', DocEmailTemplate::class), 403);
                             app(DocumentEmailTemplates::class)->remove(array_values(array_map('strval', $records->modelKeys())));
                         }),
                 ]),

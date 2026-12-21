@@ -4,32 +4,36 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliates\Features\Compliance\EntryPoints\Filament\Policies;
 
-use Illuminate\Foundation\Auth\User;
+use AIArmada\Affiliates\Features\Support\Models\AffiliateSupportTicket;
+use AIArmada\CommerceSupport\Policies\AuthorizesModelPermissions;
+use Illuminate\Contracts\Auth\Access\Authorizable;
 
 final class AffiliateSupportTicketPolicy
 {
-    public function viewAny(User $user): bool
+    use AuthorizesModelPermissions;
+
+    public function viewAny(Authorizable $user): bool
     {
-        return $user->can('affiliate-support-ticket.viewAny') || $user->can('affiliate.viewAny');
+        return $this->hasModelPermission($user, AffiliateSupportTicket::class, 'viewAny');
     }
 
-    public function view(User $user, mixed $model): bool
+    public function view(Authorizable $user, AffiliateSupportTicket $ticket): bool
     {
-        return $user->can('affiliate-support-ticket.view') || $user->can('affiliate.view');
+        return $this->hasModelPermission($user, AffiliateSupportTicket::class, 'view');
     }
 
-    public function create(User $user): bool
+    public function create(Authorizable $user): bool
     {
-        return $user->can('affiliate-support-ticket.create') || $user->can('affiliate.create');
+        return $this->hasModelPermission($user, AffiliateSupportTicket::class, 'create');
     }
 
-    public function update(User $user, mixed $model): bool
+    public function update(Authorizable $user, AffiliateSupportTicket $ticket): bool
     {
-        return $user->can('affiliate-support-ticket.update') || $user->can('affiliate.update');
+        return $this->hasModelPermission($user, AffiliateSupportTicket::class, 'update');
     }
 
-    public function delete(User $user, mixed $model): bool
+    public function delete(Authorizable $user, AffiliateSupportTicket $ticket): bool
     {
-        return $user->can('affiliate-support-ticket.delete') || $user->can('affiliate.delete');
+        return $this->hasModelPermission($user, AffiliateSupportTicket::class, 'delete');
     }
 }

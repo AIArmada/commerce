@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentOrganizations\Resources;
 
+use AIArmada\CommerceSupport\Authorization\PermissionKey;
 use AIArmada\FilamentOrganizations\Resources\OrganizationResource\Pages;
 use AIArmada\Organizations\Authorization\OrganizationAuthorization;
 use AIArmada\Organizations\Models\Organization;
@@ -46,12 +47,12 @@ final class OrganizationResource extends Resource
 
     public static function canView(Model $record): bool
     {
-        return static::canAuthorize($record, 'organization.view');
+        return static::canAuthorize($record, PermissionKey::forModel(Organization::class, 'view'));
     }
 
     public static function canEdit(Model $record): bool
     {
-        return static::canAuthorize($record, 'organization.update');
+        return static::canAuthorize($record, PermissionKey::forModel(Organization::class, 'update'));
     }
 
     public static function canDelete(Model $record): bool

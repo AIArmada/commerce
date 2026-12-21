@@ -13,10 +13,10 @@ use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Support\Integrations\CartBridge;
 use AIArmada\Affiliates\Support\Integrations\VoucherBridge;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
-use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\FilamentAffiliates\Features\Conversions\EntryPoints\Filament\Resources\AffiliateConversionResource;
 use AIArmada\FilamentAffiliates\Features\Conversions\EntryPoints\Filament\Resources\AffiliateConversionResource\Tables\AffiliateConversionsTable;
+use AIArmada\FilamentAffiliates\Support\AffiliateGate;
 use Filament\Actions\Action;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Support\Components\Attributes\Unexposed;
@@ -136,7 +136,7 @@ final class ConversionsRelationManager extends RelationManager
                     ->label('Approve')
                     ->icon(Heroicon::OutlinedCheck)
                     ->color('success')
-                    ->authorize(fn (): bool => FilamentPermission::hasAnyAbility(['affiliate_conversion.update', 'affiliate.approve']))
+                    ->authorize(fn (?AffiliateConversion $record = null): bool => AffiliateGate::recordOrPermission('update', AffiliateConversion::class, $record))
                     ->visible(fn (AffiliateConversion $record): bool => $record->conversion_type !== 'adjustment' && $record->status->canTransitionTo(ApprovedConversion::class))
                     ->requiresConfirmation()
                     ->action(fn (AffiliateConversion $record): bool => AffiliateConversionsTable::updateStatus($record, ApprovedConversion::class)),
@@ -144,7 +144,7 @@ final class ConversionsRelationManager extends RelationManager
                     ->label('Reject')
                     ->icon(Heroicon::OutlinedXMark)
                     ->color('danger')
-                    ->authorize(fn (): bool => FilamentPermission::hasAnyAbility(['affiliate_conversion.update', 'affiliate.approve']))
+                    ->authorize(fn (?AffiliateConversion $record = null): bool => AffiliateGate::recordOrPermission('update', AffiliateConversion::class, $record))
                     ->visible(fn (AffiliateConversion $record): bool => $record->conversion_type !== 'adjustment' && $record->status->canTransitionTo(RejectedConversion::class))
                     ->requiresConfirmation()
                     ->action(fn (AffiliateConversion $record): bool => AffiliateConversionsTable::updateStatus($record, RejectedConversion::class)),
@@ -152,7 +152,7 @@ final class ConversionsRelationManager extends RelationManager
                     ->label('Mark Paid')
                     ->icon(Heroicon::OutlinedBanknotes)
                     ->color('primary')
-                    ->authorize(fn (): bool => FilamentPermission::hasAnyAbility(['affiliate_conversion.update', 'affiliate.approve']))
+                    ->authorize(fn (?AffiliateConversion $record = null): bool => AffiliateGate::recordOrPermission('update', AffiliateConversion::class, $record))
                     ->visible(fn (AffiliateConversion $record): bool => $record->conversion_type !== 'adjustment' && $record->status->canTransitionTo(PaidConversion::class))
                     ->requiresConfirmation()
                     ->action(fn (AffiliateConversion $record): bool => AffiliateConversionsTable::updateStatus($record, PaidConversion::class)),

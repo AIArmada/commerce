@@ -6,6 +6,7 @@ namespace AIArmada\Membership\Actions;
 
 use AIArmada\Authz\Features\Authorization\Api\RoleAdministrationApi;
 use AIArmada\Authz\Features\Authorization\Api\RoleRecord;
+use AIArmada\CommerceSupport\Authorization\PermissionKey;
 use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
 use AIArmada\Membership\Enums\MemberRole;
@@ -55,12 +56,12 @@ final readonly class SyncMembershipRolesAction
 
         if ($permissionNames === ['*']) {
             $permissionNames = $this->administration->permissionNames($guard);
-        } else {
-            $prefix = $this->resolvePermissionPrefix($subjectClass);
-
-            if ($prefix !== null) {
-                $permissionNames = array_map(fn (string $p): string => "{$prefix}.{$p}", $permissionNames);
-            }
+        } elseif ($subjectClass !== null) {
+            $subject = class_basename($subjectClass);
+            $permissionNames = array_map(
+                fn (string $p): string => PermissionKey::for($subject, $p),
+                $permissionNames,
+            );
         }
 
         return $this->administration->ensureRole($name, $guard, $teamId, $permissionNames, $prune);
@@ -176,20 +177,5 @@ final readonly class SyncMembershipRolesAction
         }
 
         return $scopeId;
-    }
-
-    /**
-     * Resolve the permission prefix from the subject class name.
-     * E.g., Institution → 'institution', Speaker → 'speaker'.
-     *
-     * @param  class-string<Model>|null  $subjectClass
-     */
-    private function resolvePermissionPrefix(?string $subjectClass): ?string
-    {
-        if ($subjectClass === null) {
-            return null;
-        }
-
-        return Str::snake(class_basename($subjectClass));
     }
 }

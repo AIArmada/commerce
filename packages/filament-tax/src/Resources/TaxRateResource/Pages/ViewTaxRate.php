@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentTax\Resources\TaxRateResource\Pages;
 
+use AIArmada\CommerceSupport\Authorization\PermissionKey;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\FilamentTax\Resources\TaxRateResource;
 use AIArmada\FilamentTax\Support\FilamentTaxAuthz;
@@ -115,10 +116,10 @@ class ViewTaxRate extends ViewRecord
                 }),
             Actions\EditAction::make()
                 ->record($this->getRecord())
-                ->authorize(fn (?Model $record = null): bool => FilamentTaxAuthz::recordOrPermission('update', $record, 'tax.rates.update')),
+                ->authorize(fn (?Model $record = null): bool => FilamentTaxAuthz::recordOrPermission('update', $record, PermissionKey::forModel(TaxRate::class, 'update'))),
             Actions\DeleteAction::make()
                 ->record($this->getRecord())
-                ->authorize(fn (?Model $record = null): bool => FilamentTaxAuthz::recordOrPermission('delete', $record, 'tax.rates.delete'))
+                ->authorize(fn (?Model $record = null): bool => FilamentTaxAuthz::recordOrPermission('delete', $record, PermissionKey::forModel(TaxRate::class, 'delete')))
                 ->using(function (Model $record): bool {
                     app(DeleteTaxRatesAction::class)->execute([$record->getKey()]);
 

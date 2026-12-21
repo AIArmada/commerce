@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Organizations\Actions;
 
+use AIArmada\CommerceSupport\Authorization\PermissionKey;
 use AIArmada\Membership\Actions\RevokeInvitationAction;
 use AIArmada\Membership\Models\MembershipInvitation;
 use AIArmada\Organizations\Authorization\OrganizationAuthorization;
@@ -21,7 +22,7 @@ final readonly class RevokeOrganizationInvitationAction
     {
         $organization->getConnection()->transaction(function () use ($organization, $actor, $invitation): void {
             $organization = $organization->newQuery()->whereKey($organization->getKey())->lockForUpdate()->firstOrFail();
-            $this->authorization->authorize($actor, $organization, 'organization.manage-members');
+            $this->authorization->authorize($actor, $organization, PermissionKey::forModel(Organization::class, 'manageMembers'));
 
             $invitation = $organization->invitations()->whereKey($invitation->getKey())->firstOrFail();
 

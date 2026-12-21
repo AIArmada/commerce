@@ -16,7 +16,7 @@ it('isolates unavailable and overflowing bonus types from valid previews and pos
     config()->set('affiliates.owner.enabled', false);
     $user = User::factory()->create();
     $this->actingAs($user);
-    Gate::define('affiliates.payout.update', fn (User $actor): bool => $actor->is($user));
+    Gate::define('affiliate-payout.update', fn (User $actor): bool => $actor->is($user));
 
     $month = CarbonImmutable::now()->startOfMonth()->subMonth()->format('Y-m');
     $bonus = [
@@ -62,7 +62,7 @@ it('isolates unavailable and overflowing bonus types from valid previews and pos
 
 it('denies the performance bonus page without payout authority', function (): void {
     $this->actingAs(User::factory()->create());
-    Gate::define('affiliates.payout.update', fn (): bool => false);
+    Gate::define('affiliate-payout.update', fn (): bool => false);
     Gate::define('affiliate.payout', fn (): bool => false);
 
     expect(PerformanceBonusesPage::canAccess())->toBeFalse();
@@ -73,7 +73,7 @@ it('retains successful independent bonus awards when another type throws unexpec
     config()->set('affiliates.owner.enabled', false);
     $user = User::factory()->create();
     $this->actingAs($user);
-    Gate::define('affiliates.payout.update', fn (User $actor): bool => $actor->is($user));
+    Gate::define('affiliate-payout.update', fn (User $actor): bool => $actor->is($user));
 
     $month = CarbonImmutable::now()->startOfMonth()->subMonth()->format('Y-m');
     $bonus = [
@@ -118,7 +118,7 @@ it('does not imply successful empty bonus calculations failed when another type 
     config()->set('affiliates.owner.enabled', false);
     $user = User::factory()->create();
     $this->actingAs($user);
-    Gate::define('affiliates.payout.update', fn (User $actor): bool => $actor->is($user));
+    Gate::define('affiliate-payout.update', fn (User $actor): bool => $actor->is($user));
 
     $engine = Mockery::mock(PerformanceBonusCalculation::class);
     $engine->shouldReceive('calculatePerformanceBonuses')->with('top_performer', Mockery::type(CarbonImmutable::class), Mockery::type(CarbonImmutable::class))->once()->andThrow(new FinancialValuationUnavailable('Missing ranked valuation'));

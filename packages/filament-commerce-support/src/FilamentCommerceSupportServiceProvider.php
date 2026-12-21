@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentCommerceSupport;
 
+use AIArmada\CommerceSupport\Authorization\PermissionCatalog;
+use AIArmada\CommerceSupport\Authorization\PermissionKey;
 use AIArmada\CommerceSupport\Support\SettingsMigrationPath;
 use AIArmada\FilamentCommerceSupport\Resources\CurrencyResource;
 use AIArmada\FilamentCommerceSupport\Resources\LanguageResource;
@@ -66,5 +68,22 @@ class FilamentCommerceSupportServiceProvider extends PackageServiceProvider
         Gate::policy(CurrencyResource::getModel(), Policies\CurrencyPolicy::class);
         Gate::policy(LanguageResource::getModel(), Policies\LanguagePolicy::class);
         Gate::policy(TimezoneResource::getModel(), Policies\TimezonePolicy::class);
+
+        if ($this->app->bound(PermissionCatalog::class)) {
+            $catalog = app(PermissionCatalog::class);
+            $catalog->registerModelActions(CurrencyResource::getModel(), ['viewAny', 'view', 'create', 'update', 'delete']);
+            $catalog->registerModelActions(LanguageResource::getModel(), ['viewAny', 'view', 'create', 'update', 'delete']);
+            $catalog->registerModelActions(TimezoneResource::getModel(), ['viewAny', 'view', 'create', 'update', 'delete']);
+
+            $navigationPermission = config('filament-commerce-support.navigation.permission');
+            if (is_string($navigationPermission) && PermissionKey::isValid($navigationPermission)) {
+                $catalog->registerCapability($navigationPermission, 'Manage commerce navigation', 'Commerce Support');
+            }
+
+            $exchangeRatesPermission = config('filament-commerce-support.exchange_rates.permission');
+            if (is_string($exchangeRatesPermission) && PermissionKey::isValid($exchangeRatesPermission)) {
+                $catalog->registerCapability($exchangeRatesPermission, 'Manage exchange rates', 'Commerce Support');
+            }
+        }
     }
 }

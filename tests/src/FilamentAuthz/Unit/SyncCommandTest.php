@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Authz\Features\Authorization\Models\Permission;
 use AIArmada\Authz\Features\Authorization\Models\Role;
+use AIArmada\CommerceSupport\Authorization\PermissionCatalog;
 
 beforeEach(function (): void {
     config()->set('authz.guards', ['web']);
@@ -24,9 +25,16 @@ beforeEach(function (): void {
 
 describe('authz:sync command', function (): void {
     it('creates permissions and roles with exactly their configured permissions', function (): void {
+        $expectedCount = count(array_unique([
+            ...config('authz.sync.permissions'),
+            ...app(PermissionCatalog::class)->allPermissionNames(),
+        ]));
+
         $this->artisan('authz:sync')
-            ->expectsOutput('Synced 5 permissions and 2 roles.')
+            ->expectsOutput("Synced {$expectedCount} permissions and 2 roles.")
             ->assertExitCode(0);
+
+        expect(Permission::where('name', 'commerce-support.deleteReport')->exists())->toBeTrue();
 
         expect(Permission::where('name', 'orders.view')->exists())->toBeTrue();
         expect(Permission::where('name', 'orders.create')->exists())->toBeTrue();

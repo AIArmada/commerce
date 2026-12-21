@@ -18,15 +18,15 @@ beforeEach(function (): void {
     Permission::query()->delete();
 });
 
-it('update policy returns true when user has affiliate_conversion.update permission', function (): void {
-    Permission::create(['name' => 'affiliate_conversion.update', 'guard_name' => 'web']);
+it('update policy returns true when user has affiliate-conversion.update permission', function (): void {
+    Permission::create(['name' => 'affiliate-conversion.update', 'guard_name' => 'web']);
 
     $user = User::create([
         'name' => 'Conversion Reviewer',
         'email' => 'conversion-reviewer@example.com',
         'password' => bcrypt('password'),
     ]);
-    $user->givePermissionTo('affiliate_conversion.update');
+    $user->givePermissionTo('affiliate-conversion.update');
 
     $affiliate = Affiliate::create([
         'code' => 'AFF-' . Str::uuid(),
@@ -55,15 +55,15 @@ it('update policy returns true when user has affiliate_conversion.update permiss
     expect($policy->update($user, $conversion))->toBeTrue();
 });
 
-it('update policy returns true when user has affiliate.approve permission', function (): void {
-    Permission::create(['name' => 'affiliate.approve', 'guard_name' => 'web']);
+it('update policy returns true for canonical conversion moderators', function (): void {
+    Permission::create(['name' => 'affiliate-conversion.update', 'guard_name' => 'web']);
 
     $user = User::create([
         'name' => 'Affiliate Approver',
         'email' => 'affiliate-approver@example.com',
         'password' => bcrypt('password'),
     ]);
-    $user->givePermissionTo('affiliate.approve');
+    $user->givePermissionTo('affiliate-conversion.update');
 
     $affiliate = Affiliate::create([
         'code' => 'AFF-' . Str::uuid(),

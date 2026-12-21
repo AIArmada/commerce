@@ -7,8 +7,8 @@ namespace AIArmada\FilamentAffiliates\Features\Programs\EntryPoints\Filament\Res
 use AIArmada\Affiliates\Features\Programs\Api\CreativeAdministration;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramCreative;
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
-use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\FilamentAffiliates\Features\Programs\EntryPoints\Filament\Support\CreativeAssetInput;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\CreateAction;
@@ -40,7 +40,7 @@ final class CreativesRelationManager extends RelationManager
     #[Unexposed]
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
     {
-        return $ownerRecord instanceof AffiliateProgram && FilamentPermission::hasAbility('affiliate.view');
+        return $ownerRecord instanceof AffiliateProgram && FilamentGate::allows('view', $ownerRecord);
     }
 
     #[Unexposed]
@@ -138,7 +138,7 @@ final class CreativesRelationManager extends RelationManager
             ])
             ->headerActions([
                 CreateAction::make()
-                    ->authorize(fn (): bool => ! $this->isReadOnly() && FilamentPermission::hasAbility('affiliate.update'))
+                    ->authorize(fn (): bool => ! $this->isReadOnly() && FilamentGate::allows('update', $this->getOwnerRecord()))
                     ->using(function (array $data): AffiliateProgramCreative {
                         $id = app(CreativeAdministration::class)->create((string) $this->getOwnerRecord()->getKey(), $data, CreativeAssetInput::bytes($data['asset'] ?? null));
 
@@ -147,20 +147,20 @@ final class CreativesRelationManager extends RelationManager
             ])
             ->actions([
                 EditAction::make()
-                    ->authorize(fn (): bool => ! $this->isReadOnly() && FilamentPermission::hasAbility('affiliate.update'))
+                    ->authorize(fn (): bool => ! $this->isReadOnly() && FilamentGate::allows('update', $this->getOwnerRecord()))
                     ->using(function (AffiliateProgramCreative $record, array $data): AffiliateProgramCreative {
                         app(CreativeAdministration::class)->update((string) $this->getOwnerRecord()->getKey(), (string) $record->getKey(), $data, CreativeAssetInput::bytes($data['asset'] ?? null), (bool) ($data['remove_asset'] ?? false));
 
                         return $record->refresh();
                     }),
                 DeleteAction::make()
-                    ->authorize(fn (): bool => ! $this->isReadOnly() && FilamentPermission::hasAbility('affiliate.update'))
+                    ->authorize(fn (): bool => ! $this->isReadOnly() && FilamentGate::allows('update', $this->getOwnerRecord()))
                     ->using(fn (AffiliateProgramCreative $record): bool => app(CreativeAdministration::class)->delete((string) $this->getOwnerRecord()->getKey(), (string) $record->getKey())),
             ])
             ->bulkActions([
                 BulkActionGroup::make([
                     DeleteBulkAction::make()
-                        ->authorize(fn (): bool => ! $this->isReadOnly() && FilamentPermission::hasAbility('affiliate.update'))
+                        ->authorize(fn (): bool => ! $this->isReadOnly() && FilamentGate::allows('update', $this->getOwnerRecord()))
                         ->action(function ($records): void {
                             foreach ($records as $record) {
                                 app(CreativeAdministration::class)->delete((string) $this->getOwnerRecord()->getKey(), (string) $record->getKey());

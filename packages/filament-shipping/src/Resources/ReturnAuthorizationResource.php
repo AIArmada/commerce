@@ -16,7 +16,6 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 class ReturnAuthorizationResource extends Resource
@@ -46,12 +45,6 @@ class ReturnAuthorizationResource extends Resource
         $query = parent::getEloquentQuery();
 
         return OwnerScopedQuery::apply($query);
-    }
-
-    public static function canEdit(Model $record): bool
-    {
-        return parent::canEdit($record)
-            && (! $record instanceof ReturnAuthorization || ! $record->isPackageReturn());
     }
 
     public static function form(Schema $schema): Schema

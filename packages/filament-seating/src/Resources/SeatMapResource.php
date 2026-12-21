@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\FilamentSeating\Resources;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
-use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\FilamentSeating\Schemas\SeatMapFormSchema;
 use AIArmada\FilamentSeating\Tables\SeatMapTable;
 use AIArmada\Seating\Features\Maps\Models\SeatMap as SeatMapModel;
@@ -18,7 +17,6 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 final class SeatMapResource extends Resource
@@ -43,31 +41,6 @@ final class SeatMapResource extends Resource
     {
         return OwnerUiScope::apply(parent::getEloquentQuery(), includeGlobal: false)
             ->withCount('sections');
-    }
-
-    public static function canViewAny(): bool
-    {
-        return FilamentPermission::hasAbility('seat-map.viewAny');
-    }
-
-    public static function canView(Model $record): bool
-    {
-        return $record instanceof SeatMapModel && FilamentPermission::hasAbility('seat-map.view') && OwnerUiScope::canAccessRecord($record, includeGlobal: false);
-    }
-
-    public static function canCreate(): bool
-    {
-        return FilamentPermission::hasAbility('seat-map.create') && OwnerUiScope::canCreate(SeatMapModel::class);
-    }
-
-    public static function canEdit(Model $record): bool
-    {
-        return $record instanceof SeatMapModel && FilamentPermission::hasAbility('seat-map.update') && OwnerUiScope::canMutateRecord($record);
-    }
-
-    public static function canDelete(Model $record): bool
-    {
-        return $record instanceof SeatMapModel && FilamentPermission::hasAbility('seat-map.delete') && OwnerUiScope::canMutateRecord($record);
     }
 
     public static function shouldRegisterNavigation(): bool

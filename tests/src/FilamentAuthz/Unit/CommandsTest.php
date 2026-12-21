@@ -31,20 +31,50 @@ describe('GeneratePoliciesCommand', function (): void {
     it('generates owner-aware checks for record policy methods', function (): void {
         $command = app(GeneratePoliciesCommand::class);
         $methodsReflection = new ReflectionMethod($command, 'generatePolicyMethods');
-        $stubReflection = new ReflectionMethod($command, 'getPolicyStub');
+        $tempPath = tempnam(sys_get_temp_dir(), 'policy') . '.php';
 
         $methods = $methodsReflection->invoke($command, 'App\\Models\\Order', [
             'order.view' => 'View',
             'order.viewAny' => 'View Any',
         ]);
-        $stub = $stubReflection->invoke($command);
 
-        expect($methods)
-            ->toContain('isRecordInCurrentOwnerScope($order)')
-            ->toContain("return \$user->can('order.view');")
-            ->and($stub)
-            ->toContain('OwnerWriteGuard::findOrFailForOwner')
-            ->toContain('NoCurrentOwnerException');
+        try {
+            (new ReflectionMethod($command, 'generatePolicy'))->invoke($command, 'App\\Models\\Order', [
+                'order.view' => 'View',
+                'order.viewAny' => 'View Any',
+            ], $tempPath);
+            $generated = (string) file_get_contents($tempPath);
+
+            expect($methods)
+                ->toContain('isRecordInCurrentOwnerScope($order)')
+                ->toContain("return \$this->hasModelPermission(\$user, Order::class, 'view');")
+                ->not->toContain("'order.view'")
+                ->and($generated)
+                ->toContain('use AuthorizesModelPermissions;')
+                ->toContain('use AIArmada\\CommerceSupport\\Policies\\AuthorizesModelPermissions;')
+                ->toContain('OwnerWriteGuard::findOrFailForOwner')
+                ->toContain('NoCurrentOwnerException')
+                ->and($methods)->not->toContain('/**');
+        } finally {
+            @unlink($tempPath);
+        }
+    });
+
+    it('deduplicates imports when generating a policy for the user model', function (): void {
+        $command = app(GeneratePoliciesCommand::class);
+        $userModel = (new ReflectionMethod($command, 'getUserModel'))->invoke($command);
+        $tempPath = tempnam(sys_get_temp_dir(), 'policy') . '.php';
+
+        try {
+            (new ReflectionMethod($command, 'generatePolicy'))->invoke($command, $userModel, ['user.viewAny' => 'View Any'], $tempPath);
+            $content = (string) file_get_contents($tempPath);
+
+            expect(mb_substr_count($content, "use {$userModel};"))->toBe(1)
+                ->and($content)->toContain('declare(strict_types=1);')
+                ->and($content)->not->toContain('/**');
+        } finally {
+            @unlink($tempPath);
+        }
     });
 });
 

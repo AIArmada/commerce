@@ -4,18 +4,21 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliates\Features\Payouts\EntryPoints\Filament\Pages;
 
+use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Payouts\Api\PayoutAdministration;
 use AIArmada\Affiliates\Features\Payouts\Api\ScheduledPayoutSweep;
 use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayout;
 use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayoutMethod;
 use AIArmada\Affiliates\Features\Payouts\States\FailedPayout;
 use AIArmada\Affiliates\Features\Payouts\States\PendingPayout;
-use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
+use AIArmada\CommerceSupport\Authorization\PermissionKey;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\FilamentAffiliates\Features\Payouts\Queries\AuthorizedPayoutSelection;
 use AIArmada\FilamentAffiliates\Features\Payouts\Queries\PayoutExportService;
+use AIArmada\FilamentAffiliates\Support\AffiliateGate;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
@@ -54,7 +57,7 @@ final class PayoutBatchPage extends Page implements HasForms, HasTable
 
     public static function canAccess(): bool
     {
-        return FilamentPermission::hasAnyAbility(['affiliate.payout', 'affiliates.payout.update']);
+        return FilamentGate::allows('payout', Affiliate::class);
     }
 
     public static function shouldRegisterNavigation(): bool
@@ -89,7 +92,7 @@ final class PayoutBatchPage extends Page implements HasForms, HasTable
                 ->label('Scheduled sweep')
                 ->icon('heroicon-o-play')
                 ->color('warning')
-                ->authorize(fn (): bool => FilamentPermission::hasAnyAbility(['affiliate.payout', 'affiliates.payout.update']))
+                ->authorize(fn (): bool => FilamentGate::allows('payout', Affiliate::class))
                 ->form([
                     Forms\Components\Toggle::make('dry_run')
                         ->label('Dry run (preview only)')
@@ -192,7 +195,7 @@ final class PayoutBatchPage extends Page implements HasForms, HasTable
                     ->icon('heroicon-o-arrow-right-circle')
                     ->color('success')
                     ->requiresConfirmation()
-                    ->authorize(fn (): bool => FilamentPermission::hasAnyAbility(['affiliate.payout', 'affiliates.payout.update']))
+                    ->authorize(fn (?AffiliatePayout $record = null): bool => AffiliateGate::recordOrPermission('update', AffiliatePayout::class, $record))
                     ->action(function (AffiliatePayout $record): void {
                         Gate::authorize('update', $record);
 
@@ -222,7 +225,7 @@ final class PayoutBatchPage extends Page implements HasForms, HasTable
                     ->icon('heroicon-o-x-mark')
                     ->color('danger')
                     ->requiresConfirmation()
-                    ->authorize(fn (): bool => FilamentPermission::hasAnyAbility(['affiliate.payout', 'affiliates.payout.update']))
+                    ->authorize(fn (?AffiliatePayout $record = null): bool => AffiliateGate::recordOrPermission('update', AffiliatePayout::class, $record))
                     ->form([
                         Forms\Components\Textarea::make('reason')
                             ->label('Rejection Reason')
@@ -256,7 +259,8 @@ final class PayoutBatchPage extends Page implements HasForms, HasTable
                     ->icon('heroicon-o-arrow-right-circle')
                     ->color('success')
                     ->requiresConfirmation()
-                    ->authorize(fn (): bool => FilamentPermission::hasAnyAbility(['affiliate.payout', 'affiliates.payout.update']))
+                    ->authorize(fn (): bool => FilamentGate::allows(PermissionKey::forModel(AffiliatePayout::class, 'update')))
+                    ->authorizeIndividualRecords('update')
                     ->action(function (Collection $records): void {
                         $success = 0;
                         $failed = 0;

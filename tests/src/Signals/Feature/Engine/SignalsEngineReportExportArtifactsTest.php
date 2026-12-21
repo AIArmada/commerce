@@ -7,6 +7,7 @@ use AIArmada\Commerce\Tests\Signals\SignalsEngineTestCase;
 use AIArmada\CommerceSupport\Persistence\OwnerFilesystem;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerReference;
+use AIArmada\Signals\Authorization\SignalPermission;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
 use AIArmada\Signals\Features\Ingestion\Api\AnalyticsQuery;
 use AIArmada\Signals\Features\Ingestion\Api\AnalyticsRead;
@@ -160,8 +161,8 @@ function r3ArtSeedEvents(string $propertyId): void
 
 function r3ArtRequestExport(Model $requester, string $propertyId): string
 {
-    Gate::define('signal-report.view', static fn (): bool => true);
-    Gate::define('signal-report.export', static fn (): bool => true);
+    Gate::define(SignalPermission::ReportView, static fn (): bool => true);
+    Gate::define(SignalPermission::ReportExport, static fn (): bool => true);
 
     return app(RequestReportExport::class)->run(
         new AnalyticsQuery('2026-10-01', '2026-10-01', propertyId: $propertyId, eventNames: ['custom.r3art'], dimensions: ['path']),

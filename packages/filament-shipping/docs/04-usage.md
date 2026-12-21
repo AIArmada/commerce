@@ -235,7 +235,7 @@ protected function getHeaderWidgets(): array
 
 ### Widget Permissions
 
-Widgets respect the same permissions as resources. Users need `view_any_shipment` permission to see shipping widgets.
+Widgets respect the same permissions as resources. Users need `shipment.viewAny` permission to see shipping widgets.
 
 ## Customization
 

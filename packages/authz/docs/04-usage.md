@@ -64,11 +64,14 @@ When `authz.wildcard_permissions` is enabled, a granted permission containing
 - Every wildcard segment participates in the match. `orders.*.own` matches
   `orders.view.own` but not `orders.view.read.own`, and `*.view.*` matches
   `orders.view.own` and `orders.view.own.deep`.
-- A pattern ending with the configured separator followed by `*` matches the
-  whole trailing subtree: `orders.*` matches `orders.view` and
-  `orders.view.own`.
-- The configured `authz.permissions.separator` is honored, so a `:` separator
-  matches `orders:*` against `orders:view`.
+- A pattern ending with `.` followed by `*` matches the whole trailing
+  subtree: `orders.*` matches `orders.view` and `orders.view.own`.
+Registered model policies always run: neither the super-admin hook nor the
+wildcard hook grants an ability whose first argument is a model instance or
+class-string with a registered Gate policy. Inside such a policy,
+`$user->can(PermissionKey::forModel(Model::class, 'viewAny'))` has no
+arguments, so the super-admin and wildcard hooks apply there.
+
 - Scoped wildcard permissions and global role verdicts are cached per request.
   Writes to the permission and role tables invalidate those caches, including
   schema-qualified queries and `insertOrIgnore()` grants. Grants, revocations,

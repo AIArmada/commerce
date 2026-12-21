@@ -11,9 +11,9 @@ use AIArmada\Affiliates\Features\Identity\Api\AffiliateRemoval;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\States\AffiliateStatus;
 use AIArmada\Affiliates\States\Pending;
-use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\FilamentAffiliates\Features\Identity\EntryPoints\Filament\Resources\AffiliateResource;
+use AIArmada\FilamentAffiliates\Support\AffiliateGate;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -91,7 +91,7 @@ final class AffiliatesTable
                     ->label('Approve')
                     ->icon(Heroicon::OutlinedCheck)
                     ->color('success')
-                    ->authorize(fn (): bool => FilamentPermission::hasAnyAbility(['affiliate.update']))
+                    ->authorize(fn (?Affiliate $record = null): bool => AffiliateGate::recordOrPermission('update', Affiliate::class, $record))
                     ->visible(fn (Affiliate $record): bool => $record->status instanceof Pending)
                     ->requiresConfirmation()
                     ->action(fn (Affiliate $record): bool => self::approveAffiliate($record)),

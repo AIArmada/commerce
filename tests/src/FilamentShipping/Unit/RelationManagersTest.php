@@ -124,7 +124,7 @@ describe('ShipmentResource relation managers', function (): void {
 
 describe('Relation manager write action authorization', function (): void {
     it('hides RatesRelationManager write actions without manageRates permission', function (): void {
-        Permission::firstOrCreate(['name' => 'shipping.zones.manage-rates', 'guard_name' => 'web']);
+        Permission::firstOrCreate(['name' => 'shipping-zone.manageRates', 'guard_name' => 'web']);
 
         $user = User::query()->create([
             'name' => 'No Permissions',
@@ -172,7 +172,7 @@ describe('Relation manager write action authorization', function (): void {
     });
 
     it('shows RatesRelationManager write actions with manageRates permission', function (): void {
-        Permission::firstOrCreate(['name' => 'shipping.zones.manage-rates', 'guard_name' => 'web']);
+        Permission::firstOrCreate(['name' => 'shipping-zone.manageRates', 'guard_name' => 'web']);
 
         $user = User::query()->create([
             'name' => 'Rates Manager',
@@ -180,7 +180,7 @@ describe('Relation manager write action authorization', function (): void {
             'password' => bcrypt('password'),
         ]);
 
-        $user->givePermissionTo('shipping.zones.manage-rates');
+        $user->givePermissionTo('shipping-zone.manageRates');
 
         $this->actingAs($user);
 
@@ -222,7 +222,7 @@ describe('Relation manager write action authorization', function (): void {
     });
 
     it('hides ReturnAuthorization items write actions without update permission', function (): void {
-        Permission::firstOrCreate(['name' => 'shipping.returns.update', 'guard_name' => 'web']);
+        Permission::firstOrCreate(['name' => 'return-authorization.update', 'guard_name' => 'web']);
 
         $user = User::query()->create([
             'name' => 'No Returns Permissions',
@@ -264,7 +264,7 @@ describe('Relation manager write action authorization', function (): void {
     });
 
     it('shows ReturnAuthorization items write actions with update permission', function (): void {
-        Permission::firstOrCreate(['name' => 'shipping.returns.update', 'guard_name' => 'web']);
+        Permission::firstOrCreate(['name' => 'return-authorization.update', 'guard_name' => 'web']);
 
         $user = User::query()->create([
             'name' => 'Returns Manager',
@@ -272,7 +272,7 @@ describe('Relation manager write action authorization', function (): void {
             'password' => bcrypt('password'),
         ]);
 
-        $user->givePermissionTo('shipping.returns.update');
+        $user->givePermissionTo('return-authorization.update');
 
         $this->actingAs($user);
 

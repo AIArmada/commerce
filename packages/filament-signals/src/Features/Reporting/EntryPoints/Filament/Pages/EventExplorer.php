@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages;
 
-use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\FilamentSignals\Features\Reporting\Support\ExplorerFields;
 use AIArmada\FilamentSignals\Features\Reporting\Support\ExplorerPresets;
 use AIArmada\FilamentSignals\Features\Reporting\Support\ReportOperationsAccess;
+use AIArmada\Signals\Authorization\SignalPermission;
 use AIArmada\Signals\Features\Ingestion\Api\AnalyticsQuery;
 use AIArmada\Signals\Features\Ingestion\Api\AnalyticsRead;
 use AIArmada\Signals\Features\Reporting\Api\ReportConfiguration;
@@ -92,8 +93,8 @@ final class EventExplorer extends ReportPage
             Action::make('comparePreviousPeriod')->label(fn (): string => $this->comparePreviousPeriod ? 'Hide comparison' : 'Compare previous period')->action(function (): void {
                 $this->comparePreviousPeriod = ! $this->comparePreviousPeriod;
             }),
-            Action::make('exportCsv')->label('Export CSV')->visible(fn (): bool => FilamentPermission::hasAbility('signal-report.export'))->action(fn (): StreamedResponse => $this->export('csv')),
-            Action::make('exportJson')->label('Export JSON')->visible(fn (): bool => FilamentPermission::hasAbility('signal-report.export'))->action(fn (): StreamedResponse => $this->export('json')),
+            Action::make('exportCsv')->label('Export CSV')->visible(fn (): bool => FilamentGate::allows(SignalPermission::ReportExport))->action(fn (): StreamedResponse => $this->export('csv')),
+            Action::make('exportJson')->label('Export JSON')->visible(fn (): bool => FilamentGate::allows(SignalPermission::ReportExport))->action(fn (): StreamedResponse => $this->export('json')),
             Action::make('queueExport')
                 ->label('Queue complete export')
                 ->visible(fn (): bool => ReportOperations::canAccess())
@@ -166,7 +167,7 @@ final class EventExplorer extends ReportPage
 
     private function export(string $format): StreamedResponse
     {
-        abort_unless(static::canAccess() && FilamentPermission::hasAbility('signal-report.export'), 403);
+        abort_unless(static::canAccess() && FilamentGate::allows(SignalPermission::ReportExport), 403);
         $result = $this->getResult();
         abort_if(isset($result['error']) || $result['truncated'], 422, 'Refine the query before exporting a complete result.');
 

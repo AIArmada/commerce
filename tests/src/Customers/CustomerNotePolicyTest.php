@@ -104,21 +104,22 @@ beforeEach(function (): void {
 
     $this->policy = new CustomerNotePolicy;
     $this->permitted = createNotePolicyTestUser([
-        'customers.notes.view',
-        'customers.notes.create',
-        'customers.notes.update',
-        'customers.notes.delete',
+        'customer-note.viewAny',
+        'customer-note.view',
+        'customer-note.create',
+        'customer-note.update',
+        'customer-note.delete',
     ]);
     $this->denied = createNotePolicyTestUser([]);
 });
 
 describe('CustomerNotePolicy', function (): void {
     describe('viewAny', function (): void {
-        it('allows viewing any notes with the view permission', function (): void {
+        it('allows viewing any notes with the viewAny permission', function (): void {
             expect(OwnerContext::withOwner(null, fn (): bool => $this->policy->viewAny($this->permitted)))->toBeTrue();
         });
 
-        it('denies viewing any notes without the view permission', function (): void {
+        it('denies viewing any notes without the viewAny permission', function (): void {
             expect($this->policy->viewAny($this->denied))->toBeFalse();
         });
 

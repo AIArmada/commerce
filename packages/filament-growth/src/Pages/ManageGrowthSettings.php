@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentGrowth\Pages;
 
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\Growth\Actions\UpdateGrowthSettings;
 use AIArmada\Growth\Queries\ExperimentMiddlewareEnabled;
 use BackedEnum;
@@ -14,7 +15,6 @@ use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Arr;
-use Illuminate\Support\Facades\Gate;
 use UnitEnum;
 
 final class ManageGrowthSettings extends Page
@@ -55,7 +55,7 @@ final class ManageGrowthSettings extends Page
         return $user !== null
             && UpdateGrowthSettings::canWriteInCurrentContext()
             && parent::canAccess()
-            && Gate::forUser($user)->allows('growth.settings.manage');
+            && FilamentGate::allowsFor($user, 'growth.settings.manage');
     }
 
     public function mount(): void

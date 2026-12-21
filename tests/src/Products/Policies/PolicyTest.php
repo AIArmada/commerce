@@ -11,6 +11,13 @@ use AIArmada\Products\Policies\CategoryPolicy;
 use AIArmada\Products\Policies\ProductPolicy;
 use Illuminate\Support\Facades\Gate;
 
+beforeEach(function (): void {
+    foreach (['viewAny', 'view', 'create', 'update', 'delete', 'updateAny', 'duplicate'] as $action) {
+        Gate::define("product.{$action}", static fn (): bool => true);
+        Gate::define("category.{$action}", static fn (): bool => true);
+    }
+});
+
 describe('Policy Registration', function (): void {
     it('registers policies with Gate', function (): void {
         expect(Gate::getPolicyFor(Product::class))->toBeInstanceOf(ProductPolicy::class)

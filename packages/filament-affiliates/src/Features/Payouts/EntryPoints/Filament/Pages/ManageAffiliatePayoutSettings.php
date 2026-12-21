@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliates\Features\Payouts\EntryPoints\Filament\Pages;
 
+use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Settings\AffiliatePayoutSettings;
-use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\KeyValue;
@@ -47,7 +48,7 @@ class ManageAffiliatePayoutSettings extends Page
 
     public static function canAccess(): bool
     {
-        return FilamentPermission::hasAnyAbility(['affiliate.payout', 'affiliates.payout.update']);
+        return FilamentGate::allows('payout', Affiliate::class);
     }
 
     public static function shouldRegisterNavigation(): bool

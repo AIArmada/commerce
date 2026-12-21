@@ -50,7 +50,7 @@ it('denies cross-owner record access even with permissions', function (): void {
 
     $order = makeOwnedOrder($ownerA);
 
-    $user = makePermittedUser(['view_order', 'update_order', 'delete_order', 'cancel_order']);
+    $user = makePermittedUser(['order.view', 'order.update', 'order.delete', 'order.cancel']);
     $policy = new OrderPolicy;
 
     OwnerContext::withOwner($ownerB, function () use ($policy, $user, $order): void {
@@ -68,7 +68,7 @@ it('allows same-owner record access with permissions', function (): void {
 
     $order = makeOwnedOrder($ownerA);
 
-    $user = makePermittedUser(['view_order', 'update_order', 'delete_order', 'cancel_order', 'add_order_note', 'create_order']);
+    $user = makePermittedUser(['order.view', 'order.update', 'order.delete', 'order.cancel', 'order.addNote', 'order.create']);
     $policy = new OrderPolicy;
 
     OwnerContext::withOwner($ownerA, function () use ($policy, $user, $order): void {
@@ -89,7 +89,7 @@ it('denies cross-owner refunds with permissions', function (): void {
 
     $order = makeOwnedOrder($ownerA, Completed::class);
 
-    $user = makePermittedUser(['refund_order']);
+    $user = makePermittedUser(['order.refund']);
     $policy = new OrderPolicy;
 
     OwnerContext::withOwner($ownerB, function () use ($policy, $user, $order): void {

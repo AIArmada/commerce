@@ -4,32 +4,36 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliates\Features\Attribution\EntryPoints\Filament\Policies;
 
-use Illuminate\Foundation\Auth\User;
+use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
+use AIArmada\CommerceSupport\Policies\AuthorizesModelPermissions;
+use Illuminate\Contracts\Auth\Access\Authorizable;
 
 final class AffiliateTouchpointPolicy
 {
-    public function viewAny(User $user): bool
+    use AuthorizesModelPermissions;
+
+    public function viewAny(Authorizable $user): bool
     {
-        return $user->can('affiliate-touchpoint.viewAny') || $user->can('affiliate.viewAny');
+        return $this->hasModelPermission($user, AffiliateTouchpoint::class, 'viewAny');
     }
 
-    public function view(User $user, mixed $model): bool
+    public function view(Authorizable $user, AffiliateTouchpoint $touchpoint): bool
     {
-        return $user->can('affiliate-touchpoint.view') || $user->can('affiliate.view');
+        return $this->hasModelPermission($user, AffiliateTouchpoint::class, 'view');
     }
 
-    public function create(User $user): bool
+    public function create(Authorizable $user): bool
     {
-        return $user->can('affiliate-touchpoint.create') || $user->can('affiliate.create');
+        return false;
     }
 
-    public function update(User $user, mixed $model): bool
+    public function update(Authorizable $user, AffiliateTouchpoint $touchpoint): bool
     {
-        return $user->can('affiliate-touchpoint.update') || $user->can('affiliate.update');
+        return false;
     }
 
-    public function delete(User $user, mixed $model): bool
+    public function delete(Authorizable $user, AffiliateTouchpoint $touchpoint): bool
     {
-        return $user->can('affiliate-touchpoint.delete') || $user->can('affiliate.delete');
+        return false;
     }
 }

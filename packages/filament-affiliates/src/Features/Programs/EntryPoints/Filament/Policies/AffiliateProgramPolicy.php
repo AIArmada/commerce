@@ -4,32 +4,36 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliates\Features\Programs\EntryPoints\Filament\Policies;
 
-use Illuminate\Foundation\Auth\User;
+use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
+use AIArmada\CommerceSupport\Policies\AuthorizesModelPermissions;
+use Illuminate\Contracts\Auth\Access\Authorizable;
 
 final class AffiliateProgramPolicy
 {
-    public function viewAny(User $user): bool
+    use AuthorizesModelPermissions;
+
+    public function viewAny(Authorizable $user): bool
     {
-        return $user->can('affiliate-program.viewAny') || $user->can('affiliate.viewAny');
+        return $this->hasModelPermission($user, AffiliateProgram::class, 'viewAny');
     }
 
-    public function view(User $user, mixed $model): bool
+    public function view(Authorizable $user, AffiliateProgram $program): bool
     {
-        return $user->can('affiliate-program.view') || $user->can('affiliate.view');
+        return $this->hasModelPermission($user, AffiliateProgram::class, 'view');
     }
 
-    public function create(User $user): bool
+    public function create(Authorizable $user): bool
     {
-        return $user->can('affiliate-program.create') || $user->can('affiliate.create');
+        return $this->hasModelPermission($user, AffiliateProgram::class, 'create');
     }
 
-    public function update(User $user, mixed $model): bool
+    public function update(Authorizable $user, AffiliateProgram $program): bool
     {
-        return $user->can('affiliate-program.update') || $user->can('affiliate.update');
+        return $this->hasModelPermission($user, AffiliateProgram::class, 'update');
     }
 
-    public function delete(User $user, mixed $model): bool
+    public function delete(Authorizable $user, AffiliateProgram $program): bool
     {
-        return $user->can('affiliate-program.delete') || $user->can('affiliate.delete');
+        return $this->hasModelPermission($user, AffiliateProgram::class, 'delete');
     }
 }

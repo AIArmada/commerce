@@ -9,7 +9,7 @@ return [
         'group' => 'Commerce',
         'settings_group' => 'Settings',
         'sort' => 100,
-        'permission' => 'manage-commerce-navigation',
+        'permission' => 'commerce-navigation.manage',
         'icons' => [
             'currencies' => 'heroicon-o-currency-dollar',
             'languages' => 'heroicon-o-language',
@@ -19,7 +19,7 @@ return [
 
     'exchange_rates' => [
         'enabled' => env('FILAMENT_COMMERCE_EXCHANGE_RATES_ENABLED', true),
-        'permission' => 'manage-exchange-rates',
+        'permission' => 'exchange-rates.manage',
         'sort' => 101,
     ],
 

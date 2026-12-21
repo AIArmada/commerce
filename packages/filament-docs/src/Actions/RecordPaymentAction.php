@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentDocs\Actions;
 
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\Docs\Contracts\DocumentPaymentRecorder;
 use AIArmada\Docs\Models\Doc;
@@ -12,7 +13,6 @@ use AIArmada\Docs\States\PartiallyPaid;
 use AIArmada\Docs\States\Pending;
 use AIArmada\Docs\States\Sent;
 use AIArmada\FilamentDocs\Queries\DocumentPaymentTotals;
-use AIArmada\FilamentDocs\Support\DocPermissions;
 use AIArmada\FilamentDocs\Support\DocsOwnerScope;
 use AIArmada\FilamentDocs\Support\PaymentAmount;
 use Carbon\CarbonImmutable;
@@ -38,7 +38,7 @@ final class RecordPaymentAction
     public static function make(): Action
     {
         return Action::make('record_payment')
-            ->authorize(fn (): bool => DocPermissions::allows(DocPermissions::DOCUMENT, 'update'))
+            ->authorize(fn (?Doc $record): bool => $record !== null ? FilamentGate::allows('update', $record) : FilamentGate::allows('updateAny', Doc::class))
             ->label('Record Payment')
             ->icon(Heroicon::OutlinedBanknotes)
             ->color('success')

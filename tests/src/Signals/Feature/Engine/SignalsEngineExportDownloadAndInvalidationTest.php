@@ -9,6 +9,7 @@ use AIArmada\CommerceSupport\Persistence\OwnerFilesystem;
 use AIArmada\CommerceSupport\Support\NullOwnerResolver;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerReference;
+use AIArmada\Signals\Authorization\SignalPermission;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
 use AIArmada\Signals\Features\Ingestion\Api\AnalyticsQuery;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
@@ -86,8 +87,8 @@ final class R4AlternateRequester extends User {}
 
 function r4AllowExport(): void
 {
-    Gate::define('signal-report.view', static fn (): bool => true);
-    Gate::define('signal-report.export', static fn (): bool => true);
+    Gate::define(SignalPermission::ReportView, static fn (): bool => true);
+    Gate::define(SignalPermission::ReportExport, static fn (): bool => true);
 }
 
 /** @return array{export: SignalReportExport, artifact: SignalReportExportArtifact, path: string, payload: string} */
@@ -298,8 +299,8 @@ it('fails closed with zero bytes when report view or export permission is revoke
     $owner = $this->engineOwner;
     expect($owner)->not->toBeNull();
     $state = (object) ['view' => true, 'export' => true];
-    Gate::define('signal-report.view', static fn (): bool => $state->view);
-    Gate::define('signal-report.export', static fn (): bool => $state->export);
+    Gate::define(SignalPermission::ReportView, static fn (): bool => $state->view);
+    Gate::define(SignalPermission::ReportExport, static fn (): bool => $state->export);
     $fixture = r4ExportFixture($owner, $property->id);
     $download = app(ReadReportExport::class)->download($fixture['export']->id, $owner);
 
@@ -410,7 +411,7 @@ it('closes the opened handle with zero bytes when export permission is revoked d
 
     try {
         R4ExportReadSpyAdapter::$readStreamHook = static function (): void {
-            Gate::define('signal-report.export', static fn (): bool => false);
+            Gate::define(SignalPermission::ReportExport, static fn (): bool => false);
         };
         [$output, $error] = r4CaptureDownload($download['stream']);
         $openedHandle = R4ExportReadSpyAdapter::$openedHandle;
@@ -791,8 +792,8 @@ it('rejects an unauthorized requester before returning a download closure', func
     $property = $this->engineProperty('R4 upfront unauthorized');
     $owner = $this->engineOwner;
     expect($owner)->not->toBeNull();
-    Gate::define('signal-report.view', static fn (): bool => true);
-    Gate::define('signal-report.export', static fn (): bool => false);
+    Gate::define(SignalPermission::ReportView, static fn (): bool => true);
+    Gate::define(SignalPermission::ReportExport, static fn (): bool => false);
     $fixture = r4ExportFixture($owner, $property->id);
 
     expect(static fn () => app(ReadReportExport::class)->download($fixture['export']->id, $owner))

@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace AIArmada\FilamentCashier\Pages;
 
 use AIArmada\Cashier\Actions\ProbeGatewayHealth;
+use AIArmada\Cashier\Authorization\CashierPermission;
 use AIArmada\Cashier\GatewayManager;
 use AIArmada\Cashier\Support\GatewayDetector;
-use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use BackedEnum;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
@@ -22,7 +23,7 @@ final class GatewayManagement extends Page
 {
     public static function canAccess(): bool
     {
-        return FilamentPermission::hasAbility('cashier.gateways.manage');
+        return FilamentGate::allows(CashierPermission::ManageGateways);
     }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedCog6Tooth;

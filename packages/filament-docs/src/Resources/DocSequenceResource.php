@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentDocs\Resources;
 
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\Docs\Contracts\DocumentSequenceSettings;
 use AIArmada\Docs\Data\DocType;
 use AIArmada\Docs\Enums\ResetFrequency;
 use AIArmada\Docs\Features\Numbering\Models\DocSequence;
-use AIArmada\FilamentDocs\Support\DocPermissions;
 use BackedEnum;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
@@ -30,7 +30,6 @@ use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 final class DocSequenceResource extends Resource
@@ -46,31 +45,6 @@ final class DocSequenceResource extends Resource
     protected static ?string $modelLabel = 'Document Sequence';
 
     protected static ?string $pluralModelLabel = 'Document Sequences';
-
-    public static function canViewAny(): bool
-    {
-        return DocPermissions::allows(DocPermissions::DOCUMENT_SEQUENCE, 'viewAny');
-    }
-
-    public static function canView(Model $record): bool
-    {
-        return DocPermissions::allows(DocPermissions::DOCUMENT_SEQUENCE, 'view');
-    }
-
-    public static function canCreate(): bool
-    {
-        return DocPermissions::allows(DocPermissions::DOCUMENT_SEQUENCE, 'create');
-    }
-
-    public static function canEdit(Model $record): bool
-    {
-        return DocPermissions::allows(DocPermissions::DOCUMENT_SEQUENCE, 'update');
-    }
-
-    public static function canDelete(Model $record): bool
-    {
-        return DocPermissions::allows(DocPermissions::DOCUMENT_SEQUENCE, 'delete');
-    }
 
     public static function shouldRegisterNavigation(): bool
     {
@@ -214,9 +188,10 @@ final class DocSequenceResource extends Resource
                         ->icon(Heroicon::OutlinedTrash)
                         ->color('danger')
                         ->requiresConfirmation()
-                        ->authorize(fn (): bool => DocPermissions::allows(DocPermissions::DOCUMENT_SEQUENCE, 'delete'))
+                        ->authorize(fn (): bool => FilamentGate::allows('deleteAny', DocSequence::class))
+                        ->authorizeIndividualRecords('delete')
                         ->action(function (Collection $records): void {
-                            abort_unless(DocPermissions::allows(DocPermissions::DOCUMENT_SEQUENCE, 'delete'), 403);
+                            abort_unless(FilamentGate::allows('deleteAny', DocSequence::class), 403);
                             app(DocumentSequenceSettings::class)->remove(array_values(array_map('strval', $records->modelKeys())));
                         }),
                 ]),

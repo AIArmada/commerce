@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentPromotions\Actions;
 
-use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Promotions\Actions\IssueVouchersFromPromotion;
 use AIArmada\Promotions\Models\Promotion;
+use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use Filament\Actions\Action;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
@@ -29,7 +30,7 @@ final class IssuePromotionVouchersAction extends Action
         $this->modalHeading('Issue vouchers from promotion');
         $this->modalDescription('Create one-time-use vouchers from this promotion for targeted distribution or recovery campaigns.');
         $this->visible(static fn (): bool => Promotion::supportsIssuedVoucherTracking());
-        $this->authorize(static fn (): bool => FilamentPermission::hasAbility('promotion.update') && FilamentPermission::hasAbility('voucher.create'));
+        $this->authorize(static fn (Promotion $record): bool => FilamentGate::allows('update', $record) && FilamentGate::allows('create', Voucher::class));
         $this->form([
             TextInput::make('count')
                 ->label('Voucher Count')

@@ -21,16 +21,16 @@ beforeEach(function (): void {
     Permission::query()->delete();
 });
 
-it('dismisses fraud alert via widget action when user has affiliate.approve permission', function (): void {
+it('dismisses fraud alert via widget action when user has the canonical fraud update permission', function (): void {
     $user = User::create([
         'name' => 'Fraud Widget Approver',
         'email' => 'fraud-widget-approver@example.com',
         'password' => 'secret',
     ]);
 
-    Permission::create(['name' => 'affiliate.approve', 'guard_name' => 'web']);
+    Permission::create(['name' => 'affiliate-fraud-signal.update', 'guard_name' => 'web']);
 
-    $user->givePermissionTo('affiliate.approve');
+    $user->givePermissionTo('affiliate-fraud-signal.update');
     $this->actingAs($user);
 
     $affiliate = Affiliate::create([

@@ -6,10 +6,11 @@ namespace AIArmada\FilamentAffiliates\Features\Conversions\EntryPoints\Filament\
 
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionReconciliation;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateReconciliationDiscrepancy;
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
-use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\FilamentAffiliates\Features\Conversions\EntryPoints\Filament\Resources\AffiliateReconciliationDiscrepancyResource\Pages\ListAffiliateReconciliationDiscrepancies;
 use AIArmada\FilamentAffiliates\Features\Conversions\EntryPoints\Filament\Resources\AffiliateReconciliationDiscrepancyResource\Pages\ViewAffiliateReconciliationDiscrepancy;
+use AIArmada\FilamentAffiliates\Support\AffiliateGate;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
@@ -22,7 +23,6 @@ use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Model;
 use LogicException;
 use UnitEnum;
 
@@ -51,31 +51,6 @@ final class AffiliateReconciliationDiscrepancyResource extends Resource
     public static function getNavigationSort(): ?int
     {
         return config('filament-affiliates.resources.navigation_sort.affiliate_reconciliation_discrepancies', 66);
-    }
-
-    public static function canViewAny(): bool
-    {
-        return FilamentPermission::hasAbility('affiliate.viewAny');
-    }
-
-    public static function canView(Model $record): bool
-    {
-        return FilamentPermission::hasAbility('affiliate.view');
-    }
-
-    public static function canCreate(): bool
-    {
-        return false;
-    }
-
-    public static function canEdit(Model $record): bool
-    {
-        return false;
-    }
-
-    public static function canDelete(Model $record): bool
-    {
-        return false;
     }
 
     public static function shouldRegisterNavigation(): bool
@@ -110,14 +85,14 @@ final class AffiliateReconciliationDiscrepancyResource extends Resource
             ->recordActions([
                 ViewAction::make(),
                 Action::make('resolve')
-                    ->authorize(fn (): bool => FilamentPermission::hasAbility('affiliate.update'))
+                    ->authorize(fn (?AffiliateReconciliationDiscrepancy $record = null): bool => AffiliateGate::recordOrPermission('update', AffiliateReconciliationDiscrepancy::class, $record))
                     ->label('Resolve from evidence')
                     ->icon('heroicon-o-check-circle')
                     ->color('success')
                     ->visible(fn (AffiliateReconciliationDiscrepancy $record): bool => $record->status === 'open')
                     ->requiresConfirmation()
                     ->action(function (AffiliateReconciliationDiscrepancy $record): void {
-                        abort_unless(FilamentPermission::hasAbility('affiliate.update'), 403);
+                        abort_unless(FilamentGate::allows('update', $record), 403);
 
                         try {
                             $result = app(ConversionReconciliation::class)->resolve((string) $record->getKey());

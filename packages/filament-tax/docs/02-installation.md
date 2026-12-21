@@ -99,6 +99,7 @@ After installation, you should see:
 Create a default zone and rate to get started:
 
 ```php
+use AIArmada\CommerceSupport\Authorization\PermissionKey;
 use AIArmada\Tax\Models\TaxZone;
 use AIArmada\Tax\Models\TaxRate;
 use AIArmada\Tax\Models\TaxClass;
@@ -138,6 +139,7 @@ TaxRate::create([
 Or use factories in development:
 
 ```php
+use AIArmada\CommerceSupport\Authorization\PermissionKey;
 use AIArmada\Tax\Models\TaxZone;
 use AIArmada\Tax\Models\TaxRate;
 use AIArmada\Tax\Models\TaxClass;
@@ -179,11 +181,11 @@ If you have `aiarmada/filament-authz` installed, authorization is automatic:
 
 ```php
 // Permissions checked automatically:
-// tax.zones.view, tax.zones.create, tax.zones.update, tax.zones.delete
-// tax.classes.view, tax.classes.create, ...
-// tax.rates.view, tax.rates.create, ...
-// tax.exemptions.view, tax.exemptions.create, ...
-// tax.settings.view, tax.settings.update
+// tax-zone.viewAny, tax-zone.view, tax-zone.create, tax-zone.update, tax-zone.delete
+// tax-class.viewAny, tax-class.view, tax-class.create, ...
+// tax-rate.viewAny, tax-rate.view, tax-rate.create, ...
+// tax-exemption.viewAny, tax-exemption.view, tax-exemption.create, ...
+// tax.manageSettings
 ```
 
 ### Without filament-authz
@@ -204,6 +206,7 @@ Example policy:
 
 namespace App\Policies;
 
+use AIArmada\CommerceSupport\Authorization\PermissionKey;
 use AIArmada\Tax\Models\TaxZone;
 use App\Models\User;
 
@@ -211,27 +214,27 @@ class TaxZonePolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->hasPermission('tax.zones.view');
+        return $user->can(PermissionKey::forModel(TaxZone::class, 'viewAny'));
     }
 
     public function view(User $user, TaxZone $zone): bool
     {
-        return $user->hasPermission('tax.zones.view');
+        return $user->can(PermissionKey::forModel(TaxZone::class, 'view'));
     }
 
     public function create(User $user): bool
     {
-        return $user->hasPermission('tax.zones.create');
+        return $user->can(PermissionKey::forModel(TaxZone::class, 'create'));
     }
 
     public function update(User $user, TaxZone $zone): bool
     {
-        return $user->hasPermission('tax.zones.update');
+        return $user->can(PermissionKey::forModel(TaxZone::class, 'update'));
     }
 
     public function delete(User $user, TaxZone $zone): bool
     {
-        return $user->hasPermission('tax.zones.delete');
+        return $user->can(PermissionKey::forModel(TaxZone::class, 'delete'));
     }
 }
 ```

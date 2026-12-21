@@ -213,17 +213,18 @@ key shown in the [Configuration File](#configuration-file) dump above
 
 `FilamentTaxServiceProvider` always registers four model policies
 (`TaxZonePolicy`, `TaxClassPolicy`, `TaxRatePolicy`, `TaxExemptionPolicy`).
-Each one checks a `tax.*` permission and then an owner-scope check:
+Each one checks a per-model permission (`tax-zone.*`, `tax-class.*`,
+`tax-rate.*`, `tax-exemption.*`) and then an owner-scope check:
 
 ```php
 // Permissions checked by the shipped policies
-auth()->user()->can('tax.zones.view');    // and create / update / delete
-auth()->user()->can('tax.classes.view');
-auth()->user()->can('tax.rates.view');
-auth()->user()->can('tax.exemptions.view');
+auth()->user()->can(PermissionKey::forModel(TaxZone::class, 'viewAny'));    // and view / create / update / delete
+auth()->user()->can(PermissionKey::forModel(TaxClass::class, 'viewAny'));
+auth()->user()->can(PermissionKey::forModel(TaxRate::class, 'viewAny'));
+auth()->user()->can(PermissionKey::forModel(TaxExemption::class, 'viewAny'));
 
 // TaxSettings page
-auth()->user()->can('tax.settings.view');
+auth()->user()->can(TaxPermission::ManageSettings);
 ```
 
 Seed those permissions in your app, or override the policies.

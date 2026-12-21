@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\FilamentSignals\FilamentSignalsTestCase;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\CommerceSupport\Authorization\PermissionKey;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
@@ -31,7 +32,7 @@ it('requires alert log view permission to mount the pending alerts widget', func
 
     expect(PendingSignalAlertsWidget::canView())->toBeFalse();
 
-    Gate::define('signal-alert-log.viewAny', fn (): bool => true);
+    Gate::define(PermissionKey::forModel(SignalAlertLog::class, 'viewAny'), fn (): bool => true);
 
     expect(PendingSignalAlertsWidget::canView())->toBeTrue();
 });

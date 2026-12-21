@@ -6,9 +6,9 @@ namespace AIArmada\FilamentAffiliates\Features\Compliance\EntryPoints\Filament\R
 
 use AIArmada\Affiliates\Features\Tax\Api\TaxDocumentApi;
 use AIArmada\Affiliates\Features\Tax\Models\AffiliateTaxDocument;
-use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\FilamentAffiliates\Features\Compliance\EntryPoints\Filament\Resources\AffiliateTaxDocumentResource\Pages\ListAffiliateTaxDocuments;
 use AIArmada\FilamentAffiliates\Features\Compliance\EntryPoints\Filament\Resources\AffiliateTaxDocumentResource\Pages\ViewAffiliateTaxDocument;
+use AIArmada\FilamentAffiliates\Support\AffiliateGate;
 use AIArmada\FilamentAffiliates\Support\AffiliateReferenceProjection;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -21,7 +21,6 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 final class AffiliateTaxDocumentResource extends Resource
@@ -37,31 +36,6 @@ final class AffiliateTaxDocumentResource extends Resource
     protected static ?string $modelLabel = 'Tax Document';
 
     protected static ?string $pluralModelLabel = 'Tax Documents';
-
-    public static function canViewAny(): bool
-    {
-        return FilamentPermission::hasAbility('affiliate.viewAny');
-    }
-
-    public static function canView(Model $record): bool
-    {
-        return FilamentPermission::hasAbility('affiliate.view');
-    }
-
-    public static function canCreate(): bool
-    {
-        return false;
-    }
-
-    public static function canEdit(Model $record): bool
-    {
-        return FilamentPermission::hasAbility('affiliate.update');
-    }
-
-    public static function canDelete(Model $record): bool
-    {
-        return false;
-    }
 
     public static function shouldRegisterNavigation(): bool
     {
@@ -119,13 +93,13 @@ final class AffiliateTaxDocumentResource extends Resource
                 Action::make('mark_sent')
                     ->label('Mark Sent')
                     ->icon('heroicon-o-paper-airplane')
-                    ->authorize(fn (): bool => FilamentPermission::hasAbility('affiliate.update'))
+                    ->authorize(fn (?AffiliateTaxDocument $record = null): bool => AffiliateGate::recordOrPermission('update', AffiliateTaxDocument::class, $record))
                     ->visible(fn (AffiliateTaxDocument $record): bool => $record->isGenerated())
                     ->action(fn (AffiliateTaxDocument $record) => app(TaxDocumentApi::class)->markSent((string) $record->getKey())),
                 Action::make('regenerate')
                     ->label('Regenerate')
                     ->icon('heroicon-o-arrow-path')
-                    ->authorize(fn (): bool => FilamentPermission::hasAbility('affiliate.update'))
+                    ->authorize(fn (?AffiliateTaxDocument $record = null): bool => AffiliateGate::recordOrPermission('update', AffiliateTaxDocument::class, $record))
                     ->visible(fn (AffiliateTaxDocument $record): bool => ! $record->isSent())
                     ->action(fn (AffiliateTaxDocument $record) => app(TaxDocumentApi::class)->regenerate((string) $record->getKey())),
             ]);

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentCart\Pages;
 
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\FilamentCart\Widgets\RecentActivityWidget;
 use BackedEnum;
 use Filament\Pages\Page;
@@ -43,9 +44,7 @@ class LiveDashboardPage extends Page
             return true;
         }
 
-        $user = auth()->user();
-
-        return $user !== null && $user->can($permission);
+        return FilamentGate::allows($permission);
     }
 
     public function getHeaderWidgetsColumns(): int | array

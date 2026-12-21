@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentShipping\Resources\ShippingZoneResource\RelationManagers;
 
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\FilamentShipping\Actions\DeleteRateConfigurationBulkAction;
@@ -187,15 +188,7 @@ class RatesRelationManager extends RelationManager
     public function table(Table $table): Table
     {
         $canManageRates = function (): bool {
-            $user = auth()->user();
-
-            if ($user === null) {
-                return false;
-            }
-
-            $owner = $this->getOwnerRecord();
-
-            return $user->can('manageRates', $owner);
+            return FilamentGate::allows('manageRates', $this->getOwnerRecord());
         };
 
         return $table

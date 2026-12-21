@@ -8,6 +8,7 @@ use AIArmada\Addressing\Contracts\AddressValidator;
 use AIArmada\Addressing\Data\AddressData;
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\Addressing\Support\ModelResolver;
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\Customers\Models\Customer;
 use BackedEnum;
@@ -57,7 +58,7 @@ class AddressValidationPage extends Page
     {
         $user = Filament::auth()->user();
 
-        return $user !== null && Gate::forUser($user)->allows('viewAny', ModelResolver::addressClass());
+        return $user !== null && FilamentGate::allowsFor($user, 'viewAny', ModelResolver::addressClass());
     }
 
     /**

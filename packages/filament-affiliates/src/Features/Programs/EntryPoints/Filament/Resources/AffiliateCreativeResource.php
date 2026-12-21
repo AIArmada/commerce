@@ -6,7 +6,6 @@ namespace AIArmada\FilamentAffiliates\Features\Programs\EntryPoints\Filament\Res
 
 use AIArmada\Affiliates\Features\Programs\Api\CreativeAdministration;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramCreative;
-use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use BackedEnum;
@@ -27,7 +26,6 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use UnitEnum;
 
@@ -40,31 +38,6 @@ final class AffiliateCreativeResource extends Resource
     protected static ?string $navigationLabel = 'Marketing Materials';
 
     protected static ?string $slug = 'affiliate-creatives';
-
-    public static function canViewAny(): bool
-    {
-        return self::hasGeneralContext() && FilamentPermission::hasAbility('affiliate.viewAny');
-    }
-
-    public static function canView(Model $record): bool
-    {
-        return self::hasGeneralContext() && FilamentPermission::hasAbility('affiliate.view');
-    }
-
-    public static function canCreate(): bool
-    {
-        return self::hasGeneralContext() && FilamentPermission::hasAbility('affiliate.create');
-    }
-
-    public static function canEdit(Model $record): bool
-    {
-        return self::hasGeneralContext() && FilamentPermission::hasAbility('affiliate.update');
-    }
-
-    public static function canDelete(Model $record): bool
-    {
-        return self::hasGeneralContext() && FilamentPermission::hasAbility('affiliate.delete');
-    }
 
     public static function shouldRegisterNavigation(): bool
     {

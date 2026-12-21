@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Exceptions\NoCurrentOwnerException;
 use AIArmada\CommerceSupport\Support\NullOwnerResolver;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Signals\Authorization\SignalPermission;
 use AIArmada\Signals\Contracts\ReportReadyTransport;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Reporting\Actions\ProcessReportExports;
@@ -55,8 +56,8 @@ it('generates and delivers a populated scheduled report through an ownerless dis
     $user = User::query()->firstOrFail();
     $destination = ['owner_type' => null, 'owner_id' => null, 'to' => 'reports@example.com'];
     config()->set('signals.reporting.notifications.destinations.email.operations', $destination);
-    foreach (['view', 'export', 'schedule', 'deliver.email'] as $ability) {
-        Gate::define('signal-report.' . $ability, static fn (): bool => true);
+    foreach ([SignalPermission::ReportView, SignalPermission::ReportExport, SignalPermission::ReportSchedule, SignalPermission::DeliverEmail] as $ability) {
+        Gate::define($ability, static fn (): bool => true);
     }
 
     $id = $this->actingAs($user)->postJson('/api/signals/analytics/schedules', [
@@ -105,9 +106,9 @@ it('delivers a scheduled local-calendar report once and stops when permission is
     ]);
     $user = User::query()->firstOrFail();
     config()->set('signals.http.exports_enabled', true);
-    Gate::define('signal-report.view', static fn (): bool => true);
-    Gate::define('signal-report.export', static fn (): bool => true);
-    Gate::define('signal-report.schedule', static fn (): bool => true);
+    Gate::define(SignalPermission::ReportView, static fn (): bool => true);
+    Gate::define(SignalPermission::ReportExport, static fn (): bool => true);
+    Gate::define(SignalPermission::ReportSchedule, static fn (): bool => true);
     $url = '/api/signals/analytics/schedules';
     $id = $this->actingAs($user)->postJson($url, ['report_id' => $report->id, 'cadence' => 'daily', 'format' => 'json'])->assertCreated()->json('id');
     expect(SignalReportSchedule::query()->findOrFail($id)->next_at->utc()->toIso8601String())->toBe('2026-10-01T16:00:00+00:00');
@@ -121,11 +122,11 @@ it('delivers a scheduled local-calendar report once and stops when permission is
     $this->getJson('/api/signals/analytics/exports')->assertOk()->assertJsonPath('exports.0.id', $exportId);
     $this->getJson('/api/signals/analytics/exports/' . $exportId . '/download')->assertOk()->assertJsonPath('rows.0.value', '0');
 
-    Gate::define('signal-report.schedule', static fn (): bool => false);
+    Gate::define(SignalPermission::ReportSchedule, static fn (): bool => false);
     CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-10-02T16:01:00Z'));
     expect(app(ProcessReportSchedules::class)->run()['schedule_disabled'])->toBe(1);
     $this->getJson($url)->assertForbidden();
-    Gate::define('signal-report.schedule', static fn (): bool => true);
+    Gate::define(SignalPermission::ReportSchedule, static fn (): bool => true);
     $this->getJson($url)->assertOk()->assertJsonPath('schedules.0.is_active', false);
     $this->deleteJson($url . '/' . $id)->assertNoContent();
 });
@@ -142,8 +143,8 @@ it('leases authorized report notifications, retries failures and rejects revoked
     config()->set('signals.http.exports_enabled', true);
     config()->set('signals.reporting.notifications.destinations.email.operations', $destination);
     config()->set('signals.reporting.notifications.destinations.email.foreign', [...$destination, 'owner_id' => 'another-owner']);
-    foreach (['view', 'export', 'schedule', 'deliver.email'] as $ability) {
-        Gate::define('signal-report.' . $ability, static fn (): bool => true);
+    foreach ([SignalPermission::ReportView, SignalPermission::ReportExport, SignalPermission::ReportSchedule, SignalPermission::DeliverEmail] as $ability) {
+        Gate::define($ability, static fn (): bool => true);
     }
 
     $url = '/api/signals/analytics/schedules';
@@ -171,7 +172,7 @@ it('leases authorized report notifications, retries failures and rejects revoked
     CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-10-03T00:01:00Z'));
     expect(app(ProcessReportSchedules::class)->run()['scheduled'])->toBe(1)
         ->and(app(ProcessReportExports::class)->run()['ready'])->toBe(1);
-    Gate::define('signal-report.deliver.email', static fn (): bool => false);
+    Gate::define(SignalPermission::DeliverEmail, static fn (): bool => false);
     expect(app(ProcessReportNotifications::class)->run()['notification_failed'])->toBe(1);
     $nextExportId = SignalReportSchedule::query()->findOrFail($id)->last_export_id;
     expect(SignalReportExport::query()->findOrFail($nextExportId)->notification_status)->toBe('failed');

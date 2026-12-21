@@ -215,7 +215,7 @@ it('includes the entire custom end day and discloses the live cutoff even withou
 
     $user = User::factory()->create();
     $this->actingAs($user);
-    Gate::define('affiliate.analytics', fn (User $actor): bool => $actor->is($user));
+    Gate::define('affiliate.viewAnalytics', fn (User $actor): bool => $actor->is($user));
 
     $component = Livewire::test(ReportsPage::class)
         ->set('period', 'custom')

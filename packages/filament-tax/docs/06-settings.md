@@ -207,16 +207,18 @@ which writes `resources/views/vendor/filament-tax/pages/manage-tax-settings.blad
 
 ## Authorization
 
-The page requires the `tax.settings.manage` ability, enforced two ways:
-`ManageTaxSettings::authzPermission()` returns `'tax.settings.manage'` (used by the
-`HasPageAuthz` concern), and `save()` re-checks `auth()->user()?->can('tax.settings.manage')`
-before writing, sending an "Unauthorized" notification otherwise.
+The page requires the `tax.manageSettings` ability (`TaxPermission::ManageSettings`),
+enforced two ways: `ManageTaxSettings::authzPermission()` returns that ability's value
+(used by the `HasPageAuthz` concern), and `save()` re-checks
+`FilamentGate::allows(TaxPermission::ManageSettings)` before writing, sending an
+"Unauthorized" notification otherwise. The core `UpdateTaxSettingsAction` authorizes
+the same ability.
 
 To use a different gate:
 
 ```php
 // AuthServiceProvider
-Gate::define('tax.settings.manage', function ($user) {
+Gate::define(TaxPermission::ManageSettings, function ($user) {
     return $user->hasRole('admin');
 });
 ```

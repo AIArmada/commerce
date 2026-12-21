@@ -68,10 +68,11 @@ beforeEach(function (): void {
 
     $this->policy = new AddressPolicy;
     $this->permitted = createAddressPolicyTestUser([
-        'customers.addresses.view',
-        'customers.addresses.create',
-        'customers.addresses.update',
-        'customers.addresses.delete',
+        'address.viewAny',
+        'address.view',
+        'address.create',
+        'address.update',
+        'address.delete',
     ]);
     $this->denied = createAddressPolicyTestUser([]);
 });

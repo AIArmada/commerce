@@ -14,9 +14,11 @@ use AIArmada\Chip\EntryPoints\Commands\ChipHealthCheckCommand;
 use AIArmada\Chip\EntryPoints\Http\Middleware\VerifyWebhookSignature;
 use AIArmada\Chip\EntryPoints\Listeners\StoreWebhookData;
 use AIArmada\Chip\Events\WebhookReceived;
+use AIArmada\Chip\Features\Collect\Models\Purchase;
 use AIArmada\Chip\Features\WebhookDelivery\Models\Webhook;
 use AIArmada\Chip\Features\WebhookDelivery\Support\WebhookOwnerBatchRunner;
 use AIArmada\Chip\Gateways\ChipGateway;
+use AIArmada\Chip\Policies\PurchasePolicy;
 use AIArmada\Chip\Services\ChipCollectService;
 use AIArmada\Chip\Services\ChipSendService;
 use AIArmada\Chip\Services\WebhookEventDispatcher;
@@ -26,6 +28,7 @@ use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Contracts\Cache\Repository as CacheRepository;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use InvalidArgumentException;
 use Spatie\LaravelPackageTools\Package;
@@ -138,6 +141,7 @@ final class ChipServiceProvider extends PackageServiceProvider
 
     public function packageBooted(): void
     {
+        Gate::policy(Purchase::class, PurchasePolicy::class);
         $this->validateWebhookBrandIdMap();
         $this->validateSendWebhookOwner();
         $this->configureWebhookRoutes();

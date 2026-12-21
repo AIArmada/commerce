@@ -435,15 +435,16 @@ Gate::policy(TaxZone::class, App\Policies\TaxZonePolicy::class);
 
 ### Gate-based Authorization
 
-The shipped policies already gate on `tax.zones.*` abilities, so defining those gates is
+The shipped policies already gate on per-model abilities (`tax-zone.*`), so defining those gates is
 enough — you do not need to override the resource's `canViewAny()`:
 
 ```php
 // AuthServiceProvider
-Gate::define('tax.zones.view', fn ($user) => $user->hasAnyRole(['admin', 'accountant']));
-Gate::define('tax.zones.create', fn ($user) => $user->hasRole('admin'));
-Gate::define('tax.zones.update', fn ($user) => $user->hasRole('admin'));
-Gate::define('tax.zones.delete', fn ($user) => $user->hasRole('admin'));
+Gate::define('tax-zone.viewAny', fn ($user) => $user->hasAnyRole(['admin', 'accountant']));
+Gate::define('tax-zone.view', fn ($user) => $user->hasAnyRole(['admin', 'accountant']));
+Gate::define('tax-zone.create', fn ($user) => $user->hasRole('admin'));
+Gate::define('tax-zone.update', fn ($user) => $user->hasRole('admin'));
+Gate::define('tax-zone.delete', fn ($user) => $user->hasRole('admin'));
 ```
 
 Resource-level overrides still work if you need them:
@@ -452,12 +453,12 @@ Resource-level overrides still work if you need them:
 // In resource
 public static function canViewAny(): bool
 {
-    return Gate::allows('tax.zones.view');
+    return Gate::allows('viewAny', TaxZone::class);
 }
 
 public static function canCreate(): bool
 {
-    return Gate::allows('tax.zones.create');
+    return Gate::allows('create', TaxZone::class);
 }
 ```
 
@@ -465,11 +466,11 @@ public static function canCreate(): bool
 
 The package registers policies for every tax model, so these Gate abilities gate resources, pages, table actions, and direct record URLs. Each record ability also requires the record to sit inside the current owner scope:
 
-- Zones: `tax.zones.view`, `tax.zones.create`, `tax.zones.update`, `tax.zones.delete`
-- Rates: `tax.rates.view`, `tax.rates.create`, `tax.rates.update`, `tax.rates.delete`
-- Classes: `tax.classes.view`, `tax.classes.create`, `tax.classes.update`, `tax.classes.delete`
-- Exemptions: `tax.exemptions.view`, `tax.exemptions.create`, `tax.exemptions.update`, `tax.exemptions.delete`, `tax.exemptions.approve`, `tax.exemptions.reject`, `tax.exemptions.renew`, `tax.exemptions.download`
-- Settings: `tax.settings.manage`
+- Zones: `tax-zone.viewAny`, `tax-zone.view`, `tax-zone.create`, `tax-zone.update`, `tax-zone.delete`
+- Rates: `tax-rate.viewAny`, `tax-rate.view`, `tax-rate.create`, `tax-rate.update`, `tax-rate.delete`
+- Classes: `tax-class.viewAny`, `tax-class.view`, `tax-class.create`, `tax-class.update`, `tax-class.delete`
+- Exemptions: `tax-exemption.viewAny`, `tax-exemption.view`, `tax-exemption.create`, `tax-exemption.update`, `tax-exemption.delete`, `tax-exemption.approve`, `tax-exemption.reject`, `tax-exemption.renew`, `tax-exemption.download`
+- Settings: `tax.manageSettings` (`TaxPermission::ManageSettings`)
 
 ## Views Customization
 

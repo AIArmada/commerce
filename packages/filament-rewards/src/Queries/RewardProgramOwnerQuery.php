@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentRewards\Queries;
 
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\CommerceSupport\Support\IdentifierExpression;
 use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\CommerceSupport\Support\OwnerContext;
@@ -13,7 +14,6 @@ use Illuminate\Contracts\Auth\Access\Authorizable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 
 final readonly class RewardProgramOwnerQuery
@@ -49,7 +49,7 @@ final readonly class RewardProgramOwnerQuery
         $actor = RewardAdminPresenter::staffActor();
 
         return $actor instanceof Authorizable
-            && Gate::forUser($actor)->allows((string) config('filament-rewards.platform_program_ability', 'reward-platform'));
+            && FilamentGate::allowsFor($actor, (string) config('filament-rewards.platform_program_ability', 'reward-platform'));
     }
 
     /**

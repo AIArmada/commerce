@@ -48,6 +48,41 @@ it('ensures a role exists', function (): void {
     expect($this->service->ensureExists(MemberRole::Admin)->id)->toBe($role->id);
 });
 
+it('builds canonical permission keys via PermissionKey for subject-scoped roles', function (): void {
+    $captured = null;
+
+    $api = Mockery::mock(RoleAdministrationApi::class);
+    $api->shouldReceive('ensureRole')
+        ->once()
+        ->withArgs(function (string $name, string $guard, ?string $teamId, array $permissions, bool $prune) use (&$captured): bool {
+            $captured = $permissions;
+
+            return $name === MemberRole::Admin->spatieRoleName()
+                && $guard === 'web'
+                && $teamId === (string) $this->subject->getKey()
+                && $prune === false;
+        })
+        ->andReturn(new RoleRecord(
+            'role-id',
+            MemberRole::Admin->spatieRoleName(),
+            'web',
+            (string) $this->subject->getKey(),
+        ));
+
+    $this->app->instance(RoleAdministrationApi::class, $api);
+    $this->app->forgetInstance(SyncMembershipRolesAction::class);
+    $service = app(SyncMembershipRolesAction::class);
+
+    $service->ensureExists(
+        MemberRole::Admin,
+        teamId: (string) $this->subject->getKey(),
+        subjectClass: TestSubject::class,
+        guardName: 'web',
+    );
+
+    expect($captured)->toBe(['test-subject.update', 'test-subject.manageMembers']);
+});
+
 it('assigns role scoped to subject', function (): void {
     $this->service->assignToUser($this->subject, $this->user, MemberRole::Admin);
 

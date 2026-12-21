@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals\Features\Alerts\EntryPoints\Filament\Resources\SignalAlertLogResource\Tables;
 
-use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\FilamentSignals\Features\Alerts\EntryPoints\Filament\Resources\SignalAlertLogResource;
 use AIArmada\Signals\Features\Alerts\Api\AlertLogAdministration;
 use AIArmada\Signals\Features\Alerts\Api\AlertReadState;
@@ -94,7 +94,8 @@ final class SignalAlertLogTable
             ->bulkActions([
                 BulkActionGroup::make([
                     DeleteBulkAction::make()
-                        ->authorize(fn (): bool => FilamentPermission::hasAbility('signal-alert-log.delete'))
+                        ->authorize(fn (): bool => FilamentGate::allows('deleteAny', SignalAlertLog::class))
+                        ->authorizeIndividualRecords('delete')
                         ->using(static function (DeleteBulkAction $action, Collection | LazyCollection $records): void {
                             foreach ($records as $record) {
                                 try {

@@ -4,22 +4,26 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentInventory\Policies;
 
+use AIArmada\CommerceSupport\Policies\AuthorizesModelPermissions;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
-use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\Inventory\Features\Replenishment\Models\InventoryReorderSuggestion;
+use Illuminate\Auth\Access\HandlesAuthorization;
 use Illuminate\Foundation\Auth\User;
 
 final class InventoryReorderSuggestionPolicy
 {
+    use AuthorizesModelPermissions;
+    use HandlesAuthorization;
+
     public function viewAny(User $user): bool
     {
-        return FilamentPermission::hasAbility('inventory-reorder-suggestion.viewAny');
+        return $this->hasModelPermission($user, InventoryReorderSuggestion::class, 'viewAny');
     }
 
-    public function view(User $user, mixed $model): bool
+    public function view(User $user, InventoryReorderSuggestion $suggestion): bool
     {
-        return FilamentPermission::hasAbility('inventory-reorder-suggestion.view')
-            && $this->canAccess($model);
+        return $this->hasModelPermission($user, InventoryReorderSuggestion::class, 'view')
+            && OwnerUiScope::canAccessRecord($suggestion);
     }
 
     public function create(User $user): bool
@@ -27,27 +31,27 @@ final class InventoryReorderSuggestionPolicy
         return false;
     }
 
-    public function update(User $user, mixed $model): bool
+    public function update(User $user, InventoryReorderSuggestion $suggestion): bool
     {
-        return FilamentPermission::hasAbility('inventory-reorder-suggestion.update')
-            && $this->canMutate($model);
+        return $this->hasModelPermission($user, InventoryReorderSuggestion::class, 'update')
+            && OwnerUiScope::canMutateRecord($suggestion);
     }
 
-    public function delete(User $user, mixed $model): bool
+    public function updateAny(User $user): bool
     {
-        return FilamentPermission::hasAbility('inventory-reorder-suggestion.delete')
-            && $this->canMutate($model);
+        return $this->hasModelPermission($user, InventoryReorderSuggestion::class, 'update')
+            && OwnerUiScope::canCreate(InventoryReorderSuggestion::class);
     }
 
-    private function canAccess(mixed $model): bool
+    public function delete(User $user, InventoryReorderSuggestion $suggestion): bool
     {
-        return $model instanceof InventoryReorderSuggestion
-            && OwnerUiScope::canAccessRecord($model);
+        return $this->hasModelPermission($user, InventoryReorderSuggestion::class, 'delete')
+            && OwnerUiScope::canMutateRecord($suggestion);
     }
 
-    private function canMutate(mixed $model): bool
+    public function deleteAny(User $user): bool
     {
-        return $model instanceof InventoryReorderSuggestion
-            && OwnerUiScope::canMutateRecord($model);
+        return $this->hasModelPermission($user, InventoryReorderSuggestion::class, 'delete')
+            && OwnerUiScope::canCreate(InventoryReorderSuggestion::class);
     }
 }

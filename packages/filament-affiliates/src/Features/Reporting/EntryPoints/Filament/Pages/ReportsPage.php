@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliates\Features\Reporting\EntryPoints\Filament\Pages;
 
+use AIArmada\Affiliates\Authorization\AffiliatePermission;
 use AIArmada\Affiliates\Features\Reporting\Api\ReportingApi;
-use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use BackedEnum;
 use Carbon\CarbonImmutable;
 use Filament\Forms;
@@ -50,7 +51,7 @@ final class ReportsPage extends Page implements HasForms
 
     public static function canAccess(): bool
     {
-        return FilamentPermission::hasAbility('affiliate.analytics');
+        return FilamentGate::allows(AffiliatePermission::ViewAnalytics);
     }
 
     public static function shouldRegisterNavigation(): bool

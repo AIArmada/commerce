@@ -79,7 +79,7 @@ it('merges two in-scope customers for an authorized user', function (): void {
     test()->actingAs($user);
 
     Gate::before(fn (mixed $authenticatedUser, string $ability): ?bool => $authenticatedUser?->is($user) === true
-        && in_array($ability, ['customers.customers.update', 'customers.customers.delete'], true)
+        && in_array($ability, ['customer.update', 'customer.delete'], true)
         ? true
         : null);
 

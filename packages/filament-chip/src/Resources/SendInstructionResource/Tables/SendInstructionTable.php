@@ -6,7 +6,7 @@ namespace AIArmada\FilamentChip\Resources\SendInstructionResource\Tables;
 
 use AIArmada\Chip\Features\Payouts\Actions\ResendPayoutWebhook;
 use AIArmada\Chip\Features\Payouts\Models\SendInstruction;
-use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
@@ -104,8 +104,7 @@ final class SendInstructionTable
                     ->icon(Heroicon::Eye),
 
                 Action::make('resend_webhook')
-
-                    ->authorize(fn (): bool => FilamentPermission::hasAbility('send-instruction.update'))
+                    ->authorize(fn (SendInstruction $record): bool => FilamentGate::allows('update', $record))
                     ->label('Resend Webhook')
                     ->icon(Heroicon::ArrowPath)
                     ->color('gray')

@@ -368,9 +368,7 @@ describe('tenant sync middleware', function (): void {
 });
 
 describe('panel permission key', function (): void {
-    it('uses the key builder for hyphenated panel ids with configured separators and prefixes', function (string $separator, string $prefix, string $expected): void {
-        config()->set('authz.permissions.case', 'camel');
-        config()->set('authz.permissions.separator', $separator);
+    it('uses the key builder for hyphenated panel ids with prefixes', function (string $prefix, string $expected): void {
         config()->set('filament-authz.panels.prefix', $prefix);
 
         $user = RepairPanelAuthzUser::query()->create([
@@ -391,8 +389,8 @@ describe('panel permission key', function (): void {
         expect($user->canAccessPanel($panel))->toBeTrue()
             ->and($checked)->toBe($expected);
     })->with([
-        'default separator and prefix' => ['.', 'panel', 'panel.appAdmin'],
-        'custom separator and prefix' => [':', 'access', 'access:appAdmin'],
+        'default prefix' => ['panel', 'panel.appAdmin'],
+        'custom prefix' => ['access', 'access.appAdmin'],
     ]);
 });
 
@@ -899,7 +897,9 @@ describe('policy escaping', function (): void {
         $method->setAccessible(true);
         $methods = $method->invoke($command, 'App\\Models\\Order', [$evil => 'Evil']);
 
-        expect($methods)->toContain('can(' . var_export($evil, true) . ')');
+        expect($methods)
+            ->toContain("hasModelPermission(\$user, Order::class, 'view')")
+            ->not->toContain(var_export($evil, true));
 
         $path = tempnam(sys_get_temp_dir(), 'policy') . '.php';
         $generate = new ReflectionMethod($command, 'generatePolicy');

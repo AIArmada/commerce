@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentVouchers\Resources\VoucherResource\Tables;
 
-use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\FilamentVouchers\Resources\VoucherWalletResource;
 use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherWalletReader;
 use AIArmada\Vouchers\Features\Lifecycle\Api\WalletVoucherState;
@@ -194,7 +194,7 @@ final class WalletEntriesTable
             ->actions([
                 Action::make('markAsRedeemed')
                     ->label('Mark Redeemed')
-                    ->authorize(fn (): bool => FilamentPermission::hasAbility('voucher.update'))
+                    ->authorize(fn (VoucherWallet $record): bool => FilamentGate::allows('update', $record))
                     ->icon(Heroicon::OutlinedCheckBadge)
                     ->color('success')
                     ->requiresConfirmation()
@@ -208,7 +208,7 @@ final class WalletEntriesTable
                     ->icon(Heroicon::OutlinedTrash)
                     ->color('danger')
                     ->requiresConfirmation()
-                    ->authorize(fn (): bool => FilamentPermission::hasAbility('voucher.delete'))
+                    ->authorize(fn (VoucherWallet $record): bool => FilamentGate::allows('delete', $record))
                     ->action(function (VoucherWallet $record): void {
                         app(WalletEntryDeletion::class)->handle((string) $record->getKey());
                     }),
@@ -228,7 +228,8 @@ final class WalletEntriesTable
             ->bulkActions([
                 BulkAction::make('markAsRedeemed')
                     ->label('Mark as Redeemed')
-                    ->authorize(fn (): bool => FilamentPermission::hasAbility('voucher.update'))
+                    ->authorize(fn (): bool => FilamentGate::allows('updateAny', VoucherWallet::class))
+                    ->authorizeIndividualRecords('update')
                     ->icon(Heroicon::OutlinedCheckBadge)
                     ->color('success')
                     ->requiresConfirmation()
@@ -238,7 +239,8 @@ final class WalletEntriesTable
 
                 DeleteBulkAction::make()
                     ->label('Remove from Wallets')
-                    ->authorize(fn (): bool => FilamentPermission::hasAbility('voucher.delete'))
+                    ->authorize(fn (): bool => FilamentGate::allows('deleteAny', VoucherWallet::class))
+                    ->authorizeIndividualRecords('delete')
                     ->action(function (Collection $records): void {
                         app(WalletEntryDeletion::class)->handleMany(array_values($records->map(static fn ($record): string => (string) $record->getKey())->all()));
                     }),

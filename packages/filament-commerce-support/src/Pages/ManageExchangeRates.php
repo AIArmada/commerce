@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentCommerceSupport\Pages;
 
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\CommerceSupport\Settings\ExchangeRateSettings;
 use AIArmada\FilamentCommerceSupport\Actions\SaveExchangeRates;
 use AIArmada\FilamentCommerceSupport\Actions\SnapshotExchangeRates;
@@ -16,7 +17,6 @@ use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Schema;
-use Illuminate\Support\Facades\Gate;
 use Throwable;
 use UnitEnum;
 
@@ -63,7 +63,7 @@ class ManageExchangeRates extends Page
             return false;
         }
 
-        return Gate::forUser($user)->allows($permission);
+        return FilamentGate::allowsFor($user, $permission);
     }
 
     protected string $view = 'filament-commerce-support::pages.manage-exchange-rates';

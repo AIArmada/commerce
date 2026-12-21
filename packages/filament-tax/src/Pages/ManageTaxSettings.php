@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentTax\Pages;
 
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\FilamentAuthz\Concerns\HasPageAuthz;
 use AIArmada\Tax\Actions\UpdateTaxSettingsAction;
+use AIArmada\Tax\Authorization\TaxPermission;
 use AIArmada\Tax\Settings\TaxSettings;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -57,7 +59,7 @@ final class ManageTaxSettings extends Page
 
     public static function authzPermission(): string
     {
-        return 'tax.settings.manage';
+        return TaxPermission::ManageSettings->value;
     }
 
     public function mount(): void
@@ -144,7 +146,7 @@ final class ManageTaxSettings extends Page
 
     public function save(): void
     {
-        if (! (Filament::auth()->user()?->can('tax.settings.manage') ?? false)) {
+        if (! FilamentGate::allows(TaxPermission::ManageSettings)) {
             Notification::make()
                 ->title(__('Unauthorized'))
                 ->danger()
@@ -168,7 +170,7 @@ final class ManageTaxSettings extends Page
     {
         return [
             Action::make('save')
-                ->authorize(fn (): bool => Filament::auth()->user()?->can('tax.settings.manage') ?? false)
+                ->authorize(fn (): bool => FilamentGate::allows(TaxPermission::ManageSettings))
                 ->label(__('Save'))
                 ->icon('heroicon-o-check')
                 ->color('primary')

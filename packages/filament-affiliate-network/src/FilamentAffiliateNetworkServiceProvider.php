@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliateNetwork;
 
+use AIArmada\CommerceSupport\Authorization\PermissionCatalog;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
 
@@ -27,5 +28,12 @@ final class FilamentAffiliateNetworkServiceProvider extends PackageServiceProvid
         $this->app->register(Features\Ledger\FeatureServiceProvider::class);
         $this->app->register(Features\Postbacks\FeatureServiceProvider::class);
         $this->app->register(Features\Sites\FeatureServiceProvider::class);
+    }
+
+    public function packageBooted(): void
+    {
+        if ($this->app->bound(PermissionCatalog::class)) {
+            $this->app->make(PermissionCatalog::class)->registerCapability('affiliate-network.admin', 'Manage affiliate network', 'Affiliate Network');
+        }
     }
 }

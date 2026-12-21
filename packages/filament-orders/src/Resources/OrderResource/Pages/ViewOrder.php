@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentOrders\Resources\OrderResource\Pages;
 
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\FilamentOrders\Resources\OrderResource;
 use AIArmada\FilamentOrders\Widgets\OrderTimelineWidget;
 use AIArmada\Orders\Contracts\FulfillmentHandler;
@@ -22,7 +23,6 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
-use Illuminate\Support\Facades\Gate;
 use RuntimeException;
 use Throwable;
 
@@ -67,7 +67,7 @@ class ViewOrder extends ViewRecord
                 ->authorize(function (Order $record): bool {
                     $user = Filament::auth()->user();
 
-                    return $user ? Gate::forUser($user)->allows('update', $record) : false;
+                    return $user ? FilamentGate::allowsFor($user, 'update', $record) : false;
                 })
                 ->form([
                     TextInput::make('transaction_id')
@@ -118,7 +118,7 @@ class ViewOrder extends ViewRecord
                 ->authorize(function (Order $record): bool {
                     $user = Filament::auth()->user();
 
-                    return $user ? Gate::forUser($user)->allows('update', $record) : false;
+                    return $user ? FilamentGate::allowsFor($user, 'update', $record) : false;
                 })
                 ->form(function (Order $record): array {
                     $fulfillmentHandler = $this->getBoundFulfillmentHandler();
@@ -230,7 +230,7 @@ class ViewOrder extends ViewRecord
                 ->authorize(function (Order $record): bool {
                     $user = Filament::auth()->user();
 
-                    return $user ? Gate::forUser($user)->allows('update', $record) : false;
+                    return $user ? FilamentGate::allowsFor($user, 'update', $record) : false;
                 })
                 ->action(function (Order $record): void {
                     try {
@@ -265,7 +265,7 @@ class ViewOrder extends ViewRecord
                 ->authorize(function (Order $record): bool {
                     $user = Filament::auth()->user();
 
-                    return $user ? Gate::forUser($user)->allows('update', $record) : false;
+                    return $user ? FilamentGate::allowsFor($user, 'update', $record) : false;
                 })
                 ->form([
                     Textarea::make('note')
@@ -317,7 +317,7 @@ class ViewOrder extends ViewRecord
                 ->authorize(function (Order $record): bool {
                     $user = Filament::auth()->user();
 
-                    return $user ? Gate::forUser($user)->allows('cancel', $record) : false;
+                    return $user ? FilamentGate::allowsFor($user, 'cancel', $record) : false;
                 })
                 ->form([
                     Textarea::make('reason')
@@ -362,7 +362,7 @@ class ViewOrder extends ViewRecord
                 ->authorize(function (Order $record): bool {
                     $user = Filament::auth()->user();
 
-                    return $user ? Gate::forUser($user)->allows('view', $record) : false;
+                    return $user ? FilamentGate::allowsFor($user, 'view', $record) : false;
                 })
                 ->visible(fn (Order $record) => (bool) config('filament-orders.features.enable_invoice_download', true) && $record->isPaid()),
         ];

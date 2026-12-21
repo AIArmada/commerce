@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentDocs\Resources;
 
-use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
+use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\Docs\Features\Templates\Models\DocTemplate;
 use AIArmada\FilamentDocs\Resources\DocTemplateResource\Pages\CreateDocTemplate;
 use AIArmada\FilamentDocs\Resources\DocTemplateResource\Pages\EditDocTemplate;
@@ -14,14 +14,12 @@ use AIArmada\FilamentDocs\Resources\DocTemplateResource\Pages\ViewDocTemplate;
 use AIArmada\FilamentDocs\Resources\DocTemplateResource\Schemas\DocTemplateForm;
 use AIArmada\FilamentDocs\Resources\DocTemplateResource\Schemas\DocTemplateInfolist;
 use AIArmada\FilamentDocs\Resources\DocTemplateResource\Tables\DocTemplatesTable;
-use AIArmada\FilamentDocs\Support\DocPermissions;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 final class DocTemplateResource extends Resource
@@ -39,31 +37,6 @@ final class DocTemplateResource extends Resource
     protected static ?string $modelLabel = 'Template';
 
     protected static ?string $pluralModelLabel = 'Templates';
-
-    public static function canViewAny(): bool
-    {
-        return DocPermissions::allows(DocPermissions::DOCUMENT_TEMPLATE, 'viewAny');
-    }
-
-    public static function canView(Model $record): bool
-    {
-        return DocPermissions::allows(DocPermissions::DOCUMENT_TEMPLATE, 'view');
-    }
-
-    public static function canCreate(): bool
-    {
-        return DocPermissions::allows(DocPermissions::DOCUMENT_TEMPLATE, 'create');
-    }
-
-    public static function canEdit(Model $record): bool
-    {
-        return DocPermissions::allows(DocPermissions::DOCUMENT_TEMPLATE, 'update');
-    }
-
-    public static function canDelete(Model $record): bool
-    {
-        return DocPermissions::allows(DocPermissions::DOCUMENT_TEMPLATE, 'delete');
-    }
 
     public static function shouldRegisterNavigation(): bool
     {

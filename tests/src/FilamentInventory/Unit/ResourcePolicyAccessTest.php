@@ -31,7 +31,12 @@ beforeEach(function (): void {
     config()->set('inventory.owner.auto_assign_on_create', true);
 
     $this->actingAs(User::factory()->create());
-    Gate::before(static fn (): bool => true);
+
+    foreach (['inventory-location', 'inventory-batch', 'inventory-serial', 'inventory-movement'] as $subject) {
+        foreach (['viewAny', 'view', 'create', 'update', 'delete'] as $action) {
+            Gate::define("{$subject}.{$action}", static fn (): bool => true);
+        }
+    }
 });
 
 it('denies cross-owner location access', function (): void {

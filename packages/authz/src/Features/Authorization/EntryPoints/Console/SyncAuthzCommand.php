@@ -6,6 +6,7 @@ namespace AIArmada\Authz\Features\Authorization\EntryPoints\Console;
 
 use AIArmada\Authz\EntryPoints\Console\Concerns\Prohibitable;
 use AIArmada\Authz\Features\Authorization\Actions\SyncConfiguredAuthorization;
+use AIArmada\CommerceSupport\Authorization\PermissionCatalog;
 use Illuminate\Console\Command;
 use Spatie\Permission\PermissionRegistrar;
 
@@ -26,6 +27,11 @@ class SyncAuthzCommand extends Command
 
         $config = (array) config('authz.sync');
         $permissions = (array) ($config['permissions'] ?? []);
+
+        if (app()->bound(PermissionCatalog::class)) {
+            $permissions = array_values(array_unique(array_merge($permissions, app(PermissionCatalog::class)->allPermissionNames())));
+        }
+
         $roles = (array) ($config['roles'] ?? []);
         $guards = $this->validateGuards(array_values(array_filter((array) config('authz.guards', ['web']), 'is_string')));
 

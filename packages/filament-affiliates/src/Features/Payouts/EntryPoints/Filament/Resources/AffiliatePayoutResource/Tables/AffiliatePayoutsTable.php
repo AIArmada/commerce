@@ -17,8 +17,8 @@ use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\FilamentAffiliates\Features\Payouts\EntryPoints\Filament\Resources\AffiliatePayoutResource;
 use AIArmada\FilamentAffiliates\Features\Payouts\Queries\PayoutExportService;
+use AIArmada\FilamentAffiliates\Support\AffiliateGate;
 use Filament\Actions\Action;
-use Filament\Facades\Filament;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
@@ -77,7 +77,7 @@ final class AffiliatePayoutsTable
                             ->helperText('Optional for an unsubmitted payout. A reference alone is not payment confirmation.'),
                     ])
                     ->requiresConfirmation()
-                    ->authorize(fn (): bool => (Filament::auth()->user() ?? auth()->user())?->can('affiliates.payout.update') ?? false)
+                    ->authorize(fn (?AffiliatePayout $record = null): bool => AffiliateGate::recordOrPermission('update', AffiliatePayout::class, $record))
                     ->visible(fn (AffiliatePayout $record): bool => $record->status->canTransitionTo(CompletedPayout::class))
                     ->action(function (AffiliatePayout $record, array $data): void {
                         $reference = $data['reference'] ?? null;
@@ -88,7 +88,7 @@ final class AffiliatePayoutsTable
                     ->icon(Heroicon::OutlinedClock)
                     ->color('warning')
                     ->requiresConfirmation()
-                    ->authorize(fn (): bool => (Filament::auth()->user() ?? auth()->user())?->can('affiliates.payout.update') ?? false)
+                    ->authorize(fn (?AffiliatePayout $record = null): bool => AffiliateGate::recordOrPermission('update', AffiliatePayout::class, $record))
                     ->visible(fn (AffiliatePayout $record): bool => $record->status->canTransitionTo(ProcessingPayout::class))
                     ->action(function (AffiliatePayout $record): void {
                         Gate::authorize('update', $record);
@@ -104,7 +104,7 @@ final class AffiliatePayoutsTable
                     ->icon(Heroicon::OutlinedXMark)
                     ->color('danger')
                     ->requiresConfirmation()
-                    ->authorize(fn (): bool => (Filament::auth()->user() ?? auth()->user())?->can('affiliates.payout.update') ?? false)
+                    ->authorize(fn (?AffiliatePayout $record = null): bool => AffiliateGate::recordOrPermission('update', AffiliatePayout::class, $record))
                     ->visible(fn (AffiliatePayout $record): bool => $record->status->canTransitionTo(FailedPayout::class))
                     ->action(function (AffiliatePayout $record): void {
                         Gate::authorize('update', $record);
@@ -119,7 +119,7 @@ final class AffiliatePayoutsTable
                     ->label('Export CSV')
                     ->icon(Heroicon::OutlinedArrowDownTray)
                     ->color('primary')
-                    ->authorize(fn (): bool => (Filament::auth()->user() ?? auth()->user())?->can('affiliates.payout.export') ?? false)
+                    ->authorize(fn (?AffiliatePayout $record = null): bool => AffiliateGate::recordOrPermission('export', AffiliatePayout::class, $record))
                     ->action(function (AffiliatePayout $record) {
                         Gate::authorize('export', $record);
 

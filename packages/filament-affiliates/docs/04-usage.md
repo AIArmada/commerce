@@ -115,7 +115,7 @@ Row actions approve, reject, mark paid, and **reverse**. Reverse asks for
 a reason and routes through `ConversionAdministration::reverse()`: the original is
 marked reversed and a negated companion conversion posts, so readers that
 sum posted rows stay correct. All mutations authorize through the
-conversion policy (`affiliate_conversion.update` / `affiliate.approve`)
+conversion policy (`affiliate-conversion.update`)
 and re-resolve the record in owner scope.
 
 ## Owner scope and write safety
@@ -132,7 +132,7 @@ Recent hardened write paths include support-ticket, link/program membership, and
 
 Payout rejection on `PayoutBatchPage` routes through the domain payout-status action and releases reserved funds; affiliate ownership on the affiliate form is resolved server-side from the linked user (submitted owner tuples are never trusted); affiliate pickers search lazily within the current owner scope.
 
-`ManageAffiliateCommissionSettings` requires the `affiliates.commission.update` or `affiliate.update` ability. Rates are validated as percentages between 0 and 100, and the level count is capped by `affiliates.upline.max_depth`.
+`ManageAffiliateCommissionSettings` requires the `affiliate.manageCommission` ability (`AffiliatePermission::ManageCommission`). Rates are validated as percentages between 0 and 100, and the level count is capped by `affiliates.upline.max_depth`.
 
 ## Plugin registration
 
@@ -176,7 +176,7 @@ The payout row action **Verify Settlement** invokes the native Affiliates settle
 ## Conversion evidence review
 
 The Conversion Evidence Review page is registered under the attribution feature.
-Access requires the host's affiliate.evidence.review permission and bindings
+Access requires the host's `affiliate.reviewEvidence` permission (`AffiliatePermission::ReviewEvidence`) and bindings
 for ConversionEvidenceClaimAccess and ConversionEvidenceClaimDeadlines. An
 operator supplies a merchant scope, pages through its claims, selects one to
 inspect immutable history, and submits a merchant response or independent

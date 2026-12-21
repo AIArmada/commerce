@@ -18,15 +18,15 @@ beforeEach(function (): void {
     Permission::query()->delete();
 });
 
-it('update policy returns true when user has affiliates.payout.update permission', function (): void {
-    Permission::create(['name' => 'affiliates.payout.update', 'guard_name' => 'web']);
+it('update policy returns true when user has affiliate-payout.update permission', function (): void {
+    Permission::create(['name' => 'affiliate-payout.update', 'guard_name' => 'web']);
 
     $user = User::create([
         'name' => 'Test User',
         'email' => 'test@example.com',
         'password' => bcrypt('password'),
     ]);
-    $user->givePermissionTo('affiliates.payout.update');
+    $user->givePermissionTo('affiliate-payout.update');
 
     $affiliate = Affiliate::create([
         'code' => 'TEST-' . Str::uuid(),
@@ -51,7 +51,7 @@ it('update policy returns true when user has affiliates.payout.update permission
     expect($policy->update($user, $payout))->toBeTrue();
 });
 
-it('update policy returns false when user lacks affiliates.payout.update permission', function (): void {
+it('update policy returns false when user lacks affiliate-payout.update permission', function (): void {
     $user = User::create([
         'name' => 'Test User',
         'email' => 'test@example.com',
@@ -81,15 +81,15 @@ it('update policy returns false when user lacks affiliates.payout.update permiss
     expect($policy->update($user, $payout))->toBeFalse();
 });
 
-it('export policy returns true when user has affiliates.payout.export permission', function (): void {
-    Permission::create(['name' => 'affiliates.payout.export', 'guard_name' => 'web']);
+it('export policy returns true when user has affiliate-payout.export permission', function (): void {
+    Permission::create(['name' => 'affiliate-payout.export', 'guard_name' => 'web']);
 
     $user = User::create([
         'name' => 'Test User',
         'email' => 'test@example.com',
         'password' => bcrypt('password'),
     ]);
-    $user->givePermissionTo('affiliates.payout.export');
+    $user->givePermissionTo('affiliate-payout.export');
 
     $affiliate = Affiliate::create([
         'code' => 'TEST-' . Str::uuid(),
@@ -114,7 +114,7 @@ it('export policy returns true when user has affiliates.payout.export permission
     expect($policy->export($user, $payout))->toBeTrue();
 });
 
-it('export policy returns false when user lacks affiliates.payout.export permission', function (): void {
+it('export policy returns false when user lacks affiliate-payout.export permission', function (): void {
     $user = User::create([
         'name' => 'Test User',
         'email' => 'test@example.com',

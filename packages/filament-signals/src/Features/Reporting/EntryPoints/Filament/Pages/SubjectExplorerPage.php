@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages;
 
-use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\Concerns\InteractsWithSignalsDateRange;
+use AIArmada\Signals\Authorization\SignalPermission;
 use AIArmada\Signals\Features\Ingestion\Api\AnalyticsQuery;
 use AIArmada\Signals\Features\Ingestion\Api\SubjectExplorerRead;
 use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
@@ -61,8 +62,8 @@ abstract class SubjectExplorerPage extends Page
     public static function canAccess(): bool
     {
         return (bool) config('filament-signals.features.' . static::kind() . '_explorer', false)
-            && FilamentPermission::hasAbility('signal-report.view')
-            && FilamentPermission::hasAbility('signal-subject.view');
+            && FilamentGate::allows(SignalPermission::ReportView)
+            && FilamentGate::allows(SignalPermission::SubjectView);
     }
 
     public static function getNavigationGroup(): ?string

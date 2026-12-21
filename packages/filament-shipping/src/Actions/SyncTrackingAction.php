@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentShipping\Actions;
 
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
+use AIArmada\CommerceSupport\Authorization\PermissionKey;
+use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Shipping\Features\Shipments\Api\BulkShipmentOperations;
 use AIArmada\Shipping\Features\Shipments\Api\ShipmentOperations;
 use AIArmada\Shipping\Features\Shipments\Models\Shipment;
@@ -66,7 +70,9 @@ class SyncTrackingAction extends Action
             ->icon(Heroicon::OutlinedArrowPath)
             ->color('info')
             ->deselectRecordsAfterCompletion()
-            ->authorize(fn (): bool => Filament::auth()->user()?->can('shipping.shipments.sync-tracking') ?? false)
+            ->authorize(fn (): bool => FilamentGate::allows(PermissionKey::forModel(Shipment::class, 'syncTracking'))
+                && (! OwnerScopeConfigFactory::fromConfig('shipping.owner')->enabled || OwnerUiScope::canCreate(Shipment::class)))
+            ->authorizeIndividualRecords('syncTracking')
             ->action(function (Collection $records): void {
                 $user = Filament::auth()->user();
 
@@ -80,7 +86,11 @@ class SyncTrackingAction extends Action
                     return;
                 }
 
-                abort_unless($user->can('shipping.shipments.sync-tracking'), 403);
+                abort_unless(
+                    FilamentGate::allowsFor($user, PermissionKey::forModel(Shipment::class, 'syncTracking'))
+                        && (! OwnerScopeConfigFactory::fromConfig('shipping.owner')->enabled || OwnerUiScope::canCreate(Shipment::class)),
+                    403,
+                );
 
                 $trackableShipments = $records->filter(
                     fn ($record) => $record instanceof Shipment

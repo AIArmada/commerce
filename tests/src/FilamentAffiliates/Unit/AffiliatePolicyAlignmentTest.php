@@ -67,17 +67,19 @@ function alignmentAffiliate(): Affiliate
 it('lets payout operators view the payout list and create payouts', function (): void {
     $policy = new AffiliatePayoutPolicy;
 
-    $operator = alignmentUser('payout-operator@example.com', 'affiliates.payout.update');
+    $operator = alignmentUser('payout-operator@example.com', 'affiliate-payout.viewAny', 'affiliate-payout.view', 'affiliate-payout.update');
 
     expect($policy->viewAny($operator))->toBeTrue()
-        ->and($policy->view($operator, new AffiliatePayout))->toBeTrue();
+        ->and($policy->view($operator, new AffiliatePayout))->toBeTrue()
+        ->and($policy->update($operator, new AffiliatePayout))->toBeTrue();
 
     $legacy = alignmentUser('legacy-payout@example.com', 'affiliate.payout');
 
-    expect($policy->viewAny($legacy))->toBeTrue()
-        ->and($policy->create($legacy))->toBeTrue();
+    expect($policy->viewAny($legacy))->toBeFalse()
+        ->and($policy->create($legacy))->toBeFalse()
+        ->and($policy->update($legacy, new AffiliatePayout))->toBeFalse();
 
-    $creator = alignmentUser('payout-creator@example.com', 'affiliates.payout.create');
+    $creator = alignmentUser('payout-creator@example.com', 'affiliate-payout.create');
 
     expect($policy->create($creator))->toBeTrue();
 
@@ -91,7 +93,7 @@ it('lets payout operators view the payout list and create payouts', function ():
         ->and($policy->create($nobody))->toBeFalse();
 });
 
-it('lets affiliate approvers view fraud signals', function (): void {
+it('lets fraud reviewers view fraud signals', function (): void {
     $policy = new AffiliateFraudSignalPolicy;
 
     $affiliate = alignmentAffiliate();
@@ -118,7 +120,7 @@ it('lets affiliate approvers view fraud signals', function (): void {
         'detected_at' => now(),
     ]);
 
-    $reviewer = alignmentUser('fraud-reviewer@example.com', 'affiliate.approve');
+    $reviewer = alignmentUser('fraud-reviewer@example.com', 'affiliate-fraud-signal.viewAny', 'affiliate-fraud-signal.view');
 
     expect($policy->viewAny($reviewer))->toBeTrue()
         ->and($policy->view($reviewer, $signal))->toBeTrue();
@@ -129,7 +131,7 @@ it('lets affiliate approvers view fraud signals', function (): void {
         ->and($policy->view($nobody, $signal))->toBeFalse();
 });
 
-it('lets conversion updaters view conversions', function (): void {
+it('lets conversion viewers view conversions and denies collapsed approvers', function (): void {
     $policy = new AffiliateConversionPolicy;
 
     $affiliate = alignmentAffiliate();
@@ -146,15 +148,17 @@ it('lets conversion updaters view conversions', function (): void {
         'commission_currency' => 'USD',
     ]);
 
-    $updater = alignmentUser('conversion-updater@example.com', 'affiliate_conversion.update');
+    $updater = alignmentUser('conversion-updater@example.com', 'affiliate-conversion.viewAny', 'affiliate-conversion.view', 'affiliate-conversion.update');
 
     expect($policy->viewAny($updater))->toBeTrue()
-        ->and($policy->view($updater, $conversion))->toBeTrue();
+        ->and($policy->view($updater, $conversion))->toBeTrue()
+        ->and($policy->update($updater, $conversion))->toBeTrue();
 
     $approver = alignmentUser('conversion-approver@example.com', 'affiliate.approve');
 
-    expect($policy->viewAny($approver))->toBeTrue()
-        ->and($policy->view($approver, $conversion))->toBeTrue();
+    expect($policy->viewAny($approver))->toBeFalse()
+        ->and($policy->view($approver, $conversion))->toBeFalse()
+        ->and($policy->update($approver, $conversion))->toBeFalse();
 });
 
 it('lets generic affiliate staff pass resource-specific policies', function (): void {
@@ -171,11 +175,12 @@ it('lets generic affiliate staff pass resource-specific policies', function (): 
 
     $staff = alignmentUser(
         'generic-staff@example.com',
-        'affiliate.viewAny',
-        'affiliate.view',
-        'affiliate.create',
-        'affiliate.update',
-        'affiliate.delete',
+        'affiliate-program.viewAny',
+        'affiliate-program.view',
+        'affiliate-program.create',
+        'affiliate-program.update',
+        'affiliate-program.delete',
+        'affiliate-link.viewAny',
     );
 
     expect((new AffiliateProgramPolicy)->viewAny($staff))->toBeTrue()

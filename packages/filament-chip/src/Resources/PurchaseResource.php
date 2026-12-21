@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\FilamentChip\Resources;
 
 use AIArmada\Chip\Features\Collect\Models\Purchase;
-use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\FilamentChip\Resources\PurchaseResource\Pages\ListPurchases;
 use AIArmada\FilamentChip\Resources\PurchaseResource\Pages\ViewPurchase;
 use AIArmada\FilamentChip\Resources\PurchaseResource\Schemas\PurchaseInfolist;
@@ -14,7 +13,6 @@ use BackedEnum;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
-use Illuminate\Database\Eloquent\Model;
 use Override;
 
 final class PurchaseResource extends BaseChipResource
@@ -28,16 +26,6 @@ final class PurchaseResource extends BaseChipResource
     protected static ?string $pluralModelLabel = 'Purchases';
 
     protected static ?string $recordTitleAttribute = 'reference';
-
-    public static function canViewAny(): bool
-    {
-        return FilamentPermission::hasAbility('purchase.viewAny');
-    }
-
-    public static function canView(Model $record): bool
-    {
-        return FilamentPermission::hasAbility('purchase.view');
-    }
 
     public static function shouldRegisterNavigation(): bool
     {

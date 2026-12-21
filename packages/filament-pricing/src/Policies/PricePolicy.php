@@ -4,83 +4,58 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentPricing\Policies;
 
-use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Policies\AuthorizesModelPermissions;
 use AIArmada\FilamentPricing\Policies\Concerns\HandlesPricingOwnerScoping;
 use AIArmada\Pricing\Models\Price;
 use Illuminate\Auth\Access\HandlesAuthorization;
 
 final class PricePolicy
 {
+    use AuthorizesModelPermissions;
     use HandlesAuthorization;
     use HandlesPricingOwnerScoping;
 
-    private function canAccessPrice(Price $price): bool
-    {
-        return $this->canAccess($price);
-    }
-
-    /**
-     * Determine whether the user can view any prices.
-     */
     public function viewAny(mixed $user): bool
     {
-        return $this->allowed($user, 'price.viewAny');
+        return $this->hasModelPermission($user, Price::class, 'viewAny');
     }
 
-    /**
-     * Determine whether the user can view the price.
-     */
     public function view(mixed $user, Price $price): bool
     {
-        return $this->allowed($user, 'price.view')
-            && $this->canAccessPrice($price);
+        return $this->hasModelPermission($user, Price::class, 'view')
+            && $this->canAccess($price);
     }
 
-    /**
-     * Determine whether the user can create prices.
-     */
     public function create(mixed $user): bool
     {
-        return $this->allowed($user, 'price.create');
+        return $this->hasModelPermission($user, Price::class, 'create');
     }
 
-    /**
-     * Determine whether the user can update the price.
-     */
     public function update(mixed $user, Price $price): bool
     {
-        return $this->allowed($user, 'price.update')
+        return $this->hasModelPermission($user, Price::class, 'update')
             && $this->canMutate($price);
     }
 
-    /**
-     * Determine whether the user can update any prices.
-     */
     public function updateAny(mixed $user): bool
     {
-        return $this->allowed($user, 'price.update');
+        return $this->hasModelPermission($user, Price::class, 'updateAny');
     }
 
-    /**
-     * Determine whether the user can delete the price.
-     */
     public function delete(mixed $user, Price $price): bool
     {
-        return $this->allowed($user, 'price.delete')
+        return $this->hasModelPermission($user, Price::class, 'delete')
             && $this->canMutate($price);
     }
 
-    /**
-     * Determine whether the user can duplicate the price.
-     */
+    public function deleteAny(mixed $user): bool
+    {
+        return $this->hasModelPermission($user, Price::class, 'delete');
+    }
+
     public function duplicate(mixed $user, Price $price): bool
     {
-        return $this->allowed($user, 'price.update')
+        return $this->hasModelPermission($user, Price::class, 'duplicate')
             && $this->canMutate($price);
-    }
-
-    private function allowed(mixed $user, string $ability): bool
-    {
-        return FilamentPermission::hasAbilityFor($user, $ability);
     }
 }

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentVouchers\Actions;
 
-use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherAvailability;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use AIArmada\Vouchers\Features\Lifecycle\States\Active;
@@ -18,7 +18,7 @@ final class PauseVoucherAction extends Action
     {
         parent::setUp();
 
-        $this->authorize(static fn (): bool => FilamentPermission::hasAbility('voucher.update'));
+        $this->authorize(static fn (Voucher $record): bool => FilamentGate::allows('update', $record));
 
         $this->label('Pause');
         $this->icon(Heroicon::OutlinedPause);

@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentTax\Resources\TaxRateResource\Tables;
 
+use AIArmada\CommerceSupport\Authorization\PermissionKey;
+use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\FilamentTax\Support\FilamentTaxAuthz;
 use AIArmada\Tax\Actions\DeleteTaxRatesAction;
 use AIArmada\Tax\Actions\SetTaxRatesActiveAction;
+use AIArmada\Tax\Models\TaxRate;
 use Filament\Actions\BulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
@@ -108,13 +111,13 @@ final class TaxRatesTable
             ])
             ->recordActions([
                 ViewAction::make()
-                    ->authorize(fn (?Model $record = null): bool => FilamentTaxAuthz::recordOrPermission('view', $record, 'tax.rates.view')),
+                    ->authorize(fn (?Model $record = null): bool => FilamentTaxAuthz::recordOrPermission('view', $record, PermissionKey::forModel(TaxRate::class, 'view'))),
                 EditAction::make()
-                    ->authorize(fn (?Model $record = null): bool => FilamentTaxAuthz::recordOrPermission('update', $record, 'tax.rates.update')),
+                    ->authorize(fn (?Model $record = null): bool => FilamentTaxAuthz::recordOrPermission('update', $record, PermissionKey::forModel(TaxRate::class, 'update'))),
             ])
             ->toolbarActions([
                 BulkAction::make('activate')
-                    ->authorize(fn (): bool => FilamentTaxAuthz::check('tax.rates.update'))
+                    ->authorize(fn (): bool => FilamentTaxAuthz::check(PermissionKey::forModel(TaxRate::class, 'update')) && OwnerUiScope::canCreate(TaxRate::class))
                     ->authorizeIndividualRecords('update')
                     ->label('Activate')
                     ->icon(Heroicon::OutlinedCheckCircle)
@@ -124,7 +127,7 @@ final class TaxRatesTable
                     })
                     ->deselectRecordsAfterCompletion(),
                 BulkAction::make('deactivate')
-                    ->authorize(fn (): bool => FilamentTaxAuthz::check('tax.rates.update'))
+                    ->authorize(fn (): bool => FilamentTaxAuthz::check(PermissionKey::forModel(TaxRate::class, 'update')) && OwnerUiScope::canCreate(TaxRate::class))
                     ->authorizeIndividualRecords('update')
                     ->label('Deactivate')
                     ->icon(Heroicon::OutlinedXCircle)
@@ -134,7 +137,7 @@ final class TaxRatesTable
                     })
                     ->deselectRecordsAfterCompletion(),
                 BulkAction::make('delete')
-                    ->authorize(fn (): bool => FilamentTaxAuthz::check('tax.rates.delete'))
+                    ->authorize(fn (): bool => FilamentTaxAuthz::can('deleteAny', TaxRate::class))
                     ->authorizeIndividualRecords('delete')
                     ->label('Delete Selected')
                     ->icon(Heroicon::OutlinedTrash)

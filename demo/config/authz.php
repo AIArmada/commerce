@@ -6,10 +6,6 @@ return [
     'guards' => ['web'],
     'super_admin_role' => 'super_admin',
     'wildcard_permissions' => true,
-    'permissions' => [
-        'separator' => '.',
-        'case' => 'camel',
-    ],
     'scopes' => [
         'enabled' => false,
         'auto_create' => true,
