@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentDocs\Pages;
 
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
@@ -12,7 +13,6 @@ use AIArmada\Docs\Enums\DocApprovalStatus;
 use AIArmada\Docs\Features\Approvals\Models\DocApproval;
 use AIArmada\Docs\Models\Doc;
 use AIArmada\FilamentDocs\Resources\DocResource;
-use AIArmada\FilamentDocs\Support\DocPermissions;
 use AIArmada\FilamentDocs\Support\DocsOwnerScope;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -66,7 +66,7 @@ final class PendingApprovalsPage extends Page implements HasTable
 
     public static function canAccess(): bool
     {
-        return DocPermissions::allows(DocPermissions::DOCUMENT_APPROVAL, 'viewAny');
+        return FilamentGate::allows('viewAny', DocApproval::class);
     }
 
     public static function shouldRegisterNavigation(): bool

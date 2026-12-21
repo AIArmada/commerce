@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentPromotions\Actions;
 
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
-use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Promotions\Actions\IssueVouchersFromPromotion;
 use AIArmada\Promotions\Models\Promotion;
+use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -32,7 +33,7 @@ final class IssuePromotionVouchersFromListAction extends Action
         $this->modalHeading('Issue vouchers from a promotion');
         $this->modalDescription('Select a promotion and generate one-time vouchers without leaving the list page.');
         $this->visible(static fn (): bool => Promotion::supportsIssuedVoucherTracking());
-        $this->authorize(static fn (): bool => FilamentPermission::hasAbility('promotion.update') && FilamentPermission::hasAbility('voucher.create'));
+        $this->authorize(static fn (): bool => FilamentGate::allows('updateAny', Promotion::class) && FilamentGate::allows('create', Voucher::class));
         $this->form([
             Select::make('promotion_id')
                 ->label('Promotion')

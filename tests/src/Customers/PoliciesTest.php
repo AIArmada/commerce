@@ -100,22 +100,23 @@ describe('CustomerPolicy', function (): void {
     beforeEach(function (): void {
         $this->policy = new CustomerPolicy;
         $this->permitted = createCustomerPoliciesTestUser([
-            'customers.customers.view',
-            'customers.customers.create',
-            'customers.customers.update',
-            'customers.customers.delete',
-            'customers.customers.add-credit',
-            'customers.customers.deduct-credit',
+            'customer.viewAny',
+            'customer.view',
+            'customer.create',
+            'customer.update',
+            'customer.delete',
+            'customer.addCredit',
+            'customer.deductCredit',
         ]);
         $this->denied = createCustomerPoliciesTestUser([]);
     });
 
     describe('viewAny', function (): void {
-        it('allows viewing any customers with the view permission', function (): void {
+        it('allows viewing any customers with the viewAny permission', function (): void {
             expect(OwnerContext::withOwner(null, fn (): bool => $this->policy->viewAny($this->permitted)))->toBeTrue();
         });
 
-        it('denies viewing any customers without the view permission', function (): void {
+        it('denies viewing any customers without the viewAny permission', function (): void {
             expect($this->policy->viewAny($this->denied))->toBeFalse();
         });
 
@@ -286,7 +287,7 @@ describe('CustomerPolicy', function (): void {
             expect(OwnerContext::withOwner(null, fn (): bool => $this->policy->addCredit($this->permitted, $globalCustomer)))->toBeTrue();
         });
 
-        it('denies adding credit without the add-credit permission', function (): void {
+        it('denies adding credit without the addCredit permission', function (): void {
             $globalCustomer = createPolicyCustomer([
                 'first_name' => 'Global',
                 'last_name' => 'Customer',
@@ -327,7 +328,7 @@ describe('CustomerPolicy', function (): void {
             expect(OwnerContext::withOwner(null, fn (): bool => $this->policy->deductCredit($this->permitted, $globalCustomer)))->toBeTrue();
         });
 
-        it('denies deducting credit without the deduct-credit permission', function (): void {
+        it('denies deducting credit without the deductCredit permission', function (): void {
             $globalCustomer = createPolicyCustomer([
                 'first_name' => 'Global',
                 'last_name' => 'Customer',
@@ -359,21 +360,22 @@ describe('SegmentPolicy', function (): void {
     beforeEach(function (): void {
         $this->policy = new SegmentPolicy;
         $this->permitted = createCustomerPoliciesTestUser([
-            'customers.segments.view',
-            'customers.segments.create',
-            'customers.segments.update',
-            'customers.segments.delete',
-            'customers.segments.rebuild',
+            'segment.viewAny',
+            'segment.view',
+            'segment.create',
+            'segment.update',
+            'segment.delete',
+            'segment.rebuild',
         ]);
         $this->denied = createCustomerPoliciesTestUser([]);
     });
 
     describe('viewAny', function (): void {
-        it('allows viewing any segments with the view permission', function (): void {
+        it('allows viewing any segments with the viewAny permission', function (): void {
             expect(OwnerContext::withOwner(null, fn (): bool => $this->policy->viewAny($this->permitted)))->toBeTrue();
         });
 
-        it('denies viewing any segments without the view permission', function (): void {
+        it('denies viewing any segments without the viewAny permission', function (): void {
             expect($this->policy->viewAny($this->denied))->toBeFalse();
         });
 
@@ -524,7 +526,7 @@ describe('SegmentPolicy', function (): void {
                 'owner_id' => null,
             ], null);
 
-            $updater = createCustomerPoliciesTestUser(['customers.segments.update']);
+            $updater = createCustomerPoliciesTestUser(['segment.update']);
 
             expect($this->policy->rebuild($updater, $segment))->toBeFalse()
                 ->and($this->policy->rebuild($this->denied, $segment))->toBeFalse();

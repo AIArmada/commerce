@@ -6,15 +6,23 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Products\Models\Product;
 use AIArmada\Products\Policies\ProductPolicy;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Foundation\Auth\Access\Authorizable;
+use Illuminate\Support\Facades\Gate;
 
 beforeEach(function (): void {
     $this->policy = app(ProductPolicy::class);
+    $this->user = new class implements Illuminate\Contracts\Auth\Access\Authorizable
+    {
+        use Authorizable;
+    };
+
+    Gate::define('product.view', static fn (): bool => true);
 });
 
 it('allows access when owner mode is disabled', function (): void {
     config()->set('products.owner.enabled', false);
 
-    expect($this->policy->view(null, new Product))->toBeTrue();
+    expect($this->policy->view($this->user, new Product))->toBeTrue();
 });
 
 it('denies access when owner is set but product belongs to different owner', function (): void {
@@ -38,7 +46,7 @@ it('denies access when owner is set but product belongs to different owner', fun
         }
     };
 
-    $result = OwnerContext::withOwner($owner, fn () => $this->policy->view(null, $product));
+    $result = OwnerContext::withOwner($owner, fn () => $this->policy->view($this->user, $product));
 
     expect($result)->toBeFalse();
 });
@@ -63,7 +71,7 @@ it('allows access when product belongs to current owner', function (): void {
         }
     };
 
-    $result = OwnerContext::withOwner($owner, fn () => $this->policy->view(null, $product));
+    $result = OwnerContext::withOwner($owner, fn () => $this->policy->view($this->user, $product));
 
     expect($result)->toBeTrue();
 });

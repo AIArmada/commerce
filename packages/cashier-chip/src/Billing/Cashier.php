@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace AIArmada\CashierChip\Billing;
 
 use AIArmada\CashierChip\Contracts\PaymentMethodStoreInterface;
+use AIArmada\CashierChip\Policies\BillableCustomerPolicy;
+use AIArmada\CashierChip\Policies\SubscriptionPolicy;
 use AIArmada\CashierChip\Testing\FakeChipClient;
 use AIArmada\CashierChip\Testing\FakeChipCollectService;
 use AIArmada\Chip\Contracts\ChipCustomerDirectoryInterface;
@@ -12,6 +14,7 @@ use AIArmada\Chip\Services\ChipCollectService;
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
+use Illuminate\Contracts\Auth\Access\Gate as GateContract;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use InvalidArgumentException;
@@ -301,6 +304,10 @@ final class Cashier
     public static function useCustomerModel(string $customerModel): void
     {
         static::$customerModel = $customerModel;
+
+        if (app()->bound(GateContract::class)) {
+            app(GateContract::class)->policy($customerModel, BillableCustomerPolicy::class);
+        }
     }
 
     /**
@@ -311,6 +318,10 @@ final class Cashier
     public static function useSubscriptionModel(string $subscriptionModel): void
     {
         static::$subscriptionModel = $subscriptionModel;
+
+        if (app()->bound(GateContract::class)) {
+            app(GateContract::class)->policy($subscriptionModel, SubscriptionPolicy::class);
+        }
     }
 
     /**

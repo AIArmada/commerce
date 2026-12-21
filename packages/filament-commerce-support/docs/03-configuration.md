@@ -13,7 +13,7 @@ return [
         'group' => 'Commerce',
         'settings_group' => 'Settings',
         'sort' => 100,
-        'permission' => 'manage-commerce-navigation',
+        'permission' => 'commerce-navigation.manage',
         'icons' => [
             'currencies' => 'heroicon-o-currency-dollar',
             'languages' => 'heroicon-o-language',
@@ -22,7 +22,7 @@ return [
     ],
     'exchange_rates' => [
         'enabled' => env('FILAMENT_COMMERCE_EXCHANGE_RATES_ENABLED', true),
-        'permission' => 'manage-exchange-rates',
+        'permission' => 'exchange-rates.manage',
         'sort' => 101,
     ],
     'resources' => [
@@ -44,7 +44,7 @@ The reference-data resources (`currencies`, `languages`, `timezones`) are regist
 ### `exchange_rates.*`
 
 - `exchange_rates.enabled` — register the **Settings → Exchange Rates** page.
-- `exchange_rates.permission` — Gate ability required to access the page. Default `manage-exchange-rates`.
+- `exchange_rates.permission` — Gate ability required to access the page. Default `exchange-rates.manage`.
 - `exchange_rates.sort` — navigation order inside `navigation.settings_group`.
 
 ### Access and placement
@@ -52,7 +52,7 @@ The reference-data resources (`currencies`, `languages`, `timezones`) are regist
 - `navigation.group` controls the reference-data resources navigation group.
 - `navigation.settings_group` controls the settings page navigation group.
 - `navigation.sort` controls the navigation page's navigation order.
-- `navigation.permission` is the Gate ability required to access the page. The default is `manage-commerce-navigation`.
+- `navigation.permission` is the Gate ability required to access the page. The default is `commerce-navigation.manage`.
 - `navigation.icons.*` override the reference-data resource icons.
 
 ### Reference-data resources

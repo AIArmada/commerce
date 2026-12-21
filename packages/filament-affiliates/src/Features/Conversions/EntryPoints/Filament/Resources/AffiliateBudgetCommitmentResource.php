@@ -6,7 +6,6 @@ namespace AIArmada\FilamentAffiliates\Features\Conversions\EntryPoints\Filament\
 
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateBudgetCommitment;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
-use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\FilamentAffiliates\Features\Conversions\EntryPoints\Filament\Resources\AffiliateBudgetCommitmentResource\Pages\ListAffiliateBudgetCommitments;
 use AIArmada\FilamentAffiliates\Features\Conversions\EntryPoints\Filament\Resources\AffiliateBudgetCommitmentResource\Pages\ViewAffiliateBudgetCommitment;
 use BackedEnum;
@@ -18,7 +17,6 @@ use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 final class AffiliateBudgetCommitmentResource extends Resource
@@ -46,31 +44,6 @@ final class AffiliateBudgetCommitmentResource extends Resource
     public static function getNavigationSort(): ?int
     {
         return config('filament-affiliates.resources.navigation_sort.affiliate_budget_commitments', 67);
-    }
-
-    public static function canViewAny(): bool
-    {
-        return FilamentPermission::hasAbility('affiliate.viewAny');
-    }
-
-    public static function canView(Model $record): bool
-    {
-        return FilamentPermission::hasAbility('affiliate.view');
-    }
-
-    public static function canCreate(): bool
-    {
-        return false;
-    }
-
-    public static function canEdit(Model $record): bool
-    {
-        return false;
-    }
-
-    public static function canDelete(Model $record): bool
-    {
-        return false;
     }
 
     public static function shouldRegisterNavigation(): bool

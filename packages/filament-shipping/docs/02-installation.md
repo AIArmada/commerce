@@ -94,13 +94,13 @@ The package uses Laravel policies for authorization. Ensure your users have the 
 
 | Permission | Description |
 |------------|-------------|
-| `view_any_shipment` | View shipment list |
-| `view_shipment` | View individual shipment |
-| `create_shipment` | Create new shipments |
-| `update_shipment` | Edit shipments |
-| `delete_shipment` | Delete shipments |
-| `cancel_shipment` | Cancel shipments |
-| `ship_shipment` | Mark as shipped |
+| `shipment.viewAny` | View shipment list |
+| `shipment.view` | View individual shipment |
+| `shipment.create` | Create new shipments |
+| `shipment.update` | Edit shipments |
+| `shipment.delete` | Delete shipments |
+| `shipment.cancel` | Cancel shipments |
+| `shipment.ship` | Mark as shipped |
 
 Similar permissions exist for `ShippingZone` and `ReturnAuthorization`.
 

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentTax\Resources\TaxExemptionResource\Tables;
 
+use AIArmada\CommerceSupport\Authorization\PermissionKey;
+use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\FilamentTax\Actions\DownloadTaxExemptionCertificateAction;
 use AIArmada\FilamentTax\Support\FilamentTaxAuthz;
 use AIArmada\Tax\Actions\Exemption\ApproveExemptionAction;
@@ -140,11 +142,11 @@ final class TaxExemptionsTable
             ->recordActions([
                 ActionGroup::make([
                     ViewAction::make()
-                        ->authorize(fn (?TaxExemption $record = null): bool => FilamentTaxAuthz::recordOrPermission('view', $record, 'tax.exemptions.view')),
+                        ->authorize(fn (?TaxExemption $record = null): bool => FilamentTaxAuthz::recordOrPermission('view', $record, PermissionKey::forModel(TaxExemption::class, 'view'))),
                     EditAction::make()
-                        ->authorize(fn (?TaxExemption $record = null): bool => FilamentTaxAuthz::recordOrPermission('update', $record, 'tax.exemptions.update')),
+                        ->authorize(fn (?TaxExemption $record = null): bool => FilamentTaxAuthz::recordOrPermission('update', $record, PermissionKey::forModel(TaxExemption::class, 'update'))),
                     Action::make('download_certificate')
-                        ->authorize(fn (?TaxExemption $record = null): bool => FilamentTaxAuthz::recordOrPermission('download', $record, 'tax.exemptions.download'))
+                        ->authorize(fn (?TaxExemption $record = null): bool => FilamentTaxAuthz::recordOrPermission('download', $record, PermissionKey::forModel(TaxExemption::class, 'download')))
                         ->label('Download Certificate')
                         ->icon(Heroicon::OutlinedArrowDownTray)
                         ->visible(fn (TaxExemption $record): bool => filled($record->document_path))
@@ -161,7 +163,7 @@ final class TaxExemptionsTable
                             }
                         }),
                     Action::make('approve')
-                        ->authorize(fn (?TaxExemption $record = null): bool => FilamentTaxAuthz::recordOrPermission('approve', $record, 'tax.exemptions.approve'))
+                        ->authorize(fn (?TaxExemption $record = null): bool => FilamentTaxAuthz::recordOrPermission('approve', $record, PermissionKey::forModel(TaxExemption::class, 'approve')))
                         ->label('Approve')
                         ->icon(Heroicon::OutlinedCheckBadge)
                         ->color('success')
@@ -172,7 +174,7 @@ final class TaxExemptionsTable
                         })
                         ->successNotificationTitle('Exemption approved'),
                     Action::make('renew')
-                        ->authorize(fn (?TaxExemption $record = null): bool => FilamentTaxAuthz::recordOrPermission('renew', $record, 'tax.exemptions.renew'))
+                        ->authorize(fn (?TaxExemption $record = null): bool => FilamentTaxAuthz::recordOrPermission('renew', $record, PermissionKey::forModel(TaxExemption::class, 'renew')))
                         ->label('Renew')
                         ->icon(Heroicon::OutlinedArrowPath)
                         ->color('warning')
@@ -189,7 +191,7 @@ final class TaxExemptionsTable
                         })
                         ->successNotificationTitle('Exemption renewed'),
                     DeleteAction::make()
-                        ->authorize(fn (?TaxExemption $record = null): bool => FilamentTaxAuthz::recordOrPermission('delete', $record, 'tax.exemptions.delete'))
+                        ->authorize(fn (?TaxExemption $record = null): bool => FilamentTaxAuthz::recordOrPermission('delete', $record, PermissionKey::forModel(TaxExemption::class, 'delete')))
                         ->using(function (TaxExemption $record): bool {
                             app(DeleteTaxExemptionsAction::class)->execute([$record->getKey()]);
 
@@ -199,7 +201,7 @@ final class TaxExemptionsTable
             ])
             ->toolbarActions([
                 BulkAction::make('approve')
-                    ->authorize(fn (): bool => FilamentTaxAuthz::check('tax.exemptions.approve'))
+                    ->authorize(fn (): bool => FilamentTaxAuthz::check(PermissionKey::forModel(TaxExemption::class, 'approve')) && OwnerUiScope::canCreate(TaxExemption::class))
                     ->authorizeIndividualRecords('approve')
                     ->label('Approve Selected')
                     ->icon(Heroicon::OutlinedCheckBadge)
@@ -210,7 +212,7 @@ final class TaxExemptionsTable
                     })
                     ->deselectRecordsAfterCompletion(),
                 BulkAction::make('reject')
-                    ->authorize(fn (): bool => FilamentTaxAuthz::check('tax.exemptions.reject'))
+                    ->authorize(fn (): bool => FilamentTaxAuthz::check(PermissionKey::forModel(TaxExemption::class, 'reject')) && OwnerUiScope::canCreate(TaxExemption::class))
                     ->authorizeIndividualRecords('reject')
                     ->label('Reject Selected')
                     ->icon(Heroicon::OutlinedXCircle)
@@ -221,7 +223,7 @@ final class TaxExemptionsTable
                     })
                     ->deselectRecordsAfterCompletion(),
                 BulkAction::make('delete')
-                    ->authorize(fn (): bool => FilamentTaxAuthz::check('tax.exemptions.delete'))
+                    ->authorize(fn (): bool => FilamentTaxAuthz::can('deleteAny', TaxExemption::class))
                     ->authorizeIndividualRecords('delete')
                     ->label('Delete Selected')
                     ->icon(Heroicon::OutlinedTrash)

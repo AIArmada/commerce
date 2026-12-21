@@ -61,9 +61,9 @@ it('processes a payout via the record action', function (): void {
         'password' => 'secret',
     ]);
 
-    Permission::create(['name' => 'affiliates.payout.update', 'guard_name' => 'web']);
+    Permission::create(['name' => 'affiliate-payout.update', 'guard_name' => 'web']);
 
-    $user->givePermissionTo('affiliates.payout.update');
+    $user->givePermissionTo('affiliate-payout.update');
     $this->actingAs($user);
 
     $affiliate = Affiliate::create([
@@ -109,16 +109,16 @@ it('processes a payout via the record action', function (): void {
     expect(AffiliatePayoutEvent::query()->where('affiliate_payout_id', $payout->getKey())->count())->toBeGreaterThanOrEqual(1);
 });
 
-it('processes a payout when user only has affiliate.payout permission', function (): void {
+it('processes a payout for a canonical payout operator', function (): void {
     $user = User::create([
         'name' => 'Payout Operator (affiliate.payout)',
         'email' => 'payout-operator-affiliate-payout@example.com',
         'password' => 'secret',
     ]);
 
-    Permission::create(['name' => 'affiliate.payout', 'guard_name' => 'web']);
+    Permission::create(['name' => 'affiliate-payout.update', 'guard_name' => 'web']);
 
-    $user->givePermissionTo('affiliate.payout');
+    $user->givePermissionTo('affiliate-payout.update');
     $this->actingAs($user);
 
     $affiliate = Affiliate::create([
@@ -169,9 +169,9 @@ it('marks payout as failed when no default method exists', function (): void {
         'password' => 'secret',
     ]);
 
-    Permission::create(['name' => 'affiliates.payout.update', 'guard_name' => 'web']);
+    Permission::create(['name' => 'affiliate-payout.update', 'guard_name' => 'web']);
 
-    $user->givePermissionTo('affiliates.payout.update');
+    $user->givePermissionTo('affiliate-payout.update');
     $this->actingAs($user);
 
     $affiliate = Affiliate::create([
@@ -211,9 +211,9 @@ it('rejects a payout and stores notes in metadata', function (): void {
         'password' => 'secret',
     ]);
 
-    Permission::create(['name' => 'affiliates.payout.update', 'guard_name' => 'web']);
+    Permission::create(['name' => 'affiliate-payout.update', 'guard_name' => 'web']);
 
-    $user->givePermissionTo('affiliates.payout.update');
+    $user->givePermissionTo('affiliate-payout.update');
     $this->actingAs($user);
 
     $affiliate = Affiliate::create([
@@ -261,9 +261,9 @@ it('executes batch processing bulk action', function (): void {
         'password' => 'secret',
     ]);
 
-    Permission::create(['name' => 'affiliates.payout.update', 'guard_name' => 'web']);
+    Permission::create(['name' => 'affiliate-payout.update', 'guard_name' => 'web']);
 
-    $user->givePermissionTo('affiliates.payout.update');
+    $user->givePermissionTo('affiliate-payout.update');
     $this->actingAs($user);
 
     $affiliateA = Affiliate::create([

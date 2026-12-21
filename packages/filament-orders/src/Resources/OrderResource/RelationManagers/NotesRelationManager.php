@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentOrders\Resources\OrderResource\RelationManagers;
 
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
 use AIArmada\Orders\Contracts\OrderNotes;
 use AIArmada\Orders\Models\Order;
@@ -20,7 +21,6 @@ use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Support\Facades\Gate;
 
 final class NotesRelationManager extends RelationManager
 {
@@ -109,7 +109,7 @@ final class NotesRelationManager extends RelationManager
                             return false;
                         }
 
-                        return Gate::forUser($user)->allows('addNote', $order);
+                        return FilamentGate::allowsFor($user, 'addNote', $order);
                     })
                     ->using(function (array $data): OrderNote {
                         $order = $this->getOrderRecordOrNull();
@@ -131,7 +131,7 @@ final class NotesRelationManager extends RelationManager
                             return false;
                         }
 
-                        return Gate::forUser($user)->allows('update', $order);
+                        return FilamentGate::allowsFor($user, 'update', $order);
                     })
                     ->using(function (OrderNote $record, array $data): OrderNote {
                         $order = $this->getOrderRecordOrNull();
@@ -150,7 +150,7 @@ final class NotesRelationManager extends RelationManager
                             return false;
                         }
 
-                        return Gate::forUser($user)->allows('update', $order);
+                        return FilamentGate::allowsFor($user, 'update', $order);
                     })
                     ->using(function (OrderNote $record): bool {
                         $order = $this->getOrderRecordOrNull();
@@ -172,7 +172,7 @@ final class NotesRelationManager extends RelationManager
                                 return false;
                             }
 
-                            return Gate::forUser($user)->allows('update', $order);
+                            return FilamentGate::allowsFor($user, 'update', $order);
                         })
                         ->action(function (Collection $records): void {
                             $order = $this->getOrderRecordOrNull();

@@ -25,7 +25,7 @@ afterEach(function (): void {
 
 it('duplicates email templates with collision-free slugs and feedback (L3)', function (): void {
     $user = User::query()->create(['name' => 'Template Editor', 'email' => 'template-editor@example.test', 'password' => bcrypt('password')]);
-    foreach (['document_email_template.create', 'document_email_template.view'] as $ability) {
+    foreach (['doc-email-template.create', 'doc-email-template.view'] as $ability) {
         Permission::query()->firstOrCreate(['name' => $ability, 'guard_name' => 'web']);
         $user->givePermissionTo($ability);
     }

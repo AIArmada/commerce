@@ -13,6 +13,7 @@ use AIArmada\Authz\Features\Authorization\Support\AuthzScopeTeamResolver;
 use AIArmada\Authz\Services\PermissionKeyBuilder;
 use AIArmada\Authz\Support\UserRoleChecker;
 use AIArmada\Authz\Support\UserWildcardPermissions;
+use AIArmada\CommerceSupport\Authorization\PermissionCatalog;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerContextTeamResolver;
 use Closure;
@@ -25,32 +26,26 @@ use Throwable;
 
 class Authz implements AuthorizationApi
 {
-    protected ?Closure $customPermissionKeyBuilder = null;
-
     public function __construct(
         protected PermissionKeyBuilder $keyBuilder
     ) {}
 
-    public function buildPermissionKeyUsing(Closure $callback): static
-    {
-        $this->customPermissionKeyBuilder = $callback;
-
-        return $this;
-    }
-
     public function buildPermissionKey(string $subject, string $action): string
     {
-        if ($this->customPermissionKeyBuilder !== null) {
-            return ($this->customPermissionKeyBuilder)($subject, $action);
-        }
-
         return $this->keyBuilder->build($subject, $action);
     }
 
     public function getCustomPermissions(): array
     {
-        $custom = (array) config('authz.custom_permissions', []);
         $result = [];
+
+        if (app()->bound(PermissionCatalog::class)) {
+            foreach (app(PermissionCatalog::class)->capabilities() as $permission => $capability) {
+                $result[$permission] = $capability['label'];
+            }
+        }
+
+        $custom = (array) config('authz.custom_permissions', []);
 
         foreach ($custom as $key => $label) {
             if (is_int($key)) {

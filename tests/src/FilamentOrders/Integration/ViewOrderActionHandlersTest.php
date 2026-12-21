@@ -65,13 +65,13 @@ beforeEach(function (): void {
         'password' => bcrypt('password'),
     ]);
 
-    foreach (['view_order', 'update_order', 'cancel_order'] as $permission) {
+    foreach (['order.view', 'order.update', 'order.cancel'] as $permission) {
         Permission::firstOrCreate(['name' => $permission, 'guard_name' => 'web']);
     }
 
-    $user->givePermissionTo('view_order');
-    $user->givePermissionTo('update_order');
-    $user->givePermissionTo('cancel_order');
+    $user->givePermissionTo('order.view');
+    $user->givePermissionTo('order.update');
+    $user->givePermissionTo('order.cancel');
 
     $guard = Mockery::mock(Guard::class);
     $guard->shouldReceive('user')->andReturn($user);

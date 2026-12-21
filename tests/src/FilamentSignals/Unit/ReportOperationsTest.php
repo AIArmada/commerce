@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\DataHealth;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\ReportOperations;
+use AIArmada\Signals\Authorization\SignalPermission;
 use AIArmada\Signals\Features\Ingestion\Api\AnalyticsQuery;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Reporting\Api\ReportExportRequest;
@@ -24,13 +25,13 @@ it('enforces report operations authorization and requester scope', function (): 
     $page = app(ReportOperations::class);
     config()->set('signals.http.exports_enabled', true);
     $this->actingAs($owner);
-    Gate::define('signal-report.view', static fn (): bool => true);
-    Gate::define('signal-report.export', static fn (): bool => false);
+    Gate::define(SignalPermission::ReportView, static fn (): bool => true);
+    Gate::define(SignalPermission::ReportExport, static fn (): bool => false);
     expect(ReportOperations::canAccess())->toBeFalse()
         ->and(fn () => $page->getExports())->toThrow(HttpException::class);
 
-    Gate::define('signal-report.export', static fn (): bool => true);
-    Gate::define('signal-report.schedule', static fn (): bool => true);
+    Gate::define(SignalPermission::ReportExport, static fn (): bool => true);
+    Gate::define(SignalPermission::ReportSchedule, static fn (): bool => true);
     $id = app(ReportExportRequest::class)->run(new AnalyticsQuery('2026-11-01', '2026-11-01', propertyId: $property->id), 'json', $owner);
     $report = SavedSignalReport::query()->create([
         'name' => 'Daily', 'slug' => 'daily-ops', 'report_type' => 'event_explorer',
@@ -48,7 +49,7 @@ it('enforces report operations authorization and requester scope', function (): 
         ->and($page->getSchedules())->toBe([]);
 
     $this->actingAs($owner);
-    Gate::define('signal-report.schedule', static fn (): bool => false);
+    Gate::define(SignalPermission::ReportSchedule, static fn (): bool => false);
     expect($page->getSchedules())->toBe([])
         ->and(fn () => $page->removeSchedule($schedule))->toThrow(HttpException::class);
 });
@@ -60,7 +61,7 @@ it('does not expose another owner property through health filters', function ():
     $property = TrackedProperty::query()->create(['name' => 'Private data health', 'slug' => 'private-health']);
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($owner));
     $this->actingAs($owner);
-    Gate::define('signal-report.view', static fn (): bool => true);
+    Gate::define(SignalPermission::ReportView, static fn (): bool => true);
     $page = app(DataHealth::class);
     $page->trackedPropertyId = $property->id;
     expect(fn () => $page->getSnapshot())->toThrow(HttpException::class);

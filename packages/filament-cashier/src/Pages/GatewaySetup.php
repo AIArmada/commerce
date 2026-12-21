@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentCashier\Pages;
 
-use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\Cashier\Authorization\CashierPermission;
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use BackedEnum;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
@@ -14,7 +15,7 @@ final class GatewaySetup extends Page
 {
     public static function canAccess(): bool
     {
-        return FilamentPermission::hasAbility('cashier.gateways.manage');
+        return FilamentGate::allows(CashierPermission::ManageGateways);
     }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedCog6Tooth;

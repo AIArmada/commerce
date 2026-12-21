@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use AIArmada\Authz\Features\Authorization\Models\Permission;
 use AIArmada\Authz\Features\Authorization\Models\Role;
-use AIArmada\Authz\Services\PermissionKeyBuilder;
 use Illuminate\Support\Str;
 use Spatie\Permission\Exceptions\PermissionAlreadyExists;
 use Spatie\Permission\Exceptions\RoleAlreadyExists;
@@ -34,11 +33,6 @@ it('converts backed enums when creating roles and permissions', function (): voi
         ->and($permission->getAttribute('name'))->toBe('repair.probe')
         ->and(fn (): mixed => Permission::create(['name' => AuthzRepairProbe::PermissionName, 'guard_name' => 'web']))
         ->toThrow(PermissionAlreadyExists::class);
-});
-
-it('rejects unknown permission key cases', function (): void {
-    expect(fn (): string => app(PermissionKeyBuilder::class)->formatCase('Order', 'weird'))
-        ->toThrow(InvalidArgumentException::class);
 });
 
 it('compiles nested expressions in the canBeImpersonated directive', function (): void {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentOrganizations\Resources\OrganizationResource\RelationManagers;
 
+use AIArmada\CommerceSupport\Authorization\PermissionKey;
 use AIArmada\FilamentMembership\EntryPoints\Filament\RelationManagers\InvitationsRelationManager as MembershipInvitationsRelationManager;
 use AIArmada\FilamentOrganizations\Resources\OrganizationResource;
 use AIArmada\Organizations\Models\Organization;
@@ -18,6 +19,6 @@ final class InvitationsRelationManager extends MembershipInvitationsRelationMana
             throw new AuthorizationException;
         }
 
-        OrganizationResource::authorizeRecord($subject, 'organization.manage-members');
+        OrganizationResource::authorizeRecord($subject, PermissionKey::forModel(Organization::class, 'manageMembers'));
     }
 }

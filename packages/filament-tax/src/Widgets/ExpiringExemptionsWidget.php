@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentTax\Widgets;
 
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\Tax\Models\TaxExemption;
 use AIArmada\Tax\Queries\ExemptableEntityQuery;
@@ -27,7 +28,7 @@ final class ExpiringExemptionsWidget extends BaseWidget
         $actor = Filament::auth()->user();
 
         return $actor !== null
-            && $actor->can('tax.exemptions.view');
+            && FilamentGate::allowsFor($actor, 'viewAny', TaxExemption::class);
     }
 
     public function table(Table $table): Table

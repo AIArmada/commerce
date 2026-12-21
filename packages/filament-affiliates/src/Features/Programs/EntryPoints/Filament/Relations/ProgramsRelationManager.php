@@ -9,8 +9,8 @@ use AIArmada\Affiliates\Features\Programs\Api\MembershipAdministration;
 use AIArmada\Affiliates\Features\Programs\Api\MembershipReviewApi;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
-use AIArmada\CommerceSupport\Support\FilamentPermission;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
@@ -45,7 +45,7 @@ final class ProgramsRelationManager extends RelationManager
     #[Unexposed]
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
     {
-        if (! FilamentPermission::hasAbility('affiliate.view')) {
+        if (! FilamentGate::allows('view', $ownerRecord)) {
             return false;
         }
 
@@ -124,7 +124,7 @@ final class ProgramsRelationManager extends RelationManager
             ->modifyQueryUsing(fn ($query) => $query->with(['program', 'tier']))
             ->headerActions([
                 CreateAction::make()
-                    ->authorize(fn (): bool => FilamentPermission::hasAbility('affiliate.update'))
+                    ->authorize(fn (): bool => FilamentGate::allows('update', $this->getOwnerRecord()))
                     ->using(function (array $data): AffiliateProgramMembership {
                         $membership = app(MembershipAdministration::class)->create((string) $this->getOwnerRecord()->getKey(), (string) $data['program_id'], $data);
 
@@ -136,7 +136,7 @@ final class ProgramsRelationManager extends RelationManager
                     ->label('Approve')
                     ->color('success')
                     ->icon('heroicon-o-check-circle')
-                    ->authorize(fn (): bool => FilamentPermission::hasAbility('affiliate.update'))
+                    ->authorize(fn (): bool => FilamentGate::allows('update', $this->getOwnerRecord()))
                     ->visible(fn (AffiliateProgramMembership $record): bool => $record->status === MembershipStatus::Pending)
                     ->action(function (AffiliateProgramMembership $record): void {
                         $membershipId = $record->getKey();
@@ -155,7 +155,7 @@ final class ProgramsRelationManager extends RelationManager
                     ->label('Reject')
                     ->color('danger')
                     ->icon('heroicon-o-x-circle')
-                    ->authorize(fn (): bool => FilamentPermission::hasAbility('affiliate.update'))
+                    ->authorize(fn (): bool => FilamentGate::allows('update', $this->getOwnerRecord()))
                     ->visible(fn (AffiliateProgramMembership $record): bool => $record->status === MembershipStatus::Pending)
                     ->action(function (AffiliateProgramMembership $record): void {
                         $membershipId = $record->getKey();
@@ -171,20 +171,20 @@ final class ProgramsRelationManager extends RelationManager
                     }),
 
                 EditAction::make()
-                    ->authorize(fn (): bool => FilamentPermission::hasAbility('affiliate.update'))
+                    ->authorize(fn (): bool => FilamentGate::allows('update', $this->getOwnerRecord()))
                     ->using(function (AffiliateProgramMembership $record, array $data): AffiliateProgramMembership {
                         app(MembershipAdministration::class)->update((string) $record->getKey(), $data);
 
                         return $record->refresh();
                     }),
                 DeleteAction::make()
-                    ->authorize(fn (): bool => FilamentPermission::hasAbility('affiliate.update'))
+                    ->authorize(fn (): bool => FilamentGate::allows('update', $this->getOwnerRecord()))
                     ->action(fn (AffiliateProgramMembership $record) => app(MembershipAdministration::class)->delete((string) $record->getKey())),
             ])
             ->bulkActions([
                 BulkActionGroup::make([
                     DeleteBulkAction::make()
-                        ->authorize(fn (): bool => FilamentPermission::hasAbility('affiliate.update'))
+                        ->authorize(fn (): bool => FilamentGate::allows('update', $this->getOwnerRecord()))
                         ->action(function ($records): void {
                             foreach ($records as $record) {
                                 app(MembershipAdministration::class)->delete((string) $record->getKey());

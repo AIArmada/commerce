@@ -4,32 +4,36 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliates\Features\Upline\EntryPoints\Filament\Policies;
 
-use Illuminate\Foundation\Auth\User;
+use AIArmada\Affiliates\Features\Upline\Models\AffiliateUpline;
+use AIArmada\CommerceSupport\Policies\AuthorizesModelPermissions;
+use Illuminate\Contracts\Auth\Access\Authorizable;
 
 final class AffiliateUplinePolicy
 {
-    public function viewAny(User $user): bool
+    use AuthorizesModelPermissions;
+
+    public function viewAny(Authorizable $user): bool
     {
-        return $user->can('affiliate-upline.viewAny') || $user->can('affiliate.viewAny');
+        return $this->hasModelPermission($user, AffiliateUpline::class, 'viewAny');
     }
 
-    public function view(User $user, mixed $model): bool
+    public function view(Authorizable $user, AffiliateUpline $upline): bool
     {
-        return $user->can('affiliate-upline.view') || $user->can('affiliate.view');
+        return $this->hasModelPermission($user, AffiliateUpline::class, 'view');
     }
 
-    public function create(User $user): bool
+    public function create(Authorizable $user): bool
     {
-        return $user->can('affiliate-upline.create') || $user->can('affiliate.create');
+        return false;
     }
 
-    public function update(User $user, mixed $model): bool
+    public function update(Authorizable $user, AffiliateUpline $upline): bool
     {
-        return $user->can('affiliate-upline.update') || $user->can('affiliate.update');
+        return false;
     }
 
-    public function delete(User $user, mixed $model): bool
+    public function delete(Authorizable $user, AffiliateUpline $upline): bool
     {
-        return $user->can('affiliate-upline.delete') || $user->can('affiliate.delete');
+        return false;
     }
 }

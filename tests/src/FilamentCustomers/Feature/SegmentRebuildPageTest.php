@@ -62,7 +62,7 @@ it('queues the real rebuild command with segment and owner options', function ()
     test()->actingAs($user);
 
     Gate::before(fn (mixed $authenticatedUser, string $ability): ?bool => $authenticatedUser?->is($user) === true
-        && in_array($ability, ['customers.segments.view', 'customers.segments.rebuild', 'customers.segments.update'], true)
+        && in_array($ability, ['segment.viewAny', 'segment.rebuild', 'segment.update'], true)
         ? true
         : null);
 
@@ -106,7 +106,7 @@ it('rebuild-all authorizes every scoped segment then queues one scoped command',
     test()->actingAs($user);
 
     Gate::before(fn (mixed $authenticatedUser, string $ability): ?bool => $authenticatedUser?->is($user) === true
-        && in_array($ability, ['customers.segments.view', 'customers.segments.rebuild', 'customers.segments.update'], true)
+        && in_array($ability, ['segment.viewAny', 'segment.rebuild', 'segment.update'], true)
         ? true
         : null);
 

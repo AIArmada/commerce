@@ -108,9 +108,9 @@ it('denies unknown abilities even for owners and admins', function (): void {
         ->and(fn () => $authorization->authorize($admin, $organization, 'organization.typo-ability'))
         ->toThrow(AuthorizationException::class);
 
-    expect(fn () => $authorization->authorize($creator, $organization, 'organization.transfer-ownership'))
+    expect(fn () => $authorization->authorize($creator, $organization, 'organization.transferOwnership'))
         ->not->toThrow(AuthorizationException::class)
-        ->and(fn () => $authorization->authorize($admin, $organization, 'organization.change-status'))
+        ->and(fn () => $authorization->authorize($admin, $organization, 'organization.changeStatus'))
         ->not->toThrow(AuthorizationException::class);
 });
 
@@ -371,7 +371,7 @@ it('rejects an organization actor with a colliding member primary key', function
     $impostor->setAttribute($impostor->getKeyName(), $creator->getKey());
     $impostor->exists = true;
 
-    expect(fn () => app(OrganizationAuthorization::class)->authorize($impostor, $organization, 'organization.manage-members'))
+    expect(fn () => app(OrganizationAuthorization::class)->authorize($impostor, $organization, 'organization.manageMembers'))
         ->toThrow(AuthorizationException::class)
         ->and(fn () => TransferOrganizationOwnershipAction::make()->handle($organization, $impostor, $target))
         ->toThrow(AuthorizationException::class);

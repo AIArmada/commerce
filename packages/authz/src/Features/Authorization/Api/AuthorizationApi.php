@@ -4,13 +4,10 @@ declare(strict_types=1);
 
 namespace AIArmada\Authz\Features\Authorization\Api;
 
-use Closure;
 use Illuminate\Contracts\Auth\Access\Authorizable;
 
 interface AuthorizationApi
 {
-    public function buildPermissionKeyUsing(Closure $callback): static;
-
     public function buildPermissionKey(string $subject, string $action): string;
 
     /** @return array<string, string> */

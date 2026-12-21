@@ -4,32 +4,52 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliates\Features\Identity\EntryPoints\Filament\Policies;
 
-use Illuminate\Foundation\Auth\User;
+use AIArmada\Affiliates\Features\Conversions\Api\ConversionHistoryReader;
+use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\Affiliates\Features\Payouts\Api\PayoutAccountingReader;
+use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayout;
+use AIArmada\CommerceSupport\Policies\AuthorizesModelPermissions;
+use Illuminate\Contracts\Auth\Access\Authorizable;
 
 final class AffiliatePolicy
 {
-    public function viewAny(User $user): bool
+    use AuthorizesModelPermissions;
+
+    public function viewAny(Authorizable $user): bool
     {
-        return $user->can('affiliate.viewAny');
+        return $this->hasModelPermission($user, Affiliate::class, 'viewAny');
     }
 
-    public function view(User $user, mixed $model): bool
+    public function view(Authorizable $user, Affiliate $affiliate): bool
     {
-        return $user->can('affiliate.view');
+        return $this->hasModelPermission($user, Affiliate::class, 'view');
     }
 
-    public function create(User $user): bool
+    public function create(Authorizable $user): bool
     {
-        return $user->can('affiliate.create');
+        return $this->hasModelPermission($user, Affiliate::class, 'create');
     }
 
-    public function update(User $user, mixed $model): bool
+    public function update(Authorizable $user, Affiliate $affiliate): bool
     {
-        return $user->can('affiliate.update');
+        return $this->hasModelPermission($user, Affiliate::class, 'update');
     }
 
-    public function delete(User $user, mixed $model): bool
+    public function delete(Authorizable $user, Affiliate $affiliate): bool
     {
-        return $user->can('affiliate.delete');
+        return $this->hasModelPermission($user, Affiliate::class, 'delete')
+            && ! app(ConversionHistoryReader::class)->hasAffiliateHistory((string) $affiliate->getKey(), spl_object_id($affiliate->getConnection()))
+            && ! app(PayoutAccountingReader::class)->hasAffiliateHistory((string) $affiliate->getKey(), spl_object_id($affiliate->getConnection()));
+    }
+
+    public function approve(Authorizable $user, Affiliate $affiliate): bool
+    {
+        return $this->hasModelPermission($user, Affiliate::class, 'approve');
+    }
+
+    public function payout(Authorizable $user): bool
+    {
+        return $this->hasModelPermission($user, Affiliate::class, 'payout')
+            || $this->hasModelPermission($user, AffiliatePayout::class, 'update');
     }
 }

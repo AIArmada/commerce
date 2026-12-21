@@ -35,7 +35,7 @@ attributes, including UUID identifiers. PostgreSQL case-insensitive literal sear
 
 ## Authorization
 
-Every resource gates access through `FilamentPermission` abilities:
+Every resource gates access through its model policy (`FilamentGate` / `PermissionKey::forModel`) abilities:
 
 | Resource | Ability prefix |
 |----------|----------------|
@@ -69,7 +69,7 @@ applications can relabel or add helper text when the selection powers a
 specific surface.
 
 The table is reorderable by `order_column`. Reordering is authorized with the
-same `person.update` ability as editing, using `FilamentPermission`, so only
+same `person.update` ability as editing, checked with `FilamentGate`, so only
 administrators who can curate people can change the order. Filter the table to
 **Featured** before dragging to keep the curated list in view; the reorder
 request persists the new positions through the Sortable APIs.

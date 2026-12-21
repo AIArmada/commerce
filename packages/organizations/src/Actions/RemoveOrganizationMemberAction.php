@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Organizations\Actions;
 
+use AIArmada\CommerceSupport\Authorization\PermissionKey;
 use AIArmada\Membership\Actions\RemoveMemberAction;
 use AIArmada\Membership\Support\LockedMembershipSubject;
 use AIArmada\Organizations\Authorization\OrganizationAuthorization;
@@ -23,7 +24,7 @@ final readonly class RemoveOrganizationMemberAction
         LockedMembershipSubject::run($organization, function (LockedMembershipSubject $locked) use ($actor, $member): void {
             $organization = $locked->subject();
             assert($organization instanceof Organization);
-            $this->authorization->authorize($actor, $organization, 'organization.manage-members');
+            $this->authorization->authorize($actor, $organization, PermissionKey::forModel(Organization::class, 'manageMembers'));
 
             $resolved = $organization->members()->whereKey($member->getKey())->first();
 

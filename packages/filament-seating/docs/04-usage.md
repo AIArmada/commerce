@@ -36,7 +36,7 @@ revalidate the record against the current owner scope.
 
 ## Authorization
 
-`SeatMapResource` gates access through `FilamentPermission` abilities under the
+`SeatMapResource` gates access through the `SeatMap` model policy under the
 `seat-map.*` prefix: `viewAny`, `view`, `create`, `update`, and `delete`.
 The overview widget and resource queries scope to the resolved owner and fail
 closed without an owner context.

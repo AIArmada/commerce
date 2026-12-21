@@ -74,4 +74,7 @@ Spatie's permission collection and Authz's wildcard and global role caches.
 
 ## Permission Keys Differ
 
-Check `authz.permissions.case` and `authz.permissions.separator`.
+Confirm custom checks use the canonical format owned by
+`AIArmada\CommerceSupport\Authorization\PermissionKey`: kebab-case subject,
+`.`, camelCase action (for example, `order-item.viewAny`). There is no
+separator, case, or custom-builder configuration.

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentProducts\Resources\ProductResource\Tables;
 
-use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\FilamentProducts\Actions\DeleteCatalogBulkAction;
@@ -149,7 +149,7 @@ class ProductsTable
                     ->label('Import')
                     ->icon('heroicon-o-arrow-up-tray')
                     ->color('info')
-                    ->authorize(fn (): bool => FilamentPermission::hasAnyAbility(['product.create', 'product.update']))
+                    ->authorize(fn (): bool => FilamentGate::allowsAny(['create', 'updateAny'], Product::class))
                     ->form([
                         Forms\Components\FileUpload::make('csv_file')
                             ->label('CSV File')
@@ -172,15 +172,15 @@ class ProductsTable
                     ])
                     ->action(function (array $data): void {
                         self::importProducts($data, static fn (?Product $product): bool => $product === null
-                            ? FilamentPermission::hasAbility('product.create')
-                            : FilamentPermission::hasAbility('product.update') && (auth()->user()?->can('update', $product) ?? false));
+                            ? FilamentGate::allows('create', Product::class)
+                            : FilamentGate::allows('update', $product));
                     }),
 
                 Action::make('export')
                     ->label('Export')
                     ->icon('heroicon-o-arrow-down-tray')
                     ->color('success')
-                    ->authorize(fn (): bool => FilamentPermission::hasAnyAbility(['product.viewAny']))
+                    ->authorize(fn (): bool => FilamentGate::allows('viewAny', Product::class))
                     ->form([
                         Forms\Components\CheckboxList::make('fields')
                             ->label('Select Fields to Export')
@@ -225,7 +225,7 @@ class ProductsTable
                     ->label('Download CSV Template')
                     ->icon('heroicon-o-document-arrow-down')
                     ->color('gray')
-                    ->authorize(fn (): bool => FilamentPermission::hasAnyAbility(['product.create']))
+                    ->authorize(fn (): bool => FilamentGate::allows('create', Product::class))
                     ->action(function () {
                         return self::downloadTemplate();
                     }),
@@ -267,7 +267,7 @@ class ProductsTable
                 Action::make('duplicate')
                     ->label('Duplicate')
                     ->icon('heroicon-o-document-duplicate')
-                    ->authorize(fn (Product $record): bool => auth()->user()?->can('duplicate', $record) ?? false)
+                    ->authorize(fn (Product $record): bool => FilamentGate::allows('duplicate', $record))
                     ->action(function (Product $record) {
                         try {
                             $newProduct = app(DuplicateProduct::class)->execute($record);
@@ -286,12 +286,12 @@ class ProductsTable
             ->bulkActions([
                 BulkActionGroup::make([
                     DeleteCatalogBulkAction::make()
-                        ->authorize(fn (): bool => FilamentPermission::hasAbility('product.delete')),
+                        ->authorize(fn (): bool => FilamentGate::allows('deleteAny', Product::class)),
                     BulkAction::make('activate')
                         ->label('Activate')
                         ->icon('heroicon-o-check-circle')
                         ->requiresConfirmation()
-                        ->authorize(fn (): bool => auth()->user()?->can('updateAny', Product::class) ?? false)
+                        ->authorize(fn (): bool => FilamentGate::allows('updateAny', Product::class))
                         ->authorizeIndividualRecords('update')
                         ->action(function (Collection $records): void {
                             $records->each(function (Product $record): void {
@@ -302,7 +302,7 @@ class ProductsTable
                         ->label('Set to Draft')
                         ->icon('heroicon-o-pencil')
                         ->requiresConfirmation()
-                        ->authorize(fn (): bool => auth()->user()?->can('updateAny', Product::class) ?? false)
+                        ->authorize(fn (): bool => FilamentGate::allows('updateAny', Product::class))
                         ->authorizeIndividualRecords('update')
                         ->action(function (Collection $records): void {
                             $records->each(function (Product $record): void {
@@ -314,7 +314,7 @@ class ProductsTable
                         ->label('Update Price')
                         ->icon('heroicon-o-currency-dollar')
                         ->color('success')
-                        ->authorize(fn (): bool => FilamentPermission::hasAbility('product.update'))
+                        ->authorize(fn (): bool => FilamentGate::allows('updateAny', Product::class))
                         ->form([
                             Forms\Components\Radio::make('price_action')
                                 ->label('Action')
@@ -359,7 +359,7 @@ class ProductsTable
                     BulkAction::make('update_visibility')
                         ->label('Change Visibility')
                         ->icon('heroicon-o-eye')
-                        ->authorize(fn (): bool => FilamentPermission::hasAbility('product.update'))
+                        ->authorize(fn (): bool => FilamentGate::allows('updateAny', Product::class))
                         ->form([
                             Forms\Components\Select::make('visibility')
                                 ->label('New Visibility')
@@ -381,7 +381,7 @@ class ProductsTable
                         ->label('Assign Categories')
                         ->icon('heroicon-o-folder')
                         ->color('info')
-                        ->authorize(fn (): bool => FilamentPermission::hasAbility('product.update'))
+                        ->authorize(fn (): bool => FilamentGate::allows('updateAny', Product::class))
                         ->form([
                             Forms\Components\Select::make('categories')
                                 ->label('Categories')

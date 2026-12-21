@@ -10,8 +10,9 @@ use AIArmada\Affiliates\Features\Commissions\Api\PerformanceBonusCalculation;
 use AIArmada\Affiliates\Features\Conversions\Api\PerformanceBonusPosting;
 use AIArmada\Affiliates\Features\Conversions\Api\PerformanceBonusQueries;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
+use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Support\BonusMonth;
-use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Support\MoneyNormalizer;
 use BackedEnum;
@@ -69,7 +70,7 @@ final class PerformanceBonusesPage extends Page implements HasForms, HasTable
 
     public static function canAccess(): bool
     {
-        return FilamentPermission::hasAnyAbility(['affiliate.payout', 'affiliates.payout.update']);
+        return FilamentGate::allows('payout', Affiliate::class);
     }
 
     public static function shouldRegisterNavigation(): bool

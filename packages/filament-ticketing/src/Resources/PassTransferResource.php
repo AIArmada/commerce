@@ -5,14 +5,12 @@ declare(strict_types=1);
 namespace AIArmada\FilamentTicketing\Resources;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
-use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\Ticketing\Features\Passes\Models\PassTransfer;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 final class PassTransferResource extends Resource
@@ -20,31 +18,6 @@ final class PassTransferResource extends Resource
     protected static ?string $model = PassTransfer::class;
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-arrow-path';
-
-    public static function canViewAny(): bool
-    {
-        return FilamentPermission::hasAbility('pass-transfer.viewAny');
-    }
-
-    public static function canView(Model $record): bool
-    {
-        return FilamentPermission::hasAbility('pass-transfer.view') && OwnerUiScope::canAccessRecord($record);
-    }
-
-    public static function canCreate(): bool
-    {
-        return FilamentPermission::hasAbility('pass-transfer.create') && OwnerUiScope::canCreate(PassTransfer::class);
-    }
-
-    public static function canEdit(Model $record): bool
-    {
-        return FilamentPermission::hasAbility('pass-transfer.update') && OwnerUiScope::canMutateRecord($record);
-    }
-
-    public static function canDelete(Model $record): bool
-    {
-        return FilamentPermission::hasAbility('pass-transfer.delete') && OwnerUiScope::canMutateRecord($record);
-    }
 
     public static function shouldRegisterNavigation(): bool
     {

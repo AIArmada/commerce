@@ -4,20 +4,23 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentJnt\Policies;
 
+use AIArmada\CommerceSupport\Policies\AuthorizesModelPermissions;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\Jnt\Features\Tracking\Models\JntWebhookLog;
 use Illuminate\Contracts\Auth\Access\Authorizable;
 
 final class JntWebhookLogPolicy
 {
+    use AuthorizesModelPermissions;
+
     public function viewAny(Authorizable $user): bool
     {
-        return $user->can('jnt-webhook-log.viewAny') && OwnerUiScope::canCreate(JntWebhookLog::class);
+        return $this->hasModelPermission($user, JntWebhookLog::class, 'viewAny') && OwnerUiScope::canCreate(JntWebhookLog::class);
     }
 
     public function view(Authorizable $user, JntWebhookLog $log): bool
     {
-        return $user->can('jnt-webhook-log.view') && OwnerUiScope::canAccessRecord($log);
+        return $this->hasModelPermission($user, JntWebhookLog::class, 'view') && OwnerUiScope::canAccessRecord($log);
     }
 
     public function create(Authorizable $user): bool

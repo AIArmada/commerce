@@ -7,7 +7,6 @@ namespace AIArmada\FilamentAffiliates\Features\Upline\EntryPoints\Filament\Resou
 use AIArmada\Affiliates\Contracts\MerchantIdentity;
 use AIArmada\Affiliates\Features\Upline\Api\RankAdministration;
 use AIArmada\Affiliates\Features\Upline\Models\AffiliateRank;
-use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerUniqueRule;
 use AIArmada\FilamentAffiliates\Features\Upline\EntryPoints\Filament\Resources\AffiliateRankResource\Pages\CreateAffiliateRank;
@@ -48,31 +47,6 @@ final class AffiliateRankResource extends Resource
     protected static ?string $modelLabel = 'Affiliate Rank';
 
     protected static ?string $pluralModelLabel = 'Affiliate Ranks';
-
-    public static function canViewAny(): bool
-    {
-        return FilamentPermission::hasAbility('affiliate.viewAny');
-    }
-
-    public static function canView(Model $record): bool
-    {
-        return FilamentPermission::hasAbility('affiliate.view');
-    }
-
-    public static function canCreate(): bool
-    {
-        return FilamentPermission::hasAbility('affiliate.create');
-    }
-
-    public static function canEdit(Model $record): bool
-    {
-        return FilamentPermission::hasAbility('affiliate.update');
-    }
-
-    public static function canDelete(Model $record): bool
-    {
-        return FilamentPermission::hasAbility('affiliate.delete');
-    }
 
     public static function shouldRegisterNavigation(): bool
     {

@@ -25,10 +25,6 @@ The shipped `config/authz.php` top-level keys, with their default values:
     'name_column' => 'name',
 ],
 'wildcard_permissions' => true,
-'permissions' => [
-    'separator' => '.',
-    'case' => 'camel',
-],
 'custom_permissions' => [],
 'sync' => [
     'permissions' => [],
@@ -50,10 +46,14 @@ The `authz.guards` list is the shared default consumed by core commands and the 
 `authz.sync` (`permissions`, `roles`) is the declaration set reconciled by
 `php artisan authz:sync`. Both ship empty.
 
-The `authz.permissions.separator` value must be exactly one non-alphanumeric
-character. The service provider rejects invalid values during application boot.
-The `authz.permissions.case` value must be one of `snake`, `kebab`, `camel`,
-`pascal`, `upper_snake`, or `lower`; unknown values throw during boot.
+Permission keys always use the canonical format owned by
+`AIArmada\CommerceSupport\Authorization\PermissionKey`: kebab-case subject,
+`.`, camelCase action (for example, `OrderItem` + `viewAny` →
+`order-item.viewAny`). There is no separator or case configuration.
+Capabilities registered in `PermissionCatalog` are merged into
+`Authz::getCustomPermissions()` (host `authz.custom_permissions` labels win
+for the same key), and catalog permission names are merged into
+`authz:sync` alongside `authz.sync.permissions`.
 When `authz.scopes.enabled` is true, `permission.teams` must also be enabled;
 the provider rejects that incompatible configuration during boot.
 

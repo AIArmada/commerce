@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentTax\Widgets;
 
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\Tax\Models\TaxRate;
 use AIArmada\Tax\Models\TaxZone;
 use Filament\Facades\Filament;
 use Filament\Widgets\Widget;
@@ -26,8 +28,8 @@ final class ZoneCoverageWidget extends Widget
         $actor = Filament::auth()->user();
 
         return $actor !== null
-            && $actor->can('tax.zones.view')
-            && $actor->can('tax.rates.view');
+            && FilamentGate::allowsFor($actor, 'viewAny', TaxZone::class)
+            && FilamentGate::allowsFor($actor, 'viewAny', TaxRate::class);
     }
 
     /**

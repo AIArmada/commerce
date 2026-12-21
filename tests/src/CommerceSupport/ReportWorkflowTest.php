@@ -106,7 +106,7 @@ it('ignores the owning user passed to notification preference mass assignment', 
 
 it('transitions reports through an authorized action', function (): void {
     $reviewer = User::factory()->create();
-    Gate::define('commerce-support.review-report', static fn (User $user, Report $report): bool => $user->is($reviewer));
+    Gate::define('commerce-support.transitionReport', static fn (User $user, Report $report): bool => $user->is($reviewer));
 
     $report = new Report(['report_type' => 'spam', 'title' => 't']);
     $report->reportable()->associate($reviewer);
@@ -137,7 +137,7 @@ it('transitions reports through an authorized action', function (): void {
 it('rejects unauthorized review and preserves the first terminal transition', function (): void {
     $reviewer = User::factory()->create();
     $unauthorized = User::factory()->create();
-    Gate::define('commerce-support.review-report', static fn (User $user, Report $report): bool => $user->is($reviewer));
+    Gate::define('commerce-support.transitionReport', static fn (User $user, Report $report): bool => $user->is($reviewer));
 
     $report = new Report(['report_type' => 'spam']);
     $report->reportable()->associate($reviewer);
@@ -159,7 +159,7 @@ it('rejects unauthorized review and preserves the first terminal transition', fu
 
 it('reopens a report without erasing the original terminal timestamp', function (): void {
     $reviewer = User::factory()->create();
-    Gate::define('commerce-support.review-report', static fn (User $user, Report $report): bool => $user->is($reviewer));
+    Gate::define('commerce-support.transitionReport', static fn (User $user, Report $report): bool => $user->is($reviewer));
 
     $report = new Report(['report_type' => 'spam']);
     $report->reportable()->associate($reviewer);
@@ -185,7 +185,7 @@ class HostWorkflowReport extends Report {}
 it('uses the host report model for creation and authorized transitions', function (): void {
     app()->bind(Report::class, HostWorkflowReport::class);
     $reviewer = User::factory()->create();
-    Gate::define('commerce-support.review-report', static fn (User $user, Report $report): bool => $user->is($reviewer) && $report instanceof HostWorkflowReport);
+    Gate::define('commerce-support.transitionReport', static fn (User $user, Report $report): bool => $user->is($reviewer) && $report instanceof HostWorkflowReport);
 
     $report = app(CreateReport::class)->execute($reviewer, $reviewer, ['report_type' => 'spam']);
 
@@ -198,13 +198,13 @@ it('updates report content and actor associations only through the authorized wr
     $reviewer = User::factory()->create();
     $reporter = User::factory()->create();
     $outsider = User::factory()->create();
-    Gate::define('commerce-support.review-report', static fn (User $user, Report $report): bool => $user->is($reviewer));
+    Gate::define('commerce-support.updateReport', static fn (User $user, Report $report): bool => $user->is($reviewer));
     $report = app(CreateReport::class)->execute($reviewer, $reporter, ['report_type' => 'spam'], reporterFingerprint: 'fingerprint');
     $id = (string) $report->getKey();
 
     expect(fn () => app(UpdateReport::class)->execute($id, $outsider, $reporter, null, ['report_type' => 'other']))->toThrow(AuthorizationException::class);
 
-    Gate::define('commerce-support.delete-report', static fn (User $user, Report $report): bool => $user->is($reviewer));
+    Gate::define('commerce-support.deleteReport', static fn (User $user, Report $report): bool => $user->is($reviewer));
 
     $updated = app(UpdateReport::class)->execute($id, $reviewer, $reporter, null, ['report_type' => 'other', 'status' => 'resolved']);
 
@@ -226,8 +226,9 @@ it('requires deletion authorization independently of review permission and rolls
     $ids = [(string) $first->getKey(), (string) $second->getKey()];
     sort($ids, SORT_STRING);
 
-    Gate::define('commerce-support.review-report', static fn (User $user, Report $report): bool => true);
-    Gate::define('commerce-support.delete-report', static fn (User $user, Report $report): bool => $user->is($actor) && (string) $report->getKey() === $ids[0]);
+    Gate::define('commerce-support.transitionReport', static fn (User $user, Report $report): bool => true);
+    Gate::define('commerce-support.updateReport', static fn (User $user, Report $report): bool => true);
+    Gate::define('commerce-support.deleteReport', static fn (User $user, Report $report): bool => $user->is($actor) && (string) $report->getKey() === $ids[0]);
 
     $delete = app(DeleteReports::class);
     $deleting = 0;
@@ -241,7 +242,7 @@ it('requires deletion authorization independently of review permission and rolls
         ->and(Report::query()->whereKey($ids)->count())->toBe(2)
         ->and($deleting)->toBe(0);
 
-    Gate::define('commerce-support.delete-report', static fn (User $user, Report $report): bool => $user->is($actor));
+    Gate::define('commerce-support.deleteReport', static fn (User $user, Report $report): bool => $user->is($actor));
 
     expect($delete->execute($ids, $actor))->toBe(2);
 });
@@ -256,7 +257,7 @@ it('serializes overlapping report deletion batches on PostgreSQL with persisted 
         $actor = User::factory()->create();
         $actor->setConnection($actor->getConnection()->getName());
         $actorId = (string) $actor->getKey();
-        Gate::define('commerce-support.delete-report', static fn (User $user, Report $report): bool => (string) $user->getKey() === $actorId);
+        Gate::define('commerce-support.deleteReport', static fn (User $user, Report $report): bool => (string) $user->getKey() === $actorId);
         $create = app(CreateReport::class);
         $delete = app(DeleteReports::class);
         $first = $create->execute($actor, $actor, ['report_type' => 'spam']);
@@ -279,7 +280,7 @@ it('serializes overlapping report deletion batches on PostgreSQL with persisted 
 it('avoids transactions for invalid ids and reads a single locked batch once', function (): void {
     $actor = User::factory()->create();
     $report = app(CreateReport::class)->execute($actor, $actor, ['report_type' => 'spam']);
-    Gate::define('commerce-support.delete-report', static fn (User $user, Report $record): bool => $user->is($actor));
+    Gate::define('commerce-support.deleteReport', static fn (User $user, Report $record): bool => $user->is($actor));
     $delete = app(DeleteReports::class);
     $connection = $report->getConnection();
     $transactions = 0;
@@ -315,7 +316,7 @@ it('authorizes every report across multiple chunks before firing deletion events
     }
 
     sort($ids, SORT_STRING);
-    Gate::define('commerce-support.delete-report', static fn (User $user, Report $report): bool => $user->is($actor) && (string) $report->getKey() !== $ids[100]);
+    Gate::define('commerce-support.deleteReport', static fn (User $user, Report $report): bool => $user->is($actor) && (string) $report->getKey() !== $ids[100]);
     $deleting = 0;
     Event::listen('eloquent.deleting: ' . Report::class, static function () use (&$deleting): void {
         $deleting++;
@@ -326,7 +327,7 @@ it('authorizes every report across multiple chunks before firing deletion events
         ->and($deleting)->toBe(0)
         ->and(Report::query()->whereKey($ids)->count())->toBe(101);
 
-    Gate::define('commerce-support.delete-report', static fn (User $user, Report $report): bool => $user->is($actor));
+    Gate::define('commerce-support.deleteReport', static fn (User $user, Report $report): bool => $user->is($actor));
     expect($delete->execute($ids, $actor))->toBe(101)
         ->and($deleting)->toBe(101)
         ->and(Report::query()->whereKey($ids)->exists())->toBeFalse();

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Products;
 
+use AIArmada\CommerceSupport\Authorization\PermissionCatalog;
 use AIArmada\Products\Actions\GenerateVariantMatrix;
 use AIArmada\Products\Contracts\CompositeCapacityResolverInterface;
 use AIArmada\Products\Contracts\VariantGeneratorInterface;
@@ -57,6 +58,13 @@ final class ProductsServiceProvider extends PackageServiceProvider
     {
         Relation::morphMap((array) config('products.composite_buyable_types', []));
         $this->registerPolicies();
+    }
+
+    public function packageBooted(): void
+    {
+        if ($this->app->bound(PermissionCatalog::class)) {
+            $this->app->make(PermissionCatalog::class)->registerModelActions(Product::class, ['updateAny', 'duplicate']);
+        }
     }
 
     protected function registerPolicies(): void

@@ -31,9 +31,9 @@ it('executes approve and reject record actions', function (): void {
         'password' => 'secret',
     ]);
 
-    Permission::create(['name' => 'affiliates.fraud.update', 'guard_name' => 'web']);
+    Permission::create(['name' => 'affiliate-fraud-signal.update', 'guard_name' => 'web']);
 
-    $user->givePermissionTo('affiliates.fraud.update');
+    $user->givePermissionTo('affiliate-fraud-signal.update');
 
     $this->actingAs($user);
 
@@ -107,16 +107,16 @@ it('executes approve and reject record actions', function (): void {
         ->and($conversion->status->equals(RejectedConversion::class))->toBeTrue();
 });
 
-it('executes fraud review actions when user only has affiliate.approve permission', function (): void {
+it('executes fraud review actions when user has the canonical fraud update permission', function (): void {
     $user = User::create([
         'name' => 'Fraud Approver Only',
         'email' => 'fraud-approver-only@example.com',
         'password' => 'secret',
     ]);
 
-    Permission::create(['name' => 'affiliate.approve', 'guard_name' => 'web']);
+    Permission::create(['name' => 'affiliate-fraud-signal.update', 'guard_name' => 'web']);
 
-    $user->givePermissionTo('affiliate.approve');
+    $user->givePermissionTo('affiliate-fraud-signal.update');
 
     $this->actingAs($user);
 
@@ -160,9 +160,9 @@ it('executes bulk approve and bulk reject actions', function (): void {
         'password' => 'secret',
     ]);
 
-    Permission::create(['name' => 'affiliates.fraud.update', 'guard_name' => 'web']);
+    Permission::create(['name' => 'affiliate-fraud-signal.update', 'guard_name' => 'web']);
 
-    $user->givePermissionTo('affiliates.fraud.update');
+    $user->givePermissionTo('affiliate-fraud-signal.update');
 
     $this->actingAs($user);
 
@@ -248,9 +248,9 @@ it('executes hardened advanced bulk fraud review action', function (): void {
         'password' => 'secret',
     ]);
 
-    Permission::create(['name' => 'affiliates.fraud.update', 'guard_name' => 'web']);
+    Permission::create(['name' => 'affiliate-fraud-signal.update', 'guard_name' => 'web']);
 
-    $user->givePermissionTo('affiliates.fraud.update');
+    $user->givePermissionTo('affiliate-fraud-signal.update');
 
     $this->actingAs($user);
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Organizations\Actions;
 
+use AIArmada\CommerceSupport\Authorization\PermissionKey;
 use AIArmada\Membership\Actions\TransferOwnershipAction;
 use AIArmada\Membership\Support\LockedMembershipSubject;
 use AIArmada\Organizations\Authorization\OrganizationAuthorization;
@@ -27,7 +28,7 @@ final class TransferOrganizationOwnershipAction
         return LockedMembershipSubject::run($organization, function (LockedMembershipSubject $locked) use ($actor, $newOwner): Organization {
             $organization = $locked->subject();
             assert($organization instanceof Organization);
-            $this->authorization->authorize($actor, $organization, 'organization.transfer-ownership');
+            $this->authorization->authorize($actor, $organization, PermissionKey::forModel(Organization::class, 'transferOwnership'));
             $this->transferOwnership->handle($locked, $actor, $newOwner);
 
             if (! $actor->is($newOwner)) {

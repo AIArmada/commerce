@@ -24,7 +24,7 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 beforeEach(function (): void {
     NavigationConfigurator::reset();
     config()->set('filament-commerce-support.navigation.enabled', true);
-    config()->set('filament-commerce-support.navigation.permission', 'manage-commerce-navigation');
+    config()->set('filament-commerce-support.navigation.permission', 'commerce-navigation.manage');
     config()->set('commerce-support.filament.navigation', [
         'enabled' => true,
         'groups' => [],
@@ -38,7 +38,7 @@ beforeEach(function (): void {
         'password' => 'secret',
     ]);
 
-    Gate::define('manage-commerce-navigation', fn (): bool => true);
+    Gate::define('commerce-navigation.manage', fn (): bool => true);
     Filament::auth()->login($user);
 });
 

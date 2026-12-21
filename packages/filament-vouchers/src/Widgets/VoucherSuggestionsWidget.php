@@ -6,8 +6,8 @@ namespace AIArmada\FilamentVouchers\Widgets;
 
 use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot as Cart;
 use AIArmada\Cart\Runtime\CartInstanceManager;
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRecordOwnerContext;
-use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
@@ -50,7 +50,7 @@ final class VoucherSuggestionsWidget extends Widget
             return Gate::allows('viewAny', Cart::class);
         }
 
-        return FilamentPermission::hasAbility('voucher.apply');
+        return FilamentGate::allows('apply', Voucher::class);
     }
 
     use VerifiesRecordOwnerContext;

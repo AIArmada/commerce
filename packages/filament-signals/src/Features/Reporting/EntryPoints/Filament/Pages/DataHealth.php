@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages;
 
-use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\FilamentSignals\Features\Reporting\Support\DashboardScope;
+use AIArmada\Signals\Authorization\SignalPermission;
 use AIArmada\Signals\Features\Ingestion\Api\IngestionHealthRead;
 use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
 use BackedEnum;
@@ -29,7 +30,7 @@ final class DataHealth extends Page
 
     public static function canAccess(): bool
     {
-        return (bool) config('filament-signals.features.data_health', true) && FilamentPermission::hasAbility('signal-report.view');
+        return (bool) config('filament-signals.features.data_health', true) && FilamentGate::allows(SignalPermission::ReportView);
     }
 
     public static function getNavigationGroup(): ?string

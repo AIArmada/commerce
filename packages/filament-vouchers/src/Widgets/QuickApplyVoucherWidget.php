@@ -6,11 +6,12 @@ namespace AIArmada\FilamentVouchers\Widgets;
 
 use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot as Cart;
 use AIArmada\Cart\Runtime\CartInstanceManager;
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRecordOwnerContext;
-use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\FilamentVouchers\Support\CartSnapshotAccess;
 use AIArmada\Vouchers\Exceptions\VoucherException;
 use AIArmada\Vouchers\Features\CartIntegration\Api\CartVoucherApplicator;
+use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use Filament\Actions\Action;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Concerns\InteractsWithForms;
@@ -41,7 +42,7 @@ final class QuickApplyVoucherWidget extends Widget implements HasForms
             return Gate::allows('viewAny', Cart::class);
         }
 
-        return FilamentPermission::hasAbility('voucher.apply');
+        return FilamentGate::allows('apply', Voucher::class);
     }
 
     use InteractsWithForms;

@@ -6,6 +6,7 @@ use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\Signals\SignalsTransactionTestCase;
 use AIArmada\CommerceSupport\Persistence\OwnerFilesystem;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Signals\Authorization\SignalPermission;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalSubject;
 use AIArmada\Signals\Features\Ingestion\Actions\PruneSignalTelemetry;
@@ -66,8 +67,8 @@ it('fences a stale export worker whose lease was stolen and cleans its artifact 
     $property = TrackedProperty::query()->create(['name' => 'W4A Stale', 'slug' => 'w4a-stale', 'currency' => 'MYR']);
     $user = User::query()->firstOrFail();
     w4aSeedEvents($property->id);
-    Gate::define('signal-report.view', static fn (): bool => true);
-    Gate::define('signal-report.export', static fn (): bool => true);
+    Gate::define(SignalPermission::ReportView, static fn (): bool => true);
+    Gate::define(SignalPermission::ReportExport, static fn (): bool => true);
     $exportId = w4aExport($user, $property->id, 'json');
 
     $real = app(AnalyticsRead::class);
@@ -178,8 +179,8 @@ it('deletes processing exports on subject erasure so late publication cannot lan
     $property = TrackedProperty::query()->create(['name' => 'W4A Erase', 'slug' => 'w4a-erase', 'currency' => 'MYR']);
     $user = User::query()->firstOrFail();
     config()->set('signals.http.exports_enabled', true);
-    Gate::define('signal-report.view', static fn (): bool => true);
-    Gate::define('signal-report.export', static fn (): bool => true);
+    Gate::define(SignalPermission::ReportView, static fn (): bool => true);
+    Gate::define(SignalPermission::ReportExport, static fn (): bool => true);
     app(ManageSignalConsent::class)->grant($property->id, 'w4a-subject', ['analytics'], CarbonImmutable::now()->addDay());
     $exportId = w4aExport($user, $property->id, 'json');
     $token = (string) Str::uuid7();
@@ -209,8 +210,8 @@ it('rejects publishing an export whose lease expired and retires its artifact fo
     $property = TrackedProperty::query()->create(['name' => 'W4A Lease Expiry', 'slug' => 'w4a-lease-expiry', 'currency' => 'MYR']);
     $user = User::query()->firstOrFail();
     w4aSeedEvents($property->id);
-    Gate::define('signal-report.view', static fn (): bool => true);
-    Gate::define('signal-report.export', static fn (): bool => true);
+    Gate::define(SignalPermission::ReportView, static fn (): bool => true);
+    Gate::define(SignalPermission::ReportExport, static fn (): bool => true);
     $exportId = w4aExport($user, $property->id, 'json');
     $real = app(AnalyticsRead::class);
     $fake = new class($real, $exportId) implements AnalyticsRead
@@ -265,8 +266,8 @@ it('streams encrypted csv and json downloads and enforces requester and expiry',
     $property = TrackedProperty::query()->create(['name' => 'W4A Stream', 'slug' => 'w4a-stream', 'currency' => 'MYR']);
     $user = User::query()->firstOrFail();
     config()->set('signals.http.exports_enabled', true);
-    Gate::define('signal-report.view', static fn (): bool => true);
-    Gate::define('signal-report.export', static fn (): bool => true);
+    Gate::define(SignalPermission::ReportView, static fn (): bool => true);
+    Gate::define(SignalPermission::ReportExport, static fn (): bool => true);
     w4aSeedEvents($property->id);
     $csvId = w4aExport($user, $property->id, 'csv');
     $jsonId = w4aExport($user, $property->id, 'json');
@@ -358,8 +359,8 @@ it('accounts encrypted export bytes using exact UTF-8 byte lengths', function ()
     $property = TrackedProperty::query()->create(['name' => 'W4A UTF8', 'slug' => 'w4a-utf8', 'currency' => 'MYR']);
     $user = User::query()->firstOrFail();
     config()->set('signals.http.exports_enabled', true);
-    Gate::define('signal-report.view', static fn (): bool => true);
-    Gate::define('signal-report.export', static fn (): bool => true);
+    Gate::define(SignalPermission::ReportView, static fn (): bool => true);
+    Gate::define(SignalPermission::ReportExport, static fn (): bool => true);
     $path = '/katalog/كافتيريا-咖啡馆-🚀';
     SignalEvent::query()->create([
         'tracked_property_id' => $property->id,
@@ -569,8 +570,8 @@ it('keeps the export row and encrypted file when consent withdrawal rolls back',
     $property = TrackedProperty::query()->create(['name' => 'W4A Rollback', 'slug' => 'w4a-rollback', 'currency' => 'MYR']);
     $user = User::query()->firstOrFail();
     config()->set('signals.http.exports_enabled', true);
-    Gate::define('signal-report.view', static fn (): bool => true);
-    Gate::define('signal-report.export', static fn (): bool => true);
+    Gate::define(SignalPermission::ReportView, static fn (): bool => true);
+    Gate::define(SignalPermission::ReportExport, static fn (): bool => true);
     app(ManageSignalConsent::class)->grant($property->id, 'w4a-rollback-subject', ['analytics'], CarbonImmutable::now()->addDay());
     w4aSeedEvents($property->id);
     $exportId = w4aExport($user, $property->id, 'json');
@@ -598,8 +599,8 @@ it('blocks downloads after withdrawal removes the export record', function (): v
     $property = TrackedProperty::query()->create(['name' => 'W4A Leftover', 'slug' => 'w4a-leftover', 'currency' => 'MYR']);
     $user = User::query()->firstOrFail();
     config()->set('signals.http.exports_enabled', true);
-    Gate::define('signal-report.view', static fn (): bool => true);
-    Gate::define('signal-report.export', static fn (): bool => true);
+    Gate::define(SignalPermission::ReportView, static fn (): bool => true);
+    Gate::define(SignalPermission::ReportExport, static fn (): bool => true);
     app(ManageSignalConsent::class)->grant($property->id, 'w4a-leftover-subject', ['analytics'], CarbonImmutable::now()->addDay());
     w4aSeedEvents($property->id);
     $exportId = w4aExport($user, $property->id, 'json');
@@ -638,8 +639,8 @@ it('rejects signal_inbox rows without occurred_at', function (): void {
 it('leaves untracked files alone and deletes tracked artifacts at autocommit', function (): void {
     $property = TrackedProperty::query()->create(['name' => 'W4A Artifact', 'slug' => 'w4a-artifact', 'currency' => 'MYR']);
     $user = User::query()->firstOrFail();
-    Gate::define('signal-report.view', static fn (): bool => true);
-    Gate::define('signal-report.export', static fn (): bool => true);
+    Gate::define(SignalPermission::ReportView, static fn (): bool => true);
+    Gate::define(SignalPermission::ReportExport, static fn (): bool => true);
     w4aSeedEvents($property->id);
     $exportId = w4aExport($user, $property->id, 'json');
     expect(app(ProcessReportExports::class)->run()['ready'])->toBe(1);
@@ -680,8 +681,8 @@ it('leaves untracked files alone and deletes tracked artifacts at autocommit', f
 it('fails closed for processing and cleanup inside an enclosing transaction', function (): void {
     $property = TrackedProperty::query()->create(['name' => 'W4A Tx Guard', 'slug' => 'w4a-tx-guard', 'currency' => 'MYR']);
     $user = User::query()->firstOrFail();
-    Gate::define('signal-report.view', static fn (): bool => true);
-    Gate::define('signal-report.export', static fn (): bool => true);
+    Gate::define(SignalPermission::ReportView, static fn (): bool => true);
+    Gate::define(SignalPermission::ReportExport, static fn (): bool => true);
     w4aSeedEvents($property->id);
     $exportId = w4aExport($user, $property->id, 'json');
     $owner = OwnerContext::resolve();

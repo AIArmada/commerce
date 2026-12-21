@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Affiliates;
 
+use AIArmada\Affiliates\Authorization\AffiliatePermission;
 use AIArmada\Affiliates\Cart\AffiliateDiscountConditionProvider;
 use AIArmada\Affiliates\Contracts\AffiliateWebhookTransport;
 use AIArmada\Affiliates\Contracts\CreativeAssetFilesystem;
@@ -30,12 +31,16 @@ use AIArmada\Affiliates\Features\Attribution\EntryPoints\Listeners\VoucherIntegr
 use AIArmada\Affiliates\Features\Attribution\EntryPoints\Middleware\CaptureAffiliateReferralFromPath;
 use AIArmada\Affiliates\Features\Attribution\EntryPoints\Middleware\HydratePublicAffiliateReferralContext;
 use AIArmada\Affiliates\Features\Attribution\EntryPoints\Middleware\TrackAffiliateCookie;
+use AIArmada\Affiliates\Features\Fraud\Models\AffiliateFraudSignal;
 use AIArmada\Affiliates\Features\Identity\EntryPoints\Listeners\AutoApproveOpenAffiliate;
 use AIArmada\Affiliates\Features\Identity\EntryPoints\Listeners\NotifyConversionRecorded;
 use AIArmada\Affiliates\Features\Identity\EntryPoints\Listeners\NotifyProgramJoined;
+use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayout;
 use AIArmada\Affiliates\Support\Integrations\CartBridge;
 use AIArmada\Cart\Conditions\ConditionProviderRegistry;
 use AIArmada\Cart\Runtime\ConditionProviderInterface;
+use AIArmada\CommerceSupport\Authorization\PermissionCatalog;
 use AIArmada\CommerceSupport\Support\SettingsMigrationPath;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Cookie\Middleware\EncryptCookies;
@@ -102,6 +107,14 @@ final class AffiliatesServiceProvider extends PackageServiceProvider
 
     public function packageBooted(): void
     {
+        if ($this->app->bound(PermissionCatalog::class)) {
+            $catalog = $this->app->make(PermissionCatalog::class);
+            $catalog->registerEnum(AffiliatePermission::class, 'Affiliates');
+            $catalog->registerModelActions(Affiliate::class, ['approve', 'payout']);
+            $catalog->registerModelActions(AffiliatePayout::class, ['export', 'deleteAny', 'forceDeleteAny', 'restoreAny', 'reorder']);
+            $catalog->registerModelActions(AffiliateFraudSignal::class, ['deleteAny', 'forceDeleteAny', 'restoreAny', 'reorder']);
+        }
+
         $this->loadRoutesFrom(__DIR__ . '/Features/Identity/Routes/api.php');
         $this->loadRoutesFrom(__DIR__ . '/Features/Programs/Routes/api.php');
 

@@ -16,7 +16,7 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 it('routes an authorized operator review through native claim history without a financial mutation', function (): void {
     $user = User::factory()->create();
     $this->actingAs($user);
-    Gate::define('affiliate.evidence.review', fn (User $actor): bool => $actor->is($user));
+    Gate::define('affiliate.reviewEvidence', fn (User $actor): bool => $actor->is($user));
 
     $actor = 'customer';
     $access = Mockery::mock(ConversionEvidenceClaimAccess::class);
@@ -58,14 +58,14 @@ it('routes an authorized operator review through native claim history without a 
             ->and($claims->read('merchant-1', $claim->id)->status)->toBe('rejected');
     });
 
-    Gate::define('affiliate.evidence.review', fn (): bool => false);
+    Gate::define('affiliate.reviewEvidence', fn (): bool => false);
     expect(fn () => (new ConversionEvidenceReviewPage)->loadScope())->toThrow(HttpException::class);
 });
 
 it('renders and rehydrates the operator workflow without switching the active scope through pagination', function (): void {
     $user = User::factory()->create();
     $this->actingAs($user);
-    Gate::define('affiliate.evidence.review', fn (User $actor): bool => $actor->is($user));
+    Gate::define('affiliate.reviewEvidence', fn (User $actor): bool => $actor->is($user));
 
     $actor = 'customer';
     $access = Mockery::mock(ConversionEvidenceClaimAccess::class);
@@ -128,7 +128,7 @@ it('renders and rehydrates the operator workflow without switching the active sc
             ->assertSee('rejected');
 
         expect($claims->read('merchant-1', $claim->id)->status)->toBe('rejected');
-        Gate::define('affiliate.evidence.review', fn (): bool => false);
+        Gate::define('affiliate.reviewEvidence', fn (): bool => false);
         $component->call('firstPage')->assertForbidden();
     });
 });

@@ -5,12 +5,15 @@ declare(strict_types=1);
 namespace AIArmada\Tax;
 
 use AIArmada\Addressing\Contracts\GeographyRemovalGuard;
+use AIArmada\CommerceSupport\Authorization\PermissionCatalog;
 use AIArmada\CommerceSupport\Support\SettingsMigrationPath;
+use AIArmada\Tax\Authorization\TaxPermission;
 use AIArmada\Tax\Commands\InstallCountryTaxCommand;
 use AIArmada\Tax\Commands\ScheduleCountryTaxRateCommand;
 use AIArmada\Tax\Contracts\TaxCalculatorInterface;
 use AIArmada\Tax\Contracts\TaxJurisdictionPolicyInterface;
 use AIArmada\Tax\Contracts\TaxZoneResolverCacheInterface;
+use AIArmada\Tax\Models\TaxExemption;
 use AIArmada\Tax\Queries\TaxGeographyRemovalGuard;
 use AIArmada\Tax\Services\ConfiguredTaxJurisdictionPolicy;
 use AIArmada\Tax\Services\RateApplier\StandardRateApplier;
@@ -54,6 +57,12 @@ final class TaxServiceProvider extends PackageServiceProvider
 
     public function packageBooted(): void
     {
+        if ($this->app->bound(PermissionCatalog::class)) {
+            $catalog = $this->app->make(PermissionCatalog::class);
+            $catalog->registerEnum(TaxPermission::class, 'Tax');
+            $catalog->registerModelActions(TaxExemption::class, ['approve', 'reject', 'renew', 'download']);
+        }
+
         $this->registerResolverCacheLifecycle();
     }
 

@@ -23,7 +23,7 @@ final class DownloadRouteOwnerScopingFixtures
 
         config()->set('docs.storage.disk', 'local');
         Storage::fake('local');
-        Gate::define('document.view', static fn (): bool => true);
+        Gate::define('doc.view', static fn (): bool => true);
 
         app()->scoped(OwnerResolverInterface::class, static fn (): OwnerResolverInterface => new class implements OwnerResolverInterface
         {

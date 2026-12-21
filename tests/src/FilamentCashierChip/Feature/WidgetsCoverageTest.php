@@ -248,8 +248,8 @@ it('allows read-only billing operators to view but not mutate subscriptions or c
     $this->actingAs($user);
     $subscription = filamentCashierChip_createSubscriptionWithItem($user);
 
-    Gate::define('cashier-chip.subscriptions.view', static fn (User $user): bool => true);
-    Gate::define('cashier-chip.customers.view', static fn (User $user): bool => true);
+    Gate::define('subscription.view', static fn (User $user): bool => true);
+    Gate::define('user.view', static fn (User $user): bool => true);
 
     expect(SubscriptionResource::canView($subscription))->toBeTrue()
         ->and(SubscriptionResource::canCreate())->toBeFalse()

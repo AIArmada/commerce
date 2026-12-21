@@ -66,7 +66,8 @@ beforeEach(function (): void {
     Gate::define('customers.addresses.update', fn (): bool => true);
     Gate::define('customers.addresses.view', fn (): bool => true);
     Gate::define('customers.customers.update', fn (): bool => true);
-    foreach (['address-state', 'address-city'] as $resource) {
+    Gate::define('customer.update', fn (): bool => true);
+    foreach (['state', 'city'] as $resource) {
         foreach (['viewAny', 'view', 'update'] as $ability) {
             Gate::define($resource . '.' . $ability, fn (): bool => true);
         }
@@ -219,7 +220,7 @@ it('hides attachment mutations when the parent resource denies updates', functio
     $this->assertNotNull($customer->attachAddress($address, type: 'shipping'));
     $pivot = $customer->addresses()->wherePivot('type', 'shipping')->firstOrFail()->pivot;
 
-    Gate::define('customers.customers.update', fn (): bool => false);
+    Gate::define('customer.update', fn (): bool => false);
 
     Livewire::test(AddressesRelationManager::class, [
         'ownerRecord' => $customer,

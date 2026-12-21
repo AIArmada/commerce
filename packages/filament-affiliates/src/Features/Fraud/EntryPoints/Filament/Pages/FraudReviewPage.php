@@ -7,9 +7,12 @@ namespace AIArmada\FilamentAffiliates\Features\Fraud\EntryPoints\Filament\Pages;
 use AIArmada\Affiliates\Features\Fraud\Api\FraudSeverity;
 use AIArmada\Affiliates\Features\Fraud\Api\FraudSignalStatus;
 use AIArmada\Affiliates\Features\Fraud\Models\AffiliateFraudSignal;
-use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
+use AIArmada\CommerceSupport\Authorization\PermissionKey;
 use AIArmada\FilamentAffiliates\Features\Fraud\EntryPoints\Filament\Actions\BulkFraudReviewAction;
 use AIArmada\FilamentAffiliates\Features\Fraud\EntryPoints\Filament\Actions\UpdateAffiliateFraudSignalStatus;
+use AIArmada\FilamentAffiliates\Support\AffiliateGate;
 use AIArmada\FilamentAffiliates\Support\AffiliateReferenceProjection;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -47,7 +50,7 @@ final class FraudReviewPage extends Page implements HasForms, HasTable
 
     public static function canAccess(): bool
     {
-        return FilamentPermission::hasAnyAbility(['affiliate.approve', 'affiliates.fraud.update']);
+        return FilamentGate::allowsAny([PermissionKey::forModel(Affiliate::class, 'approve'), PermissionKey::forModel(AffiliateFraudSignal::class, 'update')]);
     }
 
     public static function shouldRegisterNavigation(): bool
@@ -122,7 +125,7 @@ final class FraudReviewPage extends Page implements HasForms, HasTable
                     ->icon('heroicon-o-check')
                     ->color('success')
                     ->requiresConfirmation()
-                    ->authorize(fn (): bool => FilamentPermission::hasAnyAbility(['affiliate.approve', 'affiliates.fraud.update']))
+                    ->authorize(fn (?AffiliateFraudSignal $record = null): bool => AffiliateGate::recordOrPermission('update', AffiliateFraudSignal::class, $record))
                     ->action(fn (AffiliateFraudSignal $record): AffiliateFraudSignal => UpdateAffiliateFraudSignalStatus::run(
                         $record,
                         FraudSignalStatus::Dismissed,
@@ -133,7 +136,7 @@ final class FraudReviewPage extends Page implements HasForms, HasTable
                     ->icon('heroicon-o-x-mark')
                     ->color('danger')
                     ->requiresConfirmation()
-                    ->authorize(fn (): bool => FilamentPermission::hasAnyAbility(['affiliate.approve', 'affiliates.fraud.update']))
+                    ->authorize(fn (?AffiliateFraudSignal $record = null): bool => AffiliateGate::recordOrPermission('update', AffiliateFraudSignal::class, $record))
                     ->form([
                         Forms\Components\Textarea::make('notes')
                             ->label('Review Notes')
@@ -154,7 +157,8 @@ final class FraudReviewPage extends Page implements HasForms, HasTable
                     ->icon('heroicon-o-check')
                     ->color('success')
                     ->requiresConfirmation()
-                    ->authorize(fn (): bool => FilamentPermission::hasAnyAbility(['affiliate.approve', 'affiliates.fraud.update']))
+                    ->authorize(fn (): bool => FilamentGate::allows(PermissionKey::forModel(AffiliateFraudSignal::class, 'update')))
+                    ->authorizeIndividualRecords('update')
                     ->action(function ($records): void {
                         $records->each(fn ($record) => UpdateAffiliateFraudSignalStatus::run(
                             $record,
@@ -167,7 +171,8 @@ final class FraudReviewPage extends Page implements HasForms, HasTable
                     ->icon('heroicon-o-x-mark')
                     ->color('danger')
                     ->requiresConfirmation()
-                    ->authorize(fn (): bool => FilamentPermission::hasAnyAbility(['affiliate.approve', 'affiliates.fraud.update']))
+                    ->authorize(fn (): bool => FilamentGate::allows(PermissionKey::forModel(AffiliateFraudSignal::class, 'update')))
+                    ->authorizeIndividualRecords('update')
                     ->action(function ($records): void {
                         $records->each(fn ($record) => UpdateAffiliateFraudSignalStatus::run(
                             $record,
@@ -178,7 +183,8 @@ final class FraudReviewPage extends Page implements HasForms, HasTable
                     }),
 
                 BulkFraudReviewAction::make('bulk_fraud_review')
-                    ->authorize(fn (): bool => FilamentPermission::hasAnyAbility(['affiliate.approve', 'affiliates.fraud.update'])),
+                    ->authorize(fn (): bool => FilamentGate::allows(PermissionKey::forModel(AffiliateFraudSignal::class, 'update')))
+                    ->authorizeIndividualRecords('update'),
             ]);
     }
 

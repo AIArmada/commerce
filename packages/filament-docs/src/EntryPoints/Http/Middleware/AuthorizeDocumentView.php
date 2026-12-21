@@ -10,7 +10,6 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerRouteBinding;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Docs\Models\Doc;
-use AIArmada\FilamentDocs\Support\DocPermissions;
 use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\Request;
@@ -43,11 +42,7 @@ final class AuthorizeDocumentView
 
         $gate = Gate::forUser($user);
 
-        if ($gate->getPolicyFor($doc) !== null) {
-            abort_unless($gate->allows('view', $doc), 403);
-        } else {
-            abort_unless(DocPermissions::allows(DocPermissions::DOCUMENT, 'view'), 403);
-        }
+        abort_unless($gate->allows('view', $doc), 403);
 
         return $next($request);
     }

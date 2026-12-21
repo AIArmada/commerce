@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentGrowth;
 
+use AIArmada\CommerceSupport\Authorization\PermissionCatalog;
 use AIArmada\Growth\Models\Experiment;
 use AIArmada\Growth\Models\Variant;
 use Illuminate\Support\Facades\Gate;
@@ -29,5 +30,9 @@ final class FilamentGrowthServiceProvider extends PackageServiceProvider
     {
         Gate::policy(Experiment::class, Policies\ExperimentPolicy::class);
         Gate::policy(Variant::class, Policies\VariantPolicy::class);
+
+        if ($this->app->bound(PermissionCatalog::class)) {
+            app(PermissionCatalog::class)->registerCapability('growth.settings.manage', 'Manage growth settings', 'Growth');
+        }
     }
 }

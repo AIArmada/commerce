@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals\Features\Alerts\EntryPoints\Filament\Widgets;
 
-use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\FilamentSignals\Features\Alerts\EntryPoints\Filament\Resources\SignalAlertLogResource;
 use AIArmada\Signals\Features\Alerts\Api\AlertReadState;
 use AIArmada\Signals\Features\Alerts\Models\SignalAlertLog;
@@ -70,7 +70,8 @@ final class PendingSignalAlertsWidget extends BaseWidget
                 Actions\BulkAction::make('markAllRead')
                     ->label('Mark as Read')
                     ->icon('heroicon-o-check')
-                    ->authorize(fn (): bool => FilamentPermission::hasAbility('signal-alert-log.update'))
+                    ->authorize(fn (): bool => FilamentGate::allows('updateAny', SignalAlertLog::class))
+                    ->authorizeIndividualRecords('update')
                     ->action(fn (Collection $records) => app(AlertReadState::class)->set(array_values(array_map('strval', $records->modelKeys())), true)),
             ])
             ->emptyStateHeading('No pending alerts')

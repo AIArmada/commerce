@@ -4,20 +4,20 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentDocs\Resources\DocResource\Pages;
 
-use AIArmada\Docs\Data\ShareLinkData;
-use AIArmada\Docs\Data\ShareLinkAction;
-use AIArmada\Docs\Contracts\DocumentLifecycle;
-use AIArmada\Docs\Models\Doc;
-use AIArmada\Docs\Contracts\DocumentSharing;
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\Docs\Contracts\DocServiceInterface;
+use AIArmada\Docs\Contracts\DocumentLifecycle;
+use AIArmada\Docs\Contracts\DocumentSharing;
+use AIArmada\Docs\Data\ShareLinkAction;
+use AIArmada\Docs\Data\ShareLinkData;
+use AIArmada\Docs\Models\Doc;
 use AIArmada\Docs\States\Cancelled;
 use AIArmada\Docs\States\Draft;
 use AIArmada\Docs\States\Paid;
 use AIArmada\Docs\States\Pending;
 use AIArmada\Docs\States\Refunded;
-use AIArmada\FilamentDocs\Support\DocPermissions;
-use AIArmada\FilamentDocs\Support\DocsOwnerScope;
 use AIArmada\FilamentDocs\Resources\DocResource;
+use AIArmada\FilamentDocs\Support\DocsOwnerScope;
 use Carbon\CarbonImmutable;
 use Filament\Actions;
 use Filament\Forms\Components\CheckboxList;
@@ -43,7 +43,7 @@ final class ViewDoc extends ViewRecord
                 ->openUrlInNewTab(),
 
             Actions\Action::make('generate_pdf')
-                ->authorize(fn (): bool => DocPermissions::allows(DocPermissions::DOCUMENT, 'update'))
+                ->authorize(fn (Doc $record): bool => FilamentGate::allows('update', $record))
                 ->label('Generate PDF')
                 ->icon(Heroicon::OutlinedDocumentArrowDown)
                 ->color('info')
@@ -62,7 +62,7 @@ final class ViewDoc extends ViewRecord
                 }),
 
             Actions\Action::make('create_share_link')
-                ->authorize(fn (): bool => DocPermissions::allows(DocPermissions::DOCUMENT, 'update'))
+                ->authorize(fn (Doc $record): bool => FilamentGate::allows('update', $record))
                 ->label('Share')
                 ->icon(Heroicon::OutlinedLink)
                 ->form([
@@ -96,7 +96,7 @@ final class ViewDoc extends ViewRecord
                 }),
 
             Actions\Action::make('revoke_share_links')
-                ->authorize(fn (): bool => DocPermissions::allows(DocPermissions::DOCUMENT, 'update'))
+                ->authorize(fn (Doc $record): bool => FilamentGate::allows('update', $record))
                 ->label('Revoke Links')
                 ->icon(Heroicon::OutlinedNoSymbol)
                 ->color('warning')
@@ -120,7 +120,7 @@ final class ViewDoc extends ViewRecord
 
             Actions\ActionGroup::make([
                 Actions\Action::make('mark_sent')
-                    ->authorize(fn (): bool => DocPermissions::allows(DocPermissions::DOCUMENT, 'update'))
+                    ->authorize(fn (Doc $record): bool => FilamentGate::allows('update', $record))
                     ->label('Mark as Sent')
                     ->icon(Heroicon::OutlinedPaperAirplane)
                     ->color('info')
@@ -133,7 +133,7 @@ final class ViewDoc extends ViewRecord
                     }),
 
                 Actions\Action::make('mark_paid')
-                    ->authorize(fn (): bool => DocPermissions::allows(DocPermissions::DOCUMENT, 'update'))
+                    ->authorize(fn (Doc $record): bool => FilamentGate::allows('update', $record))
                     ->label('Mark as Paid')
                     ->icon(Heroicon::OutlinedBanknotes)
                     ->color('success')
@@ -146,7 +146,7 @@ final class ViewDoc extends ViewRecord
                     }),
 
                 Actions\Action::make('cancel')
-                    ->authorize(fn (): bool => DocPermissions::allows(DocPermissions::DOCUMENT, 'update'))
+                    ->authorize(fn (Doc $record): bool => FilamentGate::allows('update', $record))
                     ->label('Cancel Document')
                     ->icon(Heroicon::OutlinedXCircle)
                     ->color('danger')
@@ -165,7 +165,7 @@ final class ViewDoc extends ViewRecord
                 ->color('gray'),
 
             Actions\Action::make('delete')
-                ->authorize(fn (): bool => DocPermissions::allows(DocPermissions::DOCUMENT, 'delete'))
+                ->authorize(fn (Doc $record): bool => FilamentGate::allows('delete', $record))
                 ->label('Delete')
                 ->icon(Heroicon::OutlinedTrash)
                 ->color('danger')

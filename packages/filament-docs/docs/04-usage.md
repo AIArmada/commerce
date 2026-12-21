@@ -79,24 +79,24 @@ The Filament actions keep form presentation and notifications in the adapter. Pa
 - `StatusHistoriesRelationManager`
 - `PaymentsRelationManager` (creates route through `RecordDocPayment`, so balance caps, locks, and status transitions apply; recorded amounts are immutable and payments cannot be deleted from the UI)
 - `EmailsRelationManager`
-- `VersionsRelationManager` (restoring a version requires `document.update`)
-- `ApprovalsRelationManager` (requesting and removing pending approvals requires `document.update`; unassigned decisions require `document_approval.approve`; settled approvals cannot be removed)
+- `VersionsRelationManager` (restoring a version requires `doc.update`)
+- `ApprovalsRelationManager` (requesting and removing pending approvals requires `doc.update`; unassigned decisions require `doc-approval.approve`; settled approvals cannot be removed)
 
 ## Authorization
 
-Each resource gates every action on its own dedicated ability via `DocPermissions` (see `src/Support/DocPermissions.php`):
+Each resource gates every action on its own dedicated ability via the canonical model policies in `aiarmada/docs`, checked via `FilamentGate`:
 
 | Surface | Abilities |
 |---------|-----------|
-| Documents | `document.viewAny`, `document.view`, `document.create`, `document.update`, `document.delete` |
-| Templates | `document_template.viewAny`, `document_template.view`, `document_template.create`, `document_template.update`, `document_template.delete` |
-| Sequences | `document_sequence.viewAny`, `document_sequence.view`, `document_sequence.create`, `document_sequence.update`, `document_sequence.delete` |
-| Email templates | `document_email_template.viewAny`, `document_email_template.view`, `document_email_template.create`, `document_email_template.update`, `document_email_template.delete` |
-| Aging report | `document.viewAny` |
-| Pending approvals | `document_approval.viewAny`, plus `document_approval.approve` to act on unassigned approvals |
+| Documents | `doc.viewAny`, `doc.view`, `doc.create`, `doc.update`, `doc.delete` |
+| Templates | `doc-template.viewAny`, `doc-template.view`, `doc-template.create`, `doc-template.update`, `doc-template.delete` |
+| Sequences | `doc-sequence.viewAny`, `doc-sequence.view`, `doc-sequence.create`, `doc-sequence.update`, `doc-sequence.delete` |
+| Email templates | `doc-email-template.viewAny`, `doc-email-template.view`, `doc-email-template.create`, `doc-email-template.update`, `doc-email-template.delete` |
+| Aging report | `doc.viewAny` |
+| Pending approvals | `doc-approval.viewAny`, plus `doc-approval.approve` to act on unassigned approvals |
 
 > **warning**
-> Breaking change: these replace the former shared `purchase.*` abilities. Hosts must grant the new `document*` abilities; legacy `purchase.*` grants no longer unlock any documents UI.
+> Breaking change: these replace the former shared `purchase.*` abilities. Hosts must grant the new `doc.*` abilities; legacy `purchase.*` and `document.*` grants no longer unlock any documents UI.
 
 ---
 

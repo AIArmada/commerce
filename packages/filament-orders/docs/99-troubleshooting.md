@@ -67,7 +67,7 @@ Pdf::html('<h1>Test</h1>')->save('/tmp/test.pdf');
 **Cause**: Permissions or empty dataset.
 
 **Solution**:
-1. Check user has `viewAny` permission for orders.
+1. Check user has the `order.viewAny` permission (the policy's `viewAny` ability).
 2. Verify orders exist for the current owner context.
 3. Check widget cache hasn't expired with stale data.
 

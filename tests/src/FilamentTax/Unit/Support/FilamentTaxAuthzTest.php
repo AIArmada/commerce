@@ -14,12 +14,12 @@ uses(FilamentTestCase::class);
 it('denies access when the user is not authenticated', function (): void {
     auth()->logout();
 
-    expect(FilamentTaxAuthz::check('tax.settings.manage'))->toBeFalse()
+    expect(FilamentTaxAuthz::check('tax.manageSettings'))->toBeFalse()
         ->and(ManageTaxSettings::canAccess())->toBeFalse();
 });
 
 it('denies access when the user lacks permission', function (): void {
-    Gate::define('tax.settings.manage', fn (): bool => false);
+    Gate::define('tax.manageSettings', fn (): bool => false);
 
     $user = User::query()->create([
         'name' => 'No Tax Settings Permission',
@@ -29,16 +29,16 @@ it('denies access when the user lacks permission', function (): void {
 
     $this->actingAs($user);
 
-    expect(FilamentTaxAuthz::check('tax.settings.manage'))->toBeFalse()
+    expect(FilamentTaxAuthz::check('tax.manageSettings'))->toBeFalse()
         ->and(ManageTaxSettings::canAccess())->toBeFalse();
 
-    $action = FilamentTaxAuthz::requirePermission(Action::make('save'), 'tax.settings.manage');
+    $action = FilamentTaxAuthz::requirePermission(Action::make('save'), 'tax.manageSettings');
 
     expect($action->isAuthorized())->toBeFalse();
 });
 
 it('allows access when the user has permission', function (): void {
-    Gate::define('tax.settings.manage', fn (): bool => true);
+    Gate::define('tax.manageSettings', fn (): bool => true);
 
     $user = User::query()->create([
         'name' => 'Tax Settings Manager',
@@ -48,10 +48,10 @@ it('allows access when the user has permission', function (): void {
 
     $this->actingAs($user);
 
-    expect(FilamentTaxAuthz::check('tax.settings.manage'))->toBeTrue()
+    expect(FilamentTaxAuthz::check('tax.manageSettings'))->toBeTrue()
         ->and(ManageTaxSettings::canAccess())->toBeTrue();
 
-    $action = FilamentTaxAuthz::requirePermission(Action::make('save'), 'tax.settings.manage');
+    $action = FilamentTaxAuthz::requirePermission(Action::make('save'), 'tax.manageSettings');
 
     expect($action->isAuthorized())->toBeTrue();
 });

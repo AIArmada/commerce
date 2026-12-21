@@ -28,7 +28,7 @@ Users need appropriate permissions to view resources:
 
 ```php
 // Check if user can view shipments
-auth()->user()->can('view_any_shipment');
+auth()->user()->can('shipment.viewAny');
 ```
 
 Ensure your policy is returning `true`:

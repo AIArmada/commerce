@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Cashier;
 
+use AIArmada\Cashier\Authorization\CashierPermission;
 use AIArmada\Cashier\Contracts\GatewayHealthProbe;
 use AIArmada\Cashier\Drivers\ChipGateway;
 use AIArmada\Cashier\Drivers\GatewayHealthDriver;
@@ -15,6 +16,7 @@ use AIArmada\Cashier\Support\BillingOwnerScope;
 use AIArmada\Cashier\Support\CartIntegrationRegistrar;
 use AIArmada\Cashier\Support\GatewayDetector;
 use AIArmada\Cashier\Support\OwnerScopedQuery;
+use AIArmada\CommerceSupport\Authorization\PermissionCatalog;
 use AIArmada\CommerceSupport\Support\ConditionalMigrationLoader;
 use Composer\InstalledVersions;
 use Laravel\Octane\Events\RequestReceived;
@@ -59,6 +61,13 @@ final class CashierServiceProvider extends PackageServiceProvider
         $this->app->scoped(BillingAnalyticsQuery::class);
 
         $this->app->singleton(CartIntegrationRegistrar::class);
+    }
+
+    public function packageBooted(): void
+    {
+        if ($this->app->bound(PermissionCatalog::class)) {
+            $this->app->make(PermissionCatalog::class)->registerEnum(CashierPermission::class, 'Cashier');
+        }
     }
 
     public function bootingPackage(): void

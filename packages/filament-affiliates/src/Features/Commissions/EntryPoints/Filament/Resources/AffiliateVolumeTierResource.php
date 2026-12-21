@@ -8,7 +8,6 @@ use AIArmada\Affiliates\Features\Commissions\Api\VolumeTierAdministration;
 use AIArmada\Affiliates\Features\Commissions\Models\AffiliateVolumeTier;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramReferenceReader;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
-use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
@@ -29,7 +28,6 @@ use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\LazyCollection;
 use Throwable;
@@ -46,31 +44,6 @@ final class AffiliateVolumeTierResource extends Resource
     protected static ?string $modelLabel = 'Volume Tier';
 
     protected static ?string $pluralModelLabel = 'Volume Tiers';
-
-    public static function canViewAny(): bool
-    {
-        return FilamentPermission::hasAbility('affiliate.viewAny');
-    }
-
-    public static function canView(Model $record): bool
-    {
-        return FilamentPermission::hasAbility('affiliate.view');
-    }
-
-    public static function canCreate(): bool
-    {
-        return FilamentPermission::hasAbility('affiliate.create');
-    }
-
-    public static function canEdit(Model $record): bool
-    {
-        return FilamentPermission::hasAbility('affiliate.update');
-    }
-
-    public static function canDelete(Model $record): bool
-    {
-        return FilamentPermission::hasAbility('affiliate.delete');
-    }
 
     public static function shouldRegisterNavigation(): bool
     {

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentCart\Pages;
 
 use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot as Cart;
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\FilamentCart\Support\OwnerScopedCacheContext;
 use AIArmada\FilamentCart\Widgets\AbandonedCartsWidget;
@@ -57,9 +58,7 @@ class CartDashboard extends Page
             return true;
         }
 
-        $user = auth()->user();
-
-        return $user !== null && $user->can($permission);
+        return FilamentGate::allows($permission);
     }
 
     public static function getNavigationBadge(): ?string

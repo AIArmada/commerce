@@ -230,11 +230,11 @@ it('fails closed on foreign activate, terminate, and resolve table actions', fun
         'password' => 'secret',
     ]);
 
-    foreach (['affiliate.viewAny', 'affiliate.view', 'affiliate.update'] as $permission) {
+    foreach (['affiliate-program-policy-version.viewAny', 'affiliate-program-policy-version.view', 'affiliate-program-policy-version.update', 'affiliate-customer-assignment.viewAny', 'affiliate-customer-assignment.view', 'affiliate-customer-assignment.update', 'affiliate-reconciliation-discrepancy.viewAny', 'affiliate-reconciliation-discrepancy.view', 'affiliate-reconciliation-discrepancy.update'] as $permission) {
         Permission::firstOrCreate(['name' => $permission, 'guard_name' => 'web']);
     }
 
-    $ownerA->givePermissionTo(['affiliate.viewAny', 'affiliate.view', 'affiliate.update']);
+    $ownerA->givePermissionTo(['affiliate-program-policy-version.viewAny', 'affiliate-program-policy-version.view', 'affiliate-program-policy-version.update', 'affiliate-customer-assignment.viewAny', 'affiliate-customer-assignment.view', 'affiliate-customer-assignment.update', 'affiliate-reconciliation-discrepancy.viewAny', 'affiliate-reconciliation-discrepancy.view', 'affiliate-reconciliation-discrepancy.update']);
 
     $draftFor = function (User $owner, string $slug): string {
         return OwnerContext::withOwner($owner, function () use ($owner, $slug): string {
@@ -410,11 +410,11 @@ it('denies foreign program draft creation on a tenant panel', function (): void 
         'password' => 'secret',
     ]);
 
-    foreach (['affiliate.viewAny', 'affiliate.view', 'affiliate.create'] as $permission) {
+    foreach (['affiliate-program-policy-version.viewAny', 'affiliate-program-policy-version.view', 'affiliate-program-policy-version.create'] as $permission) {
         Permission::firstOrCreate(['name' => $permission, 'guard_name' => 'web']);
     }
 
-    $ownerA->givePermissionTo(['affiliate.viewAny', 'affiliate.view', 'affiliate.create']);
+    $ownerA->givePermissionTo(['affiliate-program-policy-version.viewAny', 'affiliate-program-policy-version.view', 'affiliate-program-policy-version.create']);
 
     $programFor = function (User $owner, string $slug): string {
         return OwnerContext::withOwner($owner, function () use ($owner, $slug): string {

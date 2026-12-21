@@ -16,8 +16,8 @@ describe('Order Policies', function (): void {
     describe('OrderPolicy', function (): void {
         it('allows viewing orders when user has permission', function (): void {
             $user = Mockery::mock(User::class);
-            $user->shouldReceive('can')->with('view_any_order')->andReturn(true);
-            $user->shouldReceive('can')->with('view_order')->andReturn(true);
+            $user->shouldReceive('can')->with('order.viewAny')->andReturn(true);
+            $user->shouldReceive('can')->with('order.view')->andReturn(true);
 
             $policy = new OrderPolicy;
 
@@ -29,8 +29,8 @@ describe('Order Policies', function (): void {
 
         it('denies viewing orders when user lacks permission', function (): void {
             $user = Mockery::mock(User::class);
-            $user->shouldReceive('can')->with('view_any_order')->andReturn(false);
-            $user->shouldReceive('can')->with('view_order')->andReturn(false);
+            $user->shouldReceive('can')->with('order.viewAny')->andReturn(false);
+            $user->shouldReceive('can')->with('order.view')->andReturn(false);
 
             $policy = new OrderPolicy;
 
@@ -40,7 +40,7 @@ describe('Order Policies', function (): void {
 
         it('allows creating orders when user has permission', function (): void {
             $user = Mockery::mock(User::class);
-            $user->shouldReceive('can')->with('create_order')->andReturn(true);
+            $user->shouldReceive('can')->with('order.create')->andReturn(true);
 
             $policy = new OrderPolicy;
 
@@ -49,7 +49,7 @@ describe('Order Policies', function (): void {
 
         it('denies creating orders when user lacks permission', function (): void {
             $user = Mockery::mock(User::class);
-            $user->shouldReceive('can')->with('create_order')->andReturn(false);
+            $user->shouldReceive('can')->with('order.create')->andReturn(false);
 
             $policy = new OrderPolicy;
 
@@ -58,7 +58,7 @@ describe('Order Policies', function (): void {
 
         it('allows updating non-final orders when user has permission', function (): void {
             $user = Mockery::mock(User::class);
-            $user->shouldReceive('can')->with('update_order')->andReturn(true);
+            $user->shouldReceive('can')->with('order.update')->andReturn(true);
 
             $order = Order::create([
                 'order_number' => 'ORD-POLICY1-' . uniqid(),
@@ -75,7 +75,7 @@ describe('Order Policies', function (): void {
 
         it('denies updating final orders even with permission', function (): void {
             $user = Mockery::mock(User::class);
-            $user->shouldReceive('can')->with('update_order')->andReturn(true);
+            $user->shouldReceive('can')->with('order.update')->andReturn(true);
 
             $order = Order::create([
                 'order_number' => 'ORD-POLICY2-' . uniqid(),
@@ -92,8 +92,8 @@ describe('Order Policies', function (): void {
 
         it('allows adding notes to final orders when user can update orders (and can view)', function (): void {
             $user = Mockery::mock(User::class);
-            $user->shouldReceive('can')->with('view_order')->andReturn(true);
-            $user->shouldReceive('can')->with('update_order')->andReturn(true);
+            $user->shouldReceive('can')->with('order.view')->andReturn(true);
+            $user->shouldReceive('can')->with('order.update')->andReturn(true);
 
             $order = Order::create([
                 'order_number' => 'ORD-POLICY-NOTE1-' . uniqid(),
@@ -108,11 +108,11 @@ describe('Order Policies', function (): void {
             expect($policy->addNote($user, $order))->toBeTrue();
         });
 
-        it('allows adding notes to final orders when user has add_order_note permission (and can view)', function (): void {
+        it('allows adding notes to final orders when user has order.addNote permission (and can view)', function (): void {
             $user = Mockery::mock(User::class);
-            $user->shouldReceive('can')->with('view_order')->andReturn(true);
-            $user->shouldReceive('can')->with('update_order')->andReturn(false);
-            $user->shouldReceive('can')->with('add_order_note')->andReturn(true);
+            $user->shouldReceive('can')->with('order.view')->andReturn(true);
+            $user->shouldReceive('can')->with('order.update')->andReturn(false);
+            $user->shouldReceive('can')->with('order.addNote')->andReturn(true);
 
             $order = Order::create([
                 'order_number' => 'ORD-POLICY-NOTE2-' . uniqid(),
@@ -129,7 +129,7 @@ describe('Order Policies', function (): void {
 
         it('denies adding notes when user cannot view the order', function (): void {
             $user = Mockery::mock(User::class);
-            $user->shouldReceive('can')->with('view_order')->andReturn(false);
+            $user->shouldReceive('can')->with('order.view')->andReturn(false);
 
             $order = Order::create([
                 'order_number' => 'ORD-POLICY-NOTE3-' . uniqid(),
@@ -144,11 +144,11 @@ describe('Order Policies', function (): void {
             expect($policy->addNote($user, $order))->toBeFalse();
         });
 
-        it('denies adding notes when user can view but lacks both update and add_order_note permissions', function (): void {
+        it('denies adding notes when user can view but lacks both update and addNote permissions', function (): void {
             $user = Mockery::mock(User::class);
-            $user->shouldReceive('can')->with('view_order')->andReturn(true);
-            $user->shouldReceive('can')->with('update_order')->andReturn(false);
-            $user->shouldReceive('can')->with('add_order_note')->andReturn(false);
+            $user->shouldReceive('can')->with('order.view')->andReturn(true);
+            $user->shouldReceive('can')->with('order.update')->andReturn(false);
+            $user->shouldReceive('can')->with('order.addNote')->andReturn(false);
 
             $order = Order::create([
                 'order_number' => 'ORD-POLICY-NOTE4-' . uniqid(),
@@ -165,7 +165,7 @@ describe('Order Policies', function (): void {
 
         it('allows deleting orders when user has permission', function (): void {
             $user = Mockery::mock(User::class);
-            $user->shouldReceive('can')->with('delete_order')->andReturn(true);
+            $user->shouldReceive('can')->with('order.delete')->andReturn(true);
 
             $policy = new OrderPolicy;
 
@@ -176,7 +176,7 @@ describe('Order Policies', function (): void {
 
         it('allows canceling cancellable orders when user has permission', function (): void {
             $user = Mockery::mock(User::class);
-            $user->shouldReceive('can')->with('cancel_order')->andReturn(true);
+            $user->shouldReceive('can')->with('order.cancel')->andReturn(true);
 
             $order = Order::create([
                 'order_number' => 'ORD-POLICY3-' . uniqid(),
@@ -193,7 +193,7 @@ describe('Order Policies', function (): void {
 
         it('denies canceling non-cancellable orders even with permission', function (): void {
             $user = Mockery::mock(User::class);
-            $user->shouldReceive('can')->with('cancel_order')->andReturn(true);
+            $user->shouldReceive('can')->with('order.cancel')->andReturn(true);
 
             $order = Order::create([
                 'order_number' => 'ORD-POLICY4-' . uniqid(),
@@ -210,7 +210,7 @@ describe('Order Policies', function (): void {
 
         it('allows refunding refundable orders when user has permission', function (): void {
             $user = Mockery::mock(User::class);
-            $user->shouldReceive('can')->with('refund_order')->andReturn(true);
+            $user->shouldReceive('can')->with('order.refund')->andReturn(true);
 
             $order = Order::create([
                 'order_number' => 'ORD-POLICY5-' . uniqid(),
@@ -227,7 +227,7 @@ describe('Order Policies', function (): void {
 
         it('denies refunding non-refundable orders even with permission', function (): void {
             $user = Mockery::mock(User::class);
-            $user->shouldReceive('can')->with('refund_order')->andReturn(true);
+            $user->shouldReceive('can')->with('order.refund')->andReturn(true);
 
             $order = Order::create([
                 'order_number' => 'ORD-POLICY6-' . uniqid(),
@@ -246,8 +246,8 @@ describe('Order Policies', function (): void {
     describe('OrderItemPolicy', function (): void {
         it('allows viewing order items when user has order view permission', function (): void {
             $user = Mockery::mock(User::class);
-            $user->shouldReceive('can')->with('view_any_order')->andReturn(true);
-            $user->shouldReceive('can')->with('view_order')->andReturn(true);
+            $user->shouldReceive('can')->with('order.viewAny')->andReturn(true);
+            $user->shouldReceive('can')->with('order.view')->andReturn(true);
 
             $policy = new OrderItemPolicy;
 
@@ -257,7 +257,7 @@ describe('Order Policies', function (): void {
 
         it('allows creating order items when user has order create permission', function (): void {
             $user = Mockery::mock(User::class);
-            $user->shouldReceive('can')->with('create_order')->andReturn(true);
+            $user->shouldReceive('can')->with('order.create')->andReturn(true);
 
             $policy = new OrderItemPolicy;
 
@@ -266,7 +266,7 @@ describe('Order Policies', function (): void {
 
         it('allows updating non-final order items when user has permission', function (): void {
             $user = Mockery::mock(User::class);
-            $user->shouldReceive('can')->with('update_order')->andReturn(true);
+            $user->shouldReceive('can')->with('order.update')->andReturn(true);
 
             $order = Order::create([
                 'order_number' => 'ORD-ITEM-POLICY1-' . uniqid(),
@@ -290,7 +290,7 @@ describe('Order Policies', function (): void {
 
         it('denies updating final order items even with permission', function (): void {
             $user = Mockery::mock(User::class);
-            $user->shouldReceive('can')->with('update_order')->andReturn(true);
+            $user->shouldReceive('can')->with('order.update')->andReturn(true);
 
             $order = Order::create([
                 'order_number' => 'ORD-ITEM-POLICY2-' . uniqid(),
@@ -314,7 +314,7 @@ describe('Order Policies', function (): void {
 
         it('allows deleting non-final order items when user has permission', function (): void {
             $user = Mockery::mock(User::class);
-            $user->shouldReceive('can')->with('update_order')->andReturn(true);
+            $user->shouldReceive('can')->with('order.update')->andReturn(true);
 
             $order = Order::create([
                 'order_number' => 'ORD-ITEM-POLICY3-' . uniqid(),
@@ -338,7 +338,7 @@ describe('Order Policies', function (): void {
 
         it('denies deleting final order items even with permission', function (): void {
             $user = Mockery::mock(User::class);
-            $user->shouldReceive('can')->with('update_order')->andReturn(true);
+            $user->shouldReceive('can')->with('order.update')->andReturn(true);
 
             $order = Order::create([
                 'order_number' => 'ORD-ITEM-POLICY4-' . uniqid(),

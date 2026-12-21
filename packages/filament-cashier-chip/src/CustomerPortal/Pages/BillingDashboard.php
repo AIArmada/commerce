@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentCashierChip\CustomerPortal\Pages;
 
-use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CashierChip\Authorization\CashierChipPermission;
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\FilamentCashierChip\Resources\SubscriptionResource;
 use AIArmada\FilamentCashierChip\Widgets\ActiveSubscribersWidget;
 use AIArmada\FilamentCashierChip\Widgets\AttentionRequiredWidget;
@@ -23,7 +24,7 @@ final class BillingDashboard extends Page
     public static function canAccess(): bool
     {
         return SubscriptionResource::canViewAny()
-            && FilamentPermission::hasAbility('cashier-chip.dashboard.view');
+            && FilamentGate::allows(CashierChipPermission::ViewDashboard);
     }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedChartBarSquare;

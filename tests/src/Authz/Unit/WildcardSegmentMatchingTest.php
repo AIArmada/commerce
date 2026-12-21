@@ -8,8 +8,7 @@ use AIArmada\Commerce\Tests\Fixtures\Models\User;
 
 /**
  * Regression coverage for AZ-03: every wildcard segment participates in the
- * match, literal regex characters are quoted, and the configured permission
- * separator is honored.
+ * match and literal regex characters are quoted.
  */
 function az03User(string $email): User
 {
@@ -71,20 +70,6 @@ it('quotes literal regex punctuation in patterns', function (): void {
         ->and($resolver->matches('reports.(final).*', 'reports.final.view'))->toBeFalse()
         ->and($resolver->matches('orders.view+own.*', 'orders.view+own.deep'))->toBeTrue()
         ->and($resolver->matches('orders.view+own.*', 'orders.viewXown.deep'))->toBeFalse();
-});
-
-it('honors the configured permission separator', function (): void {
-    config()->set('authz.permissions.separator', ':');
-
-    $resolver = new WildcardPermissionResolver;
-
-    expect($resolver->matches('orders:*', 'orders:view:own'))->toBeTrue()
-        ->and($resolver->matches('orders:*', 'orders:view'))->toBeTrue()
-        ->and($resolver->matches('orders:*', 'orders'))->toBeFalse()
-        ->and($resolver->matches('*:view', 'orders:view'))->toBeTrue()
-        ->and($resolver->matches('orders:*', 'orders.view'))->toBeFalse()
-        ->and($resolver->matches('*:view:*', 'orders:view:own'))->toBeTrue()
-        ->and($resolver->matches('*:view:*', 'orders:view'))->toBeFalse();
 });
 
 it('authorizes gate checks through multi-segment patterns', function (): void {

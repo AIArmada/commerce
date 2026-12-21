@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentDocs\Pages;
 
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeKey;
@@ -11,7 +12,6 @@ use AIArmada\Docs\Models\Doc;
 use AIArmada\Docs\States\DocStatus;
 use AIArmada\FilamentDocs\Queries\AgingReport;
 use AIArmada\FilamentDocs\Resources\DocResource;
-use AIArmada\FilamentDocs\Support\DocPermissions;
 use BackedEnum;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
@@ -41,7 +41,7 @@ final class AgingReportPage extends Page implements HasTable
 
     public static function canAccess(): bool
     {
-        return DocPermissions::allows(DocPermissions::DOCUMENT, 'viewAny');
+        return FilamentGate::allows('viewAny', Doc::class);
     }
 
     public static function shouldRegisterNavigation(): bool

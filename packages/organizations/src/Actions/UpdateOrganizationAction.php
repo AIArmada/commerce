@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Organizations\Actions;
 
+use AIArmada\CommerceSupport\Authorization\PermissionKey;
 use AIArmada\Organizations\Authorization\OrganizationAuthorization;
 use AIArmada\Organizations\Models\Organization;
 use Illuminate\Database\Eloquent\Model;
@@ -24,7 +25,7 @@ final readonly class UpdateOrganizationAction
     {
         return $organization->getConnection()->transaction(function () use ($organization, $actor, $attributes): Organization {
             $locked = $organization->newQuery()->whereKey($organization->getKey())->lockForUpdate()->firstOrFail();
-            $this->authorization->authorize($actor, $locked, 'organization.update');
+            $this->authorization->authorize($actor, $locked, PermissionKey::forModel(Organization::class, 'update'));
 
             $attributes = Arr::only($attributes, ['name', 'slug', 'description']);
 

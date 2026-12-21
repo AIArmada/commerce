@@ -16,7 +16,7 @@ Filament resources and UI behavior belong to `aiarmada/filament-authz`.
 
 ## What this package owns
 
-- `Services\PermissionKeyBuilder` — canonical `resource.action[.scope]` key construction
+- `Services\PermissionKeyBuilder` — canonical permission keys (kebab subject + `.` + camel action) delegated to `commerce-support` `PermissionKey`
 - `Services\WildcardPermissionResolver` — wildcard (`*`) matching for Gate checks
 - `Features\Impersonation\Api\ImpersonationApi` — session-based impersonation lifecycle
 - `Features\Authorization\Support\AuthzScopeContext`, `AuthzScopeResolver`, `AuthzScopeTeamResolver` — scope → team resolution
@@ -24,7 +24,7 @@ Filament resources and UI behavior belong to `aiarmada/filament-authz`.
 - `Features\Authorization\Models\Role`, `Permission`, `AuthzScope` — UUID-backed authz domain models
 - `Features\Authorization\Concerns` — `HasAuthzScope` and `ScopesAuthzTenancy` framework integration
 - `Features\Authorization\Api\RoleAdministrationApi` — role and permission definition and assignment writes
-- Config `authz.php`: `database`, `super_admin_role`, `guards`, `users`, `wildcard_permissions`, `permissions`, `custom_permissions`, `sync`, `scopes`, `impersonate`
+- Config `authz.php`: `database`, `super_admin_role`, `guards`, `users`, `wildcard_permissions`, `custom_permissions`, `sync`, `scopes`, `impersonate`
 
 ## What this package does not own
 

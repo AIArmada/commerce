@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages;
 
-use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\FilamentSignals\Features\Alerts\Api\AlertDashboardWidgets;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Widgets\EventTrendWidget;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Widgets\SignalsStatsWidget;
 use AIArmada\FilamentSignals\Features\Reporting\Support\DashboardScope;
+use AIArmada\Signals\Authorization\SignalPermission;
 use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
 use BackedEnum;
 use Carbon\CarbonImmutable;
@@ -50,7 +51,7 @@ final class SignalsDashboard extends Dashboard
 
     public static function canAccess(): bool
     {
-        return FilamentPermission::hasAbility('signal-report.view');
+        return FilamentGate::allows(SignalPermission::ReportView);
     }
 
     public static function shouldRegisterNavigation(): bool

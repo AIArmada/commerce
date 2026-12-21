@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Organizations\Resolvers;
 
+use AIArmada\CommerceSupport\Authorization\PermissionKey;
 use AIArmada\Organizations\Authorization\OrganizationAuthorization;
 use AIArmada\Organizations\Authorization\OrganizationVisibilityTransitionAuthorizer;
 use AIArmada\Organizations\Enums\OrganizationVisibility;
@@ -16,6 +17,6 @@ final readonly class DefaultOrganizationVisibilityTransitionAuthorizer implement
 
     public function authorize(Model $actor, Organization $organization, OrganizationVisibility $target): void
     {
-        $this->authorization->authorize($actor, $organization, 'organization.change-visibility');
+        $this->authorization->authorize($actor, $organization, PermissionKey::forModel(Organization::class, 'changeVisibility'));
     }
 }

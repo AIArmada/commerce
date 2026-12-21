@@ -6,7 +6,6 @@ namespace AIArmada\FilamentAffiliates\Features\Payouts\EntryPoints\Filament\Reso
 
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayout;
-use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\FilamentAffiliates\Features\Payouts\EntryPoints\Filament\Resources\AffiliatePayoutResource\Pages\CreateAffiliatePayout;
 use AIArmada\FilamentAffiliates\Features\Payouts\EntryPoints\Filament\Resources\AffiliatePayoutResource\Pages\ListAffiliatePayouts;
@@ -58,21 +57,6 @@ final class AffiliatePayoutResource extends Resource
     protected static ?string $modelLabel = 'Payout';
 
     protected static ?string $pluralModelLabel = 'Payouts';
-
-    public static function canCreate(): bool
-    {
-        return FilamentPermission::hasAnyAbility(['affiliates.payout.create', 'affiliate.payout', 'affiliates.payout.update']);
-    }
-
-    public static function canEdit(Model $record): bool
-    {
-        return false;
-    }
-
-    public static function canDelete(Model $record): bool
-    {
-        return false;
-    }
 
     public static function form(Schema $schema): Schema
     {

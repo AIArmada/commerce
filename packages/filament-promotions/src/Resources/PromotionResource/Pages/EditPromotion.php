@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentPromotions\Resources\PromotionResource\Pages;
 
-use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\CommerceSupport\Targeting\Contracts\TargetingEngineInterface;
 use AIArmada\FilamentPromotions\Actions\IssuePromotionVouchersAction;
 use AIArmada\FilamentPromotions\Resources\PromotionResource;
@@ -73,7 +73,7 @@ final class EditPromotion extends EditRecord
         $actions[] = ViewAction::make();
         $actions[] = Action::make('deactivate')
             ->label('Deactivate')
-            ->authorize(static fn (): bool => FilamentPermission::hasAbility('promotion.update'))
+            ->authorize(static fn (Promotion $record): bool => FilamentGate::allows('update', $record))
             ->color('danger')
             ->requiresConfirmation()
             ->visible(fn (Promotion $record): bool => $record->is_active)

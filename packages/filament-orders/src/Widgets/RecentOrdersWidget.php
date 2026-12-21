@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentOrders\Widgets;
 
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\FilamentOrders\Resources\OrderResource;
@@ -13,7 +14,6 @@ use Filament\Facades\Filament;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget as BaseWidget;
-use Illuminate\Support\Facades\Gate;
 
 final class RecentOrdersWidget extends BaseWidget
 {
@@ -27,7 +27,7 @@ final class RecentOrdersWidget extends BaseWidget
     {
         $user = Filament::auth()->user();
 
-        return $user !== null && Gate::forUser($user)->allows('viewAny', Order::class);
+        return $user !== null && FilamentGate::allowsFor($user, 'viewAny', Order::class);
     }
 
     public function table(Table $table): Table

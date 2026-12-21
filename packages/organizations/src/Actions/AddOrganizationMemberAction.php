@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Organizations\Actions;
 
+use AIArmada\CommerceSupport\Authorization\PermissionKey;
 use AIArmada\Membership\Actions\AddMemberAction;
 use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Membership\Support\LockedMembershipSubject;
@@ -26,7 +27,7 @@ final readonly class AddOrganizationMemberAction
         LockedMembershipSubject::run($organization, function (LockedMembershipSubject $locked) use ($actor, $member, $role): void {
             $organization = $locked->subject();
             assert($organization instanceof Organization);
-            $this->authorization->authorize($actor, $organization, 'organization.manage-members');
+            $this->authorization->authorize($actor, $organization, PermissionKey::forModel(Organization::class, 'manageMembers'));
 
             if ($role === MemberRole::Owner) {
                 throw new AuthorizationException('Use the ownership transfer workflow to assign an owner.');

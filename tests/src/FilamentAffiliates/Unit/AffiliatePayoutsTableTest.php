@@ -98,14 +98,16 @@ test('mark completed still completes an eligible payout', function (): void {
 
 test('payout row actions are visible only when the current state allows the transition', function (): void {
     config(['affiliates.owner.enabled' => false]);
-    Permission::firstOrCreate(['name' => 'affiliates.payout.update', 'guard_name' => 'web']);
+    Permission::firstOrCreate(['name' => 'affiliate-payout.update', 'guard_name' => 'web']);
+    Permission::firstOrCreate(['name' => 'affiliate-payout.viewAny', 'guard_name' => 'web']);
 
     $user = User::create([
         'name' => 'Payout Table Operator',
         'email' => 'payout-table-' . Str::uuid() . '@example.com',
         'password' => bcrypt('password'),
     ]);
-    $user->givePermissionTo('affiliates.payout.update');
+    $user->givePermissionTo('affiliate-payout.update');
+    $user->givePermissionTo('affiliate-payout.viewAny');
     $this->actingAs($user);
 
     $affiliate = Affiliate::create([

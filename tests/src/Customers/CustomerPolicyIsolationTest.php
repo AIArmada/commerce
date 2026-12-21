@@ -86,9 +86,9 @@ it('does not allow viewing a customer outside owner scope even if user_id matche
     $policy = new CustomerPolicy;
 
     $viewer = createPolicyIsolationUser([
-        'customers.customers.view',
-        'customers.customers.update',
-        'customers.customers.delete',
+        'customer.view',
+        'customer.update',
+        'customer.delete',
     ]);
 
     OwnerContext::withOwner($ownerA, function () use ($policy, $viewer, $customerOutsideOwner): void {
@@ -120,9 +120,9 @@ it('allows a permissioned viewer to access a customer inside owner scope', funct
     $policy = new CustomerPolicy;
 
     $viewer = createPolicyIsolationUser([
-        'customers.customers.view',
-        'customers.customers.update',
-        'customers.customers.delete',
+        'customer.view',
+        'customer.update',
+        'customer.delete',
     ]);
 
     OwnerContext::withOwner($ownerA, function () use ($policy, $viewer, $customerInsideOwner): void {

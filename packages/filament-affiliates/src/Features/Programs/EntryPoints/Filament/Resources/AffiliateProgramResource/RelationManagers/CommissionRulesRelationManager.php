@@ -9,8 +9,8 @@ use AIArmada\Affiliates\Enums\CommissionType;
 use AIArmada\Affiliates\Features\Commissions\Api\ProgramCommissionAdministration;
 use AIArmada\Affiliates\Features\Commissions\Models\AffiliateCommissionRule;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
-use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
@@ -46,7 +46,7 @@ final class CommissionRulesRelationManager extends RelationManager
     #[Unexposed]
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
     {
-        return $ownerRecord instanceof AffiliateProgram && FilamentPermission::hasAbility('affiliate.view');
+        return $ownerRecord instanceof AffiliateProgram && FilamentGate::allows('view', $ownerRecord);
     }
 
     #[Unexposed]
@@ -243,7 +243,7 @@ final class CommissionRulesRelationManager extends RelationManager
             ])
             ->headerActions([
                 CreateAction::make()
-                    ->authorize(fn (): bool => ! $this->isReadOnly() && FilamentPermission::hasAbility('affiliate.update'))
+                    ->authorize(fn (): bool => ! $this->isReadOnly() && FilamentGate::allows('update', $this->getOwnerRecord()))
                     ->using(function (array $data): AffiliateCommissionRule {
                         $id = app(ProgramCommissionAdministration::class)->createRule((string) $this->getOwnerRecord()->getKey(), $data);
 
@@ -252,20 +252,20 @@ final class CommissionRulesRelationManager extends RelationManager
             ])
             ->actions([
                 EditAction::make()
-                    ->authorize(fn (): bool => ! $this->isReadOnly() && FilamentPermission::hasAbility('affiliate.update'))
+                    ->authorize(fn (): bool => ! $this->isReadOnly() && FilamentGate::allows('update', $this->getOwnerRecord()))
                     ->using(function (AffiliateCommissionRule $record, array $data): AffiliateCommissionRule {
                         app(ProgramCommissionAdministration::class)->updateRule((string) $this->getOwnerRecord()->getKey(), (string) $record->getKey(), $data);
 
                         return $record->refresh();
                     }),
                 DeleteAction::make()
-                    ->authorize(fn (): bool => ! $this->isReadOnly() && FilamentPermission::hasAbility('affiliate.update'))
+                    ->authorize(fn (): bool => ! $this->isReadOnly() && FilamentGate::allows('update', $this->getOwnerRecord()))
                     ->using(fn (AffiliateCommissionRule $record): bool => app(ProgramCommissionAdministration::class)->deleteRule((string) $this->getOwnerRecord()->getKey(), (string) $record->getKey())),
             ])
             ->bulkActions([
                 BulkActionGroup::make([
                     DeleteBulkAction::make()
-                        ->authorize(fn (): bool => ! $this->isReadOnly() && FilamentPermission::hasAbility('affiliate.update'))
+                        ->authorize(fn (): bool => ! $this->isReadOnly() && FilamentGate::allows('update', $this->getOwnerRecord()))
                         ->action(function ($records): void {
                             foreach ($records as $record) {
                                 app(ProgramCommissionAdministration::class)->deleteRule((string) $this->getOwnerRecord()->getKey(), (string) $record->getKey());

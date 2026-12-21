@@ -32,7 +32,7 @@ it('enforces a registered record policy over the coarse document ability', funct
     $user = User::factory()->create();
     $doc = Doc::factory()->create(['pdf_path' => null]);
 
-    Gate::define('document.view', static fn (): bool => true);
+    Gate::define('doc.view', static fn (): bool => true);
     Gate::policy(Doc::class, DenyDocumentViewPolicy::class);
 
     $this->actingAs($user)
@@ -60,7 +60,7 @@ it('renders authenticated online previews without an existing pdf', function ():
         'pdf_path' => null,
     ]);
 
-    Gate::define('document.view', static fn (User $actor): bool => $actor->is($user));
+    Gate::define('doc.view', static fn (User $actor): bool => $actor->is($user));
 
     $this->actingAs($user)
         ->get(route('filament-docs.documents.view', ['doc' => $doc->getKey()]))
@@ -80,7 +80,7 @@ it('denies authenticated document routes without document view permission', func
     $user = User::factory()->create();
     $doc = Doc::factory()->create(['pdf_path' => null]);
 
-    Gate::define('document.view', static fn (): bool => false);
+    Gate::define('doc.view', static fn (): bool => false);
     Gate::define('purchase.view', static fn (): bool => true);
 
     $this->actingAs($user)

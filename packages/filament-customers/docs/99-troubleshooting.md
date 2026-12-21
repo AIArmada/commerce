@@ -144,7 +144,7 @@ use AIArmada\Customers\Policies\CustomerPolicy;
 // Verify methods return true for authorized users
 public function viewAny(User $user): bool
 {
-    return $user->can('view-customers'); // Or your logic
+    return $user->can('customer.viewAny');
 }
 
 // For testing, allow all (not for production)

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentTax\Resources\TaxZoneResource\Pages;
 
+use AIArmada\CommerceSupport\Authorization\PermissionKey;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\FilamentTax\Resources\TaxZoneResource;
 use AIArmada\FilamentTax\Support\FilamentTaxAuthz;
@@ -79,7 +80,7 @@ class ViewTaxZone extends ViewRecord
                 }),
             Actions\EditAction::make()
                 ->record($this->getRecord())
-                ->authorize(fn (?Model $record = null): bool => FilamentTaxAuthz::recordOrPermission('update', $record, 'tax.zones.update')),
+                ->authorize(fn (?Model $record = null): bool => FilamentTaxAuthz::recordOrPermission('update', $record, PermissionKey::forModel(TaxZone::class, 'update'))),
         ];
     }
 }

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentInventory\Resources\InventoryAllocationResource\Tables;
 
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
-use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\FilamentInventory\Actions\ReleaseAllocationAction;
 use AIArmada\Inventory\Features\Reservations\Facades\InventoryAllocation as InventoryAllocationFacade;
 use AIArmada\Inventory\Features\Reservations\Models\InventoryAllocation;
@@ -125,7 +125,7 @@ final class InventoryAllocationsTable
                         ->label('Release Selected')
                         ->icon(Heroicon::OutlinedArrowUturnLeft)
                         ->color('danger')
-                        ->authorize(fn (): bool => FilamentPermission::hasAbility('inventory-allocation.update'))
+                        ->authorize(fn (): bool => FilamentGate::allows('updateAny', InventoryAllocation::class))
                         ->authorizeIndividualRecords(fn (InventoryAllocation $record): bool => OwnerUiScope::canMutateRecord($record))
                         ->requiresConfirmation()
                         ->modalHeading('Release Selected Allocations')

@@ -37,8 +37,8 @@ final class DefaultOrganizationAuthorization implements OrganizationAuthorizatio
     {
         return match ($ability) {
             'organization.view' => true,
-            'organization.update', 'organization.manage-members', 'organization.change-status', 'organization.change-visibility' => in_array($role, [MemberRole::Owner, MemberRole::Admin], true),
-            'organization.transfer-ownership' => $role === MemberRole::Owner,
+            'organization.update', 'organization.manageMembers', 'organization.changeStatus', 'organization.changeVisibility' => in_array($role, [MemberRole::Owner, MemberRole::Admin], true),
+            'organization.transferOwnership' => $role === MemberRole::Owner,
             default => false,
         };
     }

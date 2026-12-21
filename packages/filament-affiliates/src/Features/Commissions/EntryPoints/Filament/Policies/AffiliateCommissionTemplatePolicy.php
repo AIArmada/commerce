@@ -4,32 +4,36 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliates\Features\Commissions\EntryPoints\Filament\Policies;
 
-use Illuminate\Foundation\Auth\User;
+use AIArmada\Affiliates\Features\Commissions\Models\AffiliateCommissionTemplate;
+use AIArmada\CommerceSupport\Policies\AuthorizesModelPermissions;
+use Illuminate\Contracts\Auth\Access\Authorizable;
 
 final class AffiliateCommissionTemplatePolicy
 {
-    public function viewAny(User $user): bool
+    use AuthorizesModelPermissions;
+
+    public function viewAny(Authorizable $user): bool
     {
-        return $user->can('affiliate-commission-template.viewAny') || $user->can('affiliate.viewAny');
+        return $this->hasModelPermission($user, AffiliateCommissionTemplate::class, 'viewAny');
     }
 
-    public function view(User $user, mixed $model): bool
+    public function view(Authorizable $user, AffiliateCommissionTemplate $template): bool
     {
-        return $user->can('affiliate-commission-template.view') || $user->can('affiliate.view');
+        return $this->hasModelPermission($user, AffiliateCommissionTemplate::class, 'view');
     }
 
-    public function create(User $user): bool
+    public function create(Authorizable $user): bool
     {
-        return $user->can('affiliate-commission-template.create') || $user->can('affiliate.create');
+        return $this->hasModelPermission($user, AffiliateCommissionTemplate::class, 'create');
     }
 
-    public function update(User $user, mixed $model): bool
+    public function update(Authorizable $user, AffiliateCommissionTemplate $template): bool
     {
-        return $user->can('affiliate-commission-template.update') || $user->can('affiliate.update');
+        return $this->hasModelPermission($user, AffiliateCommissionTemplate::class, 'update');
     }
 
-    public function delete(User $user, mixed $model): bool
+    public function delete(Authorizable $user, AffiliateCommissionTemplate $template): bool
     {
-        return $user->can('affiliate-commission-template.delete') || $user->can('affiliate.delete');
+        return $this->hasModelPermission($user, AffiliateCommissionTemplate::class, 'delete');
     }
 }

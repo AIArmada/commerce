@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages;
 
-use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\Concerns\InteractsWithSignalsDateRange;
+use AIArmada\Signals\Authorization\SignalPermission;
 use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
 use AIArmada\Signals\Features\Reporting\Api\DashboardLayoutAdministration;
 use AIArmada\Signals\Features\Reporting\Api\DashboardLayoutRead;
@@ -58,7 +59,7 @@ final class CustomDashboards extends Page
 
     public static function canAccess(): bool
     {
-        return (bool) config('filament-signals.features.custom_dashboards', true) && FilamentPermission::hasAbility('signal-report.view');
+        return (bool) config('filament-signals.features.custom_dashboards', true) && FilamentGate::allows(SignalPermission::ReportView);
     }
 
     public static function getNavigationGroup(): ?string
@@ -121,7 +122,7 @@ final class CustomDashboards extends Page
 
     private function canManage(): bool
     {
-        return static::canAccess() && FilamentPermission::hasAbility('signal-dashboard.manage');
+        return static::canAccess() && FilamentGate::allows(SignalPermission::DashboardManage);
     }
 
     /** @param array<string, mixed> $data */

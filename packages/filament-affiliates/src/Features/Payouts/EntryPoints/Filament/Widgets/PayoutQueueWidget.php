@@ -13,8 +13,8 @@ use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\FilamentAffiliates\Features\Payouts\EntryPoints\Filament\Resources\AffiliatePayoutResource;
+use AIArmada\FilamentAffiliates\Support\AffiliateGate;
 use Filament\Actions\Action;
-use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
 use Filament\Tables;
 use Filament\Tables\Table;
@@ -101,7 +101,7 @@ final class PayoutQueueWidget extends BaseWidget
                     ->icon('heroicon-o-play')
                     ->color('success')
                     ->requiresConfirmation()
-                    ->authorize(fn (): bool => (Filament::auth()->user() ?? auth()->user())?->can('affiliates.payout.update') ?? false)
+                    ->authorize(fn (?AffiliatePayout $record = null): bool => AffiliateGate::recordOrPermission('update', AffiliatePayout::class, $record))
                     ->visible(fn (AffiliatePayout $record): bool => $record->status->equals(PendingPayout::class))
                     ->action(function (AffiliatePayout $record): void {
                         Gate::authorize('update', $record);

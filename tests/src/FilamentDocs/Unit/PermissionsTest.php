@@ -45,7 +45,7 @@ function filamentDocs_userWithAbilities(array $abilities): User
 }
 
 it('denies document writes to read-only viewers (C1)', function (): void {
-    $user = filamentDocs_userWithAbilities(['document.viewAny']);
+    $user = filamentDocs_userWithAbilities(['doc.viewAny']);
     $this->actingAs($user);
 
     $doc = Doc::factory()->make();
@@ -59,19 +59,19 @@ it('denies document writes to read-only viewers (C1)', function (): void {
 it('gates each document action on its own ability only (C1)', function (): void {
     $doc = Doc::factory()->make();
 
-    $user = filamentDocs_userWithAbilities(['document.create']);
+    $user = filamentDocs_userWithAbilities(['doc.create']);
     $this->actingAs($user);
     expect(DocResource::canCreate())->toBeTrue();
     expect(DocResource::canEdit($doc))->toBeFalse();
     expect(DocResource::canDelete($doc))->toBeFalse();
 
-    $editor = filamentDocs_userWithAbilities(['document.update']);
+    $editor = filamentDocs_userWithAbilities(['doc.update']);
     $this->actingAs($editor);
     expect(DocResource::canEdit($doc))->toBeTrue();
     expect(DocResource::canCreate())->toBeFalse();
     expect(DocResource::canDelete($doc))->toBeFalse();
 
-    $deleter = filamentDocs_userWithAbilities(['document.delete']);
+    $deleter = filamentDocs_userWithAbilities(['doc.delete']);
     $this->actingAs($deleter);
     expect(DocResource::canDelete($doc))->toBeTrue();
     expect(DocResource::canCreate())->toBeFalse();
@@ -79,7 +79,7 @@ it('gates each document action on its own ability only (C1)', function (): void 
 });
 
 it('uses dedicated per-resource ability namespaces (C1/H1)', function (): void {
-    $user = filamentDocs_userWithAbilities(['document.viewAny']);
+    $user = filamentDocs_userWithAbilities(['doc.viewAny']);
     $this->actingAs($user);
 
     $doc = Doc::factory()->make();
@@ -93,18 +93,18 @@ it('uses dedicated per-resource ability namespaces (C1/H1)', function (): void {
     expect(DocEmailTemplateResource::canViewAny())->toBeFalse();
     expect(DocEmailTemplateResource::canCreate())->toBeFalse();
 
-    $templateUser = filamentDocs_userWithAbilities(['document_template.viewAny', 'document_template.create']);
+    $templateUser = filamentDocs_userWithAbilities(['doc-template.viewAny', 'doc-template.create']);
     $this->actingAs($templateUser);
     expect(DocTemplateResource::canViewAny())->toBeTrue();
     expect(DocTemplateResource::canCreate())->toBeTrue();
     expect(DocTemplateResource::canEdit($doc))->toBeFalse();
 
-    $sequenceUser = filamentDocs_userWithAbilities(['document_sequence.viewAny']);
+    $sequenceUser = filamentDocs_userWithAbilities(['doc-sequence.viewAny']);
     $this->actingAs($sequenceUser);
     expect(DocSequenceResource::canViewAny())->toBeTrue();
     expect(DocSequenceResource::canCreate())->toBeFalse();
 
-    $emailUser = filamentDocs_userWithAbilities(['document_email_template.viewAny']);
+    $emailUser = filamentDocs_userWithAbilities(['doc-email-template.viewAny']);
     $this->actingAs($emailUser);
     expect(DocEmailTemplateResource::canViewAny())->toBeTrue();
     expect(DocEmailTemplateResource::canCreate())->toBeFalse();
@@ -126,13 +126,13 @@ it('does not grant document access from legacy purchase abilities (H1)', functio
 });
 
 it('gates report pages on document abilities (H1)', function (): void {
-    $user = filamentDocs_userWithAbilities(['document.viewAny']);
+    $user = filamentDocs_userWithAbilities(['doc.viewAny']);
     $this->actingAs($user);
 
     expect(AgingReportPage::canAccess())->toBeTrue();
     expect(PendingApprovalsPage::canAccess())->toBeFalse();
 
-    $approver = filamentDocs_userWithAbilities(['document_approval.viewAny']);
+    $approver = filamentDocs_userWithAbilities(['doc-approval.viewAny']);
     $this->actingAs($approver);
 
     expect(PendingApprovalsPage::canAccess())->toBeTrue();
@@ -150,11 +150,11 @@ it('requires an explicit approval ability for unassigned approvals (M5)', functi
         'status' => DocApprovalStatus::Pending,
     ]);
 
-    $viewer = filamentDocs_userWithAbilities(['document.viewAny']);
+    $viewer = filamentDocs_userWithAbilities(['doc.viewAny']);
     $this->actingAs($viewer);
     expect($method->invoke(null, $unassigned))->toBeFalse();
 
-    $approver = filamentDocs_userWithAbilities(['document_approval.approve']);
+    $approver = filamentDocs_userWithAbilities(['doc-approval.approve']);
     $this->actingAs($approver);
     expect($method->invoke(null, $unassigned))->toBeTrue();
 
@@ -165,7 +165,7 @@ it('requires an explicit approval ability for unassigned approvals (M5)', functi
 it('still lets the assigned user act without the approval ability (M5)', function (): void {
     $method = new ReflectionMethod(ApprovalsRelationManager::class, 'userCanActOnApproval');
 
-    $user = filamentDocs_userWithAbilities(['document.viewAny']);
+    $user = filamentDocs_userWithAbilities(['doc.viewAny']);
     $this->actingAs($user);
 
     $doc = Doc::factory()->create();
@@ -179,19 +179,19 @@ it('still lets the assigned user act without the approval ability (M5)', functio
 
     expect($method->invoke(null, $assigned))->toBeTrue();
 
-    $other = filamentDocs_userWithAbilities(['document.viewAny']);
+    $other = filamentDocs_userWithAbilities(['doc.viewAny']);
     $this->actingAs($other);
 
     expect($method->invoke(null, $assigned))->toBeFalse();
 });
 
 it('requires document update permission for custom payment and email actions', function (): void {
-    $this->actingAs(filamentDocs_userWithAbilities(['document.viewAny', 'document.view']));
+    $this->actingAs(filamentDocs_userWithAbilities(['doc.viewAny', 'doc.view']));
 
     expect(RecordPaymentAction::make()->isAuthorized())->toBeFalse()
         ->and(SendEmailAction::make()->isAuthorized())->toBeFalse();
 
-    $this->actingAs(filamentDocs_userWithAbilities(['document.update']));
+    $this->actingAs(filamentDocs_userWithAbilities(['doc.update']));
 
     expect(RecordPaymentAction::make()->isAuthorized())->toBeTrue()
         ->and(SendEmailAction::make()->isAuthorized())->toBeTrue();
@@ -200,9 +200,9 @@ it('requires document update permission for custom payment and email actions', f
 it('requires document update permission to restore a document version', function (): void {
     $manager = new VersionsRelationManager;
     $manager->ownerRecord = Doc::factory()->make();
-    $this->actingAs(filamentDocs_userWithAbilities(['document.viewAny', 'document.view']));
+    $this->actingAs(filamentDocs_userWithAbilities(['doc.viewAny', 'doc.view']));
     expect($manager->table(Table::make($manager))->getAction('restore')->isAuthorized())->toBeFalse();
 
-    $this->actingAs(filamentDocs_userWithAbilities(['document.update']));
+    $this->actingAs(filamentDocs_userWithAbilities(['doc.update']));
     expect($manager->table(Table::make($manager))->getAction('restore')->isAuthorized())->toBeTrue();
 });

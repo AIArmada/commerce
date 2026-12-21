@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Signals\SignalsEngineTestCase;
 use AIArmada\CommerceSupport\Persistence\OwnerFilesystem;
+use AIArmada\Signals\Authorization\SignalPermission;
 use AIArmada\Signals\Contracts\ReverseGeocoderContract;
 use AIArmada\Signals\Contracts\SignalLocationResolverContract;
 use AIArmada\Signals\Data\GeocodingResult;
@@ -86,8 +87,8 @@ function wave2PolishCleanup(): void
 
 function wave2PolishRequestExport(Model $requester, string $propertyId): string
 {
-    Gate::define('signal-report.view', static fn (): bool => true);
-    Gate::define('signal-report.export', static fn (): bool => true);
+    Gate::define(SignalPermission::ReportView, static fn (): bool => true);
+    Gate::define(SignalPermission::ReportExport, static fn (): bool => true);
 
     return app(RequestReportExport::class)->run(
         new AnalyticsQuery('2026-10-01', '2026-10-01', propertyId: $propertyId, eventNames: ['custom.wave2export'], dimensions: ['path']),
@@ -628,8 +629,8 @@ it('prunes expired telemetry concurrently with consent withdrawal without deadlo
     $consent = app(ManageSignalConsent::class);
     $requester = $this->engineOwner;
     expect($requester)->not->toBeNull();
-    Gate::define('signal-report.view', static fn (): bool => true);
-    Gate::define('signal-report.export', static fn (): bool => true);
+    Gate::define(SignalPermission::ReportView, static fn (): bool => true);
+    Gate::define(SignalPermission::ReportExport, static fn (): bool => true);
 
     foreach (range(1, 2) as $round) {
         $expiredSubject = 'prune-expired-' . $round;

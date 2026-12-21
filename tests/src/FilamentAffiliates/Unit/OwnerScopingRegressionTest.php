@@ -76,11 +76,11 @@ it('prevents cross-tenant reads and writes on admin payout and fraud pages', fun
     ]);
 
     OwnerContext::withOwner($ownerA, function () use ($ownerA): void {
-        Permission::firstOrCreate(['name' => 'affiliates.payout.update', 'guard_name' => 'web']);
-        Permission::firstOrCreate(['name' => 'affiliates.fraud.update', 'guard_name' => 'web']);
+        Permission::firstOrCreate(['name' => 'affiliate-payout.update', 'guard_name' => 'web']);
+        Permission::firstOrCreate(['name' => 'affiliate-fraud-signal.update', 'guard_name' => 'web']);
 
-        $ownerA->givePermissionTo('affiliates.payout.update');
-        $ownerA->givePermissionTo('affiliates.fraud.update');
+        $ownerA->givePermissionTo('affiliate-payout.update');
+        $ownerA->givePermissionTo('affiliate-fraud-signal.update');
     });
 
     $this->actingAs($ownerA);

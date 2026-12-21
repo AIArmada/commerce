@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentChip\Resources\SendInstructionResource\Pages;
 
 use AIArmada\Chip\Features\Payouts\Actions\ResendPayoutWebhook;
-use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\FilamentChip\Resources\SendInstructionResource;
 use Filament\Actions;
 use Filament\Notifications\Notification;
@@ -39,7 +39,7 @@ final class ViewSendInstruction extends ViewRecord
     {
         return [
             Actions\Action::make('resend_webhook')
-                ->authorize(fn (): bool => FilamentPermission::hasAbility('send-instruction.update'))
+                ->authorize(fn (): bool => FilamentGate::allows('update', $this->getRecord()))
                 ->label('Resend Webhook')
                 ->icon('heroicon-o-arrow-path')
                 ->color('info')

@@ -4,33 +4,36 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Policies;
 
-use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Policies\AuthorizesModelPermissions;
+use AIArmada\Signals\Features\Reporting\Models\SignalSegment;
 use Illuminate\Foundation\Auth\User;
 
 final class SignalSegmentPolicy
 {
+    use AuthorizesModelPermissions;
+
     public function viewAny(User $user): bool
     {
-        return FilamentPermission::hasAbility('signal-segment.viewAny');
+        return $this->hasModelPermission($user, SignalSegment::class, 'viewAny');
     }
 
     public function view(User $user, mixed $model): bool
     {
-        return FilamentPermission::hasAbility('signal-segment.view');
+        return $this->hasModelPermission($user, SignalSegment::class, 'view');
     }
 
     public function create(User $user): bool
     {
-        return FilamentPermission::hasAbility('signal-segment.create');
+        return $this->hasModelPermission($user, SignalSegment::class, 'create');
     }
 
     public function update(User $user, mixed $model): bool
     {
-        return FilamentPermission::hasAbility('signal-segment.update');
+        return $this->hasModelPermission($user, SignalSegment::class, 'update');
     }
 
     public function delete(User $user, mixed $model): bool
     {
-        return FilamentPermission::hasAbility('signal-segment.delete');
+        return $this->hasModelPermission($user, SignalSegment::class, 'delete');
     }
 }

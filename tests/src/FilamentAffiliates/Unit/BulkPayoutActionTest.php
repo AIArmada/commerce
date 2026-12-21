@@ -30,7 +30,7 @@ use Illuminate\Support\Str;
 
 beforeEach(function (): void {
     Permission::firstOrCreate([
-        'name' => 'affiliates.payout.update',
+        'name' => 'affiliate-payout.update',
         'guard_name' => 'web',
     ]);
 
@@ -76,7 +76,7 @@ it('processes a pending payout successfully', function (): void {
     ]);
 
     $this->actingAs($user);
-    $user->givePermissionTo('affiliates.payout.update');
+    $user->givePermissionTo('affiliate-payout.update');
 
     $affiliate = Affiliate::create([
         'code' => 'PAYOUT-' . Str::uuid(),
@@ -137,7 +137,7 @@ it('marks a pending payout as failed when no default payout method exists', func
     ]);
 
     $this->actingAs($user);
-    $user->givePermissionTo('affiliates.payout.update');
+    $user->givePermissionTo('affiliate-payout.update');
 
     $affiliate = Affiliate::create([
         'code' => 'NOMETHOD-' . Str::uuid(),
@@ -183,7 +183,7 @@ it('marks a pending payout as failed when the processor fails', function (): voi
     ]);
 
     $this->actingAs($user);
-    $user->givePermissionTo('affiliates.payout.update');
+    $user->givePermissionTo('affiliate-payout.update');
 
     $affiliate = Affiliate::create([
         'code' => 'FAIL-' . Str::uuid(),
@@ -241,7 +241,7 @@ it('leaves a payout processing when the processor throws', function (): void {
     ]);
 
     $this->actingAs($user);
-    $user->givePermissionTo('affiliates.payout.update');
+    $user->givePermissionTo('affiliate-payout.update');
 
     $affiliate = Affiliate::create([
         'code' => 'THROW-' . Str::uuid(),
@@ -303,7 +303,7 @@ it('rejects cross-tenant payout selection without mutating any selected payouts'
         'email' => 'owner-a-payout@example.com',
         'password' => 'secret',
     ]);
-    $ownerA->givePermissionTo('affiliates.payout.update');
+    $ownerA->givePermissionTo('affiliate-payout.update');
 
     $ownerB = User::create([
         'name' => 'Owner B',

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentTax\Widgets;
 
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\Tax\Models\TaxClass;
@@ -27,10 +28,10 @@ final class TaxStatsWidget extends BaseWidget
         $actor = Filament::auth()->user();
 
         return $actor !== null
-            && $actor->can('tax.zones.view')
-            && $actor->can('tax.rates.view')
-            && $actor->can('tax.classes.view')
-            && $actor->can('tax.exemptions.view');
+            && FilamentGate::allowsFor($actor, 'viewAny', TaxZone::class)
+            && FilamentGate::allowsFor($actor, 'viewAny', TaxRate::class)
+            && FilamentGate::allowsFor($actor, 'viewAny', TaxClass::class)
+            && FilamentGate::allowsFor($actor, 'viewAny', TaxExemption::class);
     }
 
     protected function getStats(): array

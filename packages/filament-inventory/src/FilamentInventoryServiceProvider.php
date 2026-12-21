@@ -6,11 +6,17 @@ namespace AIArmada\FilamentInventory;
 
 use AIArmada\FilamentInventory\Persistence\InventoryStatsCache;
 use AIArmada\FilamentInventory\Policies\InventoryAllocationPolicy;
+use AIArmada\FilamentInventory\Policies\InventoryBackorderPolicy;
+use AIArmada\FilamentInventory\Policies\InventoryBatchPolicy;
 use AIArmada\FilamentInventory\Policies\InventoryLevelPolicy;
+use AIArmada\FilamentInventory\Policies\InventoryLocationPolicy;
+use AIArmada\FilamentInventory\Policies\InventoryMovementPolicy;
 use AIArmada\FilamentInventory\Policies\InventoryReorderSuggestionPolicy;
+use AIArmada\FilamentInventory\Policies\InventorySerialPolicy;
 use AIArmada\FilamentInventory\Queries\InventoryStatsAggregator;
 use AIArmada\FilamentInventory\Widgets\InventoryStatsWidget;
 use AIArmada\FilamentInventory\Widgets\LowInventoryAlertsWidget;
+use AIArmada\Inventory\Features\Backorders\Models\InventoryBackorder;
 use AIArmada\Inventory\Features\Replenishment\Models\InventoryReorderSuggestion;
 use AIArmada\Inventory\Features\Reservations\Models\InventoryAllocation;
 use AIArmada\Inventory\Features\Stock\Events\InventoryAdjusted;
@@ -19,6 +25,9 @@ use AIArmada\Inventory\Features\Stock\Events\InventoryShipped;
 use AIArmada\Inventory\Features\Stock\Events\InventoryTransferred;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLevel;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
+use AIArmada\Inventory\Features\Stock\Models\InventoryMovement;
+use AIArmada\Inventory\Features\Traceability\Models\InventoryBatch;
+use AIArmada\Inventory\Features\Traceability\Models\InventorySerial;
 use Filament\Facades\Filament;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
@@ -48,6 +57,11 @@ final class FilamentInventoryServiceProvider extends PackageServiceProvider
         Gate::policy(InventoryLevel::class, InventoryLevelPolicy::class);
         Gate::policy(InventoryAllocation::class, InventoryAllocationPolicy::class);
         Gate::policy(InventoryReorderSuggestion::class, InventoryReorderSuggestionPolicy::class);
+        Gate::policy(InventoryLocation::class, InventoryLocationPolicy::class);
+        Gate::policy(InventoryMovement::class, InventoryMovementPolicy::class);
+        Gate::policy(InventoryBatch::class, InventoryBatchPolicy::class);
+        Gate::policy(InventorySerial::class, InventorySerialPolicy::class);
+        Gate::policy(InventoryBackorder::class, InventoryBackorderPolicy::class);
 
         foreach ([
             InventoryAdjusted::class,

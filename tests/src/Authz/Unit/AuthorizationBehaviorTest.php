@@ -113,19 +113,6 @@ it('leaves impersonation queries unscoped when enforcement is explicitly disable
     expect(ImpersonationScopeGuard::canAccessTarget($target))->toBeTrue();
 });
 
-it('rejects invalid permission separators during provider boot', function (): void {
-    config()->set('authz.permissions.separator', 'ab');
-
-    try {
-        expect(function (): void {
-            (new AuthzServiceProvider(app()))->boot();
-        })
-            ->toThrow(InvalidArgumentException::class, 'exactly one non-alphanumeric character');
-    } finally {
-        config()->set('authz.permissions.separator', '.');
-    }
-});
-
 it('rejects enabled Authz scopes when Spatie teams are disabled', function (): void {
     config()->set('authz.scopes.enabled', true);
     config()->set('permission.teams', false);

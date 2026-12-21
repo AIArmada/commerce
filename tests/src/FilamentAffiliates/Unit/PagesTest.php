@@ -32,8 +32,8 @@ it('FraudReviewPage canAccess requires fraud review abilities', function (): voi
 
     expect(FraudReviewPage::canAccess())->toBeFalse();
 
-    Permission::create(['name' => 'affiliates.fraud.update', 'guard_name' => 'web']);
-    $user->givePermissionTo('affiliates.fraud.update');
+    Permission::create(['name' => 'affiliate-fraud-signal.update', 'guard_name' => 'web']);
+    $user->givePermissionTo('affiliate-fraud-signal.update');
 
     expect(FraudReviewPage::canAccess())->toBeTrue();
 });
@@ -66,8 +66,8 @@ it('PayoutBatchPage canAccess requires payout abilities', function (): void {
 
     expect(PayoutBatchPage::canAccess())->toBeFalse();
 
-    Permission::create(['name' => 'affiliates.payout.update', 'guard_name' => 'web']);
-    $user->givePermissionTo('affiliates.payout.update');
+    Permission::create(['name' => 'affiliate-payout.update', 'guard_name' => 'web']);
+    $user->givePermissionTo('affiliate-payout.update');
 
     expect(PayoutBatchPage::canAccess())->toBeTrue();
 });
@@ -100,8 +100,8 @@ it('ReportsPage canAccess requires analytics ability', function (): void {
 
     expect(ReportsPage::canAccess())->toBeFalse();
 
-    Permission::create(['name' => 'affiliate.analytics', 'guard_name' => 'web']);
-    $user->givePermissionTo('affiliate.analytics');
+    Permission::create(['name' => 'affiliate.viewAnalytics', 'guard_name' => 'web']);
+    $user->givePermissionTo('affiliate.viewAnalytics');
 
     expect(ReportsPage::canAccess())->toBeTrue();
 });

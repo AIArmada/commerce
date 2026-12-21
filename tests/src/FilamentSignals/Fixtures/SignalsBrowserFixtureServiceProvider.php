@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace AIArmada\Commerce\Tests\FilamentSignals\Fixtures;
 
+use AIArmada\CommerceSupport\Authorization\PermissionKey;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
+use AIArmada\Signals\Authorization\SignalPermission;
+use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -74,7 +77,7 @@ final class SignalsBrowserFixtureServiceProvider extends ServiceProvider
             throw new RuntimeException('The reporting browser fixture must use its isolated PostgreSQL database.');
         }
 
-        foreach (['signal-report.view', 'signal-report.export', 'signal-report.schedule', 'tracked-property.viewAny', 'signal-dashboard.manage'] as $ability) {
+        foreach ([SignalPermission::ReportView, SignalPermission::ReportExport, SignalPermission::ReportSchedule, PermissionKey::forModel(TrackedProperty::class, 'viewAny'), SignalPermission::DashboardManage] as $ability) {
             Gate::define($ability, static fn (SignalsPanelUser $user): bool => $user->email === 'reporting-operator@example.test');
         }
     }

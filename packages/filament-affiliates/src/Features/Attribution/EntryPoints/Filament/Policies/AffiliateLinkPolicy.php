@@ -4,32 +4,38 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliates\Features\Attribution\EntryPoints\Filament\Policies;
 
-use Illuminate\Foundation\Auth\User;
+use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
+use AIArmada\Affiliates\Features\Conversions\Api\LinkConversionReader;
+use AIArmada\CommerceSupport\Policies\AuthorizesModelPermissions;
+use Illuminate\Contracts\Auth\Access\Authorizable;
 
 final class AffiliateLinkPolicy
 {
-    public function viewAny(User $user): bool
+    use AuthorizesModelPermissions;
+
+    public function viewAny(Authorizable $user): bool
     {
-        return $user->can('affiliate-link.viewAny') || $user->can('affiliate.viewAny');
+        return $this->hasModelPermission($user, AffiliateLink::class, 'viewAny');
     }
 
-    public function view(User $user, mixed $model): bool
+    public function view(Authorizable $user, AffiliateLink $link): bool
     {
-        return $user->can('affiliate-link.view') || $user->can('affiliate.view');
+        return $this->hasModelPermission($user, AffiliateLink::class, 'view');
     }
 
-    public function create(User $user): bool
+    public function create(Authorizable $user): bool
     {
-        return $user->can('affiliate-link.create') || $user->can('affiliate.create');
+        return $this->hasModelPermission($user, AffiliateLink::class, 'create');
     }
 
-    public function update(User $user, mixed $model): bool
+    public function update(Authorizable $user, AffiliateLink $link): bool
     {
-        return $user->can('affiliate-link.update') || $user->can('affiliate.update');
+        return $this->hasModelPermission($user, AffiliateLink::class, 'update');
     }
 
-    public function delete(User $user, mixed $model): bool
+    public function delete(Authorizable $user, AffiliateLink $link): bool
     {
-        return $user->can('affiliate-link.delete') || $user->can('affiliate.delete');
+        return $this->hasModelPermission($user, AffiliateLink::class, 'delete')
+            && ! app(LinkConversionReader::class)->hasLinkHistory((string) $link->getKey(), spl_object_id($link->getConnection()));
     }
 }

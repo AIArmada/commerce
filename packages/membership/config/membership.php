@@ -39,7 +39,7 @@ return [
 
     'role_permissions' => [
         'owner' => ['*'],
-        'admin' => ['update', 'manage-members'],
+        'admin' => ['update', 'manageMembers'],
         'editor' => ['update'],
         'viewer' => ['view'],
     ],

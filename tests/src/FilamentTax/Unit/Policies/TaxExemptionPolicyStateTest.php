@@ -13,7 +13,7 @@ uses(FilamentTestCase::class);
 it('enforces exemption lifecycle state in record policies', function (): void {
     config()->set('tax.owner.enabled', false);
 
-    foreach (['tax.exemptions.view', 'tax.exemptions.update', 'tax.exemptions.delete', 'tax.exemptions.approve', 'tax.exemptions.reject', 'tax.exemptions.renew', 'tax.exemptions.download'] as $permission) {
+    foreach (['tax-exemption.view', 'tax-exemption.update', 'tax-exemption.delete', 'tax-exemption.approve', 'tax-exemption.reject', 'tax-exemption.renew', 'tax-exemption.download'] as $permission) {
         Gate::define($permission, fn (): bool => true);
     }
 

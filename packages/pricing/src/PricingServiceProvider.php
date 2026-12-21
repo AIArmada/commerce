@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace AIArmada\Pricing;
 
 use AIArmada\Cart\Contracts\BuyablePriceResolver;
+use AIArmada\CommerceSupport\Authorization\PermissionCatalog;
 use AIArmada\CommerceSupport\Support\SettingsMigrationPath;
 use AIArmada\Pricing\Contracts\CustomerPriceResolverInterface;
 use AIArmada\Pricing\Contracts\PriceCalculatorInterface;
 use AIArmada\Pricing\Contracts\SegmentPriceResolverInterface;
 use AIArmada\Pricing\Contracts\TierResolverInterface;
+use AIArmada\Pricing\Models\Price;
 use AIArmada\Pricing\Support\CustomerPriceResolver;
 use AIArmada\Pricing\Support\SegmentPriceResolver;
 use AIArmada\Pricing\Support\TierResolver;
@@ -39,6 +41,13 @@ final class PricingServiceProvider extends PackageServiceProvider
         $this->registerCartPricingIntegration();
 
         $this->registerSettingsMigrationPath();
+    }
+
+    public function packageBooted(): void
+    {
+        if ($this->app->bound(PermissionCatalog::class)) {
+            $this->app->make(PermissionCatalog::class)->registerModelActions(Price::class, ['updateAny', 'duplicate']);
+        }
     }
 
     public function bootingPackage(): void

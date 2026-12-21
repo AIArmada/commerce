@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace AIArmada\FilamentVouchers\Support;
 
 use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot;
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\CommerceSupport\Exceptions\NoCurrentOwnerException;
-use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
@@ -53,7 +53,7 @@ final class CartSnapshotAccess
             return Gate::allows('update', $record);
         }
 
-        return FilamentPermission::hasAbility('voucher.apply');
+        return FilamentGate::allows('apply', Voucher::class);
     }
 
     public static function allows(Model $record): bool

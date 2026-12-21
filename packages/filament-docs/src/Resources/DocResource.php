@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentDocs\Resources;
 
-use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
+use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\Docs\Models\Doc;
 use AIArmada\Docs\States\DocStatus;
 use AIArmada\Docs\States\Overdue;
@@ -22,7 +22,6 @@ use AIArmada\FilamentDocs\Resources\DocResource\RelationManagers\VersionsRelatio
 use AIArmada\FilamentDocs\Resources\DocResource\Schemas\DocForm;
 use AIArmada\FilamentDocs\Resources\DocResource\Schemas\DocInfolist;
 use AIArmada\FilamentDocs\Resources\DocResource\Tables\DocsTable;
-use AIArmada\FilamentDocs\Support\DocPermissions;
 use BackedEnum;
 use Carbon\CarbonImmutable;
 use Filament\Resources\Resource;
@@ -30,7 +29,6 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 final class DocResource extends Resource
@@ -46,31 +44,6 @@ final class DocResource extends Resource
     protected static ?string $modelLabel = 'Document';
 
     protected static ?string $pluralModelLabel = 'Documents';
-
-    public static function canViewAny(): bool
-    {
-        return DocPermissions::allows(DocPermissions::DOCUMENT, 'viewAny');
-    }
-
-    public static function canView(Model $record): bool
-    {
-        return DocPermissions::allows(DocPermissions::DOCUMENT, 'view');
-    }
-
-    public static function canCreate(): bool
-    {
-        return DocPermissions::allows(DocPermissions::DOCUMENT, 'create');
-    }
-
-    public static function canEdit(Model $record): bool
-    {
-        return DocPermissions::allows(DocPermissions::DOCUMENT, 'update');
-    }
-
-    public static function canDelete(Model $record): bool
-    {
-        return DocPermissions::allows(DocPermissions::DOCUMENT, 'delete');
-    }
 
     public static function shouldRegisterNavigation(): bool
     {

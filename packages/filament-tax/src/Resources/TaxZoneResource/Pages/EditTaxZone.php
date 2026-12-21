@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentTax\Resources\TaxZoneResource\Pages;
 
+use AIArmada\CommerceSupport\Authorization\PermissionKey;
 use AIArmada\FilamentTax\Resources\TaxZoneResource;
 use AIArmada\FilamentTax\Support\FilamentTaxAuthz;
 use AIArmada\Tax\Actions\DeleteTaxZonesAction;
@@ -38,10 +39,10 @@ class EditTaxZone extends EditRecord
         return [
             Actions\ViewAction::make()
                 ->record($this->getRecord())
-                ->authorize(fn (?Model $record = null): bool => FilamentTaxAuthz::recordOrPermission('view', $record, 'tax.zones.view')),
+                ->authorize(fn (?Model $record = null): bool => FilamentTaxAuthz::recordOrPermission('view', $record, PermissionKey::forModel(TaxZone::class, 'view'))),
             Actions\DeleteAction::make()
                 ->record($this->getRecord())
-                ->authorize(fn (?Model $record = null): bool => FilamentTaxAuthz::recordOrPermission('delete', $record, 'tax.zones.delete'))
+                ->authorize(fn (?Model $record = null): bool => FilamentTaxAuthz::recordOrPermission('delete', $record, PermissionKey::forModel(TaxZone::class, 'delete')))
                 ->using(function (Model $record): bool {
                     app(DeleteTaxZonesAction::class)->execute([$record->getKey()]);
 

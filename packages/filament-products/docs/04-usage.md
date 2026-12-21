@@ -241,7 +241,7 @@ header row.
 
 ## Authorization
 
-Every catalog resource gates access through `FilamentPermission` abilities:
+Every catalog resource gates access through the canonical model policies in `aiarmada/products`, checked via `FilamentGate`:
 
 | Resource | Ability prefix |
 |----------|----------------|
@@ -252,7 +252,7 @@ Every catalog resource gates access through `FilamentPermission` abilities:
 | Attribute groups | `attribute-group.*` |
 | Attribute sets | `attribute-set.*` |
 
-Each prefix supports `viewAny`, `view`, `create`, `update`, and `delete`. Bulk actions require the matching `update` (or `delete`) ability. Category slugs must be unique per owner and parent, matching the domain rule; a category cannot be moved under itself or one of its descendants.
+Each prefix supports `viewAny`, `view`, `create`, `update`, and `delete`. Products also support `updateAny` and `duplicate`. Bulk actions require the matching `updateAny` (or `deleteAny`) policy check, with per-record checks via `authorizeIndividualRecords`. Category slugs must be unique per owner and parent, matching the domain rule; a category cannot be moved under itself or one of its descendants.
 
 ---
 

@@ -7,12 +7,14 @@ namespace AIArmada\FilamentAffiliates\Features\Fraud\EntryPoints\Filament\Resour
 use AIArmada\Affiliates\Features\Fraud\Api\FraudSeverity;
 use AIArmada\Affiliates\Features\Fraud\Api\FraudSignalStatus;
 use AIArmada\Affiliates\Features\Fraud\Models\AffiliateFraudSignal;
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
+use AIArmada\CommerceSupport\Authorization\PermissionKey;
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
-use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\FilamentAffiliates\Features\Fraud\EntryPoints\Filament\Actions\UpdateAffiliateFraudSignalStatus;
 use AIArmada\FilamentAffiliates\Features\Fraud\EntryPoints\Filament\Resources\AffiliateFraudSignalResource\Schemas\AffiliateFraudSignalInfolist;
+use AIArmada\FilamentAffiliates\Support\AffiliateGate;
 use AIArmada\FilamentAffiliates\Support\AffiliateReferenceProjection;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -42,21 +44,6 @@ final class AffiliateFraudSignalResource extends Resource
     public static function getNavigationSort(): ?int
     {
         return config('filament-affiliates.resources.navigation_sort.affiliate_fraud_signals', 64);
-    }
-
-    public static function canCreate(): bool
-    {
-        return false;
-    }
-
-    public static function canEdit(Model $record): bool
-    {
-        return false;
-    }
-
-    public static function canDelete(Model $record): bool
-    {
-        return false;
     }
 
     public static function infolist(Schema $schema): Schema
@@ -127,7 +114,7 @@ final class AffiliateFraudSignalResource extends Resource
                     ->icon('heroicon-o-x-mark')
                     ->color('gray')
                     ->requiresConfirmation()
-                    ->authorize(fn (): bool => FilamentPermission::hasAnyAbility(['affiliate.approve', 'affiliates.fraud.update']))
+                    ->authorize(fn (?AffiliateFraudSignal $record = null): bool => AffiliateGate::recordOrPermission('update', AffiliateFraudSignal::class, $record))
                     ->visible(fn ($record) => $record->status === FraudSignalStatus::Detected)
                     ->action(fn (AffiliateFraudSignal $record): AffiliateFraudSignal => UpdateAffiliateFraudSignalStatus::run(
                         $record,
@@ -137,7 +124,7 @@ final class AffiliateFraudSignalResource extends Resource
                     ->icon('heroicon-o-check')
                     ->color('danger')
                     ->requiresConfirmation()
-                    ->authorize(fn (): bool => FilamentPermission::hasAnyAbility(['affiliate.approve', 'affiliates.fraud.update']))
+                    ->authorize(fn (?AffiliateFraudSignal $record = null): bool => AffiliateGate::recordOrPermission('update', AffiliateFraudSignal::class, $record))
                     ->visible(fn ($record) => $record->status === FraudSignalStatus::Detected)
                     ->action(fn (AffiliateFraudSignal $record): AffiliateFraudSignal => UpdateAffiliateFraudSignalStatus::run(
                         $record,
@@ -149,7 +136,8 @@ final class AffiliateFraudSignalResource extends Resource
                     ->label('Dismiss Selected')
                     ->icon('heroicon-o-x-mark')
                     ->requiresConfirmation()
-                    ->authorize(fn (): bool => FilamentPermission::hasAnyAbility(['affiliate.approve', 'affiliates.fraud.update']))
+                    ->authorize(fn (): bool => FilamentGate::allows(PermissionKey::forModel(AffiliateFraudSignal::class, 'update')))
+                    ->authorizeIndividualRecords('update')
                     ->action(function ($records): void {
                         $records->each(fn (AffiliateFraudSignal $record) => UpdateAffiliateFraudSignalStatus::run(
                             $record,

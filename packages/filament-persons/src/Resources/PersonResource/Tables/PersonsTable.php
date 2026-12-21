@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentPersons\Resources\PersonResource\Tables;
 
-use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\FilamentPersons\Resources\PersonResource;
 use AIArmada\Persons\Features\Identity\Actions\DeletePersonAction;
 use AIArmada\Persons\Models\Person;
@@ -95,7 +95,7 @@ class PersonsTable
         return $table
             ->modifyQueryUsing(fn (Builder $query, HasTable $livewire): Builder => $query->when($livewire->isTableReordering(), fn (Builder $query): Builder => $query->where('is_featured', true)))
             ->reorderable('order_column')
-            ->authorizeReorder(fn (): bool => FilamentPermission::hasAbility('person.update'))
+            ->authorizeReorder(fn (): bool => FilamentGate::allows('reorder', Person::class))
             ->defaultSort('order_column');
     }
 }

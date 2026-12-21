@@ -262,7 +262,7 @@ Common issues and solutions for the Filament Tax plugin.
 1. **With filament-authz:**
    ```php
    // Verify permissions exist
-   // tax.zones.view, tax.zones.create, etc.
+   // tax-zone.viewAny, tax-zone.create, etc.
    ```
 
 2. **With policies:**
@@ -290,7 +290,7 @@ Common issues and solutions for the Filament Tax plugin.
 
 2. Verify user has permissions:
    ```php
-   $user->hasPermission('tax.zones.create');
+   $user->can(PermissionKey::forModel(TaxZone::class, 'create'));
    ```
 
 ### Bulk Actions Fail with Owner Scope Error

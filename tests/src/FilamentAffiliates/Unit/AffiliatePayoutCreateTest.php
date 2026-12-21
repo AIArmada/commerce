@@ -26,8 +26,8 @@ it('allows payout creation ability only for payout operators', function (): void
 
     expect(AffiliatePayoutResource::canCreate())->toBeFalse();
 
-    Permission::create(['name' => 'affiliate.payout', 'guard_name' => 'web']);
-    $user->givePermissionTo('affiliate.payout');
+    Permission::create(['name' => 'affiliate-payout.create', 'guard_name' => 'web']);
+    $user->givePermissionTo('affiliate-payout.create');
 
     expect(AffiliatePayoutResource::canCreate())->toBeTrue();
 });

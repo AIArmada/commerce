@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliates\Features\Attribution\EntryPoints\Filament\Pages;
 
+use AIArmada\Affiliates\Authorization\AffiliatePermission;
 use AIArmada\Affiliates\Features\Attribution\Api\ConversionEvidenceClaimAccess;
 use AIArmada\Affiliates\Features\Attribution\Api\ConversionEvidenceClaimAction;
 use AIArmada\Affiliates\Features\Attribution\Api\ConversionEvidenceClaimDeadlines;
 use AIArmada\Affiliates\Features\Attribution\Api\ConversionEvidenceClaimRecord;
 use AIArmada\Affiliates\Features\Attribution\Api\ConversionEvidenceClaims;
-use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use BackedEnum;
 use Filament\Pages\Page;
 use Illuminate\Support\Str;
@@ -59,7 +60,7 @@ final class ConversionEvidenceReviewPage extends Page
     {
         return app()->bound(ConversionEvidenceClaimAccess::class)
             && app()->bound(ConversionEvidenceClaimDeadlines::class)
-            && FilamentPermission::hasAbility('affiliate.evidence.review');
+            && FilamentGate::allows(AffiliatePermission::ReviewEvidence);
     }
 
     public static function shouldRegisterNavigation(): bool

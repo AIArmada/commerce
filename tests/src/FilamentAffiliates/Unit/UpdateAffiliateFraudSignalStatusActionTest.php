@@ -38,8 +38,8 @@ it('updates a fraud signal status with reviewed metadata inside the current owne
     ]);
 
     OwnerContext::withOwner($owner, function () use ($owner): void {
-        Permission::firstOrCreate(['name' => 'affiliates.fraud.update', 'guard_name' => 'web']);
-        $owner->givePermissionTo('affiliates.fraud.update');
+        Permission::firstOrCreate(['name' => 'affiliate-fraud-signal.update', 'guard_name' => 'web']);
+        $owner->givePermissionTo('affiliate-fraud-signal.update');
     });
 
     $this->actingAs($owner);
@@ -84,8 +84,8 @@ it('blocks cross-tenant fraud signal status updates', function (): void {
     ]);
 
     OwnerContext::withOwner($ownerA, function () use ($ownerA): void {
-        Permission::firstOrCreate(['name' => 'affiliates.fraud.update', 'guard_name' => 'web']);
-        $ownerA->givePermissionTo('affiliates.fraud.update');
+        Permission::firstOrCreate(['name' => 'affiliate-fraud-signal.update', 'guard_name' => 'web']);
+        $ownerA->givePermissionTo('affiliate-fraud-signal.update');
     });
 
     $this->actingAs($ownerA);
@@ -165,7 +165,7 @@ it('blocks fraud signal status updates when user lacks fraud update permission',
         ->and($signal->reviewed_at)->toBeNull();
 });
 
-it('allows fraud signal status updates when user has affiliate.approve permission', function (): void {
+it('allows fraud signal status updates when user has the canonical fraud update permission', function (): void {
     $owner = User::create([
         'name' => 'Fraud Action Approver',
         'email' => 'fraud-action-approver@example.com',
@@ -173,8 +173,8 @@ it('allows fraud signal status updates when user has affiliate.approve permissio
     ]);
 
     OwnerContext::withOwner($owner, function () use ($owner): void {
-        Permission::firstOrCreate(['name' => 'affiliate.approve', 'guard_name' => 'web']);
-        $owner->givePermissionTo('affiliate.approve');
+        Permission::firstOrCreate(['name' => 'affiliate-fraud-signal.update', 'guard_name' => 'web']);
+        $owner->givePermissionTo('affiliate-fraud-signal.update');
     });
 
     $this->actingAs($owner);
@@ -219,8 +219,8 @@ it('confirms fraud signal with review notes when requested', function (): void {
     ]);
 
     OwnerContext::withOwner($owner, function () use ($owner): void {
-        Permission::firstOrCreate(['name' => 'affiliates.fraud.update', 'guard_name' => 'web']);
-        $owner->givePermissionTo('affiliates.fraud.update');
+        Permission::firstOrCreate(['name' => 'affiliate-fraud-signal.update', 'guard_name' => 'web']);
+        $owner->givePermissionTo('affiliate-fraud-signal.update');
     });
 
     $this->actingAs($owner);
@@ -272,8 +272,8 @@ it('rejecting the linked conversion voids its holding', function (): void {
     ]);
 
     OwnerContext::withOwner($owner, function () use ($owner): void {
-        Permission::firstOrCreate(['name' => 'affiliates.fraud.update', 'guard_name' => 'web']);
-        $owner->givePermissionTo('affiliates.fraud.update');
+        Permission::firstOrCreate(['name' => 'affiliate-fraud-signal.update', 'guard_name' => 'web']);
+        $owner->givePermissionTo('affiliate-fraud-signal.update');
     });
 
     $this->actingAs($owner);
@@ -337,8 +337,8 @@ it('keeps the review when the linked conversion is reserved by an open payout', 
     ]);
 
     OwnerContext::withOwner($owner, function () use ($owner): void {
-        Permission::firstOrCreate(['name' => 'affiliates.fraud.update', 'guard_name' => 'web']);
-        $owner->givePermissionTo('affiliates.fraud.update');
+        Permission::firstOrCreate(['name' => 'affiliate-fraud-signal.update', 'guard_name' => 'web']);
+        $owner->givePermissionTo('affiliate-fraud-signal.update');
     });
 
     $this->actingAs($owner);

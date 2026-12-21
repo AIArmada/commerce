@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentEngagement\Features\Interactions\EntryPoints\Filament\Resources;
 
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
-use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\JsonDisplay;
 use AIArmada\Engagement\Contracts\Bookmarkable;
 use AIArmada\Engagement\Contracts\CanInteract;
@@ -23,42 +23,11 @@ use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 final class BookmarkResource extends Resource
 {
     protected static ?string $model = Bookmark::class;
-
-    public static function canViewAny(): bool
-    {
-        return FilamentPermission::hasAbility('bookmark.viewAny') && OwnerUiScope::canCreate(Bookmark::class) && parent::canViewAny();
-    }
-
-    public static function canView(Model $record): bool
-    {
-        return $record instanceof Bookmark && FilamentPermission::hasAbility('bookmark.view') && OwnerUiScope::canAccessRecord($record, includeGlobal: false) && parent::canView($record);
-    }
-
-    public static function canEdit(Model $record): bool
-    {
-        return $record instanceof Bookmark && FilamentPermission::hasAbility('bookmark.update') && OwnerUiScope::canMutateRecord($record) && parent::canEdit($record);
-    }
-
-    public static function canCreate(): bool
-    {
-        return false;
-    }
-
-    public static function canDelete(Model $record): bool
-    {
-        return false;
-    }
-
-    public static function canDeleteAny(): bool
-    {
-        return false;
-    }
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-bookmark';
 
@@ -143,7 +112,8 @@ final class BookmarkResource extends Resource
             ])
             ->bulkActions([
                 BulkAction::make('remove')
-                    ->authorize(fn (): bool => FilamentPermission::hasAbility('bookmark.update') && OwnerUiScope::canCreate(Bookmark::class))
+                    ->authorize(fn (): bool => FilamentGate::allows('updateAny', Bookmark::class))
+                    ->authorizeIndividualRecords('update')
                     ->action(function ($records): void {
                         BulkRecordProcessor::eachInChunks($records, Bookmark::class, function (Bookmark $record): void {
                             abort_unless(static::canEdit($record), 403);

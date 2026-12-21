@@ -97,8 +97,8 @@ it('returns 404 for cross-tenant invoice downloads', function (): void {
         }
     });
 
-    Permission::create(['name' => 'view_order', 'guard_name' => 'web']);
-    $user->givePermissionTo('view_order');
+    Permission::create(['name' => 'order.view', 'guard_name' => 'web']);
+    $user->givePermissionTo('order.view');
 
     $this->withoutMiddleware();
 
@@ -190,8 +190,8 @@ it('downloads an invoice for an in-scope order', function (): void {
         }
     });
 
-    Permission::create(['name' => 'view_order', 'guard_name' => 'web']);
-    $user->givePermissionTo('view_order');
+    Permission::create(['name' => 'order.view', 'guard_name' => 'web']);
+    $user->givePermissionTo('order.view');
 
     $this->withoutMiddleware();
 
@@ -239,8 +239,8 @@ it('returns 404 when owner context is missing', function (): void {
         }
     });
 
-    Permission::create(['name' => 'view_order', 'guard_name' => 'web']);
-    $user->givePermissionTo('view_order');
+    Permission::create(['name' => 'order.view', 'guard_name' => 'web']);
+    $user->givePermissionTo('order.view');
 
     app()->instance(OwnerResolverInterface::class, new class implements OwnerResolverInterface
     {
@@ -292,8 +292,8 @@ it('downloads invoice for global order with explicit global owner context', func
         }
     });
 
-    Permission::create(['name' => 'view_order', 'guard_name' => 'web']);
-    $user->givePermissionTo('view_order');
+    Permission::create(['name' => 'order.view', 'guard_name' => 'web']);
+    $user->givePermissionTo('order.view');
 
     $this->withoutMiddleware();
 

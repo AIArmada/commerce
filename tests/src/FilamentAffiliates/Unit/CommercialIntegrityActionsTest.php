@@ -19,9 +19,11 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 
 it('denies commercial integrity mutations to read-only affiliates operators', function (): void {
     $this->actingAs(User::factory()->create());
-    Gate::define('affiliate.viewAny', fn (): bool => true);
-    Gate::define('affiliate.update', fn (): bool => false);
-    Gate::define('affiliate.create', fn (): bool => false);
+    Gate::define('affiliate-program-policy-version.viewAny', fn (): bool => true);
+    Gate::define('affiliate-customer-assignment.update', fn (): bool => false);
+    Gate::define('affiliate-reconciliation-discrepancy.update', fn (): bool => false);
+    Gate::define('affiliate-program-policy-version.update', fn (): bool => false);
+    Gate::define('affiliate-program-policy-version.create', fn (): bool => false);
 
     $assignment = new AffiliateCustomerAssignment(['status' => 'active']);
     $discrepancy = new AffiliateReconciliationDiscrepancy(['status' => 'open']);
@@ -41,8 +43,10 @@ it('denies commercial integrity mutations to read-only affiliates operators', fu
         ->and(fn () => $activate->call(['record' => $policy]))->toThrow(HttpException::class)
         ->and(fn () => $draft->call(['data' => []]))->toThrow(HttpException::class);
 
-    Gate::define('affiliate.update', fn (): bool => true);
-    Gate::define('affiliate.create', fn (): bool => true);
+    Gate::define('affiliate-customer-assignment.update', fn (): bool => true);
+    Gate::define('affiliate-reconciliation-discrepancy.update', fn (): bool => true);
+    Gate::define('affiliate-program-policy-version.update', fn (): bool => true);
+    Gate::define('affiliate-program-policy-version.create', fn (): bool => true);
 
     expect($terminate->isAuthorized())->toBeTrue()
         ->and($resolve->isAuthorized())->toBeTrue()
@@ -52,7 +56,7 @@ it('denies commercial integrity mutations to read-only affiliates operators', fu
 
 it('parses a policy draft date submitted as a Filament string', function (): void {
     $this->actingAs(User::factory()->create());
-    Gate::define('affiliate.create', fn (): bool => true);
+    Gate::define('affiliate-program-policy-version.create', fn (): bool => true);
 
     $admin = Mockery::mock(ProgramPolicyAdministration::class);
     $admin->shouldReceive('createDraft')->once()->with('program-reference', Mockery::on(fn (array $terms): bool => $terms['effective_from'] === '2027-01-02T03:04:05+00:00' && $terms['commission_value'] === 1000))->andReturn('draft-reference');

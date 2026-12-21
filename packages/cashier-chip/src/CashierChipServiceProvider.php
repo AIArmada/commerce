@@ -4,12 +4,19 @@ declare(strict_types=1);
 
 namespace AIArmada\CashierChip;
 
+use AIArmada\CashierChip\Authorization\CashierChipPermission;
 use AIArmada\CashierChip\Billing\Cashier;
 use AIArmada\CashierChip\Billing\CustomerOwnerResolver;
 use AIArmada\CashierChip\Contracts\InvoiceRenderer;
+use AIArmada\CashierChip\Features\Subscriptions\Models\Subscription;
 use AIArmada\CashierChip\Invoices\DocsInvoiceRenderer;
+use AIArmada\CashierChip\Policies\BillableCustomerPolicy;
+use AIArmada\CashierChip\Policies\SubscriptionPolicy;
 use AIArmada\CashierChip\Support\DefaultCustomerOwnerResolver;
+use AIArmada\CommerceSupport\Authorization\PermissionCatalog;
 use AIArmada\Docs\Contracts\DocServiceInterface;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Gate;
 use Laravel\Octane\Events\RequestReceived;
 use RuntimeException;
 use Spatie\LaravelPackageTools\Package;
@@ -32,6 +39,19 @@ final class CashierChipServiceProvider extends PackageServiceProvider
         $this->bindInvoiceRenderer();
         $this->bindCustomerOwnerResolver();
         $this->registerFeatures();
+    }
+
+    public function packageBooted(): void
+    {
+        Gate::policy(Subscription::class, SubscriptionPolicy::class);
+
+        if (Cashier::$customerModel !== Model::class) {
+            Gate::policy(Cashier::$customerModel, BillableCustomerPolicy::class);
+        }
+
+        if ($this->app->bound(PermissionCatalog::class)) {
+            $this->app->make(PermissionCatalog::class)->registerEnum(CashierChipPermission::class, 'Cashier Chip');
+        }
     }
 
     public function bootingPackage(): void

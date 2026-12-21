@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentDocs\Resources\DocResource\RelationManagers;
 
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\Docs\Contracts\DocumentPaymentEditor;
 use AIArmada\Docs\Contracts\DocumentPaymentRecorder;
-use AIArmada\Docs\Models\Doc;
 use AIArmada\Docs\Features\Payments\Models\DocPayment;
-use AIArmada\FilamentDocs\Support\DocPermissions;
+use AIArmada\Docs\Models\Doc;
 use AIArmada\FilamentDocs\Support\DocsOwnerScope;
 use AIArmada\FilamentDocs\Support\PaymentAmount;
 use Carbon\CarbonImmutable;
@@ -104,12 +104,12 @@ final class PaymentsRelationManager extends RelationManager
             ->filters([])
             ->headerActions([
                 CreateAction::make()
-                    ->authorize(fn (): bool => DocPermissions::allows(DocPermissions::DOCUMENT, 'update'))
+                    ->authorize(fn (): bool => FilamentGate::allows('update', $this->getOwnerDoc()))
                     ->using(fn (array $data): DocPayment => static::recordPaymentForDoc($this->getOwnerDoc(), $data)),
             ])
             ->recordActions([
                 EditAction::make()
-                    ->authorize(fn (): bool => DocPermissions::allows(DocPermissions::DOCUMENT, 'update'))
+                    ->authorize(fn (): bool => FilamentGate::allows('update', $this->getOwnerDoc()))
                     ->using(fn (DocPayment $record, array $data): DocPayment => static::updatePaymentForDoc($this->getOwnerDoc(), $record, $data)),
             ])
             ->defaultSort('paid_at', 'desc');

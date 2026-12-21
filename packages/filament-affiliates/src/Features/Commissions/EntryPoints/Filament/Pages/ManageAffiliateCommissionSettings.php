@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliates\Features\Commissions\EntryPoints\Filament\Pages;
 
-use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\Affiliates\Authorization\AffiliatePermission;
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\FilamentAffiliates\Features\Commissions\Settings\AffiliateCommissionSettings;
 use BackedEnum;
 use Filament\Notifications\Notification;
@@ -42,7 +43,7 @@ class ManageAffiliateCommissionSettings extends Page
 
     public static function canAccess(): bool
     {
-        return FilamentPermission::hasAnyAbility(['affiliates.commission.update', 'affiliate.update']);
+        return FilamentGate::allows(AffiliatePermission::ManageCommission);
     }
 
     public static function shouldRegisterNavigation(): bool

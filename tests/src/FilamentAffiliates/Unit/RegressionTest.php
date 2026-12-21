@@ -120,8 +120,8 @@ it('rejects unknown linked users and empty selections leave ownership untouched'
 
 it('rejects payouts through the domain action and returns conversions to approved', function (): void {
     $user = User::create(['name' => 'Rejector', 'email' => 'repair-rejector@example.com', 'password' => 'secret']);
-    Permission::create(['name' => 'affiliates.payout.update', 'guard_name' => 'web']);
-    $user->givePermissionTo('affiliates.payout.update');
+    Permission::create(['name' => 'affiliate-payout.update', 'guard_name' => 'web']);
+    $user->givePermissionTo('affiliate-payout.update');
     $this->actingAs($user);
 
     $affiliate = createRepairAffiliate();
@@ -171,8 +171,8 @@ it('gates commission settings behind affiliate management abilities', function (
 
     expect(ManageAffiliateCommissionSettings::canAccess())->toBeFalse();
 
-    Permission::create(['name' => 'affiliate.update', 'guard_name' => 'web']);
-    $user->givePermissionTo('affiliate.update');
+    Permission::create(['name' => 'affiliate.manageCommission', 'guard_name' => 'web']);
+    $user->givePermissionTo('affiliate.manageCommission');
 
     expect(ManageAffiliateCommissionSettings::canAccess())->toBeTrue();
 });
@@ -304,9 +304,9 @@ it('escapes payout references in exported HTML', function (): void {
 
 it('marks bulk payout runs as failed when every payout fails', function (): void {
     $user = User::create(['name' => 'Bulk', 'email' => 'repair-bulk@example.com', 'password' => 'secret']);
-    Permission::create(['name' => 'affiliates.payout.update', 'guard_name' => 'web']);
+    Permission::create(['name' => 'affiliate-payout.update', 'guard_name' => 'web']);
     $this->actingAs($user);
-    $user->givePermissionTo('affiliates.payout.update');
+    $user->givePermissionTo('affiliate-payout.update');
 
     $affiliate = createRepairAffiliate();
     $payout = createRepairPayout($affiliate);

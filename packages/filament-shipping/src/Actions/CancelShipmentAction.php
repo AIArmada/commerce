@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentShipping\Actions;
 
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
+use AIArmada\CommerceSupport\Authorization\PermissionKey;
+use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Shipping\Features\Shipments\Api\BulkShipmentOperations;
 use AIArmada\Shipping\Features\Shipments\Api\ShipmentOperations;
 use AIArmada\Shipping\Features\Shipments\Models\Shipment;
@@ -70,7 +74,9 @@ class CancelShipmentAction extends Action
             ->modalHeading('Cancel Selected Shipments')
             ->modalDescription('Are you sure you want to cancel all selected shipments? This action cannot be undone.')
             ->deselectRecordsAfterCompletion()
-            ->authorize(fn (): bool => Filament::auth()->user()?->can('shipping.shipments.cancel') ?? false)
+            ->authorize(fn (): bool => FilamentGate::allows(PermissionKey::forModel(Shipment::class, 'cancel'))
+                && (! OwnerScopeConfigFactory::fromConfig('shipping.owner')->enabled || OwnerUiScope::canCreate(Shipment::class)))
+            ->authorizeIndividualRecords('cancel')
             ->action(function (Collection $records): void {
                 $user = Filament::auth()->user();
 
@@ -84,7 +90,11 @@ class CancelShipmentAction extends Action
                     return;
                 }
 
-                abort_unless($user->can('shipping.shipments.cancel'), 403);
+                abort_unless(
+                    FilamentGate::allowsFor($user, PermissionKey::forModel(Shipment::class, 'cancel'))
+                        && (! OwnerScopeConfigFactory::fromConfig('shipping.owner')->enabled || OwnerUiScope::canCreate(Shipment::class)),
+                    403,
+                );
 
                 $cancellableShipments = $records->filter(
                     fn ($record) => $record instanceof Shipment

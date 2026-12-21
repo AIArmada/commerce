@@ -233,7 +233,7 @@ it('denies tax zone listing without the view permission', function (): void {
 
 it('allows tax zone listing with the view permission', function (): void {
     config()->set('tax.owner.enabled', false);
-    roundTwoGrant('tax.zones.view', 'tax.zones.create');
+    roundTwoGrant('tax-zone.viewAny', 'tax-zone.view', 'tax-zone.create');
 
     test()->actingAs(roundTwoUser('r2-tax-allowed@example.com'));
 
@@ -245,7 +245,7 @@ it('allows tax zone listing with the view permission', function (): void {
 it('denies cross-owner zone updates through the policy', function (): void {
     config()->set('tax.owner.enabled', true);
     config()->set('tax.owner.include_global', false);
-    roundTwoGrant('tax.zones.update');
+    roundTwoGrant('tax-zone.update');
 
     test()->actingAs(roundTwoUser('r2-tax-owner-user@example.com'));
 
@@ -292,25 +292,28 @@ it('hides every tax table action without permission', function (): void {
     }
 
     roundTwoGrant(
-        'tax.zones.view',
-        'tax.zones.create',
-        'tax.zones.update',
-        'tax.zones.delete',
-        'tax.rates.view',
-        'tax.rates.create',
-        'tax.rates.update',
-        'tax.rates.delete',
-        'tax.classes.create',
-        'tax.classes.update',
-        'tax.classes.delete',
-        'tax.exemptions.view',
-        'tax.exemptions.create',
-        'tax.exemptions.update',
-        'tax.exemptions.delete',
-        'tax.exemptions.download',
-        'tax.exemptions.approve',
-        'tax.exemptions.renew',
-        'tax.exemptions.reject',
+        'tax-zone.viewAny',
+        'tax-zone.view',
+        'tax-zone.create',
+        'tax-zone.update',
+        'tax-zone.delete',
+        'tax-rate.viewAny',
+        'tax-rate.view',
+        'tax-rate.create',
+        'tax-rate.update',
+        'tax-rate.delete',
+        'tax-class.create',
+        'tax-class.update',
+        'tax-class.delete',
+        'tax-exemption.viewAny',
+        'tax-exemption.view',
+        'tax-exemption.create',
+        'tax-exemption.update',
+        'tax-exemption.delete',
+        'tax-exemption.download',
+        'tax-exemption.approve',
+        'tax-exemption.renew',
+        'tax-exemption.reject',
     );
 
     $granted = collect($buildTables())->flatMap(fn (Table $table): array => roundTwoTableActions($table));
@@ -333,10 +336,13 @@ it('gates every tax resource through policies', function (): void {
         ->and(TaxExemptionResource::canCreate())->toBeFalse();
 
     roundTwoGrant(
-        'tax.rates.view',
-        'tax.classes.view',
-        'tax.exemptions.view',
-        'tax.exemptions.create',
+        'tax-rate.viewAny',
+        'tax-rate.view',
+        'tax-class.viewAny',
+        'tax-class.view',
+        'tax-exemption.viewAny',
+        'tax-exemption.view',
+        'tax-exemption.create',
     );
 
     expect(TaxRateResource::canViewAny())->toBeTrue()
@@ -346,7 +352,7 @@ it('gates every tax resource through policies', function (): void {
 });
 
 it('rejects an out-of-range default tax rate on settings save', function (): void {
-    roundTwoGrant('tax.settings.manage');
+    roundTwoGrant('tax.manageSettings');
 
     test()->actingAs(roundTwoUser('r2-tax-settings@example.com'));
 
@@ -363,7 +369,7 @@ it('rejects an out-of-range default tax rate on settings save', function (): voi
 });
 
 it('rejects an unknown tax id label on settings save', function (): void {
-    roundTwoGrant('tax.settings.manage');
+    roundTwoGrant('tax.manageSettings');
 
     test()->actingAs(roundTwoUser('r2-tax-settings-label@example.com'));
 
@@ -380,7 +386,7 @@ it('rejects an unknown tax id label on settings save', function (): void {
 });
 
 it('accepts valid settings state', function (): void {
-    roundTwoGrant('tax.settings.manage');
+    roundTwoGrant('tax.manageSettings');
 
     test()->actingAs(roundTwoUser('r2-tax-settings-valid@example.com'));
 
@@ -524,7 +530,7 @@ it('allows duplicate certificate numbers across owners', function (): void {
 it('blocks cross-owner exemption approval from the row action', function (): void {
     config()->set('tax.owner.enabled', true);
     config()->set('tax.owner.include_global', false);
-    roundTwoGrant('tax.exemptions.approve');
+    roundTwoGrant('tax-exemption.approve');
 
     test()->actingAs(roundTwoUser('r2-exempt-actor@example.com'));
 
@@ -559,7 +565,7 @@ it('blocks cross-owner exemption approval from the row action', function (): voi
 it('approves an owned exemption from the row action', function (): void {
     config()->set('tax.owner.enabled', true);
     config()->set('tax.owner.include_global', false);
-    roundTwoGrant('tax.exemptions.approve');
+    roundTwoGrant('tax-exemption.approve');
 
     test()->actingAs(roundTwoUser('r2-exempt-approver@example.com'));
 
@@ -585,7 +591,7 @@ it('approves an owned exemption from the row action', function (): void {
 it('blocks cross-owner exemption renew and delete from row actions', function (): void {
     config()->set('tax.owner.enabled', true);
     config()->set('tax.owner.include_global', false);
-    roundTwoGrant('tax.exemptions.renew', 'tax.exemptions.delete');
+    roundTwoGrant('tax-exemption.renew', 'tax-exemption.delete');
 
     test()->actingAs(roundTwoUser('r2-exempt-renewer@example.com'));
 
@@ -654,13 +660,13 @@ it('requires all three creation permissions before installing a country preset',
         return collect($page->getHeaderActions())->first(fn (Action $candidate): bool => $candidate->getName() === 'installCountry');
     };
 
-    roundTwoGrant('tax.zones.create');
+    roundTwoGrant('tax-zone.create');
 
     expect($action()->isAuthorized())->toBeFalse()
         ->and(fn () => $action()->call(['data' => ['country' => 'SG']]))->toThrow(AuthorizationException::class)
         ->and(TaxZone::query()->where('code', 'SG')->exists())->toBeFalse();
 
-    roundTwoGrant('tax.classes.create', 'tax.rates.create');
+    roundTwoGrant('tax-class.create', 'tax-rate.create');
 
     $allowed = $action();
     expect($allowed->isAuthorized())->toBeTrue();
@@ -694,10 +700,10 @@ it('requires both zone and rate view permissions for the country rate review', f
 
     expect($action()->isAuthorized())->toBeFalse();
 
-    roundTwoGrant('tax.zones.view');
+    roundTwoGrant('tax-zone.viewAny', 'tax-zone.view');
     expect($action()->isAuthorized())->toBeFalse();
 
-    roundTwoGrant('tax.rates.view');
+    roundTwoGrant('tax-rate.viewAny', 'tax-rate.view');
     expect($action()->isAuthorized())->toBeTrue();
 });
 
@@ -725,10 +731,10 @@ it('requires rate creation and update permissions plus zone and rate view before
     expect($action()->isAuthorized())->toBeFalse()
         ->and(fn () => $action()->call(['data' => ['transition' => '700|1000|2027-09-30T17:00:00Z']]))->toThrow(AuthorizationException::class);
 
-    roundTwoGrant('tax.rates.view', 'tax.rates.update', 'tax.rates.create');
+    roundTwoGrant('tax-rate.viewAny', 'tax-rate.view', 'tax-rate.update', 'tax-rate.create');
     expect($action()->isAuthorized())->toBeFalse();
 
-    roundTwoGrant('tax.zones.view');
+    roundTwoGrant('tax-zone.viewAny', 'tax-zone.view');
     expect($action()->isAuthorized())->toBeTrue();
 
     CarbonImmutable::setTestNow(new CarbonImmutable('2026-11-30T00:00:00Z'));
@@ -745,7 +751,7 @@ it('does not authorize a global zone review from an owned scope even when global
     config(['tax.owner.enabled' => true, 'tax.owner.include_global' => true]);
     $user = roundTwoUser('global-country-review@example.com');
     test()->actingAs($user);
-    roundTwoGrant('tax.zones.view', 'tax.rates.view');
+    roundTwoGrant('tax-zone.viewAny', 'tax-zone.view', 'tax-rate.viewAny', 'tax-rate.view');
 
     $global = OwnerContext::withOwner(null, function (): TaxZone {
         app(InstallCountryTaxAction::class)->execute('SG');
@@ -773,7 +779,7 @@ it('does not authorize a global zone review from an owned scope even when global
 it('hides scheduling choices when installed rates conflict or the zone differs from its preset', function (): void {
     config(['tax.owner.enabled' => false]);
     test()->actingAs(roundTwoUser('country-schedule-conflict@example.com'));
-    roundTwoGrant('tax.zones.view', 'tax.rates.view', 'tax.rates.update', 'tax.rates.create');
+    roundTwoGrant('tax-zone.viewAny', 'tax-zone.view', 'tax-rate.viewAny', 'tax-rate.view', 'tax-rate.update', 'tax-rate.create');
     app(InstallCountryTaxAction::class)->execute('TH');
     $zone = TaxZone::query()->where('code', 'TH')->firstOrFail();
     $rate = TaxRate::query()->where('zone_id', $zone->id)->where('rate', 700)->firstOrFail();

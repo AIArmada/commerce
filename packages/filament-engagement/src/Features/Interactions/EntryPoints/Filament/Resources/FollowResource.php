@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentEngagement\Features\Interactions\EntryPoints\Filament\Resources;
 
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
-use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\JsonDisplay;
 use AIArmada\Engagement\Contracts\CanInteract;
 use AIArmada\Engagement\Contracts\Followable;
@@ -23,42 +23,11 @@ use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 final class FollowResource extends Resource
 {
     protected static ?string $model = Follow::class;
-
-    public static function canViewAny(): bool
-    {
-        return FilamentPermission::hasAbility('follow.viewAny') && OwnerUiScope::canCreate(Follow::class) && parent::canViewAny();
-    }
-
-    public static function canView(Model $record): bool
-    {
-        return $record instanceof Follow && FilamentPermission::hasAbility('follow.view') && OwnerUiScope::canAccessRecord($record, includeGlobal: false) && parent::canView($record);
-    }
-
-    public static function canEdit(Model $record): bool
-    {
-        return $record instanceof Follow && FilamentPermission::hasAbility('follow.update') && OwnerUiScope::canMutateRecord($record) && parent::canEdit($record);
-    }
-
-    public static function canCreate(): bool
-    {
-        return false;
-    }
-
-    public static function canDelete(Model $record): bool
-    {
-        return false;
-    }
-
-    public static function canDeleteAny(): bool
-    {
-        return false;
-    }
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-heart';
 
@@ -150,7 +119,8 @@ final class FollowResource extends Resource
             ])
             ->bulkActions([
                 BulkAction::make('mute')
-                    ->authorize(fn (): bool => FilamentPermission::hasAbility('follow.update') && OwnerUiScope::canCreate(Follow::class))
+                    ->authorize(fn (): bool => FilamentGate::allows('updateAny', Follow::class))
+                    ->authorizeIndividualRecords('update')
                     ->action(function ($records): void {
                         BulkRecordProcessor::eachInChunks($records, Follow::class, function (Follow $record): void {
                             abort_unless(static::canEdit($record), 403);
@@ -164,7 +134,8 @@ final class FollowResource extends Resource
                         });
                     }),
                 BulkAction::make('unfollow')
-                    ->authorize(fn (): bool => FilamentPermission::hasAbility('follow.update') && OwnerUiScope::canCreate(Follow::class))
+                    ->authorize(fn (): bool => FilamentGate::allows('updateAny', Follow::class))
+                    ->authorizeIndividualRecords('update')
                     ->action(function ($records): void {
                         BulkRecordProcessor::eachInChunks($records, Follow::class, function (Follow $record): void {
                             abort_unless(static::canEdit($record), 403);

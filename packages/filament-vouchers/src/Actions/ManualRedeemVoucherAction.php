@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentVouchers\Actions;
 
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
-use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\FilamentVouchers\Support\MoneyHelper;
@@ -35,7 +35,7 @@ final class ManualRedeemVoucherAction extends Action
 
         $this->visible(fn (Voucher $record): bool => $record->allows_manual_redemption && $record->hasUsageLimitRemaining());
 
-        $this->authorize(fn (): bool => FilamentPermission::hasAbility('voucher.update'));
+        $this->authorize(fn (Voucher $record): bool => FilamentGate::allows('update', $record));
 
         $this->form(fn (Voucher $record): array => [
             TextInput::make('discount_amount')

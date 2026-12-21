@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentCashierChip\Resources\CustomerResource\Pages;
 
+use AIArmada\CashierChip\Authorization\CashierChipPermission;
 use AIArmada\CashierChip\Billing\Cashier;
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\CommerceSupport\Data\OwnerJobContext;
-use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerJobContextMapper;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
@@ -38,7 +39,7 @@ final class ListCustomers extends ListRecords
     {
         return [
             Action::make('sync_all_to_chip')
-                ->authorize(fn (): bool => FilamentPermission::hasAbility('cashier-chip.customers.sync'))
+                ->authorize(fn (): bool => FilamentGate::allows(CashierChipPermission::SyncCustomers))
                 ->label('Sync All to Chip')
                 ->icon('heroicon-o-arrow-path')
                 ->color('primary')

@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals\Features\Reporting\Support;
 
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
+use AIArmada\Signals\Authorization\SignalPermission;
 use Filament\Facades\Filament;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Gate;
 
 final class ReportOperationsAccess
 {
@@ -24,14 +25,15 @@ final class ReportOperationsAccess
 
         return (bool) config('signals.http.exports_enabled', false)
             && $user !== null
-            && Gate::forUser($user)->allows(['signal-report.view', 'signal-report.export']);
+            && FilamentGate::allowsFor($user, SignalPermission::ReportView)
+            && FilamentGate::allowsFor($user, SignalPermission::ReportExport);
     }
 
     public static function canSchedule(): bool
     {
         $user = self::requester();
 
-        return self::canExport() && $user !== null && Gate::forUser($user)->allows('signal-report.schedule');
+        return self::canExport() && $user !== null && FilamentGate::allowsFor($user, SignalPermission::ReportSchedule);
     }
 
     public static function authorize(bool $schedule = false): Model

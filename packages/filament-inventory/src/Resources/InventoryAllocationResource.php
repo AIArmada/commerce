@@ -48,11 +48,6 @@ final class InventoryAllocationResource extends Resource
         );
     }
 
-    public static function canCreate(): bool
-    {
-        return false;
-    }
-
     public static function infolist(Schema $schema): Schema
     {
         return InventoryAllocationInfolist::configure($schema);

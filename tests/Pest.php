@@ -188,7 +188,6 @@ $filamentIntegrationTests = [
     __DIR__ . '/src/Authz/Unit/SuperAdminCommandTest.php',
     __DIR__ . '/src/CommerceSupport/CommerceHealthWidgetTest.php',
     __DIR__ . '/src/CommerceSupport/CommerceNavigationTest.php',
-    __DIR__ . '/src/CommerceSupport/FilamentPermissionTest.php',
     __DIR__ . '/src/CommerceSupport/SupportServiceProviderTest.php',
     __DIR__ . '/src/CommerceSupport/OwnerScopedIdsTest.php',
     __DIR__ . '/src/CommerceSupport/OwnerUiScopeTest.php',

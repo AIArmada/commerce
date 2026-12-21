@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentRewards\Support;
 
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\Rewards\Data\RewardComponent;
 use AIArmada\Rewards\Data\RewardProgramStatus;
 use AIArmada\Rewards\Data\RewardVerificationLevel;
@@ -16,7 +17,6 @@ use Filament\Facades\Filament;
 use Illuminate\Contracts\Auth\Access\Authorizable;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\Gate;
 
 /**
  * Staff admin labels, colors, options, and decision gating for rewards.
@@ -222,7 +222,7 @@ final class RewardAdminPresenter
             return $user->hasAnyRole(is_array($roles) ? $roles : ['super_admin', 'admin']) ? $user : null;
         }
 
-        return $user instanceof Authorizable && Gate::forUser($user)->allows('reward-staff') ? $user : null;
+        return $user instanceof Authorizable && FilamentGate::allowsFor($user, 'reward-staff') ? $user : null;
     }
 
     public static function staffRole(): string
@@ -240,14 +240,14 @@ final class RewardAdminPresenter
     {
         $user = self::staffActor();
 
-        return $user instanceof Authorizable && Gate::forUser($user)->allows('reward-fraud-steward');
+        return $user instanceof Authorizable && FilamentGate::allowsFor($user, 'reward-fraud-steward');
     }
 
     public static function canDecideAward(mixed $award, string $ability): bool
     {
         $user = self::staffActor();
 
-        return $user instanceof Authorizable && Gate::forUser($user)->allows($ability, $award);
+        return $user instanceof Authorizable && FilamentGate::allowsFor($user, $ability, $award);
     }
 
     private static function authenticatedUser(): ?Authenticatable
@@ -261,7 +261,7 @@ final class RewardAdminPresenter
     {
         $user = self::staffActor();
 
-        return $user instanceof Authorizable && Gate::forUser($user)->allows($ability, $request);
+        return $user instanceof Authorizable && FilamentGate::allowsFor($user, $ability, $request);
     }
 
     public static function recipientLabel(string $recipientType, string $recipientId): string

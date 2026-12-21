@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentVouchers\Pages;
 
-use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
+use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use BackedEnum;
 use Filament\Forms\Components\Toggle;
 use Filament\Forms\Concerns\InteractsWithForms;
@@ -49,7 +50,7 @@ final class TargetingConfigurationPage extends Page implements HasForms
 
     public static function canAccess(): bool
     {
-        return FilamentPermission::hasAbility('voucher.update');
+        return FilamentGate::allows('updateAny', Voucher::class);
     }
 
     public static function shouldRegisterNavigation(): bool

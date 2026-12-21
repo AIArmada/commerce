@@ -151,8 +151,16 @@ it('affiliate resource CRUD abilities follow affiliate permission set', function
 
     Permission::create(['name' => 'affiliate.viewAny', 'guard_name' => 'web']);
     Permission::create(['name' => 'affiliate.create', 'guard_name' => 'web']);
+    Permission::create(['name' => 'affiliate-program.viewAny', 'guard_name' => 'web']);
+    Permission::create(['name' => 'affiliate-program.create', 'guard_name' => 'web']);
+    Permission::create(['name' => 'affiliate-link.viewAny', 'guard_name' => 'web']);
+    Permission::create(['name' => 'affiliate-link.create', 'guard_name' => 'web']);
     $user->givePermissionTo('affiliate.viewAny');
     $user->givePermissionTo('affiliate.create');
+    $user->givePermissionTo('affiliate-program.viewAny');
+    $user->givePermissionTo('affiliate-program.create');
+    $user->givePermissionTo('affiliate-link.viewAny');
+    $user->givePermissionTo('affiliate-link.create');
 
     expect(AffiliateResource::canViewAny())->toBeTrue()
         ->and(AffiliateResource::canCreate())->toBeTrue()
@@ -403,7 +411,7 @@ it('AffiliateConversionResource has navigation sort from config', function (): v
     expect(AffiliateConversionResource::getNavigationSort())->toBe(61);
 });
 
-it('AffiliateConversionResource canViewAny allows affiliate_conversion.update permission', function (): void {
+it('AffiliateConversionResource canViewAny requires the viewAny permission', function (): void {
     $user = User::create([
         'name' => 'Conversion Update Viewer',
         'email' => 'conversion-update-viewer@example.com',
@@ -414,13 +422,18 @@ it('AffiliateConversionResource canViewAny allows affiliate_conversion.update pe
 
     expect(AffiliateConversionResource::canViewAny())->toBeFalse();
 
-    Permission::create(['name' => 'affiliate_conversion.update', 'guard_name' => 'web']);
-    $user->givePermissionTo('affiliate_conversion.update');
+    Permission::create(['name' => 'affiliate-conversion.update', 'guard_name' => 'web']);
+    $user->givePermissionTo('affiliate-conversion.update');
+
+    expect(AffiliateConversionResource::canViewAny())->toBeFalse();
+
+    Permission::create(['name' => 'affiliate-conversion.viewAny', 'guard_name' => 'web']);
+    $user->givePermissionTo('affiliate-conversion.viewAny');
 
     expect(AffiliateConversionResource::canViewAny())->toBeTrue();
 });
 
-it('AffiliateConversionResource canViewAny allows affiliate.approve permission', function (): void {
+it('AffiliateConversionResource canViewAny denies affiliate.approve permission', function (): void {
     $user = User::create([
         'name' => 'Conversion Approve Viewer',
         'email' => 'conversion-approve-viewer@example.com',
@@ -434,7 +447,7 @@ it('AffiliateConversionResource canViewAny allows affiliate.approve permission',
     Permission::create(['name' => 'affiliate.approve', 'guard_name' => 'web']);
     $user->givePermissionTo('affiliate.approve');
 
-    expect(AffiliateConversionResource::canViewAny())->toBeTrue();
+    expect(AffiliateConversionResource::canViewAny())->toBeFalse();
 });
 
 it('AffiliateCommissionTemplateResource returns pages array', function (): void {

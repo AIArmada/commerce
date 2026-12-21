@@ -57,8 +57,8 @@ it('enforces affiliate.view permission for link view ability', function (): void
 
     expect(AffiliateLinkResource::canView($link))->toBeFalse();
 
-    Permission::create(['name' => 'affiliate.view', 'guard_name' => 'web']);
-    $user->givePermissionTo('affiliate.view');
+    Permission::create(['name' => 'affiliate-link.view', 'guard_name' => 'web']);
+    $user->givePermissionTo('affiliate-link.view');
 
     expect(AffiliateLinkResource::canView($link))->toBeTrue();
 });

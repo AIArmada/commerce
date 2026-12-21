@@ -74,44 +74,50 @@ php artisan migrate
 
 ## Authorization
 
-The package uses Laravel's authorization system. Ensure your user model has the required abilities:
+The package uses Laravel's authorization system with canonical permission keys built by `PermissionKey::forModel(Order::class, '<action>')` (kebab-case subject, camelCase action, `.` separator):
 
 ```php
 // Required abilities for orders
-'view_any_order'
-'view_order'
-'create_order'
-'update_order'
-'delete_order'
-'cancel_order'    // For cancel action
-'refund_order'    // For refund action
-'add_order_note'  // For adding notes (or update_order)
+'order.viewAny'
+'order.view'
+'order.create'
+'order.update'
+'order.delete'
+'order.cancel'   // For cancel action
+'order.refund'   // For refund action
+'order.addNote'  // For adding notes (or order.update)
 ```
 
 ### Using Spatie Permission
 
 ```php
 // Create permissions
-Permission::create(['name' => 'view_any_order']);
-Permission::create(['name' => 'view_order']);
-Permission::create(['name' => 'create_order']);
-Permission::create(['name' => 'update_order']);
-Permission::create(['name' => 'delete_order']);
+Permission::create(['name' => 'order.viewAny']);
+Permission::create(['name' => 'order.view']);
+Permission::create(['name' => 'order.create']);
+Permission::create(['name' => 'order.update']);
+Permission::create(['name' => 'order.delete']);
+Permission::create(['name' => 'order.cancel']);
+Permission::create(['name' => 'order.refund']);
+Permission::create(['name' => 'order.addNote']);
 
 // Assign to role
 $role = Role::findByName('admin');
 $role->givePermissionTo([
-    'view_any_order',
-    'view_order',
-    'create_order', 
-    'update_order',
-    'delete_order',
+    'order.viewAny',
+    'order.view',
+    'order.create',
+    'order.update',
+    'order.delete',
+    'order.cancel',
+    'order.refund',
+    'order.addNote',
 ]);
 ```
 
-### Using Shield
+### Using Filament Authz
 
-The package is compatible with Filament Shield for auto-generated permissions.
+Standard resource permissions (`order.viewAny`, `order.view`, `order.create`, `order.update`, `order.delete`) are discovered automatically by `aiarmada/filament-authz`. Extra actions (`cancel`, `refund`, `addNote`) are registered on `PermissionCatalog` by `OrdersServiceProvider::packageBooted()`, so discovery emits `order.cancel`, `order.refund`, and `order.addNote` as well. Filament surfaces authorize through the order policies (for example `FilamentGate::allows('cancel', $order)`).
 
 ## Multi-tenancy Setup
 

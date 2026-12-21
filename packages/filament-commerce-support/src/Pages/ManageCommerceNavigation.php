@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentCommerceSupport\Pages;
 
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\CommerceSupport\Support\Filament\CommerceNavigation;
 use AIArmada\FilamentCommerceSupport\Actions\SaveNavigationSettings;
 use AIArmada\FilamentCommerceSupport\Settings\CommerceNavigationSettings;
@@ -24,7 +25,6 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\QueryException;
-use Illuminate\Support\Facades\Gate;
 use Spatie\LaravelSettings\Exceptions\MissingSettings;
 use Throwable;
 use UnitEnum;
@@ -81,7 +81,7 @@ class ManageCommerceNavigation extends Page
             return false;
         }
 
-        return Gate::forUser($user)->allows($permission);
+        return FilamentGate::allowsFor($user, $permission);
     }
 
     public function mount(): void

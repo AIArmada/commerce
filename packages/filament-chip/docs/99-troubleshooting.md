@@ -107,28 +107,18 @@ composer show aiarmada/filament-cashier-chip
 
 **Symptom:** "This action is unauthorized" on resources.
 
-**Cause:** Filament Shield or custom policies blocking access.
+**Cause:** Missing policy or permission grant blocking access.
 
 **Solutions:**
 
 ```php
-// 1. Create a policy that allows access
-class PurchasePolicy
-{
-    public function viewAny(User $user): bool
-    {
-        return true;  // Or your logic
-    }
-}
+// 1. Grant the canonical Filament Authz permission
+// Grant purchase.viewAny
 
-// 2. Register policy
-// AuthServiceProvider
+// 2. The canonical policy is registered by the chip package
 protected $policies = [
-    Purchase::class => PurchasePolicy::class,
+    Purchase::class => \AIArmada\Chip\Policies\PurchasePolicy::class,
 ];
-
-// 3. Or use Filament Shield permissions
-// Grant chip::view-any-purchase
 ```
 
 ### Charts Not Rendering

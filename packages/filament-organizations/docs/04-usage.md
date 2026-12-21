@@ -19,7 +19,7 @@ Direct addition from the platform user directory is disabled. Use recipient-boun
 invitations or approve a submitted membership application. Neither exposes a
 platform-wide account lookup.
 Pending invitations can be revoked from the invitations table; revoke
-re-checks organization membership and the `organization.manage-members`
+re-checks organization membership and the `organization.manageMembers`
 ability before delegating to the membership action. Ownership transfer lists
 members through a capped async search and re-validates membership on submit.
 

@@ -29,22 +29,6 @@ it('honors explicit tab visibility overrides', function (): void {
         ->and($plugin->shouldShowCustomPermissionsTab())->toBeFalse();
 });
 
-describe('Permission Format Settings', function (): void {
-    it('defaults the permission case to camel', function (): void {
-        expect(FilamentAuthzPlugin::make()->getPermissionCase())->toBe('camel');
-    });
-
-    it('honors explicit permission format overrides', function (): void {
-        $plugin = FilamentAuthzPlugin::make()->permissionSeparator(':');
-
-        expect($plugin->getPermissionSeparator())->toBe(':');
-
-        foreach (['snake', 'kebab', 'camel', 'pascal', 'upper_snake', 'lower'] as $case) {
-            expect($plugin->permissionCase($case)->getPermissionCase())->toBe($case);
-        }
-    });
-});
-
 it('honors explicit and lazy discovery exclusions', function (): void {
     $plugin = FilamentAuthzPlugin::make()
         ->excludeResources([RoleResource::class, PermissionResource::class])

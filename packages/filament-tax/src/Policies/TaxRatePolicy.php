@@ -4,15 +4,18 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentTax\Policies;
 
+use AIArmada\CommerceSupport\Policies\AuthorizesModelPermissions;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\Tax\Models\TaxRate;
 use Illuminate\Contracts\Auth\Access\Authorizable;
 
 final class TaxRatePolicy
 {
+    use AuthorizesModelPermissions;
+
     public function viewAny(Authorizable $user): bool
     {
-        if (! self::hasPermission($user, 'tax.rates.view')) {
+        if (! $this->hasModelPermission($user, TaxRate::class, 'viewAny')) {
             return false;
         }
 
@@ -21,13 +24,13 @@ final class TaxRatePolicy
 
     public function view(Authorizable $user, TaxRate $rate): bool
     {
-        return self::hasPermission($user, 'tax.rates.view')
+        return $this->hasModelPermission($user, TaxRate::class, 'view')
             && OwnerUiScope::canAccessRecord($rate);
     }
 
     public function create(Authorizable $user): bool
     {
-        if (! self::hasPermission($user, 'tax.rates.create')) {
+        if (! $this->hasModelPermission($user, TaxRate::class, 'create')) {
             return false;
         }
 
@@ -36,30 +39,22 @@ final class TaxRatePolicy
 
     public function update(Authorizable $user, TaxRate $rate): bool
     {
-        return self::hasPermission($user, 'tax.rates.update')
+        return $this->hasModelPermission($user, TaxRate::class, 'update')
             && OwnerUiScope::canMutateRecord($rate);
     }
 
     public function delete(Authorizable $user, TaxRate $rate): bool
     {
-        return self::hasPermission($user, 'tax.rates.delete')
+        return $this->hasModelPermission($user, TaxRate::class, 'delete')
             && OwnerUiScope::canMutateRecord($rate);
     }
 
     public function deleteAny(Authorizable $user): bool
     {
-        if (! self::hasPermission($user, 'tax.rates.delete')) {
+        if (! $this->hasModelPermission($user, TaxRate::class, 'delete')) {
             return false;
         }
 
         return OwnerUiScope::canCreate(TaxRate::class);
-    }
-
-    private static function hasPermission(Authorizable $user, string $permission): bool
-    {
-        // Gate abilities are the package convention (table/page actions, settings
-        // page, and HasPageAuthz all check `$user->can('tax.*')`). Spatie's
-        // hasPermissionTo() throws for unseeded permissions instead of denying.
-        return $user->can($permission);
     }
 }
