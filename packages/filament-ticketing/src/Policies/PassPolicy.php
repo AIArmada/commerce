@@ -6,8 +6,8 @@ namespace AIArmada\FilamentTicketing\Policies;
 
 use AIArmada\CommerceSupport\Policies\AuthorizesModelPermissions;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\Ticketing\Features\Passes\Api\PassesApi;
 use AIArmada\Ticketing\Features\Passes\Models\Pass;
-use AIArmada\Ticketing\Features\Passes\Policies\PassTransferPolicy as DomainPassTransferPolicy;
 use Illuminate\Contracts\Auth\Access\Authorizable;
 use Illuminate\Foundation\Auth\User;
 
@@ -57,6 +57,6 @@ final class PassPolicy
 
     public function transfer(mixed $user, Pass $pass): bool
     {
-        return $user instanceof User && (new DomainPassTransferPolicy)->transfer($user, $pass);
+        return $user instanceof User && app(PassesApi::class)->canTransfer($user, $pass);
     }
 }
