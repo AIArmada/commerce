@@ -171,3 +171,38 @@ it('does not duplicate the tracker when explicit rendering and auto injection ar
     expect(mb_substr_count($content, 'data-signals-tracker="1"'))->toBe(1)
         ->and(mb_substr_count($content, '/api/signals/tracker.js'))->toBe(1);
 });
+
+it('suppresses tracker injection for excluded paths and routes', function (): void {
+    config()->set('signals.integrations.browser.auto_inject', true);
+    config()->set('signals.integrations.browser.exclude_paths', ['admin/*']);
+    config()->set('signals.integrations.browser.exclude_routes', ['backoffice.*']);
+
+    $owner = User::query()->firstOrFail();
+    app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($owner));
+
+    $property = TrackedProperty::query()->create([
+        'name' => 'Signals Excluded Property',
+        'slug' => 'signals-excluded-property',
+        'write_key' => 'excluded-write-key-00000000000000000',
+        'type' => 'website',
+        'timezone' => 'UTC',
+        'currency' => 'MYR',
+        'is_active' => true,
+    ]);
+    $property->assignOwner($owner)->save();
+    config()->set('signals.integrations.browser.tracked_property.slug', $property->slug);
+
+    $this->app['router']->middleware('web')->get('/admin/dashboard', static function () {
+        return response(Blade::render('<!doctype html><html><body>Admin @signalsTracker</body></html>'));
+    });
+    $this->app['router']->middleware('web')->get('/internal-panel', static function () {
+        return response(Blade::render('<!doctype html><html><body>Backoffice @signalsTracker</body></html>'));
+    })->name('backoffice.home');
+    $this->app['router']->middleware('web')->get('/storefront-page', static function () {
+        return response('<!doctype html><html><body>Storefront</body></html>');
+    })->name('storefront.home');
+
+    $this->get('/admin/dashboard')->assertOk()->assertDontSee('/api/signals/tracker.js', false);
+    $this->get('/internal-panel')->assertOk()->assertDontSee('/api/signals/tracker.js', false);
+    $this->get('/storefront-page')->assertOk()->assertSee('/api/signals/tracker.js', false);
+});

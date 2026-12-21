@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentSignals;
 
 use AIArmada\FilamentSignals\Contracts\AdminPanelContribution;
+use AIArmada\FilamentSignals\Http\Middleware\ConfigureFilamentSignalsRequest;
 use Filament\Contracts\Plugin;
 use Filament\Panel;
 
@@ -43,7 +44,10 @@ final class FilamentSignalsPlugin implements Plugin
         ksort($pages);
         ksort($resources);
 
-        $panel->pages(array_values($pages))->resources(array_values($resources));
+        $panel
+            ->middleware([ConfigureFilamentSignalsRequest::class], isPersistent: true)
+            ->pages(array_values($pages))
+            ->resources(array_values($resources));
     }
 
     public function boot(Panel $panel): void {}

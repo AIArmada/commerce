@@ -23,7 +23,8 @@ it('enforces report operations authorization and requester scope', function (): 
     $owner = User::query()->firstOrFail();
     $property = TrackedProperty::query()->create(['name' => 'Operations', 'slug' => 'operations']);
     $page = app(ReportOperations::class);
-    config()->set('signals.http.exports_enabled', true);
+    config()->set('signals.http.exports_enabled', false);
+    config()->set('filament-signals.features.report_operations', true);
     $this->actingAs($owner);
     Gate::define(SignalPermission::ReportView, static fn (): bool => true);
     Gate::define(SignalPermission::ReportExport, static fn (): bool => false);
@@ -42,6 +43,11 @@ it('enforces report operations authorization and requester scope', function (): 
     expect($page->getExports())->toHaveCount(1)
         ->and($page->getExports()[0]['id'])->toBe($id)
         ->and($page->getSchedules()[0]['id'])->toBe($schedule);
+
+    config()->set('filament-signals.features.report_operations', false);
+    expect(ReportOperations::canAccess())->toBeFalse()
+        ->and(fn () => $page->getExports())->toThrow(HttpException::class);
+    config()->set('filament-signals.features.report_operations', true);
 
     $other = User::query()->create(['name' => 'Other operator', 'email' => 'other-ops@signals.test', 'password' => 'secret']);
     $this->actingAs($other);

@@ -207,6 +207,47 @@ describe('OwnerCache', function (): void {
             ->and($callCount)->toBe(1);
     });
 
+    it('caches null on a serializing store when serializable_classes is false', function (): void {
+        config()->set('cache.serializable_classes', false);
+        $repository = Cache::repository(new ArrayStore(serializesValues: true, serializableClasses: false));
+        Cache::extend('owner-cache-serializing', fn (): Repository => $repository);
+        config()->set('cache.stores.owner-cache-serializing', ['driver' => 'owner-cache-serializing']);
+        config()->set('cache.default', 'owner-cache-serializing');
+
+        $owner = new class implements OwnerScopeIdentifiable
+        {
+            public function getMorphClass(): string
+            {
+                return 'store';
+            }
+
+            public function getKey(): mixed
+            {
+                return 'store-serializing-null';
+            }
+        };
+
+        OwnerCache::put($owner, 'explicit-null', null, now()->addHour());
+
+        expect(OwnerCache::get($owner, 'explicit-null', 'missing'))->toBeNull();
+
+        $calls = 0;
+        $first = OwnerCache::remember($owner, 'remembered-null', now()->addHour(), function () use (&$calls): null {
+            $calls++;
+
+            return null;
+        });
+        $second = OwnerCache::remember($owner, 'remembered-null', now()->addHour(), function () use (&$calls): string {
+            $calls++;
+
+            return 'should-not-run';
+        });
+
+        expect($first)->toBeNull()
+            ->and($second)->toBeNull()
+            ->and($calls)->toBe(1);
+    });
+
     it('degrades to an unguarded rebuild when the driver cannot lock', function (): void {
         $repository = Cache::repository(new OwnerCacheLocklessStore(new ArrayStore));
 

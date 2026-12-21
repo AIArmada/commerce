@@ -34,6 +34,7 @@ return [
         'widgets' => true,
         'trend_chart' => true,
         'pending_alerts_widget' => true,
+        'exclude_panel_from_browser_tracking' => true,
     ],
 
     'resources' => [

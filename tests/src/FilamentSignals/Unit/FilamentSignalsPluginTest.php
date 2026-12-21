@@ -25,6 +25,7 @@ use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\Reten
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\SignalsDashboard;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Resources\SavedSignalReportResource;
 use AIArmada\FilamentSignals\FilamentSignalsPlugin;
+use AIArmada\FilamentSignals\Http\Middleware\ConfigureFilamentSignalsRequest;
 use Filament\Panel;
 use Mockery\MockInterface;
 
@@ -37,6 +38,10 @@ afterEach(function (): void {
 it('registers the dashboard, report pages, and tracked property resource', function (): void {
     /** @var Panel&MockInterface $panel */
     $panel = Mockery::mock(Panel::class);
+    $panel->shouldReceive('middleware')
+        ->once()
+        ->with([ConfigureFilamentSignalsRequest::class], true)
+        ->andReturnSelf();
     $panel->shouldReceive('pages')
         ->once()
         ->with(Mockery::on(fn (array $pages): bool => $pages === [SignalsDashboard::class, PageViewsReport::class, ConversionFunnelReport::class, AcquisitionReport::class, JourneyReport::class, RetentionReport::class, ContentPerformanceReport::class, LiveActivityReport::class, GoalsReport::class, DevicesReport::class, EventExplorer::class, CustomDashboards::class, DataHealth::class, ReportOperations::class]))
