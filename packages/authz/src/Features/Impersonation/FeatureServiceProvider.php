@@ -7,7 +7,9 @@ namespace AIArmada\Authz\Features\Impersonation;
 use AIArmada\Authz\Features\Impersonation\Actions\ImpersonateManager;
 use AIArmada\Authz\Features\Impersonation\Api\ImpersonationApi;
 use AIArmada\Authz\Features\Impersonation\EntryPoints\Http\LeaveImpersonationController;
+use AIArmada\Authz\Features\Impersonation\EntryPoints\Http\Middleware\AuthenticateLeaveImpersonation;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
@@ -29,8 +31,10 @@ final class FeatureServiceProvider extends ServiceProvider
             return;
         }
 
+        $middleware = Arr::wrap(config('authz.impersonate.middleware', ['web', AuthenticateLeaveImpersonation::class]));
+
         Route::post('authz/leave-impersonation', LeaveImpersonationController::class)
-            ->middleware(['web', 'auth'])
+            ->middleware($middleware)
             ->name('authz.leave-impersonation');
     }
 }

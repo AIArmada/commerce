@@ -9,7 +9,10 @@ use AIArmada\Authz\Features\Impersonation\Support\BackToUrlSanitizer;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use Illuminate\Auth\Events\Authenticated;
 use Illuminate\Auth\GenericUser;
+use Illuminate\Auth\Middleware\Authenticate;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Route;
 
 use function AIArmada\Authz\can_be_impersonated;
 
@@ -257,3 +260,57 @@ it('terminates the switched identity if impersonation guard metadata is corrupte
     [['invalid']],
     ['nonexistent-guard'],
 ]);
+
+it('returns 401 for guests on leave-impersonation when no login route exists and redirects when login route exists', function (): void {
+    $getter = Closure::bind(static fn (): mixed => self::$redirectToCallback, null, Authenticate::class);
+    $setter = Closure::bind(static function (mixed $value): void {
+        self::$redirectToCallback = $value;
+    }, null, Authenticate::class);
+    $previous = $getter();
+    Authenticate::redirectUsing(static fn (): string => route('login'));
+
+    try {
+        expect(Route::has('login'))->toBeFalse();
+
+        $this->post(route('authz.leave-impersonation'))
+            ->assertUnauthorized();
+
+        Route::get('/login', static fn (): string => 'login')->name('login');
+        app('router')->getRoutes()->refreshNameLookups();
+
+        $this->post(route('authz.leave-impersonation'))
+            ->assertRedirect(route('login'));
+    } finally {
+        $setter($previous);
+    }
+});
+
+it('restores the impersonator across guards through the leave-impersonation route', function (): void {
+    config()->set('auth.guards.admin', ['driver' => 'authz-session', 'provider' => 'admin_users']);
+    config()->set('auth.providers.admin_users', ['driver' => 'eloquent', 'model' => ImpersonationCrossGuardUser::class]);
+    config()->set('authz.scopes.enforce', false);
+
+    $admin = ImpersonationCrossGuardUser::query()->create([
+        'name' => 'Route Guard Admin',
+        'email' => 'route-guard-admin@example.com',
+        'password' => 'secret',
+    ]);
+    $admin->assignRole(Role::findOrCreate((string) config('authz.super_admin_role'), 'admin'));
+
+    $target = User::query()->create([
+        'name' => 'Route Guard Target',
+        'email' => 'route-guard-target@example.com',
+        'password' => 'secret',
+    ]);
+
+    $this->actingAs($admin, 'admin');
+
+    expect(app(ImpersonateManager::class)->take($admin, $target, 'web', '/admin'))->toBeTrue()
+        ->and(Auth::guard('web')->id())->toBe($target->getAuthIdentifier());
+
+    $this->post(route('authz.leave-impersonation'))
+        ->assertRedirect('/admin');
+
+    expect(app(ImpersonateManager::class)->isImpersonating())->toBeFalse()
+        ->and(Auth::guard('admin')->id())->toBe($admin->getAuthIdentifier());
+});

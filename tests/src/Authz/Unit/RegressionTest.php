@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Authz\Features\Authorization\Models\Permission;
 use AIArmada\Authz\Features\Authorization\Models\Role;
+use AIArmada\Authz\Features\Impersonation\EntryPoints\Http\Middleware\AuthenticateLeaveImpersonation;
 use Illuminate\Support\Str;
 use Spatie\Permission\Exceptions\PermissionAlreadyExists;
 use Spatie\Permission\Exceptions\RoleAlreadyExists;
@@ -41,12 +42,16 @@ it('compiles nested expressions in the canBeImpersonated directive', function ()
     expect($compiled)->toContain("\\AIArmada\\Authz\\can_be_impersonated(\$user->target(['a' => 1]), 'web')");
 });
 
-it('registers the leave-impersonation route behind auth middleware', function (): void {
+it('registers the leave-impersonation route behind configured leave middleware', function (): void {
     $route = app('router')->getRoutes()->getByName('authz.leave-impersonation');
 
-    expect($route)->not->toBeNull()
+    expect(config('authz.impersonate.middleware'))->toBe([
+        'web',
+        AuthenticateLeaveImpersonation::class,
+    ])->and($route)->not->toBeNull()
         ->and($route->methods())->toContain('POST')
-        ->and($route->gatherMiddleware())->toContain('auth', 'web');
+        ->and($route->middleware())->toBe(['web', AuthenticateLeaveImpersonation::class])
+        ->and($route->gatherMiddleware())->not->toContain('auth');
 });
 
 it('preserves an explicitly supplied team id over the ambient team', function (): void {
