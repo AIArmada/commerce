@@ -35,8 +35,11 @@ final class SignalsStatsWidget extends StatsOverviewWidget
     protected function getDescription(): string
     {
         $scope = DashboardScope::fromFilters($this->pageFilters);
+        $anonymousAnalytics = config('signals.features.privacy.consent_mode') === 'anonymous_analytics'
+            && ! (bool) config('signals.integrations.browser.consent.enabled', false);
+        $activityLabel = $anonymousAnalytics ? 'Projected activity' : 'Projected, consented activity';
 
-        return $scope->label() . ' · Property-local calendar dates. Projected, consented activity; alert counts reflect current state.'
+        return $scope->label() . ' · Property-local calendar dates. ' . $activityLabel . '; alert counts reflect current state.'
             . ($scope->compare ? ' Compared with ' . $scope->previous()->label() . '.' : '');
     }
 
