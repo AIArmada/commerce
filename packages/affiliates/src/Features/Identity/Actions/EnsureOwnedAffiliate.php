@@ -10,7 +10,7 @@ use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\States\Active;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use InvalidArgumentException;
 use RuntimeException;
 
@@ -66,11 +66,7 @@ final readonly class EnsureOwnedAffiliate
 
                     return $affiliate;
                 });
-            } catch (QueryException $exception) {
-                if ((string) ($exception->errorInfo[0] ?? $exception->getCode()) !== '23505') {
-                    throw $exception;
-                }
-
+            } catch (UniqueConstraintViolationException $exception) {
                 return $this->find($owner, $data)
                     ?? throw new InvalidArgumentException('The requested affiliate identity collides with an unrelated profile.', 0, $exception);
             }

@@ -8,6 +8,7 @@ use AIArmada\Seating\Features\Maps\Models\SeatMap;
 use AIArmada\Seating\Features\Maps\Models\SeatSection;
 use AIArmada\Seating\Features\Reservations\Actions\ReleaseAllocationsAction;
 use AIArmada\Seating\Features\Reservations\Models\SeatAllocation;
+use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
 
@@ -106,4 +107,47 @@ it('rolls back a release batch when allocation persistence is vetoed', function 
         ->and(SeatAllocation::query()->where('status', 'active')->count())->toBe(2)
         ->and(SeatAllocation::query()->whereNotNull('released_at')->count())->toBe(0);
     Event::assertNotDispatched(SeatAllocationReleased::class);
+});
+
+it('defers SeatAllocationReleased until outer commit and skips dispatch on rollback', function (): void {
+    expect(SeatAllocationReleased::class)->toImplement(ShouldDispatchAfterCommit::class);
+
+    $rolledBackAllocation = SeatAllocation::query()->firstOrFail();
+    $committedAllocToId = (string) Str::orderedUuid();
+    $committedAllocation = SeatAllocation::factory()->create([
+        'allocated_to_type' => $this->allocToType,
+        'allocated_to_id' => $committedAllocToId,
+    ]);
+    $received = [];
+
+    Event::listen(SeatAllocationReleased::class, function (SeatAllocationReleased $event) use (&$received): void {
+        $received[] = $event->allocation->id;
+    });
+
+    expect(fn () => $rolledBackAllocation->getConnection()->transaction(function (): void {
+        app(ReleaseAllocationsAction::class)->handle(
+            allocToType: $this->allocToType,
+            allocToId: $this->allocToId,
+            reason: 'Outer rollback',
+        );
+
+        throw new RuntimeException('outer rollback');
+    }))->toThrow(RuntimeException::class, 'outer rollback');
+
+    expect($received)->toBe([])
+        ->and($rolledBackAllocation->refresh()->status)->toBe('active');
+
+    $committedAllocation->getConnection()->transaction(function () use ($committedAllocToId, &$received): void {
+        $count = app(ReleaseAllocationsAction::class)->handle(
+            allocToType: $this->allocToType,
+            allocToId: $committedAllocToId,
+            reason: 'Outer commit',
+        );
+
+        expect($count)->toBe(1)
+            ->and($received)->toBe([]);
+    });
+
+    expect($received)->toBe([(string) $committedAllocation->getKey()])
+        ->and($committedAllocation->refresh()->status)->toBe('released');
 });

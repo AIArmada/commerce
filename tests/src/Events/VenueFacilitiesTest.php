@@ -1492,3 +1492,100 @@ it('rolls back location deletion when a deleting listener changes the locked ide
         ->and(EventFacility::query()->whereKey($first)->exists())->toBeTrue()
         ->and(EventFacility::query()->whereKey($second)->exists())->toBeTrue();
 });
+
+it('handles duplicate facility inputs with last update wins and preserves sync count', function (): void {
+    [$venue, , $type] = createVenueFacilityCatalog();
+
+    $synced = app(SyncVenueFacilitiesAction::class)->handle($venue, [
+        ['code' => $type->code, 'availability' => FacilityAvailability::Available, 'visibility' => 'public'],
+        ['code' => $type->code, 'availability' => FacilityAvailability::Unavailable, 'visibility' => 'private'],
+    ]);
+
+    expect($synced)->toBe(2)
+        ->and(VenueFacility::query()->forVenue($venue)->venueWide()->count())->toBe(1)
+        ->and(VenueFacility::query()->forVenue($venue)->venueWide()->sole())
+        ->availability->toBe(FacilityAvailability::Unavailable)
+        ->visibility->toBe('private');
+});
+
+it('removes all duplicate venue-wide rows for obsolete types while isolating space rows', function (): void {
+    [$venue, $space, $keptType] = createVenueFacilityCatalog();
+    $obsoleteType = createVenueFacilityType(['code' => 'obsolete_dup_type']);
+
+    $firstObsolete = VenueFacility::factory()->create([
+        'venue_id' => $venue->id,
+        'venue_space_id' => null,
+        'facility_type_id' => $obsoleteType->id,
+    ]);
+    $secondObsolete = VenueFacility::factory()->create([
+        'venue_id' => $venue->id,
+        'venue_space_id' => null,
+        'facility_type_id' => $obsoleteType->id,
+    ]);
+    $spaceObsolete = VenueFacility::factory()->create([
+        'venue_id' => $venue->id,
+        'venue_space_id' => $space->id,
+        'facility_type_id' => $obsoleteType->id,
+    ]);
+    $spaceKept = VenueFacility::factory()->create([
+        'venue_id' => $venue->id,
+        'venue_space_id' => $space->id,
+        'facility_type_id' => $keptType->id,
+        'availability' => FacilityAvailability::Unavailable,
+    ]);
+
+    $synced = app(SyncVenueFacilitiesAction::class)->handle($venue, [
+        ['code' => $keptType->code, 'availability' => FacilityAvailability::Available],
+    ]);
+
+    expect($synced)->toBe(1)
+        ->and(VenueFacility::query()->whereKey($firstObsolete)->exists())->toBeFalse()
+        ->and(VenueFacility::query()->whereKey($secondObsolete)->exists())->toBeFalse()
+        ->and(VenueFacility::query()->whereKey($spaceObsolete)->exists())->toBeTrue()
+        ->and(VenueFacility::query()->whereKey($spaceKept)->sole()->availability)->toBe(FacilityAvailability::Unavailable)
+        ->and(VenueFacility::query()->forVenue($venue)->venueWide()->count())->toBe(1);
+});
+
+it('selects venue_facilities only once during sync including duplicates and removals', function (): void {
+    [$venue, , $typeA] = createVenueFacilityCatalog();
+    $typeB = createVenueFacilityType(['code' => 'select_once_b']);
+    $typeC = createVenueFacilityType(['code' => 'select_once_c']);
+
+    VenueFacility::factory()->create([
+        'venue_id' => $venue->id,
+        'venue_space_id' => null,
+        'facility_type_id' => $typeA->id,
+    ]);
+    VenueFacility::factory()->create([
+        'venue_id' => $venue->id,
+        'venue_space_id' => null,
+        'facility_type_id' => $typeB->id,
+    ]);
+    VenueFacility::factory()->create([
+        'venue_id' => $venue->id,
+        'venue_space_id' => null,
+        'facility_type_id' => $typeB->id,
+    ]);
+
+    $table = (new VenueFacility)->getTable();
+    $venueFacilitySelects = 0;
+
+    DB::listen(static function (object $query) use ($table, &$venueFacilitySelects): void {
+        $sql = mb_strtolower(mb_ltrim($query->sql));
+
+        if (str_starts_with($sql, 'select') && str_contains($sql, $table)) {
+            $venueFacilitySelects++;
+        }
+    });
+
+    $synced = app(SyncVenueFacilitiesAction::class)->handle($venue, [
+        ['code' => $typeA->code, 'availability' => FacilityAvailability::Available],
+        ['code' => $typeC->code, 'availability' => FacilityAvailability::Available],
+        ['code' => $typeC->code, 'availability' => FacilityAvailability::Unavailable],
+    ]);
+
+    expect($synced)->toBe(3)
+        ->and($venueFacilitySelects)->toBe(1)
+        ->and(VenueFacility::query()->forVenue($venue)->venueWide()->count())->toBe(2)
+        ->and(VenueFacility::query()->forVenue($venue)->venueWide()->where('facility_type_id', $typeB->id)->count())->toBe(0);
+});

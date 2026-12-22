@@ -45,7 +45,7 @@ final readonly class VoidPassAction
             );
 
             $payload = $this->mapPassData->handle($locked);
-            $locked->getConnection()->afterCommit(fn () => event(new PassVoided($payload)));
+            event(new PassVoided($payload));
 
             return $locked;
         });

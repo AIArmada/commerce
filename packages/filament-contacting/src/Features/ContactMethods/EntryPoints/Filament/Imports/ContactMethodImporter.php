@@ -15,6 +15,7 @@ use Filament\Actions\Imports\Importer;
 use Filament\Actions\Imports\Models\Import;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Validation\Rule;
 use InvalidArgumentException;
 
@@ -132,7 +133,7 @@ final class ContactMethodImporter extends Importer
 
     private function saveFailureMessage(QueryException $exception): string
     {
-        if ((string) ($exception->errorInfo[0] ?? $exception->getCode()) === '23505') {
+        if ($exception instanceof UniqueConstraintViolationException) {
             return 'This contact method already exists and imports never update existing records.';
         }
 

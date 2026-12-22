@@ -92,3 +92,74 @@ it('refuses attribute values attached to non-catalog models', function (): void 
 
     expect($value->exists)->toBeTrue();
 });
+
+it('loads attribute definitions once when applying multiple changes', function (string $target, string $method, array $changes): void {
+    $product = Product::create(['name' => 'Batched Product', 'price' => 1000]);
+    $model = $target === 'variant'
+        ? Variant::create(['product_id' => $product->id, 'name' => 'V-Batch', 'sku' => 'VBATCH-1'])
+        : $product;
+
+    foreach (array_keys($changes) as $code) {
+        Attribute::create(['code' => $code, 'name' => ucfirst($code), 'type' => AttributeType::Text]);
+    }
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+
+    try {
+        $result = app(ApplyAttributeChanges::class)->{$method}($model, $changes);
+        $queries = DB::getQueryLog();
+    } finally {
+        DB::disableQueryLog();
+    }
+
+    $definitionQueries = array_filter(
+        $queries,
+        static fn (array $query): bool => str_contains($query['query'], 'from "product_attributes"')
+            && str_contains($query['query'], '"code"'),
+    );
+
+    expect($definitionQueries)->toHaveCount(1)
+        ->and(reset($definitionQueries)['query'])->toContain('in (');
+
+    foreach ($changes as $code => $value) {
+        expect($result->getCustomAttribute($code))->toBe($value);
+    }
+})->with([
+    'product' => ['product', 'execute', ['batch_color' => 'Red', 'batch_material' => 'Steel', 'batch_finish' => 'Matte']],
+    'variant' => ['variant', 'forVariant', ['v_batch_color' => 'Blue', 'v_batch_material' => 'Oak', 'v_batch_finish' => 'Gloss']],
+]);
+
+it('rolls back all attribute changes when a code is missing', function (string $target, string $method): void {
+    $product = Product::create(['name' => 'Rollback Product', 'price' => 1000]);
+    $model = $target === 'variant'
+        ? Variant::create(['product_id' => $product->id, 'name' => 'V-Rollback', 'sku' => 'VROLLBACK-1'])
+        : $product;
+
+    Attribute::create(['code' => 'rollback_keep', 'name' => 'Keep', 'type' => AttributeType::Text]);
+
+    expect(fn () => app(ApplyAttributeChanges::class)->{$method}($model, [
+        'rollback_keep' => 'should_rollback',
+        'rollback_missing' => 'boom',
+    ]))->toThrow(ModelNotFoundException::class);
+
+    expect($model->fresh()->getCustomAttribute('rollback_keep'))->toBeNull();
+})->with([
+    'product' => ['product', 'execute'],
+    'variant' => ['variant', 'forVariant'],
+]);
+
+it('distinguishes numeric-looking attribute codes when applying changes', function (): void {
+    $product = Product::create(['name' => 'Numeric Code Product', 'price' => 1000]);
+
+    Attribute::create(['code' => '01', 'name' => 'Zero One', 'type' => AttributeType::Text]);
+    Attribute::create(['code' => '1', 'name' => 'One', 'type' => AttributeType::Text]);
+
+    $result = app(ApplyAttributeChanges::class)->execute($product, [
+        '01' => 'leading-zero',
+        '1' => 'single-digit',
+    ]);
+
+    expect($result->getCustomAttribute('01'))->toBe('leading-zero')
+        ->and($result->getCustomAttribute('1'))->toBe('single-digit');
+});

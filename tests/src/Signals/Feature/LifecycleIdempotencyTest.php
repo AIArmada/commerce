@@ -225,3 +225,39 @@ it('keeps delimiter-containing paid tuples distinct without collapsing retries',
         ->and($retry['receipt_id'])->toBe($first['receipt_id'])
         ->and(SignalEvent::query()->withoutOwnerScope()->count())->toBe(2);
 });
+
+it('preserves canonical sha256 idempotency keys and throws on invalid utf8 for paid and refunded signals', function (): void {
+    $owner = User::query()->firstOrFail();
+    lifecycleTestProperty();
+    $order = lifecycleTestOrder($owner);
+    $orderKey = (string) $order->getKey();
+    $occurredAt = now()->toIso8601String();
+    $recorder = app(OrderSignalRecorder::class);
+
+    $paid = $recorder->recordPaid($order, 'txn/café-1', 'chip/my', 4000, $occurredAt);
+    $refunded = $recorder->recordRefunded($order, 'ref/café-1', 1500, $occurredAt);
+
+    app(ProcessSignalInbox::class)->run();
+
+    $expectedPaidKey = 'order-paid:' . hash('sha256', json_encode(
+        ['order' => $orderKey, 'gateway' => 'chip/my', 'transaction' => 'txn/café-1'],
+        JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR,
+    ));
+    $expectedRefundedKey = 'order-refunded:' . hash('sha256', json_encode(
+        ['order' => $orderKey, 'refund' => 'ref/café-1'],
+        JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR,
+    ));
+
+    expect(lifecycleMaterializedEvent($paid)?->idempotency_key)->toBe($expectedPaidKey)
+        ->and(lifecycleMaterializedEvent($refunded)?->idempotency_key)->toBe($expectedRefundedKey);
+
+    $inboxCountBeforeInvalid = SignalInbox::query()->withoutOwnerScope()->count();
+
+    expect(fn () => $recorder->recordPaid($order, "\xB1\x31", 'chip', 4000, $occurredAt))
+        ->toThrow(JsonException::class)
+        ->and(fn () => $recorder->recordPaid($order, 'txn-ok', "\xB1\x31", 4000, $occurredAt))
+        ->toThrow(JsonException::class)
+        ->and(fn () => $recorder->recordRefunded($order, "\xB1\x31", 1500, $occurredAt))
+        ->toThrow(JsonException::class)
+        ->and(SignalInbox::query()->withoutOwnerScope()->count())->toBe($inboxCountBeforeInvalid);
+});

@@ -21,7 +21,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
-use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -106,8 +106,8 @@ final class CheckoutReservationService implements CheckoutReservationServiceInte
                         throw new RuntimeException('Inventory reservation creation was cancelled.');
                     }
                 });
-            } catch (QueryException $exception) {
-                $group = $this->recoverRacedGroup($reference, $owner, $exception);
+            } catch (UniqueConstraintViolationException $exception) {
+                $group = $this->findGroupForOwner($reference, $owner);
 
                 if (! $group instanceof InventoryReservation) {
                     throw $exception;
@@ -164,21 +164,6 @@ final class CheckoutReservationService implements CheckoutReservationServiceInte
             ->first();
 
         return $group;
-    }
-
-    /**
-     * Re-read the group after a lost creation race. Returns null when the
-     * failure was not a unique violation or the winner is not visible.
-     *
-     * @param  array{type: string|null, id: string|int|null}  $owner
-     */
-    private function recoverRacedGroup(string $reference, array $owner, QueryException $exception): ?InventoryReservation
-    {
-        if ((string) ($exception->errorInfo[0] ?? $exception->getCode()) !== '23505') {
-            return null;
-        }
-
-        return $this->findGroupForOwner($reference, $owner);
     }
 
     private function reservationLockKey(string $reference): string

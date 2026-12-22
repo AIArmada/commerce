@@ -15,7 +15,7 @@ use AIArmada\Affiliates\Features\Conversions\States\ReversedConversion;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use InvalidArgumentException;
 use LogicException;
 
@@ -135,11 +135,7 @@ final readonly class ReverseOrderLineCommission implements OrderLineRefundRevers
                         throw new LogicException('Line refund adjustment creation was cancelled.');
                     }
                 }, attempts: 1);
-            } catch (QueryException $exception) {
-                if ((string) ($exception->errorInfo[0] ?? $exception->getCode()) !== '23505') {
-                    throw $exception;
-                }
-
+            } catch (UniqueConstraintViolationException) {
                 return AffiliateConversion::query()->where('idempotency_key', $idempotencyKey)->first();
             }
 

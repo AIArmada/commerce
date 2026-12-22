@@ -26,7 +26,7 @@ use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
-use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
 use InvalidArgumentException;
 use LogicException;
@@ -446,10 +446,7 @@ final readonly class ReconcileAffiliateConversions implements ConversionReconcil
                 }, attempts: 1);
 
                 return true;
-            } catch (QueryException $exception) {
-                if ((string) ($exception->errorInfo[0] ?? $exception->getCode()) !== '23505') {
-                    throw $exception;
-                }
+            } catch (UniqueConstraintViolationException) {
             }
         }
 
@@ -894,11 +891,7 @@ final readonly class ReconcileAffiliateConversions implements ConversionReconcil
                     throw new LogicException('Reconciliation adjustment creation was cancelled.');
                 }
             }, attempts: 1);
-        } catch (QueryException $exception) {
-            if ((string) ($exception->errorInfo[0] ?? $exception->getCode()) !== '23505') {
-                throw $exception;
-            }
-
+        } catch (UniqueConstraintViolationException) {
             $existing = AffiliateConversion::query()->withoutOwnerScope()->where('idempotency_key', $adjustment->idempotency_key)->firstOrFail();
 
             return ['action' => 'already_adjusted', 'conversion_id' => (string) $existing->getKey()];

@@ -654,3 +654,21 @@ test('replaying an allocation that excludes the primary affiliate does not consu
     expect($second->commissionMinor)->toBe(1250)
         ->and($promotion->fresh()->current_uses)->toBe(2);
 });
+
+test('conversion decision hash preserves canonical sha256 output and throws on invalid utf8', function (): void {
+    $snapshot = [
+        'path' => 'https://example.test/promo',
+        'note' => 'café',
+        'alpha' => ['z' => 1, 'a' => 2],
+    ];
+    $canonical = [
+        'alpha' => ['a' => 2, 'z' => 1],
+        'note' => 'café',
+        'path' => 'https://example.test/promo',
+    ];
+    $expected = hash('sha256', json_encode($canonical, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
+
+    expect(RecordConversionDecision::hash($snapshot))->toBe($expected)
+        ->and(fn (): string => RecordConversionDecision::hash(['bad' => "\xB1\x31"]))
+        ->toThrow(JsonException::class);
+});

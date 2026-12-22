@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentCashierChip\Resources\CustomerResource\Schemas;
 
 use AIArmada\CashierChip\Features\Subscriptions\Models\Subscription;
+use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Grid;
@@ -15,7 +16,6 @@ use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
-use Illuminate\Support\Carbon;
 
 final class CustomerInfolist
 {
@@ -99,7 +99,7 @@ final class CustomerInfolist
 
                             TextEntry::make('trial_ends_at')
                                 ->label('Trial Ends')
-                                ->getStateUsing(fn (Model $record): ?Carbon => self::trialEndsAt($record))
+                                ->getStateUsing(fn (Model $record): ?CarbonImmutable => self::trialEndsAt($record))
                                 ->dateTime(config('filament-cashier-chip.tables.date_format', 'Y-m-d H:i:s'))
                                 ->placeholder('No trial')
                                 ->color(fn (Model $record): ?string => method_exists($record, 'onGenericTrial') && $record->onGenericTrial() ? 'warning' : null),
@@ -215,7 +215,7 @@ final class CustomerInfolist
         return is_string($lastFour) && $lastFour !== '' ? $lastFour : null;
     }
 
-    private static function trialEndsAt(Model $record): ?Carbon
+    private static function trialEndsAt(Model $record): ?CarbonImmutable
     {
         if (! self::supportsGenericTrialValue($record)) {
             return null;
@@ -223,16 +223,16 @@ final class CustomerInfolist
 
         $trialEndsAt = $record->getAttribute('trial_ends_at');
 
-        if ($trialEndsAt instanceof Carbon) {
+        if ($trialEndsAt instanceof CarbonImmutable) {
             return $trialEndsAt;
         }
 
         if ($trialEndsAt instanceof DateTimeInterface) {
-            return Carbon::instance($trialEndsAt);
+            return CarbonImmutable::instance($trialEndsAt);
         }
 
         if (is_string($trialEndsAt) && $trialEndsAt !== '') {
-            return Carbon::parse($trialEndsAt);
+            return CarbonImmutable::parse($trialEndsAt);
         }
 
         return null;

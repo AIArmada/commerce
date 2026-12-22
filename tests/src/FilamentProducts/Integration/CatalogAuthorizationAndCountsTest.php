@@ -15,12 +15,17 @@ use AIArmada\FilamentProducts\Resources\AttributeSetResource;
 use AIArmada\FilamentProducts\Resources\CategoryResource;
 use AIArmada\FilamentProducts\Resources\CollectionResource;
 use AIArmada\FilamentProducts\Resources\ProductResource;
+use AIArmada\FilamentProducts\Resources\ProductResource\Tables\ProductsTable;
 use AIArmada\FilamentProducts\Widgets\TopSellingProductsWidget;
+use AIArmada\Products\Actions\UpdateProductStatus;
 use AIArmada\Products\Enums\ProductStatus;
 use AIArmada\Products\Models\Product;
 use AIArmada\Products\Models\Variant;
+use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
@@ -162,3 +167,58 @@ it('uses the canonical catalog schema in the shared integration harness', functi
         ->and(Schema::hasIndex('product_attribute_sets', 'product_attribute_sets_default_global_unique'))->toBeTrue()
         ->and(Schema::hasIndex('product_attribute_values', 'product_attribute_values_identity_default_locale_unique'))->toBeTrue();
 });
+
+it('updates selected owner products via bulk status actions while resolving UpdateProductStatus once', function (string $actionName, ProductStatus $initialStatus, ProductStatus $expectedStatus): void {
+    $owner = TestOwner::query()->create(['name' => 'Owner']);
+
+    app()->instance(OwnerResolverInterface::class, new class($owner) implements OwnerResolverInterface
+    {
+        public function __construct(private readonly ?Model $owner) {}
+
+        public function resolve(): ?RecordReference
+        {
+            return EloquentRecordReference::fromModel($this->owner);
+        }
+    });
+
+    $products = OwnerContext::withOwner($owner, static fn (): array => [
+        Product::query()->create([
+            'name' => 'Bulk First',
+            'slug' => 'bulk-first',
+            'price' => 1000,
+            'status' => $initialStatus,
+        ]),
+        Product::query()->create([
+            'name' => 'Bulk Second',
+            'slug' => 'bulk-second',
+            'price' => 2000,
+            'status' => $initialStatus,
+        ]),
+    ]);
+
+    $resolutions = 0;
+
+    app()->resolving(UpdateProductStatus::class, static function () use (&$resolutions): void {
+        $resolutions++;
+    });
+
+    /** @var HasTable $livewire */
+    $livewire = Mockery::mock(HasTable::class);
+    $table = ProductsTable::configure(Table::make($livewire));
+    $action = $table->getBulkAction($actionName);
+    $handler = $action?->getActionFunction();
+
+    expect($action)->not->toBeNull()
+        ->and($handler)->not->toBeNull();
+
+    OwnerContext::withOwner($owner, static fn () => $action->evaluate($handler, [
+        'records' => Collection::make($products),
+    ]));
+
+    expect($resolutions)->toBe(1)
+        ->and($products[0]->fresh()?->status)->toBe($expectedStatus)
+        ->and($products[1]->fresh()?->status)->toBe($expectedStatus);
+})->with([
+    'activate' => ['activate', ProductStatus::Draft, ProductStatus::Active],
+    'draft' => ['draft', ProductStatus::Active, ProductStatus::Draft],
+]);

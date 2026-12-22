@@ -10,7 +10,7 @@ use AIArmada\Affiliates\Features\Attribution\Api\VerifiedMerchantCorrection;
 use AIArmada\Affiliates\Features\Attribution\Models\MerchantEventCorrection;
 use AIArmada\Affiliates\Features\Attribution\Models\MerchantEventPosting;
 use AIArmada\CommerceSupport\Support\OwnerContext;
-use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use RuntimeException;
 
 final class ClaimMerchantEventCorrection implements MerchantEventCorrectionClaims
@@ -37,11 +37,7 @@ final class ClaimMerchantEventCorrection implements MerchantEventCorrectionClaim
                             'route' => $route,
                         ],
                     );
-                } catch (QueryException $exception) {
-                    if ((string) ($exception->errorInfo[0] ?? $exception->getCode()) !== '23505') {
-                        throw $exception;
-                    }
-
+                } catch (UniqueConstraintViolationException $exception) {
                     throw new MerchantEventIdentityConflict('Verified correction reference is already bound to another provider identity.', previous: $exception);
                 }
 

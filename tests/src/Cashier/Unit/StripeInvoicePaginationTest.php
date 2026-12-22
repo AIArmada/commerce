@@ -3,9 +3,11 @@
 declare(strict_types=1);
 
 use AIArmada\Cashier\Contracts\BillableContract;
+use AIArmada\Cashier\Drivers\Stripe\StripeInvoice as CashierStripeInvoice;
 use AIArmada\Cashier\Drivers\StripeGateway;
 use AIArmada\Commerce\Tests\Cashier\CashierTestCase;
 use AIArmada\Commerce\Tests\Cashier\Fixtures\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Laravel\Cashier\Invoice;
 use Stripe\Invoice as StripeInvoice;
@@ -68,4 +70,29 @@ it('loads more than 100 paid invoices using bounded Stripe cursor pages', functi
             ['limit' => 100, 'status' => 'paid', 'starting_after' => 'in_100'],
             ['limit' => 1, 'status' => 'paid', 'starting_after' => 'in_200'],
         ]);
+});
+
+it('returns CarbonImmutable instances for stripe invoice date and due date', function (): void {
+    $created = 1700000000;
+    $due = 1700604800;
+
+    $withDueDate = new CashierStripeInvoice(StripeInvoice::constructFrom([
+        'id' => 'in_immutable_due',
+        'created' => $created,
+        'due_date' => $due,
+        'status' => 'open',
+    ]));
+
+    $withoutDueDate = new CashierStripeInvoice(StripeInvoice::constructFrom([
+        'id' => 'in_immutable_null_due',
+        'created' => $created,
+        'due_date' => null,
+        'status' => 'paid',
+    ]));
+
+    expect($withDueDate->date())->toBeInstanceOf(CarbonImmutable::class)
+        ->and($withDueDate->date()->getTimestamp())->toBe($created)
+        ->and($withDueDate->dueDate())->toBeInstanceOf(CarbonImmutable::class)
+        ->and($withDueDate->dueDate()?->getTimestamp())->toBe($due)
+        ->and($withoutDueDate->dueDate())->toBeNull();
 });

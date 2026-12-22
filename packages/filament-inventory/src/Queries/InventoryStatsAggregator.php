@@ -15,6 +15,7 @@ final readonly class InventoryStatsAggregator
     public function __construct(
         private StockLevelReport $stockLevelReport,
         private MovementAnalysisReport $movementAnalysisReport,
+        private InventoryStatsCache $cache,
     ) {}
 
     /**
@@ -54,7 +55,7 @@ final readonly class InventoryStatsAggregator
      */
     public function getOverviewStats(): array
     {
-        return app(InventoryStatsCache::class)->remember('overview_stats', function (): array {
+        return $this->cache->remember('overview_stats', function (): array {
             $overview = $this->stockLevelReport->getOverview();
 
             return [
@@ -70,7 +71,7 @@ final readonly class InventoryStatsAggregator
 
     public function lowStockCount(): int
     {
-        return app(InventoryStatsCache::class)->remember('low_stock_count', fn (): int => $this->stockLevelReport->getLowStockCount());
+        return $this->cache->remember('low_stock_count', fn (): int => $this->stockLevelReport->getLowStockCount());
     }
 
     /**
@@ -85,6 +86,6 @@ final readonly class InventoryStatsAggregator
 
     public function clearCache(): void
     {
-        app(InventoryStatsCache::class)->clearCache();
+        $this->cache->clearCache();
     }
 }

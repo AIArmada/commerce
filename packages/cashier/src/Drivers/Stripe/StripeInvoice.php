@@ -7,7 +7,7 @@ namespace AIArmada\Cashier\Drivers\Stripe;
 use AIArmada\Cashier\Contracts\InvoiceContract;
 use AIArmada\Cashier\Contracts\InvoiceLineItemContract;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
-use Carbon\Carbon;
+use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 use Laravel\Cashier\Invoice;
@@ -43,14 +43,14 @@ class StripeInvoice implements InvoiceContract
 
     public function date(): CarbonInterface
     {
-        return Carbon::createFromTimestamp($this->getStripeInvoice()->created);
+        return CarbonImmutable::createFromTimestamp($this->getStripeInvoice()->created);
     }
 
     public function dueDate(): ?CarbonInterface
     {
         $dueDate = $this->getStripeInvoice()->due_date;
 
-        return $dueDate ? Carbon::createFromTimestamp($dueDate) : null;
+        return $dueDate ? CarbonImmutable::createFromTimestamp($dueDate) : null;
     }
 
     public function status(): string
