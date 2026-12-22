@@ -13,7 +13,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
-use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use InvalidArgumentException;
 use LogicException;
 
@@ -120,11 +120,7 @@ final readonly class ManageCustomerAssignments implements CustomerAssignmentAdmi
                 if (! $assignment->save()) {
                     throw new LogicException('Customer assignment creation was cancelled.');
                 }
-            } catch (QueryException $exception) {
-                if ((string) ($exception->errorInfo[0] ?? $exception->getCode()) !== '23505') {
-                    throw $exception;
-                }
-
+            } catch (UniqueConstraintViolationException $exception) {
                 throw new LogicException('Customer already has an active assignment; terminate or reassign explicitly.', previous: $exception);
             }
 

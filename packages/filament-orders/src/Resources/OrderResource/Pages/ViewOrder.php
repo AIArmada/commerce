@@ -125,6 +125,8 @@ class ViewOrder extends ViewRecord
                     $carriers = $this->getAvailableCarriers();
 
                     if ($fulfillmentHandler !== null && $carriers !== []) {
+                        $packageUnitOptions = $this->packageUnitOptions($record);
+
                         return [
                             Select::make('carrier')
                                 ->label('Shipping Carrier')
@@ -137,8 +139,8 @@ class ViewOrder extends ViewRecord
                             Select::make('package_units')
                                 ->multiple()
                                 ->label('Package units')
-                                ->options(fn (): array => $this->packageUnitOptions($record))
-                                ->visible(fn (): bool => $this->packageUnitOptions($record) !== [])
+                                ->options($packageUnitOptions)
+                                ->visible($packageUnitOptions !== [])
                                 ->helperText('Leave empty to ship all remaining items.'),
                         ];
                     }

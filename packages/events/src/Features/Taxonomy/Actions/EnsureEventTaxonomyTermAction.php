@@ -8,7 +8,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Features\Taxonomy\Models\EventTaxonomy;
 use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
 use Illuminate\Database\ConnectionInterface;
-use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use RuntimeException;
@@ -46,11 +46,7 @@ final readonly class EnsureEventTaxonomyTermAction
                         'is_active' => $definition['is_active'] ?? true,
                     ],
                 ));
-            } catch (QueryException $exception) {
-                if (! $this->isUniqueViolation($exception)) {
-                    throw $exception;
-                }
-
+            } catch (UniqueConstraintViolationException $exception) {
                 $taxonomy = EventTaxonomy::query()->where('code', $code)->first() ?? throw $exception;
             }
 
@@ -89,11 +85,7 @@ final readonly class EnsureEventTaxonomyTermAction
                     ['event_taxonomy_id' => $taxonomy->getKey(), 'code' => $code],
                     ['name' => $name, 'sort_order' => 0, 'is_active' => true],
                 ));
-            } catch (QueryException $exception) {
-                if (! $this->isUniqueViolation($exception)) {
-                    throw $exception;
-                }
-
+            } catch (UniqueConstraintViolationException $exception) {
                 $term = EventTerm::query()
                     ->where('event_taxonomy_id', $taxonomy->getKey())
                     ->where('code', $code)
@@ -128,10 +120,5 @@ final readonly class EnsureEventTaxonomyTermAction
         }
 
         return $connection;
-    }
-
-    private function isUniqueViolation(QueryException $exception): bool
-    {
-        return (string) ($exception->errorInfo[0] ?? $exception->getCode()) === '23505';
     }
 }

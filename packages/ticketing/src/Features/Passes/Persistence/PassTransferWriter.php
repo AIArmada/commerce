@@ -139,7 +139,7 @@ final readonly class PassTransferWriter implements PassTransferServiceInterface
             bulk: $input->bulk,
         );
 
-        $freshPass->getConnection()->afterCommit(fn () => event(new PassTransferred($payload)));
+        event(new PassTransferred($payload));
 
         return $newHolder;
     }

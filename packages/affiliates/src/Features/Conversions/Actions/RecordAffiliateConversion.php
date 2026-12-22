@@ -47,7 +47,7 @@ use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Events\Dispatcher;
-use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 use Illuminate\Support\Stringable;
@@ -974,11 +974,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
 
                 return $model;
             }, attempts: 1);
-        } catch (QueryException $exception) {
-            if (! $this->isUniqueViolation($exception)) {
-                throw $exception;
-            }
-
+        } catch (UniqueConstraintViolationException) {
             $existing = AffiliateConversion::query()->forOwner(includeGlobal: true)
                 ->where('idempotency_key', $attributes['idempotency_key'])
                 ->firstOrFail();
@@ -990,11 +986,6 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
         $conversion->wasRecentlyCreated = true;
 
         return $conversion;
-    }
-
-    private function isUniqueViolation(QueryException $exception): bool
-    {
-        return (string) ($exception->errorInfo[0] ?? $exception->getCode()) === '23505';
     }
 
     /**

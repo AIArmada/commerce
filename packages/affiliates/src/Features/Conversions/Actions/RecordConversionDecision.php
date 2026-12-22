@@ -48,7 +48,7 @@ final readonly class RecordConversionDecision
     /** @param array<string, mixed> $snapshot */
     public static function hash(array $snapshot): string
     {
-        return hash('sha256', (string) json_encode(self::canonicalize($snapshot), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+        return hash('sha256', json_encode(self::canonicalize($snapshot), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
     }
 
     public static function canonicalize(mixed $value): mixed

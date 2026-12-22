@@ -21,7 +21,7 @@ use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model as EloquentModel;
-use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
@@ -49,11 +49,7 @@ class NormalizedCartSynchronizer
 
         try {
             $events = $connection->transaction($sync);
-        } catch (QueryException $exception) {
-            if (! $this->isUniqueViolation($exception)) {
-                throw $exception;
-            }
-
+        } catch (UniqueConstraintViolationException) {
             $events = $connection->transaction($sync);
         }
 
@@ -184,13 +180,6 @@ class NormalizedCartSynchronizer
         if ($events['highValue'] !== null) {
             event(HighValueCartDetected::fromSnapshot($events['highValue']));
         }
-    }
-
-    private function isUniqueViolation(QueryException $exception): bool
-    {
-        $code = (string) ($exception->errorInfo[0] ?? $exception->getCode());
-
-        return $code === '23505';
     }
 
     /**

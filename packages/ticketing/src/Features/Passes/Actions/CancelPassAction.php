@@ -45,7 +45,7 @@ final readonly class CancelPassAction
             );
 
             $payload = $this->mapPassData->handle($locked);
-            $locked->getConnection()->afterCommit(fn () => event(new PassCancelled($payload)));
+            event(new PassCancelled($payload));
 
             return $locked;
         });

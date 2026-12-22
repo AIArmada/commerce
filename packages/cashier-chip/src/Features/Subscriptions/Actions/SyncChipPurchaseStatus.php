@@ -20,7 +20,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -204,11 +204,7 @@ final class SyncChipPurchaseStatus
 
                 return ['mismatch' => false];
             }, attempts: 3);
-        } catch (QueryException $exception) {
-            if (! $this->isUniqueConstraintViolation($exception)) {
-                throw $exception;
-            }
-
+        } catch (UniqueConstraintViolationException) {
             DB::afterCommit(function () use ($subscription, $purchaseId, $settledPeriodKey): void {
                 Log::warning('CHIP settled-period purchase rolled back; host reconciliation required.', [
                     'subscription_id' => $subscription->id,
@@ -275,11 +271,6 @@ final class SyncChipPurchaseStatus
             ->where('purchase_id', $purchaseId)
             ->whereIn('status', ['completed', 'mismatch'])
             ->exists();
-    }
-
-    private function isUniqueConstraintViolation(QueryException $exception): bool
-    {
-        return (string) ($exception->errorInfo[0] ?? $exception->getCode()) === '23505';
     }
 
     private function completeMatchingAttempt(?RenewalAttempt $attempt, string $purchaseId, int $actualAmount): void

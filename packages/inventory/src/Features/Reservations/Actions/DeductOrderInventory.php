@@ -21,7 +21,7 @@ use AIArmada\Orders\States\Canceled;
 use AIArmada\Orders\States\Fraud;
 use AIArmada\Orders\States\Refunded;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
@@ -174,11 +174,7 @@ final class DeductOrderInventory
                 'kind' => $kind,
                 'status' => InventoryOperation::STATUS_PENDING,
             ]));
-        } catch (QueryException $e) {
-            if ((string) ($e->errorInfo[0] ?? $e->getCode()) !== '23505') {
-                throw $e;
-            }
-
+        } catch (UniqueConstraintViolationException) {
             return InventoryOwnerScope::forMutation(InventoryOperation::query())
                 ->where('order_id', $order->id)
                 ->where('kind', $kind)

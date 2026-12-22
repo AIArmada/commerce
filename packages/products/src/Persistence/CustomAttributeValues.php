@@ -39,12 +39,14 @@ final readonly class CustomAttributeValues
         DB::transaction(function () use ($record, $attributes, $locale): void {
             $locked = $this->lock($record);
 
+            $codes = array_map('strval', array_keys($attributes));
+
             $rows = Attribute::query()
                 ->forOwner()
-                ->whereIn('code', array_keys($attributes))
+                ->whereIn('code', $codes)
                 ->orderByRaw('CASE WHEN owner_id IS NULL THEN 1 ELSE 0 END')
                 ->get()
-                ->unique('code')
+                ->unique('code', true)
                 ->keyBy('code');
 
             foreach ($attributes as $code => $value) {

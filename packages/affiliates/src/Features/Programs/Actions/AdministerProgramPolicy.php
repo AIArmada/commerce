@@ -19,7 +19,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use LogicException;
@@ -235,10 +235,7 @@ final readonly class AdministerProgramPolicy implements ProgramPolicyAdministrat
                         }
                     }, attempts: 1);
                 });
-            } catch (QueryException $exception) {
-                if ((string) ($exception->errorInfo[0] ?? $exception->getCode()) !== '23505') {
-                    throw $exception;
-                }
+            } catch (UniqueConstraintViolationException) {
             }
         }, attempts: 3);
     }

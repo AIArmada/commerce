@@ -17,6 +17,8 @@ use AIArmada\Events\Features\Catalog\Models\EventSeriesItem;
 use AIArmada\Events\Features\Catalog\Models\EventSeriesRule;
 use AIArmada\Events\Features\Governance\Actions\CreateScopedEventSubmissionAction;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Event as EventFacade;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -213,4 +215,55 @@ it('translates a slug conflict after the precheck and rolls back the savepoint',
 
     expect($action->handle(new EventSeries, $attributes)->slug)->toBe($slug)
         ->and(EventSeries::query()->where('slug', $slug)->count())->toBe(1);
+});
+
+it('propagates non-slug unique violations and non-duplicate query errors when saving an event series', function (): void {
+    config()->set('events.owner.enabled', false);
+    $action = app(SaveEventSeriesAction::class);
+    $eventName = 'eloquent.creating: ' . EventSeries::class;
+
+    EventFacade::listen($eventName, static function (EventSeries $series): void {
+        $previous = new PDOException('ERROR: duplicate key value violates unique constraint "event_series_other_unique"', 23505);
+        $previous->errorInfo = ['23505', 7, 'ERROR: duplicate key value violates unique constraint "event_series_other_unique"'];
+
+        throw new UniqueConstraintViolationException(
+            $series->getConnectionName() ?? 'testing',
+            'insert into event_series',
+            [],
+            $previous,
+        );
+    });
+
+    try {
+        expect(fn () => $action->handle(new EventSeries, [
+            'title' => 'Other unique failure',
+            'slug' => 'other-unique-' . Str::random(12),
+            'series_type' => 'recurring',
+            'visibility' => 'public',
+            'status' => 'active',
+        ]))->toThrow(UniqueConstraintViolationException::class);
+    } finally {
+        EventFacade::forget($eventName);
+    }
+
+    EventFacade::listen($eventName, static function (EventSeries $series): void {
+        throw new QueryException(
+            $series->getConnectionName() ?? 'testing',
+            'insert into event_series',
+            [],
+            new PDOException('not null violation', 23502),
+        );
+    });
+
+    try {
+        expect(fn () => $action->handle(new EventSeries, [
+            'title' => 'Generic query failure',
+            'slug' => 'generic-query-' . Str::random(12),
+            'series_type' => 'recurring',
+            'visibility' => 'public',
+            'status' => 'active',
+        ]))->toThrow(QueryException::class);
+    } finally {
+        EventFacade::forget($eventName);
+    }
 });

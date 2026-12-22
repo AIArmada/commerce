@@ -9,6 +9,10 @@ use AIArmada\Events\Features\Taxonomy\Actions\SyncEventClassificationsAction;
 use AIArmada\Events\Features\Taxonomy\Models\EventClassification;
 use AIArmada\Events\Features\Taxonomy\Models\EventTaxonomy;
 use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
+use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\Event as EventFacade;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 it('ensures a shared taxonomy term without overwriting the existing vocabulary', function (): void {
@@ -74,4 +78,66 @@ it('rolls back a classification replacement when model persistence is vetoed', f
 
     expect(EventClassification::query()->where('event_id', $event->id)->sole()->id)->toBe($original->id)
         ->and(EventTerm::query()->where('name', 'Replacement')->exists())->toBeFalse();
+});
+
+it('rolls back taxonomy and term savepoints on unique violations and propagates non-duplicate query errors', function (): void {
+    $action = app(EnsureEventTaxonomyTermAction::class);
+    $taxonomyCode = 'raced-taxonomy-' . Str::lower(Str::random(10));
+    $taxonomyCreating = 'eloquent.creating: ' . EventTaxonomy::class;
+
+    EventFacade::listen($taxonomyCreating, static function (EventTaxonomy $taxonomy): void {
+        $taxonomy->getConnection()->table($taxonomy->getTable())->insert([
+            'id' => (string) Str::uuid(),
+            'code' => $taxonomy->code,
+            'name' => 'Raced Taxonomy',
+            'is_hierarchical' => false,
+            'is_active' => true,
+        ]);
+    });
+
+    try {
+        expect(fn () => $action->ensureTaxonomy($taxonomyCode, ['name' => 'Losing Taxonomy']))
+            ->toThrow(UniqueConstraintViolationException::class)
+            ->and(EventTaxonomy::query()->where('code', $taxonomyCode)->exists())->toBeFalse();
+    } finally {
+        EventFacade::forget($taxonomyCreating);
+    }
+
+    $taxonomy = $action->ensureTaxonomy($taxonomyCode, ['name' => 'Recovered Taxonomy']);
+    $termCreating = 'eloquent.creating: ' . EventTerm::class;
+
+    EventFacade::listen($termCreating, static function (EventTerm $term): void {
+        $term->getConnection()->table($term->getTable())->insert([
+            'id' => (string) Str::uuid(),
+            'event_taxonomy_id' => $term->event_taxonomy_id,
+            'code' => $term->code,
+            'name' => 'Raced Term',
+            'sort_order' => 0,
+            'is_active' => true,
+        ]);
+    });
+
+    try {
+        expect(fn () => $action->ensureTerm($taxonomy, 'Raced Term'))
+            ->toThrow(UniqueConstraintViolationException::class)
+            ->and(EventTerm::query()->where('event_taxonomy_id', $taxonomy->id)->exists())->toBeFalse();
+    } finally {
+        EventFacade::forget($termCreating);
+    }
+
+    EventFacade::listen($taxonomyCreating, static function (EventTaxonomy $taxonomy): void {
+        throw new QueryException(
+            $taxonomy->getConnectionName() ?? 'testing',
+            'insert into event_taxonomies',
+            [],
+            new PDOException('not null violation', 23502),
+        );
+    });
+
+    try {
+        expect(fn () => $action->ensureTaxonomy('nondup-' . Str::lower(Str::random(10)), ['name' => 'Broken']))
+            ->toThrow(QueryException::class);
+    } finally {
+        EventFacade::forget($taxonomyCreating);
+    }
 });

@@ -162,7 +162,7 @@ final readonly class UpdateAddressAttachmentAction implements AddressAttachmentW
 
             $pivot = new $pivotClass;
             $pivot->fill([
-                'id' => (string) Str::orderedUuid(),
+                'id' => (string) Str::uuid7(),
                 'address_id' => $addressId,
                 'addressable_type' => $addressableType,
                 'addressable_id' => $addressableId,

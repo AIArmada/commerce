@@ -293,9 +293,9 @@ class ProductsTable
                         ->requiresConfirmation()
                         ->authorize(fn (): bool => FilamentGate::allows('updateAny', Product::class))
                         ->authorizeIndividualRecords('update')
-                        ->action(function (Collection $records): void {
-                            $records->each(function (Product $record): void {
-                                app(UpdateProductStatus::class)->execute($record, ProductStatus::Active);
+                        ->action(function (Collection $records, UpdateProductStatus $updateStatus): void {
+                            $records->each(function (Product $record) use ($updateStatus): void {
+                                $updateStatus->execute($record, ProductStatus::Active);
                             });
                         }),
                     BulkAction::make('draft')
@@ -304,9 +304,9 @@ class ProductsTable
                         ->requiresConfirmation()
                         ->authorize(fn (): bool => FilamentGate::allows('updateAny', Product::class))
                         ->authorizeIndividualRecords('update')
-                        ->action(function (Collection $records): void {
-                            $records->each(function (Product $record): void {
-                                app(UpdateProductStatus::class)->execute($record, ProductStatus::Draft);
+                        ->action(function (Collection $records, UpdateProductStatus $updateStatus): void {
+                            $records->each(function (Product $record) use ($updateStatus): void {
+                                $updateStatus->execute($record, ProductStatus::Draft);
                             });
                         }),
 

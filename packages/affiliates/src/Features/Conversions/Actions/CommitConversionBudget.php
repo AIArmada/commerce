@@ -13,7 +13,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use InvalidArgumentException;
 use LogicException;
 
@@ -682,8 +682,8 @@ final readonly class CommitConversionBudget implements BudgetCommitmentGuard
 
                 return $row;
             }, attempts: 1);
-        } catch (QueryException $exception) {
-            if ((string) ($exception->errorInfo[0] ?? $exception->getCode()) !== '23505' || $attempt >= 2) {
+        } catch (UniqueConstraintViolationException $exception) {
+            if ($attempt >= 2) {
                 throw $exception;
             }
 

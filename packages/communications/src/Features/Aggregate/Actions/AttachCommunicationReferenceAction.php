@@ -10,7 +10,7 @@ use AIArmada\Communications\Contracts\PayloadRedactor;
 use AIArmada\Communications\Features\Aggregate\Models\CommunicationReference;
 use AIArmada\Communications\Models\Communication;
 use AIArmada\Communications\Support\EventReferenceNormalizer;
-use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 
 final class AttachCommunicationReferenceAction implements CommunicationReferenceWriter
 {
@@ -50,11 +50,7 @@ final class AttachCommunicationReferenceAction implements CommunicationReference
 
             try {
                 $reference->getConnection()->transaction(static fn (): bool => $reference->save());
-            } catch (QueryException $exception) {
-                if (! $this->isUniqueConstraintViolation($exception)) {
-                    throw $exception;
-                }
-
+            } catch (UniqueConstraintViolationException $exception) {
                 $existing = $this->findReference($communication, $referenceValues['type'], $referenceValues['id'], $role);
 
                 if (! $existing instanceof CommunicationReference) {
@@ -93,10 +89,5 @@ final class AttachCommunicationReferenceAction implements CommunicationReference
         $reference->save();
 
         return $reference;
-    }
-
-    private function isUniqueConstraintViolation(QueryException $exception): bool
-    {
-        return (string) ($exception->errorInfo[0] ?? $exception->getCode()) === '23505';
     }
 }

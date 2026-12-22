@@ -11,7 +11,7 @@ use AIArmada\Organizations\Extensions\OrganizationLifecycleHook;
 use AIArmada\Organizations\Models\Organization;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use LogicException;
@@ -96,8 +96,8 @@ final class CreateOrganizationAction
 
                     return $organization;
                 });
-            } catch (QueryException $exception) {
-                if (! $this->isSlugUniquenessViolation($exception) || $attempt === 2) {
+            } catch (UniqueConstraintViolationException $exception) {
+                if ($exception->index !== 'organizations_slug_unique' || $attempt === 2) {
                     throw $exception;
                 }
             }
@@ -132,13 +132,5 @@ final class CreateOrganizationAction
     private function truncateSlug(string $base, string $suffix = ''): string
     {
         return mb_substr($base, 0, 255 - mb_strlen($suffix)) . $suffix;
-    }
-
-    private function isSlugUniquenessViolation(QueryException $exception): bool
-    {
-        $message = Str::lower($exception->getMessage());
-
-        return (string) ($exception->errorInfo[0] ?? $exception->getCode()) === '23505'
-            && Str::contains($message, 'slug');
     }
 }

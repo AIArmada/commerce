@@ -17,7 +17,7 @@ use AIArmada\Affiliates\Features\Programs\Api\TrackingProgramGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
-use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
@@ -192,11 +192,7 @@ final readonly class ManagePromotionCodes implements AffiliateRemovalGuard, Prom
             if (! $promotion->forceFill(['claimed_event_key' => $eventKey, 'claimed_redemption_key' => $redemptionKey, 'claimed_terms' => $terms])->save()) {
                 throw new RuntimeException('Promotion pass claim was cancelled.');
             }
-        } catch (QueryException $exception) {
-            if ((string) ($exception->errorInfo[0] ?? $exception->getCode()) !== '23505') {
-                throw $exception;
-            }
-
+        } catch (UniqueConstraintViolationException $exception) {
             throw new InvalidArgumentException('Promotion pass event or redemption was already claimed.', previous: $exception);
         }
     }

@@ -21,7 +21,7 @@ use DateTimeInterface;
 use Illuminate\Database\ConnectionInterface as Database;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder;
-use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use JsonException;
@@ -955,11 +955,7 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
                 $this->database->transaction(function () use ($insertData): void {
                     $this->database->table($this->table)->insert($insertData);
                 });
-            } catch (QueryException $exception) {
-                if (! $this->isUniqueViolation($exception)) {
-                    throw $exception;
-                }
-
+            } catch (UniqueConstraintViolationException) {
                 throw $this->buildConflictException($identifier, $instance, $expectedRevision, $operationName);
             }
 
@@ -1061,19 +1057,12 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
                 if ($attempts >= 2) {
                     throw $exception;
                 }
-            } catch (QueryException $exception) {
-                if ($attempts >= 2 || ! $this->isUniqueViolation($exception)) {
+            } catch (UniqueConstraintViolationException $exception) {
+                if ($attempts >= 2) {
                     throw $exception;
                 }
             }
         }
-    }
-
-    private function isUniqueViolation(QueryException $exception): bool
-    {
-        $code = (string) ($exception->errorInfo[0] ?? $exception->getCode());
-
-        return $code === '23505';
     }
 
     /**
