@@ -42,7 +42,7 @@ recorded as an explicit deferral. The events package remained read-only.
   probe is deliberately narrow and read-only; PassTransferPolicy and
   DefaultPassTransferService enforce holder/window rules server-side. The
   passes migration retains the unique pass_no index at
-  packages/ticketing/database/migrations/2000_01_01_000004_create_passes_table.php:20.
+  packages/ticketing/database/migrations/2002_10_01_000004_create_ticket_passes_table.php:22.
 - **Testing finding (High):** issuance quantity, collision retry, rollback,
   lifecycle, transfer, owner isolation, and registry/resource behavior now
   have targeted coverage.
