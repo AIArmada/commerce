@@ -46,6 +46,7 @@ Each feature flag controls whether corresponding pages/resources/widgets are reg
     'widgets' => true,
     'trend_chart' => true,
     'pending_alerts_widget' => true,
+    'exclude_panel_from_browser_tracking' => true,
 ],
 ```
 
@@ -58,6 +59,10 @@ Dashboard widget flags are split out so you can roll them out independently:
 - `pending_alerts_widget` — unread alerts table widget
 
 `saved_reports` controls registration of the `SavedSignalReportResource`, which supported report pages can reuse to preload filter state.
+
+`exclude_panel_from_browser_tracking` (default `true`) suppresses Signals browser tracker injection on Filament panel routes via persistent panel middleware (`ConfigureFilamentSignalsRequest`), which also replays on Livewire update requests. In single-tenant setups (`commerce-support.owner.enabled = false` and `signals.owner.enabled = false`) with no resolved owner, that middleware establishes explicit global request context (`OwnerContext::setForRequest(null)`), while multi-tenant and hybrid panels continue to fail closed.
+
+`report_operations` controls both registration and export/schedule access for the Filament Report Operations UI independently of the HTTP API's `signals.http.exports_enabled` flag.
 
 Feature flags in this plugin only control whether the Filament UI is registered. Some data surfaces still depend on upstream Signals package settings such as `signals.features.ua_parsing.enabled`, `signals.features.ip_tracking.enabled`, and `signals.features.monetary.enabled`.
 

@@ -87,3 +87,41 @@ it('rejects control bytes in browser cookies without losing valid identifiers', 
     expect($validCookies['sig_vid']->getValue())->toBe('visitor-é')
         ->and($validCookies['sig_sid']->getValue())->toBe('session-✓');
 });
+
+it('skips browser cookies and no-store headers on excluded paths and routes', function (): void {
+    config()->set('signals.integrations.browser.exclude_paths', ['admin/*']);
+    config()->set('signals.integrations.browser.exclude_routes', ['backoffice.*']);
+
+    $pathRequest = Request::create('/admin/reports', 'GET');
+    $pathResponse = app(BootstrapSignalsBrowserContext::class)->handle($pathRequest, static function () {
+        return response('ok');
+    });
+
+    expect($pathResponse->headers->getCookies())->toBe([])
+        ->and($pathResponse->headers->get('Cache-Control'))->not->toContain('no-store');
+
+    $route = $this->app['router']->get('/ops-panel', static fn () => response('ok'))->name('backoffice.ops');
+    $routeRequest = Request::create('/ops-panel', 'GET');
+    $route->bind($routeRequest);
+    $routeRequest->setRouteResolver(static fn () => $route);
+
+    $routeResponse = app(BootstrapSignalsBrowserContext::class)->handle($routeRequest, static function () {
+        return response('ok');
+    });
+
+    expect($routeResponse->headers->getCookies())->toBe([])
+        ->and($routeResponse->headers->get('Cache-Control'))->not->toContain('no-store');
+
+    $suppressedRequest = Request::create('/suppressed-by-inner-middleware', 'GET');
+    $manager = app(SignalsBrowserContextManager::class);
+    $suppressedResponse = app(BootstrapSignalsBrowserContext::class)->handle($suppressedRequest, static function (Request $request) use ($manager) {
+        $manager->suppress($request);
+
+        return response('ok');
+    });
+
+    expect($manager->isSuppressed($suppressedRequest))->toBeTrue()
+        ->and($manager->wasTrackerRendered($suppressedRequest))->toBeFalse()
+        ->and($suppressedResponse->headers->getCookies())->toBe([])
+        ->and($suppressedResponse->headers->get('Cache-Control'))->not->toContain('no-store');
+});
