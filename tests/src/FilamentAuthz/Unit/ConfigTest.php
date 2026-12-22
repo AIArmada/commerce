@@ -5,6 +5,7 @@ declare(strict_types=1);
 use AIArmada\Authz\Features\Authorization\Models\AuthzScope;
 use AIArmada\Authz\Features\Authorization\Models\Permission;
 use AIArmada\Authz\Features\Authorization\Models\Role;
+use AIArmada\FilamentAuthz\Http\Middleware\AuthenticateImpersonation;
 
 describe('config', function (): void {
     it('loads core authorization and Filament navigation configuration', function (): void {
@@ -31,5 +32,12 @@ describe('config', function (): void {
         config()->set('authz.database.tables.scopes', 'scopes');
 
         expect((new AuthzScope)->getTable())->toBe('tenant_scopes');
+    });
+
+    it('defaults impersonation middleware to web and AuthenticateImpersonation', function (): void {
+        expect(config('filament-authz.impersonate.middleware'))->toBe([
+            'web',
+            AuthenticateImpersonation::class,
+        ]);
     });
 });

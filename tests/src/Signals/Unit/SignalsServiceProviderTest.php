@@ -32,6 +32,8 @@ use AIArmada\Signals\Features\Reporting\EntryPoints\Console\ProcessReportExports
 use AIArmada\Signals\Features\Reporting\EntryPoints\Console\ProcessSignalProjectionsCommand;
 use AIArmada\Signals\Features\Reporting\Queries\ReportRegistry;
 use AIArmada\Signals\SignalsServiceProvider;
+use AIArmada\Signals\Support\Http\Middleware\AuthenticateSignalsAnalytics;
+use AIArmada\Signals\Support\Http\Middleware\EnsureSignalsHttpFeatureEnabled;
 use AIArmada\Signals\Support\SavedSignalReportDefinition;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
@@ -188,8 +190,12 @@ it('discovers and resolves every built-in report extension', function (): void {
 it('preserves all signal route names, HTTP methods and middleware', function (): void {
     $prefix = mb_trim((string) config('signals.http.prefix', 'api/signals'), '/');
     $middleware = config('signals.http.middleware', ['api']);
+    $analyticsFlag = EnsureSignalsHttpFeatureEnabled::for(EnsureSignalsHttpFeatureEnabled::ANALYTICS);
+    $exportsFlag = EnsureSignalsHttpFeatureEnabled::for(EnsureSignalsHttpFeatureEnabled::EXPORTS);
     $routes = [
-        'signals.analytics.query' => ['analytics/query', ['POST'], [...$middleware, 'auth', 'throttle:60,1']],
+        'signals.analytics.query' => ['analytics/query', ['POST'], [$analyticsFlag, ...$middleware, AuthenticateSignalsAnalytics::class, 'throttle:60,1']],
+        'signals.analytics.exports.index' => ['analytics/exports', ['GET', 'HEAD'], [$exportsFlag, ...$middleware, AuthenticateSignalsAnalytics::class, 'throttle:60,1']],
+        'signals.analytics.schedules.index' => ['analytics/schedules', ['GET', 'HEAD'], [$exportsFlag, ...$middleware, AuthenticateSignalsAnalytics::class, 'throttle:60,1']],
         'signals.tracker.script' => [(string) config('signals.http.tracker_script', 'tracker.js'), ['GET', 'HEAD'], $middleware],
         'signals.collect.identify' => ['collect/identify', ['POST'], [...$middleware, 'throttle:signals-collect']],
         'signals.collect.browser-event' => ['collect/browser-event', ['POST'], [...$middleware, 'throttle:signals-collect']],
@@ -235,12 +241,15 @@ it('isolates analytics middleware from tracker and collect routes when configure
         require $packageSrc . '/Features/Reporting/Routes/api.php';
         $routes->refreshNameLookups();
 
+        $analyticsFlag = EnsureSignalsHttpFeatureEnabled::for(EnsureSignalsHttpFeatureEnabled::ANALYTICS);
+        $exportsFlag = EnsureSignalsHttpFeatureEnabled::for(EnsureSignalsHttpFeatureEnabled::EXPORTS);
+
         expect($routes->getByName('signals.analytics.query')?->middleware())
-            ->toBe(['web', 'custom-analytics', 'auth', 'throttle:60,1'])
+            ->toBe([$analyticsFlag, 'web', 'custom-analytics', AuthenticateSignalsAnalytics::class, 'throttle:60,1'])
             ->and($routes->getByName('signals.analytics.exports.index')?->middleware())
-            ->toBe(['web', 'custom-analytics', 'auth', 'throttle:60,1'])
+            ->toBe([$exportsFlag, 'web', 'custom-analytics', AuthenticateSignalsAnalytics::class, 'throttle:60,1'])
             ->and($routes->getByName('signals.analytics.schedules.index')?->middleware())
-            ->toBe(['web', 'custom-analytics', 'auth', 'throttle:60,1'])
+            ->toBe([$exportsFlag, 'web', 'custom-analytics', AuthenticateSignalsAnalytics::class, 'throttle:60,1'])
             ->and($routes->getByName('signals.collect.browser-batch')?->middleware())
             ->toBe([...config('signals.http.middleware', ['api']), 'throttle:signals-collect'])
             ->and($routes->getByName('signals.tracker.script')?->middleware())
@@ -252,9 +261,9 @@ it('isolates analytics middleware from tracker and collect routes when configure
         $routes->refreshNameLookups();
 
         expect($routes->getByName('signals.analytics.query')?->middleware())
-            ->toBe(['web', 'auth', 'throttle:60,1'])
+            ->toBe([$analyticsFlag, 'web', AuthenticateSignalsAnalytics::class, 'throttle:60,1'])
             ->and($routes->getByName('signals.analytics.exports.index')?->middleware())
-            ->toBe(['web', 'auth', 'throttle:60,1']);
+            ->toBe([$exportsFlag, 'web', AuthenticateSignalsAnalytics::class, 'throttle:60,1']);
     } finally {
         config()->set('signals.http.analytics_middleware', $previous);
     }

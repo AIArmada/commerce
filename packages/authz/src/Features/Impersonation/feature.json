@@ -9,6 +9,7 @@
         "Queries/ImpersonationScopeGuard.php",
         "Support/BackToUrlSanitizer.php",
         "EntryPoints/Auth/SessionGuard.php",
-        "EntryPoints/Http/LeaveImpersonationController.php"
+        "EntryPoints/Http/LeaveImpersonationController.php",
+        "EntryPoints/Http/Middleware/AuthenticateLeaveImpersonation.php"
     ]
 }

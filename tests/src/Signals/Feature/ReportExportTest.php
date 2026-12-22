@@ -44,9 +44,12 @@ it('creates a complete encrypted export beyond the interactive limit and enforce
     $payload = ['from' => '2026-10-01', 'until' => '2026-10-01', 'property_id' => $property->id, 'settings' => $settings, 'format' => 'json'];
     $url = '/api/signals/analytics/exports';
 
-    $this->postJson($url, $payload)->assertUnauthorized();
+    $this->postJson($url, $payload)->assertNotFound();
     $this->actingAs($user)->postJson($url, $payload)->assertNotFound();
     config()->set('signals.http.exports_enabled', true);
+    auth()->forgetGuards();
+    $this->postJson($url, $payload)->assertUnauthorized();
+    $this->actingAs($user);
     Gate::define(SignalPermission::ReportView, static fn (): bool => true);
     Gate::define(SignalPermission::ReportExport, static fn (): bool => false);
     $this->postJson($url, $payload)->assertForbidden();

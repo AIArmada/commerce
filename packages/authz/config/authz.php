@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use AIArmada\Authz\Features\Impersonation\EntryPoints\Http\Middleware\AuthenticateLeaveImpersonation;
+
 return [
     'database' => [
         'table_prefix' => env('AUTHZ_TABLE_PREFIX', ''),
@@ -33,5 +35,6 @@ return [
     ],
     'impersonate' => [
         'guard' => env('AUTHZ_IMPERSONATE_GUARD', 'web'),
+        'middleware' => ['web', AuthenticateLeaveImpersonation::class],
     ],
 ];

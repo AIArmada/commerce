@@ -7,6 +7,8 @@ title: Authz Configuration
 The shipped `config/authz.php` top-level keys, with their default values:
 
 ```php
+use AIArmada\Authz\Features\Impersonation\EntryPoints\Http\Middleware\AuthenticateLeaveImpersonation;
+
 'database' => [
     'table_prefix' => '',
     'tables' => [
@@ -37,6 +39,7 @@ The shipped `config/authz.php` top-level keys, with their default values:
 ],
 'impersonate' => [
     'guard' => 'web',
+    'middleware' => ['web', AuthenticateLeaveImpersonation::class],
 ],
 ```
 
@@ -145,5 +148,14 @@ either identity is changed.
 ## Leave-Impersonation Route
 
 Authz registers `POST authz/leave-impersonation` (route name
-`authz.leave-impersonation`) behind the `web` and `auth` middleware. It ends
-the impersonation session and redirects to the sanitized back-to URL.
+`authz.leave-impersonation`) behind `authz.impersonate.middleware` (default
+`['web', AuthenticateLeaveImpersonation::class]`). It ends the impersonation
+session and redirects to the sanitized back-to URL. Rebuild Laravel's route
+cache after changing `authz.impersonate.middleware`.
+
+`AuthenticateLeaveImpersonation` checks the active impersonated guard first,
+then `authz.impersonate.guard` (when valid in `config/auth.guards`), and
+finally Laravel's default guard, so cross-guard impersonated users can leave
+their session cleanly. Unauthenticated requests honor the host's configured
+redirect or `login` route and return `401` cleanly when no `login` route is
+registered.

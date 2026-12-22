@@ -24,9 +24,12 @@ it('requires opt-in authentication and authorization and isolates owner-scoped q
     $url = '/api/signals/analytics/query';
     $user = User::query()->firstOrFail();
 
-    $this->postJson($url, $payload)->assertUnauthorized();
+    $this->postJson($url, $payload)->assertNotFound();
     $this->actingAs($user)->postJson($url, $payload)->assertNotFound();
     config()->set('signals.http.analytics_enabled', true);
+    auth()->forgetGuards();
+    $this->postJson($url, $payload)->assertUnauthorized();
+    $this->actingAs($user);
     Gate::define(SignalPermission::ReportView, static fn (): bool => false);
     $this->postJson($url, $payload)->assertForbidden();
     Gate::define(SignalPermission::ReportView, static fn (): bool => true);
