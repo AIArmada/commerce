@@ -97,9 +97,9 @@ final readonly class RoleAdministration implements RoleAdministrationApi
         $this->userPermissions->execute($record, $permissionIds, $guard);
     }
 
-    public function saveRoleDefinition(?string $id, string $name, string $guard, string | int | null $scope, array $permissionNames): RoleRecord
+    public function saveRoleDefinition(?string $id, string $name, string $guard, string | int | null $scope, array $permissionNames, array $ensurePermissionNames = []): RoleRecord
     {
-        $role = $this->saveRole->execute($id, $name, $guard, $scope, $permissionNames);
+        $role = $this->saveRole->execute($id, $name, $guard, $scope, $permissionNames, $ensurePermissionNames);
         $scopeValue = $role->getAttribute($this->registrar->teamsKey);
 
         return new RoleRecord(

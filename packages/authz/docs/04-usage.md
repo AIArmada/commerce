@@ -108,6 +108,15 @@ $roles->ensureRole('manager', 'web', $scopeId, ['orders.view']);
 $roles->assignExistingRole(new RecordReference($user->getMorphClass(), (string) $user->getKey()), 'manager', 'web', $scopeId);
 ```
 
+`saveRoleDefinition()` is strict by default: every name in `$permissionNames`
+must already exist for the role's guard or `PermissionDoesNotExist` is thrown
+and the transaction rolls back. Callers with a server-validated allowlist may
+pass the optional sixth `$ensurePermissionNames` parameter to atomically
+ensure the intersection of `$permissionNames` and `$ensurePermissionNames`
+inside the same database transaction after role validation and save, and before
+permission attachment. Entries present only in `$ensurePermissionNames` are
+ignored, and any failure rolls back both the role and ensured permissions.
+
 Role reconciliation validates the requested guard and permitted scope mode before mutation. Direct permission reconciliation is restricted to the active team and guard. The caller must authorize the administrative operation and supply the trusted scope restrictions.
 
 ## Console commands

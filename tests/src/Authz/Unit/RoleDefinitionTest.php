@@ -6,14 +6,18 @@ use AIArmada\Authz\Features\Authorization\Actions\AssignUserRole;
 use AIArmada\Authz\Features\Authorization\Actions\EnsurePermissions;
 use AIArmada\Authz\Features\Authorization\Actions\RevokeUserRole;
 use AIArmada\Authz\Features\Authorization\Api\RoleAdministrationApi;
+use AIArmada\Authz\Features\Authorization\Models\AuthzScope;
 use AIArmada\Authz\Features\Authorization\Models\Permission;
 use AIArmada\Authz\Features\Authorization\Models\Role;
+use AIArmada\Authz\Support\UserWildcardPermissions;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Data\RecordReference;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Spatie\Permission\Exceptions\PermissionDoesNotExist;
+use Spatie\Permission\Exceptions\RoleAlreadyExists;
+use Spatie\Permission\Models\Permission as SpatiePermission;
 use Spatie\Permission\PermissionRegistrar;
 
 it('creates roles with existing permissions through the owning API', function (): void {
@@ -245,3 +249,162 @@ it('refuses role mutations on a different database connection', function (): voi
 
     expect(DB::table('model_has_roles')->where('role_id', $role->getKey())->exists())->toBeFalse();
 });
+
+it('atomically ensures requested permissions on create and edit and flushes caches', function (): void {
+    $api = app(RoleAdministrationApi::class);
+    $user = User::factory()->create();
+
+    $created = $api->saveRoleDefinition(
+        null,
+        'atomic-ensure-role',
+        'web',
+        null,
+        ['atomic.ensure.view'],
+        ['atomic.ensure.view', 'atomic.ensure.unused'],
+    );
+
+    expect(Permission::query()->where('name', 'atomic.ensure.view')->where('guard_name', 'web')->exists())->toBeTrue()
+        ->and(Permission::query()->where('name', 'atomic.ensure.unused')->exists())->toBeFalse()
+        ->and(Role::query()->findOrFail($created->id)->permissions()->pluck('name')->all())->toBe(['atomic.ensure.view']);
+
+    $user->assignRole(Role::query()->findOrFail($created->id));
+    UserWildcardPermissions::for($user);
+    expect(UserWildcardPermissions::hasCachedEntries())->toBeTrue()
+        ->and($user->can('atomic.ensure.view'))->toBeTrue()
+        ->and($user->can('atomic.ensure.update'))->toBeFalse();
+
+    $updated = $api->saveRoleDefinition(
+        $created->id,
+        'atomic-ensure-role',
+        'web',
+        null,
+        ['atomic.ensure.view', 'atomic.ensure.update'],
+        ['atomic.ensure.update'],
+    );
+
+    expect(UserWildcardPermissions::hasCachedEntries())->toBeFalse()
+        ->and(Permission::query()->where('name', 'atomic.ensure.update')->where('guard_name', 'web')->exists())->toBeTrue()
+        ->and(Role::query()->findOrFail($updated->id)->permissions()->orderBy('name')->pluck('name')->all())->toBe(['atomic.ensure.update', 'atomic.ensure.view'])
+        ->and($user->can('atomic.ensure.update'))->toBeTrue();
+});
+
+it('rolls back ensured permissions when a non-ensured permission is missing', function (): void {
+    $api = app(RoleAdministrationApi::class);
+
+    expect(fn () => $api->saveRoleDefinition(
+        null,
+        'partial-missing-role',
+        'web',
+        null,
+        ['ensured.will.rollback', 'missing.non.ensured'],
+        ['ensured.will.rollback'],
+    ))->toThrow(PermissionDoesNotExist::class);
+
+    expect(Role::query()->where('name', 'partial-missing-role')->exists())->toBeFalse()
+        ->and(Permission::query()->where('name', 'ensured.will.rollback')->exists())->toBeFalse();
+});
+
+it('creates zero permissions when role save fails due to duplicate name, assigned role guard or scope change, missing scope, or vetoed creating event', function (): void {
+    $api = app(RoleAdministrationApi::class);
+    config()->set('authz.guards', ['web', 'api']);
+
+    Role::query()->create(['name' => 'duplicate-guard-role', 'guard_name' => 'web', 'team_id' => null]);
+
+    expect(fn () => $api->saveRoleDefinition(null, 'duplicate-guard-role', 'web', null, ['dup.perm'], ['dup.perm']))
+        ->toThrow(RoleAlreadyExists::class);
+    expect(Permission::query()->where('name', 'dup.perm')->exists())->toBeFalse();
+
+    $assignedRole = Role::query()->create(['name' => 'assigned-immutable-role', 'guard_name' => 'web', 'team_id' => null]);
+    $user = User::factory()->create();
+    $user->assignRole($assignedRole);
+
+    expect(fn () => $api->saveRoleDefinition((string) $assignedRole->getKey(), 'assigned-immutable-role', 'api', null, ['guard-change.perm'], ['guard-change.perm']))
+        ->toThrow(AuthorizationException::class, 'An assigned role cannot change its guard or scope.');
+    expect(Permission::query()->where('name', 'guard-change.perm')->exists())->toBeFalse();
+
+    $registrar = app(PermissionRegistrar::class);
+    $previousTeams = $registrar->teams;
+    $registrar->teams = true;
+    config()->set('authz.scopes.enabled', true);
+
+    try {
+        $newScope = AuthzScope::query()->create([
+            'scopeable_type' => User::class,
+            'scopeable_id' => $user->getKey(),
+            'label' => 'Immutable Scope Check',
+        ]);
+
+        expect(fn () => $api->saveRoleDefinition((string) $assignedRole->getKey(), 'assigned-immutable-role', 'web', (string) $newScope->getKey(), ['scope-change.perm'], ['scope-change.perm']))
+            ->toThrow(AuthorizationException::class, 'An assigned role cannot change its guard or scope.');
+        expect(Permission::query()->where('name', 'scope-change.perm')->exists())->toBeFalse();
+
+        expect(fn () => $api->saveRoleDefinition(null, 'missing-scope-role', 'web', (string) Str::uuid(), ['missing-scope.perm'], ['missing-scope.perm']))
+            ->toThrow(AuthorizationException::class, 'The selected authorization scope does not exist.');
+        expect(Permission::query()->where('name', 'missing-scope.perm')->exists())->toBeFalse();
+
+        expect(fn () => $api->saveRoleDefinition(null, 'invalid-scope-role', 'web', 'not-a-uuid', ['bad-scope.perm'], ['bad-scope.perm']))
+            ->toThrow(AuthorizationException::class, 'Invalid role scope identifier.');
+        expect(Permission::query()->where('name', 'bad-scope.perm')->exists())->toBeFalse();
+    } finally {
+        $registrar->teams = $previousTeams;
+        config()->set('authz.scopes.enabled', false);
+    }
+
+    Role::creating(static fn (): bool => false);
+
+    try {
+        expect(fn () => $api->saveRoleDefinition(null, 'vetoed-ensure-role', 'web', null, ['vetoed.ensure.perm'], ['vetoed.ensure.perm']))
+            ->toThrow(RuntimeException::class, 'Authorization definition save was rejected.');
+        expect(Role::query()->where('name', 'vetoed-ensure-role')->exists())->toBeFalse()
+            ->and(Permission::query()->where('name', 'vetoed.ensure.perm')->exists())->toBeFalse();
+    } finally {
+        Role::flushEventListeners();
+        Role::clearBootedModels();
+    }
+});
+
+it('rejects invalid ensure permission names', function (string $invalidName): void {
+    expect(fn () => app(RoleAdministrationApi::class)->saveRoleDefinition(
+        null,
+        'invalid-ensure-name-role',
+        'web',
+        null,
+        [$invalidName],
+        [$invalidName],
+    ))->toThrow(InvalidArgumentException::class, 'A valid permission name is required.');
+
+    expect(Role::query()->where('name', 'invalid-ensure-name-role')->exists())->toBeFalse();
+})->with([
+    'empty' => [''],
+    'leading space' => [' leading.space'],
+    'trailing space' => ['trailing.space '],
+    'too long' => [str_repeat('a', 256)],
+]);
+
+it('rejects ensuring permissions when the permission model uses a different database connection', function (): void {
+    config()->set('database.connections.authz_perm_other', config('database.connections.' . config('database.default')));
+    config()->set('permission.models.permission', RoleDefinitionOtherConnectionPermission::class);
+    $registrar = app(PermissionRegistrar::class);
+    $previousPermissionClass = $registrar->getPermissionClass();
+    $registrar->setPermissionClass(RoleDefinitionOtherConnectionPermission::class);
+
+    try {
+        expect(fn () => app(RoleAdministrationApi::class)->saveRoleDefinition(
+            null,
+            'cross-connection-ensure-role',
+            'web',
+            null,
+            ['cross.conn.perm'],
+            ['cross.conn.perm'],
+        ))->toThrow(AuthorizationException::class, 'Authorization mutations require a shared database connection.');
+
+        expect(Role::query()->where('name', 'cross-connection-ensure-role')->exists())->toBeFalse();
+    } finally {
+        $registrar->setPermissionClass($previousPermissionClass);
+    }
+});
+
+final class RoleDefinitionOtherConnectionPermission extends SpatiePermission
+{
+    protected $connection = 'authz_perm_other';
+}

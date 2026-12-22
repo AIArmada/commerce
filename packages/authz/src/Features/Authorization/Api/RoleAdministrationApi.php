@@ -36,8 +36,11 @@ interface RoleAdministrationApi
     /** @param list<string> $permissionIds */
     public function syncUserPermissions(RecordReference $record, array $permissionIds, string $guard): void;
 
-    /** @param list<string> $permissionNames */
-    public function saveRoleDefinition(?string $id, string $name, string $guard, string | int | null $scope, array $permissionNames): RoleRecord;
+    /**
+     * @param  list<string>  $permissionNames
+     * @param  list<string>  $ensurePermissionNames
+     */
+    public function saveRoleDefinition(?string $id, string $name, string $guard, string | int | null $scope, array $permissionNames, array $ensurePermissionNames = []): RoleRecord;
 
     public function savePermissionDefinition(?string $id, string $name, string $guard): string;
 
