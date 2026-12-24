@@ -281,6 +281,11 @@ final readonly class HttpRequestSessionMetadata
 
     public function resolveClientIp(Request $request): ?string
     {
+        return self::resolveClientIpFromRequest($request);
+    }
+
+    public static function resolveClientIpFromRequest(Request $request): ?string
+    {
         if ($request->isFromTrustedProxy()) {
             $cfIp = $request->header('CF-Connecting-IP');
 

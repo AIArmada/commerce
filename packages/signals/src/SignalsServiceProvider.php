@@ -26,6 +26,7 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Models\SignalInteractionRule;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Ingestion\Support\HttpRequestSessionMetadata;
 use AIArmada\Signals\Features\Reporting\EntryPoints\Console\AggregateDailyMetricsCommand;
 use AIArmada\Signals\Features\Reporting\EntryPoints\Console\CleanupReportExportArtifactsCommand;
 use AIArmada\Signals\Features\Reporting\EntryPoints\Console\ProcessReportExportsCommand;
@@ -97,14 +98,18 @@ final class SignalsServiceProvider extends PackageServiceProvider
     private function registerIngestionRateLimiter(): void
     {
         RateLimiter::for('signals-collect', static function (Request $request): array {
-            $limit = max(1, (int) config('signals.ingestion.browser.rate_limit_per_minute', 1200));
+            $strategy = config('signals.ingestion.browser.rate_limit_strategy', 'ip');
+            $limit = $strategy === 'actor_with_ip_ceiling'
+                ? max(1, (int) config('signals.ingestion.browser.ip_ceiling_per_minute', 15000))
+                : max(1, (int) config('signals.ingestion.browser.rate_limit_per_minute', 1200));
             $propertyLimit = max(1, (int) config('signals.ingestion.browser.property_rate_limit_per_minute', 30000));
 
             $writeKey = $request->input('write_key');
             $writeKey = is_string($writeKey) ? $writeKey : '';
+            $clientIp = HttpRequestSessionMetadata::resolveClientIpFromRequest($request) ?? 'unknown';
 
             return [
-                Limit::perMinute($limit)->by('signals:collect:ip:' . ($request->ip() ?? 'unknown')),
+                Limit::perMinute($limit)->by('signals:collect:ip:' . $clientIp),
                 Limit::perMinute($propertyLimit)->by('signals:collect:write-key:' . hash('sha256', $writeKey)),
             ];
         });

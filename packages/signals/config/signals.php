@@ -386,6 +386,17 @@ return [
             'max_string_bytes' => 1024,
             'rate_limit_per_minute' => 1200,
             'property_rate_limit_per_minute' => 30000,
+            // Rate-limit strategy:
+            // - 'ip' (default, legacy): per-IP event-weighted budget (rate_limit_per_minute) plus property cap.
+            // - 'actor_with_ip_ceiling': per-(property+actor) event-weighted budget (actor_rate_limit_per_minute);
+            //   the IP bucket becomes the NAT-safe ceiling (ip_ceiling_per_minute) and property cap stays unchanged.
+            // Interaction: the `throttle:signals-collect` middleware counts HTTP requests under `signals:collect:*`
+            // keys, whereas `SignalsIngestionRequestValidator` counts events under separate `signals:browser:*`
+            // keys so they never double-count the same bucket. In `actor_with_ip_ceiling` mode the middleware uses
+            // `ip_ceiling_per_minute` so NAT users are not blocked before the validator checks per-actor budgets.
+            'rate_limit_strategy' => 'ip',
+            'actor_rate_limit_per_minute' => 240,
+            'ip_ceiling_per_minute' => 15000,
         ],
         'trusted' => [
             'max_bytes' => 32768,
