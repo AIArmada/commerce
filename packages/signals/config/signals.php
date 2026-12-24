@@ -295,6 +295,12 @@ return [
         'retention' => [
             'default_window_days' => 90,
         ],
+        'projections' => [
+            'batch_limit' => 5000,
+            'max_limit' => 20000,
+            'actor_batch_size' => 1000,
+            'max_seconds' => 0,
+        ],
     ],
 
     'ingestion' => [

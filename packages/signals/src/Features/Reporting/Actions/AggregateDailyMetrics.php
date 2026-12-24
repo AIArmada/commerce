@@ -25,8 +25,6 @@ final readonly class AggregateDailyMetrics
 {
     private const int BATCH_SIZE = 100;
 
-    private const int ACTOR_BATCH_SIZE = 500;
-
     private const array METRIC_COLUMNS = [
         'unique_identities',
         'unique_visitors',
@@ -350,8 +348,9 @@ final readonly class AggregateDailyMetrics
         $table = $connection->getQueryGrammar()->wrapTable($model->getTable());
         $now = CarbonImmutable::now()->toIso8601String();
         $deltas = [];
+        $actors = $this->sortActors($actors);
 
-        foreach (array_chunk($actors, self::ACTOR_BATCH_SIZE) as $chunk) {
+        foreach (array_chunk($actors, $this->actorBatchSize()) as $chunk) {
             $placeholders = [];
             $bindings = [];
 
@@ -410,8 +409,9 @@ final readonly class AggregateDailyMetrics
         $table = $connection->getQueryGrammar()->wrapTable($model->getTable());
         $now = CarbonImmutable::now()->toIso8601String();
         $deltas = [];
+        $actors = $this->sortActors($actors);
 
-        foreach (array_chunk($actors, self::ACTOR_BATCH_SIZE) as $chunk) {
+        foreach (array_chunk($actors, $this->actorBatchSize()) as $chunk) {
             $placeholders = [];
             $bindings = [];
 
@@ -457,6 +457,25 @@ final readonly class AggregateDailyMetrics
         }
 
         return $deltas;
+    }
+
+    /**
+     * @param  list<array{bucket: string, actor_kind: string, actor_id: string, converted: bool}>  $actors
+     * @return list<array{bucket: string, actor_kind: string, actor_id: string, converted: bool}>
+     */
+    private function sortActors(array $actors): array
+    {
+        usort($actors, static fn (array $left, array $right): int => [$left['bucket'], $left['actor_kind'], $left['actor_id']] <=> [$right['bucket'], $right['actor_kind'], $right['actor_id']]);
+
+        return $actors;
+    }
+
+    /** @return int<100, 2000> */
+    private function actorBatchSize(): int
+    {
+        $configured = (int) config('signals.reporting.projections.actor_batch_size', 1000);
+
+        return max(100, min(2000, $configured));
     }
 
     /**

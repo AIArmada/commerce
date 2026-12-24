@@ -19,6 +19,7 @@ return new class extends Migration
             $table->timestampTz('occurred_at');
             $table->timestampTz('session_started_at')->nullable();
             $table->string('work_kind', 16)->default('event');
+            $table->smallInteger('shard_id')->default(0);
             $table->smallInteger('session_delta')->default(0);
             $table->smallInteger('bounced_delta')->default(0);
             $table->boolean('daily_pending')->default(true);
@@ -27,6 +28,7 @@ return new class extends Migration
             $table->boolean('session_hourly_pending')->default(false);
             $table->timestampsTz();
             $table->index(['tracked_property_id', 'id']);
+            $table->index(['tracked_property_id', 'shard_id', 'id'], 'signal_projection_shard_ready_idx');
             $table->index(['tracked_property_id', 'created_at']);
             $table->index(['tracked_property_id', 'occurred_at'], 'signal_projection_work_prop_occurred_idx');
             $table->index(['owner_type', 'owner_id', 'created_at']);

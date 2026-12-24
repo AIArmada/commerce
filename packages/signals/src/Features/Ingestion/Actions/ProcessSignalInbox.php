@@ -868,6 +868,8 @@ final readonly class ProcessSignalInbox
         $sessionIdByRow = [];
         $eventRows = [];
         $projectionItems = [];
+        /** @var array<string, true> $heatmapEventIds */
+        $heatmapEventIds = [];
 
         foreach ($staged as $item) {
             $row = $item['row'];
@@ -1009,6 +1011,10 @@ final readonly class ProcessSignalInbox
                     'updated_at' => $nowIso,
                 ];
 
+                if (in_array($eventName, SignalEvent::EXPERIENCE_RECORDING_EVENTS, true)) {
+                    $heatmapEventIds[$eventId] = true;
+                }
+
                 $projectionItems[] = [
                     'eventId' => $eventId,
                     'propertyId' => $property->id,
@@ -1044,6 +1050,15 @@ final readonly class ProcessSignalInbox
 
         if ($eventRows !== []) {
             (new SignalEvent)->getConnection()->table((new SignalEvent)->getTable())->insert($eventRows);
+        }
+
+        if ($heatmapEventIds !== []) {
+            $projectionItems = array_values(array_filter(
+                $projectionItems,
+                static fn (array $item): bool => ! isset($heatmapEventIds[$item['eventId']])
+                    || $item['sessionDelta'] !== 0
+                    || $item['bouncedDelta'] !== 0,
+            ));
         }
 
         if ($projectionItems !== []) {
