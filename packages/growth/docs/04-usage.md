@@ -132,7 +132,7 @@ Important notes:
 - the middleware slug is explicit: Growth does **not** infer slugs from route names, paths, or controllers
 - the experiment must be `active`
 - the current owner context must allow the experiment to be read
-- the request must resolve at least one subject: authenticated identity, current Signals browser context, or a configured cookie/header identifier
+- the request must resolve at least one subject: authenticated identity, current Signals browser context identifiers, or a configured cookie/header/Laravel-session identifier
 
 The built-in resolver tries, in order:
 
@@ -140,7 +140,7 @@ The built-in resolver tries, in order:
 2. current Signals browser session id (`sig_sid`) or the configured session identifier source
 3. current Signals browser visitor id (`sig_vid`) or the configured anonymous id source
 
-If `signals.integrations.browser.enabled` is on and its middleware has bootstrapped a browser context, you usually do not need any extra request-header wiring for Growth's built-in resolver. Only identities stamped with the authenticated user's morph type and identifier are attributed; an unstamped or differently typed `external_id` is ignored.
+If `signals.integrations.browser.enabled` is on and its middleware has bootstrapped a browser context, you usually do not need any extra request-header wiring for Growth's built-in resolver. With the Signals `stateless` identifier strategy, the browser context exposes no visitor or session identifiers, so configure `anonymous_id_source`/`session_identifier_source` (for example, headers or `laravel`) or rely on the authenticated identity. Only identities stamped with the authenticated user's morph type and identifier are attributed; an unstamped or differently typed `external_id` is ignored.
 
 ## Read the current experiment context
 

@@ -86,7 +86,7 @@ final class DefaultRequestExperimentSubjectResolver implements RequestExperiment
 
     private function resolveAnonymousId(Request $request, ?SignalsBrowserContext $browserContext): ?string
     {
-        if ($browserContext instanceof SignalsBrowserContext) {
+        if ($browserContext instanceof SignalsBrowserContext && $browserContext->visitorId !== null) {
             return $browserContext->visitorId;
         }
 
@@ -101,7 +101,7 @@ final class DefaultRequestExperimentSubjectResolver implements RequestExperiment
 
     private function resolveSessionIdentifier(Request $request, ?SignalsBrowserContext $browserContext): ?string
     {
-        if ($browserContext instanceof SignalsBrowserContext) {
+        if ($browserContext instanceof SignalsBrowserContext && $browserContext->sessionId !== null) {
             return $browserContext->sessionId;
         }
 

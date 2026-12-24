@@ -210,7 +210,7 @@ The class must implement `AIArmada\Growth\EntryPoints\Http\RequestExperimentSubj
 
 Leave this as `null` to use the built-in resolver.
 
-When the built-in resolver sees an active Signals browser context on the supplied request, it prefers that context before looking at the configured cookie or header keys manually. It never reads a different container request; pass the request you want resolved.
+When the built-in resolver sees an active Signals browser context on the supplied request, it prefers that context's visitor and session identifiers before looking at the configured cookie or header keys manually. When the context has no identifiers (for example, Signals `stateless` identifier strategy), it falls through to the configured anonymous id and session identifier sources. It never reads a different container request; pass the request you want resolved.
 
 ### `http.experiment_middleware.anonymous_id_source`
 
