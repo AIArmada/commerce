@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Signals\SignalsTestCase;
+use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\Signals\Features\Ingestion\Actions\IngestSignalEvent;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
 use AIArmada\Signals\Features\Ingestion\Actions\PruneSignalTelemetry;
@@ -474,6 +475,59 @@ it('drains owners with more than ten properties without looping forever', functi
         ->expectsOutputToContain('"total":11');
 
     expect(SignalEvent::query()->whereIn('tracked_property_id', $propertyIds)->count())->toBe(0);
+});
+
+it('slices prune budgets by distinct owners, not by property count', function (): void {
+    $old = CarbonImmutable::now()->subDays(120);
+
+    $ownerOneProperties = [];
+    for ($i = 1; $i <= 3; $i++) {
+        $property = prunePackProperty('slice-owner-one-' . $i);
+        $ownerOneProperties[] = $property->id;
+        SignalEvent::query()->create([
+            'tracked_property_id' => $property->id,
+            'consent_basis' => 'anonymous',
+            'event_name' => 'page_view',
+            'event_category' => 'page_view',
+            'occurred_at' => $old,
+        ]);
+    }
+
+    $otherUser = \AIArmada\Commerce\Tests\Fixtures\Models\User::query()->create([
+        'name' => 'Slice Owner Two',
+        'email' => 'slice-owner-two@example.com',
+        'password' => 'secret',
+    ]);
+    $ownerTwoProperty = prunePackProperty('slice-owner-two');
+    $ownerTwoEvent = SignalEvent::query()->create([
+        'tracked_property_id' => $ownerTwoProperty->id,
+        'consent_basis' => 'anonymous',
+        'event_name' => 'page_view',
+        'event_category' => 'page_view',
+        'occurred_at' => $old,
+    ]);
+    DB::table('signal_tracked_properties')->where('id', $ownerTwoProperty->id)->update([
+        'owner_type' => $otherUser->getMorphClass(),
+        'owner_id' => $otherUser->getKey(),
+    ]);
+    DB::table('signal_events')->where('id', $ownerTwoEvent->id)->update([
+        'owner_type' => $otherUser->getMorphClass(),
+        'owner_id' => $otherUser->getKey(),
+    ]);
+
+    app()->forgetInstance(OwnerResolverInterface::class);
+
+    $this->artisan('signals:prune', [
+        '--batch' => 1,
+        '--max-batches' => 4,
+        '--sleep-ms' => 0,
+        '--only' => 'events',
+        '--json' => true,
+    ])->assertSuccessful()
+        ->expectsOutputToContain('"total":3');
+
+    expect(DB::table('signal_events')->whereIn('tracked_property_id', $ownerOneProperties)->count())->toBe(1)
+        ->and(DB::table('signal_events')->where('id', $ownerTwoEvent->id)->exists())->toBeFalse();
 });
 
 it('resolves prune batch and sleep defaults from config when options are omitted', function (): void {

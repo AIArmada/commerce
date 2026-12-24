@@ -158,10 +158,14 @@ final class PruneSignalsCommand extends Command
         }
 
         $model = new TrackedProperty;
+        $connection = $model->getConnection();
 
-        return max(1, (int) $model->getConnection()->table($model->getTable())
+        $distinctOwners = $connection->table($model->getTable())
             ->select(['owner_type', 'owner_id'])
-            ->distinct()
+            ->distinct();
+
+        return max(1, (int) $connection->query()
+            ->fromSub($distinctOwners, 'signal_prune_owners')
             ->count());
     }
 }

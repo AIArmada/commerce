@@ -87,11 +87,31 @@ final readonly class ReadIngestionHealth implements IngestionHealthRead
         $lastProcessedValue = $statsRow?->last_processed_at;
 
         if ($lastProcessedValue === null) {
-            $lastProcessedValue = (clone $receipts)
-                ->whereIn('status', ['processed', 'discarded', 'quarantined'])
+            $candidates = [];
+
+            $processedValue = (clone $receipts)
+                ->whereIn('status', ['processed', 'discarded'])
                 ->orderByDesc('processed_at')
                 ->limit(1)
                 ->value('processed_at');
+
+            if ($processedValue !== null) {
+                $candidates[] = (string) $processedValue;
+            }
+
+            if ($quarantinedCount > 0) {
+                $quarantinedValue = (clone $receipts)
+                    ->where('status', 'quarantined')
+                    ->orderByDesc('processed_at')
+                    ->limit(1)
+                    ->value('processed_at');
+
+                if ($quarantinedValue !== null) {
+                    $candidates[] = (string) $quarantinedValue;
+                }
+            }
+
+            $lastProcessedValue = $candidates === [] ? null : max($candidates);
         }
 
         $retained = $this->resolveRetainedEvents($events, $propertyId);

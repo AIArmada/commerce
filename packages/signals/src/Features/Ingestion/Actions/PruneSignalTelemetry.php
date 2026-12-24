@@ -343,6 +343,7 @@ final readonly class PruneSignalTelemetry
             $eligibleCutoffs = $rawCutoffsByProperty[$property->id] ?? [];
 
             if (! ($eventsDrainedByProperty[$property->id] ?? false)
+                && ! ($rawWatermarkAttempted[$property->id]['events'] ?? false)
                 && in_array('events', $rawKinds, true)
                 && ! isset($eligibleCutoffs['events'])
                 && ! SignalEvent::query()->forOwner()
