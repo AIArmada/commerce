@@ -332,7 +332,7 @@ it('skips projection work for zero-delta heatmap events across direct and inbox 
 
     // Direct: second heatmap event un-bounces the session (bouncedDelta = -1) so MUST enqueue projection work
     $second = $ingest->handle($property, [
-        'event_name' => 'custom.engagement.heatmap_scroll',
+        'event_name' => 'custom.engagement.heatmap_click',
         'event_category' => 'engagement',
         'session_identifier' => 'hm-direct-session',
         'session_started_at' => $now->toIso8601String(),
@@ -340,12 +340,12 @@ it('skips projection work for zero-delta heatmap events across direct and inbox 
         'consent_token' => $token,
         'idempotency_key' => 'hm-direct-2',
         'occurred_at' => $now->addSeconds(5)->toIso8601String(),
-        'properties' => ['depth_percent' => 50, 'viewport_class' => 'desktop', 'page_version' => 'v1'],
+        'properties' => ['heatmap_cell' => 34, 'viewport_class' => 'desktop', 'page_version' => 'v1'],
     ], false);
 
     // Direct: third heatmap event with zero deltas MUST NOT enqueue projection work
     $third = $ingest->handle($property, [
-        'event_name' => 'custom.engagement.heatmap_scroll',
+        'event_name' => 'custom.engagement.heatmap_click',
         'event_category' => 'engagement',
         'session_identifier' => 'hm-direct-session',
         'session_started_at' => $now->toIso8601String(),
@@ -353,7 +353,7 @@ it('skips projection work for zero-delta heatmap events across direct and inbox 
         'consent_token' => $token,
         'idempotency_key' => 'hm-direct-3',
         'occurred_at' => $now->addSeconds(8)->toIso8601String(),
-        'properties' => ['depth_percent' => 75, 'viewport_class' => 'desktop', 'page_version' => 'v1'],
+        'properties' => ['heatmap_cell' => 56, 'viewport_class' => 'desktop', 'page_version' => 'v1'],
     ], false);
 
     // Direct: non-heatmap zero-delta event MUST still enqueue projection work
