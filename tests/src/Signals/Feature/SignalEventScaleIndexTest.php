@@ -35,6 +35,7 @@ it('uses the event category and occurred at index for a large page view read', f
 
         $event = new SignalEvent;
         $event->setAttribute('tracked_property_id', $trackedProperty->id);
+        $event->setAttribute('consent_basis', 'anonymous');
         $event->setAttribute('signal_session_id', null);
         $event->setAttribute('signal_identity_id', null);
         $event->assignOwner($owner);

@@ -62,6 +62,7 @@ function sig02_raw_event(TrackedProperty $property, array $overrides = []): void
     DB::table((new SignalEvent)->getTable())->insert(array_merge([
         'id' => (string) Str::uuid(),
         'tracked_property_id' => $property->id,
+        'consent_basis' => 'anonymous',
         'signal_session_id' => null,
         'signal_identity_id' => null,
         'owner_type' => $property->owner_type,
@@ -147,7 +148,7 @@ it('adopts the property currency for zero-value foreign and missing currencies',
 it('guards direct event writes and normalizes zero-revenue foreign currency', function (): void {
     $property = sig02_property('direct-guard');
 
-    expect(fn () => SignalEvent::query()->create([
+    expect(fn () => SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'occurred_at' => CarbonImmutable::parse('2026-10-17 10:00:00'),
         'event_name' => 'order.paid',
@@ -156,7 +157,7 @@ it('guards direct event writes and normalizes zero-revenue foreign currency', fu
         'currency' => 'USD',
     ]))->toThrow(InvalidArgumentException::class);
 
-    $zero = SignalEvent::query()->create([
+    $zero = SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'occurred_at' => CarbonImmutable::parse('2026-10-17 11:00:00'),
         'event_name' => 'order.refunded',
@@ -165,7 +166,7 @@ it('guards direct event writes and normalizes zero-revenue foreign currency', fu
         'currency' => 'USD',
     ]);
 
-    $missing = SignalEvent::query()->create([
+    $missing = SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'occurred_at' => CarbonImmutable::parse('2026-10-17 12:00:00'),
         'event_name' => 'order.paid',
@@ -337,7 +338,7 @@ it('keeps content performance revenue currency explicit in summaries and rows', 
     $myr = sig02_property('content-myr', 'MYR');
     $usd = sig02_property('content-usd', 'USD');
 
-    SignalEvent::query()->create([
+    SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $myr->id,
         'occurred_at' => CarbonImmutable::parse('2026-03-10 09:00:00'),
         'event_name' => 'order.paid',
@@ -347,7 +348,7 @@ it('keeps content performance revenue currency explicit in summaries and rows', 
         'currency' => 'MYR',
     ]);
 
-    SignalEvent::query()->create([
+    SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $usd->id,
         'occurred_at' => CarbonImmutable::parse('2026-03-10 09:05:00'),
         'event_name' => 'order.paid',
@@ -380,7 +381,7 @@ it('groups acquisition and live activity revenue by currency scope', function ()
     $myr = sig02_property('acq-myr', 'MYR');
     $usd = sig02_property('acq-usd', 'USD');
 
-    SignalEvent::query()->create([
+    SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $myr->id,
         'occurred_at' => CarbonImmutable::parse('2026-03-10 09:00:00'),
         'event_name' => 'order.paid',
@@ -390,7 +391,7 @@ it('groups acquisition and live activity revenue by currency scope', function ()
         'currency' => 'MYR',
     ]);
 
-    SignalEvent::query()->create([
+    SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $usd->id,
         'occurred_at' => CarbonImmutable::parse('2026-03-10 09:05:00'),
         'event_name' => 'order.paid',
@@ -436,7 +437,7 @@ it('returns scalar revenue with currency for property goals and a currency map f
         'is_active' => true,
     ]);
 
-    SignalEvent::query()->create([
+    SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $myr->id,
         'occurred_at' => CarbonImmutable::parse('2026-03-10 09:00:00'),
         'event_name' => 'purchase.completed',
@@ -445,7 +446,7 @@ it('returns scalar revenue with currency for property goals and a currency map f
         'currency' => 'MYR',
     ]);
 
-    SignalEvent::query()->create([
+    SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $myr->id,
         'occurred_at' => CarbonImmutable::parse('2026-03-10 09:05:00'),
         'event_name' => 'global.completed',
@@ -454,7 +455,7 @@ it('returns scalar revenue with currency for property goals and a currency map f
         'currency' => 'MYR',
     ]);
 
-    SignalEvent::query()->create([
+    SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $usd->id,
         'occurred_at' => CarbonImmutable::parse('2026-03-10 09:10:00'),
         'event_name' => 'global.completed',
@@ -487,14 +488,14 @@ it('keeps conversion funnel revenue currency explicit across stages', function (
     $myr = sig02_property('funnel-myr', 'MYR');
     $usd = sig02_property('funnel-usd', 'USD');
 
-    $identityMyr = SignalIdentity::query()->create([
+    $identityMyr = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $myr->id,
         'external_id' => 'funnel-myr',
         'first_seen_at' => CarbonImmutable::parse('2026-03-10 08:00:00'),
         'last_seen_at' => CarbonImmutable::parse('2026-03-10 08:00:00'),
     ]);
 
-    $identityUsd = SignalIdentity::query()->create([
+    $identityUsd = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $usd->id,
         'external_id' => 'funnel-usd',
         'first_seen_at' => CarbonImmutable::parse('2026-03-10 08:00:00'),
@@ -502,7 +503,7 @@ it('keeps conversion funnel revenue currency explicit across stages', function (
     ]);
 
     foreach ([[$myr, $identityMyr, 'MYR', 1000], [$usd, $identityUsd, 'USD', 2000]] as [$property, $identity, $currency, $revenue]) {
-        SignalEvent::query()->create([
+        SignalEvent::query()->create(['consent_basis' => 'anonymous',
             'tracked_property_id' => $property->id,
             'signal_identity_id' => $identity->id,
             'occurred_at' => CarbonImmutable::parse('2026-03-10 09:00:00'),
@@ -511,7 +512,7 @@ it('keeps conversion funnel revenue currency explicit across stages', function (
             'currency' => $currency,
         ]);
 
-        SignalEvent::query()->create([
+        SignalEvent::query()->create(['consent_basis' => 'anonymous',
             'tracked_property_id' => $property->id,
             'signal_identity_id' => $identity->id,
             'occurred_at' => CarbonImmutable::parse('2026-03-10 09:05:00'),

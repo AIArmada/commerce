@@ -22,15 +22,15 @@ it('selects complete actor observations from dynamic cohorts without mixing prop
     $members = [];
 
     foreach ([$property, $property, $other] as $index => $target) {
-        $identity = SignalIdentity::query()->create(['tracked_property_id' => $target->id, 'external_id' => 'cohort-' . $index]);
-        $session = SignalSession::query()->create(['tracked_property_id' => $target->id, 'signal_identity_id' => $identity->id, 'session_identifier' => 'cohort-' . $index, 'started_at' => $now->subDay()]);
+        $identity = SignalIdentity::query()->create(['consent_basis' => 'anonymous', 'tracked_property_id' => $target->id, 'external_id' => 'cohort-' . $index]);
+        $session = SignalSession::query()->create(['consent_basis' => 'anonymous', 'tracked_property_id' => $target->id, 'signal_identity_id' => $identity->id, 'session_identifier' => 'cohort-' . $index, 'started_at' => $now->subDay()]);
         $members[] = $identity->id;
 
         for ($i = 0; $i < ($index === 0 ? 2 : 1); $i++) {
-            SignalEvent::query()->create(['tracked_property_id' => $target->id, 'signal_identity_id' => $identity->id, 'signal_session_id' => $session->id, 'event_name' => 'custom.qualified', 'occurred_at' => $now->subDay()]);
+            SignalEvent::query()->create(['consent_basis' => 'anonymous', 'tracked_property_id' => $target->id, 'signal_identity_id' => $identity->id, 'signal_session_id' => $session->id, 'event_name' => 'custom.qualified', 'occurred_at' => $now->subDay()]);
         }
 
-        SignalEvent::query()->create(['tracked_property_id' => $target->id, 'signal_identity_id' => $identity->id, 'signal_session_id' => $session->id, 'event_name' => 'custom.outcome', 'occurred_at' => $now->subDay()]);
+        SignalEvent::query()->create(['consent_basis' => 'anonymous', 'tracked_property_id' => $target->id, 'signal_identity_id' => $identity->id, 'signal_session_id' => $session->id, 'event_name' => 'custom.outcome', 'occurred_at' => $now->subDay()]);
     }
 
     $segment = SignalSegment::query()->create([

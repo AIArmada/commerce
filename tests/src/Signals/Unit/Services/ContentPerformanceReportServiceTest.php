@@ -52,14 +52,14 @@ it('builds an owner-safe content performance report', function (): void {
 
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerA));
 
-    $sessionA1 = SignalSession::query()->create([
+    $sessionA1 = SignalSession::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyA->id,
         'session_identifier' => 'content-a-1',
         'started_at' => CarbonImmutable::parse('2026-03-10 09:00:00'),
     ]);
     $sessionA1->assignOwner($ownerA)->save();
 
-    $sessionA2 = SignalSession::query()->create([
+    $sessionA2 = SignalSession::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyA->id,
         'session_identifier' => 'content-a-2',
         'started_at' => CarbonImmutable::parse('2026-03-10 10:00:00'),
@@ -68,7 +68,7 @@ it('builds an owner-safe content performance report', function (): void {
 
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerB));
 
-    $sessionB = SignalSession::query()->create([
+    $sessionB = SignalSession::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyB->id,
         'session_identifier' => 'content-b-1',
         'started_at' => CarbonImmutable::parse('2026-03-10 11:00:00'),
@@ -77,7 +77,7 @@ it('builds an owner-safe content performance report', function (): void {
 
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerA));
 
-    $viewA1 = SignalEvent::query()->create([
+    $viewA1 = SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyA->id,
         'signal_session_id' => $sessionA1->id,
         'occurred_at' => CarbonImmutable::parse('2026-03-10 09:05:00'),
@@ -88,7 +88,7 @@ it('builds an owner-safe content performance report', function (): void {
     ]);
     $viewA1->assignOwner($ownerA)->save();
 
-    $viewA2 = SignalEvent::query()->create([
+    $viewA2 = SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyA->id,
         'signal_session_id' => $sessionA2->id,
         'occurred_at' => CarbonImmutable::parse('2026-03-10 10:05:00'),
@@ -99,7 +99,7 @@ it('builds an owner-safe content performance report', function (): void {
     ]);
     $viewA2->assignOwner($ownerA)->save();
 
-    $conversionA = SignalEvent::query()->create([
+    $conversionA = SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyA->id,
         'signal_session_id' => $sessionA2->id,
         'occurred_at' => CarbonImmutable::parse('2026-03-10 10:10:00'),
@@ -113,7 +113,7 @@ it('builds an owner-safe content performance report', function (): void {
 
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerB));
 
-    $viewB = SignalEvent::query()->create([
+    $viewB = SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyB->id,
         'signal_session_id' => $sessionB->id,
         'occurred_at' => CarbonImmutable::parse('2026-03-10 11:05:00'),
@@ -163,7 +163,7 @@ it('uses saved content report breakdown dimensions', function (): void {
         'write_key' => 'content-breakdown-key',
     ]);
 
-    $session = SignalSession::query()->create([
+    $session = SignalSession::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'session_identifier' => 'content-breakdown-session',
         'started_at' => CarbonImmutable::parse('2026-03-10 09:00:00'),
@@ -174,7 +174,7 @@ it('uses saved content report breakdown dimensions', function (): void {
         ['source' => 'google', 'occurred_at' => '2026-03-10 09:10:00', 'event_name' => 'order.paid', 'event_category' => 'conversion', 'revenue_minor' => 5000],
         ['source' => 'newsletter', 'occurred_at' => '2026-03-10 09:15:00', 'event_name' => 'page_view', 'event_category' => 'page_view', 'revenue_minor' => 0],
     ] as $eventData) {
-        SignalEvent::query()->create([
+        SignalEvent::query()->create(['consent_basis' => 'anonymous',
             'tracked_property_id' => $property->id,
             'signal_session_id' => $session->id,
             'occurred_at' => CarbonImmutable::parse($eventData['occurred_at']),

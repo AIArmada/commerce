@@ -46,8 +46,14 @@ Supported report pages sanitize saved-report ids automatically, so incompatible 
 
 ## IP Address Column Never Appears
 
-- Ensure `signals.features.ip_tracking.enabled` is true.
-- Re-ingest or collect fresh sessions after enabling the setting; older sessions will not be backfilled automatically.
+- Ensure `signals.features.ip_tracking.mode` is set to `'truncate'`, `'keyed_hash'`, or `'raw'` (not `'drop'`).
+- Re-ingest or collect fresh sessions after changing the mode; older sessions will not be backfilled automatically.
+- Check the **Privacy posture** section on the Data Health page for invalid IP configuration errors (which fail closed to `'drop'`) or relaxed-mode warnings when `'raw'` is enabled.
+
+## Privacy Posture Shows Warnings Or Errors
+
+- Errors indicate fail-closed configuration issues (such as an invalid `ip_tracking.mode`, `identifiers.strategy`, `suppression_scope`, `min_cohort_size`, regex pattern, retention window, or consent-gate setting).
+- Warnings highlight explicit relaxed operator choices (`exempt` purposes, `raw` IP mode, `min_cohort_size = 0`, or cookie identifiers under `anonymous` analytics).
 
 ## Monetary Cards Or Columns Are Missing
 

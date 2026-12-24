@@ -33,3 +33,25 @@ it('keeps exact signed report values visible and leaves click grids to the dedic
     $result['rows'] = [['dimensions' => ['heatmap_cell' => '8'], 'value' => '12']];
     expect(view('filament-signals::partials.explorer-breakdown', ['result' => $result])->render())->not->toContain('Metric breakdown chart');
 });
+
+it('renders dynamic cohort suppression copy in the click distribution partial', function (): void {
+    $result = ['truncated' => false, 'rows' => [
+        ['dimensions' => ['heatmap_cell' => '8'], 'value' => '12'],
+    ]];
+
+    config()->set('signals.reporting.privacy.min_cohort_size', 5);
+    config()->set('signals.reporting.privacy.suppression_scope', 'sensitive');
+    expect(view('filament-signals::partials.analytics-visualization', ['result' => $result])->render())
+        ->toContain('at least 5 distinct actors (suppression scope: sensitive)')
+        ->not->toContain('five distinct currently consenting');
+
+    config()->set('signals.reporting.privacy.min_cohort_size', 1);
+    config()->set('signals.reporting.privacy.suppression_scope', 'exports');
+    expect(view('filament-signals::partials.click-distribution', ['result' => $result])->render())
+        ->toContain('at least 1 distinct actor (suppression scope: exports)');
+
+    config()->set('signals.reporting.privacy.min_cohort_size', 0);
+    config()->set('signals.reporting.privacy.suppression_scope', 'all_breakdowns');
+    expect(view('filament-signals::partials.click-distribution', ['result' => $result])->render())
+        ->toContain('cohort suppression is disabled');
+});

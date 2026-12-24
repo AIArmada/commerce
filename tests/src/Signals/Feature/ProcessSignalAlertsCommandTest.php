@@ -84,7 +84,7 @@ it('processes signal alert rules for the current owner scope', function (): void
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerA));
 
     foreach ([1, 2] as $index) {
-        $event = SignalEvent::query()->create([
+        $event = SignalEvent::query()->create(['consent_basis' => 'anonymous',
             'tracked_property_id' => $propertyA->id,
             'occurred_at' => CarbonImmutable::now()->subMinutes($index * 5),
             'event_name' => 'page_view',
@@ -96,7 +96,7 @@ it('processes signal alert rules for the current owner scope', function (): void
 
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerB));
 
-    $eventB = SignalEvent::query()->create([
+    $eventB = SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyB->id,
         'occurred_at' => CarbonImmutable::now()->subMinutes(5),
         'event_name' => 'order.paid',
@@ -152,7 +152,7 @@ it('processes signal alert rules for each owner when no ambient owner is resolve
         'severity' => 'warning',
     ]);
 
-    SignalEvent::query()->create([
+    SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyA->id,
         'occurred_at' => CarbonImmutable::now()->subMinutes(5),
         'event_name' => 'page_view',
@@ -180,7 +180,7 @@ it('processes signal alert rules for each owner when no ambient owner is resolve
         'severity' => 'critical',
     ]);
 
-    SignalEvent::query()->create([
+    SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyB->id,
         'occurred_at' => CarbonImmutable::now()->subMinutes(5),
         'event_name' => 'order.paid',
@@ -245,7 +245,7 @@ it('applies generic event and property filters before dispatching alerts', funct
         ],
     ]);
 
-    SignalEvent::query()->create([
+    SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'occurred_at' => CarbonImmutable::now()->subMinutes(5),
         'event_name' => 'cart.snapshot.synced',
@@ -253,7 +253,7 @@ it('applies generic event and property filters before dispatching alerts', funct
         'properties' => ['cart_total_minor' => 50000],
     ]);
 
-    SignalEvent::query()->create([
+    SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'occurred_at' => CarbonImmutable::now()->subMinutes(5),
         'event_name' => 'cart.high_value.detected',
@@ -315,7 +315,7 @@ it('dispatches signal alerts to named webhook destinations', function (): void {
         ],
     ]);
 
-    SignalEvent::query()->create([
+    SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'occurred_at' => CarbonImmutable::now()->subMinutes(5),
         'event_name' => 'cart.abandoned',

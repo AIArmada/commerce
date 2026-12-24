@@ -54,7 +54,7 @@ function w4bProperty(string $slug, string $timezone = 'UTC'): TrackedProperty
 
 function w4bEvent(TrackedProperty $property, string $name, string $category, ?array $properties = null, int $revenue = 0, ?CarbonImmutable $at = null, ?SignalIdentity $identity = null, ?SignalSession $session = null): SignalEvent
 {
-    return SignalEvent::query()->create([
+    return SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'signal_identity_id' => $identity?->id,
         'signal_session_id' => $session?->id,
@@ -394,8 +394,8 @@ it('assigns exact forward metric bucket boundaries without epsilon', function ()
 
 it('collapses report summaries to single scans', function (): void {
     $property = w4bProperty('w4b-report-scans');
-    $identity = SignalIdentity::query()->create(['tracked_property_id' => $property->id, 'external_id' => 'w4b-scan-visitor']);
-    $session = SignalSession::query()->create([
+    $identity = SignalIdentity::query()->create(['consent_basis' => 'anonymous', 'tracked_property_id' => $property->id, 'external_id' => 'w4b-scan-visitor']);
+    $session = SignalSession::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'signal_identity_id' => $identity->id,
         'started_at' => CarbonImmutable::parse('2026-03-10 09:00:00'),
@@ -449,7 +449,7 @@ it('preserves exact unordered funnel counts at ten steps with optional and parti
     $identities = [];
 
     foreach (range(1, 3) as $index) {
-        $identities[$index] = SignalIdentity::query()->create([
+        $identities[$index] = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
             'tracked_property_id' => $property->id,
             'external_id' => 'w4b-funnel-' . $index,
         ]);
@@ -497,7 +497,7 @@ it('preserves exact unordered funnel counts at ten steps with optional and parti
 
 it('preserves exact retention windows with set based returns', function (): void {
     $property = w4bProperty('w4b-retention', 'Asia/Kuala_Lumpur');
-    $identity = SignalIdentity::query()->create([
+    $identity = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'external_id' => 'w4b-retention-visitor',
         'first_seen_at' => CarbonImmutable::parse('2026-01-01 02:00:00+00'),
@@ -565,7 +565,7 @@ it('defines the explorer cohort CTE once per paginated query', function (): void
     $identities = [];
 
     foreach (['a' => 10, 'b' => 9] as $suffix => $hour) {
-        $identity = SignalIdentity::query()->create([
+        $identity = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
             'tracked_property_id' => $property->id,
             'external_id' => 'w4b-explorer-' . $suffix,
             'first_seen_at' => $yesterday->setHour($hour)->setMinute(0),
@@ -614,11 +614,11 @@ it('defines the explorer cohort CTE once per paginated query', function (): void
 
 it('partitions linked and unlinked actors exactly in ordered and unordered funnels', function (): void {
     $property = w4bProperty('w4b-funnel-unlinked');
-    $linkedWithPurchase = SignalIdentity::query()->create([
+    $linkedWithPurchase = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'external_id' => 'w4b-unlinked-a',
     ]);
-    $linkedOptional = SignalIdentity::query()->create([
+    $linkedOptional = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'external_id' => 'w4b-unlinked-b',
     ]);

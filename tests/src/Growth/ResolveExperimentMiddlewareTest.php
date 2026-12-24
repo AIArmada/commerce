@@ -194,6 +194,45 @@ it('resolves subjects from the supplied request instead of the bound request or 
         ->and($identity->getKey())->not->toBeNull();
 });
 
+it('falls back to configured request identifiers when the Signals browser context is stateless', function (): void {
+    config()->set('signals.integrations.browser.enabled', true);
+    config()->set('signals.integrations.browser.identifiers.strategy', 'stateless');
+    config()->set('growth.http.experiment_middleware.anonymous_id_source', 'header');
+    config()->set('growth.http.experiment_middleware.anonymous_id_key', 'X-Growth-Visitor');
+    config()->set('growth.http.experiment_middleware.session_identifier_source', 'header');
+    config()->set('growth.http.experiment_middleware.session_identifier_key', 'X-Growth-Session');
+
+    $owner = growthPresentationCreateOwner();
+    $experiment = growthPresentationCreateExperiment($owner);
+    $request = Request::create('/stateless-page', 'GET');
+    $request->headers->set('X-Growth-Visitor', 'stateless-visitor');
+    $request->headers->set('X-Growth-Session', 'stateless-session');
+
+    growthPresentationBindRequest($request, $owner);
+
+    $session = OwnerContext::withOwner(
+        $owner,
+        fn () => growthPresentationCreateSessionForIdentifier(
+            $experiment->trackedProperty,
+            $owner,
+            'stateless-session',
+        ),
+    );
+
+    $context = app(SignalsBrowserContextManager::class)->resolveOrCreate($request, (string) $experiment->tracked_property_id);
+
+    $subjects = OwnerContext::withOwner(
+        $owner,
+        fn () => app(DefaultRequestExperimentSubjectResolver::class)->resolve($request, $experiment),
+    );
+
+    expect($context->visitorId)->toBeNull()
+        ->and($context->sessionId)->toBeNull()
+        ->and($subjects->identity)->toBeNull()
+        ->and($subjects->anonymousId)->toBe('stateless-visitor')
+        ->and($subjects->session?->getKey())->toBe($session->getKey());
+});
+
 it('rejects experiment middleware resolution outside the current owner scope', function (): void {
     config()->set('growth.features.experiment_middleware.enabled', true);
 

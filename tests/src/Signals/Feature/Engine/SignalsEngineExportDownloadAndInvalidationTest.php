@@ -1131,6 +1131,7 @@ it('invalidates concurrently with export creation and publication without deadlo
     foreach (range(1, 3) as $index) {
         SignalEvent::query()->create([
             'tracked_property_id' => $property->id,
+            'consent_basis' => 'anonymous',
             'event_name' => 'custom.r4concurrent',
             'event_category' => 'engagement',
             'occurred_at' => '2026-10-01T12:00:00Z',
@@ -1225,6 +1226,7 @@ it('retires an artifact published while invalidation waits on a locked export', 
     foreach (range(1, 3) as $index) {
         SignalEvent::query()->create([
             'tracked_property_id' => $property->id,
+            'consent_basis' => 'anonymous',
             'event_name' => 'custom.r4mvcc',
             'event_category' => 'engagement',
             'occurred_at' => '2026-10-01T12:00:00Z',

@@ -11,6 +11,7 @@ use AIArmada\Signals\Features\Ingestion\Actions\ResolveSession;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Ingestion\Support\HttpRequestSessionMetadata;
 use Illuminate\Http\Request;
 
 uses(SignalsTestCase::class);
@@ -183,11 +184,10 @@ it('rejects non-integer and overflowing trusted revenue before writing', functio
 });
 
 it('anonymizes IPv6 addresses using byte boundaries', function (): void {
-    $resolver = app(ResolveSession::class);
-    $anonymize = new ReflectionMethod(ResolveSession::class, 'anonymizeIpAddress');
+    $metadata = app(HttpRequestSessionMetadata::class);
 
-    expect($anonymize->invoke($resolver, 'c3a9:c3a9:c3a9:c3a9:1234:5678:9abc:def0'))->toBe('c3a9:c3a9:c3a9::')
-        ->and($anonymize->invoke($resolver, '203.0.113.42'))->toBe('203.0.113.0');
+    expect($metadata->processIpAddress('c3a9:c3a9:c3a9:c3a9:1234:5678:9abc:def0'))->toBe('c3a9:c3a9:c3a9::')
+        ->and($metadata->processIpAddress('203.0.113.42'))->toBe('203.0.113.0');
 });
 
 it('does not erase the session identity on a later event without identity fields', function (): void {

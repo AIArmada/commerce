@@ -49,7 +49,7 @@ Growth does not infer experiment slugs from route names or URLs.
 
 If your application uses a different identification scheme, provide a custom `growth.http.experiment_middleware.subject_resolver` implementation.
 
-If you expect the default Signals browser cookies to exist, also confirm `signals.integrations.browser.enabled` is turned on for the relevant web flow.
+If you expect the default Signals browser cookies to exist, also confirm `signals.integrations.browser.enabled` is turned on for the relevant web flow. When `signals.integrations.browser.identifiers.strategy` is `stateless`, no browser visitor or session identifiers are exposed; use an authenticated identity or configure `growth.http.experiment_middleware.session_identifier_source` (`header` or `laravel`) and `anonymous_id_source` (`header`) as needed.
 
 ## "Signal identity/session must belong to the same tracked property as the experiment"
 

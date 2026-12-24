@@ -51,19 +51,19 @@ it('rejects cross-owner tracked properties on child model writes', function (): 
     $propertyB = ownershipGuardProperty($ownerB, 'b');
 
     OwnerContext::withOwner($ownerA, function () use ($propertyB): void {
-        expect(fn (): SignalEvent => SignalEvent::query()->create([
+        expect(fn (): SignalEvent => SignalEvent::query()->create(['consent_basis' => 'anonymous',
             'tracked_property_id' => $propertyB->id,
             'event_name' => 'custom.cross-owner',
             'occurred_at' => CarbonImmutable::now(),
             'idempotency_key' => 'cross-owner-event',
         ]))->toThrow(AuthorizationException::class);
 
-        expect(fn (): SignalIdentity => SignalIdentity::query()->create([
+        expect(fn (): SignalIdentity => SignalIdentity::query()->create(['consent_basis' => 'anonymous',
             'tracked_property_id' => $propertyB->id,
             'anonymous_id' => 'cross-owner-anon',
         ]))->toThrow(AuthorizationException::class);
 
-        expect(fn (): SignalSession => SignalSession::query()->create([
+        expect(fn (): SignalSession => SignalSession::query()->create(['consent_basis' => 'anonymous',
             'tracked_property_id' => $propertyB->id,
             'session_identifier' => 'cross-owner-session',
             'started_at' => CarbonImmutable::now(),
@@ -131,11 +131,11 @@ it('rejects mismatched sessions and identities across properties of one owner', 
     $propertyTwo = ownershipGuardProperty($owner, 'two');
 
     [$identityTwo, $sessionTwo] = OwnerContext::withOwner($owner, function () use ($propertyTwo): array {
-        $identity = SignalIdentity::query()->create([
+        $identity = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
             'tracked_property_id' => $propertyTwo->id,
             'anonymous_id' => 'property-two-anon',
         ]);
-        $session = SignalSession::query()->create([
+        $session = SignalSession::query()->create(['consent_basis' => 'anonymous',
             'tracked_property_id' => $propertyTwo->id,
             'signal_identity_id' => $identity->id,
             'session_identifier' => 'property-two-session',
@@ -146,21 +146,21 @@ it('rejects mismatched sessions and identities across properties of one owner', 
     });
 
     OwnerContext::withOwner($owner, function () use ($propertyOne, $identityTwo, $sessionTwo): void {
-        expect(fn (): SignalEvent => SignalEvent::query()->create([
+        expect(fn (): SignalEvent => SignalEvent::query()->create(['consent_basis' => 'anonymous',
             'tracked_property_id' => $propertyOne->id,
             'signal_session_id' => $sessionTwo->id,
             'event_name' => 'custom.mismatch',
             'occurred_at' => CarbonImmutable::now(),
         ]))->toThrow(AuthorizationException::class);
 
-        expect(fn (): SignalEvent => SignalEvent::query()->create([
+        expect(fn (): SignalEvent => SignalEvent::query()->create(['consent_basis' => 'anonymous',
             'tracked_property_id' => $propertyOne->id,
             'signal_identity_id' => $identityTwo->id,
             'event_name' => 'custom.mismatch',
             'occurred_at' => CarbonImmutable::now(),
         ]))->toThrow(AuthorizationException::class);
 
-        expect(fn (): SignalSession => SignalSession::query()->create([
+        expect(fn (): SignalSession => SignalSession::query()->create(['consent_basis' => 'anonymous',
             'tracked_property_id' => $propertyOne->id,
             'signal_identity_id' => $identityTwo->id,
             'session_identifier' => 'mismatched-session',
@@ -175,7 +175,7 @@ it('rejects reassigning child rows to a foreign property on update', function ()
     $propertyA = ownershipGuardProperty($ownerA, 'update-a');
     $propertyB = ownershipGuardProperty($ownerB, 'update-b');
 
-    $event = OwnerContext::withOwner($ownerA, fn (): SignalEvent => SignalEvent::query()->create([
+    $event = OwnerContext::withOwner($ownerA, fn (): SignalEvent => SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyA->id,
         'event_name' => 'custom.reassign',
         'occurred_at' => CarbonImmutable::now(),
@@ -194,7 +194,7 @@ it('keeps reads isolated between owners', function (): void {
     $ownerB = ownershipGuardOwner('read-b');
     $propertyA = ownershipGuardProperty($ownerA, 'read-a');
 
-    OwnerContext::withOwner($ownerA, fn (): SignalEvent => SignalEvent::query()->create([
+    OwnerContext::withOwner($ownerA, fn (): SignalEvent => SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyA->id,
         'event_name' => 'custom.private',
         'occurred_at' => CarbonImmutable::now(),
@@ -225,7 +225,7 @@ it('allows explicit global writes for global-only records', function (): void {
         'is_active' => true,
     ]));
 
-    $identity = OwnerContext::withOwner(null, fn (): SignalIdentity => SignalIdentity::query()->create([
+    $identity = OwnerContext::withOwner(null, fn (): SignalIdentity => SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'anonymous_id' => 'global-anon',
     ]));
@@ -238,7 +238,7 @@ it('rejects owned properties from explicit global writes', function (): void {
     $property = ownershipGuardProperty($owner, 'global-owned');
 
     OwnerContext::withOwner(null, function () use ($property): void {
-        expect(fn (): SignalEvent => SignalEvent::query()->create([
+        expect(fn (): SignalEvent => SignalEvent::query()->create(['consent_basis' => 'anonymous',
             'tracked_property_id' => $property->id,
             'event_name' => 'custom.global-owned',
             'occurred_at' => CarbonImmutable::now(),
@@ -262,7 +262,7 @@ it('permits standalone writes when owner scoping is disabled', function (): void
         'owner_id' => $owner->getKey(),
     ])->save();
 
-    $event = SignalEvent::query()->create([
+    $event = SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'event_name' => 'custom.standalone',
         'occurred_at' => CarbonImmutable::now(),
@@ -277,17 +277,17 @@ it('prevents same-owner property reassignment when telemetry links already exist
     $propertyTwo = ownershipGuardProperty($owner, 'reassign-two');
 
     [$identity, $session, $event] = OwnerContext::withOwner($owner, function () use ($propertyOne): array {
-        $identity = SignalIdentity::query()->create([
+        $identity = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
             'tracked_property_id' => $propertyOne->id,
             'anonymous_id' => 'reassign-anon',
         ]);
-        $session = SignalSession::query()->create([
+        $session = SignalSession::query()->create(['consent_basis' => 'anonymous',
             'tracked_property_id' => $propertyOne->id,
             'signal_identity_id' => $identity->id,
             'session_identifier' => 'reassign-session',
             'started_at' => CarbonImmutable::now(),
         ]);
-        $event = SignalEvent::query()->create([
+        $event = SignalEvent::query()->create(['consent_basis' => 'anonymous',
             'tracked_property_id' => $propertyOne->id,
             'signal_session_id' => $session->id,
             'signal_identity_id' => $identity->id,
@@ -329,38 +329,38 @@ it('rejects dangling references when owner scoping is disabled', function (): vo
     $missingSessionId = (string) Str::uuid();
     $missingIdentityId = (string) Str::uuid();
 
-    expect(fn (): SignalEvent => SignalEvent::query()->create([
+    expect(fn (): SignalEvent => SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $missingPropertyId,
         'event_name' => 'custom.dangling-property',
         'occurred_at' => CarbonImmutable::now(),
     ]))->toThrow(AuthorizationException::class, 'tracked_property_id');
 
-    expect(fn (): SignalIdentity => SignalIdentity::query()->create([
+    expect(fn (): SignalIdentity => SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $missingPropertyId,
         'anonymous_id' => 'dangling-anon',
     ]))->toThrow(AuthorizationException::class, 'tracked_property_id');
 
-    expect(fn (): SignalSession => SignalSession::query()->create([
+    expect(fn (): SignalSession => SignalSession::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $missingPropertyId,
         'session_identifier' => 'dangling-session',
         'started_at' => CarbonImmutable::now(),
     ]))->toThrow(AuthorizationException::class, 'tracked_property_id');
 
-    expect(fn (): SignalEvent => SignalEvent::query()->create([
+    expect(fn (): SignalEvent => SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'signal_session_id' => $missingSessionId,
         'event_name' => 'custom.dangling-session',
         'occurred_at' => CarbonImmutable::now(),
     ]))->toThrow(AuthorizationException::class, 'signal_session_id');
 
-    expect(fn (): SignalEvent => SignalEvent::query()->create([
+    expect(fn (): SignalEvent => SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'signal_identity_id' => $missingIdentityId,
         'event_name' => 'custom.dangling-identity',
         'occurred_at' => CarbonImmutable::now(),
     ]))->toThrow(AuthorizationException::class, 'signal_identity_id');
 
-    expect(fn (): SignalSession => SignalSession::query()->create([
+    expect(fn (): SignalSession => SignalSession::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'signal_identity_id' => $missingIdentityId,
         'session_identifier' => 'dangling-identity-session',
@@ -386,31 +386,31 @@ it('still rejects same-property mismatches when owner scoping is disabled', func
         'is_active' => true,
     ]);
 
-    $identityTwo = SignalIdentity::query()->create([
+    $identityTwo = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyTwo->id,
         'anonymous_id' => 'disabled-mismatch-anon',
     ]);
-    $sessionTwo = SignalSession::query()->create([
+    $sessionTwo = SignalSession::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyTwo->id,
         'session_identifier' => 'disabled-mismatch-session',
         'started_at' => CarbonImmutable::now(),
     ]);
 
-    expect(fn (): SignalEvent => SignalEvent::query()->create([
+    expect(fn (): SignalEvent => SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyOne->id,
         'signal_identity_id' => $identityTwo->id,
         'event_name' => 'custom.disabled-mismatch',
         'occurred_at' => CarbonImmutable::now(),
     ]))->toThrow(AuthorizationException::class);
 
-    expect(fn (): SignalEvent => SignalEvent::query()->create([
+    expect(fn (): SignalEvent => SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyOne->id,
         'signal_session_id' => $sessionTwo->id,
         'event_name' => 'custom.disabled-mismatch',
         'occurred_at' => CarbonImmutable::now(),
     ]))->toThrow(AuthorizationException::class);
 
-    $identity = SignalIdentity::query()->create([
+    $identity = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyOne->id,
         'anonymous_id' => 'disabled-immutable-anon',
     ]);

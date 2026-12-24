@@ -53,20 +53,20 @@ it('builds an owner-safe goals report', function (): void {
         ],
     ]);
 
-    $identityA = SignalIdentity::query()->create([
+    $identityA = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyA->id,
         'external_id' => 'goals-owner-a-identity',
         'last_seen_at' => CarbonImmutable::parse('2026-03-10 10:00:00'),
     ]);
 
-    $sessionA = SignalSession::query()->create([
+    $sessionA = SignalSession::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyA->id,
         'signal_identity_id' => $identityA->id,
         'session_identifier' => 'goals-owner-a-session',
         'started_at' => CarbonImmutable::parse('2026-03-10 10:00:00'),
     ]);
 
-    SignalEvent::query()->create([
+    SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyA->id,
         'signal_session_id' => $sessionA->id,
         'signal_identity_id' => $identityA->id,
@@ -77,7 +77,7 @@ it('builds an owner-safe goals report', function (): void {
         'revenue_minor' => 12000,
     ]);
 
-    SignalEvent::query()->create([
+    SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyA->id,
         'signal_session_id' => $sessionA->id,
         'signal_identity_id' => $identityA->id,
@@ -105,20 +105,20 @@ it('builds an owner-safe goals report', function (): void {
         'event_category' => 'conversion',
     ]);
 
-    $identityB = SignalIdentity::query()->create([
+    $identityB = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyB->id,
         'external_id' => 'goals-owner-b-identity',
         'last_seen_at' => CarbonImmutable::parse('2026-03-10 11:00:00'),
     ]);
 
-    $sessionB = SignalSession::query()->create([
+    $sessionB = SignalSession::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyB->id,
         'signal_identity_id' => $identityB->id,
         'session_identifier' => 'goals-owner-b-session',
         'started_at' => CarbonImmutable::parse('2026-03-10 11:00:00'),
     ]);
 
-    SignalEvent::query()->create([
+    SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyB->id,
         'signal_session_id' => $sessionB->id,
         'signal_identity_id' => $identityB->id,
@@ -189,20 +189,20 @@ it('supports numeric and event property goal conditions', function (): void {
         ],
     ]);
 
-    $identityA = SignalIdentity::query()->create([
+    $identityA = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyA->id,
         'external_id' => 'goals-condition-owner-a-identity',
         'last_seen_at' => CarbonImmutable::parse('2026-03-10 12:00:00'),
     ]);
 
-    $sessionA = SignalSession::query()->create([
+    $sessionA = SignalSession::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyA->id,
         'signal_identity_id' => $identityA->id,
         'session_identifier' => 'goals-condition-owner-a-session',
         'started_at' => CarbonImmutable::parse('2026-03-10 12:00:00'),
     ]);
 
-    SignalEvent::query()->create([
+    SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyA->id,
         'signal_session_id' => $sessionA->id,
         'signal_identity_id' => $identityA->id,
@@ -220,7 +220,7 @@ it('supports numeric and event property goal conditions', function (): void {
         ],
     ]);
 
-    SignalEvent::query()->create([
+    SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyA->id,
         'signal_session_id' => $sessionA->id,
         'signal_identity_id' => $identityA->id,
@@ -238,7 +238,7 @@ it('supports numeric and event property goal conditions', function (): void {
         ],
     ]);
 
-    SignalEvent::query()->create([
+    SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyA->id,
         'signal_session_id' => $sessionA->id,
         'signal_identity_id' => $identityA->id,
@@ -264,20 +264,20 @@ it('supports numeric and event property goal conditions', function (): void {
         'write_key' => 'owner-b-property-conditions-key',
     ]);
 
-    $identityB = SignalIdentity::query()->create([
+    $identityB = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyB->id,
         'external_id' => 'goals-condition-owner-b-identity',
         'last_seen_at' => CarbonImmutable::parse('2026-03-10 13:00:00'),
     ]);
 
-    $sessionB = SignalSession::query()->create([
+    $sessionB = SignalSession::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyB->id,
         'signal_identity_id' => $identityB->id,
         'session_identifier' => 'goals-condition-owner-b-session',
         'started_at' => CarbonImmutable::parse('2026-03-10 13:00:00'),
     ]);
 
-    SignalEvent::query()->create([
+    SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyB->id,
         'signal_session_id' => $sessionB->id,
         'signal_identity_id' => $identityB->id,
@@ -374,20 +374,20 @@ it('fails closed when persisted goal conditions are malformed', function (): voi
         ],
     ]);
 
-    $identity = SignalIdentity::query()->create([
+    $identity = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'external_id' => 'goals-fail-closed-identity',
         'last_seen_at' => CarbonImmutable::parse('2026-03-10 14:00:00'),
     ]);
 
-    $session = SignalSession::query()->create([
+    $session = SignalSession::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'signal_identity_id' => $identity->id,
         'session_identifier' => 'goals-fail-closed-session',
         'started_at' => CarbonImmutable::parse('2026-03-10 14:00:00'),
     ]);
 
-    SignalEvent::query()->create([
+    SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'signal_session_id' => $session->id,
         'signal_identity_id' => $identity->id,
@@ -433,11 +433,11 @@ it('deduplicates overlapping goals and measures converted visitors against eligi
         ]);
     }
 
-    $buyer = SignalIdentity::query()->create(['tracked_property_id' => $property->id, 'external_id' => 'buyer']);
-    $visitor = SignalIdentity::query()->create(['tracked_property_id' => $property->id, 'external_id' => 'visitor']);
+    $buyer = SignalIdentity::query()->create(['consent_basis' => 'anonymous', 'tracked_property_id' => $property->id, 'external_id' => 'buyer']);
+    $visitor = SignalIdentity::query()->create(['consent_basis' => 'anonymous', 'tracked_property_id' => $property->id, 'external_id' => 'visitor']);
 
     foreach ([[$buyer, 'purchase', 3000], [$buyer, 'purchase', 2000], [$visitor, 'page_view', 0]] as [$identity, $event, $revenue]) {
-        SignalEvent::query()->create([
+        SignalEvent::query()->create(['consent_basis' => 'anonymous',
             'tracked_property_id' => $property->id,
             'signal_identity_id' => $identity->id,
             'event_name' => $event,

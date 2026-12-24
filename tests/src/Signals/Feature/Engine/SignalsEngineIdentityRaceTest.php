@@ -162,6 +162,7 @@ it('recovers duplicate identity creation inside an outer transaction after a con
                 'id' => (string) Str::uuid(),
                 'tracked_property_id' => $property->id,
                 'consent_id' => SignalConsent::query()->where('tracked_property_id', $property->id)->sole()->id,
+                'consent_basis' => 'consent',
                 'owner_type' => $property->owner_type,
                 'owner_id' => $property->owner_id,
                 'external_id' => $externalId,

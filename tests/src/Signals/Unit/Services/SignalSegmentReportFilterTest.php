@@ -33,21 +33,21 @@ it('applies owner-safe segment filters to event, session, and identity queries',
         'write_key' => 'segment-filter-key',
     ]);
 
-    $matchingIdentity = SignalIdentity::query()->create([
+    $matchingIdentity = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'external_id' => 'matching-identity',
         'first_seen_at' => CarbonImmutable::parse('2026-03-10 09:00:00'),
         'last_seen_at' => CarbonImmutable::parse('2026-03-20 09:00:00'),
     ]);
 
-    $otherIdentity = SignalIdentity::query()->create([
+    $otherIdentity = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'external_id' => 'other-identity',
         'first_seen_at' => CarbonImmutable::parse('2026-03-10 10:00:00'),
         'last_seen_at' => CarbonImmutable::parse('2026-03-12 10:00:00'),
     ]);
 
-    $matchingSession = SignalSession::query()->create([
+    $matchingSession = SignalSession::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'signal_identity_id' => $matchingIdentity->id,
         'session_identifier' => 'matching-session',
@@ -56,7 +56,7 @@ it('applies owner-safe segment filters to event, session, and identity queries',
         'exit_path' => '/checkout',
     ]);
 
-    $otherSession = SignalSession::query()->create([
+    $otherSession = SignalSession::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'signal_identity_id' => $otherIdentity->id,
         'session_identifier' => 'other-session',
@@ -65,7 +65,7 @@ it('applies owner-safe segment filters to event, session, and identity queries',
         'exit_path' => '/contact',
     ]);
 
-    SignalEvent::query()->create([
+    SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'signal_session_id' => $matchingSession->id,
         'signal_identity_id' => $matchingIdentity->id,
@@ -75,7 +75,7 @@ it('applies owner-safe segment filters to event, session, and identity queries',
         'path' => '/pricing',
     ]);
 
-    SignalEvent::query()->create([
+    SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'signal_session_id' => $otherSession->id,
         'signal_identity_id' => $otherIdentity->id,

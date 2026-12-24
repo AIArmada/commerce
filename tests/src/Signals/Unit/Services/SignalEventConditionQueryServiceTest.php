@@ -32,7 +32,7 @@ it('supports typed property operators for numeric and string comparisons', funct
         'write_key' => 'condition-query-key',
     ]);
 
-    SignalEvent::query()->create([
+    SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'occurred_at' => CarbonImmutable::parse('2026-03-10 10:05:00'),
         'event_name' => 'order.paid',
@@ -51,7 +51,7 @@ it('supports typed property operators for numeric and string comparisons', funct
         ],
     ]);
 
-    SignalEvent::query()->create([
+    SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'occurred_at' => CarbonImmutable::parse('2026-03-10 10:10:00'),
         'event_name' => 'order.paid',
@@ -111,7 +111,7 @@ it('fails closed for numeric property comparisons when stored property types are
         'write_key' => 'condition-type-guard-key',
     ]);
 
-    SignalEvent::query()->create([
+    SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'occurred_at' => CarbonImmutable::parse('2026-03-10 11:05:00'),
         'event_name' => 'order.paid',
@@ -149,7 +149,7 @@ it('matches boolean properties consistently in SQL and in-memory evaluation', fu
         'slug' => 'boolean-condition-property',
     ]);
 
-    $event = SignalEvent::query()->create([
+    $event = SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'occurred_at' => CarbonImmutable::now(),
         'event_name' => 'checkout.started',
