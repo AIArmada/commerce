@@ -29,7 +29,7 @@ function idStrategyProperty(string $slug): TrackedProperty
 }
 
 it('sets cookie identifiers under cookie strategy and warns under anonymous analytics', function (): void {
-    $property = idStrategyProperty('commerce-browser');
+    $property = idStrategyProperty('website');
     config()->set('signals.integrations.browser.enabled', true);
     config()->set('signals.integrations.browser.tracked_property.slug', $property->slug);
     config()->set('signals.features.privacy.purposes.analytics', 'anonymous');
@@ -49,7 +49,7 @@ it('sets cookie identifiers under cookie strategy and warns under anonymous anal
 });
 
 it('derives stable rotating ephemeral hashes without setting cookies and clears stale ones', function (): void {
-    $property = idStrategyProperty('commerce-browser');
+    $property = idStrategyProperty('website');
     config()->set('signals.integrations.browser.enabled', true);
     config()->set('signals.integrations.browser.tracked_property.slug', $property->slug);
     config()->set('signals.features.privacy.purposes.analytics', 'anonymous');
@@ -99,7 +99,7 @@ it('derives stable rotating ephemeral hashes without setting cookies and clears 
 });
 
 it('omits cookies and identifiers under stateless strategy while accepting null identity events', function (): void {
-    $property = idStrategyProperty('commerce-browser');
+    $property = idStrategyProperty('website');
     config()->set('signals.integrations.browser.enabled', true);
     config()->set('signals.integrations.browser.tracked_property.slug', $property->slug);
     config()->set('signals.features.privacy.purposes.analytics', 'anonymous');
