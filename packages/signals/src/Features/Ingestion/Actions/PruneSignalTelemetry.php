@@ -199,8 +199,7 @@ final readonly class PruneSignalTelemetry
     }
 
     /**
-     * @param  list<string>|null  $onlyStages
-     * @return list<string>
+     * @return list<string>|null
      */
     public static function parseStages(?string $csv): ?array
     {

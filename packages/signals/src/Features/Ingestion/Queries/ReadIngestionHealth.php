@@ -155,7 +155,7 @@ final readonly class ReadIngestionHealth implements IngestionHealthRead
         $boundedSubquery = (clone $events)
             ->selectRaw('1')
             ->limit(self::EXACT_COUNT_RELTUPLES_THRESHOLD + 1);
-        $boundedCount = (int) $events->getConnection()->query()
+        $boundedCount = (int) $events->toBase()->newQuery()
             ->fromSub($boundedSubquery->toBase(), 'bounded_events')
             ->count();
         $isApproximate = $boundedCount > self::EXACT_COUNT_RELTUPLES_THRESHOLD;
@@ -207,7 +207,7 @@ final readonly class ReadIngestionHealth implements IngestionHealthRead
             ->selectRaw('1')
             ->limit(self::EXPIRED_EVENTS_COUNT_CAP);
 
-        return (int) $events->getConnection()->query()
+        return (int) $events->toBase()->newQuery()
             ->fromSub($expiredSubquery->toBase(), 'expired_events')
             ->count();
     }
