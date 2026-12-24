@@ -517,7 +517,8 @@ it('projects and reports anonymous null-consent telemetry across dashboard, anal
         $exportId = app(RequestReportExport::class)->run($exportQuery, 'json', $owner);
         expect(SignalReportExport::query()->find($exportId)?->status)->toBe('pending');
 
-        $pruned = app(PruneSignalTelemetry::class)->run(limit: 50);
-        expect($pruned)->toBeInt();
+        $pruned = app(PruneSignalTelemetry::class)->run(batchSize: 50);
+        expect($pruned)->toBeArray()->toHaveKey('total')
+            ->and($pruned['total'])->toBeInt();
     });
 });

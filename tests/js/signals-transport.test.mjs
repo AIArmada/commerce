@@ -151,7 +151,7 @@ function createTrackerEnvironment(config = {}) {
             heatmapsAvailable: config.heatmapsAvailable === false ? 'false' : 'true',
             identifyAvailable: config.identifyAvailable === false ? 'false' : 'true',
             anonymousId: 'anonymous-1',
-            sessionId: 'session-1',
+            sessionId: config.sessionId ?? 'session-1',
             sessionStartedAt: '2026-01-01T00:00:00.000Z',
             batchEndpoint: 'https://example.test/collect/browser-batch',
             enableEngagement: config.engagement === false ? 'false' : 'true',
@@ -160,6 +160,7 @@ function createTrackerEnvironment(config = {}) {
             enableGeolocation: 'false',
             inlineTracking: config.inlineTracking === false ? 'false' : 'true',
             interactionRules: JSON.stringify(rules),
+            ...(config.dataset ?? {}),
         },
     };
     const history = {
@@ -200,7 +201,7 @@ function createTrackerEnvironment(config = {}) {
         history,
         sessionStorage,
         navigator: { userAgent: 'Mozilla/5.0', sendBeacon: undefined, geolocation: undefined },
-        performance: { now: () => 1, getEntriesByType: () => [] },
+        performance: { now: config.now ?? (() => 1), getEntriesByType: () => [] },
         Element: FakeElement,
         HTMLElement: FakeHTMLElement,
         HTMLAnchorElement: FakeAnchor,
@@ -588,7 +589,7 @@ test('tracker consolidates click and scroll listeners, applies bfcache, Livewire
         assert.equal(environment.windowEmitter.count('scroll', 'onScroll'), 1);
         assert.equal(environment.intervals.size, 1);
         assert.equal(environment.sandbox.window.Signals.track('custom.before'), true);
-        environment.runTimeouts(500);
+        environment.runTimeouts(5000);
         await environment.flushMicrotasks();
         assert.ok(environment.requests.some(request => request.body.events.some(event => event.event_name === 'page_view' && event.path === '/')));
         environment.window.scrollY = 100;
@@ -609,7 +610,7 @@ test('tracker consolidates click and scroll listeners, applies bfcache, Livewire
         assert.equal(environment.windowEmitter.count('scroll', 'onScroll'), 1);
         environment.location.pathname = '/bfcache';
         environment.windowEmitter.emit('pageshow', { persisted: true });
-        environment.runTimeouts(500);
+        environment.runTimeouts(5000);
         await environment.flushMicrotasks();
         assert.ok(environment.requests.some(request => request.body.events.some(event => event.event_name === 'page_view' && event.path === '/bfcache')));
         const heartbeatId = [...environment.intervals.keys()][0];
@@ -644,4 +645,182 @@ test('tracker skips selector matching when the precompiled page pattern does not
     environment.location.pathname = '/products/42';
     central({ target });
     assert.equal(closestCalls, 1);
+});
+
+test('transport honors configured flushIntervalMs and maxBatchSize while keeping 60KB keepalive cap', async () => {
+    const scheduledDelays = [];
+    const sent = [];
+    const t = create({
+        writeKey: 'wk',
+        endpoint: 'https://example.test/collect',
+        flushIntervalMs: 5000,
+        maxBatchSize: 50,
+        now: () => 1000,
+        schedule(fn, delay) {
+            scheduledDelays.push(delay);
+            return scheduledDelays.length;
+        },
+        cancel() {},
+        identifier: (() => { let i = 0; return () => 'id-' + (++i); })(),
+        fetch: async (_url, init) => {
+            const parsed = JSON.parse(init.body);
+            sent.push(parsed.events.length);
+            assert.ok(Buffer.byteLength(init.body, 'utf8') <= 60000);
+            return { ok: true, status: 200, json: async () => ({ receipts: parsed.events.map((_, index) => ({ index, status: 'processed' })) }) };
+        },
+    });
+    for (let i = 0; i < 60; i++) {
+        assert.equal(t.enqueue({ event_name: 'custom.click', properties: { pad: 'x'.repeat(2000) } }), true);
+    }
+    assert.equal(scheduledDelays[0], 5000);
+    await t.flush();
+    assert.ok(sent[0] > 20 && sent[0] < 50);
+});
+
+test('tracker supports heartbeat disable, raised maxActiveDurationMs, scroll toggle, and deterministic session sampling', async () => {
+    const disabledHb = createTrackerEnvironment({
+        dataset: { engagementHeartbeatIntervalMs: '0', engagementScroll: 'false' },
+        heatmaps: false,
+    });
+    assert.equal(disabledHb.intervals.size, 0);
+    assert.equal(disabledHb.windowEmitter.count('scroll', 'onScroll'), 0);
+
+    let clock = 1000;
+    const customHb = createTrackerEnvironment({
+        now: () => clock,
+        dataset: { engagementHeartbeatIntervalMs: '120000' },
+        heatmaps: false,
+    });
+    assert.equal(customHb.intervals.size, 1);
+    const interval = [...customHb.intervals.values()][0];
+    assert.equal(interval.delay, 120000);
+    clock = 150000;
+    interval.fn();
+    customHb.runTimeouts(5000);
+    await customHb.flushMicrotasks();
+    const activeEvent = customHb.requests
+        .flatMap(r => r.body.events)
+        .find(e => e.event_name === 'custom.engagement.active');
+    assert.ok(activeEvent);
+    assert.equal(activeEvent.active_duration_milliseconds, 120000);
+
+    const dropped = createTrackerEnvironment({
+        dataset: {
+            samplingRates: JSON.stringify({ 'custom.engagement.heatmap_click': 0, 'custom.performance.metric': 0, 'custom.engagement.media_progress': 0 }),
+        },
+    });
+    assert.equal(dropped.sandbox.window.Signals.track('custom.engagement.heatmap_click', {}), false);
+    assert.equal(dropped.sandbox.window.Signals.track('custom.performance.metric', {}), false);
+    assert.equal(dropped.sandbox.window.Signals.track('custom.engagement.media_progress', {}), false);
+    assert.equal(dropped.sandbox.window.Signals.track('custom.keep_me', {}), true);
+    assert.equal(dropped.sandbox.window.Signals.track('page_view', {}), true);
+
+    const sampleA1 = createTrackerEnvironment({
+        sessionId: 'stable-session-abc',
+        dataset: { samplingRates: JSON.stringify({ 'custom.sample': 0.5 }) },
+    });
+    const sampleA2 = createTrackerEnvironment({
+        sessionId: 'stable-session-abc',
+        dataset: { samplingRates: JSON.stringify({ 'custom.sample': 0.5 }) },
+    });
+    assert.equal(
+        sampleA1.sandbox.window.Signals.track('custom.sample.event', {}),
+        sampleA2.sandbox.window.Signals.track('custom.sample.event', {}),
+    );
+});
+
+test('transport sampling matches exact event names and dot namespaces only', () => {
+    let sequence = 0;
+    const transport = create({
+        writeKey: 'property', consentRevision: 'revision', endpoint: '/batch', now: () => 1000,
+        schedule: () => 1, cancel: () => {}, identifier: () => 'id-' + ++sequence,
+        samplingRates: [['page', 0], ['custom.form', 0], ['scroll', 0], ['custom.engagement', 0]],
+        samplingIdentity: () => 'visitor-1',
+        fetch: async () => ({ ok: true, json: async () => ({ receipts: [] }) }),
+    });
+
+    assert.equal(transport.enqueue({ event_name: 'page_view' }), true);
+    assert.equal(transport.enqueue({ event_name: 'custom.format' }), true);
+    assert.equal(transport.enqueue({ event_name: 'checkout.scroll_cta_clicked' }), true);
+    assert.equal(transport.enqueue({ event_name: 'custom.engagement.scroll' }), false);
+    assert.equal(transport.enqueue({ event_name: 'custom.engagement.heatmap_click' }), false);
+    assert.equal(transport.enqueue({ event_name: 'custom.engagement' }), false);
+});
+
+test('engagement observes mutations for dead_click detection when impressions and forms are disabled but friction is on', () => {
+    class FakeMutationObserver {
+        constructor(callback) { this.callback = callback; FakeMutationObserver.instances.push(this); }
+        observe() {}
+        disconnect() {}
+        trigger(records) { this.callback(records); }
+        static instances = [];
+    }
+    FakeMutationObserver.instances = [];
+    const documentEmitter = createEmitter();
+    const document = {
+        documentElement: { nodeType: 1 },
+        ...documentEmitter,
+        querySelectorAll: () => [],
+    };
+    const previous = {
+        document: globalThis.document,
+        MutationObserver: globalThis.MutationObserver,
+        HTMLFormElement: globalThis.HTMLFormElement,
+        HTMLMediaElement: globalThis.HTMLMediaElement,
+        location: globalThis.location,
+        performance: globalThis.performance,
+        setTimeout: globalThis.setTimeout,
+        clearTimeout: globalThis.clearTimeout,
+    };
+    const timers = [];
+    globalThis.document = document;
+    globalThis.MutationObserver = FakeMutationObserver;
+    globalThis.HTMLFormElement = FakeForm;
+    globalThis.HTMLMediaElement = FakeMedia;
+    globalThis.location = { href: 'https://example.test/', pathname: '/' };
+    globalThis.performance = { now: () => 1 };
+    globalThis.setTimeout = (fn, delay = 0) => { const entry = { fn, delay }; timers.push(entry); return entry; };
+    globalThis.clearTimeout = () => {};
+    try {
+        const events = [];
+        createSignalsEngagement({
+            enabled: () => true,
+            context: () => ({}),
+            emit: (name, properties, context) => events.push({ name, properties, context }),
+            impressions: false,
+            forms: false,
+            friction: true,
+            media: false,
+            outboundAndDownloads: false,
+        });
+
+        assert.equal(FakeMutationObserver.instances.length, 1);
+
+        const element = new FakeElement();
+        element.attrs['data-signal-friction'] = 'cta-1';
+        element.closest = function (selector) {
+            return selector.includes('data-signal-friction') ? this : null;
+        };
+
+        const click = target => documentEmitter.emit('click', { target, isTrusted: true, button: 0 });
+        const fireTimers = () => { for (const entry of timers.splice(0)) entry.fn(); };
+
+        click(element);
+        fireTimers();
+        assert.equal(events.filter(event => event.name === 'custom.engagement.dead_click').length, 1);
+
+        const mutatedElement = new FakeElement();
+        mutatedElement.attrs['data-signal-friction'] = 'cta-2';
+        mutatedElement.closest = element.closest;
+        click(mutatedElement);
+        FakeMutationObserver.instances[0].trigger([{ type: 'childList', addedNodes: [new FakeElement()], removedNodes: [] }]);
+        fireTimers();
+
+        assert.equal(events.filter(event => event.name === 'custom.engagement.dead_click').length, 1);
+    } finally {
+        for (const [name, value] of Object.entries(previous)) {
+            if (value === undefined) delete globalThis[name];
+            else globalThis[name] = value;
+        }
+    }
 });

@@ -59,18 +59,18 @@ it('finalizes historical rollups before raw pruning and rejects observations tha
     $ingest->handle($property, $payload + ['idempotency_key' => 'old-b'], false);
 
     $prune = app(PruneSignalTelemetry::class);
-    expect($prune->run(1))->toBe(0);
+    expect($prune->run(1)['total'])->toBe(0);
     app(ProcessSignalProjections::class)->run();
 
     $day = $old->setTimezone($property->timezone)->toDateString();
     expect(SignalDailyMetric::query()->where('date', $day)->sole()->events)->toBe(2)
-        ->and($prune->run(1))->toBe(1)
+        ->and($prune->run(1)['total'])->toBe(2)
         ->and($property->fresh()->raw_pruned_before)->not->toBeNull()
-        ->and($property->events()->count())->toBe(1)
+        ->and($property->events()->count())->toBe(0)
         ->and(fn () => $ingest->handle($property, $payload + ['idempotency_key' => 'old-c'], false))->toThrow(SignalRetentionExpired::class)
         ->and(fn () => app(AcceptSignalInbox::class)->accept($property, $payload + ['idempotency_key' => 'old-d'], false))->toThrow(SignalRetentionExpired::class)
         ->and(fn () => app(AggregateDailyMetrics::class)->aggregateForDate(CarbonImmutable::parse($day), $property->id))->toThrow(SignalRetentionExpired::class)
-        ->and($prune->run(1))->toBe(1);
+        ->and($prune->run(1)['total'])->toBe(0);
 
     $ingest->handle($property, ['event_name' => 'custom.current', 'idempotency_key' => 'current'], false);
     app(ProcessSignalProjections::class)->run();
@@ -123,7 +123,7 @@ it('never reports partially retained distinct dashboard metrics as exact period 
     $dashboard = app(DashboardRead::class);
     expect($dashboard->summary($property->id, $day, $day)['visitors'])->toBe(1);
 
-    expect(app(PruneSignalTelemetry::class)->run(100))->toBe(1);
+    expect(app(PruneSignalTelemetry::class)->run(100)['total'])->toBe(1);
 
     $historical = $dashboard->summary($property->id, $day, $day);
     expect($historical['events'])->toBe(1)

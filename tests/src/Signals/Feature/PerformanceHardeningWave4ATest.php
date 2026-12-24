@@ -427,9 +427,9 @@ it('reconciles daily actors across DST spring-forward and fall-back boundaries',
     }
 });
 
-it('reads ingestion health with a single receipt aggregate and exact max processing seconds', function (): void {
+it('reads ingestion health with bounded receipt aggregates and windowed max processing seconds', function (): void {
     $property = TrackedProperty::query()->create(['name' => 'W4A Health', 'slug' => 'w4a-health', 'currency' => 'MYR']);
-    $base = CarbonImmutable::parse('2026-10-01T12:00:00Z');
+    $base = CarbonImmutable::now();
 
     $createReceipt = static function (array $attributes) use ($property, $base): SignalInbox {
         return SignalInbox::query()->create([
@@ -468,11 +468,12 @@ it('reads ingestion health with a single receipt aggregate and exact max process
     ));
     DB::disableQueryLog();
 
-    expect($snapshot['max_processing_seconds'])->toBe(90.0)
-        ->and($snapshot['processed'])->toBe(2)
+    expect($snapshot['max_processing_seconds_24h'])->toBe(90.0)
+        ->and($snapshot['processed_24h'])->toBe(2)
         ->and($snapshot['pending'])->toBe(1)
-        ->and($snapshot['retained_events'])->toBe(1)
-        ->and($queries)->toHaveCount(4);
+        ->and($snapshot['quarantined'])->toBe(0)
+        ->and($snapshot['retained_events_count'])->toBe(1)
+        ->and($queries)->toHaveCount(5);
 });
 
 it('prunes raw telemetry using the indexed inbox occurred_at column and timestamp-ordered batches', function (): void {
@@ -546,23 +547,23 @@ it('advances raw_pruned_before monotonically for eligible batches and never when
     ]);
     $prune = app(PruneSignalTelemetry::class);
 
-    expect($prune->run(2))->toBe(2)
+    expect($prune->run(2)['total'])->toBe(3)
         ->and(SignalEvent::query()->whereKey($inboxBlockedEvent->id)->exists())->toBeTrue()
         ->and($inboxBlocked->fresh()->raw_pruned_before)->toBeNull()
         ->and(SignalEvent::query()->whereKey($projectionBlockedEvent->id)->exists())->toBeTrue()
         ->and($projectionBlocked->fresh()->raw_pruned_before)->toBeNull()
-        ->and($clear->events()->count())->toBe(2);
+        ->and($clear->events()->count())->toBe(1);
 
     $firstWatermark = $clear->fresh()->raw_pruned_before;
     expect($firstWatermark)->not->toBeNull()
-        ->and($prune->run(2))->toBe(1)
+        ->and($prune->run(2)['total'])->toBe(0)
         ->and($clear->events()->count())->toBe(1)
         ->and(SignalEvent::query()->whereKey($recentEvent->id)->exists())->toBeTrue();
 
     $secondWatermark = $clear->fresh()->raw_pruned_before;
     expect($secondWatermark)->not->toBeNull()
         ->and($secondWatermark->greaterThanOrEqualTo($firstWatermark))->toBeTrue()
-        ->and($prune->run(2))->toBe(0)
+        ->and($prune->run(2)['total'])->toBe(0)
         ->and($clear->fresh()->raw_pruned_before?->toIso8601String())->toBe($secondWatermark->toIso8601String());
 });
 

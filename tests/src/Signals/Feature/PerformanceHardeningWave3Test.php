@@ -239,7 +239,8 @@ it('keeps the first bot identification timestamp stable across repeat bot events
 });
 
 it('uses the recalibrated ingestion rate limit defaults', function (): void {
-    expect(config('signals.ingestion.browser.rate_limit_per_minute'))->toBe(1200)
+    expect(config('signals.ingestion.browser.actor_rate_limit_per_minute'))->toBe(240)
+        ->and(config('signals.ingestion.browser.ip_ceiling_per_minute'))->toBe(15000)
         ->and(config('signals.ingestion.browser.property_rate_limit_per_minute'))->toBe(30000)
         ->and(config('signals.ingestion.trusted.rate_limit_per_minute'))->toBe(60000)
         ->and(config('signals.ingestion.trusted.property_rate_limit_per_minute'))->toBe(60000);

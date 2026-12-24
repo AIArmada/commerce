@@ -73,5 +73,5 @@ it('does not expose another owner property through health filters', function ():
     expect(fn () => $page->getSnapshot())->toThrow(HttpException::class);
 
     $page->trackedPropertyId = '';
-    expect($page->getSnapshot())->toHaveKeys(['pending', 'processed', 'quarantined', 'projections']);
+    expect($page->getSnapshot())->toHaveKeys(['pending', 'processed_24h', 'discarded_24h', 'quarantined', 'retained_events_count', 'projections']);
 });

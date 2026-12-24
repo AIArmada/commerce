@@ -17,10 +17,13 @@
             <p role="alert" class="mt-3 text-sm font-medium text-danger-600">Quarantined receipts require operator investigation. Do not infer lost business transactions from telemetry receipts.</p>
         @endif
         <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            @foreach (['pending' => 'Pending receipts', 'processed' => 'Processed receipts', 'discarded' => 'Discarded receipts', 'quarantined' => 'Quarantined receipts', 'retained_events' => 'Retained events'] as $key => $label)
+            @foreach (['pending' => 'Pending receipts', 'processed_24h' => 'Processed receipts (24h)', 'discarded_24h' => 'Discarded receipts (24h)', 'quarantined' => 'Quarantined receipts', 'retained_events_count' => 'Retained events'] as $key => $label)
                 <div class="rounded-lg border border-gray-200 p-4 dark:border-white/10">
                     <p class="text-sm text-gray-500">{{ $label }}</p>
-                    <p class="mt-1 text-2xl font-semibold tabular-nums">{{ number_format($health[$key]) }}</p>
+                    <p class="mt-1 text-2xl font-semibold tabular-nums">{{ $key === 'retained_events_count' && $health['retained_events_is_approximate'] ? '≈ ' : '' }}{{ number_format($health[$key]) }}</p>
+                    @if ($key === 'retained_events_count' && $health['retained_events_is_capped'])
+                        <p class="text-xs text-gray-500">At least this many (count capped)</p>
+                    @endif
                 </div>
             @endforeach
             <div class="rounded-lg border border-gray-200 p-4 dark:border-white/10">
