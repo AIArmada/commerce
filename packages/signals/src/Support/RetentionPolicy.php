@@ -37,6 +37,19 @@ final class RetentionPolicy
     }
 
     /** @param array<string, mixed>|null $settings */
+    public static function inboxProcessedDays(?string $ownerType, ?string $ownerId, ?array $settings = null): int
+    {
+        $eventsDays = self::days('events', $ownerType, $ownerId, $settings);
+        $inboxDays = self::nullableDays('inbox_processed', $ownerType, $ownerId, $settings);
+
+        if ($inboxDays === null || $inboxDays > $eventsDays) {
+            return $eventsDays;
+        }
+
+        return $inboxDays;
+    }
+
+    /** @param array<string, mixed>|null $settings */
     public static function anonymizeRawDays(?string $ownerType, ?string $ownerId, ?array $settings = null): ?int
     {
         $days = self::nullableDays('anonymize_raw', $ownerType, $ownerId, $settings);
