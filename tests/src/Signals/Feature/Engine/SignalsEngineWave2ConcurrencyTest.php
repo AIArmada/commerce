@@ -400,10 +400,12 @@ it('skips a busy property projection and processes another property', function (
         }
     };
 
+    $shardA = (int) SignalProjectionWork::query()->forOwner()->where('tracked_property_id', $propertyA->id)->sole()->shard_id;
+
     $results = EngineRace::run([
-        'holder' => static function (string $dir) use ($propertyA, $await): bool {
-            return DB::transaction(static function () use ($dir, $propertyA, $await): bool {
-                DB::selectOne("SELECT pg_advisory_xact_lock(hashtextextended('signals:projection:' || CAST(? AS text), 0))", [$propertyA->id]);
+        'holder' => static function (string $dir) use ($propertyA, $shardA, $await): bool {
+            return DB::transaction(static function () use ($dir, $propertyA, $shardA, $await): bool {
+                DB::selectOne("SELECT pg_advisory_xact_lock(hashtextextended('signals:projection:' || CAST(? AS text) || ':shard:' || CAST(? AS text), 0))", [$propertyA->id, $shardA]);
                 file_put_contents($dir . '/projection-held', '1');
                 $await($dir . '/projection-done');
 

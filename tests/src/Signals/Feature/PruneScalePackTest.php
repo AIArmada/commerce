@@ -43,6 +43,7 @@ it('creates the scale pack indexes in the base migrations', function (): void {
         ->and(Schema::hasIndex($inboxTable, 'signal_inbox_processed_discarded_idx'))->toBeTrue()
         ->and(Schema::hasIndex($inboxTable, 'signal_inbox_quarantined_idx'))->toBeTrue()
         ->and(Schema::hasIndex($inboxTable, 'signal_inbox_owner_processed_idx'))->toBeTrue()
+        ->and(Schema::hasIndex($inboxTable, 'signal_inbox_owner_quarantined_idx'))->toBeTrue()
         ->and(Schema::hasIndex($inboxTable, 'signal_inbox_processed_idx'))->toBeFalse();
 });
 
