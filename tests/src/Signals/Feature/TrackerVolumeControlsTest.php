@@ -57,11 +57,10 @@ it('emits tracker volume controls and transport/sampling data attributes with cl
     config()->set('signals.integrations.browser.transport.flush_interval_ms', 50000);
     config()->set('signals.integrations.browser.transport.max_batch_size', 90);
     config()->set('signals.ingestion.batch.max_events', 50);
-    config()->set('signals.integrations.browser.sampling.strategy', 'session');
     config()->set('signals.integrations.browser.sampling.rates', [
-        'heatmap' => 0.1,
-        'performance' => 1.5,
-        'engagement.media_progress' => -0.2,
+        'custom.engagement.heatmap_scroll' => 0.1,
+        'custom.performance.metric' => 1.5,
+        'custom.engagement.media_progress' => -0.2,
     ]);
 
     trackerVolumeProperty('volume-controls');
@@ -85,8 +84,8 @@ it('emits tracker volume controls and transport/sampling data attributes with cl
         ->assertSee('data-engagement-friction="false"', false)
         ->assertSee('data-transport-flush-interval-ms="30000"', false)
         ->assertSee('data-transport-max-batch-size="50"', false)
-        ->assertSee('data-sampling-strategy="session"', false)
-        ->assertSee('data-sampling-rates="{&quot;heatmap&quot;:0.1,&quot;performance&quot;:1,&quot;engagement.media_progress&quot;:0}"', false);
+        ->assertDontSee('data-sampling-strategy', false)
+        ->assertSee('data-sampling-rates="{&quot;custom.engagement.heatmap_scroll&quot;:0.1,&quot;custom.performance.metric&quot;:1,&quot;custom.engagement.media_progress&quot;:0}"', false);
 });
 
 it('aligns PrepareSignalEvent active duration ceiling with browser engagement config and rejects invalid durations', function (): void {
@@ -130,4 +129,26 @@ it('aligns PrepareSignalEvent active duration ceiling with browser engagement co
 
     config()->set('signals.integrations.browser.engagement.heartbeat_interval_ms', 0);
     expect(PrepareSignalEvent::resolveHeartbeatIntervalMs())->toBe(0);
+});
+
+it('uses scale-sane tracker defaults when volume config keys are absent', function (): void {
+    config()->set('signals.integrations.browser.auto_inject', false);
+    config()->set('signals.integrations.browser.engagement.heartbeat_interval_ms', null);
+    config()->set('signals.integrations.browser.transport.flush_interval_ms', null);
+    config()->set('signals.integrations.browser.transport.max_batch_size', null);
+
+    trackerVolumeProperty('volume-defaults');
+    $path = '/signals-volume-defaults-' . Str::lower(Str::random(8));
+
+    $this->app['router']->middleware('web')->get($path, static function () {
+        return response(Blade::render('<!doctype html><html><body>@signalsTracker</body></html>'));
+    });
+
+    $this->get($path)
+        ->assertOk()
+        ->assertSee('data-engagement-heartbeat-interval-ms="60000"', false)
+        ->assertSee('data-transport-flush-interval-ms="5000"', false)
+        ->assertSee('data-transport-max-batch-size="50"', false);
+
+    expect(PrepareSignalEvent::resolveHeartbeatIntervalMs())->toBe(60000);
 });

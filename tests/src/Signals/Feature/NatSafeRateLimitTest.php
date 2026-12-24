@@ -39,10 +39,10 @@ afterEach(function (): void {
     SymfonyRequest::setTrustedProxies([], SymfonyRequest::HEADER_X_FORWARDED_FOR);
 });
 
-it('uses CF-Connecting-IP only from trusted proxies in legacy IP mode', function (): void {
+it('keys the browser IP ceiling by CF-Connecting-IP only from trusted proxies', function (): void {
     natRateLimitProperty('nat-cf-ip-key');
-    config()->set('signals.ingestion.browser.rate_limit_strategy', 'ip');
-    config()->set('signals.ingestion.browser.rate_limit_per_minute', 1);
+    config()->set('signals.ingestion.browser.actor_rate_limit_per_minute', 1000);
+    config()->set('signals.ingestion.browser.ip_ceiling_per_minute', 1);
     config()->set('signals.ingestion.browser.property_rate_limit_per_minute', 100);
 
     TrustProxies::at(['10.0.0.1']);
@@ -80,8 +80,6 @@ it('uses CF-Connecting-IP only from trusted proxies in legacy IP mode', function
 
 it('isolates actor buckets behind the same NAT IP and still enforces IP ceiling and property cap', function (): void {
     natRateLimitProperty('nat-actor-key');
-    config()->set('signals.ingestion.browser.rate_limit_strategy', 'actor_with_ip_ceiling');
-    config()->set('signals.ingestion.browser.rate_limit_per_minute', 1);
     config()->set('signals.ingestion.browser.actor_rate_limit_per_minute', 2);
     config()->set('signals.ingestion.browser.ip_ceiling_per_minute', 5);
     config()->set('signals.ingestion.browser.property_rate_limit_per_minute', 100);
@@ -127,9 +125,34 @@ it('isolates actor buckets behind the same NAT IP and still enforces IP ceiling 
     ])->assertStatus(429);
 });
 
-it('uses ip_ceiling_per_minute and resolved client IP in the signals-collect middleware limiter', function (): void {
-    config()->set('signals.ingestion.browser.rate_limit_strategy', 'actor_with_ip_ceiling');
-    config()->set('signals.ingestion.browser.rate_limit_per_minute', 120);
+it('buckets stateless external_id-only actors by external id', function (): void {
+    natRateLimitProperty('nat-external-key');
+    config()->set('signals.ingestion.browser.actor_rate_limit_per_minute', 1);
+    config()->set('signals.ingestion.browser.ip_ceiling_per_minute', 100);
+    config()->set('signals.ingestion.browser.property_rate_limit_per_minute', 100);
+
+    $base = ['REMOTE_ADDR' => '203.0.113.88'];
+
+    $this->withServerVariables($base)->postJson('/api/signals/collect/browser-event', [
+        'write_key' => 'nat-external-key',
+        'event_name' => 'custom.clicked',
+        'external_id' => 'ext-actor-a',
+    ])->assertAccepted();
+
+    $this->withServerVariables($base)->postJson('/api/signals/collect/browser-event', [
+        'write_key' => 'nat-external-key',
+        'event_name' => 'custom.clicked',
+        'external_id' => 'ext-actor-a',
+    ])->assertStatus(429);
+
+    $this->withServerVariables($base)->postJson('/api/signals/collect/browser-event', [
+        'write_key' => 'nat-external-key',
+        'event_name' => 'custom.clicked',
+        'external_id' => 'ext-actor-b',
+    ])->assertAccepted();
+});
+
+it('uses ip_ceiling_per_minute and a hashed resolved client IP in the signals-collect middleware limiter', function (): void {
     config()->set('signals.ingestion.browser.ip_ceiling_per_minute', 15000);
     config()->set('signals.ingestion.browser.property_rate_limit_per_minute', 30000);
 
@@ -146,6 +169,6 @@ it('uses ip_ceiling_per_minute and resolved client IP in the signals-collect mid
     $limits = $limiter($request);
     expect($limits)->toHaveCount(2)
         ->and($limits[0]->maxAttempts)->toBe(15000)
-        ->and($limits[0]->key)->toBe('signals:collect:ip:198.51.100.55')
+        ->and($limits[0]->key)->toBe('signals:collect:ip:' . hash('sha256', '198.51.100.55'))
         ->and($limits[1]->maxAttempts)->toBe(30000);
 });

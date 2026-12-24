@@ -20,14 +20,14 @@ use InvalidArgumentException;
 
 final readonly class ReadIngestionHealth implements IngestionHealthRead
 {
-    private const int EXACT_COUNT_RELTUPLES_THRESHOLD = 500_000;
+    private const int RETAINED_COUNT_THRESHOLD = 500_000;
 
-    private const int PROCESSED_WINDOW_HOURS = 24;
+    private const int WINDOW_HOURS = 24;
 
     /**
      * Cap work on the prune-backlog count with a LIMIT subquery so health checks
-     * never stall on millions of unpruned events, while remaining exact for any
-     * backlog smaller than this ceiling.
+     * never stall on millions of unpruned events. Counts above the cap are
+     * reported as the cap with expired_events_is_capped = true.
      */
     private const int EXPIRED_EVENTS_COUNT_CAP = 100_000;
 
@@ -37,7 +37,7 @@ final readonly class ReadIngestionHealth implements IngestionHealthRead
     ) {}
 
     /** @return array<string, mixed> */
-    public function snapshot(?string $propertyId = null, bool $exact = false): array
+    public function snapshot(?string $propertyId = null): array
     {
         if (OwnerScopeConfigFactory::forModelClass(SignalInbox::class)->enabled) {
             OwnerContext::assertResolvedOrExplicitGlobal(OwnerContext::resolve(), 'Signals health requires an owner context.');
@@ -66,49 +66,45 @@ final readonly class ReadIngestionHealth implements IngestionHealthRead
             [$now, $now, $now],
         )->first();
 
-        $windowStart = $now->subHours(self::PROCESSED_WINDOW_HOURS);
-        $windowQuery = (clone $receipts)->whereIn('status', ['processed', 'discarded', 'quarantined']);
-
-        if (! $exact) {
-            $windowQuery->where('processed_at', '>=', $windowStart);
-        }
-
-        $statsRow = $windowQuery->toBase()->selectRaw(
-            "COUNT(*) FILTER (WHERE status = 'processed') AS processed, "
-            . "COUNT(*) FILTER (WHERE status = 'processed' AND processed_at >= ?) AS processed_in_window, "
-            . "COUNT(*) FILTER (WHERE status = 'discarded') AS discarded, "
-            . "COUNT(*) FILTER (WHERE status = 'quarantined') AS quarantined, "
-            . 'COALESCE(SUM(attempts), 0) AS window_attempts, '
-            . "MAX(EXTRACT(EPOCH FROM (processed_at - created_at))) FILTER (WHERE status = 'processed') AS max_processing_seconds, "
-            . 'MAX(processed_at) AS last_processed_at',
-            [$windowStart],
-        )->first();
+        $windowStart = $now->subHours(self::WINDOW_HOURS);
+        $statsRow = (clone $receipts)
+            ->whereIn('status', ['processed', 'discarded', 'quarantined'])
+            ->toBase()
+            ->selectRaw(
+                "COUNT(*) FILTER (WHERE status = 'processed' AND processed_at >= ?) AS processed_24h, "
+                . "COUNT(*) FILTER (WHERE status = 'discarded' AND processed_at >= ?) AS discarded_24h, "
+                . "COUNT(*) FILTER (WHERE status = 'quarantined') AS quarantined, "
+                . 'COALESCE(SUM(attempts) FILTER (WHERE processed_at >= ?), 0) AS attempts_24h, '
+                . "MAX(EXTRACT(EPOCH FROM (processed_at - created_at))) FILTER (WHERE status = 'processed' AND processed_at >= ?) AS max_processing_seconds_24h, "
+                . 'MAX(processed_at) AS last_processed_at',
+                [$windowStart, $windowStart, $windowStart, $windowStart],
+            )
+            ->first();
 
         $oldest = $pendingRow?->oldest_pending_at === null ? null : CarbonImmutable::parse((string) $pendingRow->oldest_pending_at);
         $oldestReady = $pendingRow?->oldest_ready_at === null ? null : CarbonImmutable::parse((string) $pendingRow->oldest_ready_at);
         $lastProcessedValue = $statsRow?->last_processed_at;
-        $processedCount = (int) ($statsRow->processed ?? 0);
-        $processedInWindow = (int) ($statsRow->processed_in_window ?? 0);
 
-        $eventCounts = $this->resolveEventCounts($events, $propertyId, $exact);
-        $expiredEventsCount = $this->countExpiredEvents($events, $propertyId, $now);
+        $retained = $this->resolveRetainedEvents($events, $propertyId);
+        $expired = $this->countExpiredEvents($events, $propertyId, $now);
         $projectionSnapshot = $this->projections->snapshot($propertyId);
 
         return [
             'pending' => (int) ($pendingRow->pending ?? 0),
-            'processed' => $processedCount,
-            'processed_in_window' => $processedInWindow,
-            'discarded' => (int) ($statsRow->discarded ?? 0),
+            'processed_24h' => (int) ($statsRow->processed_24h ?? 0),
+            'discarded_24h' => (int) ($statsRow->discarded_24h ?? 0),
             'quarantined' => (int) ($statsRow->quarantined ?? 0),
-            'attempts' => (int) ($pendingRow->pending_attempts ?? 0) + (int) ($statsRow->window_attempts ?? 0),
+            'pending_attempts' => (int) ($pendingRow->pending_attempts ?? 0),
+            'attempts_24h' => (int) ($statsRow->attempts_24h ?? 0),
             'oldest_pending_at' => $oldest?->toIso8601String(),
             'oldest_pending_seconds' => $oldest === null ? null : max(0, (int) $oldest->diffInSeconds($now)),
             'last_processed_at' => $lastProcessedValue === null ? null : CarbonImmutable::parse((string) $lastProcessedValue)->toIso8601String(),
-            'max_processing_seconds' => $statsRow?->max_processing_seconds === null ? null : (float) $statsRow->max_processing_seconds,
-            'retained_events' => $eventCounts['retained_events'],
-            'retained_events_approximate' => $eventCounts['retained_events_approximate'],
-            'retained_events_is_approximate' => $eventCounts['retained_events_is_approximate'],
-            'expired_events_count' => $expiredEventsCount,
+            'max_processing_seconds_24h' => $statsRow?->max_processing_seconds_24h === null ? null : (float) $statsRow->max_processing_seconds_24h,
+            'retained_events_count' => $retained['count'],
+            'retained_events_is_capped' => $retained['is_capped'],
+            'retained_events_is_approximate' => $retained['is_approximate'],
+            'expired_events_count' => $expired['count'],
+            'expired_events_is_capped' => $expired['is_capped'],
             'stage_lag' => [
                 'inbox_ready_count' => (int) ($pendingRow->ready_count ?? 0),
                 'inbox_backoff_count' => (int) ($pendingRow->backoff_count ?? 0),
@@ -125,54 +121,53 @@ final readonly class ReadIngestionHealth implements IngestionHealthRead
     }
 
     /**
+     * Table-wide row estimates (pg_class.reltuples) are only ever returned to
+     * callers whose scope already covers the whole table: owner scoping
+     * disabled, or an explicit-global owner context with no property scope.
+     * Owner-scoped callers always get a bounded count over their own rows.
+     *
      * @param  Builder<SignalEvent>  $events
-     * @return array{retained_events: int, retained_events_approximate: int, retained_events_is_approximate: bool}
+     * @return array{count: int, is_capped: bool, is_approximate: bool}
      */
-    private function resolveEventCounts(Builder $events, ?string $propertyId, bool $exact): array
+    private function resolveRetainedEvents(Builder $events, ?string $propertyId): array
     {
-        $tableName = (new SignalEvent)->getTable();
-        $reltuples = $this->estimateEventTableRows($events, $tableName);
+        if ($propertyId === null && $this->canUseGlobalEstimate()) {
+            $reltuples = $this->estimateEventTableRows($events);
 
-        if ($exact || $reltuples < self::EXACT_COUNT_RELTUPLES_THRESHOLD) {
-            $exactCount = $events->count();
-
-            return [
-                'retained_events' => $exactCount,
-                'retained_events_approximate' => $propertyId === null && $reltuples > 0 ? $reltuples : $exactCount,
-                'retained_events_is_approximate' => false,
-            ];
+            if ($reltuples >= self::RETAINED_COUNT_THRESHOLD) {
+                return ['count' => $reltuples, 'is_capped' => false, 'is_approximate' => true];
+            }
         }
 
-        if ($propertyId === null) {
-            return [
-                'retained_events' => $reltuples,
-                'retained_events_approximate' => $reltuples,
-                'retained_events_is_approximate' => true,
-            ];
-        }
-
-        // Bounded estimate for a single property when the table exceeds the exact-count threshold.
         $boundedSubquery = (clone $events)
             ->selectRaw('1')
-            ->limit(self::EXACT_COUNT_RELTUPLES_THRESHOLD + 1);
+            ->limit(self::RETAINED_COUNT_THRESHOLD + 1);
         $boundedCount = (int) $events->toBase()->newQuery()
             ->fromSub($boundedSubquery->toBase(), 'bounded_events')
             ->count();
-        $isApproximate = $boundedCount > self::EXACT_COUNT_RELTUPLES_THRESHOLD;
-        $reported = $isApproximate ? self::EXACT_COUNT_RELTUPLES_THRESHOLD : $boundedCount;
 
-        return [
-            'retained_events' => $reported,
-            'retained_events_approximate' => $reported,
-            'retained_events_is_approximate' => $isApproximate,
-        ];
+        if ($boundedCount > self::RETAINED_COUNT_THRESHOLD) {
+            return ['count' => self::RETAINED_COUNT_THRESHOLD, 'is_capped' => true, 'is_approximate' => false];
+        }
+
+        return ['count' => $boundedCount, 'is_capped' => false, 'is_approximate' => false];
+    }
+
+    private function canUseGlobalEstimate(): bool
+    {
+        if (! OwnerScopeConfigFactory::forModelClass(SignalEvent::class)->enabled) {
+            return true;
+        }
+
+        return OwnerContext::isExplicitGlobal();
     }
 
     /**
      * @param  Builder<SignalEvent>  $events
      */
-    private function estimateEventTableRows(Builder $events, string $tableName): int
+    private function estimateEventTableRows(Builder $events): int
     {
+        $tableName = (new SignalEvent)->getTable();
         $row = $events->getConnection()->selectOne(
             'SELECT GREATEST(COALESCE(reltuples, 0)::bigint, 0) AS estimate FROM pg_class WHERE oid = to_regclass(?)',
             [$tableName],
@@ -183,8 +178,9 @@ final readonly class ReadIngestionHealth implements IngestionHealthRead
 
     /**
      * @param  Builder<SignalEvent>  $events
+     * @return array{count: int, is_capped: bool}
      */
-    private function countExpiredEvents(Builder $events, ?string $propertyId, CarbonImmutable $now): int
+    private function countExpiredEvents(Builder $events, ?string $propertyId, CarbonImmutable $now): array
     {
         $owner = OwnerContext::resolve();
         $ownerType = $owner?->getMorphClass();
@@ -205,10 +201,16 @@ final readonly class ReadIngestionHealth implements IngestionHealthRead
         $expiredSubquery = (clone $events)
             ->where('occurred_at', '<', $cutoff)
             ->selectRaw('1')
-            ->limit(self::EXPIRED_EVENTS_COUNT_CAP);
+            ->limit(self::EXPIRED_EVENTS_COUNT_CAP + 1);
 
-        return (int) $events->toBase()->newQuery()
+        $boundedCount = (int) $events->toBase()->newQuery()
             ->fromSub($expiredSubquery->toBase(), 'expired_events')
             ->count();
+
+        if ($boundedCount > self::EXPIRED_EVENTS_COUNT_CAP) {
+            return ['count' => self::EXPIRED_EVENTS_COUNT_CAP, 'is_capped' => true];
+        }
+
+        return ['count' => $boundedCount, 'is_capped' => false];
     }
 }

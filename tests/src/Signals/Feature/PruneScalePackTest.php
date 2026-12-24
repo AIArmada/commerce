@@ -28,14 +28,18 @@ function prunePackProperty(string $slug): TrackedProperty
     ]);
 }
 
-it('creates the P0 scale pack additive indexes', function (): void {
+it('creates the scale pack indexes in the base migrations', function (): void {
     $projectionTable = (string) config('signals.database.tables.projection_work', 'signal_projection_work');
     $eventsTable = (string) config('signals.database.tables.events', 'signal_events');
     $inboxTable = (string) config('signals.database.tables.inbox', 'signal_inbox');
 
     expect(Schema::hasIndex($projectionTable, 'signal_projection_work_prop_occurred_idx'))->toBeTrue()
+        ->and(Schema::hasIndex($projectionTable, 'signal_projection_work_prop_session_idx'))->toBeTrue()
         ->and(Schema::hasIndex($eventsTable, 'signal_events_non_anonymized_idx'))->toBeTrue()
-        ->and(Schema::hasIndex($inboxTable, 'signal_inbox_processed_discarded_idx'))->toBeTrue();
+        ->and(Schema::hasIndex($inboxTable, 'signal_inbox_processed_discarded_idx'))->toBeTrue()
+        ->and(Schema::hasIndex($inboxTable, 'signal_inbox_quarantined_idx'))->toBeTrue()
+        ->and(Schema::hasIndex($inboxTable, 'signal_inbox_owner_processed_idx'))->toBeTrue()
+        ->and(Schema::hasIndex($inboxTable, 'signal_inbox_processed_idx'))->toBeFalse();
 });
 
 it('splits inbox retention for processed and discarded receipts while keeping quarantined receipts on events retention', function (): void {
@@ -47,8 +51,11 @@ it('splits inbox retention for processed and discarded receipts while keeping qu
 
     expect(RetentionPolicy::inboxProcessedDays($property->owner_type, $property->owner_id, $property->settings))->toBe(14);
 
+    expect(RetentionPolicy::inboxProcessedDays(null, null, ['retention' => ['inbox_processed' => 3, 'events' => 90]]))->toBe(3);
+
     config()->set('signals.retention.days.inbox_processed', 120);
-    expect(RetentionPolicy::inboxProcessedDays($property->owner_type, $property->owner_id, $property->settings))->toBe(90);
+    expect(fn () => RetentionPolicy::inboxProcessedDays($property->owner_type, $property->owner_id, $property->settings))
+        ->toThrow(InvalidArgumentException::class);
 
     config()->set('signals.retention.days.inbox_processed', 14);
 
@@ -72,9 +79,9 @@ it('splits inbox retention for processed and discarded receipts while keeping qu
     $midQuarantined = $makeReceipt('quarantined', 20, 'split-quarantined-mid');
     $oldQuarantined = $makeReceipt('quarantined', 100, 'split-quarantined-old');
 
-    $result = app(PruneSignalTelemetry::class)->runDrain(
+    $result = app(PruneSignalTelemetry::class)->run(
         batchSize: 100,
-        maxSeconds: 0,
+        deadlineNs: null,
         maxBatches: 0,
         sleepMs: 0,
         onlyStages: ['inbox'],
@@ -157,9 +164,9 @@ it('batches anonymization into set-based updates writing each event row once wit
 
     DB::flushQueryLog();
     DB::enableQueryLog();
-    $result = app(PruneSignalTelemetry::class)->runDrain(
+    $result = app(PruneSignalTelemetry::class)->run(
         batchSize: 500,
-        maxSeconds: 0,
+        deadlineNs: null,
         maxBatches: 0,
         sleepMs: 0,
         onlyStages: ['anonymize'],
@@ -212,7 +219,6 @@ it('supports drain mode flags, max_batches, stage filtering, and json output', f
 
     $this->artisan('signals:prune', [
         '--batch' => 2,
-        '--until-empty' => true,
         '--max-batches' => 1,
         '--sleep-ms' => 0,
         '--only' => 'events',
@@ -224,7 +230,6 @@ it('supports drain mode flags, max_batches, stage filtering, and json output', f
 
     $this->artisan('signals:prune', [
         '--batch' => 10,
-        '--until-empty' => true,
         '--sleep-ms' => 0,
         '--only' => 'events',
         '--json' => true,
@@ -253,9 +258,9 @@ it('round-robins multiple properties and advances raw_pruned_before once per pro
 
     DB::flushQueryLog();
     DB::enableQueryLog();
-    $result = app(PruneSignalTelemetry::class)->runDrain(
+    $result = app(PruneSignalTelemetry::class)->run(
         batchSize: 1,
-        maxSeconds: 0,
+        deadlineNs: null,
         maxBatches: 0,
         sleepMs: 0,
         onlyStages: ['events'],
@@ -298,9 +303,9 @@ it('invalidates exports once per property across multiple drain batches and reje
     $invalidations->shouldReceive('invalidate')->once()->with($property->id);
     app()->instance(InvalidatePropertyExports::class, $invalidations);
 
-    $result = app(PruneSignalTelemetry::class)->runDrain(
+    $result = app(PruneSignalTelemetry::class)->run(
         batchSize: 1,
-        maxSeconds: 0,
+        deadlineNs: null,
         maxBatches: 0,
         sleepMs: 0,
         onlyStages: ['anonymize'],
@@ -311,4 +316,156 @@ it('invalidates exports once per property across multiple drain batches and reje
 
     $this->artisan('signals:prune', ['--only' => 'bogus_stage'])
         ->assertFailed();
+});
+
+it('prunes sessions orphaned by the events drain within the same run', function (): void {
+    config()->set('signals.retention.days.events', 90);
+    config()->set('signals.retention.days.sessions', 180);
+    config()->set('signals.retention.days.anonymize_raw', null);
+
+    $property = prunePackProperty('orphan-sessions');
+    $token = app(ManageSignalConsent::class)->grant($property->id, 'orphan-sub', ['analytics'], CarbonImmutable::now()->addDay());
+    $started = CarbonImmutable::now()->subDays(200);
+
+    for ($i = 0; $i < 2; $i++) {
+        app(IngestSignalEvent::class)->handle($property, [
+            'event_name' => 'page_view',
+            'consent_token' => $token,
+            'session_identifier' => 'sess-orphan',
+            'session_started_at' => $started->toIso8601String(),
+            'idempotency_key' => 'orphan-' . $i,
+            'occurred_at' => $started->addMinutes($i)->toIso8601String(),
+        ], trusted: false);
+    }
+
+    app(ProcessSignalProjections::class)->run();
+
+    $result = app(PruneSignalTelemetry::class)->run(
+        batchSize: 1,
+        deadlineNs: null,
+        maxBatches: 0,
+        sleepMs: 0,
+        onlyStages: ['events', 'sessions'],
+    );
+
+    expect($result['counts']['events'] ?? 0)->toBe(2)
+        ->and($result['counts']['sessions'] ?? 0)->toBe(1)
+        ->and($result['has_more'])->toBeFalse()
+        ->and(SignalEvent::query()->where('tracked_property_id', $property->id)->count())->toBe(0)
+        ->and(\AIArmada\Signals\Features\Ingestion\Models\SignalSession::query()->where('tracked_property_id', $property->id)->count())->toBe(0);
+});
+
+it('anonymizes events whose properties strip entirely to null via the batched update', function (): void {
+    config()->set('signals.retention.days.events', 90);
+    config()->set('signals.retention.days.sessions', 180);
+    config()->set('signals.retention.days.anonymize_raw', 30);
+
+    $property = prunePackProperty('strip-null');
+    $token = app(ManageSignalConsent::class)->grant($property->id, 'strip-null-sub', ['analytics', 'marketing'], CarbonImmutable::now()->addDay());
+    $old = CarbonImmutable::now()->subDays(45);
+
+    $event = app(IngestSignalEvent::class)->handle($property, [
+        'event_name' => 'custom.test_strip_only',
+        'consent_token' => $token,
+        'session_identifier' => 'sess-strip-null',
+        'idempotency_key' => 'strip-null-1',
+        'occurred_at' => $old->toIso8601String(),
+        'utm_source' => 'newsletter',
+        'properties' => ['affiliate_code' => 'AFFX'],
+    ], trusted: false);
+
+    app(ProcessSignalProjections::class)->run();
+    app(PruneSignalTelemetry::class)->run(batchSize: 500, deadlineNs: null, onlyStages: ['anonymize']);
+
+    $stored = SignalEvent::query()->whereKey($event->id)->sole();
+    expect($stored->consent_basis)->toBe(ConsentBasis::Anonymized->value)
+        ->and($stored->properties)->toBeNull()
+        ->and($stored->property_types)->toBeNull();
+});
+
+it('scopes batched anonymization to the owning property rows', function (): void {
+    config()->set('signals.retention.days.events', 90);
+    config()->set('signals.retention.days.sessions', 180);
+    config()->set('signals.retention.days.anonymize_raw', 30);
+
+    $oldProperty = prunePackProperty('anon-scope-old');
+    $freshProperty = prunePackProperty('anon-scope-fresh');
+    $now = CarbonImmutable::now();
+
+    $ingest = static function (TrackedProperty $property, string $subject, CarbonImmutable $at, string $key) use ($now): SignalEvent {
+        $token = app(ManageSignalConsent::class)->grant($property->id, $subject, ['analytics', 'marketing'], $now->addDay());
+
+        return app(IngestSignalEvent::class)->handle($property, [
+            'event_name' => 'custom.test_scope',
+            'consent_token' => $token,
+            'session_identifier' => 'sess-' . $key,
+            'idempotency_key' => $key,
+            'occurred_at' => $at->toIso8601String(),
+            'utm_source' => 'newsletter',
+            'properties' => ['title' => 'Keep', 'affiliate_code' => 'AFF1'],
+        ], trusted: false);
+    };
+
+    $oldEvent = $ingest($oldProperty, 'scope-old-sub', $now->subDays(45), 'scope-old-1');
+    $freshEvent = $ingest($freshProperty, 'scope-fresh-sub', $now->subDays(5), 'scope-fresh-1');
+
+    app(ProcessSignalProjections::class)->run();
+    app(PruneSignalTelemetry::class)->run(batchSize: 500, deadlineNs: null, onlyStages: ['anonymize']);
+
+    expect(SignalEvent::query()->whereKey($oldEvent->id)->sole()->consent_basis)->toBe(ConsentBasis::Anonymized->value)
+        ->and(SignalEvent::query()->whereKey($freshEvent->id)->sole()->consent_basis)->toBe(ConsentBasis::Consent->value)
+        ->and(SignalEvent::query()->whereKey($freshEvent->id)->sole()->properties)->toBe(['title' => 'Keep', 'affiliate_code' => 'AFF1']);
+});
+
+it('invalidates exports once even when invalidation throws during drain', function (): void {
+    config()->set('signals.retention.days.events', 90);
+    config()->set('signals.retention.days.sessions', 180);
+    config()->set('signals.retention.days.anonymize_raw', 30);
+
+    $property = prunePackProperty('invalidate-throws');
+    $token = app(ManageSignalConsent::class)->grant($property->id, 'invalidate-sub', ['analytics'], CarbonImmutable::now()->addDay());
+
+    app(IngestSignalEvent::class)->handle($property, [
+        'event_name' => 'page_view',
+        'consent_token' => $token,
+        'session_identifier' => 'sess-invalidate',
+        'idempotency_key' => 'invalidate-1',
+        'occurred_at' => CarbonImmutable::now()->subDays(45)->toIso8601String(),
+    ], trusted: false);
+
+    app(ProcessSignalProjections::class)->run();
+
+    $invalidations = Mockery::mock(InvalidatePropertyExports::class);
+    $invalidations->shouldReceive('invalidate')->once()->with($property->id)->andThrow(new RuntimeException('boom'));
+    app()->instance(InvalidatePropertyExports::class, $invalidations);
+
+    expect(fn () => app(PruneSignalTelemetry::class)->run(batchSize: 500, deadlineNs: null, onlyStages: ['anonymize']))
+        ->toThrow(RuntimeException::class);
+});
+
+it('resolves prune batch and sleep defaults from config when options are omitted', function (): void {
+    config()->set('signals.retention.prune.batch_size', 2);
+    config()->set('signals.retention.prune.sleep_ms', 0);
+
+    $property = prunePackProperty('config-defaults');
+    $old = CarbonImmutable::now()->subDays(120);
+
+    for ($i = 0; $i < 5; $i++) {
+        SignalEvent::query()->create([
+            'tracked_property_id' => $property->id,
+            'consent_basis' => 'anonymous',
+            'event_name' => 'page_view',
+            'event_category' => 'page_view',
+            'occurred_at' => $old->addMinutes($i),
+        ]);
+    }
+
+    $this->artisan('signals:prune', [
+        '--max-batches' => 1,
+        '--only' => 'events',
+        '--json' => true,
+    ])->assertSuccessful()
+        ->expectsOutputToContain('"has_more":true');
+
+    expect(SignalEvent::query()->where('tracked_property_id', $property->id)->count())->toBe(3);
 });

@@ -76,9 +76,9 @@
   var engagementEnabled = script.dataset.enableEngagement === 'true';
   var heartbeatIntervalMs = (function () {
     var raw = script.dataset.engagementHeartbeatIntervalMs;
-    if (raw === undefined || raw === '') return 15000;
+    if (raw === undefined || raw === '') return 60000;
     var parsed = Number(raw);
-    if (!Number.isFinite(parsed)) return 15000;
+    if (!Number.isFinite(parsed)) return 60000;
     parsed = Math.floor(parsed);
     if (parsed === 0) return 0;
     return Math.max(5000, Math.min(300000, parsed));
@@ -117,15 +117,15 @@
   }());
   var transportFlushIntervalMs = (function () {
     var raw = script.dataset.transportFlushIntervalMs;
-    if (raw === undefined || raw === '') return 500;
+    if (raw === undefined || raw === '') return 5000;
     var parsed = Number(raw);
-    return Number.isFinite(parsed) ? Math.max(500, Math.min(30000, Math.floor(parsed))) : 500;
+    return Number.isFinite(parsed) ? Math.max(500, Math.min(30000, Math.floor(parsed))) : 5000;
   }());
   var transportMaxBatchSize = (function () {
     var raw = script.dataset.transportMaxBatchSize;
-    if (raw === undefined || raw === '') return 20;
+    if (raw === undefined || raw === '') return 50;
     var parsed = Number(raw);
-    return Number.isFinite(parsed) ? Math.max(1, Math.min(100, Math.floor(parsed))) : 20;
+    return Number.isFinite(parsed) ? Math.max(1, Math.min(100, Math.floor(parsed))) : 50;
   }());
   var samplingRates = (function () {
     var raw = script.dataset.samplingRates;
@@ -146,39 +146,6 @@
       return null;
     }
   }());
-  function fnv1a32(value) {
-    var hash = 0x811c9dc5;
-    for (var i = 0; i < value.length; i++) {
-      hash ^= value.charCodeAt(i);
-      hash = Math.imul(hash, 0x01000193);
-    }
-    return hash >>> 0;
-  }
-  function matchesSamplingPrefix(eventName, prefix) {
-    if (eventName === prefix || eventName.indexOf(prefix) === 0) return true;
-    var stripped = eventName.indexOf('custom.') === 0 ? eventName.slice(7) : eventName;
-    if (stripped === prefix || stripped.indexOf(prefix) === 0) return true;
-    if (prefix.indexOf('.') === -1) {
-      var segments = eventName.split('.');
-      for (var i = 0; i < segments.length; i++) {
-        if (segments[i] === prefix || segments[i].indexOf(prefix + '_') === 0) return true;
-      }
-    }
-    return false;
-  }
-  function shouldSampleEvent(data) {
-    if (!samplingRates || !data || typeof data.event_name !== 'string') return true;
-    for (var i = 0; i < samplingRates.length; i++) {
-      var prefix = samplingRates[i][0];
-      var rate = samplingRates[i][1];
-      if (!matchesSamplingPrefix(data.event_name, prefix)) continue;
-      if (rate >= 1) return true;
-      if (rate <= 0) return false;
-      var bucket = fnv1a32(String(sessionId || '') + ':' + prefix) / 4294967296;
-      return bucket < rate;
-    }
-    return true;
-  }
   var heatmapsEnabled = heatmapsAvailable && script.dataset.enableHeatmaps === 'true' && !isGpcSuppressed('experience_recording');
   var heartbeatTimer = null;
   var scrollListening = false;
@@ -329,6 +296,8 @@
       endpoint: batchEndpoint,
       flushIntervalMs: transportFlushIntervalMs,
       maxBatchSize: transportMaxBatchSize,
+      samplingRates: samplingRates,
+      samplingIdentity: function () { return anonymousId || externalId || sessionId || ''; },
       fetch: window.fetch.bind(window),
       now: Date.now,
       schedule: window.setTimeout.bind(window),
@@ -485,7 +454,7 @@
   });
 
   function track(data) {
-    if (enabled && shouldSampleEvent(data)) transport.enqueue(data);
+    if (enabled) transport.enqueue(data);
   }
 
   if (!identifyEndpoint) {
@@ -1432,7 +1401,6 @@
       var data = Object.assign(currentTrackingContext(), {
         event_name: name, event_category: 'custom', properties: properties || {}
       });
-      if (!shouldSampleEvent(data)) return false;
       return transport.enqueue(data);
     },
     updateConsent: function (detail) {

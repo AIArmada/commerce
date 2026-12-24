@@ -413,8 +413,8 @@ final readonly class PrepareSignalEvent
 
     public static function resolveHeartbeatIntervalMs(): int
     {
-        $raw = config('signals.integrations.browser.engagement.heartbeat_interval_ms', 15000);
-        $value = is_int($raw) ? $raw : (is_numeric($raw) ? (int) $raw : 15000);
+        $raw = config('signals.integrations.browser.engagement.heartbeat_interval_ms', 60000);
+        $value = is_int($raw) ? $raw : (is_numeric($raw) ? (int) $raw : 60000);
 
         if ($value === 0) {
             return 0;

@@ -85,11 +85,9 @@ final class SignalsTrackerRenderer implements TrackerMarkup
         $maxActiveDurationMs = PrepareSignalEvent::resolveMaxActiveDurationMs();
         $scrollThresholds = $this->resolveScrollThresholds();
         $maxTrackedElements = $this->resolveClampedInt('signals.integrations.browser.engagement.max_tracked_elements', 100, 1, 1000);
-        $flushIntervalMs = $this->resolveClampedInt('signals.integrations.browser.transport.flush_interval_ms', 500, 500, 30000);
+        $flushIntervalMs = $this->resolveClampedInt('signals.integrations.browser.transport.flush_interval_ms', 5000, 500, 30000);
         $ingestionMaxEvents = $this->resolveClampedInt('signals.ingestion.batch.max_events', 100, 1, 1000);
-        $maxBatchSize = min($this->resolveClampedInt('signals.integrations.browser.transport.max_batch_size', 20, 1, 100), $ingestionMaxEvents);
-        $samplingStrategy = config('signals.integrations.browser.sampling.strategy', 'session');
-        $samplingStrategy = is_string($samplingStrategy) && $samplingStrategy !== '' ? $samplingStrategy : 'session';
+        $maxBatchSize = min($this->resolveClampedInt('signals.integrations.browser.transport.max_batch_size', 50, 1, 100), $ingestionMaxEvents);
         $samplingRates = $this->resolveSamplingRates();
         $attributes = [
             'defer' => true,
@@ -119,7 +117,6 @@ final class SignalsTrackerRenderer implements TrackerMarkup
             'data-engagement-friction' => config('signals.integrations.browser.engagement.friction', true) ? 'true' : 'false',
             'data-transport-flush-interval-ms' => (string) $flushIntervalMs,
             'data-transport-max-batch-size' => (string) $maxBatchSize,
-            'data-sampling-strategy' => $samplingRates === [] ? null : $samplingStrategy,
             'data-sampling-rates' => $samplingRates === [] ? null : $this->jsonEncode($samplingRates),
             'data-enable-heatmaps' => $heatmapsAvailable && $this->consent->allows($trackedProperty->id, SignalPurpose::ExperienceRecording) ? 'true' : 'false',
             'data-enable-performance' => config('signals.integrations.browser.performance.enabled', false) ? 'true' : 'false',

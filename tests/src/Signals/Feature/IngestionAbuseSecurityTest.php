@@ -127,7 +127,7 @@ it('does not treat a forged origin as browser authentication', function (): void
 
 it('rate limits browser ingestion by property key and client address', function (): void {
     createSecureSignalsProperty($this, 'browser-rate-key');
-    config()->set('signals.ingestion.browser.rate_limit_per_minute', 1);
+    config()->set('signals.ingestion.browser.actor_rate_limit_per_minute', 1);
 
     $payload = [
         'write_key' => 'browser-rate-key',
@@ -140,7 +140,8 @@ it('rate limits browser ingestion by property key and client address', function 
 
 it('applies the property limit across distinct client addresses', function (): void {
     createSecureSignalsProperty($this, 'browser-property-rate-key');
-    config()->set('signals.ingestion.browser.rate_limit_per_minute', 100);
+    config()->set('signals.ingestion.browser.actor_rate_limit_per_minute', 100);
+    config()->set('signals.ingestion.browser.ip_ceiling_per_minute', 100);
     config()->set('signals.ingestion.browser.property_rate_limit_per_minute', 1);
 
     $payload = [

@@ -663,7 +663,7 @@ it('prunes expired telemetry concurrently with consent withdrawal without deadlo
             ->and(SignalReportExport::query()->forOwner()->whereKey($exportId)->value('status'))->toBe('ready');
 
         $results = EngineRace::run([
-            'prune' => static fn (): int => app(PruneSignalTelemetry::class)->run(),
+            'prune' => static fn (): int => app(PruneSignalTelemetry::class)->run()['total'],
             'withdraw' => static function () use ($propertyId, $activeSubject): bool {
                 app(ManageSignalConsent::class)->withdraw($propertyId, $activeSubject);
 

@@ -51,43 +51,26 @@ final readonly class PruneSignalTelemetry
         private SignalEventPropertyTypeInferrer $propertyTypeInferrer,
     ) {}
 
-    public function run(int $limit = 500): int
-    {
-        $limit = $this->clampBatchSize($limit);
-        $now = CarbonImmutable::now();
-        $count = 0;
-
-        foreach (TrackedProperty::query()->forOwner()->lazyById(100) as $property) {
-            $count += $this->pruneProperty($property, $now, $limit);
-        }
-
-        $owner = OwnerContext::resolve();
-
-        return $count + $this->alerts->prune(
-            null,
-            $now->subDays(RetentionPolicy::days('logs', $owner?->getMorphClass(), $owner === null ? null : (string) $owner->getKey())),
-            $now->subDays(RetentionPolicy::days('deliveries', $owner?->getMorphClass(), $owner === null ? null : (string) $owner->getKey())),
-            $limit,
-        );
-    }
-
     /**
+     * Drain every enabled stage in bounded batches until no eligible work
+     * remains, the batch budget is exhausted, or the deadline passes.
+     * $deadlineNs is an absolute hrtime(true) nanosecond deadline (null =
+     * unlimited); $maxBatches = 0 means unlimited batches.
+     *
      * @param  list<string>|null  $onlyStages
-     * @return array{counts: array<string, int>, batches: int, has_more: bool, elapsed_ms: float}
+     * @return array{counts: array<string, int>, total: int, batches: int, has_more: bool, elapsed_ms: float}
      */
-    public function runDrain(
+    public function run(
         int $batchSize = 1000,
-        int $maxSeconds = 0,
+        ?int $deadlineNs = null,
         int $maxBatches = 0,
         int $sleepMs = 25,
         ?array $onlyStages = null,
     ): array {
         $startedAt = hrtime(true);
         $batchSize = $this->clampBatchSize($batchSize);
-        $maxSeconds = max(0, $maxSeconds);
         $maxBatches = max(0, $maxBatches);
         $sleepMs = max(0, $sleepMs);
-        $deadlineNs = $maxSeconds > 0 ? $startedAt + ($maxSeconds * 1_000_000_000) : null;
         $enabledStages = $this->normalizeStages($onlyStages);
 
         /** @var array<string, int> $counts */
@@ -111,8 +94,8 @@ final readonly class PruneSignalTelemetry
         $needsExportInvalidation = [];
         /** @var array<string, array<string, CarbonImmutable>> $rawCutoffsByProperty */
         $rawCutoffsByProperty = [];
-        /** @var array<string, bool> $rawWatermarkAttempted */
-        $rawWatermarkAttempted = [];
+        /** @var array<string, bool> $eventsDrainedByProperty */
+        $eventsDrainedByProperty = [];
         /** @var array<string, bool> $propertyDone */
         $propertyDone = [];
 
@@ -157,7 +140,7 @@ final readonly class PruneSignalTelemetry
                         $batchSize,
                         $hasStage,
                         $rawCutoffsByProperty,
-                        $rawWatermarkAttempted,
+                        $eventsDrainedByProperty,
                         $needsExportInvalidation,
                     );
 
@@ -192,6 +175,7 @@ final readonly class PruneSignalTelemetry
 
         return [
             'counts' => $counts,
+            'total' => array_sum($counts),
             'batches' => $batches,
             'has_more' => $hasMore,
             'elapsed_ms' => round((hrtime(true) - $startedAt) / 1_000_000, 3),
@@ -292,7 +276,7 @@ final readonly class PruneSignalTelemetry
     /**
      * @param  array<string, true>  $hasStage
      * @param  array<string, array<string, CarbonImmutable>>  $rawCutoffsByProperty
-     * @param  array<string, bool>  $rawWatermarkAttempted
+     * @param  array<string, bool>  $eventsDrainedByProperty
      * @param  array<string, bool>  $needsExportInvalidation
      * @return array<string, int>
      */
@@ -302,7 +286,7 @@ final readonly class PruneSignalTelemetry
         int $limit,
         array $hasStage,
         array &$rawCutoffsByProperty,
-        array &$rawWatermarkAttempted,
+        array &$eventsDrainedByProperty,
         array &$needsExportInvalidation,
     ): array {
         $cutoff = fn (string $kind): CarbonImmutable => $now->subDays(RetentionPolicy::days($kind, $property->owner_type, $property->owner_id, $property->settings));
@@ -351,12 +335,40 @@ final readonly class PruneSignalTelemetry
         }
 
         if ($rawKinds !== []) {
-            if (! ($rawWatermarkAttempted[$property->id] ?? false)) {
-                $rawWatermarkAttempted[$property->id] = true;
-                $rawCutoffsByProperty[$property->id] = $this->advanceRawWatermark($property, $cutoff, $rawKinds);
+            $eligibleCutoffs = $rawCutoffsByProperty[$property->id] ?? [];
+
+            if (! ($eventsDrainedByProperty[$property->id] ?? false)
+                && in_array('events', $rawKinds, true)
+                && ! isset($eligibleCutoffs['events'])
+                && ! SignalEvent::query()->forOwner()
+                    ->where('tracked_property_id', $property->id)
+                    ->where('occurred_at', '<', $cutoff('events'))
+                    ->exists()) {
+                $eventsDrainedByProperty[$property->id] = true;
             }
 
-            $eligibleCutoffs = $rawCutoffsByProperty[$property->id] ?? [];
+            $attemptKinds = [];
+
+            foreach ($rawKinds as $kind) {
+                if (isset($eligibleCutoffs[$kind])) {
+                    continue;
+                }
+
+                if ($kind === 'sessions'
+                    && in_array('events', $rawKinds, true)
+                    && ! ($eventsDrainedByProperty[$property->id] ?? false)) {
+                    continue;
+                }
+
+                $attemptKinds[] = $kind;
+            }
+
+            if ($attemptKinds !== []) {
+                $eligibleCutoffs = [
+                    ...$eligibleCutoffs,
+                    ...$this->advanceRawWatermark($property, $cutoff, $attemptKinds),
+                ];
+            }
 
             if ($eligibleCutoffs !== []) {
                 $rawCounts = $this->deleteExpiredRawBatch($property, $eligibleCutoffs, $limit);
@@ -364,7 +376,26 @@ final readonly class PruneSignalTelemetry
                 foreach ($rawCounts as $kind => $delta) {
                     $counts[$kind] = $delta;
                 }
+
+                if (($rawCounts['events'] ?? null) === 0) {
+                    $eventsDrainedByProperty[$property->id] = true;
+
+                    if (in_array('sessions', $rawKinds, true) && ! isset($eligibleCutoffs['sessions'])) {
+                        $sessionCutoffs = $this->advanceRawWatermark($property, $cutoff, ['sessions']);
+
+                        if ($sessionCutoffs !== []) {
+                            $eligibleCutoffs = [...$eligibleCutoffs, ...$sessionCutoffs];
+                            $sessionCounts = $this->deleteExpiredRawBatch($property, $sessionCutoffs, $limit);
+
+                            foreach ($sessionCounts as $kind => $delta) {
+                                $counts[$kind] = $delta;
+                            }
+                        }
+                    }
+                }
             }
+
+            $rawCutoffsByProperty[$property->id] = $eligibleCutoffs;
         }
 
         if (isset($hasStage['rollups'])) {
@@ -376,41 +407,6 @@ final readonly class PruneSignalTelemetry
         }
 
         return $counts;
-    }
-
-    private function pruneProperty(TrackedProperty $property, CarbonImmutable $now, int $limit): int
-    {
-        $cutoff = fn (string $kind): CarbonImmutable => $now->subDays(RetentionPolicy::days($kind, $property->owner_type, $property->owner_id, $property->settings));
-        $inboxProcessedCutoff = $now->subDays(RetentionPolicy::inboxProcessedDays($property->owner_type, $property->owner_id, $property->settings));
-        $ipDays = RetentionPolicy::nullableDays('ip', $property->owner_type, $property->owner_id, $property->settings);
-        $anonymizeRawDays = RetentionPolicy::anonymizeRawDays($property->owner_type, $property->owner_id, $property->settings);
-        $allStages = array_fill_keys(self::STAGES, true);
-
-        $metaCounts = $this->runMetadataBatch($property, $cutoff, $inboxProcessedCutoff, $ipDays, $limit, $now, $allStages);
-        $count = ($metaCounts['consents'] ?? 0)
-            + ($metaCounts['identities'] ?? 0)
-            + ($metaCounts['geo'] ?? 0)
-            + ($metaCounts['ip'] ?? 0)
-            + ($metaCounts['consent_audit'] ?? 0);
-
-        if (($metaCounts['consents'] ?? 0) > 0) {
-            $this->exports->invalidate($property->id);
-        }
-
-        if ($anonymizeRawDays !== null) {
-            $count += $this->anonymizeExpiredRaw($property, $now->subDays($anonymizeRawDays), $limit, invalidateExports: true);
-        }
-
-        $eligibleCutoffs = $this->advanceRawWatermark($property, $cutoff, ['events', 'sessions']);
-
-        if ($eligibleCutoffs !== []) {
-            $rawCounts = $this->deleteExpiredRawBatch($property, $eligibleCutoffs, $limit);
-            $count += ($rawCounts['events'] ?? 0) + ($rawCounts['sessions'] ?? 0);
-        }
-
-        return $count
-            + $this->rollups->prune($property->id, $cutoff('rollups')->setTimezone($property->timezone), $limit)
-            + $this->alerts->prune($property->id, $cutoff('logs'), $cutoff('deliveries'), $limit);
     }
 
     /**
@@ -578,6 +574,7 @@ final readonly class PruneSignalTelemetry
 
             if ($sessionIds->isNotEmpty()) {
                 $count += SignalSession::query()->forOwner()
+                    ->where('tracked_property_id', $locked->id)
                     ->whereIn('id', $sessionIds)
                     ->toBase()
                     ->update([
@@ -672,6 +669,7 @@ final readonly class PruneSignalTelemetry
 
                 if ($experienceIds !== []) {
                     $count += SignalEvent::query()->forOwner()
+                        ->where('tracked_property_id', $locked->id)
                         ->whereIn('id', $experienceIds)
                         ->toBase()
                         ->update([
@@ -687,6 +685,7 @@ final readonly class PruneSignalTelemetry
 
                 if ($unchangedIds !== []) {
                     $count += SignalEvent::query()->forOwner()
+                        ->where('tracked_property_id', $locked->id)
                         ->whereIn('id', $unchangedIds)
                         ->toBase()
                         ->update($commonEventUpdates);

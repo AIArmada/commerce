@@ -39,11 +39,11 @@ final class RetentionPolicy
     /** @param array<string, mixed>|null $settings */
     public static function inboxProcessedDays(?string $ownerType, ?string $ownerId, ?array $settings = null): int
     {
+        $inboxDays = self::days('inbox_processed', $ownerType, $ownerId, $settings);
         $eventsDays = self::days('events', $ownerType, $ownerId, $settings);
-        $inboxDays = self::nullableDays('inbox_processed', $ownerType, $ownerId, $settings);
 
-        if ($inboxDays === null || $inboxDays > $eventsDays) {
-            return $eventsDays;
+        if ($inboxDays > $eventsDays) {
+            throw new InvalidArgumentException('Signals retention.days.inbox_processed must be less than or equal to events.');
         }
 
         return $inboxDays;

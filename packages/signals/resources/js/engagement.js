@@ -219,7 +219,7 @@ export function createSignalsEngagement(options) {
       });
     }, { threshold: 0.5 });
   }
-  if ((impressionsEnabled || formsEnabled) && typeof MutationObserver === 'function') {
+  if ((impressionsEnabled || formsEnabled || frictionEnabled) && typeof MutationObserver === 'function') {
     mutations = new MutationObserver(function (records) {
       revision++;
       var queued = false;

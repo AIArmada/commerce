@@ -259,7 +259,7 @@ it('measures concurrent durable acceptance and reporting at daily arrival-rate p
 
             do {
                 $start = hrtime(true);
-                $removed += app(PruneSignalTelemetry::class)->run(500);
+                $removed += app(PruneSignalTelemetry::class)->run(500)['total'];
                 $latencies[] = (hrtime(true) - $start) / 1_000_000;
                 $passes++;
 

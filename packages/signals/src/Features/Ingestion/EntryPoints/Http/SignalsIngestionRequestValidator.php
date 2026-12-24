@@ -55,7 +55,7 @@ final class SignalsIngestionRequestValidator
         $this->assertBrowserRateLimits(
             clientIpHash: $clientIpHash,
             writeKey: $writeKey,
-            actorCounts: $this->isActorRateLimitStrategy() ? $this->extractActorCounts([$request->all()], $clientIpHash) : [],
+            actorCounts: $this->extractActorCounts([$request->all()], $clientIpHash),
         );
     }
 
@@ -76,8 +76,8 @@ final class SignalsIngestionRequestValidator
         }
     }
 
-    /** @param list<mixed>|null $events */
-    public function assertBatchEnvelope(Request $request, string $writeKey, int $eventCount, bool $trusted, ?array $events = null): void
+    /** @param array<int, mixed> $events Validated batch events (the same list the caller will process). */
+    public function assertBatchEnvelope(Request $request, string $writeKey, array $events, bool $trusted): void
     {
         $this->assertWriteKeyNotInQueryString($request);
 
@@ -91,6 +91,7 @@ final class SignalsIngestionRequestValidator
             throw ValidationException::withMessages(['payload' => 'Signals batch exceeds its byte limit.']);
         }
 
+        $eventCount = count($events);
         $clientIpHash = $this->clientIpHash($request);
 
         if ($trusted) {
@@ -100,17 +101,10 @@ final class SignalsIngestionRequestValidator
             return;
         }
 
-        $batchEvents = $events;
-
-        if ($batchEvents === null && $this->isActorRateLimitStrategy()) {
-            $inputEvents = $request->input('events');
-            $batchEvents = is_array($inputEvents) && array_is_list($inputEvents) ? $inputEvents : [];
-        }
-
         $this->assertBrowserRateLimits(
             clientIpHash: $clientIpHash,
             writeKey: $writeKey,
-            actorCounts: $this->isActorRateLimitStrategy() ? $this->extractActorCounts($batchEvents ?? [], $clientIpHash) : [],
+            actorCounts: $this->extractActorCounts($events, $clientIpHash),
             eventCount: $eventCount,
         );
     }
@@ -170,11 +164,6 @@ final class SignalsIngestionRequestValidator
         $this->payloadPolicy->assertStructure($request->all(), $boundary);
     }
 
-    private function isActorRateLimitStrategy(): bool
-    {
-        return config('signals.ingestion.browser.rate_limit_strategy', 'ip') === 'actor_with_ip_ceiling';
-    }
-
     private function clientIpHash(Request $request): string
     {
         return hash('sha256', HttpRequestSessionMetadata::resolveClientIpFromRequest($request) ?? 'unknown');
@@ -188,31 +177,20 @@ final class SignalsIngestionRequestValidator
         $writeKeyHash = hash('sha256', $writeKey);
         $propertyLimit = max(1, (int) config('signals.ingestion.browser.property_rate_limit_per_minute', 30000));
 
-        if ($this->isActorRateLimitStrategy()) {
-            // Spoofed actor identifiers only split their own bucket; the IP ceiling
-            // and property cap remain hard backstops.
-            $actorLimit = max(1, (int) config('signals.ingestion.browser.actor_rate_limit_per_minute', 240));
-            $ipCeiling = max(1, (int) config('signals.ingestion.browser.ip_ceiling_per_minute', 15000));
+        // Spoofed actor identifiers only split their own bucket; the IP ceiling
+        // and property cap remain hard backstops.
+        $actorLimit = max(1, (int) config('signals.ingestion.browser.actor_rate_limit_per_minute', 240));
+        $ipCeiling = max(1, (int) config('signals.ingestion.browser.ip_ceiling_per_minute', 15000));
 
-            foreach ($actorCounts as $actorHash => $weight) {
-                $this->assertRateLimit(
-                    key: 'signals:browser:actor:' . $writeKeyHash . ':' . $actorHash,
-                    attempts: $actorLimit,
-                    amount: $weight,
-                );
-            }
-
-            $this->assertRateLimit('signals:browser:ip:' . $clientIpHash, $ipCeiling, $eventCount);
-            $this->assertRateLimit('signals:browser:property:' . $writeKeyHash, $propertyLimit, $eventCount);
-
-            return;
+        foreach ($actorCounts as $actorHash => $weight) {
+            $this->assertRateLimit(
+                key: 'signals:browser:actor:' . $writeKeyHash . ':' . $actorHash,
+                attempts: $actorLimit,
+                amount: $weight,
+            );
         }
 
-        $this->assertRateLimit(
-            key: 'signals:browser:ip:' . $clientIpHash,
-            attempts: max(1, (int) config('signals.ingestion.browser.rate_limit_per_minute', 1200)),
-            amount: $eventCount,
-        );
+        $this->assertRateLimit('signals:browser:ip:' . $clientIpHash, $ipCeiling, $eventCount);
         $this->assertRateLimit('signals:browser:property:' . $writeKeyHash, $propertyLimit, $eventCount);
     }
 
@@ -229,7 +207,8 @@ final class SignalsIngestionRequestValidator
 
             if (is_array($event)) {
                 $actor = SignalIdentifier::normalize($event['session_identifier'] ?? null)
-                    ?? SignalIdentifier::normalize($event['anonymous_id'] ?? null);
+                    ?? SignalIdentifier::normalize($event['anonymous_id'] ?? null)
+                    ?? SignalIdentifier::normalize($event['external_id'] ?? null);
             }
 
             $actorHash = $actor !== null ? hash('sha256', $actor) : 'ip:' . $clientIpHash;

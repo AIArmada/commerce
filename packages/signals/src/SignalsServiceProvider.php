@@ -98,18 +98,15 @@ final class SignalsServiceProvider extends PackageServiceProvider
     private function registerIngestionRateLimiter(): void
     {
         RateLimiter::for('signals-collect', static function (Request $request): array {
-            $strategy = config('signals.ingestion.browser.rate_limit_strategy', 'ip');
-            $limit = $strategy === 'actor_with_ip_ceiling'
-                ? max(1, (int) config('signals.ingestion.browser.ip_ceiling_per_minute', 15000))
-                : max(1, (int) config('signals.ingestion.browser.rate_limit_per_minute', 1200));
+            $limit = max(1, (int) config('signals.ingestion.browser.ip_ceiling_per_minute', 15000));
             $propertyLimit = max(1, (int) config('signals.ingestion.browser.property_rate_limit_per_minute', 30000));
 
             $writeKey = $request->input('write_key');
             $writeKey = is_string($writeKey) ? $writeKey : '';
-            $clientIp = HttpRequestSessionMetadata::resolveClientIpFromRequest($request) ?? 'unknown';
+            $clientIpHash = hash('sha256', HttpRequestSessionMetadata::resolveClientIpFromRequest($request) ?? 'unknown');
 
             return [
-                Limit::perMinute($limit)->by('signals:collect:ip:' . $clientIp),
+                Limit::perMinute($limit)->by('signals:collect:ip:' . $clientIpHash),
                 Limit::perMinute($propertyLimit)->by('signals:collect:write-key:' . hash('sha256', $writeKey)),
             ];
         });

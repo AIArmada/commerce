@@ -254,7 +254,7 @@ return [
             'ip' => 30,
             'geo' => 30,
             'anonymize_raw' => null,
-            'inbox_processed' => null,
+            'inbox_processed' => 7,
             'events' => 90,
             'identities' => 180,
             'sessions' => 180,
@@ -384,17 +384,14 @@ return [
             'max_depth' => 4,
             'max_keys' => 64,
             'max_string_bytes' => 1024,
-            'rate_limit_per_minute' => 1200,
             'property_rate_limit_per_minute' => 30000,
-            // Rate-limit strategy:
-            // - 'ip' (default, legacy): per-IP event-weighted budget (rate_limit_per_minute) plus property cap.
-            // - 'actor_with_ip_ceiling': per-(property+actor) event-weighted budget (actor_rate_limit_per_minute);
-            //   the IP bucket becomes the NAT-safe ceiling (ip_ceiling_per_minute) and property cap stays unchanged.
+            // Browser rate limiting is per-actor with IP and property backstops:
+            // actor_rate_limit_per_minute is the per-(property+actor) event-weighted budget;
+            // ip_ceiling_per_minute is the coarse per-IP event ceiling (NAT-safe);
+            // spoofed actor identifiers only split their own bucket.
             // Interaction: the `throttle:signals-collect` middleware counts HTTP requests under `signals:collect:*`
-            // keys, whereas `SignalsIngestionRequestValidator` counts events under separate `signals:browser:*`
-            // keys so they never double-count the same bucket. In `actor_with_ip_ceiling` mode the middleware uses
-            // `ip_ceiling_per_minute` so NAT users are not blocked before the validator checks per-actor budgets.
-            'rate_limit_strategy' => 'ip',
+            // keys using ip_ceiling_per_minute as request ceiling, whereas
+            // `SignalsIngestionRequestValidator` counts events under separate `signals:browser:*` keys.
             'actor_rate_limit_per_minute' => 240,
             'ip_ceiling_per_minute' => 15000,
         ],
@@ -464,7 +461,7 @@ return [
             ],
             'engagement' => [
                 'enabled' => true,
-                'heartbeat_interval_ms' => 15000,
+                'heartbeat_interval_ms' => 60000,
                 'max_active_duration_ms' => 60000,
                 'scroll' => true,
                 'scroll_thresholds' => [25, 50, 75, 100],
@@ -476,11 +473,13 @@ return [
                 'friction' => true,
             ],
             'transport' => [
-                'flush_interval_ms' => 500,
-                'max_batch_size' => 20,
+                'flush_interval_ms' => 5000,
+                'max_batch_size' => 50,
             ],
+            // Deterministic per-visitor sampling: rates keys match an exact event
+            // name or a dot-namespaced prefix (e.g. 'custom.engagement.heatmap_scroll'
+            // or 'custom.engagement'); bucketing hashes the visitor identity.
             'sampling' => [
-                'strategy' => 'session',
                 'rates' => [],
             ],
             'heatmaps' => ['enabled' => false],
