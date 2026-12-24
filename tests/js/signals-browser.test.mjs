@@ -59,13 +59,15 @@ test('real Chromium exercises privacy-safe engagement, SPA navigation and withdr
         await page.click('#friction');
         await page.evaluate(() => { window.Signals.search(0); history.pushState({}, '', '/next'); });
         for (let attempt = 0; attempt < 50 && !events.some(event => event.event_name === 'page_view' && event.path === '/next'); attempt++) await delay(100);
-        await page.evaluate(() => window.Signals.formCompleted('signup'));
-        await page.evaluate(() => document.getElementById('status').focus());
-        await delay(50);
-        assert.equal(events.filter(event => event.event_name === 'custom.engagement.form_start').length, 1);
+        await page.evaluate(() => {
+            window.Signals.formCompleted('signup');
+            document.getElementById('status').focus();
+        });
         const expected = ['page_view', 'custom.engagement.impression', 'custom.engagement.form_start', 'custom.engagement.form_abandon', 'custom.engagement.form_complete', 'custom.engagement.search', 'custom.engagement.search_empty', 'custom.engagement.rage_click'];
         for (let attempt = 0; attempt < 50 && !expected.every(name => events.some(event => event.event_name === name)); attempt++) await delay(100);
         for (const name of expected) assert.ok(events.some(event => event.event_name === name), name);
+        assert.equal(events.filter(event => event.event_name === 'custom.engagement.form_start').length, 1);
+        assert.equal(events.filter(event => event.event_name === 'custom.engagement.form_abandon').length, 1);
         assert.ok(events.some(event => event.event_name === 'page_view' && event.path === '/next'));
         const browserVitals = await page.evaluate(() => {
             const navigation = performance.getEntriesByType('navigation')[0];
@@ -98,6 +100,8 @@ test('real Chromium exercises privacy-safe engagement, SPA navigation and withdr
         assert.equal(new Set(navigationEvents.map(event => event.properties.metric_name)).size, navigationEvents.length);
         await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
         await delay(100);
+        assert.equal(events.filter(event => event.event_name === 'custom.engagement.form_start').length, 1);
+        assert.equal(events.filter(event => event.event_name === 'custom.engagement.form_abandon').length, 1);
         assert.equal(events.filter(event => event.event_name === 'custom.performance.metric').length, navigationEvents.length);
         assert.ok(!JSON.stringify(events).includes('SECRET-'));
         assert.ok(!events.some(event => event.properties?.interaction_key === 'private'));

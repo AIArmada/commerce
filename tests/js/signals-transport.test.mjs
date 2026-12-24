@@ -644,37 +644,45 @@ test('engagement starts forms only for enabled real form fields', () => {
             if (options.disabled === true) element.disabled = true;
             if (Object.prototype.hasOwnProperty.call(options, 'form')) element.form = options.form;
             if (options.matchesDisabled) element.matches = selector => selector === ':disabled';
-            if (options.ancestorAriaDisabled) element.closest = selector => selector.includes('[aria-disabled="true"]') ? options.ancestorAriaDisabled : null;
-            if (options.privateSelector) element.closest = selector => selector.includes(options.privateSelector) ? element : null;
-            if (options.select) element.closest = selector => selector === 'select' ? options.select : null;
+            const closestForm = Object.prototype.hasOwnProperty.call(options, 'ancestorForm')
+                ? options.ancestorForm
+                : (Object.prototype.hasOwnProperty.call(options, 'form') ? options.form : null);
+            element.closest = selector => {
+                if (options.privateSelector && selector.includes(options.privateSelector)) return element;
+                if (options.ancestorAriaDisabled && selector.includes('[aria-disabled="true"]')) return options.ancestorAriaDisabled;
+                if (options.select && selector === 'select') return options.select;
+                if (closestForm && selector.includes('form[data-signal-form]')) return closestForm;
+                return null;
+            };
             return element;
         };
         const focus = target => documentEmitter.emit('focusin', { target });
         const starts = () => events.filter(event => event.name === 'custom.engagement.form_start').length;
 
+        const nonFieldForm = new FakeForm({ 'data-signal-form': 'non-fields' });
         const nonFields = [
-            makeField('p', { role: 'status', tabindex: '-1' }),
-            makeField('div', { role: 'alert', tabindex: '-1' }),
-            new FakeForm({ tabindex: '-1' }),
-            makeField('a', { href: '/privacy' }),
-            makeField('button', { type: 'button' }),
-            makeField('button', { type: 'submit' }),
-            makeField('div', { role: 'button' }),
-            makeField('input', { type: 'submit' }),
-            makeField('input', { type: 'button' }),
-            makeField('input', { type: 'reset' }),
-            makeField('input', { type: 'image' }),
-            makeField('input', { type: 'hidden' }),
-            makeField('input', { type: 'SUBMIT' }),
-            makeField('input', { disabled: '' }),
-            makeField('input', {}, { disabled: true }),
-            makeField('input', {}, { matchesDisabled: true }),
-            makeField('input', { 'aria-disabled': 'true' }),
-            makeField('input', {}, { ancestorAriaDisabled: new FakeElement('div') }),
-            makeField('button', { type: 'button', role: 'switch', 'aria-disabled': 'true' }),
-            makeField('input', {}, { privateSelector: 'data-signal-private' }),
-            makeField('div', { contenteditable: 'true' }, { privateSelector: 'contenteditable' }),
-            makeField('input', { type: 'password' }, { privateSelector: 'input[type="password"]' }),
+            makeField('p', { role: 'status', tabindex: '-1' }, { ancestorForm: nonFieldForm }),
+            makeField('div', { role: 'alert', tabindex: '-1' }, { ancestorForm: nonFieldForm }),
+            new FakeForm({ 'data-signal-form': 'self-form', tabindex: '-1' }),
+            makeField('a', { href: '/privacy' }, { ancestorForm: nonFieldForm }),
+            makeField('button', { type: 'button' }, { form: nonFieldForm }),
+            makeField('button', { type: 'submit' }, { form: nonFieldForm }),
+            makeField('div', { role: 'button' }, { ancestorForm: nonFieldForm }),
+            makeField('input', { type: 'submit' }, { form: nonFieldForm }),
+            makeField('input', { type: 'button' }, { form: nonFieldForm }),
+            makeField('input', { type: 'reset' }, { form: nonFieldForm }),
+            makeField('input', { type: 'image' }, { form: nonFieldForm }),
+            makeField('input', { type: 'hidden' }, { form: nonFieldForm }),
+            makeField('input', { type: 'SUBMIT' }, { form: nonFieldForm }),
+            makeField('input', { disabled: '' }, { form: nonFieldForm }),
+            makeField('input', {}, { form: nonFieldForm, disabled: true }),
+            makeField('input', {}, { form: nonFieldForm, matchesDisabled: true }),
+            makeField('input', { 'aria-disabled': 'true' }, { form: nonFieldForm }),
+            makeField('input', {}, { form: nonFieldForm, ancestorAriaDisabled: new FakeElement('div') }),
+            makeField('button', { type: 'button', role: 'switch', 'aria-disabled': 'true' }, { form: nonFieldForm }),
+            makeField('input', {}, { form: nonFieldForm, privateSelector: 'data-signal-private' }),
+            makeField('div', { contenteditable: 'true', role: 'textbox' }, { ancestorForm: nonFieldForm, privateSelector: 'contenteditable' }),
+            makeField('input', { type: 'password' }, { form: nonFieldForm, privateSelector: 'input[type="password"]' }),
         ];
         nonFields.forEach(focus);
         assert.equal(starts(), 0);
@@ -692,11 +700,12 @@ test('engagement starts forms only for enabled real form fields', () => {
             ['button', { type: 'button', role: 'switch' }],
             ['div', { role: 'textbox', tabindex: '0' }],
             ['div', { role: 'radio', tabindex: '-1' }],
-            ['div', { role: 'presentation textbox' }],
+            ['div', { role: 'custom-field textbox' }],
         ];
         allowed.forEach(([tag, attrs], index) => {
             const form = new FakeForm({ 'data-signal-form': 'allowed-' + index });
-            focus(makeField(tag, attrs, { form }));
+            const formAssociated = tag === 'input' || tag === 'select' || tag === 'textarea' || tag === 'button';
+            focus(makeField(tag, attrs, formAssociated ? { form } : { ancestorForm: form }));
             assert.equal(starts(), index + 1, tag + ' ' + JSON.stringify(attrs));
         });
 
@@ -724,7 +733,7 @@ test('engagement starts forms only for enabled real form fields', () => {
         assert.equal(starts(), 1);
         assert.equal(events.filter(event => event.name === 'custom.engagement.form_submit').length, 1);
         assert.equal(events.filter(event => event.name === 'custom.engagement.form_complete').length, 1);
-        focus(makeField('p', { role: 'status', tabindex: '-1' }));
+        focus(makeField('p', { role: 'status', tabindex: '-1' }, { ancestorForm: lifecycleForm }));
         assert.equal(starts(), 1);
         engagement.abandon();
         assert.equal(events.filter(event => event.name === 'custom.engagement.form_abandon').length, 0);
@@ -744,8 +753,8 @@ test('engagement starts forms only for enabled real form fields', () => {
         const untrackedForm = new FakeForm();
         focus(makeField('input', {}, { form: trackedForm }));
         assert.equal(starts(), 1);
-        focus(makeField('input', { form: 'other' }, { form: untrackedForm }));
-        focus(makeField('input', { form: 'missing' }, { form: null }));
+        focus(makeField('input', { form: 'other' }, { form: untrackedForm, ancestorForm: trackedForm }));
+        focus(makeField('input', { form: 'missing' }, { form: null, ancestorForm: trackedForm }));
         assert.equal(starts(), 1);
     } finally {
         for (const [name, value] of Object.entries(previous)) {
