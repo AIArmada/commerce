@@ -461,7 +461,7 @@ it('reads ingestion health with a single receipt aggregate and exact max process
 
     DB::flushQueryLog();
     DB::enableQueryLog();
-    $snapshot = app(ReadIngestionHealth::class)->snapshot($property->id);
+    $snapshot = app(ReadIngestionHealth::class)->snapshot($property->id, exact: true);
     $queries = array_values(array_filter(
         DB::getQueryLog(),
         static fn (array $entry): bool => str_contains((string) $entry['query'], 'signal_inbox') || str_contains((string) $entry['query'], 'signal_events'),
