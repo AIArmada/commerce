@@ -6,7 +6,7 @@ namespace AIArmada\Signals\Features\Ingestion\EntryPoints\Http;
 
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Support\BrowserPayloadPolicy;
-use AIArmada\Signals\Features\Ingestion\Support\HttpRequestSessionMetadata;
+use AIArmada\Signals\Support\Http\ClientIpResolver;
 use AIArmada\Signals\Support\SignalIdentifier;
 use Illuminate\Cache\RateLimiter;
 use Illuminate\Http\Request;
@@ -166,7 +166,7 @@ final class SignalsIngestionRequestValidator
 
     private function clientIpHash(Request $request): string
     {
-        return hash('sha256', HttpRequestSessionMetadata::resolveClientIpFromRequest($request) ?? 'unknown');
+        return hash('sha256', ClientIpResolver::fromRequest($request) ?? 'unknown');
     }
 
     /**

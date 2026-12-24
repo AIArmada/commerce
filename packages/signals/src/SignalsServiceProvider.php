@@ -26,7 +26,6 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Models\SignalInteractionRule;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
-use AIArmada\Signals\Features\Ingestion\Support\HttpRequestSessionMetadata;
 use AIArmada\Signals\Features\Reporting\EntryPoints\Console\AggregateDailyMetricsCommand;
 use AIArmada\Signals\Features\Reporting\EntryPoints\Console\CleanupReportExportArtifactsCommand;
 use AIArmada\Signals\Features\Reporting\EntryPoints\Console\ProcessReportExportsCommand;
@@ -35,6 +34,7 @@ use AIArmada\Signals\Features\Reporting\Models\SavedSignalReport;
 use AIArmada\Signals\Features\Reporting\Models\SignalDailyMetric;
 use AIArmada\Signals\Features\Reporting\Models\SignalGoal;
 use AIArmada\Signals\Features\Reporting\Models\SignalSegment;
+use AIArmada\Signals\Support\Http\ClientIpResolver;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
@@ -103,7 +103,7 @@ final class SignalsServiceProvider extends PackageServiceProvider
 
             $writeKey = $request->input('write_key');
             $writeKey = is_string($writeKey) ? $writeKey : '';
-            $clientIpHash = hash('sha256', HttpRequestSessionMetadata::resolveClientIpFromRequest($request) ?? 'unknown');
+            $clientIpHash = hash('sha256', ClientIpResolver::fromRequest($request) ?? 'unknown');
 
             return [
                 Limit::perMinute($limit)->by('signals:collect:ip:' . $clientIpHash),

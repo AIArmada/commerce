@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\Signals\SignalsTestCase;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\Signals\Features\Ingestion\Actions\IngestSignalEvent;
@@ -10,9 +11,11 @@ use AIArmada\Signals\Features\Ingestion\Actions\PruneSignalTelemetry;
 use AIArmada\Signals\Features\Ingestion\Api\ConsentBasis;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
+use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Reporting\Actions\ProcessSignalProjections;
 use AIArmada\Signals\Features\Reporting\Api\InvalidatePropertyExports;
+use AIArmada\Signals\Features\Reporting\Api\PruneRollups;
 use AIArmada\Signals\Support\RetentionPolicy;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -353,7 +356,7 @@ it('prunes sessions orphaned by the events drain within the same run', function 
         ->and($result['counts']['sessions'] ?? 0)->toBe(1)
         ->and($result['has_more'])->toBeFalse()
         ->and(SignalEvent::query()->where('tracked_property_id', $property->id)->count())->toBe(0)
-        ->and(\AIArmada\Signals\Features\Ingestion\Models\SignalSession::query()->where('tracked_property_id', $property->id)->count())->toBe(0);
+        ->and(SignalSession::query()->where('tracked_property_id', $property->id)->count())->toBe(0);
 });
 
 it('anonymizes events whose properties strip entirely to null via the batched update', function (): void {
@@ -440,10 +443,10 @@ it('invalidates exports once when a later stage throws during drain', function (
     $invalidations->shouldReceive('invalidate')->once()->with($property->id);
     app()->instance(InvalidatePropertyExports::class, $invalidations);
 
-    $rollups = Mockery::mock(\AIArmada\Signals\Features\Reporting\Api\PruneRollups::class);
+    $rollups = Mockery::mock(PruneRollups::class);
     $rollups->shouldReceive('hasPendingBefore')->andReturnFalse();
     $rollups->shouldReceive('prune')->once()->andThrow(new RuntimeException('boom'));
-    app()->instance(\AIArmada\Signals\Features\Reporting\Api\PruneRollups::class, $rollups);
+    app()->instance(PruneRollups::class, $rollups);
 
     expect(fn () => app(PruneSignalTelemetry::class)->run(batchSize: 500, deadlineNs: null, onlyStages: ['anonymize', 'rollups']))
         ->toThrow(RuntimeException::class);
@@ -493,7 +496,7 @@ it('slices prune budgets by distinct owners, not by property count', function ()
         ]);
     }
 
-    $otherUser = \AIArmada\Commerce\Tests\Fixtures\Models\User::query()->create([
+    $otherUser = User::query()->create([
         'name' => 'Slice Owner Two',
         'email' => 'slice-owner-two@example.com',
         'password' => 'secret',

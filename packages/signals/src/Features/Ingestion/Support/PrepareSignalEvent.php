@@ -11,6 +11,7 @@ use AIArmada\Signals\Features\Ingestion\Api\SignalPurpose;
 use AIArmada\Signals\Features\Ingestion\Models\SignalConsent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Support\EngagementTiming;
 use AIArmada\Signals\Support\SignalCurrency;
 use AIArmada\Signals\Support\SignalIdentifier;
 use Carbon\CarbonImmutable;
@@ -411,30 +412,9 @@ final readonly class PrepareSignalEvent
         return is_scalar($value) ? (string) $value : null;
     }
 
-    public static function resolveHeartbeatIntervalMs(): int
-    {
-        $raw = config('signals.integrations.browser.engagement.heartbeat_interval_ms', 60000);
-        $value = is_int($raw) ? $raw : (is_numeric($raw) ? (int) $raw : 60000);
-
-        if ($value === 0) {
-            return 0;
-        }
-
-        return max(5000, min(300000, $value));
-    }
-
-    public static function resolveMaxActiveDurationMs(): int
-    {
-        $raw = config('signals.integrations.browser.engagement.max_active_duration_ms', 60000);
-        $configured = is_int($raw) ? $raw : (is_numeric($raw) ? (int) $raw : 60000);
-        $heartbeat = self::resolveHeartbeatIntervalMs();
-
-        return min(300000, max(60000, $configured, $heartbeat));
-    }
-
     private function normalizeActiveDuration(mixed $value, mixed $sessionIdentifier, ?string $idempotencyKey): int
     {
-        $maxActiveDurationMs = self::resolveMaxActiveDurationMs();
+        $maxActiveDurationMs = EngagementTiming::maxActiveDurationMs();
 
         if (! is_int($value) || $value < 0 || $value > $maxActiveDurationMs) {
             throw new InvalidArgumentException("Active duration must be an integer between 0 and {$maxActiveDurationMs} milliseconds.");

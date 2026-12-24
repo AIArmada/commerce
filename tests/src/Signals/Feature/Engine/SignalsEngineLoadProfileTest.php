@@ -40,6 +40,7 @@ it('measures concurrent durable acceptance and reporting at daily arrival-rate p
 
     if ($pruneEvents > 0) {
         config()->set('signals.retention.days.events', 2);
+        config()->set('signals.retention.days.inbox_processed', 2);
     }
 
     if ($resident > 0 || $pruneEvents > 0) {

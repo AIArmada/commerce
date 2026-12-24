@@ -9,6 +9,7 @@ use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use AIArmada\Signals\Features\Browser\Support\TrackerBundleCache;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Support\PrepareSignalEvent;
+use AIArmada\Signals\Support\EngagementTiming;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Str;
 
@@ -95,7 +96,7 @@ it('aligns PrepareSignalEvent active duration ceiling with browser engagement co
     config()->set('signals.integrations.browser.engagement.heartbeat_interval_ms', 15000);
     config()->set('signals.integrations.browser.engagement.max_active_duration_ms', 60000);
 
-    expect(PrepareSignalEvent::resolveMaxActiveDurationMs())->toBe(60000);
+    expect(EngagementTiming::maxActiveDurationMs())->toBe(60000);
 
     expect(fn () => $prepare->prepare($property, [
         'event_name' => 'custom.engagement.active',
@@ -105,7 +106,7 @@ it('aligns PrepareSignalEvent active duration ceiling with browser engagement co
     ], trusted: false))->toThrow(InvalidArgumentException::class);
 
     config()->set('signals.integrations.browser.engagement.heartbeat_interval_ms', 120000);
-    expect(PrepareSignalEvent::resolveMaxActiveDurationMs())->toBe(120000);
+    expect(EngagementTiming::maxActiveDurationMs())->toBe(120000);
 
     $prepared = $prepare->prepare($property, [
         'event_name' => 'custom.engagement.active',
@@ -124,11 +125,11 @@ it('aligns PrepareSignalEvent active duration ceiling with browser engagement co
     ], trusted: false))->toThrow(InvalidArgumentException::class);
 
     config()->set('signals.integrations.browser.engagement.heartbeat_interval_ms', 500000);
-    expect(PrepareSignalEvent::resolveHeartbeatIntervalMs())->toBe(300000)
-        ->and(PrepareSignalEvent::resolveMaxActiveDurationMs())->toBe(300000);
+    expect(EngagementTiming::heartbeatIntervalMs())->toBe(300000)
+        ->and(EngagementTiming::maxActiveDurationMs())->toBe(300000);
 
     config()->set('signals.integrations.browser.engagement.heartbeat_interval_ms', 0);
-    expect(PrepareSignalEvent::resolveHeartbeatIntervalMs())->toBe(0);
+    expect(EngagementTiming::heartbeatIntervalMs())->toBe(0);
 });
 
 it('uses scale-sane tracker defaults when volume config keys are absent', function (): void {
@@ -150,5 +151,5 @@ it('uses scale-sane tracker defaults when volume config keys are absent', functi
         ->assertSee('data-transport-flush-interval-ms="5000"', false)
         ->assertSee('data-transport-max-batch-size="50"', false);
 
-    expect(PrepareSignalEvent::resolveHeartbeatIntervalMs())->toBe(60000);
+    expect(EngagementTiming::heartbeatIntervalMs())->toBe(60000);
 });

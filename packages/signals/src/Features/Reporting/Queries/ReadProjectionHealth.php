@@ -27,8 +27,8 @@ final readonly class ReadProjectionHealth implements ProjectionHealth
 
         $row = (clone $work)->toBase()->selectRaw(
             'COUNT(*) AS pending, '
-            . "COUNT(*) FILTER (WHERE work_kind = ?) AS event_pending, "
-            . "COUNT(*) FILTER (WHERE work_kind = ?) AS rebuild_pending, "
+            . 'COUNT(*) FILTER (WHERE work_kind = ?) AS event_pending, '
+            . 'COUNT(*) FILTER (WHERE work_kind = ?) AS rebuild_pending, '
             . 'MIN(created_at) AS oldest_created_at',
             [SignalProjectionWork::KIND_EVENT, SignalProjectionWork::KIND_REBUILD],
         )->first();
