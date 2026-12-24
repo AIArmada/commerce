@@ -149,7 +149,7 @@
   var heartbeatTimer = null;
   var scrollListening = false;
   var scrollScheduled = false;
-  var cachedHeatmapPage = null;
+  var cachedHeatmapPage;
   var heatmapClickHandler = null;
   var clickHandlers = [];
   var activeClickRules = [];
@@ -1138,13 +1138,13 @@
   }
 
   function shouldSuppressOutbound(target) {
+    if (!enabled) return false;
     if (inlineTrackingEnabled && batchEndpoint) {
       var trigger = target instanceof Element ? target.closest('[data-signal-event]') : null;
       if (trigger && !trigger.matches('[disabled], [aria-disabled="true"]') && !trigger.closest('[data-signal-private],[contenteditable],input[type="password"]')) {
         return true;
       }
     }
-    if (!enabled) return false;
     for (var i = 0; i < activeClickRules.length; i++) {
       var rule = activeClickRules[i];
       if (!shouldTrackRule(rule)) continue;
@@ -1193,14 +1193,15 @@
   }
 
   function heatmapPageElement() {
-    if (cachedHeatmapPage && cachedHeatmapPage.isConnected) return cachedHeatmapPage;
-    cachedHeatmapPage = document.querySelector('[data-signals-heatmap-version]');
+    if (cachedHeatmapPage === undefined || (cachedHeatmapPage !== null && !cachedHeatmapPage.isConnected)) {
+      cachedHeatmapPage = document.querySelector('[data-signals-heatmap-version]') || null;
+    }
     return cachedHeatmapPage;
   }
 
   function resetScrollTracking() {
     scrollDepth = 0;
-    cachedHeatmapPage = null;
+    cachedHeatmapPage = undefined;
     attachScroll();
   }
 
@@ -1214,16 +1215,14 @@
         var root = document.documentElement;
         var percent = null;
         var scrollContext = null;
-        if (heatmapsEnabled) {
-          var page = heatmapPageElement();
-          if (page && !page.closest('[data-signal-private]')) {
-            var version = page.dataset.signalsHeatmapVersion;
-            if (/^[A-Za-z0-9._-]{1,64}$/.test(version || '')) {
-              var bounds = page.getBoundingClientRect();
-              if (bounds.height > window.innerHeight) {
-                percent = Math.max(0, Math.min(100, Math.floor((window.innerHeight - bounds.top) / bounds.height * 100)));
-                scrollContext = { viewport_class: window.innerWidth < 768 ? 'mobile' : 'desktop', page_version: version };
-              }
+        var page = heatmapPageElement();
+        if (page && !page.closest('[data-signal-private]')) {
+          var version = page.dataset.signalsHeatmapVersion;
+          if (/^[A-Za-z0-9._-]{1,64}$/.test(version || '')) {
+            var bounds = page.getBoundingClientRect();
+            if (bounds.height > window.innerHeight) {
+              percent = Math.max(0, Math.min(100, Math.floor((window.innerHeight - bounds.top) / bounds.height * 100)));
+              scrollContext = { viewport_class: window.innerWidth < 768 ? 'mobile' : 'desktop', page_version: version };
             }
           }
         }

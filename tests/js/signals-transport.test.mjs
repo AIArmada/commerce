@@ -275,6 +275,7 @@ function outboundAnchor(options = {}) {
         anchor.attrs['data-signal-event'] = options.signalEvent;
         anchor.dataset.signalEvent = options.signalEvent;
     }
+    if (options.disabled) anchor.matches = selector => selector === '[disabled], [aria-disabled="true"]';
     const ignored = options.ignore === 'self' ? anchor : options.ignore === 'ancestor' ? new FakeElement('section') : null;
     anchor.closest = function (selector) {
         if (selector === 'a[href]') return anchor;
@@ -680,6 +681,29 @@ test('tracker emits one canonical scroll stream and attributes approved heatmap 
     assert.equal(attributed.getHeatmapQueries(), 1);
     assert.equal(attributed.windowEmitter.count('scroll', 'onScroll'), 0);
 
+    const analyticsOnly = createTrackerEnvironment({ heatmaps: false, heatmapsAvailable: false });
+    analyticsOnly.window.scrollY = 200;
+    analyticsOnly.heatmapPage.bounds = { top: -200, height: 1000 };
+    analyticsOnly.windowEmitter.emit('scroll');
+    analyticsOnly.runRafs();
+    const analyticsOnlyEvents = await flushedTrackerEvents(analyticsOnly);
+    const analyticsOnlyScroll = analyticsOnlyEvents.filter(event => event.event_name === 'custom.engagement.scroll');
+    assert.deepEqual(analyticsOnlyScroll.map(event => event.properties.depth_percent), [25, 50, 75, 100]);
+    assert.ok(analyticsOnlyScroll.every(event => event.properties.viewport_class === 'desktop' && event.properties.page_version === 'version-1'));
+    analyticsOnly.heatmapPage.contains = () => true;
+    analyticsOnly.documentEmitter.emit('click', { target: new FakeElement('div'), isTrusted: true, button: 0, clientX: 10, clientY: 10 });
+    const analyticsOnlyAfterClick = await flushedTrackerEvents(analyticsOnly);
+    assert.equal(analyticsOnlyAfterClick.filter(event => event.event_name === 'custom.engagement.heatmap_click').length, 0);
+
+    const noPage = createTrackerEnvironment({ heatmapPage: false });
+    noPage.window.scrollY = 100;
+    noPage.windowEmitter.emit('scroll');
+    noPage.runRafs();
+    noPage.window.scrollY = 150;
+    noPage.windowEmitter.emit('scroll');
+    noPage.runRafs();
+    assert.equal(noPage.getHeatmapQueries(), 1);
+
     for (const fallbackConfig of [
         { heatmapPage: false },
         { heatmapPrivate: true },
@@ -722,6 +746,10 @@ test('tracker suppresses duplicate outbound events while preserving downloads an
     const inlineDisabled = await namesFor(outboundAnchor({ signalEvent: 'custom.host.click' }), { inlineTracking: false });
     assert.ok(inlineDisabled.includes('custom.engagement.outbound'));
 
+    const disabledOwned = await namesFor(outboundAnchor({ signalEvent: 'custom.host.click', disabled: true }));
+    assert.ok(disabledOwned.includes('custom.engagement.outbound'));
+    assert.ok(!disabledOwned.includes('custom.host.click'));
+
     const ruleOwned = await namesFor(outboundAnchor({ ruleSelector: 'a.product' }), {
         rules: [{
             id: 'rule-product-link',
@@ -736,6 +764,21 @@ test('tracker suppresses duplicate outbound events while preserving downloads an
     });
     assert.ok(ruleOwned.includes('custom.product.click'));
     assert.ok(!ruleOwned.includes('custom.engagement.outbound'));
+
+    const nonMatchingRule = await namesFor(outboundAnchor({ ruleSelector: 'a.product' }), {
+        rules: [{
+            id: 'rule-product-link-page',
+            slug: 'product-link-page',
+            name: 'Product link page',
+            trigger_type: 'click',
+            selector: 'a.product',
+            event_name: 'custom.product.click',
+            event_category: 'engagement',
+            page_pattern: '/products/*',
+        }],
+    });
+    assert.ok(nonMatchingRule.includes('custom.engagement.outbound'));
+    assert.ok(!nonMatchingRule.includes('custom.product.click'));
 
     const download = await namesFor(outboundAnchor({ href: 'https://external.test/report.pdf', ignore: 'self' }));
     assert.ok(download.includes('custom.engagement.download'));
