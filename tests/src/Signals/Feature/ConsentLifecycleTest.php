@@ -297,7 +297,7 @@ it('scrubs historical declared and nested marketing properties after catalog cha
 });
 
 it('scrubs marketing traits independently of identity linkage and prevents reintroduction through direct or deferred collection', function (): void {
-    config()->set('signals.features.privacy.property_allowlist', ['*']);
+    config()->set('signals.features.privacy.properties.allowlist', ['*']);
     $property = consentProperty('consent-marketing-traits');
     $manage = app(ManageSignalConsent::class);
     $identify = app(IdentifySignalIdentity::class);

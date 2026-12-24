@@ -64,7 +64,9 @@ Dashboard widget flags are split out so you can roll them out independently:
 
 `report_operations` controls both registration and export/schedule access for the Filament Report Operations UI independently of the HTTP API's `signals.http.exports_enabled` flag.
 
-Feature flags in this plugin only control whether the Filament UI is registered. Some data surfaces still depend on upstream Signals package settings such as `signals.features.ua_parsing.enabled`, `signals.features.ip_tracking.enabled`, and `signals.features.monetary.enabled`.
+Feature flags in this plugin only control whether the Filament UI is registered. Some data surfaces still depend on upstream Signals package settings such as `signals.features.ua_parsing.enabled`, `signals.features.ip_tracking.mode`, `signals.features.privacy.purposes.*`, `signals.reporting.privacy.*`, and `signals.features.monetary.enabled`.
+
+The `DataHealth` page renders a **Privacy posture** section sourced from `IngestionHealthRead::snapshot()['privacy']` (backed by `PrivacyPostureRead`), displaying per-purpose policies, identifier strategy, IP treatment mode (plus prefix bits or rotation days), policy version/profile, cohort suppression threshold and scope, GPC/DNT modes and applied state, relaxed-mode notices, warnings, and fail-closed configuration errors. The click-distribution heatmap partial derives its minimum distinct-actor threshold copy dynamically from `PrivacyPostureRead` (and explicitly states when `min_cohort_size = 0` disables cohort suppression).
 
 The interaction-rule scanner only fetches public `http` or `https` pages on standard ports. URLs containing credentials, internal hostnames, private/reserved IP addresses, or redirects are rejected before content is scanned.
 

@@ -37,7 +37,7 @@ it('fails hard when alert evaluation job receives a mismatched owner payload', f
         'write_key' => 'signals-job-property-key',
     ]);
 
-    $event = SignalEvent::query()->create([
+    $event = SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'occurred_at' => now(),
         'event_name' => 'order.paid',
@@ -77,7 +77,7 @@ it('fails hard when reverse geocode job receives a mismatched owner payload', fu
         'write_key' => 'signals-session-property-key',
     ]);
 
-    $session = SignalSession::query()->create([
+    $session = SignalSession::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'started_at' => now(),
         'latitude' => 3.14,

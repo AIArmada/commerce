@@ -22,7 +22,7 @@ it('composes saved explorer widgets with common filters and rejects cross-owner 
         'tracked_property_id' => $property->id, 'name' => 'Events', 'slug' => 'dashboard-events',
         'report_type' => 'event_explorer', 'settings' => ['metric' => 'count', 'dimensions' => []],
     ]);
-    SignalEvent::query()->create(['tracked_property_id' => $property->id, 'event_name' => 'custom.event', 'event_category' => 'engagement', 'occurred_at' => '2026-10-02T12:00:00Z']);
+    SignalEvent::query()->create(['consent_basis' => 'anonymous', 'tracked_property_id' => $property->id, 'event_name' => 'custom.event', 'event_category' => 'engagement', 'occurred_at' => '2026-10-02T12:00:00Z']);
     $admin = app(DashboardLayoutAdministration::class);
     $read = app(DashboardLayoutRead::class);
     $widgets = [['report_id' => $report->id, 'width' => 2, 'compare' => true]];

@@ -38,7 +38,7 @@ it('renders the authenticated reporting panel and guided data rather than only i
     $property = TrackedProperty::query()->create(['name' => 'Panel property', 'slug' => 'panel-property']);
     $date = CarbonImmutable::now()->toDateString();
 
-    SignalEvent::query()->create([
+    SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'event_name' => 'page_view',
         'event_category' => 'page_view',
@@ -65,7 +65,16 @@ it('renders the authenticated reporting panel and guided data rather than only i
         ->callAction('exportJson')->assertFileDownloaded('signals-explorer.json');
 
     $this->get(DataHealth::getUrl(['trackedPropertyId' => $property->id]))->assertOk()
-        ->assertSee('Panel property')->assertSee('Pending projection work')->assertSee('Freshness timestamps');
+        ->assertSee('Panel property')
+        ->assertSee('Pending projection work')
+        ->assertSee('Freshness timestamps')
+        ->assertSee('Privacy posture')
+        ->assertSee('Per-purpose policies')
+        ->assertSee('IPv4 /24')
+        ->assertSee('IPv6 /48')
+        ->assertSee('Min 5 actors')
+        ->assertSee('Global Privacy Control (GPC)')
+        ->assertSee('Do Not Track (DNT)');
 
     $this->get(ReportOperations::getUrl())->assertOk()
         ->assertSee('Report Exports and Schedules')->assertSee('Schedule saved report');
@@ -209,4 +218,39 @@ it('keeps hybrid panels fail closed when global commerce-support owner scoping i
                 'calls' => [['path' => '', 'method' => '__lazyLoad', 'params' => [html_entity_decode((string) $lazyParam, ENT_QUOTES | ENT_HTML5)]]],
             ]],
         ]))->toThrow(NoCurrentOwnerException::class);
+});
+
+it('renders relaxed privacy notices, warnings, and fail-closed errors on data health', function (): void {
+    $owner = SignalsPanelUser::query()->firstOrFail();
+    app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($owner));
+    $this->actingAs($owner);
+    Filament::setCurrentPanel(Filament::getPanel('signals-test'));
+    Gate::define(SignalPermission::ReportView, static fn (): bool => true);
+
+    config()->set('signals.features.privacy.policy_version', '2026-12');
+    config()->set('signals.features.privacy.purposes.analytics', 'exempt');
+    config()->set('signals.features.ip_tracking.mode', 'raw');
+    config()->set('signals.integrations.browser.identifiers.strategy', 'ephemeral_hash');
+    config()->set('signals.reporting.privacy.min_cohort_size', 0);
+    config()->set('signals.reporting.privacy.suppression_scope', 'all_breakdowns');
+
+    $this->get(DataHealth::getUrl())->assertOk()
+        ->assertSee('Privacy posture')
+        ->assertSee('2026-12')
+        ->assertSee('ephemeral hash')
+        ->assertSee('Stored without truncation or hashing')
+        ->assertSee('Disabled')
+        ->assertSee('Scope: all breakdowns')
+        ->assertSee('Relaxed privacy mode is active')
+        ->assertSee('Raw IP tracking mode is enabled')
+        ->assertSee('Cohort k-anonymity suppression is disabled')
+        ->assertSee('Purpose [analytics] is explicitly configured as exempt from consent.');
+
+    config()->set('signals.features.ip_tracking.mode', 'invalid_mode');
+    config()->set('signals.integrations.browser.identifiers.strategy', 'invalid_strategy');
+
+    $this->get(DataHealth::getUrl())->assertOk()
+        ->assertSee('Configuration errors (fail-closed behavior active)')
+        ->assertSee('Invalid signals.features.ip_tracking.mode; failing closed to drop.')
+        ->assertSee('Invalid signals.integrations.browser.identifiers.strategy; failing closed to stateless.');
 });

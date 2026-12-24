@@ -53,14 +53,14 @@ it('returns aggregated page views for the current owner only', function (): void
 
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerA));
 
-    $sessionA1 = SignalSession::query()->create([
+    $sessionA1 = SignalSession::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyA->id,
         'session_identifier' => 'report-session-a-1',
         'started_at' => CarbonImmutable::parse('2026-01-01 10:00:00'),
     ]);
     $sessionA1->assignOwner($ownerA)->save();
 
-    $sessionA2 = SignalSession::query()->create([
+    $sessionA2 = SignalSession::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyA->id,
         'session_identifier' => 'report-session-a-2',
         'started_at' => CarbonImmutable::parse('2026-01-01 11:00:00'),
@@ -69,7 +69,7 @@ it('returns aggregated page views for the current owner only', function (): void
 
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerB));
 
-    $sessionB = SignalSession::query()->create([
+    $sessionB = SignalSession::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyB->id,
         'session_identifier' => 'report-session-b-1',
         'started_at' => CarbonImmutable::parse('2026-01-01 12:00:00'),
@@ -78,7 +78,7 @@ it('returns aggregated page views for the current owner only', function (): void
 
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerA));
 
-    $eventA1 = SignalEvent::query()->create([
+    $eventA1 = SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyA->id,
         'signal_session_id' => $sessionA1->id,
         'occurred_at' => CarbonImmutable::parse('2026-01-01 10:05:00'),
@@ -89,7 +89,7 @@ it('returns aggregated page views for the current owner only', function (): void
     ]);
     $eventA1->assignOwner($ownerA)->save();
 
-    $eventA2 = SignalEvent::query()->create([
+    $eventA2 = SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyA->id,
         'signal_session_id' => $sessionA2->id,
         'occurred_at' => CarbonImmutable::parse('2026-01-01 11:15:00'),
@@ -100,7 +100,7 @@ it('returns aggregated page views for the current owner only', function (): void
     ]);
     $eventA2->assignOwner($ownerA)->save();
 
-    $customEvent = SignalEvent::query()->create([
+    $customEvent = SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyA->id,
         'signal_session_id' => $sessionA2->id,
         'occurred_at' => CarbonImmutable::parse('2026-01-01 11:30:00'),
@@ -113,7 +113,7 @@ it('returns aggregated page views for the current owner only', function (): void
 
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerB));
 
-    $eventB = SignalEvent::query()->create([
+    $eventB = SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyB->id,
         'signal_session_id' => $sessionB->id,
         'occurred_at' => CarbonImmutable::parse('2026-01-01 12:05:00'),
@@ -147,7 +147,7 @@ it('bounds the page view table to the requested day range', function (): void {
     ]);
 
     foreach (['2026-01-01 10:00:00', '2026-01-02 10:00:00'] as $occurredAt) {
-        SignalEvent::query()->create([
+        SignalEvent::query()->create(['consent_basis' => 'anonymous',
             'tracked_property_id' => $property->id,
             'occurred_at' => CarbonImmutable::parse($occurredAt),
             'event_name' => 'page_view',
@@ -173,7 +173,7 @@ it('groups missing paths and explicit root paths together and counts anonymous v
     ]);
 
     foreach ([null, '/'] as $path) {
-        SignalEvent::query()->create([
+        SignalEvent::query()->create(['consent_basis' => 'anonymous',
             'tracked_property_id' => $property->id,
             'occurred_at' => CarbonImmutable::now(),
             'event_name' => 'page_view',
@@ -199,7 +199,7 @@ it('computes the page view summary in one aggregate query', function (): void {
     ]);
 
     foreach ([null, '/'] as $path) {
-        SignalEvent::query()->create([
+        SignalEvent::query()->create(['consent_basis' => 'anonymous',
             'tracked_property_id' => $property->id,
             'occurred_at' => CarbonImmutable::now(),
             'event_name' => 'page_view',
@@ -227,9 +227,10 @@ it('computes the page view summary in one aggregate query', function (): void {
 it('distinguishes visitor identifier kinds and property-local page paths', function (): void {
     $first = TrackedProperty::query()->create(['name' => 'First Site', 'slug' => 'first-site', 'write_key' => 'first-site']);
     $second = TrackedProperty::query()->create(['name' => 'Second Site', 'slug' => 'second-site', 'write_key' => 'second-site']);
-    $identity = SignalIdentity::query()->create(['tracked_property_id' => $first->id, 'external_id' => 'same-id']);
+    $identity = SignalIdentity::query()->create(['consent_basis' => 'anonymous', 'tracked_property_id' => $first->id, 'external_id' => 'same-id']);
     $session = new SignalSession([
         'tracked_property_id' => $first->id,
+        'consent_basis' => 'anonymous',
         'started_at' => CarbonImmutable::parse('2026-03-10 10:00:00'),
     ]);
     $session->forceFill(['id' => $identity->id])->save();
@@ -240,7 +241,7 @@ it('distinguishes visitor identifier kinds and property-local page paths', funct
         ['tracked_property_id' => $first->id, 'signal_session_id' => $session->id],
         ['tracked_property_id' => $second->id],
     ] as $attributes) {
-        SignalEvent::query()->create([
+        SignalEvent::query()->create(['consent_basis' => 'anonymous',
             ...$attributes,
             'event_name' => 'page_view',
             'event_category' => 'page_view',
@@ -262,7 +263,7 @@ it('uses the same fail-closed segment scope in page rows and summaries', functio
         'slug' => 'segment-scoped-pages',
         'write_key' => 'segment-scoped-pages',
     ]);
-    SignalEvent::query()->create([
+    SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'occurred_at' => CarbonImmutable::now(),
         'event_name' => 'page_view',

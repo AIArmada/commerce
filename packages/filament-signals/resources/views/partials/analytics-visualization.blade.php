@@ -5,7 +5,7 @@
             <p class="text-3xl font-semibold tabular-nums">{{ $result['rows'][0]['value'] ?? 'Not available' }}</p>
         </div>
     @elseif (array_keys($result['rows'][0]['dimensions']) === ['heatmap_cell'])
-        @include('filament-signals::partials.click-distribution', ['result' => $result])
+        @include('filament-signals::partials.click-distribution', ['result' => $result, 'posture' => $posture ?? null])
     @elseif (array_keys($result['rows'][0]['dimensions']) === ['day'])
         @include('filament-signals::partials.daily-trend', ['result' => $result])
     @else

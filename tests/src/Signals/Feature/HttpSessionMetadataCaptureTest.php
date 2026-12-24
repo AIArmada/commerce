@@ -228,7 +228,7 @@ it('ignores untrusted proxy headers and T1 country codes while keeping mobile SD
     expect($tor->country_code)->toBeNull()
         ->and($tor->country_source)->toBeNull();
 
-    config()->set('signals.features.ip_tracking.enabled', false);
+    config()->set('signals.features.ip_tracking.mode', 'drop');
     $this->withServerVariables([
         'REMOTE_ADDR' => '127.0.0.1',
         'HTTP_CF_CONNECTING_IP' => '198.51.100.99',

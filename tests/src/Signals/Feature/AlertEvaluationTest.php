@@ -57,7 +57,7 @@ function createAlertStreamRule(TrackedProperty $property, string $metricKey, arr
 
 function createAlertStreamEvent(TrackedProperty $property, string $name, string $category, ?array $properties = null): SignalEvent
 {
-    return SignalEvent::query()->create([
+    return SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'occurred_at' => CarbonImmutable::now()->subMinutes(5),
         'event_name' => $name,
@@ -157,12 +157,12 @@ it('skips rules whose property disappeared during evaluation', function (): void
 it('cascades tracked property deletion to telemetry records', function (): void {
     $property = createAlertStreamProperty('cascade');
 
-    $identity = SignalIdentity::query()->create([
+    $identity = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'external_id' => 'cascade-customer',
     ]);
 
-    SignalSession::query()->create([
+    SignalSession::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'signal_identity_id' => $identity->id,
         'session_identifier' => 'cascade-session',

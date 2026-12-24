@@ -104,7 +104,7 @@ it('strips PII and non-allowlisted keys from identity traits', function (): void
 
 it('still strips blocked keys when the property allowlist is fully open', function (): void {
     createPrivacyProperty('open-allowlist-key');
-    config()->set('signals.features.privacy.property_allowlist', ['*']);
+    config()->set('signals.features.privacy.properties.allowlist', ['*']);
 
     $response = $this->postJson('/api/signals/collect/browser-event', [
         'write_key' => 'open-allowlist-key',

@@ -53,14 +53,14 @@ it('builds an owner-safe acquisition report', function (): void {
 
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerA));
 
-    $identityA1 = SignalIdentity::query()->create([
+    $identityA1 = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyA->id,
         'external_id' => 'acquisition-a-1',
         'last_seen_at' => CarbonImmutable::parse('2026-03-10 09:00:00'),
     ]);
     $identityA1->assignOwner($ownerA)->save();
 
-    $identityA2 = SignalIdentity::query()->create([
+    $identityA2 = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyA->id,
         'external_id' => 'acquisition-a-2',
         'last_seen_at' => CarbonImmutable::parse('2026-03-10 10:00:00'),
@@ -69,7 +69,7 @@ it('builds an owner-safe acquisition report', function (): void {
 
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerB));
 
-    $identityB = SignalIdentity::query()->create([
+    $identityB = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyB->id,
         'external_id' => 'acquisition-b-1',
         'last_seen_at' => CarbonImmutable::parse('2026-03-10 11:00:00'),
@@ -78,7 +78,7 @@ it('builds an owner-safe acquisition report', function (): void {
 
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerA));
 
-    $pageViewA1 = SignalEvent::query()->create([
+    $pageViewA1 = SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyA->id,
         'signal_identity_id' => $identityA1->id,
         'occurred_at' => CarbonImmutable::parse('2026-03-10 09:05:00'),
@@ -93,7 +93,7 @@ it('builds an owner-safe acquisition report', function (): void {
     ]);
     $pageViewA1->assignOwner($ownerA)->save();
 
-    $conversionA1 = SignalEvent::query()->create([
+    $conversionA1 = SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyA->id,
         'signal_identity_id' => $identityA1->id,
         'occurred_at' => CarbonImmutable::parse('2026-03-10 09:15:00'),
@@ -109,7 +109,7 @@ it('builds an owner-safe acquisition report', function (): void {
     ]);
     $conversionA1->assignOwner($ownerA)->save();
 
-    $directPageViewA2 = SignalEvent::query()->create([
+    $directPageViewA2 = SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyA->id,
         'signal_identity_id' => $identityA2->id,
         'occurred_at' => CarbonImmutable::parse('2026-03-10 10:05:00'),
@@ -121,7 +121,7 @@ it('builds an owner-safe acquisition report', function (): void {
 
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerB));
 
-    $pageViewB = SignalEvent::query()->create([
+    $pageViewB = SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyB->id,
         'signal_identity_id' => $identityB->id,
         'occurred_at' => CarbonImmutable::parse('2026-03-10 11:05:00'),
@@ -179,13 +179,13 @@ it('supports first touch and last touch acquisition attribution from saved repor
         'write_key' => 'attribution-key',
     ]);
 
-    $identity = SignalIdentity::query()->create([
+    $identity = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'external_id' => 'attribution-visitor-1',
         'last_seen_at' => CarbonImmutable::parse('2026-03-10 09:30:00'),
     ]);
 
-    SignalEvent::query()->create([
+    SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'signal_identity_id' => $identity->id,
         'occurred_at' => CarbonImmutable::parse('2026-03-10 09:00:00'),
@@ -199,7 +199,7 @@ it('supports first touch and last touch acquisition attribution from saved repor
         'referrer' => 'https://google.com',
     ]);
 
-    SignalEvent::query()->create([
+    SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'signal_identity_id' => $identity->id,
         'occurred_at' => CarbonImmutable::parse('2026-03-10 09:10:00'),
@@ -213,7 +213,7 @@ it('supports first touch and last touch acquisition attribution from saved repor
         'referrer' => 'https://mail.example.test',
     ]);
 
-    SignalEvent::query()->create([
+    SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'signal_identity_id' => $identity->id,
         'occurred_at' => CarbonImmutable::parse('2026-03-10 09:15:00'),
@@ -299,13 +299,13 @@ it('uses the configured primary outcome event when acquisition settings omit one
         'write_key' => 'primary-outcome-key',
     ]);
 
-    $identity = SignalIdentity::query()->create([
+    $identity = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'external_id' => 'primary-outcome-visitor',
         'last_seen_at' => CarbonImmutable::parse('2026-03-10 09:30:00'),
     ]);
 
-    SignalEvent::query()->create([
+    SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'signal_identity_id' => $identity->id,
         'occurred_at' => CarbonImmutable::parse('2026-03-10 09:00:00'),
@@ -316,7 +316,7 @@ it('uses the configured primary outcome event when acquisition settings omit one
         'campaign' => 'launch',
     ]);
 
-    SignalEvent::query()->create([
+    SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'signal_identity_id' => $identity->id,
         'occurred_at' => CarbonImmutable::parse('2026-03-10 09:15:00'),
@@ -354,12 +354,12 @@ it('searches the attributed campaign for first and last touch models', function 
         'slug' => 'attribution-search-property',
         'write_key' => 'attribution-search-key',
     ]);
-    $identity = SignalIdentity::query()->create([
+    $identity = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'external_id' => 'attribution-search-identity',
     ]);
 
-    SignalEvent::query()->create([
+    SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'signal_identity_id' => $identity->id,
         'occurred_at' => CarbonImmutable::parse('2026-03-10 09:00:00'),
@@ -367,7 +367,7 @@ it('searches the attributed campaign for first and last touch models', function 
         'event_category' => 'page_view',
         'campaign' => 'first-campaign',
     ]);
-    SignalEvent::query()->create([
+    SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'signal_identity_id' => $identity->id,
         'occurred_at' => CarbonImmutable::parse('2026-03-10 09:20:00'),
@@ -375,7 +375,7 @@ it('searches the attributed campaign for first and last touch models', function 
         'event_category' => 'page_view',
         'campaign' => 'last-campaign',
     ]);
-    SignalEvent::query()->create([
+    SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'signal_identity_id' => $identity->id,
         'occurred_at' => CarbonImmutable::parse('2026-03-10 09:30:00'),
@@ -411,7 +411,7 @@ it('attributes to a coherent historical touch without borrowing dimensions from 
         'slug' => 'historical-touch-property',
         'write_key' => 'historical-touch-key',
     ]);
-    $identity = SignalIdentity::query()->create([
+    $identity = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'external_id' => 'historical-touch-visitor',
     ]);
@@ -427,6 +427,7 @@ it('attributes to a coherent historical touch without borrowing dimensions from 
     ] as $attributes) {
         SignalEvent::query()->create($attributes + [
             'tracked_property_id' => $property->id,
+            'consent_basis' => 'anonymous',
             'signal_identity_id' => $identity->id,
             'event_category' => $attributes['event_name'] === 'conversion.completed' ? 'conversion' : 'page_view',
         ]);
@@ -446,7 +447,7 @@ it('attributes to a coherent historical touch without borrowing dimensions from 
 
 it('includes direct conversions and bounds eligible touches to the configured lookback', function (): void {
     $property = TrackedProperty::query()->create(['name' => 'Bounded attribution', 'slug' => 'bounded-attribution']);
-    $identity = SignalIdentity::query()->create(['tracked_property_id' => $property->id, 'external_id' => 'bounded-visitor']);
+    $identity = SignalIdentity::query()->create(['consent_basis' => 'anonymous', 'tracked_property_id' => $property->id, 'external_id' => 'bounded-visitor']);
 
     foreach ([
         ['occurred_at' => '2026-03-01 08:00:00', 'event_name' => 'page_view', 'source' => 'expired'],
@@ -456,7 +457,7 @@ it('includes direct conversions and bounds eligible touches to the configured lo
         ['occurred_at' => '2026-03-10 11:00:00', 'event_name' => 'page_view', 'source' => 'future'],
     ] as $attributes) {
         SignalEvent::query()->create($attributes + [
-            'tracked_property_id' => $property->id, 'signal_identity_id' => $identity->id,
+            'tracked_property_id' => $property->id, 'consent_basis' => 'anonymous', 'signal_identity_id' => $identity->id,
             'event_category' => $attributes['event_name'] === 'conversion.completed' ? 'conversion' : 'page_view',
         ]);
     }
@@ -480,7 +481,7 @@ it('includes direct conversions and bounds eligible touches to the configured lo
 
 it('allocates weighted conversion and integer revenue credits without multiplying outcomes', function (): void {
     $property = TrackedProperty::query()->create(['name' => 'Weighted attribution', 'slug' => 'weighted-attribution', 'currency' => 'MYR']);
-    $identity = SignalIdentity::query()->create(['tracked_property_id' => $property->id, 'external_id' => 'weighted-visitor']);
+    $identity = SignalIdentity::query()->create(['consent_basis' => 'anonymous', 'tracked_property_id' => $property->id, 'external_id' => 'weighted-visitor']);
 
     foreach ([
         ['occurred_at' => '2026-03-01 10:00:00', 'event_name' => 'page_view', 'source' => 'first'],
@@ -490,6 +491,7 @@ it('allocates weighted conversion and integer revenue credits without multiplyin
     ] as $attributes) {
         SignalEvent::query()->create($attributes + [
             'tracked_property_id' => $property->id,
+            'consent_basis' => 'anonymous',
             'signal_identity_id' => $identity->id,
             'event_category' => $attributes['event_name'] === 'conversion.completed' ? 'conversion' : 'page_view',
         ]);

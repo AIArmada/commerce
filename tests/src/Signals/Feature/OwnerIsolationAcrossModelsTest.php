@@ -44,18 +44,18 @@ it('keeps telemetry rows isolated across the canonical HasOwner models', functio
             'currency' => 'MYR',
             'is_active' => true,
         ]);
-        $identity = SignalIdentity::query()->create([
+        $identity = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
             'tracked_property_id' => $property->getKey(),
             'external_id' => 'signals-isolation-external',
             'anonymous_id' => 'signals-isolation-anonymous',
         ]);
-        $session = SignalSession::query()->create([
+        $session = SignalSession::query()->create(['consent_basis' => 'anonymous',
             'tracked_property_id' => $property->getKey(),
             'signal_identity_id' => $identity->getKey(),
             'session_identifier' => 'signals-isolation-session',
             'started_at' => CarbonImmutable::now(),
         ]);
-        $event = SignalEvent::query()->create([
+        $event = SignalEvent::query()->create(['consent_basis' => 'anonymous',
             'tracked_property_id' => $property->getKey(),
             'signal_session_id' => $session->getKey(),
             'signal_identity_id' => $identity->getKey(),

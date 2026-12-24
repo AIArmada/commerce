@@ -48,7 +48,7 @@ function createBoundedFunnelJourney(TrackedProperty $property, SignalIdentity $i
     ];
 
     foreach ($steps as [$eventName, $category, $offsetMinutes]) {
-        SignalEvent::query()->create([
+        SignalEvent::query()->create(['consent_basis' => 'anonymous',
             'tracked_property_id' => $property->id,
             'signal_identity_id' => $identity->id,
             'occurred_at' => CarbonImmutable::parse($occurredAt)->addMinutes($offsetMinutes),
@@ -62,13 +62,13 @@ function createBoundedFunnelJourney(TrackedProperty $property, SignalIdentity $i
 it('applies a default window to unbounded funnel reports', function (): void {
     $property = createBoundedReportProperty('funnel-window');
 
-    $recentIdentity = SignalIdentity::query()->create([
+    $recentIdentity = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'external_id' => 'recent-funnel-visitor',
     ]);
     createBoundedFunnelJourney($property, $recentIdentity, CarbonImmutable::now()->subDay()->toDateTimeString());
 
-    $staleIdentity = SignalIdentity::query()->create([
+    $staleIdentity = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'external_id' => 'stale-funnel-visitor',
     ]);
@@ -84,7 +84,7 @@ it('applies a default window to unbounded funnel reports', function (): void {
 it('includes the final event in a complete funnel report', function (): void {
     $property = createBoundedReportProperty('funnel-complete');
 
-    $identity = SignalIdentity::query()->create([
+    $identity = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'external_id' => 'complete-funnel-visitor',
     ]);
@@ -100,14 +100,14 @@ it('includes the final event in a complete funnel report', function (): void {
 it('applies a default window to unbounded retention reports', function (): void {
     $property = createBoundedReportProperty('retention-window');
 
-    SignalIdentity::query()->create([
+    SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'external_id' => 'recent-retained-visitor',
         'first_seen_at' => CarbonImmutable::now()->subDay(),
         'last_seen_at' => CarbonImmutable::now(),
     ]);
 
-    SignalIdentity::query()->create([
+    SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'external_id' => 'stale-retained-visitor',
         'first_seen_at' => CarbonImmutable::now()->subDays(120),
@@ -123,14 +123,14 @@ it('applies a default window to unbounded retention reports', function (): void 
 it('includes all matching identities in retention reports', function (): void {
     $property = createBoundedReportProperty('retention-complete');
 
-    SignalIdentity::query()->create([
+    SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'external_id' => 'complete-visitor-one',
         'first_seen_at' => CarbonImmutable::parse('2026-01-05 10:00:00'),
         'last_seen_at' => CarbonImmutable::parse('2026-01-06 10:00:00'),
     ]);
 
-    SignalIdentity::query()->create([
+    SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'external_id' => 'complete-visitor-two',
         'first_seen_at' => CarbonImmutable::parse('2026-01-06 10:00:00'),
@@ -145,19 +145,19 @@ it('includes all matching identities in retention reports', function (): void {
 
 it('counts funnel progress after more than twenty-five thousand matching events', function (): void {
     $property = createBoundedReportProperty('funnel-scale');
-    $identity = SignalIdentity::query()->create([
+    $identity = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'external_id' => 'scale-funnel-visitor',
     ]);
 
     DB::insert(
-        "INSERT INTO signal_events (id, tracked_property_id, signal_identity_id, owner_type, owner_id, occurred_at, event_name, event_category, revenue_minor, currency)
-         SELECT uuidv7(), ?::uuid, ?::uuid, ?, ?::uuid, TIMESTAMPTZ '2026-03-10 09:00:00+00' + n * INTERVAL '1 millisecond', 'page_view', 'page_view', 0, ?
+        "INSERT INTO signal_events (id, tracked_property_id, consent_basis, signal_identity_id, owner_type, owner_id, occurred_at, event_name, event_category, revenue_minor, currency)
+         SELECT uuidv7(), ?::uuid, 'anonymous', ?::uuid, ?, ?::uuid, TIMESTAMPTZ '2026-03-10 09:00:00+00' + n * INTERVAL '1 millisecond', 'page_view', 'page_view', 0, ?
          FROM generate_series(1, 25001) AS series(n)",
         [$property->id, $identity->id, $property->owner_type, $property->owner_id, $property->currency],
     );
 
-    SignalEvent::query()->create([
+    SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'signal_identity_id' => $identity->id,
         'occurred_at' => CarbonImmutable::parse('2026-03-10 10:00:00+00'),
@@ -178,15 +178,15 @@ it('counts every cohort member beyond twenty-five thousand identities', function
     $property = createBoundedReportProperty('retention-scale');
 
     DB::insert(
-        "INSERT INTO signal_identities (id, tracked_property_id, owner_type, owner_id, external_id, first_seen_at, last_seen_at)
-         SELECT uuidv7(), ?::uuid, ?, ?::uuid, 'scale-visitor-' || n, TIMESTAMPTZ '2026-01-01 10:00:00+00', TIMESTAMPTZ '2026-01-10 10:00:00+00'
+        "INSERT INTO signal_identities (id, tracked_property_id, consent_basis, owner_type, owner_id, external_id, first_seen_at, last_seen_at)
+         SELECT uuidv7(), ?::uuid, 'anonymous', ?, ?::uuid, 'scale-visitor-' || n, TIMESTAMPTZ '2026-01-01 10:00:00+00', TIMESTAMPTZ '2026-01-10 10:00:00+00'
          FROM generate_series(1, 25001) AS series(n)",
         [$property->id, $property->owner_type, $property->owner_id],
     );
 
     DB::insert(
-        "INSERT INTO signal_events (id, tracked_property_id, signal_identity_id, owner_type, owner_id, occurred_at, event_name, event_category, revenue_minor, currency)
-         SELECT uuidv7(), tracked_property_id, id, owner_type, owner_id, TIMESTAMPTZ '2026-01-10 10:00:00+00', 'page_view', 'page_view', 0, ?
+        "INSERT INTO signal_events (id, tracked_property_id, consent_basis, signal_identity_id, owner_type, owner_id, occurred_at, event_name, event_category, revenue_minor, currency)
+         SELECT uuidv7(), tracked_property_id, 'anonymous', id, owner_type, owner_id, TIMESTAMPTZ '2026-01-10 10:00:00+00', 'page_view', 'page_view', 0, ?
          FROM signal_identities WHERE tracked_property_id = ?::uuid",
         [$property->currency, $property->id],
     );
@@ -211,7 +211,7 @@ it('uses property-local half-open day ranges across raw reports and daily teleme
 
     foreach ([$newYork, $kualaLumpur] as $property) {
         foreach (['2026-03-08 04:59:59+00', '2026-03-08 05:00:00+00', '2026-03-09 03:59:59+00', '2026-03-09 04:00:00+00'] as $time) {
-            SignalEvent::query()->create([
+            SignalEvent::query()->create(['consent_basis' => 'anonymous',
                 'tracked_property_id' => $property->id,
                 'occurred_at' => CarbonImmutable::parse($time),
                 'event_name' => 'page_view',
@@ -234,14 +234,14 @@ it('uses property-local half-open day ranges across raw reports and daily teleme
 
 it('solves overlapping unordered steps beyond twenty-five thousand events without enumerating assignments', function (): void {
     $property = createBoundedReportProperty('unordered-scale');
-    $identity = SignalIdentity::query()->create([
+    $identity = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'external_id' => 'unordered-scale-visitor',
     ]);
 
     DB::insert(
-        "INSERT INTO signal_events (id, tracked_property_id, signal_identity_id, owner_type, owner_id, occurred_at, event_name, event_category, revenue_minor, currency)
-         SELECT uuidv7(), ?::uuid, ?::uuid, ?, ?::uuid, TIMESTAMPTZ '2026-03-10 09:00:00+00' + n * INTERVAL '1 second', 'page_view', 'page_view', n, ?
+        "INSERT INTO signal_events (id, tracked_property_id, consent_basis, signal_identity_id, owner_type, owner_id, occurred_at, event_name, event_category, revenue_minor, currency)
+         SELECT uuidv7(), ?::uuid, 'anonymous', ?::uuid, ?, ?::uuid, TIMESTAMPTZ '2026-03-10 09:00:00+00' + n * INTERVAL '1 second', 'page_view', 'page_view', n, ?
          FROM generate_series(1, 25001) AS series(n)",
         [$property->id, $identity->id, $property->owner_type, $property->owner_id, $property->currency],
     );

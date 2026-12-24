@@ -35,6 +35,7 @@ use AIArmada\Signals\SignalsServiceProvider;
 use AIArmada\Signals\Support\Http\Middleware\AuthenticateSignalsAnalytics;
 use AIArmada\Signals\Support\Http\Middleware\EnsureSignalsHttpFeatureEnabled;
 use AIArmada\Signals\Support\SavedSignalReportDefinition;
+use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
 use Mockery\MockInterface;
@@ -51,6 +52,7 @@ it('configures the package name, config, and migrations', function (): void {
     $package = Mockery::mock(Package::class);
     $package->shouldReceive('name')->once()->with('signals')->andReturnSelf();
     $package->shouldReceive('hasConfigFile')->once()->withNoArgs()->andReturnSelf();
+    $package->shouldReceive('hasTranslations')->once()->withNoArgs()->andReturnSelf();
     $package->shouldReceive('hasViews')->once()->withNoArgs()->andReturnSelf();
     $package->shouldReceive('runsMigrations')->once()->withNoArgs()->andReturnSelf();
     $package->shouldReceive('discoversMigrations')->once()->withNoArgs()->andReturnSelf();
@@ -197,10 +199,10 @@ it('preserves all signal route names, HTTP methods and middleware', function ():
         'signals.analytics.exports.index' => ['analytics/exports', ['GET', 'HEAD'], [$exportsFlag, ...$middleware, AuthenticateSignalsAnalytics::class, 'throttle:60,1']],
         'signals.analytics.schedules.index' => ['analytics/schedules', ['GET', 'HEAD'], [$exportsFlag, ...$middleware, AuthenticateSignalsAnalytics::class, 'throttle:60,1']],
         'signals.tracker.script' => [(string) config('signals.http.tracker_script', 'tracker.js'), ['GET', 'HEAD'], $middleware],
-        'signals.collect.identify' => ['collect/identify', ['POST'], [...$middleware, 'throttle:signals-collect']],
-        'signals.collect.browser-event' => ['collect/browser-event', ['POST'], [...$middleware, 'throttle:signals-collect']],
-        'signals.collect.pageview' => ['collect/pageview', ['POST'], [...$middleware, 'throttle:signals-collect']],
-        'signals.collect.geo' => ['collect/geo', ['POST'], [...$middleware, 'throttle:signals-collect']],
+        'signals.collect.identify' => ['collect/identify', ['POST'], [...$middleware, EncryptCookies::class, 'throttle:signals-collect']],
+        'signals.collect.browser-event' => ['collect/browser-event', ['POST'], [...$middleware, EncryptCookies::class, 'throttle:signals-collect']],
+        'signals.collect.pageview' => ['collect/pageview', ['POST'], [...$middleware, EncryptCookies::class, 'throttle:signals-collect']],
+        'signals.collect.geo' => ['collect/geo', ['POST'], [...$middleware, EncryptCookies::class, 'throttle:signals-collect']],
         'signals.collect.server-outcome' => ['collect/server-outcome', ['POST'], [...$middleware, VerifyTrustedSignalSignature::class]],
     ];
 
@@ -251,7 +253,7 @@ it('isolates analytics middleware from tracker and collect routes when configure
             ->and($routes->getByName('signals.analytics.schedules.index')?->middleware())
             ->toBe([$exportsFlag, 'web', 'custom-analytics', AuthenticateSignalsAnalytics::class, 'throttle:60,1'])
             ->and($routes->getByName('signals.collect.browser-batch')?->middleware())
-            ->toBe([...config('signals.http.middleware', ['api']), 'throttle:signals-collect'])
+            ->toBe([...config('signals.http.middleware', ['api']), EncryptCookies::class, 'throttle:signals-collect'])
             ->and($routes->getByName('signals.tracker.script')?->middleware())
             ->toBe(config('signals.http.middleware', ['api']));
 

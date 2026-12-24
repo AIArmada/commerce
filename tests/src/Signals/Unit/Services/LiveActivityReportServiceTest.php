@@ -50,7 +50,7 @@ it('builds an owner-safe live activity report', function (): void {
 
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerA));
 
-    $pageViewA = SignalEvent::query()->create([
+    $pageViewA = SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyA->id,
         'occurred_at' => CarbonImmutable::parse('2026-03-10 09:05:00'),
         'event_name' => 'page_view',
@@ -59,7 +59,7 @@ it('builds an owner-safe live activity report', function (): void {
     ]);
     $pageViewA->assignOwner($ownerA)->save();
 
-    $conversionA = SignalEvent::query()->create([
+    $conversionA = SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyA->id,
         'occurred_at' => CarbonImmutable::parse('2026-03-10 09:10:00'),
         'event_name' => 'order.paid',
@@ -71,7 +71,7 @@ it('builds an owner-safe live activity report', function (): void {
 
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerB));
 
-    $pageViewB = SignalEvent::query()->create([
+    $pageViewB = SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyB->id,
         'occurred_at' => CarbonImmutable::parse('2026-03-10 10:05:00'),
         'event_name' => 'page_view',

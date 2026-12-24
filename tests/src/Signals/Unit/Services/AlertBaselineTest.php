@@ -19,7 +19,7 @@ it('evaluates change and anomaly alerts against non-overlapping fixed baseline w
 
         foreach ([['2026-10-02T08:00:00Z', 1], ['2026-10-02T09:00:00Z', 2], ['2026-10-02T10:00:00Z', 3], ['2026-10-02T11:00:00Z', 8], ['2026-10-02T12:00:00Z', 20]] as [$at, $count]) {
             for ($i = 0; $i < $count; $i++) {
-                SignalEvent::query()->create([
+                SignalEvent::query()->create(['consent_basis' => 'anonymous',
                     'tracked_property_id' => $property->id, 'event_name' => 'custom.baseline',
                     'event_category' => 'engagement', 'occurred_at' => $at,
                 ]);
