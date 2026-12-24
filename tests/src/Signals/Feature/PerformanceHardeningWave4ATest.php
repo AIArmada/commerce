@@ -473,7 +473,7 @@ it('reads ingestion health with bounded receipt aggregates and windowed max proc
         ->and($snapshot['pending'])->toBe(1)
         ->and($snapshot['quarantined'])->toBe(0)
         ->and($snapshot['retained_events_count'])->toBe(1)
-        ->and($queries)->toHaveCount(4);
+        ->and($queries)->toHaveCount(5);
 });
 
 it('prunes raw telemetry using the indexed inbox occurred_at column and timestamp-ordered batches', function (): void {

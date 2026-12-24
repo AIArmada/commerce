@@ -5,14 +5,14 @@ declare(strict_types=1);
 namespace AIArmada\Signals\Features\Ingestion\EntryPoints\Console;
 
 use AIArmada\CommerceSupport\Support\OwnerBatchRunner;
+use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Signals\Features\Ingestion\Actions\PruneSignalTelemetry;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use Illuminate\Console\Command;
 
 final class PruneSignalsCommand extends Command
 {
-    private const int ROUND_BATCHES = 10;
-
     protected $signature = 'signals:prune
         {--batch= : Rows per batch (default: signals.retention.prune.batch_size)}
         {--max-seconds= : Wall-clock budget in seconds across owners (default: signals.retention.prune.max_seconds; 0 = unlimited)}
@@ -61,6 +61,7 @@ final class PruneSignalsCommand extends Command
         $startedAt = (int) hrtime(true);
         $deadlineNs = $maxSeconds > 0 ? $startedAt + ($maxSeconds * 1_000_000_000) : null;
         $remainingBatches = $maxBatches;
+        $ownersRemaining = $this->resolveOwnerCount();
 
         /** @var array<string, int> $counts */
         $counts = array_fill_keys($enabledStages, 0);
@@ -69,67 +70,62 @@ final class PruneSignalsCommand extends Command
 
         $runner = new OwnerBatchRunner(TrackedProperty::class, 'signals.owner');
 
-        while (true) {
-            $results = $runner->forEach(
-                static function () use ($pruner, $batchSize, $deadlineNs, &$remainingBatches, $maxBatches, $sleepMs, $onlyStages): array {
-                    if ($maxBatches > 0 && $remainingBatches <= 0) {
+        $results = $runner->forEach(
+            static function () use ($pruner, $batchSize, $deadlineNs, &$remainingBatches, &$ownersRemaining, $maxBatches, $sleepMs, $onlyStages): array {
+                $sliceDeadlineNs = null;
+
+                if ($deadlineNs !== null) {
+                    $nowNs = (int) hrtime(true);
+                    $remainingNs = $deadlineNs - $nowNs;
+                    $sliceDeadlineNs = $remainingNs <= 0
+                        ? $deadlineNs
+                        : $nowNs + intdiv($remainingNs, max(1, $ownersRemaining));
+                }
+
+                $sliceBatches = 0;
+
+                if ($maxBatches > 0) {
+                    if ($remainingBatches <= 0) {
+                        $ownersRemaining = max(1, $ownersRemaining - 1);
+
                         return ['counts' => [], 'total' => 0, 'batches' => 0, 'has_more' => true, 'elapsed_ms' => 0.0];
                     }
 
-                    $chunk = $maxBatches > 0
-                        ? min(self::ROUND_BATCHES, $remainingBatches)
-                        : self::ROUND_BATCHES;
-
-                    $result = $pruner->run(
-                        batchSize: $batchSize,
-                        deadlineNs: $deadlineNs,
-                        maxBatches: $chunk,
-                        sleepMs: $sleepMs,
-                        onlyStages: $onlyStages,
+                    $sliceBatches = min(
+                        $remainingBatches,
+                        max(1, (int) ceil($remainingBatches / max(1, $ownersRemaining))),
                     );
-
-                    if ($maxBatches > 0) {
-                        $remainingBatches = max(0, $remainingBatches - $result['batches']);
-                    }
-
-                    return $result;
-                },
-            );
-
-            $passHasMore = false;
-
-            foreach ($results as $result) {
-                if (! is_array($result)) {
-                    continue;
                 }
 
-                foreach (($result['counts'] ?? []) as $stage => $delta) {
-                    $counts[$stage] = ($counts[$stage] ?? 0) + (int) $delta;
+                $result = $pruner->run(
+                    batchSize: $batchSize,
+                    deadlineNs: $sliceDeadlineNs,
+                    maxBatches: $sliceBatches,
+                    sleepMs: $sleepMs,
+                    onlyStages: $onlyStages,
+                );
+
+                if ($maxBatches > 0) {
+                    $remainingBatches = max(0, $remainingBatches - $result['batches']);
                 }
 
-                $totalBatches += (int) ($result['batches'] ?? 0);
-                $passHasMore = $passHasMore || (bool) ($result['has_more'] ?? false);
+                $ownersRemaining = max(1, $ownersRemaining - 1);
+
+                return $result;
+            },
+        );
+
+        foreach ($results as $result) {
+            if (! is_array($result)) {
+                continue;
             }
 
-            if (! $passHasMore) {
-                $hasMore = false;
-
-                break;
+            foreach (($result['counts'] ?? []) as $stage => $delta) {
+                $counts[$stage] = ($counts[$stage] ?? 0) + (int) $delta;
             }
 
-            if ($deadlineNs !== null && hrtime(true) >= $deadlineNs) {
-                $hasMore = true;
-
-                break;
-            }
-
-            if ($maxBatches > 0 && $remainingBatches <= 0) {
-                $hasMore = true;
-
-                break;
-            }
-
-            $hasMore = true;
+            $totalBatches += (int) ($result['batches'] ?? 0);
+            $hasMore = $hasMore || (bool) ($result['has_more'] ?? false);
         }
 
         $totalPruned = array_sum($counts);
@@ -149,5 +145,23 @@ final class PruneSignalsCommand extends Command
         }
 
         return self::SUCCESS;
+    }
+
+    private function resolveOwnerCount(): int
+    {
+        if (OwnerContext::isExplicitGlobal() || OwnerContext::resolve() !== null) {
+            return 1;
+        }
+
+        if (! OwnerScopeConfigFactory::forModelClass(TrackedProperty::class)->enabled) {
+            return 1;
+        }
+
+        $model = new TrackedProperty;
+
+        return max(1, (int) $model->getConnection()->table($model->getTable())
+            ->select(['owner_type', 'owner_id'])
+            ->distinct()
+            ->count());
     }
 }

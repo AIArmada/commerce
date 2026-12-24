@@ -417,7 +417,7 @@ it('scopes batched anonymization to the owning property rows', function (): void
         ->and(SignalEvent::query()->whereKey($freshEvent->id)->sole()->properties)->toBe(['title' => 'Keep', 'affiliate_code' => 'AFF1']);
 });
 
-it('invalidates exports once even when invalidation throws during drain', function (): void {
+it('invalidates exports once when a later stage throws during drain', function (): void {
     config()->set('signals.retention.days.events', 90);
     config()->set('signals.retention.days.sessions', 180);
     config()->set('signals.retention.days.anonymize_raw', 30);
@@ -436,11 +436,44 @@ it('invalidates exports once even when invalidation throws during drain', functi
     app(ProcessSignalProjections::class)->run();
 
     $invalidations = Mockery::mock(InvalidatePropertyExports::class);
-    $invalidations->shouldReceive('invalidate')->once()->with($property->id)->andThrow(new RuntimeException('boom'));
+    $invalidations->shouldReceive('invalidate')->once()->with($property->id);
     app()->instance(InvalidatePropertyExports::class, $invalidations);
 
-    expect(fn () => app(PruneSignalTelemetry::class)->run(batchSize: 500, deadlineNs: null, onlyStages: ['anonymize']))
+    $rollups = Mockery::mock(\AIArmada\Signals\Features\Reporting\Api\PruneRollups::class);
+    $rollups->shouldReceive('hasPendingBefore')->andReturnFalse();
+    $rollups->shouldReceive('prune')->once()->andThrow(new RuntimeException('boom'));
+    app()->instance(\AIArmada\Signals\Features\Reporting\Api\PruneRollups::class, $rollups);
+
+    expect(fn () => app(PruneSignalTelemetry::class)->run(batchSize: 500, deadlineNs: null, onlyStages: ['anonymize', 'rollups']))
         ->toThrow(RuntimeException::class);
+});
+
+it('drains owners with more than ten properties without looping forever', function (): void {
+    $old = CarbonImmutable::now()->subDays(120);
+    $propertyIds = [];
+
+    for ($i = 1; $i <= 11; $i++) {
+        $property = prunePackProperty('many-props-' . $i);
+        $propertyIds[] = $property->id;
+        SignalEvent::query()->create([
+            'tracked_property_id' => $property->id,
+            'consent_basis' => 'anonymous',
+            'event_name' => 'page_view',
+            'event_category' => 'page_view',
+            'occurred_at' => $old,
+        ]);
+    }
+
+    $this->artisan('signals:prune', [
+        '--batch' => 1,
+        '--sleep-ms' => 0,
+        '--only' => 'events',
+        '--json' => true,
+    ])->assertSuccessful()
+        ->expectsOutputToContain('"has_more":false')
+        ->expectsOutputToContain('"total":11');
+
+    expect(SignalEvent::query()->whereIn('tracked_property_id', $propertyIds)->count())->toBe(0);
 });
 
 it('resolves prune batch and sleep defaults from config when options are omitted', function (): void {

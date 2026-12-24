@@ -96,6 +96,8 @@ final readonly class PruneSignalTelemetry
         $rawCutoffsByProperty = [];
         /** @var array<string, bool> $eventsDrainedByProperty */
         $eventsDrainedByProperty = [];
+        /** @var array<string, array<string, bool>> $rawWatermarkAttempted */
+        $rawWatermarkAttempted = [];
         /** @var array<string, bool> $propertyDone */
         $propertyDone = [];
 
@@ -141,6 +143,7 @@ final readonly class PruneSignalTelemetry
                         $hasStage,
                         $rawCutoffsByProperty,
                         $eventsDrainedByProperty,
+                        $rawWatermarkAttempted,
                         $needsExportInvalidation,
                     );
 
@@ -277,6 +280,7 @@ final readonly class PruneSignalTelemetry
      * @param  array<string, true>  $hasStage
      * @param  array<string, array<string, CarbonImmutable>>  $rawCutoffsByProperty
      * @param  array<string, bool>  $eventsDrainedByProperty
+     * @param  array<string, array<string, bool>>  $rawWatermarkAttempted
      * @param  array<string, bool>  $needsExportInvalidation
      * @return array<string, int>
      */
@@ -287,6 +291,7 @@ final readonly class PruneSignalTelemetry
         array $hasStage,
         array &$rawCutoffsByProperty,
         array &$eventsDrainedByProperty,
+        array &$rawWatermarkAttempted,
         array &$needsExportInvalidation,
     ): array {
         $cutoff = fn (string $kind): CarbonImmutable => $now->subDays(RetentionPolicy::days($kind, $property->owner_type, $property->owner_id, $property->settings));
@@ -350,7 +355,7 @@ final readonly class PruneSignalTelemetry
             $attemptKinds = [];
 
             foreach ($rawKinds as $kind) {
-                if (isset($eligibleCutoffs[$kind])) {
+                if (isset($eligibleCutoffs[$kind]) || ($rawWatermarkAttempted[$property->id][$kind] ?? false)) {
                     continue;
                 }
 
@@ -364,6 +369,10 @@ final readonly class PruneSignalTelemetry
             }
 
             if ($attemptKinds !== []) {
+                foreach ($attemptKinds as $kind) {
+                    $rawWatermarkAttempted[$property->id][$kind] = true;
+                }
+
                 $eligibleCutoffs = [
                     ...$eligibleCutoffs,
                     ...$this->advanceRawWatermark($property, $cutoff, $attemptKinds),
@@ -380,7 +389,8 @@ final readonly class PruneSignalTelemetry
                 if (($rawCounts['events'] ?? null) === 0) {
                     $eventsDrainedByProperty[$property->id] = true;
 
-                    if (in_array('sessions', $rawKinds, true) && ! isset($eligibleCutoffs['sessions'])) {
+                    if (in_array('sessions', $rawKinds, true) && ! isset($eligibleCutoffs['sessions']) && ! ($rawWatermarkAttempted[$property->id]['sessions'] ?? false)) {
+                        $rawWatermarkAttempted[$property->id]['sessions'] = true;
                         $sessionCutoffs = $this->advanceRawWatermark($property, $cutoff, ['sessions']);
 
                         if ($sessionCutoffs !== []) {

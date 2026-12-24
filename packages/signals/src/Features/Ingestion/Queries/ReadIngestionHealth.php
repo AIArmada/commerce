@@ -68,22 +68,31 @@ final readonly class ReadIngestionHealth implements IngestionHealthRead
 
         $windowStart = $now->subHours(self::WINDOW_HOURS);
         $statsRow = (clone $receipts)
-            ->whereIn('status', ['processed', 'discarded', 'quarantined'])
+            ->whereIn('status', ['processed', 'discarded'])
+            ->where('processed_at', '>=', $windowStart)
             ->toBase()
             ->selectRaw(
-                "COUNT(*) FILTER (WHERE status = 'processed' AND processed_at >= ?) AS processed_24h, "
-                . "COUNT(*) FILTER (WHERE status = 'discarded' AND processed_at >= ?) AS discarded_24h, "
-                . "COUNT(*) FILTER (WHERE status = 'quarantined') AS quarantined, "
-                . 'COALESCE(SUM(attempts) FILTER (WHERE processed_at >= ?), 0) AS attempts_24h, '
-                . "MAX(EXTRACT(EPOCH FROM (processed_at - created_at))) FILTER (WHERE status = 'processed' AND processed_at >= ?) AS max_processing_seconds_24h, "
+                "COUNT(*) FILTER (WHERE status = 'processed') AS processed_24h, "
+                . "COUNT(*) FILTER (WHERE status = 'discarded') AS discarded_24h, "
+                . 'COALESCE(SUM(attempts), 0) AS attempts_24h, '
+                . "MAX(EXTRACT(EPOCH FROM (processed_at - created_at))) FILTER (WHERE status = 'processed') AS max_processing_seconds_24h, "
                 . 'MAX(processed_at) AS last_processed_at',
-                [$windowStart, $windowStart, $windowStart, $windowStart],
             )
             ->first();
+
+        $quarantinedCount = (clone $receipts)->where('status', 'quarantined')->count();
 
         $oldest = $pendingRow?->oldest_pending_at === null ? null : CarbonImmutable::parse((string) $pendingRow->oldest_pending_at);
         $oldestReady = $pendingRow?->oldest_ready_at === null ? null : CarbonImmutable::parse((string) $pendingRow->oldest_ready_at);
         $lastProcessedValue = $statsRow?->last_processed_at;
+
+        if ($lastProcessedValue === null) {
+            $lastProcessedValue = (clone $receipts)
+                ->whereIn('status', ['processed', 'discarded', 'quarantined'])
+                ->orderByDesc('processed_at')
+                ->limit(1)
+                ->value('processed_at');
+        }
 
         $retained = $this->resolveRetainedEvents($events, $propertyId);
         $expired = $this->countExpiredEvents($events, $propertyId, $now);
@@ -93,7 +102,7 @@ final readonly class ReadIngestionHealth implements IngestionHealthRead
             'pending' => (int) ($pendingRow->pending ?? 0),
             'processed_24h' => (int) ($statsRow->processed_24h ?? 0),
             'discarded_24h' => (int) ($statsRow->discarded_24h ?? 0),
-            'quarantined' => (int) ($statsRow->quarantined ?? 0),
+            'quarantined' => $quarantinedCount,
             'pending_attempts' => (int) ($pendingRow->pending_attempts ?? 0),
             'attempts_24h' => (int) ($statsRow->attempts_24h ?? 0),
             'oldest_pending_at' => $oldest?->toIso8601String(),

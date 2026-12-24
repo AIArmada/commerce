@@ -802,13 +802,21 @@ test('engagement observes mutations for dead_click detection when impressions an
             return selector.includes('data-signal-friction') ? this : null;
         };
 
-        documentEmitter.emit('click', { target: element });
-        const mutations = FakeMutationObserver.instances[0];
-        mutations.trigger([{ type: 'childList', addedNodes: [new FakeElement()], removedNodes: [] }]);
+        const click = target => documentEmitter.emit('click', { target, isTrusted: true, button: 0 });
+        const fireTimers = () => { for (const entry of timers.splice(0)) entry.fn(); };
 
-        for (const entry of timers.splice(0)) entry.fn();
+        click(element);
+        fireTimers();
+        assert.equal(events.filter(event => event.name === 'custom.engagement.dead_click').length, 1);
 
-        assert.ok(!events.some(event => event.name === 'custom.engagement.dead_click'));
+        const mutatedElement = new FakeElement();
+        mutatedElement.attrs['data-signal-friction'] = 'cta-2';
+        mutatedElement.closest = element.closest;
+        click(mutatedElement);
+        FakeMutationObserver.instances[0].trigger([{ type: 'childList', addedNodes: [new FakeElement()], removedNodes: [] }]);
+        fireTimers();
+
+        assert.equal(events.filter(event => event.name === 'custom.engagement.dead_click').length, 1);
     } finally {
         for (const [name, value] of Object.entries(previous)) {
             if (value === undefined) delete globalThis[name];
