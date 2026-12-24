@@ -411,10 +411,33 @@ final readonly class PrepareSignalEvent
         return is_scalar($value) ? (string) $value : null;
     }
 
+    public static function resolveHeartbeatIntervalMs(): int
+    {
+        $raw = config('signals.integrations.browser.engagement.heartbeat_interval_ms', 15000);
+        $value = is_int($raw) ? $raw : (is_numeric($raw) ? (int) $raw : 15000);
+
+        if ($value === 0) {
+            return 0;
+        }
+
+        return max(5000, min(300000, $value));
+    }
+
+    public static function resolveMaxActiveDurationMs(): int
+    {
+        $raw = config('signals.integrations.browser.engagement.max_active_duration_ms', 60000);
+        $configured = is_int($raw) ? $raw : (is_numeric($raw) ? (int) $raw : 60000);
+        $heartbeat = self::resolveHeartbeatIntervalMs();
+
+        return min(300000, max(60000, $configured, $heartbeat));
+    }
+
     private function normalizeActiveDuration(mixed $value, mixed $sessionIdentifier, ?string $idempotencyKey): int
     {
-        if (! is_int($value) || $value < 0 || $value > 60000) {
-            throw new InvalidArgumentException('Active duration must be an integer between 0 and 60000 milliseconds.');
+        $maxActiveDurationMs = self::resolveMaxActiveDurationMs();
+
+        if (! is_int($value) || $value < 0 || $value > $maxActiveDurationMs) {
+            throw new InvalidArgumentException("Active duration must be an integer between 0 and {$maxActiveDurationMs} milliseconds.");
         }
 
         if ($value > 0 && (SignalIdentifier::normalize($sessionIdentifier) === null || SignalIdentifier::normalize($idempotencyKey) === null)) {

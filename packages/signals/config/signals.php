@@ -451,7 +451,27 @@ return [
                     'purposes' => [],
                 ],
             ],
-            'engagement' => ['enabled' => true],
+            'engagement' => [
+                'enabled' => true,
+                'heartbeat_interval_ms' => 15000,
+                'max_active_duration_ms' => 60000,
+                'scroll' => true,
+                'scroll_thresholds' => [25, 50, 75, 100],
+                'impressions' => true,
+                'max_tracked_elements' => 100,
+                'forms' => true,
+                'media' => true,
+                'outbound_and_downloads' => true,
+                'friction' => true,
+            ],
+            'transport' => [
+                'flush_interval_ms' => 500,
+                'max_batch_size' => 20,
+            ],
+            'sampling' => [
+                'strategy' => 'session',
+                'rates' => [],
+            ],
             'heatmaps' => ['enabled' => false],
             'performance' => ['enabled' => false, 'release' => null],
             'interaction_tracking' => [
