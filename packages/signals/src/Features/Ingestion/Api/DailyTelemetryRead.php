@@ -24,9 +24,6 @@ interface DailyTelemetryRead
     public function lockProjectionProperty(string $propertyId, bool $exclusive = false): array;
 
     /** @return array{timezone: string, currency: string, ownerType: string|null, ownerId: string|null, cutoff: CarbonImmutable, prunedBefore: CarbonImmutable|null}|null */
-    public function tryLockProjectionProperty(string $propertyId): ?array;
-
-    /** @return array{timezone: string, currency: string, ownerType: string|null, ownerId: string|null, cutoff: CarbonImmutable, prunedBefore: CarbonImmutable|null}|null */
     public function tryLockProjectionShard(string $propertyId, int $shardId): ?array;
 
     /**

@@ -492,20 +492,7 @@ final readonly class AggregateDailyMetrics
         $connection = $model->getConnection();
         $table = $connection->getQueryGrammar()->wrapTable($model->getTable());
         $now = CarbonImmutable::now()->toIso8601String();
-        $upserts = [];
-        $bounceUpdates = [];
-
-        foreach ($deltas as $date => $delta) {
-            if ($delta['bounced_sessions'] < 0 && $delta['events'] === 0 && $delta['sessions'] === 0 && $delta['unique_visitors'] === 0 && $delta['unique_identities'] === 0) {
-                $bounceUpdates[$date] = $delta['bounced_sessions'];
-
-                continue;
-            }
-
-            $upserts[$date] = $delta;
-        }
-
-        foreach (array_chunk($upserts, self::BATCH_SIZE, true) as $chunk) {
+        $executeUpsertChunk = function (array $chunk) use ($connection, $table, $now, $propertyId, $ownerType, $ownerId, $currency): void {
             $placeholders = [];
             $bindings = [];
 
@@ -557,14 +544,30 @@ final readonly class AggregateDailyMetrics
                 . 'updated_at = EXCLUDED.updated_at',
                 $bindings,
             );
+        };
+
+        $pendingUpserts = [];
+        $flushUpserts = function (array $upserts) use ($executeUpsertChunk): void {
+            foreach (array_chunk($upserts, self::BATCH_SIZE, true) as $chunk) {
+                $executeUpsertChunk($chunk);
+            }
+        };
+
+        foreach ($deltas as $date => $delta) {
+            if ($delta['bounced_sessions'] < 0 && $delta['events'] === 0 && $delta['sessions'] === 0 && $delta['unique_visitors'] === 0 && $delta['unique_identities'] === 0) {
+                $flushUpserts($pendingUpserts);
+                $pendingUpserts = [];
+                $connection->statement(
+                    "UPDATE {$table} SET bounced_sessions = GREATEST(0, bounced_sessions + ?), updated_at = CAST(? AS timestamptz) WHERE tracked_property_id = ? AND date = CAST(? AS date)",
+                    [$delta['bounced_sessions'], $now, $propertyId, $date],
+                );
+                continue;
+            }
+
+            $pendingUpserts[$date] = $delta;
         }
 
-        foreach ($bounceUpdates as $date => $delta) {
-            $connection->statement(
-                "UPDATE {$table} SET bounced_sessions = GREATEST(0, bounced_sessions + ?), updated_at = CAST(? AS timestamptz) WHERE tracked_property_id = ? AND date = CAST(? AS date)",
-                [$delta, $now, $propertyId, $date],
-            );
-        }
+        $flushUpserts($pendingUpserts);
     }
 
     /**
@@ -581,20 +584,7 @@ final readonly class AggregateDailyMetrics
         $connection = $model->getConnection();
         $table = $connection->getQueryGrammar()->wrapTable($model->getTable());
         $now = CarbonImmutable::now()->toIso8601String();
-        $upserts = [];
-        $bounceUpdates = [];
-
-        foreach ($deltas as $hour => $delta) {
-            if ($delta['bounced_sessions'] < 0 && $delta['events'] === 0 && $delta['sessions'] === 0 && $delta['unique_visitors'] === 0 && $delta['unique_identities'] === 0) {
-                $bounceUpdates[$hour] = $delta['bounced_sessions'];
-
-                continue;
-            }
-
-            $upserts[$hour] = $delta;
-        }
-
-        foreach (array_chunk($upserts, self::BATCH_SIZE, true) as $chunk) {
+        $executeUpsertChunk = function (array $chunk) use ($connection, $table, $now, $propertyId, $ownerType, $ownerId, $currency): void {
             $placeholders = [];
             $bindings = [];
 
@@ -646,14 +636,30 @@ final readonly class AggregateDailyMetrics
                 . 'updated_at = EXCLUDED.updated_at',
                 $bindings,
             );
+        };
+
+        $pendingUpserts = [];
+        $flushUpserts = function (array $upserts) use ($executeUpsertChunk): void {
+            foreach (array_chunk($upserts, self::BATCH_SIZE, true) as $chunk) {
+                $executeUpsertChunk($chunk);
+            }
+        };
+
+        foreach ($deltas as $hour => $delta) {
+            if ($delta['bounced_sessions'] < 0 && $delta['events'] === 0 && $delta['sessions'] === 0 && $delta['unique_visitors'] === 0 && $delta['unique_identities'] === 0) {
+                $flushUpserts($pendingUpserts);
+                $pendingUpserts = [];
+                $connection->statement(
+                    "UPDATE {$table} SET bounced_sessions = GREATEST(0, bounced_sessions + ?), updated_at = CAST(? AS timestamptz) WHERE tracked_property_id = ? AND hour_start = CAST(? AS timestamptz)",
+                    [$delta['bounced_sessions'], $now, $propertyId, $hour],
+                );
+                continue;
+            }
+
+            $pendingUpserts[$hour] = $delta;
         }
 
-        foreach ($bounceUpdates as $hour => $delta) {
-            $connection->statement(
-                "UPDATE {$table} SET bounced_sessions = GREATEST(0, bounced_sessions + ?), updated_at = CAST(? AS timestamptz) WHERE tracked_property_id = ? AND hour_start = CAST(? AS timestamptz)",
-                [$delta, $now, $propertyId, $hour],
-            );
-        }
+        $flushUpserts($pendingUpserts);
     }
 
     /**

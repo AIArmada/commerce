@@ -36,7 +36,7 @@ return new class extends Migration
 
         $grammar = DB::connection()->getQueryGrammar();
         $table = $grammar->wrapTable($tableName);
-        DB::statement('CREATE INDEX ' . $grammar->wrap('signal_projection_owner_ready_idx') . ' ON ' . $table . ' (owner_type, owner_id, id) INCLUDE (tracked_property_id, work_kind)');
+        DB::statement('CREATE INDEX ' . $grammar->wrap('signal_projection_owner_ready_idx') . ' ON ' . $table . ' (owner_type, owner_id, id) INCLUDE (tracked_property_id, work_kind, shard_id)');
         DB::statement('CREATE INDEX ' . $grammar->wrap('signal_projection_work_prop_session_idx') . ' ON ' . $table . ' (tracked_property_id, session_started_at) WHERE session_started_at IS NOT NULL');
     }
 };

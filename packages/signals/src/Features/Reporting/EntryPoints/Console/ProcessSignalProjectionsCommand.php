@@ -8,10 +8,12 @@ use AIArmada\CommerceSupport\Support\OwnerBatchRunner;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Reporting\Actions\ProcessSignalProjections;
 use AIArmada\Signals\Features\Reporting\Models\SignalProjectionWork;
+use AIArmada\Signals\Support\ResolvesOwnerCount;
 use Illuminate\Console\Command;
 
 final class ProcessSignalProjectionsCommand extends Command
 {
+    use ResolvesOwnerCount;
     protected $signature = 'signals:process-projections {--limit=} {--shard=} {--max-seconds=}';
 
     protected $description = 'Refresh only UTC hour and property-local day buckets affected by newly ingested events';
@@ -42,15 +44,27 @@ final class ProcessSignalProjectionsCommand extends Command
         $deadlineNs = $maxSeconds > 0 ? (int) hrtime(true) + ($maxSeconds * 1_000_000_000) : null;
 
         $runner = new OwnerBatchRunner(TrackedProperty::class, 'signals.owner');
+        $ownerCount = $this->resolveOwnerCount();
         $totals = ['processed' => 0, 'days' => 0, 'hours' => 0];
 
         do {
-            $counts = $runner->run(fn (): array => $processor->run($limit, $shard, $deadlineNs));
             $processedThisPass = 0;
+            $ownersRemaining = $ownerCount;
 
-            if (is_array($counts)) {
-                $processedThisPass = (int) ($counts['processed'] ?? 0);
-                $totals['processed'] += $processedThisPass;
+            $results = $runner->forEach(function () use ($processor, $limit, $shard, $deadlineNs, &$ownersRemaining): array {
+                $sliceDeadlineNs = $this->ownerSliceDeadlineNs($deadlineNs, $ownersRemaining);
+                $ownersRemaining = max(1, $ownersRemaining - 1);
+
+                return $processor->run($limit, $shard, $sliceDeadlineNs);
+            });
+
+            foreach ($results as $counts) {
+                if (! is_array($counts)) {
+                    continue;
+                }
+
+                $processedThisPass += (int) ($counts['processed'] ?? 0);
+                $totals['processed'] += (int) ($counts['processed'] ?? 0);
                 $totals['days'] += (int) ($counts['days'] ?? 0);
                 $totals['hours'] += (int) ($counts['hours'] ?? 0);
             }

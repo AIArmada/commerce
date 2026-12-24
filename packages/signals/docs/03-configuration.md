@@ -206,6 +206,8 @@ Funnel and retention reports use a default date window, and interactive report r
 - `--shard=` — optional shard index `0..15` to restrict incremental `event` processing to a single shard (invalid values fail with exit code `1`). Rebuilds remain property-exclusive on Tier-1 `FOR UPDATE` and run when `--shard` is omitted.
 - `--max-seconds=` — wall-clock budget in seconds (defaults to `reporting.projections.max_seconds`; `0` = single pass). Repeats passes until the deadline expires or a pass processes `0` rows.
 
+> **Rebuild warning:** `KIND_REBUILD` work only drains on unsharded passes. Keep an unsharded `signals:process-projections` worker scheduled alongside any `--shard=0..15` workers, or rebuild rows (e.g. subject erasure) will starve silently.
+
 Actors are canonically sorted by `(bucket, actor_kind, actor_id)` before chunked upserts (`actor_batch_size`, clamped `100..2000`) to prevent cross-shard deadlocks.
 
 `reporting.privacy` controls actor-keyed k-anonymity suppression across analytics queries and exports:

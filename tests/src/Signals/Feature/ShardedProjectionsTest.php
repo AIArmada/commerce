@@ -216,7 +216,6 @@ it('produces identical daily and hourly metrics across interleaved shard-filtere
     };
 
     $seedEvents($propertyA);
-    $seedEvents($propertyB);
 
     // Interleaved shard-filtered processing for propertyA
     $firstRun = $processor->run(limit: 1, shard: $sessionOne['shard']);
@@ -227,7 +226,9 @@ it('produces identical daily and hourly metrics across interleaved shard-filtere
     expect($firstRun['processed'] + $secondRun['processed'] + $thirdRun['processed'] + $fourthRun['processed'])->toBe(4)
         ->and(SignalProjectionWork::query()->where('tracked_property_id', $propertyA->id)->count())->toBe(0);
 
-    // Single processor run for propertyB
+    // Single processor run for propertyB (seeded only after the shard-filtered
+    // passes, which drain every property on their shard)
+    $seedEvents($propertyB);
     $single = $processor->run(limit: 5000);
     expect($single['processed'])->toBe(4);
 

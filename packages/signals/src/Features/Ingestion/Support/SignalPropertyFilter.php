@@ -358,14 +358,14 @@ final class SignalPropertyFilter
         $allowedKeys = is_array($allowlist) ? array_values(array_filter($allowlist, 'is_string')) : [];
 
         $compiled = [
-            'keyPatterns' => $this->compilePatterns('signals.features.privacy.properties.extra_blocked_patterns'),
-            'valuePatterns' => $this->compilePatterns('signals.features.privacy.properties.value_redaction.extra_blocked_value_patterns'),
+            'keyPatterns' => $this->compilePatterns($inputs[0]),
+            'valuePatterns' => $this->compilePatterns($inputs[1]),
             'allowedKeyMap' => array_flip($allowedKeys),
             'allowAllConfig' => in_array('*', $allowedKeys, true),
             'trustedEnforceAllowlist' => (bool) $inputs[3],
-            'blockedKeys' => $this->resolveBlockedKeys(),
-            'maxDepth' => $this->boundedInt('signals.features.privacy.properties.max_depth', 10, 1, 32),
-            'maxNodes' => $this->boundedInt('signals.features.privacy.properties.max_nodes', 1000, 1, 10000),
+            'blockedKeys' => $this->resolveBlockedKeys($inputs[4]),
+            'maxDepth' => $this->boundedInt($inputs[5], 10, 1, 32),
+            'maxNodes' => $this->boundedInt($inputs[6], 1000, 1, 10000),
             'blockEmails' => (bool) $inputs[7],
             'blockSecrets' => (bool) $inputs[8],
         ];
@@ -379,10 +379,9 @@ final class SignalPropertyFilter
     }
 
     /** @return array<string, true> */
-    private function resolveBlockedKeys(): array
+    private function resolveBlockedKeys(mixed $extra): array
     {
         $blocked = self::CORE_BLOCKED_KEYS;
-        $extra = config('signals.features.privacy.properties.extra_blocked_keys', []);
 
         if (is_array($extra)) {
             foreach ($extra as $key) {
@@ -396,9 +395,8 @@ final class SignalPropertyFilter
     }
 
     /** @return list<string>|null */
-    private function compilePatterns(string $configKey): ?array
+    private function compilePatterns(mixed $raw): ?array
     {
-        $raw = config($configKey, []);
 
         if (! is_array($raw) || count($raw) > self::MAX_CUSTOM_PATTERNS) {
             return null;
@@ -436,9 +434,8 @@ final class SignalPropertyFilter
         return mb_strtolower(preg_replace('/[^a-z0-9]+/i', '', $key) ?? $key);
     }
 
-    private function boundedInt(string $configKey, int $default, int $min, int $max): int
+    private function boundedInt(mixed $raw, int $default, int $min, int $max): int
     {
-        $raw = config($configKey, $default);
 
         if (! is_int($raw)) {
             return $default;
