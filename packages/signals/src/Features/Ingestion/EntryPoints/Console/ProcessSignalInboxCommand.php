@@ -13,6 +13,7 @@ use Illuminate\Console\Command;
 final class ProcessSignalInboxCommand extends Command
 {
     use ResolvesOwnerCount;
+
     protected $signature = 'signals:process-inbox
         {--limit= : Maximum receipts to process (default: signals.ingestion.batch.worker_limit)}
         {--chunk= : Receipts per chunk transaction (default: signals.ingestion.batch.chunk_size; clamped 16..256)}

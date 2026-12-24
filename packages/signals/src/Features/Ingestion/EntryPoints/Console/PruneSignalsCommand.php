@@ -13,6 +13,7 @@ use Illuminate\Console\Command;
 final class PruneSignalsCommand extends Command
 {
     use ResolvesOwnerCount;
+
     protected $signature = 'signals:prune
         {--batch= : Rows per batch (default: signals.retention.prune.batch_size)}
         {--max-seconds= : Wall-clock budget in seconds across owners (default: signals.retention.prune.max_seconds; 0 = unlimited)}

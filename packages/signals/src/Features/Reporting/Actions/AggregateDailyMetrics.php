@@ -561,6 +561,7 @@ final readonly class AggregateDailyMetrics
                     "UPDATE {$table} SET bounced_sessions = GREATEST(0, bounced_sessions + ?), updated_at = CAST(? AS timestamptz) WHERE tracked_property_id = ? AND date = CAST(? AS date)",
                     [$delta['bounced_sessions'], $now, $propertyId, $date],
                 );
+
                 continue;
             }
 
@@ -653,6 +654,7 @@ final readonly class AggregateDailyMetrics
                     "UPDATE {$table} SET bounced_sessions = GREATEST(0, bounced_sessions + ?), updated_at = CAST(? AS timestamptz) WHERE tracked_property_id = ? AND hour_start = CAST(? AS timestamptz)",
                     [$delta['bounced_sessions'], $now, $propertyId, $hour],
                 );
+
                 continue;
             }
 

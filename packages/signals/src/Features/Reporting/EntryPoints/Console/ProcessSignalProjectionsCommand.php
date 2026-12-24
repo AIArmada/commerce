@@ -14,6 +14,7 @@ use Illuminate\Console\Command;
 final class ProcessSignalProjectionsCommand extends Command
 {
     use ResolvesOwnerCount;
+
     protected $signature = 'signals:process-projections {--limit=} {--shard=} {--max-seconds=}';
 
     protected $description = 'Refresh only UTC hour and property-local day buckets affected by newly ingested events';

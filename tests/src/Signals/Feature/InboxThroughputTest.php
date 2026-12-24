@@ -46,7 +46,7 @@ it('clamps inbox chunk size to 256 and processes more than one chunk without loc
     $chunkInsertSizes = [];
     DB::listen(static function ($query) use (&$chunkInsertSizes): void {
         if (str_contains($query->sql, 'insert into "signal_events"') || str_contains($query->sql, 'INSERT INTO "signal_events"')) {
-            $chunkInsertSizes[] = substr_count($query->sql, '), (') + 1;
+            $chunkInsertSizes[] = mb_substr_count($query->sql, '), (') + 1;
         }
     });
 
