@@ -74,6 +74,7 @@ function growthMetricsEvent(User $owner, Experiment $experiment, Assignment $ass
 
     return OwnerContext::withOwner($owner, fn (): SignalEvent => SignalEvent::query()->create([
         'tracked_property_id' => $experiment->tracked_property_id,
+        'consent_basis' => 'anonymous',
         'occurred_at' => CarbonImmutable::now(),
         'event_name' => $eventName,
         'event_category' => $eventName === 'order.refunded' ? 'refund' : (str_contains($eventName, 'checkout') ? 'checkout' : 'conversion'),
@@ -92,6 +93,7 @@ function growthMetricsLegacyEvent(User $owner, Experiment $experiment, Assignmen
     DB::table((new SignalEvent)->getTable())->insert([
         'id' => (string) Str::uuid(),
         'tracked_property_id' => $experiment->tracked_property_id,
+        'consent_basis' => 'anonymous',
         'signal_session_id' => null,
         'signal_identity_id' => null,
         'owner_type' => $owner->getMorphClass(),
@@ -142,6 +144,7 @@ it('aggregates per-variant revenue and conversion metrics from signal events', f
 
     OwnerContext::withOwner($owner, fn (): SignalEvent => SignalEvent::query()->create([
         'tracked_property_id' => $experiment->tracked_property_id,
+        'consent_basis' => 'anonymous',
         'occurred_at' => CarbonImmutable::now(),
         'event_name' => 'order.paid',
         'event_category' => 'conversion',
@@ -192,6 +195,7 @@ it('aggregates experiment metrics from nested experiment contexts on signal even
 
     OwnerContext::withOwner($owner, fn (): SignalEvent => SignalEvent::query()->create([
         'tracked_property_id' => $experiment->tracked_property_id,
+        'consent_basis' => 'anonymous',
         'occurred_at' => CarbonImmutable::now(),
         'event_name' => 'order.paid',
         'event_category' => 'conversion',
@@ -311,6 +315,7 @@ it('does not infer unique converters from purchase events without assignment ids
     OwnerContext::withOwner($owner, function () use ($experiment, $variant): void {
         SignalEvent::query()->create([
             'tracked_property_id' => $experiment->tracked_property_id,
+            'consent_basis' => 'anonymous',
             'occurred_at' => CarbonImmutable::now(),
             'event_name' => 'order.paid',
             'event_category' => 'conversion',
@@ -324,6 +329,7 @@ it('does not infer unique converters from purchase events without assignment ids
 
         SignalEvent::query()->create([
             'tracked_property_id' => $experiment->tracked_property_id,
+            'consent_basis' => 'anonymous',
             'occurred_at' => CarbonImmutable::now(),
             'event_name' => 'order.paid',
             'event_category' => 'conversion',
@@ -409,6 +415,7 @@ it('ignores signal events from another owner when signals owner scoping is disab
         [
             'id' => (string) Str::uuid(),
             'tracked_property_id' => $experiment->tracked_property_id,
+            'consent_basis' => 'anonymous',
             'signal_session_id' => null,
             'signal_identity_id' => null,
             'owner_type' => $ownerA->getMorphClass(),
@@ -436,6 +443,7 @@ it('ignores signal events from another owner when signals owner scoping is disab
         [
             'id' => (string) Str::uuid(),
             'tracked_property_id' => $experiment->tracked_property_id,
+            'consent_basis' => 'anonymous',
             'signal_session_id' => null,
             'signal_identity_id' => null,
             'owner_type' => $ownerB->getMorphClass(),
@@ -557,6 +565,7 @@ it('ignores mismatched owner rows when aggregating a global experiment that is o
 
         SignalEvent::query()->create([
             'tracked_property_id' => $experiment->tracked_property_id,
+            'consent_basis' => 'anonymous',
             'occurred_at' => CarbonImmutable::now(),
             'event_name' => 'order.paid',
             'event_category' => 'conversion',
@@ -611,6 +620,7 @@ it('ignores mismatched owner rows when aggregating a global experiment that is o
     DB::table((new SignalEvent)->getTable())->insert([
         'id' => (string) Str::uuid(),
         'tracked_property_id' => $experiment->tracked_property_id,
+        'consent_basis' => 'anonymous',
         'signal_session_id' => null,
         'signal_identity_id' => null,
         'owner_type' => $owner->getMorphClass(),
@@ -707,6 +717,7 @@ it('resolves the tracked property for readable global experiments using the expe
 
         SignalEvent::query()->create([
             'tracked_property_id' => $experiment->tracked_property_id,
+            'consent_basis' => 'anonymous',
             'occurred_at' => CarbonImmutable::now(),
             'event_name' => 'order.paid',
             'event_category' => 'conversion',
@@ -775,6 +786,7 @@ it('aggregates readable global experiments through tracked properties when signa
 
         SignalEvent::query()->create([
             'tracked_property_id' => $experiment->tracked_property_id,
+            'consent_basis' => 'anonymous',
             'occurred_at' => CarbonImmutable::now(),
             'event_name' => 'order.paid',
             'event_category' => 'conversion',

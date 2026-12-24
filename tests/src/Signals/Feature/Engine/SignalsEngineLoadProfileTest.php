@@ -59,8 +59,8 @@ it('measures concurrent durable acceptance and reporting at daily arrival-rate p
 
             for (; $offset < $end; $offset += 100000) {
                 DB::insert(
-                    "INSERT INTO {$table} (id, tracked_property_id, owner_type, owner_id, consent_id, occurred_at, event_name, event_category, ingestion_source, idempotency_key, path, currency, created_at, updated_at)
-                    SELECT uuidv7(), ?, ?, ?, ?, CAST(? AS timestamptz), 'page_view', 'page_view', 'browser', 'resident-' || n, '/load-profile', ?, CAST(? AS timestamptz), CAST(? AS timestamptz)
+                    "INSERT INTO {$table} (id, tracked_property_id, owner_type, owner_id, consent_id, consent_basis, occurred_at, event_name, event_category, ingestion_source, idempotency_key, path, currency, created_at, updated_at)
+                    SELECT uuidv7(), ?, ?, ?, ?, 'consent', CAST(? AS timestamptz), 'page_view', 'page_view', 'browser', 'resident-' || n, '/load-profile', ?, CAST(? AS timestamptz), CAST(? AS timestamptz)
                     FROM generate_series(CAST(? AS bigint), CAST(? AS bigint)) AS n",
                     [$propertyId, $property->owner_type, $property->owner_id, $consentId, $fixtureHour->toIso8601String(), $property->currency, $fixtureHour->toIso8601String(), $fixtureHour->toIso8601String(), $offset + 1, min($end, $offset + 100000)],
                 );

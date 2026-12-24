@@ -65,6 +65,7 @@ function excludedCurrencyLegacyEvent(User $owner, Experiment $experiment, array 
     DB::table((new SignalEvent)->getTable())->insert([
         'id' => (string) Str::uuid(),
         'tracked_property_id' => $experiment->tracked_property_id,
+        'consent_basis' => 'anonymous',
         'signal_session_id' => null,
         'signal_identity_id' => null,
         'owner_type' => $owner->getMorphClass(),
@@ -102,6 +103,7 @@ describe('Metrics excluded-currency visibility', function (): void {
 
         OwnerContext::withOwner($owner, fn (): SignalEvent => SignalEvent::query()->create([
             'tracked_property_id' => $experiment->tracked_property_id,
+            'consent_basis' => 'anonymous',
             'occurred_at' => CarbonImmutable::now(),
             'event_name' => 'order.paid',
             'event_category' => 'conversion',

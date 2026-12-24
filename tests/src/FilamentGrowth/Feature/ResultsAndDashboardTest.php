@@ -92,6 +92,7 @@ function filamentGrowthExperiment(User $owner, string $currency = 'MYR'): array
 
         SignalEvent::query()->create([
             'tracked_property_id' => $experiment->tracked_property_id,
+            'consent_basis' => 'anonymous',
             'occurred_at' => CarbonImmutable::now(),
             'event_name' => 'order.paid',
             'event_category' => 'conversion',
@@ -102,6 +103,7 @@ function filamentGrowthExperiment(User $owner, string $currency = 'MYR'): array
 
         SignalEvent::query()->create([
             'tracked_property_id' => $experiment->tracked_property_id,
+            'consent_basis' => 'anonymous',
             'occurred_at' => CarbonImmutable::now(),
             'event_name' => 'checkout.started',
             'event_category' => 'checkout',
@@ -236,6 +238,7 @@ function filamentGrowthGlobalExperiment(string $currency = 'USD', ?string $prope
 
         SignalEvent::query()->create([
             'tracked_property_id' => $experiment->tracked_property_id,
+            'consent_basis' => 'anonymous',
             'occurred_at' => CarbonImmutable::now(),
             'event_name' => 'order.paid',
             'event_category' => 'conversion',

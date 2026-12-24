@@ -146,6 +146,10 @@ function createTrackerEnvironment(config = {}) {
         dataset: {
             writeKey: 'property',
             consentRevision: 'revision-1',
+            grantedPurposes: JSON.stringify(config.grantedPurposes ?? ['analytics', 'marketing', 'experience_recording', 'identity_linkage']),
+            analyticsBaseline: config.analyticsBaseline === true ? 'true' : 'false',
+            heatmapsAvailable: config.heatmapsAvailable === false ? 'false' : 'true',
+            identifyAvailable: config.identifyAvailable === false ? 'false' : 'true',
             anonymousId: 'anonymous-1',
             sessionId: 'session-1',
             sessionStartedAt: '2026-01-01T00:00:00.000Z',
@@ -615,12 +619,12 @@ test('tracker consolidates click and scroll listeners, applies bfcache, Livewire
         assert.equal(environment.sandbox.window.Signals.track('custom.withdrawn'), false);
         environment.windowEmitter.emit('signals:consent-granted', { detail: { consentRevision: 'revision-2' } });
         assert.equal(environment.intervals.size, 0);
-        environment.windowEmitter.emit('signals:consent-granted', { detail: { consentRevision: 'revision-2', anonymousId: 'anonymous-2', sessionId: 'session-2', sessionStartedAt: '2026-01-01T00:00:00.000Z', externalId: 'external-2', enableMarketing: true } });
+        environment.windowEmitter.emit('signals:consent-granted', { detail: { consentRevision: 'revision-2', purposes: ['analytics', 'marketing', 'experience_recording', 'identity_linkage'], anonymousId: 'anonymous-2', sessionId: 'session-2', sessionStartedAt: '2026-01-01T00:00:00.000Z', externalId: 'external-2', enableMarketing: true } });
         assert.equal(environment.intervals.size, 1);
         assert.equal(environment.documentEmitter.count('click', 'dispatchClick'), 1);
         assert.equal(environment.windowEmitter.count('scroll', 'onScroll'), 1);
         assert.equal(environment.sandbox.window.Signals.track('custom.regranted'), true);
-        environment.windowEmitter.emit('signals:consent-granted', { detail: { consentRevision: 'revision-3', anonymousId: 'anonymous-3', sessionId: 'session-3', sessionStartedAt: '2026-01-01T00:00:00.000Z' } });
+        environment.windowEmitter.emit('signals:consent-granted', { detail: { consentRevision: 'revision-3', purposes: ['analytics'], anonymousId: 'anonymous-3', sessionId: 'session-3', sessionStartedAt: '2026-01-01T00:00:00.000Z' } });
         assert.equal(environment.intervals.size, 1);
         assert.equal(environment.documentEmitter.count('click', 'dispatchClick'), 1);
     } finally {

@@ -56,6 +56,7 @@ function engineIdentityBoundsStageWinner(
             'id' => $winner['id'],
             'tracked_property_id' => $propertyId,
             'consent_id' => $model->consent_id,
+            'consent_basis' => $model->consent_basis,
             'owner_type' => $ownerType,
             'owner_id' => $ownerId,
             'external_id' => $externalId,

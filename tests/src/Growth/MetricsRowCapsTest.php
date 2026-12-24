@@ -84,6 +84,7 @@ function metricsCapEvent(User $owner, Experiment $experiment, Assignment $assign
 
     return OwnerContext::withOwner($owner, fn (): SignalEvent => SignalEvent::query()->create([
         'tracked_property_id' => $experiment->tracked_property_id,
+        'consent_basis' => 'anonymous',
         'occurred_at' => CarbonImmutable::now(),
         'event_name' => $eventName,
         'event_category' => 'conversion',

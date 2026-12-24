@@ -69,6 +69,7 @@ function growthProjectionIdentity(User $owner, TrackedProperty $trackedProperty,
 {
     return OwnerContext::withOwner($owner, fn (): SignalIdentity => SignalIdentity::query()->create([
         'tracked_property_id' => $trackedProperty->getKey(),
+        'consent_basis' => 'anonymous',
         'external_id' => $customerId,
         'anonymous_id' => $cartId,
         'email' => 'projection-customer-' . Str::lower(Str::random(8)) . '@example.com',
@@ -345,6 +346,7 @@ it('rejects enrichment from global tracked properties when include_global is dis
 
     $identity = OwnerContext::withOwner(null, fn (): SignalIdentity => SignalIdentity::query()->create([
         'tracked_property_id' => $trackedProperty->getKey(),
+        'consent_basis' => 'anonymous',
         'external_id' => '018f0000-0000-7000-8000-000000000416',
         'anonymous_id' => '018f0000-0000-7000-8000-000000000417',
         'email' => 'projection-global-' . Str::lower(Str::random(8)) . '@example.com',
@@ -421,6 +423,7 @@ it('enriches signals from global tracked properties when include_global is enabl
 
     $identity = OwnerContext::withOwner(null, fn (): SignalIdentity => SignalIdentity::query()->create([
         'tracked_property_id' => $trackedProperty->getKey(),
+        'consent_basis' => 'anonymous',
         'external_id' => '018f0000-0000-7000-8000-000000000418',
         'anonymous_id' => '018f0000-0000-7000-8000-000000000419',
         'email' => 'projection-global-include-' . Str::lower(Str::random(8)) . '@example.com',

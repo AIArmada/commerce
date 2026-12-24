@@ -54,6 +54,7 @@ describe('Authenticated identity matching', function (): void {
 
         OwnerContext::withOwner($owner, fn (): SignalIdentity => SignalIdentity::query()->create([
             'tracked_property_id' => $experiment->tracked_property_id,
+            'consent_basis' => 'anonymous',
             'external_id' => (string) $owner->getKey(),
             'auth_user_type' => 'Alien\\Visitor',
             'auth_user_id' => 'someone-else',
@@ -95,6 +96,7 @@ describe('Authenticated identity matching', function (): void {
 
         OwnerContext::withOwner($owner, fn (): SignalIdentity => SignalIdentity::query()->create([
             'tracked_property_id' => $experiment->tracked_property_id,
+            'consent_basis' => 'anonymous',
             'external_id' => (string) $owner->getKey(),
         ]));
 
@@ -130,6 +132,7 @@ describe('Authenticated identity matching', function (): void {
 
         $identity = OwnerContext::withOwner($owner, fn (): SignalIdentity => SignalIdentity::query()->create([
             'tracked_property_id' => $experiment->tracked_property_id,
+            'consent_basis' => 'anonymous',
             'external_id' => 'independent-external-id',
             'auth_user_type' => $owner->getMorphClass(),
             'auth_user_id' => (string) $owner->getKey(),

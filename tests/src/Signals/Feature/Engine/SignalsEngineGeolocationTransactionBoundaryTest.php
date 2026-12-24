@@ -37,6 +37,7 @@ function geoBoundarySeed(SignalsEngineTestCase $testCase, string $label, string 
     $attributes = [
         'tracked_property_id' => $property->id,
         'consent_id' => $consent->id,
+        'consent_basis' => 'consent',
         'session_identifier' => $sessionIdentifier,
         'started_at' => CarbonImmutable::now(),
     ];
@@ -409,6 +410,7 @@ it('makes zero provider calls for invalid coordinates via capture and direct pip
         SignalSession::query()->create([
             'tracked_property_id' => $seed['property']->id,
             'consent_id' => $seed['consent']->id,
+            'consent_basis' => 'consent',
             'session_identifier' => $sessionIdentifier,
             'started_at' => CarbonImmutable::now(),
         ]);
@@ -420,6 +422,7 @@ it('makes zero provider calls for invalid coordinates via capture and direct pip
         $direct = SignalSession::query()->create([
             'tracked_property_id' => $seed['property']->id,
             'consent_id' => $seed['consent']->id,
+            'consent_basis' => 'consent',
             'session_identifier' => 'geo-invalid-direct-' . $index,
             'started_at' => CarbonImmutable::now(),
             'latitude' => $latitude,
@@ -433,6 +436,7 @@ it('makes zero provider calls for invalid coordinates via capture and direct pip
     $notFinite = SignalSession::query()->create([
         'tracked_property_id' => $seed['property']->id,
         'consent_id' => $seed['consent']->id,
+        'consent_basis' => 'consent',
         'session_identifier' => 'geo-invalid-direct-nan',
         'started_at' => CarbonImmutable::now(),
         'latitude' => 3.139,
@@ -589,6 +593,7 @@ it('restores the deferred job owner context after OwnerContext::withOwner exits 
         $session = SignalSession::query()->create([
             'tracked_property_id' => $property->id,
             'consent_id' => $consent->id,
+            'consent_basis' => 'consent',
             'session_identifier' => 'geo-owner-restore-global-session',
             'started_at' => CarbonImmutable::now(),
         ]);
