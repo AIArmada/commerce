@@ -60,6 +60,47 @@ it('bounds engagement payloads and strips unrelated values before immediate or d
         ->and($property->events()->where('idempotency_key', 'engagement-marker')->sole()->properties)->toBe(['interaction_key' => 'signup']);
 });
 
+it('validates engagement scroll milestones with optional heatmap attribution', function (): void {
+    $property = TrackedProperty::query()->create(['name' => 'Scroll catalog', 'slug' => 'scroll-catalog', 'currency' => 'MYR']);
+    $ingest = app(IngestSignalEvent::class);
+    $accept = app(AcceptSignalInbox::class);
+    $plain = ['event_name' => 'custom.engagement.scroll', 'event_category' => 'engagement', 'properties' => ['depth_percent' => 25]];
+    $attributed = [...$plain, 'properties' => ['depth_percent' => 50, 'viewport_class' => 'mobile', 'page_version' => 'v1']];
+
+    expect(app(EventCatalog::class)->definitions())->not->toHaveKey('custom.engagement.heatmap_scroll')
+        ->and($ingest->handle($property, $plain, false)->properties)->toBe(['depth_percent' => 25])
+        ->and($ingest->handle($property, $attributed, false)->properties)->toBe(['depth_percent' => 50, 'viewport_class' => 'mobile', 'page_version' => 'v1'])
+        ->and($accept->accept($property, [...$attributed, 'idempotency_key' => 'scroll-attributed'], false)['status'])->toBe('pending')
+        ->and(app(ProcessSignalInbox::class)->run()['processed'])->toBe(1)
+        ->and($property->events()->where('idempotency_key', 'scroll-attributed')->sole()->properties)->toEqual(['depth_percent' => 50, 'viewport_class' => 'mobile', 'page_version' => 'v1']);
+
+    foreach ([
+        ['depth_percent' => 0],
+        ['depth_percent' => 101],
+        ['depth_percent' => '25'],
+        ['depth_percent' => 25, 'viewport_class' => 'tablet', 'page_version' => 'v1'],
+        ['depth_percent' => 25, 'viewport_class' => 'desktop', 'page_version' => 'invalid/version'],
+        ['depth_percent' => 25, 'viewport_class' => 'desktop'],
+        ['depth_percent' => 25, 'page_version' => 'v1'],
+    ] as $invalid) {
+        $payload = ['event_name' => 'custom.engagement.scroll', 'event_category' => 'engagement', 'properties' => $invalid];
+        expect(fn () => $ingest->handle($property, $payload, false))->toThrow(InvalidArgumentException::class);
+    }
+
+    expect($ingest->handle($property, [
+        'event_name' => 'custom.engagement.scroll',
+        'event_category' => 'engagement',
+        'properties' => ['depth_percent' => 25, 'extra' => 'not-declared'],
+    ], false)->properties)->toBe(['depth_percent' => 25]);
+
+    expect(fn () => $accept->accept($property, [
+        'event_name' => 'custom.engagement.scroll',
+        'event_category' => 'engagement',
+        'idempotency_key' => 'scroll-invalid',
+        'properties' => ['depth_percent' => 101],
+    ], false))->toThrow(InvalidArgumentException::class);
+});
+
 it('validates reserved mobile metadata and keeps only the declared lifecycle properties', function (): void {
     $property = TrackedProperty::query()->create(['name' => 'Mobile catalog', 'slug' => 'mobile-catalog', 'currency' => 'MYR']);
     $ingest = app(IngestSignalEvent::class);

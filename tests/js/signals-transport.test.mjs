@@ -108,14 +108,16 @@ function createTrackerEnvironment(config = {}) {
         requests.push({ url: _url, init, body: data });
         return { ok: true, status: 200, json: async () => ({ receipts: data.events.map((_, index) => ({ index, status: 'processed' })) }) };
     };
-    const heatmapPage = new FakeElement('main');
-    heatmapPage.dataset.signalsHeatmapVersion = 'version-1';
-    heatmapPage.bounds = { top: 0, height: 1000 };
-    heatmapPage.getBoundingClientRect = function () { return this.bounds; };
-    heatmapPage.closest = function (selector) { return selector.includes('data-signal-private') ? null : null; };
+    const heatmapPage = config.heatmapPage === false ? null : new FakeElement('main');
+    if (heatmapPage) {
+        heatmapPage.dataset.signalsHeatmapVersion = 'version-1';
+        heatmapPage.bounds = config.heatmapBounds ?? { top: 0, height: 1000 };
+        heatmapPage.getBoundingClientRect = function () { return this.bounds; };
+        heatmapPage.closest = function (selector) { return config.heatmapPrivate && selector.includes('data-signal-private') ? heatmapPage : null; };
+    }
     let heatmapQueries = 0;
     const documentElement = new FakeElement('html');
-    documentElement.scrollHeight = 1000;
+    documentElement.scrollHeight = config.scrollHeight ?? 1000;
     const document = {
         visibilityState: 'visible',
         referrer: '',
@@ -181,8 +183,8 @@ function createTrackerEnvironment(config = {}) {
         location,
         history,
         ...windowEmitter,
-        innerHeight: 800,
-        innerWidth: 1200,
+        innerHeight: config.innerHeight ?? 800,
+        innerWidth: config.innerWidth ?? 1200,
         scrollY: 0,
         fetch,
         crypto: { getRandomValues(bytes) { bytes.fill(7); return bytes; } },
@@ -254,6 +256,37 @@ function createTrackerEnvironment(config = {}) {
         documentEmitter,
         windowEmitter,
     };
+}
+
+async function flushedTrackerEvents(environment) {
+    environment.runTimeouts(5000);
+    await environment.flushMicrotasks();
+    return environment.requests.flatMap(request => request.body.events);
+}
+
+function outboundAnchor(options = {}) {
+    const anchor = new FakeAnchor('a');
+    anchor.href = options.href ?? 'https://external.test/contact';
+    anchor.origin = 'https://example.test';
+    anchor.pathname = '/';
+    anchor.attrs = { href: anchor.href };
+    if (options.download) anchor.attrs.download = '';
+    if (options.signalEvent) {
+        anchor.attrs['data-signal-event'] = options.signalEvent;
+        anchor.dataset.signalEvent = options.signalEvent;
+    }
+    if (options.disabled) anchor.matches = selector => selector === '[disabled], [aria-disabled="true"]';
+    const ignored = options.ignore === 'self' ? anchor : options.ignore === 'ancestor' ? new FakeElement('section') : null;
+    anchor.closest = function (selector) {
+        if (selector === 'a[href]') return anchor;
+        if (selector === '[data-signal-ignore-outbound]') return ignored;
+        if (selector === '[data-signal-event]') return options.signalEvent ? anchor : null;
+        if (selector === '[disabled], [aria-disabled="true"]') return null;
+        if (selector.includes('data-signal-private')) return null;
+        if (options.ruleSelector && selector === options.ruleSelector) return anchor;
+        return null;
+    };
+    return anchor;
 }
 
 test('retains the same event key through an ambiguous failure and partial receipt response', async () => {
@@ -631,6 +664,125 @@ test('tracker consolidates click and scroll listeners, applies bfcache, Livewire
     } finally {
         for (const callback of [...environment.timeouts.values()]) { void callback; }
     }
+});
+
+test('tracker emits one canonical scroll stream and attributes approved heatmap containers', async () => {
+    const attributed = createTrackerEnvironment();
+    attributed.window.scrollY = 200;
+    attributed.heatmapPage.bounds = { top: -200, height: 1000 };
+    attributed.windowEmitter.emit('scroll');
+    attributed.runRafs();
+    const attributedEvents = await flushedTrackerEvents(attributed);
+    const attributedScroll = attributedEvents.filter(event => event.event_name === 'custom.engagement.scroll');
+
+    assert.deepEqual(attributedScroll.map(event => event.properties.depth_percent), [25, 50, 75, 100]);
+    assert.ok(attributedScroll.every(event => event.properties.viewport_class === 'desktop' && event.properties.page_version === 'version-1'));
+    assert.equal(attributedEvents.filter(event => event.event_name === 'custom.engagement.heatmap_scroll').length, 0);
+    assert.equal(attributed.getHeatmapQueries(), 1);
+    assert.equal(attributed.windowEmitter.count('scroll', 'onScroll'), 0);
+
+    const analyticsOnly = createTrackerEnvironment({ heatmaps: false, heatmapsAvailable: false });
+    analyticsOnly.window.scrollY = 200;
+    analyticsOnly.heatmapPage.bounds = { top: -200, height: 1000 };
+    analyticsOnly.windowEmitter.emit('scroll');
+    analyticsOnly.runRafs();
+    const analyticsOnlyEvents = await flushedTrackerEvents(analyticsOnly);
+    const analyticsOnlyScroll = analyticsOnlyEvents.filter(event => event.event_name === 'custom.engagement.scroll');
+    assert.deepEqual(analyticsOnlyScroll.map(event => event.properties.depth_percent), [25, 50, 75, 100]);
+    assert.ok(analyticsOnlyScroll.every(event => event.properties.viewport_class === 'desktop' && event.properties.page_version === 'version-1'));
+    analyticsOnly.heatmapPage.contains = () => true;
+    analyticsOnly.documentEmitter.emit('click', { target: new FakeElement('div'), isTrusted: true, button: 0, clientX: 10, clientY: 10 });
+    const analyticsOnlyAfterClick = await flushedTrackerEvents(analyticsOnly);
+    assert.equal(analyticsOnlyAfterClick.filter(event => event.event_name === 'custom.engagement.heatmap_click').length, 0);
+
+    const noPage = createTrackerEnvironment({ heatmapPage: false });
+    noPage.window.scrollY = 100;
+    noPage.windowEmitter.emit('scroll');
+    noPage.runRafs();
+    noPage.window.scrollY = 150;
+    noPage.windowEmitter.emit('scroll');
+    noPage.runRafs();
+    assert.equal(noPage.getHeatmapQueries(), 1);
+
+    for (const fallbackConfig of [
+        { heatmapPage: false },
+        { heatmapPrivate: true },
+        { heatmapBounds: { top: 0, height: 500 } },
+    ]) {
+        const fallback = createTrackerEnvironment(fallbackConfig);
+        fallback.window.scrollY = 200;
+        fallback.windowEmitter.emit('scroll');
+        fallback.runRafs();
+        const fallbackEvents = await flushedTrackerEvents(fallback);
+        const fallbackScroll = fallbackEvents.filter(event => event.event_name === 'custom.engagement.scroll');
+
+        assert.deepEqual(fallbackScroll.map(event => event.properties), [
+            { depth_percent: 25 },
+            { depth_percent: 50 },
+            { depth_percent: 75 },
+            { depth_percent: 100 },
+        ]);
+        assert.equal(fallbackEvents.filter(event => event.event_name === 'custom.engagement.heatmap_scroll').length, 0);
+    }
+});
+
+test('tracker suppresses duplicate outbound events while preserving downloads and ordinary external links', async () => {
+    async function namesFor(anchor, config = {}) {
+        const environment = createTrackerEnvironment(config);
+        environment.documentEmitter.emit('click', { target: anchor, isTrusted: true, button: 0 });
+        const events = await flushedTrackerEvents(environment);
+        return events.map(event => event.event_name);
+    }
+
+    assert.ok((await namesFor(outboundAnchor())).includes('custom.engagement.outbound'));
+    assert.equal((await namesFor(outboundAnchor(), {})).filter(name => name === 'custom.engagement.outbound').length, 1);
+    assert.ok(!(await namesFor(outboundAnchor({ ignore: 'self' }))).includes('custom.engagement.outbound'));
+    assert.ok(!(await namesFor(outboundAnchor({ ignore: 'ancestor' }))).includes('custom.engagement.outbound'));
+
+    const signalsOwned = await namesFor(outboundAnchor({ signalEvent: 'custom.host.click' }));
+    assert.ok(signalsOwned.includes('custom.host.click'));
+    assert.ok(!signalsOwned.includes('custom.engagement.outbound'));
+
+    const inlineDisabled = await namesFor(outboundAnchor({ signalEvent: 'custom.host.click' }), { inlineTracking: false });
+    assert.ok(inlineDisabled.includes('custom.engagement.outbound'));
+
+    const disabledOwned = await namesFor(outboundAnchor({ signalEvent: 'custom.host.click', disabled: true }));
+    assert.ok(disabledOwned.includes('custom.engagement.outbound'));
+    assert.ok(!disabledOwned.includes('custom.host.click'));
+
+    const ruleOwned = await namesFor(outboundAnchor({ ruleSelector: 'a.product' }), {
+        rules: [{
+            id: 'rule-product-link',
+            slug: 'product-link',
+            name: 'Product link',
+            trigger_type: 'click',
+            selector: 'a.product',
+            event_name: 'custom.product.click',
+            event_category: 'engagement',
+            page_pattern: null,
+        }],
+    });
+    assert.ok(ruleOwned.includes('custom.product.click'));
+    assert.ok(!ruleOwned.includes('custom.engagement.outbound'));
+
+    const nonMatchingRule = await namesFor(outboundAnchor({ ruleSelector: 'a.product' }), {
+        rules: [{
+            id: 'rule-product-link-page',
+            slug: 'product-link-page',
+            name: 'Product link page',
+            trigger_type: 'click',
+            selector: 'a.product',
+            event_name: 'custom.product.click',
+            event_category: 'engagement',
+            page_pattern: '/products/*',
+        }],
+    });
+    assert.ok(nonMatchingRule.includes('custom.engagement.outbound'));
+    assert.ok(!nonMatchingRule.includes('custom.product.click'));
+
+    const download = await namesFor(outboundAnchor({ href: 'https://external.test/report.pdf', ignore: 'self' }));
+    assert.ok(download.includes('custom.engagement.download'));
+    assert.ok(!download.includes('custom.engagement.outbound'));
 });
 
 test('tracker skips selector matching when the precompiled page pattern does not match', () => {

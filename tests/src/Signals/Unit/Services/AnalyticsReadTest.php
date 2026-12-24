@@ -126,19 +126,58 @@ it('calculates an explicit event ratio and equal length previous period without 
         ->and(fn () => new AnalyticsQuery('2026-10-02', '2026-10-03', eventNames: ['custom.start'], metric: 'event_ratio'))->toThrow(InvalidArgumentException::class);
 });
 
-it('requires a single property and exact heatmap context before grouping clicks', function (): void {
+it('requires a single property and exact heatmap context before grouping clicks or scroll depth', function (): void {
     expect(fn () => new AnalyticsQuery('2026-10-01', '2026-10-02', dimensions: ['heatmap_cell']))
         ->toThrow(InvalidArgumentException::class);
 
     $property = TrackedProperty::query()->create(['name' => 'Heatmap', 'slug' => 'heatmap', 'currency' => 'MYR']);
 
-    $query = new AnalyticsQuery('2026-10-01', '2026-10-02', propertyId: $property->id, eventNames: ['custom.engagement.heatmap_click'], dimensions: ['heatmap_cell'], conditions: [
+    $conditions = [
         ['field' => 'path', 'operator' => 'equals', 'value' => '/catalog'],
         ['field' => 'properties.viewport_class', 'operator' => 'equals', 'value' => 'desktop'],
         ['field' => 'properties.page_version', 'operator' => 'equals', 'value' => 'v1'],
-    ]);
+    ];
+    $query = new AnalyticsQuery('2026-10-01', '2026-10-02', propertyId: $property->id, eventNames: ['custom.engagement.heatmap_click'], dimensions: ['heatmap_cell'], conditions: $conditions);
+    $scroll = new AnalyticsQuery('2026-10-01', '2026-10-02', propertyId: $property->id, eventNames: ['custom.engagement.scroll'], metric: 'sessions', dimensions: ['scroll_depth'], conditions: $conditions);
 
-    expect(app(AnalyticsRead::class)->query($query)['rows'])->toBe([]);
+    expect(app(AnalyticsRead::class)->query($query)['rows'])->toBe([])
+        ->and($scroll->eventNames)->toBe(['custom.engagement.scroll'])
+        ->and(fn () => new AnalyticsQuery('2026-10-01', '2026-10-02', propertyId: $property->id, eventNames: ['custom.engagement.heatmap_scroll'], metric: 'sessions', dimensions: ['scroll_depth'], conditions: $conditions))->toThrow(InvalidArgumentException::class);
+});
+
+it('derives scroll depth from engagement scroll milestones without experience consent and suppresses small cohorts', function (): void {
+    $property = TrackedProperty::query()->create(['name' => 'Scroll depth', 'slug' => 'scroll-depth', 'timezone' => 'UTC', 'currency' => 'MYR']);
+    $now = CarbonImmutable::parse('2026-10-01T10:00:00Z');
+    $conditions = [
+        ['field' => 'path', 'operator' => 'equals', 'value' => '/catalog'],
+        ['field' => 'properties.viewport_class', 'operator' => 'equals', 'value' => 'desktop'],
+        ['field' => 'properties.page_version', 'operator' => 'equals', 'value' => 'v1'],
+    ];
+    $query = new AnalyticsQuery('2026-10-01', '2026-10-01', propertyId: $property->id, eventNames: ['custom.engagement.scroll'], metric: 'sessions', dimensions: ['scroll_depth'], conditions: $conditions);
+
+    $seed = function (int $index, string $path = '/catalog') use ($property, $now): void {
+        $identity = SignalIdentity::query()->create(['consent_basis' => 'anonymous', 'tracked_property_id' => $property->id, 'anonymous_id' => 'scroll-anon-' . $index, 'first_seen_at' => $now, 'last_seen_at' => $now]);
+        $session = SignalSession::query()->create(['consent_basis' => 'anonymous', 'tracked_property_id' => $property->id, 'signal_identity_id' => $identity->id, 'session_identifier' => 'scroll-session-' . $index, 'started_at' => $now]);
+        SignalEvent::query()->create(['consent_basis' => 'anonymous',
+            'tracked_property_id' => $property->id, 'signal_identity_id' => $identity->id,
+            'signal_session_id' => $session->id, 'event_name' => 'custom.engagement.scroll', 'event_category' => 'engagement',
+            'occurred_at' => $now, 'path' => $path,
+            'properties' => ['depth_percent' => 25, 'viewport_class' => 'desktop', 'page_version' => 'v1'],
+        ]);
+    };
+
+    for ($index = 1; $index <= 4; $index++) {
+        $seed($index);
+    }
+    $read = app(AnalyticsRead::class);
+    expect($read->query($query)['rows'])->toBe([]);
+
+    $seed(5);
+    for ($index = 6; $index <= 10; $index++) {
+        $seed($index, '/other');
+    }
+
+    expect($read->query($query)['rows'])->toBe([['dimensions' => ['scroll_depth' => '25'], 'value' => '5']]);
 });
 
 it('enforces monetary configuration at the shared analytics boundary', function (): void {
@@ -302,13 +341,13 @@ it('reopens a saved navigation metric query without mixing metrics, releases or 
         ->and($read->query($saved->previousPeriod())['rows'])->toBe([]);
 });
 
-it('keeps experience observations out of ordinary report membership and alert metrics', function (): void {
+it('keeps clicks out of ordinary report membership while treating scroll depth as analytics', function (): void {
     $property = TrackedProperty::query()->create(['name' => 'Private report membership', 'slug' => 'private-report-membership']);
     $now = CarbonImmutable::now();
     $identity = SignalIdentity::query()->create(['consent_basis' => 'anonymous', 'tracked_property_id' => $property->id, 'anonymous_id' => 'private-map-visitor', 'first_seen_at' => $now, 'last_seen_at' => $now]);
     $session = SignalSession::query()->create(['consent_basis' => 'anonymous', 'tracked_property_id' => $property->id, 'signal_identity_id' => $identity->id, 'session_identifier' => 'private-map-session', 'started_at' => $now]);
 
-    foreach (['custom.engagement.heatmap_click', 'custom.engagement.heatmap_scroll', 'page_view'] as $name) {
+    foreach (['custom.engagement.heatmap_click', 'custom.engagement.scroll', 'page_view'] as $name) {
         SignalEvent::query()->create(['consent_basis' => 'anonymous',
             'tracked_property_id' => $property->id, 'signal_identity_id' => $identity->id,
             'signal_session_id' => $session->id, 'event_name' => $name, 'event_category' => 'engagement',
@@ -324,10 +363,11 @@ it('keeps experience observations out of ordinary report membership and alert me
     $filter = app(SignalSegmentReportFilter::class);
     $metric = app(EventMetricQuery::class);
 
-    expect($filter->applyToEventQuery(SignalEvent::query(), null)->pluck('event_name')->all())->toBe(['page_view'])
+    expect($filter->applyToEventQuery(SignalEvent::query(), null)->pluck('event_name')->sort()->values()->all())->toBe(['custom.engagement.scroll', 'page_view'])
         ->and($filter->applyToEventQuery(SignalEvent::query(), $segment->id)->count())->toBe(0)
         ->and($filter->applyToSessionQuery(SignalSession::query(), $segment->id)->count())->toBe(0)
         ->and($filter->applyToIdentityQuery(SignalIdentity::query(), $segment->id)->count())->toBe(0)
-        ->and($metric->value(new EventMetric('event_count', $property->id, 10, ['event_names' => ['custom.engagement.heatmap_click', 'custom.engagement.heatmap_scroll']], null, $now)))->toBe(0.0)
-        ->and($metric->value(new EventMetric('event_count', $property->id, 10, [], null, $now)))->toBe(1.0);
+        ->and($metric->value(new EventMetric('event_count', $property->id, 10, ['event_names' => ['custom.engagement.heatmap_click']], null, $now)))->toBe(0.0)
+        ->and($metric->value(new EventMetric('event_count', $property->id, 10, ['event_names' => ['custom.engagement.scroll']], null, $now)))->toBe(1.0)
+        ->and($metric->value(new EventMetric('event_count', $property->id, 10, [], null, $now)))->toBe(2.0);
 });

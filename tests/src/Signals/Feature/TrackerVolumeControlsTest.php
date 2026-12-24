@@ -10,6 +10,7 @@ use AIArmada\Signals\Features\Browser\Support\TrackerBundleCache;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Support\PrepareSignalEvent;
 use AIArmada\Signals\Support\EngagementTiming;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Str;
 
@@ -59,7 +60,7 @@ it('emits tracker volume controls and transport/sampling data attributes with cl
     config()->set('signals.integrations.browser.transport.max_batch_size', 90);
     config()->set('signals.ingestion.batch.max_events', 50);
     config()->set('signals.integrations.browser.sampling.rates', [
-        'custom.engagement.heatmap_scroll' => 0.1,
+        'custom.engagement.scroll' => 0.1,
         'custom.performance.metric' => 1.5,
         'custom.engagement.media_progress' => -0.2,
     ]);
@@ -86,7 +87,7 @@ it('emits tracker volume controls and transport/sampling data attributes with cl
         ->assertSee('data-transport-flush-interval-ms="30000"', false)
         ->assertSee('data-transport-max-batch-size="50"', false)
         ->assertDontSee('data-sampling-strategy', false)
-        ->assertSee('data-sampling-rates="{&quot;custom.engagement.heatmap_scroll&quot;:0.1,&quot;custom.performance.metric&quot;:1,&quot;custom.engagement.media_progress&quot;:0}"', false);
+        ->assertSee('data-sampling-rates="{&quot;custom.engagement.scroll&quot;:0.1,&quot;custom.performance.metric&quot;:1,&quot;custom.engagement.media_progress&quot;:0}"', false);
 });
 
 it('aligns PrepareSignalEvent active duration ceiling with browser engagement config and rejects invalid durations', function (): void {
@@ -130,6 +131,38 @@ it('aligns PrepareSignalEvent active duration ceiling with browser engagement co
 
     config()->set('signals.integrations.browser.engagement.heartbeat_interval_ms', 0);
     expect(EngagementTiming::heartbeatIntervalMs())->toBe(0);
+});
+
+it('accepts configured active duration ceilings at the browser batch boundary', function (): void {
+    $property = trackerVolumeProperty('active-ceiling-http');
+    config()->set('signals.features.privacy.purposes.analytics', 'anonymous');
+    config()->set('signals.integrations.browser.consent.enabled', false);
+    config()->set('signals.integrations.browser.engagement.heartbeat_interval_ms', 120000);
+    config()->set('signals.integrations.browser.engagement.max_active_duration_ms', 120000);
+
+    $now = CarbonImmutable::now()->toIso8601String();
+    $event = [
+        'event_name' => 'custom.engagement.active',
+        'event_category' => 'engagement',
+        'anonymous_id' => 'sigv_active_ceiling',
+        'session_identifier' => 'sigs_active_ceiling',
+        'session_started_at' => $now,
+        'occurred_at' => $now,
+        'idempotency_key' => 'active-ceiling-ok',
+        'active_duration_milliseconds' => 120000,
+    ];
+
+    $this->postJson('/api/signals/collect/browser-batch', [
+        'write_key' => $property->write_key,
+        'events' => [$event],
+    ])->assertAccepted()->assertJsonPath('receipts.0.status', 'pending');
+
+    $this->postJson('/api/signals/collect/browser-batch', [
+        'write_key' => $property->write_key,
+        'events' => [[...$event, 'idempotency_key' => 'active-ceiling-bad', 'active_duration_milliseconds' => 120001]],
+    ])->assertAccepted()
+        ->assertJsonPath('receipts.0.status', 'rejected')
+        ->assertJsonPath('receipts.0.code', 'invalid_event');
 });
 
 it('uses scale-sane tracker defaults when volume config keys are absent', function (): void {

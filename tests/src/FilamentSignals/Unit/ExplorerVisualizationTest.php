@@ -17,6 +17,12 @@ it('renders publishable scroll milestones without representing suppressed groups
     expect($html)->toContain('Scroll depth distribution', '25%', '50%', '75%', '100%', '18', 'Not shown')
         ->and(mb_substr_count($html, 'Not shown'))->toBe(2);
 
+    $custom = ['truncated' => false, 'rows' => [
+        ['dimensions' => ['scroll_depth' => '10'], 'value' => '4'],
+        ['dimensions' => ['scroll_depth' => '90'], 'value' => '2'],
+    ]];
+    expect(view('filament-signals::partials.explorer-breakdown', ['result' => $custom])->render())->toContain('10%', '90%', '4', '2');
+
     $result['truncated'] = true;
     expect(view('filament-signals::partials.explorer-breakdown', ['result' => $result])->render())->not->toContain('Scroll depth distribution');
 });

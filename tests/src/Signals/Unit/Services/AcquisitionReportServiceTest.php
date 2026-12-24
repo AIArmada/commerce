@@ -417,7 +417,7 @@ it('attributes to a coherent historical touch without borrowing dimensions from 
     ]);
 
     foreach ([
-        ['occurred_at' => '2026-03-09 07:00:00', 'event_name' => 'custom.engagement.heatmap_scroll', 'source' => 'private-observation'],
+        ['occurred_at' => '2026-03-09 07:00:00', 'event_name' => 'custom.engagement.heatmap_click', 'source' => 'private-observation'],
         ['occurred_at' => '2026-03-09 08:00:00', 'event_name' => 'page_view', 'source' => 'first-source'],
         ['occurred_at' => '2026-03-09 09:00:00', 'event_name' => 'page_view', 'campaign' => 'first-campaign'],
         ['occurred_at' => '2026-03-10 08:00:00', 'event_name' => 'page_view', 'source' => 'last-source'],

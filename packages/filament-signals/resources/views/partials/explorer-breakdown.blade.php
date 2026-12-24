@@ -2,7 +2,7 @@
     @php
         $scroll = array_keys($result['rows'][0]['dimensions']) === ['scroll_depth'];
         $rows = $scroll
-            ? collect([25, 50, 75, 100])->map(fn ($depth) => collect($result['rows'])->first(fn ($row) => (int) $row['dimensions']['scroll_depth'] === $depth) ?? ['dimensions' => ['scroll_depth' => $depth], 'value' => null])
+            ? collect([25, 50, 75, 100])->merge(collect($result['rows'])->pluck('dimensions.scroll_depth')->filter(fn ($depth) => is_numeric($depth))->map(fn ($depth) => (int) $depth))->unique()->sort()->values()->map(fn ($depth) => collect($result['rows'])->first(fn ($row) => (int) $row['dimensions']['scroll_depth'] === $depth) ?? ['dimensions' => ['scroll_depth' => $depth], 'value' => null])
             : collect($result['rows'])->take(20);
         $maximum = max(1, $rows->max(fn ($row) => is_numeric($row['value']) && is_finite((float) $row['value']) ? abs((float) $row['value']) : 0) ?? 0);
     @endphp
