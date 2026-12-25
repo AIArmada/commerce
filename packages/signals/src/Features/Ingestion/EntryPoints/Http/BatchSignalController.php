@@ -50,6 +50,13 @@ final readonly class BatchSignalController
         $receipts = [];
         $payloads = [];
         $rejections = [];
+        $recordRejection = function (int $index, string $reason) use (&$rejections): void {
+            $normalized = $this->normalizeRejectionReason($reason);
+
+            if ($normalized !== null) {
+                $rejections[$index] = $normalized;
+            }
+        };
 
         foreach ($events as $index => $event) {
             try {
@@ -68,7 +75,11 @@ final readonly class BatchSignalController
                     : SignalEventInput::browser($event, deferred: true);
             } catch (ValidationException | InvalidArgumentException $exception) {
                 $reason = $this->rejectionReason($exception);
-                $rejections[$index] = $reason;
+
+                if ($reason !== null) {
+                    $rejections[$index] = $reason;
+                }
+
                 $receipts[$index] = ['index' => $index, 'status' => 'rejected', 'code' => 'invalid_event'];
             }
         }
@@ -81,11 +92,12 @@ final readonly class BatchSignalController
             }
         }
 
-        foreach ($this->acceptance->acceptBatch($property, $payloads, $trusted) as $index => $receipt) {
+        foreach ($this->acceptance->acceptBatch($property, $payloads, $trusted, $recordRejection) as $index => $receipt) {
             $receipts[$index] = ['index' => $index, ...$receipt];
         }
 
         ksort($receipts);
+        ksort($rejections);
         $receipts = array_values($receipts);
         $rejected = count(array_filter($receipts, static fn (array $receipt): bool => $receipt['status'] === 'rejected'));
         $duplicates = count(array_filter($receipts, static fn (array $receipt): bool => ($receipt['duplicate'] ?? false) === true));
@@ -99,20 +111,45 @@ final readonly class BatchSignalController
         return response()->json(['receipts' => $receipts], 202);
     }
 
-    private function rejectionReason(ValidationException | InvalidArgumentException $exception): string
+    private function rejectionReason(ValidationException | InvalidArgumentException $exception): ?string
     {
-        $reason = $exception->getMessage();
-
         if ($exception instanceof ValidationException) {
+            foreach ($exception->validator->failed() as $field => $rules) {
+                if (is_array($rules)) {
+                    foreach (array_keys($rules) as $rule) {
+                        return $this->normalizeRejectionReason(sprintf(
+                            'Invalid %s (%s).',
+                            (string) $field,
+                            mb_strtolower((string) $rule),
+                        ));
+                    }
+                }
+            }
+
             foreach ($exception->errors() as $messages) {
                 foreach ((array) $messages as $message) {
-                    $reason = (string) $message;
+                    $normalized = $this->normalizeRejectionReason((string) $message);
 
-                    break 2;
+                    if ($normalized !== null) {
+                        return $normalized;
+                    }
                 }
             }
         }
 
-        return mb_substr(mb_trim($reason), 0, 200);
+        return $this->normalizeRejectionReason($exception->getMessage());
+    }
+
+    private function normalizeRejectionReason(string $reason): ?string
+    {
+        $normalized = preg_replace('/[\x00-\x1F\x7F]+/', ' ', $reason) ?? $reason;
+        $normalized = preg_replace('/\s+/u', ' ', $normalized) ?? preg_replace('/\s+/', ' ', $normalized) ?? $normalized;
+        $normalized = mb_trim($normalized);
+
+        if ($normalized === '') {
+            return null;
+        }
+
+        return mb_substr($normalized, 0, 200);
     }
 }
