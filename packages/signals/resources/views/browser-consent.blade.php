@@ -9,7 +9,7 @@
 <body>
     <main>
         <h1>Analytics preferences</h1>
-        <p>Optional analytics help us understand how this website is used. If you allow analytics, we collect usage and page interaction information. This permission lasts up to 90 days. We do not enable precise location, account identification or experience recordings through this preference.</p>
+        <p>Optional analytics help us understand how this website is used. If you allow analytics, we collect usage and page interaction information. This permission lasts up to 90 days. Visual heatmaps capture approved page screenshots and anonymous click, scroll-reach and element aggregates only when a separate experience-recording choice is granted; allowing analytics alone does not enable experience recording. We do not enable precise location or account identification through this preference, and we never record sessions or replay your browsing.</p>
         <p>Analytics are currently {{ $allowed ? 'allowed' : 'not allowed' }}. You can change your choice at any time. Declining will not prevent you from using the website.</p>
         <form method="post" action="{{ route('signals.consent.update') }}">
             @csrf

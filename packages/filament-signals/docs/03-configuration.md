@@ -36,6 +36,7 @@ Each feature flag controls whether corresponding pages/resources/widgets are reg
     'custom_dashboards' => true,
     'data_health' => true,
     'report_operations' => true,
+    'heatmaps' => true,
     'properties' => true,
     'goals' => true,
     'segments' => true,
@@ -64,6 +65,8 @@ Dashboard widget flags are split out so you can roll them out independently:
 
 `report_operations` controls both registration and export/schedule access for the Filament Report Operations UI independently of the HTTP API's `signals.http.exports_enabled` flag.
 
+`heatmaps` controls registration of the standalone Visual Heatmaps page. Access also requires `signal-report.view`; requesting or retrying page snapshots requires `signal-report.heatmap.capture`. The page is gated by upstream `signals.integrations.browser.heatmaps.enabled`, approved page registry entries, live `experience_recording` consent at observation/query time, and the private snapshot worker/disk. It never reads raw snapshot storage paths or launches Chromium from the panel; snapshot status and image delivery use Signals DTOs and short-lived signed authenticated panel routes inside the Filament panel and tenant middleware boundary.
+
 Feature flags in this plugin only control whether the Filament UI is registered. Some data surfaces still depend on upstream Signals package settings such as `signals.features.ua_parsing.enabled`, `signals.features.ip_tracking.enabled`, and `signals.features.monetary.enabled`.
 
 The interaction-rule scanner only fetches public `http` or `https` pages on standard ports. URLs containing credentials, internal hostnames, private/reserved IP addresses, or redirects are rejected before content is scanned.
@@ -88,18 +91,19 @@ The interaction-rule scanner only fetches public `http` or `https` pages on stan
         'goals_report' => 22,
         'devices_report' => 23,
         'event_explorer' => 24,
-        'visitor_explorer' => 25,
-        'session_explorer' => 26,
-        'custom_dashboards' => 27,
-        'data_health' => 28,
-        'report_operations' => 29,
-        'properties' => 30,
-        'goals' => 31,
-        'segments' => 31,
-        'saved_reports' => 32,
-        'alert_rules' => 33,
-        'alert_logs' => 34,
-        'interaction_rules' => 35,
+        'heatmaps' => 25,
+        'visitor_explorer' => 26,
+        'session_explorer' => 27,
+        'custom_dashboards' => 28,
+        'data_health' => 29,
+        'report_operations' => 30,
+        'properties' => 31,
+        'goals' => 32,
+        'segments' => 32,
+        'saved_reports' => 33,
+        'alert_rules' => 34,
+        'alert_logs' => 35,
+        'interaction_rules' => 36,
     ],
 ],
 ```

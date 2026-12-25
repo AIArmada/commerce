@@ -238,6 +238,7 @@ Geolocation and reverse geocoding are independently opt-in (`enabled: false`) an
 // inside features
 'privacy' => [
     'consent_mode' => 'required', // 'required' | 'anonymous_analytics'
+    'minimum_cohort_size' => 5, // effective floor is max(5, configured)
     'property_allowlist' => [
         'assignment_id', 'affiliate_code', 'affiliate_id', 'attribution_id',
         'cart_id', 'cart_identifier', 'cart_instance', 'cart_total_minor',
@@ -253,7 +254,10 @@ Geolocation and reverse geocoding are independently opt-in (`enabled: false`) an
         'element_tag', 'element_id', 'element_class', 'element_href',
         'action', 'accordion_state', 'media_current_time', 'media_duration',
         'app_version', 'app_build', 'network_type', 'screen',
-        'heatmap_cell', 'viewport_class', 'page_version',
+        'page_version', 'viewport_bucket', 'viewport_width', 'viewport_height',
+        'document_width', 'document_height', 'scroll_x', 'scroll_y',
+        'x_bp', 'y_bp', 'view_id', 'reach_bp',
+        'element_key', 'element_x_bp', 'element_y_bp', 'rage', 'dead',
         'metric_name', 'metric_value', 'metric_unit', 'release_version', 'error_kind',
         'experiment_contexts', 'experiment_id', 'experiment_slug',
         'first_order', 'gateway', 'item_count', 'item_id', 'item_name',
@@ -273,7 +277,7 @@ Geolocation and reverse geocoding are independently opt-in (`enabled: false`) an
 
 Raw PII such as email, phone, names, and full metadata is excluded by default. Only the keys listed here are stored on `SignalEvent.properties`. Add operational fields that are safe to store; remove any that are sensitive for your use case.
 
-`consent_mode` defaults to `'required'`, which requires a live property-bound `SignalConsent` grant for all collection. Setting `consent_mode` to `'anonymous_analytics'` permits anonymous first-party analytics (page views, sessions, aggregate events, and anonymous visitor IDs with `consent_id = null` and `consent_revision = null`) only when `integrations.browser.consent.enabled` is `false`. Any invalid value or contradictory `integrations.browser.consent.enabled = true` fails closed to `'required'`. Even in `'anonymous_analytics'` mode, optional purposes (`marketing`, `identity_linkage`, `precise_location`, and `experience_recording`) remain strictly denied without a live `SignalConsent` grant, so UTMs, referrer, marketing properties, `external_id`, `email`, traits, geolocation, and heatmaps are stripped or rejected. Any request carrying an explicit consent credential (`consent_token`, `consent_revision`, query-string credential, `signals.consent_token` request attribute, or resolver-returned token) never falls back to anonymous mode and fails closed if invalid, expired, or revoked. Enabling `anonymous_analytics` removes the consent gate for baseline analytics; host operators are responsible for verifying legal compliance for their jurisdiction and disclosures.
+`consent_mode` defaults to `'required'`, which requires a live property-bound `SignalConsent` grant for all collection. Setting `consent_mode` to `'anonymous_analytics'` permits anonymous first-party analytics (page views, sessions, aggregate events, and anonymous visitor IDs with `consent_id = null` and `consent_revision = null`) only when `integrations.browser.consent.enabled` is `false`. Any invalid value or contradictory `integrations.browser.consent.enabled = true` fails closed to `'required'`. Even in `'anonymous_analytics'` mode, optional purposes (`marketing`, `identity_linkage`, `precise_location`, and `experience_recording`) remain strictly denied without a live `SignalConsent` grant, so UTMs, referrer, marketing properties, `external_id`, `email`, traits, geolocation, and visual heatmap observations are stripped or rejected. Visual heatmaps additionally require `integrations.browser.heatmaps.enabled`, an approved route/version in the page registry, and a live `experience_recording` grant; anonymous and purpose-exempt subjects never record spatial observations. Any request carrying an explicit consent credential (`consent_token`, `consent_revision`, query-string credential, `signals.consent_token` request attribute, or resolver-returned token) never falls back to anonymous mode and fails closed if invalid, expired, or revoked. Enabling `anonymous_analytics` removes the consent gate for baseline analytics; host operators are responsible for verifying legal compliance for their jurisdiction and disclosures.
 
 The default allowlist now includes Growth attribution keys such as `experiment_id`, `variant_id`, `assignment_id`, and `experiment_contexts`.
 
@@ -335,6 +339,29 @@ Each integration is independently toggled. `browser`, `cart`, and `filament_cart
     ],
     'heatmaps' => [
         'enabled' => false,
+        'sampling_percent' => 20,
+        'pages' => [
+            [
+                'property' => 'commerce-browser', // tracked property UUID or uniquely-owned slug
+                'origin' => 'https://shop.example',
+                'path' => '/',
+                'page_version' => 'home-v1',
+            ],
+        ],
+        'snapshots' => [
+            'disk' => env('SIGNALS_SNAPSHOT_DISK', 'local'),
+            'queue' => 'signals-snapshots',
+            'node_binary' => env('SIGNALS_SNAPSHOT_NODE_BINARY', 'node'),
+            'renderer_path' => env('SIGNALS_SNAPSHOT_RENDERER_PATH'),
+            'timeout_seconds' => 45, // valid range 5-60
+            'max_bytes' => 8_388_608,
+            'node_env' => [
+                'PATH' => env('SIGNALS_SNAPSHOT_PATH', '/usr/local/bin:/usr/bin:/bin'),
+                'HOME' => env('SIGNALS_SNAPSHOT_HOME', env('HOME')),
+                'NODE_PATH' => env('SIGNALS_SNAPSHOT_NODE_PATH'),
+                'PLAYWRIGHT_BROWSERS_PATH' => env('SIGNALS_SNAPSHOT_BROWSERS_PATH', env('PLAYWRIGHT_BROWSERS_PATH')),
+            ],
+        ],
     ],
     'performance' => [
         'enabled' => false,
@@ -381,7 +408,21 @@ Browser integration controls:
 - default cookie names and lifetimes
 - automatic tracked-property creation for browser analytics
 - whether browser identify / geolocation payloads should be emitted
-- optional first-party consent UI, engagement, heatmap, and performance observations
+- optional first-party consent UI, engagement, visual heatmap, and performance observations
+
+Visual heatmap configuration rules:
+
+- `heatmaps.enabled` is opt-in; disabling it rejects new spatial observations, queries, and captures.
+- `sampling_percent` is an integer from 1 to 100 (default 20). Sampling is deterministic per page view and event namespace `custom.engagement.heatmap`.
+- `pages` is the authoritative registry of exact approved public routes. Each entry requires a tracked property UUID or slug that resolves uniquely across all owners (a slug shared by two owners fails closed), a trusted HTTPS storefront origin (HTTP is allowed only in local/testing environments), an exact normalized path, and a `page_version` matching `data-signals-heatmap-version`. The browser requires `window.location.origin` to match the entry origin and the server rejects browser observations whose HTTP `Origin`, scheme/host and raw `Host` do not match the approved origin. Encoded, traversal, query-bearing, fragment-bearing, external, authentication, account, checkout, payment, admin, consent, and other restricted routes fail closed. Wildcards are accepted only by reporting queries, never by the capture registry.
+- The two closed spatial event definitions are `custom.engagement.heatmap.point` and `custom.engagement.heatmap.reach` (producer `signals`, source `browser`, category `engagement`). The entire `custom.engagement.heatmap` namespace is reserved; undeclared variants, including legacy event names, are rejected before the generic `custom.*` allowlist.
+- `snapshots.disk` must be a private filesystem disk; `queue` defaults to `signals-snapshots`. `timeout_seconds` (renderer) valid range is 5–60 seconds (default 45); the job timeout is 75 seconds, the Horizon supervisor timeout 85 seconds, and Redis `retry_after` must be `>= 100` seconds, with attempts 3, backoff 30/120/600 seconds, and concurrency 1. `node_binary` and `renderer_path` locate the isolated Playwright/Chromium renderer; keep the default package renderer unless a verified host override is required.
+- `snapshots.node_env` is the only retained Node snapshot renderer environment (`PATH`, `HOME`, `NODE_PATH`, `PLAYWRIGHT_BROWSERS_PATH`, each overridable via `SIGNALS_SNAPSHOT_PATH`/`SIGNALS_SNAPSHOT_HOME`/`SIGNALS_SNAPSHOT_NODE_PATH`/`SIGNALS_SNAPSHOT_BROWSERS_PATH` as shown above). The driver scrubs every inherited worker environment variable and supplies only these keys plus `LANG=C.UTF-8`; renderer secrets from the worker environment never leak to Node.
+- Snapshot rendering is hardened: Chromium sandboxing is enabled; only `GET`/`HEAD` requests (same-origin `fetch`/XHR `GET`/`HEAD` except blocked first-party Signals/analytics/collect/tracker paths; `data:` URLs only for image/font/stylesheet), a host resolver pinning one validated public IP (`MAP * ~NOTFOUND`, bracketed IPv6) plus a localhost-only validated egress proxy tunneling only the approved host/standard port to that public IP, response-level `route.fetch({ maxRedirects: 0 })` rejection of every 3xx redirect through that same proxied path, immediate tracker exit when the snapshot flag is present, GPC/DNT suppression of `data-enable-heatmaps` in the server renderer (the client GPC/DNT gate applies only to heatmaps, not all analytics tracking), masks for `img`/`picture`/`svg`/`object`/`embed` with cleared `background-image` and form values/placeholders, transient-dialog removal before element bounds are collected, one shared preflight+subprocess deadline reserving time for PHP validation/publication within the 75s job budget, bounded 5s load / 3s font deadlines, and PNG MIME validation. See [Visual Heatmaps](09-visual-heatmaps.md).
+- `snapshots.max_bytes` is bounded by 8 MiB; file dimensions and pixel area are validated again by PHP. Page snapshot files use owner-scoped immutable paths under `signals/page-snapshots/{snapshot}/{attempt}.png`.
+- Snapshot retention uses `retention.days.page_snapshots` (default 90) with property/owner overrides. Run `signals:capture-page-snapshots` for deployment prewarm/refresh (it counts actual capture dispatches, so healthy snapshots cannot starve later entries, and skips rows pending deletion) and `signals:cleanup-page-snapshots` on a schedule for expired, deleted-property, terminal failed and superseded files; cleanup revalidates locked ready rows before orphan deletion.
+
+Spatial properties are accepted only on the two declared heatmap events; sending them on unrelated events is rejected. Ordinary `custom.engagement.scroll` milestones retain only `depth_percent` and no heatmap scroll attribution.
 
 `TrackerScriptController` serves the cached tracker bundle with a content-version query string (`?v=<hash>`), a SHA-256 `ETag`, `304` conditional responses, and public immutable caching for matching versions (`Cache-Control: public, max-age=86400, immutable`; unversioned requests revalidate with `public, max-age=3600, must-revalidate`). Personalized HTML responses that inject browser state remain `Cache-Control: private, no-store`. Browser property and interaction-rule metadata use `OwnerCache` with immediate invalidation on model changes, while consent reads use an Octane-safe request-scoped cache that is invalidated immediately on consent or subject mutation.
 
@@ -516,7 +557,7 @@ Browser property resolution selects the configured `tracked_property.id` (when s
 
 ## Retention
 
-`signals.retention.days` defaults to events 90, identities and sessions 180, precise geo 30, daily rollups 365, and alert logs and deliveries 90 days. Session replay storage is excluded and has no retention setting. Override an owner with `signals.retention.owners['<morph-type>:<id>']` and a property with its `settings.retention` map. Property values override owner values, which override the defaults. Values must be integer days in 1–3650.
+`signals.retention.days` defaults to events 90, page snapshots 90, identities and sessions 180, precise geo 30, daily rollups 365, and alert logs and deliveries 90 days. Session replay storage is excluded and has no retention setting. Override an owner with `signals.retention.owners['<morph-type>:<id>']` and a property with its `settings.retention` map. Property values override owner values, which override the defaults. Values must be integer days in 1–3650.
 
 Schedule `signals:prune --batch=500` in the host's Laravel scheduler, for example `Schedule::command('signals:prune --batch=500')->hourly()->withoutOverlapping();`. The command iterates owner contexts and property batches. Each pass limits each deletion category per property to 1–1000 rows, and later passes continue the work. Raw events are deleted before orphan sessions and identities; precise location fields are cleared separately. Terminal alert deliveries are pruned before unreferenced logs. Active delivery work is preserved. Aggregate metrics have a separate retention window. No historical backfill is performed.
 

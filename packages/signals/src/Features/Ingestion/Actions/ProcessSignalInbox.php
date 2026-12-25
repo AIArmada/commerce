@@ -19,6 +19,7 @@ use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Queries\CrossTenantQuery;
 use AIArmada\Signals\Features\Ingestion\Queries\ReadSignalConsent;
 use AIArmada\Signals\Features\Ingestion\Support\ConsentProof;
+use AIArmada\Signals\Features\Ingestion\Support\HeatmapObservation;
 use AIArmada\Signals\Features\Ingestion\Support\HttpRequestSessionMetadata;
 use AIArmada\Signals\Features\Ingestion\Support\LockedSignalContext;
 use AIArmada\Signals\Features\Ingestion\Support\PrepareSignalEvent;
@@ -713,7 +714,7 @@ final readonly class ProcessSignalInbox
                 $acceptedKeys = is_array($prepared['payload']['marketing_property_keys'] ?? null)
                     ? array_values(array_filter($prepared['payload']['marketing_property_keys'], 'is_string'))
                     : [];
-                $restricted = $this->prepare->restrict($prepared['payload'], $grant, $ingestionSource, $acceptedKeys, $now);
+                $restricted = $this->prepare->restrict($prepared['payload'], $grant, $ingestionSource, $acceptedKeys, $now, $lockedProperty);
                 $properties = is_array($restricted['properties'] ?? null) ? $restricted['properties'] : null;
                 $properties = $properties === [] ? null : $properties;
                 $propertyTypes = $this->propertyTypeInferrer->infer($properties);
@@ -849,10 +850,12 @@ final readonly class ProcessSignalInbox
             $payload = $item['payload'];
 
             try {
+                $eventName = (string) $payload['event_name'];
+                $spatial = HeatmapObservation::isExperienceEvent($eventName);
                 $consentKey = $grant === null ? '' : $grant->id;
-                $existingSession = $item['sessionIdentifier'] === null ? null : ($sessionPool['by_key'][$consentKey . "\0" . $item['sessionIdentifier']] ?? null);
+                $existingSession = $spatial || $item['sessionIdentifier'] === null ? null : ($sessionPool['by_key'][$consentKey . "\0" . $item['sessionIdentifier']] ?? null);
                 $requiredIdentity = $existingSession === null ? null : ($sessionPool['by_id'][$existingSession]['signal_identity_id'] ?? null);
-                $identityId = $this->resolveStagedIdentity(
+                $identityId = $spatial ? null : $this->resolveStagedIdentity(
                     $property,
                     $grant,
                     $payload,
@@ -869,7 +872,6 @@ final readonly class ProcessSignalInbox
                 );
                 $identityIdByRow[$row->id] = $identityId;
                 $eventId = (string) Str::uuid7();
-                $eventName = (string) $payload['event_name'];
                 $eventCategory = (string) ($payload['event_category'] ?? 'custom');
                 $sessionId = null;
                 $sessionState = null;
@@ -878,7 +880,7 @@ final readonly class ProcessSignalInbox
                 $sessionDelta = 0;
                 $bouncedDelta = 0;
 
-                if ($item['sessionIdentifier'] !== null) {
+                if (! $spatial && $item['sessionIdentifier'] !== null) {
                     [$sessionId, $sessionCreatedNow] = $this->resolveStagedSession(
                         $property,
                         $grant,
@@ -971,7 +973,7 @@ final readonly class ProcessSignalInbox
                     'term' => $item['marketing'] ? ($payload['term'] ?? ($payload['utm_term'] ?? ($sessionState['utm_term'] ?? null))) : null,
                     'revenue_minor' => $item['revenueMinor'],
                     'refunded_minor' => $item['refundedMinor'],
-                    'active_duration_milliseconds' => $item['activeDuration'],
+                    'active_duration_milliseconds' => $spatial ? 0 : $item['activeDuration'],
                     'currency' => $item['currency'],
                     'properties' => $item['properties'] === null ? null : json_encode($item['properties'], JSON_THROW_ON_ERROR),
                     'property_types' => $item['propertyTypes'] === null ? null : json_encode($item['propertyTypes'], JSON_THROW_ON_ERROR),
@@ -980,23 +982,27 @@ final readonly class ProcessSignalInbox
                     'updated_at' => $nowIso,
                 ];
 
-                $projectionItems[] = [
-                    'eventId' => $eventId,
-                    'propertyId' => $property->id,
-                    'ownerType' => $property->owner_type,
-                    'ownerId' => $property->owner_id === null ? null : (string) $property->owner_id,
-                    'occurredAt' => $item['occurredAt'],
-                    'sessionStartedAt' => $sessionState['started_at'] ?? null,
-                    'sessionDelta' => $sessionDelta,
-                    'bouncedDelta' => $bouncedDelta,
-                ];
+                if ($spatial) {
+                    $projectionItems[] = null;
+                } else {
+                    $projectionItems[] = [
+                        'eventId' => $eventId,
+                        'propertyId' => $property->id,
+                        'ownerType' => $property->owner_type,
+                        'ownerId' => $property->owner_id === null ? null : (string) $property->owner_id,
+                        'occurredAt' => $item['occurredAt'],
+                        'sessionStartedAt' => $sessionState['started_at'] ?? null,
+                        'sessionDelta' => $sessionDelta,
+                        'bouncedDelta' => $bouncedDelta,
+                    ];
 
-                $createdEvents[] = [
-                    'id' => $eventId,
-                    'tracked_property_id' => $property->id,
-                    'owner_type' => $property->owner_type,
-                    'owner_id' => $property->owner_id === null ? null : (string) $property->owner_id,
-                ];
+                    $createdEvents[] = [
+                        'id' => $eventId,
+                        'tracked_property_id' => $property->id,
+                        'owner_type' => $property->owner_type,
+                        'owner_id' => $property->owner_id === null ? null : (string) $property->owner_id,
+                    ];
+                }
 
                 $outcomes[$row->id] = ['status' => 'processed', 'event_id' => $eventId, 'failure' => null];
             } catch (SignalConsentDenied) {
@@ -1016,6 +1022,8 @@ final readonly class ProcessSignalInbox
         if ($eventRows !== []) {
             (new SignalEvent)->getConnection()->table((new SignalEvent)->getTable())->insert($eventRows);
         }
+
+        $projectionItems = array_values(array_filter($projectionItems, static fn (?array $item): bool => $item !== null));
 
         if ($projectionItems !== []) {
             $this->projectionWork->appendBatch($projectionItems);
@@ -1777,7 +1785,7 @@ final readonly class ProcessSignalInbox
      * @param  list<array<string, mixed>>  $staged
      * @param  array<string, string|null>  $sessionIdByRow
      * @param  list<array<string, mixed>>  $eventRows
-     * @param  list<array{eventId: string, propertyId: string, ownerType: string|null, ownerId: string|null, occurredAt: CarbonImmutable, sessionStartedAt: CarbonImmutable|null, sessionDelta: int, bouncedDelta: int}>  $projectionItems
+     * @param  list<array{eventId: string, propertyId: string, ownerType: string|null, ownerId: string|null, occurredAt: CarbonImmutable, sessionStartedAt: CarbonImmutable|null, sessionDelta: int, bouncedDelta: int}|null>  $projectionItems
      * @param  array<string, array<string, true>>  $dirtySessions
      */
     private function flushColdSessions(

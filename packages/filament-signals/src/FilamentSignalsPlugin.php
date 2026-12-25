@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace AIArmada\FilamentSignals;
 
 use AIArmada\FilamentSignals\Contracts\AdminPanelContribution;
+use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Http\HeatmapSnapshotController;
 use AIArmada\FilamentSignals\Http\Middleware\ConfigureFilamentSignalsRequest;
 use Filament\Contracts\Plugin;
 use Filament\Panel;
+use Illuminate\Support\Facades\Route;
 
 final class FilamentSignalsPlugin implements Plugin
 {
@@ -46,6 +48,13 @@ final class FilamentSignalsPlugin implements Plugin
 
         $panel
             ->middleware([ConfigureFilamentSignalsRequest::class], isPersistent: true)
+            ->authenticatedTenantRoutes(static function (): void {
+                $snapshotRoute = Route::get('filament-signals/heatmap-snapshots/{snapshot}', HeatmapSnapshotController::class)
+                    ->middleware('signed')
+                    ->name('heatmap-snapshot');
+
+                $snapshotRoute->action['as'] = 'filament-signals.heatmap-snapshot';
+            })
             ->pages(array_values($pages))
             ->resources(array_values($resources));
     }

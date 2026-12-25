@@ -11,6 +11,8 @@ use AIArmada\Signals\Features\Ingestion\Api\BrowserInteractionRules;
 use AIArmada\Signals\Features\Ingestion\Api\BrowserProperty;
 use AIArmada\Signals\Features\Ingestion\Api\BrowserPropertyResolver;
 use AIArmada\Signals\Features\Ingestion\Api\ConsentRead;
+use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Ingestion\Support\HeatmapPagePolicy;
 use AIArmada\Signals\Support\Http\SignalsBrowserContextManager;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\Request;
@@ -24,6 +26,7 @@ final class SignalsTrackerRenderer implements TrackerMarkup
         private readonly BrowserInteractionRules $browserInteractionRules,
         private readonly BrowserPageProperties $browserPageProperties,
         private readonly ConsentRead $consent,
+        private readonly HeatmapPagePolicy $heatmapPagePolicy,
     ) {}
 
     /**
@@ -70,6 +73,7 @@ final class SignalsTrackerRenderer implements TrackerMarkup
                 (bool) config('signals.integrations.browser.geolocation.enabled', false),
             );
         $identifyEnabled = (bool) config('signals.integrations.browser.identify.enabled', false);
+        $heatmapConfig = $this->heatmapConfig($trackedProperty);
         $attributes = [
             'defer' => true,
             'src' => $this->trackerScriptUrl(),
@@ -78,7 +82,8 @@ final class SignalsTrackerRenderer implements TrackerMarkup
             'data-consent-revision' => $revision,
             'data-batch-endpoint' => $this->signalUrl('collect/browser-batch'),
             'data-enable-engagement' => config('signals.integrations.browser.engagement.enabled', true) ? 'true' : 'false',
-            'data-enable-heatmaps' => config('signals.integrations.browser.heatmaps.enabled', false) && $this->consent->allows($trackedProperty->id, 'experience_recording') ? 'true' : 'false',
+            'data-enable-heatmaps' => $heatmapConfig === null ? 'false' : 'true',
+            'data-heatmap-config' => $heatmapConfig === null ? null : $this->jsonEncode($heatmapConfig),
             'data-enable-performance' => config('signals.integrations.browser.performance.enabled', false) ? 'true' : 'false',
             'data-performance-release' => is_string($release) && preg_match('/\A[A-Za-z0-9._-]{1,64}\z/', $release) === 1 ? $release : null,
             'data-identify-endpoint' => $this->signalUrl('collect/identify'),
@@ -101,6 +106,45 @@ final class SignalsTrackerRenderer implements TrackerMarkup
         $this->browserContextManager->markTrackerRendered($request);
 
         return $this->scriptTag($attributes);
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function heatmapConfig(BrowserProperty $property): ?array
+    {
+        if (! (bool) config('signals.integrations.browser.enabled', false) || ! (bool) config('signals.integrations.browser.heatmaps.enabled', false)) {
+            return null;
+        }
+
+        $request = $this->request();
+
+        if ($request instanceof Request && $this->heatmapPagePolicy->requestRejectsObservation($request)) {
+            return null;
+        }
+
+        if (! $this->consent->allows($property->id, 'experience_recording')) {
+            return null;
+        }
+
+        try {
+            $slug = TrackedProperty::query()->forOwner()->whereKey($property->id)->value('slug');
+            $entries = $this->heatmapPagePolicy->entriesForPropertyReference($property->id, is_string($slug) ? $slug : null);
+
+            if ($entries === []) {
+                return null;
+            }
+
+            return [
+                'sampling_percent' => $this->heatmapPagePolicy->samplingPercent(),
+                'pages' => array_map(
+                    static fn (array $entry): array => ['origin' => $entry['origin'], 'path' => $entry['path'], 'page_version' => $entry['page_version']],
+                    $entries,
+                ),
+            ];
+        } catch (Throwable) {
+            return null;
+        }
     }
 
     private function signalUrl(string $suffix): string

@@ -17,7 +17,11 @@ use InvalidArgumentException;
 
 final readonly class PrepareSignalEvent
 {
-    public function __construct(private SignalPropertyFilter $propertyFilter, private EventCatalog $catalog) {}
+    public function __construct(
+        private SignalPropertyFilter $propertyFilter,
+        private EventCatalog $catalog,
+        private HeatmapPagePolicy $heatmapPagePolicy,
+    ) {}
 
     /** @param array<string, mixed> $payload
      * @return array{payload: array<string,mixed>, ingestionSource: string, sourceEventId: ?string, idempotencyKey: ?string, occurredAt: CarbonImmutable, properties: array<string,mixed>|null, revenueMinor: int, refundedMinor: int, activeDuration: int, currency: string}
@@ -47,7 +51,8 @@ final readonly class PrepareSignalEvent
             throw new InvalidArgumentException('Refund amounts require a refund event with zero gross revenue.');
         }
 
-        $activeDuration = $this->normalizeActiveDuration($payload['active_duration_milliseconds'] ?? 0, $payload['session_identifier'] ?? null, $idempotencyKey);
+        $experience = HeatmapObservation::isExperienceEvent($name);
+        $activeDuration = $experience ? 0 : $this->normalizeActiveDuration($payload['active_duration_milliseconds'] ?? 0, $payload['session_identifier'] ?? null, $idempotencyKey);
         $propertyCurrency = SignalCurrency::code($trackedProperty->currency);
         $payloadCurrency = $trusted ? SignalCurrency::normalize($payload['currency'] ?? null) : null;
 
@@ -70,18 +75,21 @@ final readonly class PrepareSignalEvent
             $this->catalog->assertPayload($name, $ingestionSource, $properties ?? []);
         }
 
-        if (in_array($name, SignalEvent::EXPERIENCE_RECORDING_EVENTS, true)) {
-            $scroll = $name === 'custom.engagement.heatmap_scroll';
-            $field = $scroll ? 'depth_percent' : 'heatmap_cell';
-            $cell = $properties[$field] ?? null;
-            $viewport = $properties['viewport_class'] ?? null;
-            $version = $properties['page_version'] ?? null;
+        if ($experience) {
+            $path = $payload['path'] ?? null;
 
-            if (! is_int($cell) || ($scroll ? ! in_array($cell, [25, 50, 75, 100], true) : ($cell < 0 || $cell > 99)) || ! in_array($viewport, ['mobile', 'desktop'], true) || ! is_string($version) || preg_match('/\\A[A-Za-z0-9._-]{1,64}\\z/', $version) !== 1) {
-                throw new InvalidArgumentException('Invalid aggregate heatmap cell.');
+            if (! is_string($path)) {
+                throw new InvalidArgumentException('Heatmap observations require a canonical path.');
             }
 
-            $properties = [$field => $cell, 'viewport_class' => $viewport, 'page_version' => $version];
+            $path = $this->heatmapPagePolicy->normalizePath($path);
+            $properties = $name === HeatmapObservation::POINT_EVENT
+                ? HeatmapObservation::pointProperties($properties)
+                : HeatmapObservation::reachProperties($properties);
+            $this->heatmapPagePolicy->assertApproved($trackedProperty, $path, (string) $properties['page_version']);
+            $this->catalog->assertPayload($name, $ingestionSource, $properties);
+            $payload['path'] = $path;
+            $payload['event_category'] = 'engagement';
         }
 
         $normalized = $this->performanceProperties($name, $this->mobileProperties($name, $this->engagementProperties($name, $properties), $trusted));
@@ -106,6 +114,11 @@ final readonly class PrepareSignalEvent
         $payload['occurred_at'] = $occurredAt->toISOString();
         $payload['properties'] = $properties;
 
+        if ($experience) {
+            $payload = HeatmapObservation::sanitizePayload($payload);
+            $payload['properties'] = $properties;
+        }
+
         return compact('payload', 'ingestionSource', 'sourceEventId', 'idempotencyKey', 'occurredAt', 'properties', 'revenueMinor', 'refundedMinor', 'activeDuration', 'currency');
     }
 
@@ -114,12 +127,34 @@ final readonly class PrepareSignalEvent
      * @param  list<string>  $acceptedMarketingKeys
      * @return array<string, mixed>
      */
-    public function restrict(array $payload, ?SignalConsent $grant, string $source, array $acceptedMarketingKeys = [], ?CarbonImmutable $now = null): array
+    public function restrict(array $payload, ?SignalConsent $grant, string $source, array $acceptedMarketingKeys = [], ?CarbonImmutable $now = null, ?TrackedProperty $trackedProperty = null): array
     {
         $now ??= CarbonImmutable::now();
+        $eventName = $payload['event_name'] ?? null;
 
-        if (in_array($payload['event_name'] ?? null, SignalEvent::EXPERIENCE_RECORDING_EVENTS, true) && (! config('signals.integrations.browser.heatmaps.enabled', false) || $grant === null || ! $grant->allows('experience_recording', $now))) {
-            throw new SignalConsentDenied;
+        if (is_string($eventName) && HeatmapObservation::isExperienceEvent($eventName)) {
+            if (! $this->heatmapPagePolicy->isEnabled() || $grant === null || ! $grant->allows('experience_recording', $now) || ! $trackedProperty instanceof TrackedProperty) {
+                throw new SignalConsentDenied;
+            }
+
+            try {
+                $properties = $eventName === HeatmapObservation::POINT_EVENT
+                    ? HeatmapObservation::pointProperties($payload['properties'] ?? null)
+                    : HeatmapObservation::reachProperties($payload['properties'] ?? null);
+                $path = $this->heatmapPagePolicy->normalizePath($payload['path'] ?? null);
+                $this->heatmapPagePolicy->assertApproved($trackedProperty, $path, (string) $properties['page_version']);
+            } catch (InvalidArgumentException) {
+                throw new SignalConsentDenied;
+            }
+
+            $this->catalog->assertPayload($eventName, $source, $properties);
+            $payload['properties'] = $properties;
+            $payload['path'] = $path;
+            $payload['event_category'] = 'engagement';
+            $payload = HeatmapObservation::sanitizePayload($payload);
+            $payload['properties'] = $properties;
+
+            return $payload;
         }
 
         if ($grant === null || ! $grant->allows('identity_linkage', $now)) {
@@ -236,6 +271,16 @@ final readonly class PrepareSignalEvent
             }
 
             return ['result_count' => $count];
+        }
+
+        if ($name === 'custom.engagement.scroll') {
+            $percent = $properties['depth_percent'] ?? null;
+
+            if (! in_array($percent, [25, 50, 75, 100], true)) {
+                throw new InvalidArgumentException('Invalid engagement scroll milestone.');
+            }
+
+            return ['depth_percent' => $percent];
         }
 
         if (! in_array($name, ['custom.engagement.impression', 'custom.engagement.form_start', 'custom.engagement.form_submit', 'custom.engagement.form_complete', 'custom.engagement.form_abandon', 'custom.engagement.media_progress', 'custom.engagement.rage_click', 'custom.engagement.dead_click'], true)) {

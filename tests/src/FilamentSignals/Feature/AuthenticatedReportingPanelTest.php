@@ -10,6 +10,7 @@ use AIArmada\CommerceSupport\Support\NullOwnerResolver;
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\DataHealth;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\EventExplorer;
+use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\Heatmaps;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\ReportOperations;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\SignalsDashboard;
 use AIArmada\FilamentSignals\Http\Middleware\ConfigureFilamentSignalsRequest;
@@ -70,12 +71,30 @@ it('renders the authenticated reporting panel and guided data rather than only i
     $this->get(ReportOperations::getUrl())->assertOk()
         ->assertSee('Report Exports and Schedules')->assertSee('Schedule saved report');
 
+    config()->set('signals.integrations.browser.heatmaps.enabled', true);
+    config()->set('signals.integrations.browser.heatmaps.pages', [[
+        'property' => $property->slug,
+        'origin' => 'https://storefront.example',
+        'path' => '/',
+        'page_version' => 'home-v1',
+    ]]);
+    $this->get(Heatmaps::getUrl([
+        'trackedPropertyId' => $property->id,
+        'path' => '/',
+        'pageVersion' => 'home-v1',
+        'viewport' => 'desktop',
+        'dateFrom' => $date,
+        'dateTo' => $date,
+        'mapType' => 'click',
+    ]))->assertOk()->assertSee('Visual Heatmaps');
+
     $this->getJson('/api/signals/analytics/exports')->assertNotFound();
 
     Gate::define(SignalPermission::ReportView, static fn (): bool => false);
     $this->get(EventExplorer::getUrl())->assertForbidden();
     $this->get(DataHealth::getUrl())->assertForbidden();
     $this->get(ReportOperations::getUrl())->assertForbidden();
+    $this->get(Heatmaps::getUrl())->assertForbidden();
 });
 
 it('suppresses browser tracker on filament panel routes while keeping storefront injection active', function (): void {

@@ -10,7 +10,7 @@ The `aiarmada/filament-signals` package is the Filament analytics UI for `aiarma
 
 ## What this package owns
 
-- Filament dashboard, report pages, and dashboard widgets for analytics workflows
+- Filament dashboard, report pages, visual heatmap page, and dashboard widgets for analytics workflows
 - Management resources for tracked properties, goals, segments, saved reports, alert rules, and alert logs
 - Signals feature toggles, navigation ordering, saved-report-aware report flows, and monetary-aware analytics UI behavior
 
@@ -28,7 +28,7 @@ The `aiarmada/filament-signals` package is the Filament analytics UI for `aiarma
 
 ## Main models services or surfaces
 
-- **Pages** — dashboard and report pages for page views, funnels, acquisition, journeys, retention, content performance, live activity, goals, and devices
+- **Pages** — dashboard and report pages for page views, funnels, acquisition, journeys, retention, content performance, live activity, goals, devices, event explorer and visual heatmaps
 - **Resources** — tracked properties, goals, segments, saved reports, alert rules, alert logs, and interaction rules
 - **Widgets** — summary stats, event trends, and pending alerts
 - **UI behaviors** — feature-flagged resources/widgets, saved-report state sanitization, and monetary-aware UI suppression when revenue analytics are disabled
@@ -42,7 +42,7 @@ The `aiarmada/filament-signals` package provides a Filament v5 analytics UI on t
 
 ## Key Features
 
-- Dashboard and report pages for page views, funnels, acquisition, journeys, retention, content performance, live activity, and goals
+- Dashboard and report pages for page views, funnels, acquisition, journeys, retention, content performance, live activity, goals, and the screenshot-backed Heatmaps page
 - Dedicated devices and technology report for device type, browser, OS, and brand analysis
 - Dashboard widgets for summary stats, event trends, and unread alerts
 - Resource management for tracked properties, goals, segments, saved reports, alert rules, and alert logs
@@ -54,7 +54,7 @@ The `aiarmada/filament-signals` package provides a Filament v5 analytics UI on t
 
 ## Package structure
 
-The Configuration, Reporting and Alerts features contribute their own Filament resources, pages and widgets. Their `EntryPoints/Filament` directories own presentation only; persistence and owner checks belong to the corresponding Signals feature APIs. The dashboard uses `DashboardRead`, and segment selectors use `SegmentOptions`.
+The Configuration, Reporting and Alerts features contribute their own Filament resources, pages and widgets. Their `EntryPoints/Filament` directories own presentation only; persistence and owner checks belong to the corresponding Signals feature APIs. The dashboard uses `DashboardRead`, segment selectors use `SegmentOptions`, and the Heatmaps page consumes the Signals `HeatmapRead`, `PageSnapshotRead`, and `PageSnapshotAdministration` APIs without running Chromium or touching private storage paths directly.
 
 ## Requirements
 

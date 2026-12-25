@@ -6,9 +6,12 @@ namespace AIArmada\Signals\Features\Ingestion\EntryPoints\Http;
 
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Support\BrowserPayloadPolicy;
+use AIArmada\Signals\Features\Ingestion\Support\HeatmapObservation;
+use AIArmada\Signals\Features\Ingestion\Support\HeatmapPagePolicy;
 use Illuminate\Cache\RateLimiter;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 final class SignalsIngestionRequestValidator
@@ -16,6 +19,7 @@ final class SignalsIngestionRequestValidator
     public function __construct(
         private readonly RateLimiter $rateLimiter,
         private readonly BrowserPayloadPolicy $payloadPolicy,
+        private readonly HeatmapPagePolicy $heatmapPagePolicy,
     ) {}
 
     public function resolveTrackedProperty(Request $request, string $writeKey): TrackedProperty
@@ -36,6 +40,7 @@ final class SignalsIngestionRequestValidator
 
     public function assertBrowserPayload(Request $request, string $writeKey, string $eventName): void
     {
+        $this->assertHeatmapPrivacySignal($request, $eventName);
         $this->assertPublicPayload($request, $writeKey, $eventName);
     }
 
@@ -96,7 +101,7 @@ final class SignalsIngestionRequestValidator
     }
 
     /** @param array<string, mixed> $event */
-    public function assertBatchEvent(array $event, bool $trusted): void
+    public function assertBatchEvent(array $event, bool $trusted, ?Request $request = null): void
     {
         $boundary = $trusted ? 'trusted' : 'browser';
         $this->payloadPolicy->assertStructure($event, $boundary);
@@ -113,7 +118,53 @@ final class SignalsIngestionRequestValidator
                 throw ValidationException::withMessages(['event_name' => 'An event name is required.']);
             }
 
+            if ($request !== null) {
+                $this->assertHeatmapPrivacySignal($request, $name);
+            }
+
             $this->payloadPolicy->assertEvent($name, $event);
+        }
+    }
+
+    /** @param array<string, mixed> $payload */
+    public function assertHeatmapRequestOrigin(Request $request, TrackedProperty $property, array $payload): void
+    {
+        $eventName = $payload['event_name'] ?? null;
+
+        if (! is_string($eventName) || ! HeatmapObservation::isExperienceEvent($eventName)) {
+            return;
+        }
+
+        $path = $payload['path'] ?? null;
+        $properties = $payload['properties'] ?? null;
+        $version = is_array($properties) ? ($properties['page_version'] ?? null) : null;
+
+        if (! is_string($path) || ! is_string($version)) {
+            throw ValidationException::withMessages(['event_name' => 'Heatmap observations require an approved page path and version.']);
+        }
+
+        try {
+            $entry = $this->heatmapPagePolicy->assertApproved($property, $path, $version);
+            $this->heatmapPagePolicy->assertRequestOrigin($request, $entry['origin']);
+        } catch (InvalidArgumentException $exception) {
+            throw ValidationException::withMessages(['event_name' => $exception->getMessage()]);
+        }
+    }
+
+    private function assertHeatmapPrivacySignal(Request $request, string $eventName): void
+    {
+        if (! HeatmapObservation::isReservedName($eventName)) {
+            return;
+        }
+
+        try {
+            HeatmapObservation::assertEventName($eventName);
+        } catch (InvalidArgumentException $exception) {
+            throw ValidationException::withMessages(['event_name' => $exception->getMessage()]);
+        }
+
+        if ($this->heatmapPagePolicy->requestRejectsObservation($request)) {
+            throw ValidationException::withMessages(['event_name' => 'Privacy preference blocks heatmap observation.']);
         }
     }
 

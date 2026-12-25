@@ -25,6 +25,7 @@ final readonly class PruneSignalTelemetry
         private PruneRollups $rollups,
         private PruneAlertHistory $alerts,
         private InvalidatePropertyExports $exports,
+        private CleanUpPageSnapshots $pageSnapshots,
     ) {}
 
     public function run(int $limit = 500): int
@@ -57,6 +58,10 @@ final readonly class PruneSignalTelemetry
                 : 0;
 
             if ($expiredConsentIds->isNotEmpty()) {
+                SignalEvent::query()->forOwner()->where('tracked_property_id', $property->id)
+                    ->whereIn('consent_id', $expiredConsentIds)
+                    ->whereIn('event_name', SignalEvent::EXPERIENCE_RECORDING_EVENTS)
+                    ->update(['properties' => null, 'property_types' => null, 'marketing_property_keys' => null]);
                 SignalInbox::query()->forOwner()->where('tracked_property_id', $property->id)->whereIn('consent_id', $expiredConsentIds)->whereIn('status', ['pending', 'quarantined'])->update([
                     'status' => 'discarded', 'payload' => null, 'failure_code' => 'consent_expired', 'processed_at' => $now,
                 ]);
@@ -97,6 +102,8 @@ final readonly class PruneSignalTelemetry
             if ($expiredConsentsCount > 0) {
                 $this->exports->invalidate($locked->id);
             }
+
+            $count += $this->pageSnapshots->expireProperty($locked, $cutoff('page_snapshots'), $limit);
 
             return $count + $expiredConsentsCount;
         });

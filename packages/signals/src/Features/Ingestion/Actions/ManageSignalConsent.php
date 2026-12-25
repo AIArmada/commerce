@@ -126,6 +126,7 @@ final readonly class ManageSignalConsent implements ConsentAdministration
             $consent ??= new SignalConsent;
 
             $previouslyActive = $consent->exists && $consent->allows('analytics', CarbonImmutable::now());
+            $previouslyLiveExperience = $consent->exists && $consent->allows('experience_recording', CarbonImmutable::now());
             $previouslyLinked = $consent->exists && $consent->allows('identity_linkage', CarbonImmutable::now());
             $nextLinked = $status === 'granted' && in_array('identity_linkage', $purposes, true);
             $retireIdentity = $consent->exists && (! $previouslyActive || $status !== 'granted' || $previouslyLinked !== $nextLinked);
@@ -188,7 +189,7 @@ final readonly class ManageSignalConsent implements ConsentAdministration
                     ]);
             }
 
-            if ($consent->exists && ! in_array('experience_recording', $purposes, true)) {
+            if ($consent->exists && (! $previouslyLiveExperience || ! in_array('experience_recording', $purposes, true))) {
                 SignalEvent::query()->forOwner()->where('tracked_property_id', $lockedProperty->id)
                     ->where('consent_id', $consent->id)
                     ->whereIn('event_name', SignalEvent::EXPERIENCE_RECORDING_EVENTS)

@@ -126,20 +126,12 @@ it('calculates an explicit event ratio and equal length previous period without 
         ->and(fn () => new AnalyticsQuery('2026-10-02', '2026-10-03', eventNames: ['custom.start'], metric: 'event_ratio'))->toThrow(InvalidArgumentException::class);
 });
 
-it('requires a single property and exact heatmap context before grouping clicks', function (): void {
-    expect(fn () => new AnalyticsQuery('2026-10-01', '2026-10-02', dimensions: ['heatmap_cell']))
+it('rejects retired heatmap dimensions on the generic analytics contract', function (mixed $dimension): void {
+    $property = TrackedProperty::query()->create(['name' => 'Heatmap retired ' . md5(serialize($dimension)), 'slug' => 'heatmap-retired-' . md5(serialize($dimension)), 'currency' => 'MYR']);
+
+    expect(fn () => new AnalyticsQuery('2026-10-01', '2026-10-02', propertyId: $property->id, dimensions: [$dimension]))
         ->toThrow(InvalidArgumentException::class);
-
-    $property = TrackedProperty::query()->create(['name' => 'Heatmap', 'slug' => 'heatmap', 'currency' => 'MYR']);
-
-    $query = new AnalyticsQuery('2026-10-01', '2026-10-02', propertyId: $property->id, eventNames: ['custom.engagement.heatmap_click'], dimensions: ['heatmap_cell'], conditions: [
-        ['field' => 'path', 'operator' => 'equals', 'value' => '/catalog'],
-        ['field' => 'properties.viewport_class', 'operator' => 'equals', 'value' => 'desktop'],
-        ['field' => 'properties.page_version', 'operator' => 'equals', 'value' => 'v1'],
-    ]);
-
-    expect(app(AnalyticsRead::class)->query($query)['rows'])->toBe([]);
-});
+})->with(['heatmap_cell', 'scroll_depth', 'viewport_class', 'page_version']);
 
 it('enforces monetary configuration at the shared analytics boundary', function (): void {
     $property = TrackedProperty::query()->create(['name' => 'Disabled money', 'slug' => 'disabled-money', 'currency' => 'MYR']);
@@ -149,7 +141,7 @@ it('enforces monetary configuration at the shared analytics boundary', function 
         ->toThrow(InvalidArgumentException::class);
 });
 
-it('rejects raw heatmap dimension counts and unbounded property paths', function (): void {
+it('rejects retired raw heatmap dimension counts and unbounded property paths', function (): void {
     expect(fn () => new AnalyticsQuery('2026-10-01', '2026-10-02', metric: 'distinct', field: 'heatmap_cell'))
         ->toThrow(InvalidArgumentException::class)
         ->and(fn () => new AnalyticsQuery('2026-10-01', '2026-10-02', conditions: [
@@ -157,19 +149,19 @@ it('rejects raw heatmap dimension counts and unbounded property paths', function
         ]))->toThrow(InvalidArgumentException::class);
 });
 
-it('does not expose heatmap observations through generic numeric or dimension queries', function (): void {
+it('does not expose spatial observations through generic numeric or dimension queries', function (): void {
     $property = TrackedProperty::query()->create(['name' => 'Private map', 'slug' => 'private-map']);
     SignalEvent::query()->create([
-        'tracked_property_id' => $property->id, 'event_name' => 'custom.engagement.heatmap_click',
+        'tracked_property_id' => $property->id, 'event_name' => 'custom.engagement.heatmap.point',
         'event_category' => 'engagement', 'occurred_at' => '2026-10-01T10:00:00Z',
-        'properties' => ['heatmap_cell' => 34, 'page_version' => 'v1', 'viewport_class' => 'desktop'],
+        'properties' => ['x_bp' => 3400, 'y_bp' => 4200, 'page_version' => 'v1', 'viewport_bucket' => 'desktop'],
     ]);
 
     $read = app(AnalyticsRead::class);
-    $name = ['custom.engagement.heatmap_click'];
+    $name = ['custom.engagement.heatmap.point'];
 
-    expect($read->query(new AnalyticsQuery('2026-10-01', '2026-10-01', propertyId: $property->id, eventNames: $name, metric: 'sum', field: 'properties.heatmap_cell'))['rows'][0]['value'])->toBeNull()
-        ->and($read->query(new AnalyticsQuery('2026-10-01', '2026-10-01', propertyId: $property->id, eventNames: $name, dimensions: ['page_version']))['rows'])->toBe([]);
+    expect($read->query(new AnalyticsQuery('2026-10-01', '2026-10-01', propertyId: $property->id, eventNames: $name, metric: 'sum', field: 'properties.x_bp'))['rows'][0]['value'])->toBeNull()
+        ->and(fn () => new AnalyticsQuery('2026-10-01', '2026-10-01', propertyId: $property->id, eventNames: $name, dimensions: ['page_version']))->toThrow(InvalidArgumentException::class);
 });
 
 it('separates approximate geography from consented resolved geography and suppresses small groups', function (): void {
@@ -308,7 +300,7 @@ it('keeps experience observations out of ordinary report membership and alert me
     $identity = SignalIdentity::query()->create(['tracked_property_id' => $property->id, 'anonymous_id' => 'private-map-visitor', 'first_seen_at' => $now, 'last_seen_at' => $now]);
     $session = SignalSession::query()->create(['tracked_property_id' => $property->id, 'signal_identity_id' => $identity->id, 'session_identifier' => 'private-map-session', 'started_at' => $now]);
 
-    foreach (['custom.engagement.heatmap_click', 'custom.engagement.heatmap_scroll', 'page_view'] as $name) {
+    foreach (['custom.engagement.heatmap.point', 'custom.engagement.heatmap.reach', 'page_view'] as $name) {
         SignalEvent::query()->create([
             'tracked_property_id' => $property->id, 'signal_identity_id' => $identity->id,
             'signal_session_id' => $session->id, 'event_name' => $name, 'event_category' => 'engagement',
@@ -318,7 +310,7 @@ it('keeps experience observations out of ordinary report membership and alert me
 
     $segment = SignalSegment::query()->create([
         'name' => 'Private observation', 'slug' => 'private-observation',
-        'conditions' => [['field' => 'event_name', 'operator' => 'equals', 'value' => 'custom.engagement.heatmap_click']],
+        'conditions' => [['field' => 'event_name', 'operator' => 'equals', 'value' => 'custom.engagement.heatmap.point']],
     ]);
 
     $filter = app(SignalSegmentReportFilter::class);
@@ -328,6 +320,6 @@ it('keeps experience observations out of ordinary report membership and alert me
         ->and($filter->applyToEventQuery(SignalEvent::query(), $segment->id)->count())->toBe(0)
         ->and($filter->applyToSessionQuery(SignalSession::query(), $segment->id)->count())->toBe(0)
         ->and($filter->applyToIdentityQuery(SignalIdentity::query(), $segment->id)->count())->toBe(0)
-        ->and($metric->value(new EventMetric('event_count', $property->id, 10, ['event_names' => ['custom.engagement.heatmap_click', 'custom.engagement.heatmap_scroll']], null, $now)))->toBe(0.0)
+        ->and($metric->value(new EventMetric('event_count', $property->id, 10, ['event_names' => ['custom.engagement.heatmap.point', 'custom.engagement.heatmap.reach']], null, $now)))->toBe(0.0)
         ->and($metric->value(new EventMetric('event_count', $property->id, 10, [], null, $now)))->toBe(1.0);
 });

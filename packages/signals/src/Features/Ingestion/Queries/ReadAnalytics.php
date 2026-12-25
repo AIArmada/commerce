@@ -64,12 +64,8 @@ final readonly class ReadAnalytics implements AnalyticsRead
             return $rollup;
         }
 
-        $heatmap = in_array('heatmap_cell', $specification->dimensions, true) || in_array('scroll_depth', $specification->dimensions, true);
         $query = SignalEvent::query()->forOwner();
-
-        if (! $heatmap) {
-            $query = $this->segments->applyToEventQuery($query, $specification->segmentId);
-        }
+        $query = $this->segments->applyToEventQuery($query, $specification->segmentId);
 
         if ($property !== null) {
             $query->where('tracked_property_id', $property->id);
@@ -113,22 +109,6 @@ final readonly class ReadAnalytics implements AnalyticsRead
 
         [$expression, $bindings] = $this->metric($specification, $property?->timezone);
         $base->selectRaw($expression . ' AS metric_value', $bindings);
-
-        if ($heatmap) {
-            $event = new SignalEvent;
-            $grants = SignalConsent::query()->forOwner();
-            $grant = $grants->getModel();
-            $grants->selectRaw('1')->where('status', 'granted')->where('expires_at', '>', CarbonImmutable::now())
-                ->whereJsonContains('purposes', 'analytics')->whereJsonContains('purposes', 'experience_recording')
-                ->whereColumn($grant->qualifyColumn('id'), $event->qualifyColumn('consent_id'))
-                ->whereColumn($grant->qualifyColumn('tracked_property_id'), $event->qualifyColumn('tracked_property_id'))
-                ->whereRaw(new IdentifierExpression('%s IS NOT DISTINCT FROM %s', [$grant->qualifyColumn('owner_type'), $event->qualifyColumn('owner_type')]))
-                ->whereRaw(new IdentifierExpression('%s IS NOT DISTINCT FROM %s', [$grant->qualifyColumn('owner_id'), $event->qualifyColumn('owner_id')]));
-
-            $base->whereExists($grants->toBase())->whereNotNull('signal_identity_id')
-                ->whereRaw(in_array('heatmap_cell', $specification->dimensions, true) ? "properties->>'heatmap_cell' IS NOT NULL" : "properties->>'depth_percent' IS NOT NULL")
-                ->havingRaw('COUNT(DISTINCT consent_id) >= 5');
-        }
 
         if ($specification->dimensions !== []) {
             if (in_array('day', $specification->dimensions, true)) {
@@ -221,18 +201,6 @@ final readonly class ReadAnalytics implements AnalyticsRead
             return null;
         }
 
-        $experience = SignalEvent::query()->forOwner()
-            ->where('tracked_property_id', $property->id)
-            ->where('owner_type', $property->owner_type)->where('owner_id', $property->owner_id)
-            ->whereIn('event_name', SignalEvent::EXPERIENCE_RECORDING_EVENTS)
-            ->where('occurred_at', '>=', $fromUtc->toIso8601String())
-            ->where('occurred_at', '<', $untilUtc->toIso8601String())
-            ->exists();
-
-        if ($experience) {
-            return null;
-        }
-
         $hasDailyRows = SignalDailyMetric::query()->forOwner()
             ->where('tracked_property_id', $property->id)
             ->whereBetween('date', [$specification->from, $specification->until])
@@ -322,10 +290,6 @@ final readonly class ReadAnalytics implements AnalyticsRead
             'medium' => 'medium',
             'campaign' => 'campaign',
             'currency' => 'currency',
-            'heatmap_cell' => "CASE WHEN event_name = 'custom.engagement.heatmap_click' THEN properties->>'heatmap_cell' END",
-            'scroll_depth' => "CASE WHEN event_name = 'custom.engagement.heatmap_scroll' THEN properties->>'depth_percent' END",
-            'viewport_class' => "properties->>'viewport_class'",
-            'page_version' => "properties->>'page_version'",
             'metric_name' => "properties->>'metric_name'",
             'metric_unit' => "properties->>'metric_unit'",
             'release_version' => "properties->>'release_version'",

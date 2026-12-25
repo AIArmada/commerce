@@ -13,6 +13,7 @@ use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\DataH
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\DevicesReport;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\EventExplorer;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\GoalsReport;
+use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\Heatmaps;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\JourneyReport;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\LiveActivityReport;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\PageViewsReport;
@@ -44,6 +45,7 @@ final class AdminPanelContribution implements ContributionContract
             13 => config('filament-signals.features.custom_dashboards', true) ? CustomDashboards::class : null,
             14 => config('filament-signals.features.data_health', true) ? DataHealth::class : null,
             15 => config('filament-signals.features.report_operations', true) ? ReportOperations::class : null,
+            16 => config('filament-signals.features.heatmaps', true) ? Heatmaps::class : null,
         ], static fn (?string $class): bool => $class !== null);
     }
 

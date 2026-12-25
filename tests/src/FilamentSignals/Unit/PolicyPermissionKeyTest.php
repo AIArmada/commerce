@@ -45,6 +45,7 @@ it('defines canonical signal permission values and labels', function (): void {
         'signal-report.deliver.webhook',
         'signal-subject.view',
         'signal-dashboard.manage',
+        'signal-report.heatmap.capture',
     ]);
 
     foreach (SignalPermission::cases() as $case) {

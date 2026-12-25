@@ -17,6 +17,7 @@ use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\DataH
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\DevicesReport;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\EventExplorer;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\GoalsReport;
+use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\Heatmaps;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\JourneyReport;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\LiveActivityReport;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\PageViewsReport;
@@ -27,6 +28,7 @@ use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Resources\S
 use AIArmada\FilamentSignals\FilamentSignalsPlugin;
 use AIArmada\FilamentSignals\Http\Middleware\ConfigureFilamentSignalsRequest;
 use Filament\Panel;
+use Illuminate\Support\Facades\Route;
 use Mockery\MockInterface;
 
 uses(FilamentSignalsTestCase::class);
@@ -42,9 +44,18 @@ it('registers the dashboard, report pages, and tracked property resource', funct
         ->once()
         ->with([ConfigureFilamentSignalsRequest::class], true)
         ->andReturnSelf();
+    $panelRoutes = null;
+    $panel->shouldReceive('authenticatedTenantRoutes')
+        ->once()
+        ->with(Mockery::on(function (Closure $routes) use (&$panelRoutes): bool {
+            $panelRoutes = $routes;
+
+            return true;
+        }))
+        ->andReturnSelf();
     $panel->shouldReceive('pages')
         ->once()
-        ->with(Mockery::on(fn (array $pages): bool => $pages === [SignalsDashboard::class, PageViewsReport::class, ConversionFunnelReport::class, AcquisitionReport::class, JourneyReport::class, RetentionReport::class, ContentPerformanceReport::class, LiveActivityReport::class, GoalsReport::class, DevicesReport::class, EventExplorer::class, CustomDashboards::class, DataHealth::class, ReportOperations::class]))
+        ->with(Mockery::on(fn (array $pages): bool => $pages === [SignalsDashboard::class, PageViewsReport::class, ConversionFunnelReport::class, AcquisitionReport::class, JourneyReport::class, RetentionReport::class, ContentPerformanceReport::class, LiveActivityReport::class, GoalsReport::class, DevicesReport::class, EventExplorer::class, CustomDashboards::class, DataHealth::class, ReportOperations::class, Heatmaps::class]))
         ->andReturnSelf();
     $panel->shouldReceive('resources')
         ->once()
@@ -52,4 +63,14 @@ it('registers the dashboard, report pages, and tracked property resource', funct
         ->andReturnSelf();
 
     app(FilamentSignalsPlugin::class)->register($panel);
+
+    expect($panelRoutes)->toBeInstanceOf(Closure::class);
+    $panelRoutes();
+    Route::getRoutes()->refreshNameLookups();
+
+    $preservedRoute = Route::getRoutes()->getByName('filament-signals.heatmap-snapshot');
+
+    expect($preservedRoute)->not->toBeNull()
+        ->and($preservedRoute?->uri())->toBe('filament-signals/heatmap-snapshots/{snapshot}')
+        ->and($preservedRoute?->gatherMiddleware())->toContain('signed');
 });

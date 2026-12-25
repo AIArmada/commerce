@@ -9,10 +9,11 @@ import { createSignalsEngagement } from '../../packages/signals/resources/js/eng
 const source = readFileSync(new URL('../../packages/signals/resources/js/transport.js', import.meta.url), 'utf8');
 const performanceSource = readFileSync(new URL('../../packages/signals/resources/js/performance.js', import.meta.url), 'utf8');
 const engagementSource = readFileSync(new URL('../../packages/signals/resources/js/engagement.js', import.meta.url), 'utf8');
+const heatmapsSource = readFileSync(new URL('../../packages/signals/resources/js/heatmaps.js', import.meta.url), 'utf8');
 const tracker = readFileSync(new URL('../../packages/signals/resources/js/tracker.js', import.meta.url), 'utf8');
 
 function composeTracker() {
-    return tracker.replace('__SIGNALS_TRANSPORT__', source.replace('export function createSignalsTransport', 'function createSignalsTransport')).replace('__SIGNALS_PERFORMANCE__', performanceSource.replace('export function createSignalsPerformance', 'function createSignalsPerformance')).replace('__SIGNALS_ENGAGEMENT__', engagementSource.replace('export function createSignalsEngagement', 'function createSignalsEngagement')).replace('__SIGNALS_PAGE_VIEW_EVENT__', '"page_view"').replaceAll('__TRACKER_SCRIPT_PATTERN__', 'tracker\\.js');
+    return tracker.replace('__SIGNALS_TRANSPORT__', source.replace('export function createSignalsTransport', 'function createSignalsTransport')).replace('__SIGNALS_PERFORMANCE__', performanceSource.replace('export function createSignalsPerformance', 'function createSignalsPerformance')).replace('__SIGNALS_ENGAGEMENT__', engagementSource.replace('export function createSignalsEngagement', 'function createSignalsEngagement')).replace('__SIGNALS_HEATMAPS__', heatmapsSource.replace('export function createSignalsHeatmaps', 'function createSignalsHeatmaps')).replace('__SIGNALS_PAGE_VIEW_EVENT__', '"page_view"').replaceAll('__TRACKER_SCRIPT_PATTERN__', 'tracker\\.js');
 }
 
 class FakeElement {
@@ -109,10 +110,9 @@ function createTrackerEnvironment(config = {}) {
         return { ok: true, status: 200, json: async () => ({ receipts: data.events.map((_, index) => ({ index, status: 'processed' })) }) };
     };
     const heatmapPage = new FakeElement('main');
-    heatmapPage.dataset.signalsHeatmapVersion = 'version-1';
-    heatmapPage.bounds = { top: 0, height: 1000 };
-    heatmapPage.getBoundingClientRect = function () { return this.bounds; };
-    heatmapPage.closest = function (selector) { return selector.includes('data-signal-private') ? null : null; };
+    heatmapPage.attrs['data-signals-heatmap-version'] = 'home-v1';
+    heatmapPage.dataset.signalsHeatmapVersion = 'home-v1';
+    heatmapPage.isConnected = true;
     let heatmapQueries = 0;
     const documentElement = new FakeElement('html');
     documentElement.scrollHeight = 1000;
@@ -152,6 +152,14 @@ function createTrackerEnvironment(config = {}) {
             batchEndpoint: 'https://example.test/collect/browser-batch',
             enableEngagement: config.engagement === false ? 'false' : 'true',
             enableHeatmaps: config.heatmaps === false ? 'false' : 'true',
+            heatmapConfig: config.heatmaps === false ? undefined : JSON.stringify({
+                sampling_percent: 100,
+                pages: [
+                    { path: '/', page_version: 'home-v1', origin: 'https://example.test' },
+                    { path: '/products/1', page_version: 'home-v1', origin: 'https://example.test' },
+                    { path: '/bfcache', page_version: 'home-v1', origin: 'https://example.test' },
+                ],
+            }),
             enablePerformance: 'false',
             enableGeolocation: 'false',
             inlineTracking: config.inlineTracking === false ? 'false' : 'true',
@@ -598,7 +606,7 @@ test('tracker consolidates click and scroll listeners, applies bfcache, Livewire
         environment.windowEmitter.emit('scroll');
         environment.runRafs();
         assert.equal(environment.getHeatmapQueries(), 1);
-        assert.equal(environment.windowEmitter.count('scroll', 'onScroll'), 0);
+        assert.equal(environment.windowEmitter.count('scroll', 'onScroll'), 1);
         environment.location.pathname = '/products/1';
         environment.documentEmitter.emit('livewire:navigated', {});
         environment.runTimeouts(0);

@@ -19,6 +19,13 @@ final class ReportActor
 
     public const string CONVERTED_VISITORS = 'COUNT(DISTINCT (' . self::EVENT_KEY . ")) FILTER (WHERE event_category = 'conversion')";
 
+    public static function eventCohortKey(string $qualifier = ''): string
+    {
+        $prefix = $qualifier === '' ? '' : $qualifier . '.';
+
+        return "COALESCE({$prefix}signal_identity_id::text, {$prefix}signal_session_id::text, {$prefix}consent_id::text)";
+    }
+
     public static function groupedEvents(Builder $query): Builder
     {
         // An event without a linked identity or session is itself a unique actor.

@@ -312,7 +312,7 @@ it('reconciles set-based daily and hourly actor rebuilds across a multi-day rang
     $event(['event_name' => 'page_view', 'event_category' => 'page_view', 'signal_identity_id' => $identityOne->id]);
     $event(['event_name' => 'custom.convert', 'event_category' => 'conversion', 'signal_identity_id' => $identityOne->id]);
     $event(['event_name' => 'page_view', 'event_category' => 'page_view', 'signal_identity_id' => $identityTwo->id]);
-    $event(['event_name' => 'custom.engagement.heatmap_click', 'event_category' => 'conversion', 'signal_identity_id' => $identityTwo->id]);
+    $event(['event_name' => 'custom.engagement.heatmap.point', 'event_category' => 'conversion', 'signal_identity_id' => $identityTwo->id]);
     $event(['event_name' => 'page_view', 'event_category' => 'page_view', 'signal_session_id' => $sessionId]);
     $event(['event_name' => 'page_view', 'event_category' => 'page_view']);
     $event(['event_name' => 'page_view', 'event_category' => 'page_view', 'signal_identity_id' => $identityOne->id, 'occurred_at' => CarbonImmutable::parse('2026-03-11T17:30:00Z')]);
