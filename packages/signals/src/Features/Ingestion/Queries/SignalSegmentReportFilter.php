@@ -127,7 +127,7 @@ final class SignalSegmentReportFilter
 
         return $matching->newQuery()
             ->fromSub($matching, 'cohort_member')
-            ->select(['cohort_member.tracked_property_id', 'cohort_member.owner_type', 'cohort_member.owner_id', 'cohort_member.consent_id'])
+            ->select(['cohort_member.tracked_property_id', 'cohort_member.owner_type', 'cohort_member.owner_id', 'cohort_member.consent_id', 'cohort_member.actor_kind', 'cohort_member.actor_id'])
             ->distinct();
     }
 

@@ -34,11 +34,11 @@ Visual heatmaps use a dedicated owner-scoped `HeatmapRead` contract instead of g
 
 Privacy and accuracy invariants:
 
-- The effective cohort floor is `max(5, signals.features.privacy.minimum_cohort_size)`. It is enforced independently for whole results, bins, rage/dead bins, elements, scroll bands, segment-filtered results and path/version discovery. Cohort segment queries also suppress when the complement cohort is `1..min-1` (0 or `>= min` is allowed), so a segment cannot be derived by subtraction. Rage/dead counts are enforced in SQL `CASE` with the cohort floor. Small groups are withheld rather than rendered as zero.
+- The effective cohort floor is `max(5, signals.reporting.privacy.min_cohort_size)`, non-disableable for heatmaps even when the configured value is `0` (generic reports may disable suppression at `0`). It is enforced independently for whole results, bins, rage/dead bins, elements, scroll bands, segment-filtered results and path/version discovery. Cohort segment queries also suppress when the complement cohort is `1..min-1` (0 or `>= min` is allowed), so a segment cannot be derived by subtraction. Rage/dead counts are enforced in SQL `CASE` with the cohort floor. Small groups are withheld rather than rendered as zero.
 - Scroll reach takes one maximum reach per consent-backed actor and view, includes initial exposures in the denominator, and reverse-aggregates at 5% bands. Scroll bands allow a zero complement and suppress a complement of `1..min-1`.
 - Click aggregation maps document basis points onto the ready snapshot image dimensions (bins clamp `x`/`y` at the image bounds; geometry tolerance scales with document dimensions on very tall pages; clamped client `scroll_x`/`scroll_y` drive reach/clicks), preferring approved element rectangles and element-relative positions. Element keys never come from text, selectors, DOM IDs, URLs or values. When the page cohort passes but all approved element cohorts are small, element results return `suppressed`. Retention boundaries use `max(raw_pruned_before, configured events retention cutoff)`.
 - Constrained trailing wildcard queries aggregate approved paths under one layout version and use the first ready matching snapshot (sorted by path) for coordinate mapping and the background image; use exact paths for precise background alignment.
-- Results require live `analytics` and `experience_recording` consent matching the property, owner and policy revision, exclude scrubbed/missing properties, and fail closed when heatmaps are disabled. There is no cross-version merging and no raw point export.
+- Results follow the resolved privacy policy for `analytics` and `experience_recording` (`experience_recording = 'exempt'` with `analytics` `'anonymous'` or `'exempt'` enables consent-free heatmaps; a `'required'` purpose needs a live grant; `browser_signals` GPC/DNT modes apply through the policy engine), exclude scrubbed/missing properties, and fail closed when heatmaps are disabled. There is no cross-version merging and no raw point export.
 - Generic reporting, exports, schedules, dashboards, event explorer and alert evaluations exclude `custom.engagement.heatmap.point` and `custom.engagement.heatmap.reach`; these events never contribute sessions, actors, page views, conversions, revenue or alert metrics.
 - Page snapshot baselines are shared property assets independent of visitor grants. Snapshot files are private and served only through authenticated short-lived signed Filament panel routes inside the panel/tenant boundary with live property/policy revalidation and `Cache-Control: private, no-store` and `X-Content-Type-Options: nosniff`; the route also fails closed when the Heatmaps UI or the Signals heatmaps integration is disabled. Withdrawal removes spatial observations, not the shared screenshot baseline.
 
@@ -221,3 +221,20 @@ Dashboard layouts are owner-scoped collections of one to twelve existing active 
 ### Interactive reporting timeout
 
 Interactive analytics, dashboard, funnel and retention queries enforce `signals.reporting.statement_timeout_ms` (default 15000, values at or below zero disable it) as a PostgreSQL `statement_timeout` both outside and inside caller transactions. Outside an enclosing transaction it runs in its own transaction; inside a caller transaction it applies through a PostgreSQL savepoint without weakening a stricter caller timeout or leaking after return or failure. Background report exports retain their 30-second statement timeout budget. Alert evaluations read the current window and every baseline window in one bucketed query, and ingestion-triggered alert evaluation coalesces repeated events through a trailing generation gate with the scheduled alert command as the durable backstop.
+
+### Privacy-preserving reporting predicates and k-anonymity
+
+Visual heatmap queries (`experience_recording`, via the dedicated `HeatmapRead` contract) and resolved precise geography (`precise_location`) apply a dual-branch predicate based on the resolved `PrivacyPolicyResolver` policy:
+
+- Consented branch: rows with `consent_basis = 'consent'` backed by a live grant carrying the required purpose and matching `signals.features.privacy.policy_version` (when configured).
+- Exempt branch: when the resolved policy for that purpose is explicitly `'exempt'`, rows with `consent_basis = 'exempt'` are also eligible. Hard-disabled purposes and invalid `policy_version` configurations return empty results.
+
+Ordinary `custom.engagement.scroll` milestones retain only `depth_percent`; they are ordinary analytics events with no spatial attribution and no `experience_recording` check. Scroll reach for heatmaps comes only from `custom.engagement.heatmap.reach` through `HeatmapRead`.
+
+Actor-keyed k-anonymity suppression uses `COUNT(DISTINCT (ReportActor::COHORT_ACTOR_KEY)) >= min_cohort_size` from `signals.reporting.privacy`:
+
+- `min_cohort_size` defaults to `5`. Setting `0` disables suppression for generic reports and raises a warning in `PrivacyPostureRead` and Filament Data Health; heatmap cohort enforcement remains non-disableable at a floor of 5.
+- `suppression_scope` (`CohortSuppressionScope`) selects `'sensitive'` (default: resolved precise geography in generic analytics), `'exports'` (sensitive queries plus all grouped exports), or `'all_breakdowns'` (all grouped analytics queries and exports). Visual heatmaps are not governed by this scope: `HeatmapRead` always enforces `max(5, signals.reporting.privacy.min_cohort_size)`.
+
+> **warning**
+> Disabling cohort suppression (`min_cohort_size = 0`) or marking sensitive purposes `'exempt'` are explicit operator choices. k-anonymity suppression reduces small-group disclosure risk but does not guarantee formal anonymity or automatic legal compliance.

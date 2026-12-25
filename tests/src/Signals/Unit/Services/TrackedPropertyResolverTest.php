@@ -164,6 +164,23 @@ it('resolves and provisions the configured browser property in explicit global c
         ->toBe($tenantProperty->id);
 });
 
+it('auto-creates the generic Website browser property from package defaults', function (): void {
+    config()->set('signals.integrations.browser.enabled', true);
+    config()->set('signals.integrations.browser.tracked_property.auto_create', true);
+
+    expect(config('signals.integrations.browser.tracked_property.slug'))->toBe('website')
+        ->and(config('signals.integrations.browser.tracked_property.name'))->toBe('Website');
+
+    OwnerContext::withOwner(null, function (): void {
+        $property = app(BrowserPropertyResolver::class)->resolve();
+        expect($property)->not->toBeNull();
+        $row = TrackedProperty::query()->globalOnly()->whereKey($property->id)->sole();
+        expect($row->slug)->toBe('website')
+            ->and($row->name)->toBe('Website')
+            ->and($row->settings)->toMatchArray(['integration' => 'browser', 'auto_created' => true]);
+    });
+});
+
 it('does not substitute another browser property when automatic creation is disabled or the configured id is foreign', function (): void {
     config([
         'signals.integrations.browser.enabled' => true,

@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 return [
     'files' => [
-        'tracker.js' => '84395c42ec7d2becb410331034effc73de6c1dcfe0d9b01c5f4d6b3e4b47665f',
-        'transport.js' => '9a3b25a16104afccbd2259b19dd0f51f834beb13243ab1aecd5521a4e440ed75',
+        'tracker.js' => '286b0dad06249aaba552cec906710cbd0078933411530f8256af30992f3c6aa2',
+        'transport.js' => '28a71dd22ab0ec3af2df5d3f86d326eb51b0f64c48f6c6727a689755555e562e',
         'performance.js' => 'c90e3e8b67e5e1768bbc6db88f06e68d7c9de0e0e978bef89217b699789be02d',
-        'engagement.js' => '5b3db70b73264439e4405ccd9bf37d19bca2ec0b1f09dbdbf5ae0939b914c249',
-        'heatmaps.js' => '3f748dff1583136bb89f8626cf304a9854cf8a28774cecbd9b6d9883121ecbdc',
+        'engagement.js' => 'b806d791faaa4339f42eb7340778c3b3a19b54c4856ac9a297315888d528fcec',
+        'heatmaps.js' => '6597e04fc8f4a19a5a41cce18e3573cac0b6202adad6cf9cb0a5ba3edf2d1b6a',
     ],
-    'fingerprint' => '312b860903324e8d5885b224a2c77a49e74166adebd5a6aef3673631e453d5c6',
+    'fingerprint' => 'c484342beab756997dd0e641a91dde8a6e76ff385ad638b7983e6c65278b8e33',
 ];

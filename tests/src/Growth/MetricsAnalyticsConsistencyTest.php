@@ -77,6 +77,7 @@ function analyticsAssignmentWithEvent(User $owner, Experiment $experiment): Assi
 
         SignalEvent::query()->create([
             'tracked_property_id' => $experiment->tracked_property_id,
+            'consent_basis' => 'anonymous',
             'occurred_at' => CarbonImmutable::now(),
             'event_name' => 'order.paid',
             'event_category' => 'conversion',

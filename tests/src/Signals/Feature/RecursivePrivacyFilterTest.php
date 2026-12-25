@@ -8,6 +8,7 @@ use AIArmada\Signals\Features\Ingestion\Actions\IngestSignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Ingestion\Support\PrepareSignalEvent;
 use AIArmada\Signals\Features\Ingestion\Support\SignalPropertyFilter;
 
 uses(SignalsTestCase::class);
@@ -40,7 +41,7 @@ function sig01_wrap_depth(int $depth, mixed $value): array
 }
 
 it('filters blocked keys at every nested map depth while keeping safe siblings', function (): void {
-    config()->set('signals.features.privacy.property_allowlist', ['*']);
+    config()->set('signals.features.privacy.properties.allowlist', ['*']);
 
     $filtered = sig01_filter()->filter([
         'context' => [
@@ -68,7 +69,7 @@ it('filters blocked keys at every nested map depth while keeping safe siblings',
 });
 
 it('filters blocked keys inside lists, preserves list shape, and drops emptied containers', function (): void {
-    config()->set('signals.features.privacy.property_allowlist', ['*']);
+    config()->set('signals.features.privacy.properties.allowlist', ['*']);
 
     $filtered = sig01_filter()->filter([
         'items' => [
@@ -90,7 +91,7 @@ it('filters blocked keys inside lists, preserves list shape, and drops emptied c
 });
 
 it('gates only top-level keys with the allowlist while filtering descendants recursively', function (): void {
-    config()->set('signals.features.privacy.property_allowlist', ['context', 'cart_id']);
+    config()->set('signals.features.privacy.properties.allowlist', ['context', 'cart_id']);
 
     $filtered = sig01_filter()->filter([
         'context' => [
@@ -112,7 +113,7 @@ it('gates only top-level keys with the allowlist while filtering descendants rec
 });
 
 it('drops subtrees beyond the traversal depth bound without throwing', function (): void {
-    config()->set('signals.features.privacy.property_allowlist', ['*']);
+    config()->set('signals.features.privacy.properties.allowlist', ['*']);
 
     $withinBounds = sig01_filter()->filter(sig01_wrap_depth(6, [
         'email' => 'within@example.test',
@@ -137,7 +138,7 @@ it('drops subtrees beyond the traversal depth bound without throwing', function 
 });
 
 it('bounds node consumption for very wide payloads without throwing', function (): void {
-    config()->set('signals.features.privacy.property_allowlist', ['*']);
+    config()->set('signals.features.privacy.properties.allowlist', ['*']);
 
     $entries = [];
 
@@ -156,7 +157,7 @@ it('bounds node consumption for very wide payloads without throwing', function (
 
 it('never persists nested personal information from public identify traits', function (): void {
     sig01_property('identify-traits');
-    config()->set('signals.features.privacy.property_allowlist', ['*']);
+    config()->set('signals.features.privacy.properties.allowlist', ['*']);
 
     $this->postJson('/api/signals/collect/identify', [
         'write_key' => 'sig01-identify-traits',
@@ -185,7 +186,7 @@ it('never persists nested personal information from public identify traits', fun
 
 it('never persists nested personal information from public browser events', function (): void {
     sig01_property('browser-props');
-    config()->set('signals.features.privacy.property_allowlist', ['*']);
+    config()->set('signals.features.privacy.properties.allowlist', ['*']);
 
     $this->postJson('/api/signals/collect/browser-event', [
         'write_key' => 'sig01-browser-props',
@@ -214,7 +215,7 @@ it('never persists nested personal information from public browser events', func
 
 it('filters nested traits on the direct untrusted identify action', function (): void {
     $property = sig01_property('direct-identify');
-    config()->set('signals.features.privacy.property_allowlist', ['*']);
+    config()->set('signals.features.privacy.properties.allowlist', ['*']);
 
     $identity = app(IdentifySignalIdentity::class)->handle($property, [
         'external_id' => 'customer-direct-nested',
@@ -248,7 +249,7 @@ it('filters sensitive trusted recorder properties recursively', function (): voi
 });
 
 it('blocks personal keys regardless of case or separator spelling', function (): void {
-    config()->set('signals.features.privacy.property_allowlist', ['*']);
+    config()->set('signals.features.privacy.properties.allowlist', ['*']);
 
     expect(sig01_filter()->filter([
         'EMAIL' => 'private@example.test',
@@ -263,7 +264,7 @@ it('blocks personal keys regardless of case or separator spelling', function ():
 
 it('removes credential keys and strips URL queries and fragments in both trust modes', function (): void {
     $filter = app(SignalPropertyFilter::class);
-    config()->set('signals.features.privacy.property_allowlist', ['*']);
+    config()->set('signals.features.privacy.properties.allowlist', ['*']);
 
     foreach ([false, true] as $trusted) {
         expect($filter->filter([
@@ -274,4 +275,51 @@ it('removes credential keys and strips URL queries and fragments in both trust m
 
     expect($filter->safeUrl('https://user:password@example.test/path'))->toBeNull()
         ->and($filter->safePath('/path?token=private#private'))->toBe('/path');
+});
+
+it('supports custom blocklists, key and value regexes, trusted allowlist enforcement, extra marketing keys, and fails closed on invalid regex', function (): void {
+    $filter = sig01_filter();
+    config()->set('signals.features.privacy.properties.allowlist', ['*']);
+    config()->set('signals.features.privacy.properties.extra_blocked_keys', ['loyalty_number']);
+    config()->set('signals.features.privacy.properties.extra_blocked_patterns', ['/\Ainternal_/i']);
+    config()->set('signals.features.privacy.properties.value_redaction.extra_blocked_value_patterns', ['/\bMY-\d{4}\b/']);
+
+    $filtered = $filter->filter([
+        'loyalty_number' => 'L123',
+        'internal_flag' => 'secret',
+        'safe_note' => 'code MY-9999 inside',
+        'email' => 'core-cannot-be-removed@example.test',
+        'plan' => 'pro',
+    ]);
+
+    expect($filtered)->toBe(['plan' => 'pro']);
+
+    config()->set('signals.features.privacy.properties.allowlist', ['plan']);
+    config()->set('signals.features.privacy.properties.trusted_enforce_allowlist', true);
+    expect($filter->filter(['plan' => 'pro', 'unlisted' => 'dropped'], trusted: true))->toBe(['plan' => 'pro']);
+
+    config()->set('signals.features.privacy.properties.trusted_enforce_allowlist', false);
+    expect($filter->filter(['plan' => 'pro', 'unlisted' => 'kept'], trusted: true))->toBe(['plan' => 'pro', 'unlisted' => 'kept']);
+
+    config()->set('signals.features.privacy.properties.max_depth', 2);
+    expect($filter->filter(['a' => ['b' => ['c' => 'deep'], 'ok' => 'yes']], trusted: true))->toBe(['a' => ['ok' => 'yes']]);
+
+    config()->set('signals.features.privacy.properties.max_depth', 10);
+    config()->set('signals.features.privacy.properties.max_nodes', 2);
+    expect($filter->filter(['k1' => 'v1', 'k2' => 'v2', 'k3' => 'v3'], trusted: true))->toBe(['k1' => 'v1', 'k2' => 'v2']);
+
+    config()->set('signals.features.privacy.properties.max_nodes', 1000);
+    config()->set('signals.features.privacy.properties.extra_blocked_patterns', ['/[invalid']);
+    expect($filter->filter(['plan' => 'pro']))->toBeNull();
+
+    config()->set('signals.features.privacy.properties.extra_blocked_patterns', []);
+    config()->set('signals.features.privacy.properties.value_redaction.extra_blocked_value_patterns', ['/[invalid']);
+    expect($filter->filter(['plan' => 'pro']))->toBeNull();
+
+    config()->set('signals.features.privacy.properties.value_redaction.extra_blocked_value_patterns', []);
+    config()->set('signals.features.privacy.properties.extra_marketing_keys', ['partner_ref']);
+    expect(PrepareSignalEvent::withoutMarketingTraits([
+        'plan' => 'pro',
+        'partner_ref' => 'abc',
+    ]))->toBe(['plan' => 'pro']);
 });

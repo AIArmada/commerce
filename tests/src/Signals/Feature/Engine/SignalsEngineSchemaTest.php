@@ -138,7 +138,7 @@ it('keeps every signals index name within the engine identifier bound', function
 
     expect($inboxIndexes->firstWhere('name', 'signal_inbox_global_ready_idx')['columns'] ?? [])->toBe(['available_at', 'id'])
         ->and($inboxIndexes->firstWhere('name', 'signal_inbox_owner_ready_idx')['columns'] ?? [])->toBe(['owner_type', 'owner_id', 'available_at', 'id'])
-        ->and($projectionIndexes->firstWhere('name', 'signal_projection_owner_ready_idx')['columns'] ?? [])->toEqualCanonicalizing(['owner_type', 'owner_id', 'id', 'tracked_property_id', 'work_kind'])
+        ->and($projectionIndexes->firstWhere('name', 'signal_projection_owner_ready_idx')['columns'] ?? [])->toEqualCanonicalizing(['owner_type', 'owner_id', 'id', 'tracked_property_id', 'work_kind', 'shard_id'])
         ->and(Schema::hasColumn((new SignalInbox)->getTable(), 'occurred_at'))->toBeTrue()
         ->and(Schema::hasColumn((new SignalReportExport)->getTable(), 'output'))->toBeFalse()
         ->and(Schema::hasColumn((new SignalReportExport)->getTable(), 'claim_token'))->toBeTrue()

@@ -96,16 +96,8 @@ export function createSignalsHeatmaps(options) {
     return { sampling_percent: percent, pages: pages };
   }
 
-  function privacyOptedOut() {
-    var navigatorRef = typeof navigator !== 'undefined' ? navigator : null;
-    if (navigatorRef && navigatorRef.globalPrivacyControl === true) return true;
-    if (navigatorRef && (navigatorRef.doNotTrack === '1' || navigatorRef.doNotTrack === 'yes')) return true;
-    return typeof window !== 'undefined' && (window.doNotTrack === '1' || window.doNotTrack === 'yes');
-  }
-
   function enabled() {
     if (stopped || !options.enabled || !options.enabled()) return false;
-    if (privacyOptedOut()) return false;
     return !!(config && config.pages.length);
   }
 

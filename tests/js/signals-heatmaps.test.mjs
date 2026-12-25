@@ -455,15 +455,23 @@ test('applies deterministic sampling, privacy opt-outs, withdrawal discard, and 
     gpcEnv.install();
     globalThis.navigator.globalPrivacyControl = true;
     const gpc = createModule(gpcEnv);
-    assert.equal(gpc.module.isActive(), false);
+    assert.equal(gpc.module.isActive(), true);
     gpcEnv.runRafs();
-    assert.equal(gpc.events.length, 0);
+    assert.ok(reachEvents(gpc.events).length > 0);
+
+    const gpcSuppressedEnv = createEnvironment({ documentHeight: 3000 });
+    gpcSuppressedEnv.install();
+    globalThis.navigator.globalPrivacyControl = true;
+    const gpcSuppressed = createModule(gpcSuppressedEnv, { enabled: () => false });
+    assert.equal(gpcSuppressed.module.isActive(), false);
+    gpcSuppressedEnv.runRafs();
+    assert.equal(gpcSuppressed.events.length, 0);
 
     const dntEnv = createEnvironment({ documentHeight: 3000 });
     dntEnv.install();
     globalThis.navigator.doNotTrack = '1';
     const dnt = createModule(dntEnv);
-    assert.equal(dnt.module.isActive(), false);
+    assert.equal(dnt.module.isActive(), true);
 
     const withdrawEnv = createEnvironment({ documentHeight: 3000 });
     withdrawEnv.install();

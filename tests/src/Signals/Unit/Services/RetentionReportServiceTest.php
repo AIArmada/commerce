@@ -52,7 +52,7 @@ it('builds an owner-safe retention cohort report', function (): void {
 
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerA));
 
-    $identityA1 = SignalIdentity::query()->create([
+    $identityA1 = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyA->id,
         'external_id' => 'retention-a-1',
         'first_seen_at' => CarbonImmutable::parse('2026-01-01 10:00:00'),
@@ -60,7 +60,7 @@ it('builds an owner-safe retention cohort report', function (): void {
     ]);
     $identityA1->assignOwner($ownerA)->save();
 
-    $identityA2 = SignalIdentity::query()->create([
+    $identityA2 = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyA->id,
         'external_id' => 'retention-a-2',
         'first_seen_at' => CarbonImmutable::parse('2026-01-01 12:00:00'),
@@ -68,7 +68,7 @@ it('builds an owner-safe retention cohort report', function (): void {
     ]);
     $identityA2->assignOwner($ownerA)->save();
 
-    $identityA3 = SignalIdentity::query()->create([
+    $identityA3 = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyA->id,
         'external_id' => 'retention-a-3',
         'first_seen_at' => CarbonImmutable::parse('2026-01-10 09:00:00'),
@@ -82,7 +82,7 @@ it('builds an owner-safe retention cohort report', function (): void {
         [$identityA3, '2026-01-20 09:00:00'],
         [$identityA3, '2026-02-20 09:00:00'],
     ] as [$identity, $date]) {
-        SignalEvent::query()->create([
+        SignalEvent::query()->create(['consent_basis' => 'anonymous',
             'tracked_property_id' => $propertyA->id,
             'signal_identity_id' => $identity->id,
             'event_name' => 'page_view',
@@ -93,7 +93,7 @@ it('builds an owner-safe retention cohort report', function (): void {
 
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerB));
 
-    $identityB = SignalIdentity::query()->create([
+    $identityB = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyB->id,
         'external_id' => 'retention-b-1',
         'first_seen_at' => CarbonImmutable::parse('2026-01-01 08:00:00'),
@@ -101,7 +101,7 @@ it('builds an owner-safe retention cohort report', function (): void {
     ]);
     $identityB->assignOwner($ownerB)->save();
 
-    SignalEvent::query()->create([
+    SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyB->id,
         'signal_identity_id' => $identityB->id,
         'event_name' => 'page_view',
@@ -157,14 +157,14 @@ it('uses saved retention windows from saved reports', function (): void {
         'write_key' => 'retention-windows-key',
     ]);
 
-    $identityOne = SignalIdentity::query()->create([
+    $identityOne = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'external_id' => 'retention-window-identity-1',
         'first_seen_at' => CarbonImmutable::parse('2026-01-01 10:00:00'),
         'last_seen_at' => CarbonImmutable::parse('2026-01-20 10:00:00'),
     ]);
 
-    $identityTwo = SignalIdentity::query()->create([
+    $identityTwo = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'external_id' => 'retention-window-identity-2',
         'first_seen_at' => CarbonImmutable::parse('2026-01-01 12:00:00'),
@@ -175,7 +175,7 @@ it('uses saved retention windows from saved reports', function (): void {
         [$identityOne, '2026-01-20 10:00:00'],
         [$identityTwo, '2026-01-02 12:00:00'],
     ] as [$identity, $date]) {
-        SignalEvent::query()->create([
+        SignalEvent::query()->create(['consent_basis' => 'anonymous',
             'tracked_property_id' => $property->id,
             'signal_identity_id' => $identity->id,
             'event_name' => 'page_view',
@@ -218,7 +218,7 @@ it('distinguishes historical exact, rolling, interval and recurring retention in
         'timezone' => 'Asia/Kuala_Lumpur',
     ]);
 
-    $identity = SignalIdentity::query()->create([
+    $identity = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'external_id' => 'local-visitor',
         'first_seen_at' => CarbonImmutable::parse('2026-01-01 16:30:00+00'),
@@ -231,7 +231,7 @@ it('distinguishes historical exact, rolling, interval and recurring retention in
         ['return', '2026-01-04 16:00:00+00'],
         ['return', '2026-01-20 16:00:00+00'],
     ] as [$name, $date]) {
-        SignalEvent::query()->create([
+        SignalEvent::query()->create(['consent_basis' => 'anonymous',
             'tracked_property_id' => $property->id,
             'signal_identity_id' => $identity->id,
             'event_name' => $name,

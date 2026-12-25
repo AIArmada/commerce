@@ -108,6 +108,7 @@ describe('Assignment timestamp touches', function (): void {
 
             return SignalIdentity::query()->create([
                 'tracked_property_id' => $experiment->tracked_property_id,
+                'consent_basis' => 'anonymous',
                 'external_id' => 'customer-touch-' . Str::lower(Str::random(8)),
             ]);
         });

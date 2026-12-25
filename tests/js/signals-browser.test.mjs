@@ -34,7 +34,7 @@ test('real Chromium exercises privacy-safe engagement, SPA navigation and withdr
             return response.end(JSON.stringify({ receipts: data.events.map((event, index) => ({ index, status: 'pending' })) }));
         }
         response.writeHead(200, { 'Content-Type': 'text/html' });
-        response.end('<!doctype html><html><body><div data-signal-impression="hero" style="height:80px">Impression</div><form data-signal-form="signup"><input id="name" name="name" value="SECRET-FORM-VALUE"><button>Submit</button></form><form data-signal-form="private" data-signal-private><input id="private" value="SECRET-PRIVATE"></form><div id="friction" data-signal-friction="diagram" style="height:50px">Static</div><script defer src="/tracker.js" data-write-key="property" data-consent-revision="revision" data-anonymous-id="visitor" data-session-id="session" data-batch-endpoint="/collect/browser-batch" data-enable-engagement="true" data-enable-performance="true" data-performance-release="release-test"></script></body></html>');
+        response.end('<!doctype html><html><body><div data-signal-impression="hero" style="height:80px">Impression</div><form data-signal-form="signup"><input id="name" name="name" value="SECRET-FORM-VALUE"><button>Submit</button><p id="status" role="status" tabindex="-1">Done</p></form><form data-signal-form="private" data-signal-private><input id="private" value="SECRET-PRIVATE"></form><div id="friction" data-signal-friction="diagram" style="height:50px">Static</div><script defer src="/tracker.js" data-write-key="property" data-consent-revision="revision" data-anonymous-id="visitor" data-session-id="session" data-batch-endpoint="/collect/browser-batch" data-enable-engagement="true" data-enable-performance="true" data-performance-release="release-test"></script></body></html>');
     });
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
     const browser = await puppeteer.launch({ executablePath: process.env.SIGNALS_BROWSER_CHROME, headless: true, args: ['--no-sandbox', '--disable-setuid-sandbox'] });
@@ -60,10 +60,15 @@ test('real Chromium exercises privacy-safe engagement, SPA navigation and withdr
         await page.click('#friction');
         await page.evaluate(() => { window.Signals.search(0); history.pushState({}, '', '/next'); });
         for (let attempt = 0; attempt < 50 && !events.some(event => event.event_name === 'page_view' && event.path === '/next'); attempt++) await delay(100);
-        await page.evaluate(() => window.Signals.formCompleted('signup'));
+        await page.evaluate(() => {
+            window.Signals.formCompleted('signup');
+            document.getElementById('status').focus();
+        });
         const expected = ['page_view', 'custom.engagement.impression', 'custom.engagement.form_start', 'custom.engagement.form_abandon', 'custom.engagement.form_complete', 'custom.engagement.search', 'custom.engagement.search_empty', 'custom.engagement.rage_click'];
         for (let attempt = 0; attempt < 50 && !expected.every(name => events.some(event => event.event_name === name)); attempt++) await delay(100);
         for (const name of expected) assert.ok(events.some(event => event.event_name === name), name);
+        assert.equal(events.filter(event => event.event_name === 'custom.engagement.form_start').length, 1);
+        assert.equal(events.filter(event => event.event_name === 'custom.engagement.form_abandon').length, 1);
         assert.ok(events.some(event => event.event_name === 'page_view' && event.path === '/next'));
         const browserVitals = await page.evaluate(() => {
             const navigation = performance.getEntriesByType('navigation')[0];
@@ -96,6 +101,8 @@ test('real Chromium exercises privacy-safe engagement, SPA navigation and withdr
         assert.equal(new Set(navigationEvents.map(event => event.properties.metric_name)).size, navigationEvents.length);
         await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
         await delay(100);
+        assert.equal(events.filter(event => event.event_name === 'custom.engagement.form_start').length, 1);
+        assert.equal(events.filter(event => event.event_name === 'custom.engagement.form_abandon').length, 1);
         assert.equal(events.filter(event => event.event_name === 'custom.performance.metric').length, navigationEvents.length);
         assert.ok(!JSON.stringify(events).includes('SECRET-'));
         assert.ok(!events.some(event => event.properties?.interaction_key === 'private'));

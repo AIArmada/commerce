@@ -38,14 +38,14 @@ it('aggregates daily metrics from raw records', function (): void {
     ]);
     $property->assignOwner($owner)->save();
 
-    $identity = SignalIdentity::query()->create([
+    $identity = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'external_id' => 'identity-1',
         'last_seen_at' => CarbonImmutable::parse('2026-03-10 08:00:00'),
     ]);
     $identity->assignOwner($owner)->save();
 
-    $session = SignalSession::query()->create([
+    $session = SignalSession::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'signal_identity_id' => $identity->id,
         'session_identifier' => 'session-1',
@@ -53,7 +53,7 @@ it('aggregates daily metrics from raw records', function (): void {
     ]);
     $session->assignOwner($owner)->save();
 
-    $pageView = SignalEvent::query()->create([
+    $pageView = SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'signal_session_id' => $session->id,
         'signal_identity_id' => $identity->id,
@@ -63,7 +63,7 @@ it('aggregates daily metrics from raw records', function (): void {
     ]);
     $pageView->assignOwner($owner)->save();
 
-    SignalEvent::query()->create([
+    SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'signal_session_id' => $session->id,
         'signal_identity_id' => $identity->id,
@@ -72,7 +72,7 @@ it('aggregates daily metrics from raw records', function (): void {
         'event_category' => 'screen_view',
     ]);
 
-    $conversion = SignalEvent::query()->create([
+    $conversion = SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'signal_session_id' => $session->id,
         'signal_identity_id' => $identity->id,
@@ -122,20 +122,20 @@ it('aggregates daily metrics for each owner when no ambient owner is resolved', 
         'write_key' => 'aggregate-multi-property-a-key',
     ]);
 
-    $identityA = SignalIdentity::query()->create([
+    $identityA = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyA->id,
         'external_id' => 'aggregate-multi-identity-a',
         'last_seen_at' => CarbonImmutable::parse('2026-03-10 08:00:00'),
     ]);
 
-    $sessionA = SignalSession::query()->create([
+    $sessionA = SignalSession::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyA->id,
         'signal_identity_id' => $identityA->id,
         'session_identifier' => 'aggregate-multi-session-a',
         'started_at' => CarbonImmutable::parse('2026-03-10 08:00:00'),
     ]);
 
-    SignalEvent::query()->create([
+    SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyA->id,
         'signal_session_id' => $sessionA->id,
         'signal_identity_id' => $identityA->id,
@@ -152,20 +152,20 @@ it('aggregates daily metrics for each owner when no ambient owner is resolved', 
         'write_key' => 'aggregate-multi-property-b-key',
     ]);
 
-    $identityB = SignalIdentity::query()->create([
+    $identityB = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyB->id,
         'external_id' => 'aggregate-multi-identity-b',
         'last_seen_at' => CarbonImmutable::parse('2026-03-10 09:00:00'),
     ]);
 
-    $sessionB = SignalSession::query()->create([
+    $sessionB = SignalSession::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyB->id,
         'signal_identity_id' => $identityB->id,
         'session_identifier' => 'aggregate-multi-session-b',
         'started_at' => CarbonImmutable::parse('2026-03-10 09:00:00'),
     ]);
 
-    SignalEvent::query()->create([
+    SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyB->id,
         'signal_session_id' => $sessionB->id,
         'signal_identity_id' => $identityB->id,
@@ -220,7 +220,7 @@ it('keeps repeated daily rollups idempotent for the same property and date', fun
         'slug' => 'idempotent-rollup-property',
         'write_key' => 'idempotent-rollup-key',
     ]);
-    SignalEvent::query()->create([
+    SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'occurred_at' => CarbonImmutable::parse('2026-03-11 08:00:00'),
         'event_name' => 'page_view',
@@ -279,7 +279,7 @@ it('aggregates mixed-currency properties in one batch without mixing monetary am
         [$usd, 'MYR', 7000, 0],
         [$usd, 'MYR', 0, 600],
     ] as [$property, $currency, $revenue, $refund]) {
-        $event = SignalEvent::query()->create([
+        $event = SignalEvent::query()->create(['consent_basis' => 'anonymous',
             'tracked_property_id' => $property->id,
             'occurred_at' => $date,
             'event_name' => 'custom.currency-rollup',
@@ -313,9 +313,9 @@ it('shares exact distinct actor semantics between dashboard and rollups even whe
     $date = CarbonImmutable::parse('2026-03-11T12:00:00Z');
     $actorId = (string) Str::uuid7();
     $identity = new SignalIdentity;
-    $identity->forceFill(['id' => $actorId, 'tracked_property_id' => $property->id, 'anonymous_id' => 'identity-actor', 'last_seen_at' => $date])->save();
+    $identity->forceFill(['id' => $actorId, 'tracked_property_id' => $property->id, 'consent_basis' => 'anonymous', 'anonymous_id' => 'identity-actor', 'last_seen_at' => $date])->save();
     $session = new SignalSession;
-    $session->forceFill(['id' => $actorId, 'tracked_property_id' => $property->id, 'session_identifier' => 'session-actor', 'started_at' => $date])->save();
+    $session->forceFill(['id' => $actorId, 'tracked_property_id' => $property->id, 'consent_basis' => 'anonymous', 'session_identifier' => 'session-actor', 'started_at' => $date])->save();
 
     $rows = [
         ['signal_identity_id' => $actorId, 'event_name' => 'page_view', 'event_category' => 'page_view'],
@@ -328,7 +328,7 @@ it('shares exact distinct actor semantics between dashboard and rollups even whe
     ];
 
     foreach ($rows as $row) {
-        (new SignalEvent)->forceFill(['tracked_property_id' => $property->id, 'occurred_at' => $date, ...$row])->save();
+        (new SignalEvent)->forceFill(['tracked_property_id' => $property->id, 'consent_basis' => 'anonymous', 'occurred_at' => $date, ...$row])->save();
     }
 
     $counts = app(TelemetryRead::class)->counts($property->id, $date, $date);

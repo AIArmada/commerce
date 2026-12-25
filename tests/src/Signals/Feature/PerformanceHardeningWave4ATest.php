@@ -53,7 +53,7 @@ function w4aExport(Model $requester, string $propertyId, string $format): string
 function w4aSeedEvents(string $propertyId): void
 {
     foreach (range(1, 3) as $index) {
-        SignalEvent::query()->create([
+        SignalEvent::query()->create(['consent_basis' => 'anonymous',
             'tracked_property_id' => $propertyId,
             'event_name' => 'custom.export',
             'event_category' => 'engagement',
@@ -298,16 +298,16 @@ it('streams encrypted csv and json downloads and enforces requester and expiry',
 
 it('reconciles set-based daily and hourly actor rebuilds across a multi-day range', function (): void {
     $property = TrackedProperty::query()->create(['name' => 'W4A Actors', 'slug' => 'w4a-actors', 'timezone' => 'Asia/Kuala_Lumpur', 'currency' => 'MYR']);
-    $identityOne = SignalIdentity::query()->create(['tracked_property_id' => $property->id, 'anonymous_id' => 'w4a-one']);
-    $identityTwo = SignalIdentity::query()->create(['tracked_property_id' => $property->id, 'anonymous_id' => 'w4a-two']);
+    $identityOne = SignalIdentity::query()->create(['consent_basis' => 'anonymous', 'tracked_property_id' => $property->id, 'anonymous_id' => 'w4a-one']);
+    $identityTwo = SignalIdentity::query()->create(['consent_basis' => 'anonymous', 'tracked_property_id' => $property->id, 'anonymous_id' => 'w4a-two']);
     $hour = CarbonImmutable::parse('2026-03-10T17:30:00Z');
-    $session = SignalSession::query()->create([
+    $session = SignalSession::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id, 'session_identifier' => 'w4a-session', 'started_at' => $hour,
     ]);
     $sessionId = $session->id;
 
     $event = static function (array $attributes) use ($property, $hour): void {
-        SignalEvent::query()->create(['tracked_property_id' => $property->id, 'occurred_at' => $hour, ...$attributes]);
+        SignalEvent::query()->create(['consent_basis' => 'anonymous', 'tracked_property_id' => $property->id, 'occurred_at' => $hour, ...$attributes]);
     };
     $event(['event_name' => 'page_view', 'event_category' => 'page_view', 'signal_identity_id' => $identityOne->id]);
     $event(['event_name' => 'custom.convert', 'event_category' => 'conversion', 'signal_identity_id' => $identityOne->id]);
@@ -362,7 +362,7 @@ it('accounts encrypted export bytes using exact UTF-8 byte lengths', function ()
     Gate::define(SignalPermission::ReportView, static fn (): bool => true);
     Gate::define(SignalPermission::ReportExport, static fn (): bool => true);
     $path = '/katalog/كافتيريا-咖啡馆-🚀';
-    SignalEvent::query()->create([
+    SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'event_name' => 'custom.export',
         'event_category' => 'engagement',
@@ -389,10 +389,10 @@ it('accounts encrypted export bytes using exact UTF-8 byte lengths', function ()
 
 it('reconciles daily actors across DST spring-forward and fall-back boundaries', function (): void {
     $property = TrackedProperty::query()->create(['name' => 'W4A DST', 'slug' => 'w4a-dst', 'timezone' => 'America/New_York', 'currency' => 'MYR']);
-    $springEarly = SignalIdentity::query()->create(['tracked_property_id' => $property->id, 'anonymous_id' => 'w4a-dst-spring-early']);
-    $springLate = SignalIdentity::query()->create(['tracked_property_id' => $property->id, 'anonymous_id' => 'w4a-dst-spring-late']);
-    $fallEarly = SignalIdentity::query()->create(['tracked_property_id' => $property->id, 'anonymous_id' => 'w4a-dst-fall-early']);
-    $fallLate = SignalIdentity::query()->create(['tracked_property_id' => $property->id, 'anonymous_id' => 'w4a-dst-fall-late']);
+    $springEarly = SignalIdentity::query()->create(['consent_basis' => 'anonymous', 'tracked_property_id' => $property->id, 'anonymous_id' => 'w4a-dst-spring-early']);
+    $springLate = SignalIdentity::query()->create(['consent_basis' => 'anonymous', 'tracked_property_id' => $property->id, 'anonymous_id' => 'w4a-dst-spring-late']);
+    $fallEarly = SignalIdentity::query()->create(['consent_basis' => 'anonymous', 'tracked_property_id' => $property->id, 'anonymous_id' => 'w4a-dst-fall-early']);
+    $fallLate = SignalIdentity::query()->create(['consent_basis' => 'anonymous', 'tracked_property_id' => $property->id, 'anonymous_id' => 'w4a-dst-fall-late']);
 
     foreach ([
         ['2026-03-09T03:30:00Z', $springEarly->id],
@@ -400,7 +400,7 @@ it('reconciles daily actors across DST spring-forward and fall-back boundaries',
         ['2026-11-02T04:30:00Z', $fallEarly->id],
         ['2026-11-02T05:15:00Z', $fallLate->id],
     ] as [$occurredAt, $identityId]) {
-        SignalEvent::query()->create([
+        SignalEvent::query()->create(['consent_basis' => 'anonymous',
             'tracked_property_id' => $property->id,
             'event_name' => 'page_view',
             'event_category' => 'page_view',
@@ -427,9 +427,9 @@ it('reconciles daily actors across DST spring-forward and fall-back boundaries',
     }
 });
 
-it('reads ingestion health with a single receipt aggregate and exact max processing seconds', function (): void {
+it('reads ingestion health with bounded receipt aggregates and windowed max processing seconds', function (): void {
     $property = TrackedProperty::query()->create(['name' => 'W4A Health', 'slug' => 'w4a-health', 'currency' => 'MYR']);
-    $base = CarbonImmutable::parse('2026-10-01T12:00:00Z');
+    $base = CarbonImmutable::now();
 
     $createReceipt = static function (array $attributes) use ($property, $base): SignalInbox {
         return SignalInbox::query()->create([
@@ -452,7 +452,7 @@ it('reads ingestion health with a single receipt aggregate and exact max process
     DB::table('signal_inbox')->where('id', $slow->id)->update(['created_at' => $base->subSeconds(120)]);
     DB::table('signal_inbox')->where('id', $fast->id)->update(['created_at' => $base->subSeconds(20)]);
     DB::table('signal_inbox')->where('id', $pending->id)->update(['created_at' => $base->subSeconds(5)]);
-    SignalEvent::query()->create([
+    SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'event_name' => 'page_view',
         'event_category' => 'page_view',
@@ -468,17 +468,18 @@ it('reads ingestion health with a single receipt aggregate and exact max process
     ));
     DB::disableQueryLog();
 
-    expect($snapshot['max_processing_seconds'])->toBe(90.0)
-        ->and($snapshot['processed'])->toBe(2)
+    expect($snapshot['max_processing_seconds_24h'])->toBe(90.0)
+        ->and($snapshot['processed_24h'])->toBe(2)
         ->and($snapshot['pending'])->toBe(1)
-        ->and($snapshot['retained_events'])->toBe(1)
-        ->and($queries)->toHaveCount(4);
+        ->and($snapshot['quarantined'])->toBe(0)
+        ->and($snapshot['retained_events_count'])->toBe(1)
+        ->and($queries)->toHaveCount(5);
 });
 
 it('prunes raw telemetry using the indexed inbox occurred_at column and timestamp-ordered batches', function (): void {
     $old = CarbonImmutable::now()->subDays(400);
     $blocked = TrackedProperty::query()->create(['name' => 'W4A Blocked', 'slug' => 'w4a-blocked']);
-    $blockedEvent = SignalEvent::query()->create([
+    $blockedEvent = SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $blocked->id, 'event_name' => 'page_view', 'event_category' => 'page_view', 'occurred_at' => $old,
     ]);
     SignalInbox::query()->create([
@@ -487,7 +488,7 @@ it('prunes raw telemetry using the indexed inbox occurred_at column and timestam
         'status' => 'pending', 'available_at' => CarbonImmutable::now(), 'occurred_at' => $old,
     ]);
     $clear = TrackedProperty::query()->create(['name' => 'W4A Clear', 'slug' => 'w4a-clear']);
-    $clearEvent = SignalEvent::query()->create([
+    $clearEvent = SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $clear->id, 'event_name' => 'page_view', 'event_category' => 'page_view', 'occurred_at' => $old,
     ]);
     SignalInbox::query()->create([
@@ -516,7 +517,7 @@ it('prunes raw telemetry using the indexed inbox occurred_at column and timestam
 it('advances raw_pruned_before monotonically for eligible batches and never when pending work blocks the boundary', function (): void {
     $old = CarbonImmutable::parse('2024-01-10 12:00:00', 'UTC');
     $inboxBlocked = TrackedProperty::query()->create(['name' => 'W4A Inbox Blocked', 'slug' => 'w4a-inbox-blocked']);
-    $inboxBlockedEvent = SignalEvent::query()->create([
+    $inboxBlockedEvent = SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $inboxBlocked->id, 'event_name' => 'page_view', 'event_category' => 'page_view', 'occurred_at' => $old,
     ]);
     SignalInbox::query()->create([
@@ -525,7 +526,7 @@ it('advances raw_pruned_before monotonically for eligible batches and never when
         'status' => 'pending', 'available_at' => CarbonImmutable::now(), 'occurred_at' => $old,
     ]);
     $projectionBlocked = TrackedProperty::query()->create(['name' => 'W4A Projection Blocked', 'slug' => 'w4a-projection-blocked']);
-    $projectionBlockedEvent = SignalEvent::query()->create([
+    $projectionBlockedEvent = SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $projectionBlocked->id, 'event_name' => 'page_view', 'event_category' => 'page_view', 'occurred_at' => $old,
     ]);
     SignalProjectionWork::query()->create([
@@ -534,35 +535,35 @@ it('advances raw_pruned_before monotonically for eligible batches and never when
     $clear = TrackedProperty::query()->create(['name' => 'W4A Monotonic Clear', 'slug' => 'w4a-monotonic-clear', 'currency' => 'MYR']);
 
     foreach (range(0, 2) as $offset) {
-        SignalEvent::query()->create([
+        SignalEvent::query()->create(['consent_basis' => 'anonymous',
             'tracked_property_id' => $clear->id, 'event_name' => 'page_view', 'event_category' => 'page_view',
             'occurred_at' => $old->addDays($offset),
         ]);
     }
 
-    $recentEvent = SignalEvent::query()->create([
+    $recentEvent = SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $clear->id, 'event_name' => 'page_view', 'event_category' => 'page_view',
         'occurred_at' => CarbonImmutable::now()->subDays(10),
     ]);
     $prune = app(PruneSignalTelemetry::class);
 
-    expect($prune->run(2))->toBe(2)
+    expect($prune->run(2)['total'])->toBe(3)
         ->and(SignalEvent::query()->whereKey($inboxBlockedEvent->id)->exists())->toBeTrue()
         ->and($inboxBlocked->fresh()->raw_pruned_before)->toBeNull()
         ->and(SignalEvent::query()->whereKey($projectionBlockedEvent->id)->exists())->toBeTrue()
         ->and($projectionBlocked->fresh()->raw_pruned_before)->toBeNull()
-        ->and($clear->events()->count())->toBe(2);
+        ->and($clear->events()->count())->toBe(1);
 
     $firstWatermark = $clear->fresh()->raw_pruned_before;
     expect($firstWatermark)->not->toBeNull()
-        ->and($prune->run(2))->toBe(1)
+        ->and($prune->run(2)['total'])->toBe(0)
         ->and($clear->events()->count())->toBe(1)
         ->and(SignalEvent::query()->whereKey($recentEvent->id)->exists())->toBeTrue();
 
     $secondWatermark = $clear->fresh()->raw_pruned_before;
     expect($secondWatermark)->not->toBeNull()
         ->and($secondWatermark->greaterThanOrEqualTo($firstWatermark))->toBeTrue()
-        ->and($prune->run(2))->toBe(0)
+        ->and($prune->run(2)['total'])->toBe(0)
         ->and($clear->fresh()->raw_pruned_before?->toIso8601String())->toBe($secondWatermark->toIso8601String());
 });
 

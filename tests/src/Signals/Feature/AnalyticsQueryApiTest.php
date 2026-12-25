@@ -19,7 +19,7 @@ uses(SignalsTestCase::class);
 
 it('requires opt-in authentication and authorization and isolates owner-scoped queries', function (): void {
     $property = TrackedProperty::query()->create(['name' => 'API', 'slug' => 'api', 'currency' => 'MYR']);
-    SignalEvent::query()->create(['tracked_property_id' => $property->id, 'event_name' => 'custom.api', 'event_category' => 'engagement', 'occurred_at' => '2026-10-01T12:00:00Z']);
+    SignalEvent::query()->create(['consent_basis' => 'anonymous', 'tracked_property_id' => $property->id, 'event_name' => 'custom.api', 'event_category' => 'engagement', 'occurred_at' => '2026-10-01T12:00:00Z']);
     $payload = ['from' => '2026-10-01', 'until' => '2026-10-02', 'property_id' => $property->id, 'settings' => ['metric' => 'count', 'dimensions' => []]];
     $url = '/api/signals/analytics/query';
     $user = User::query()->firstOrFail();

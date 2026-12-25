@@ -27,7 +27,7 @@ it('runs bounded generic PostgreSQL analytics without mixing properties or numer
 
     foreach ([$property, $other] as $target) {
         foreach ([10, 20, '999'] as $duration) {
-            SignalEvent::query()->create([
+            SignalEvent::query()->create(['consent_basis' => 'anonymous',
                 'tracked_property_id' => $target->id,
                 'event_name' => 'custom.explorer',
                 'event_category' => 'engagement',
@@ -60,7 +60,7 @@ it('reports canonical client classifications without exposing arbitrary origin o
         ['mobile', 'mobile', 'api'],
         ['private-origin', 'private-family', 'private-transport'],
     ] as [$origin, $family, $transport]) {
-        SignalEvent::query()->create([
+        SignalEvent::query()->create(['consent_basis' => 'anonymous',
             'tracked_property_id' => $property->id,
             'event_name' => 'custom.client',
             'event_category' => 'engagement',
@@ -109,7 +109,7 @@ it('calculates an explicit event ratio and equal length previous period without 
     $property = TrackedProperty::query()->create(['name' => 'Ratio', 'slug' => 'ratio', 'timezone' => 'Asia/Kuala_Lumpur', 'currency' => 'MYR']);
 
     foreach (['custom.start', 'custom.start', 'custom.finish'] as $name) {
-        SignalEvent::query()->create([
+        SignalEvent::query()->create(['consent_basis' => 'anonymous',
             'tracked_property_id' => $property->id, 'event_name' => $name,
             'event_category' => 'engagement', 'occurred_at' => '2026-10-01T17:00:00Z',
         ]);
@@ -151,7 +151,7 @@ it('rejects retired raw heatmap dimension counts and unbounded property paths', 
 
 it('does not expose spatial observations through generic numeric or dimension queries', function (): void {
     $property = TrackedProperty::query()->create(['name' => 'Private map', 'slug' => 'private-map']);
-    SignalEvent::query()->create([
+    SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id, 'event_name' => 'custom.engagement.heatmap.point',
         'event_category' => 'engagement', 'occurred_at' => '2026-10-01T10:00:00Z',
         'properties' => ['x_bp' => 3400, 'y_bp' => 4200, 'page_version' => 'v1', 'viewport_bucket' => 'desktop'],
@@ -206,8 +206,8 @@ it('separates approximate geography from consented resolved geography and suppre
 it('calculates stickiness using distinct actors and the last property-local calendar day', function (): void {
     $property = TrackedProperty::query()->create(['name' => 'Stickiness', 'slug' => 'stickiness', 'timezone' => 'Asia/Kuala_Lumpur']);
     $read = app(AnalyticsRead::class);
-    $first = SignalIdentity::query()->create(['tracked_property_id' => $property->id, 'external_id' => 'first-sticky']);
-    $second = SignalIdentity::query()->create(['tracked_property_id' => $property->id, 'external_id' => 'second-sticky']);
+    $first = SignalIdentity::query()->create(['consent_basis' => 'anonymous', 'tracked_property_id' => $property->id, 'external_id' => 'first-sticky']);
+    $second = SignalIdentity::query()->create(['consent_basis' => 'anonymous', 'tracked_property_id' => $property->id, 'external_id' => 'second-sticky']);
 
     foreach ([
         [$first->id, '2026-10-01T01:00:00Z'],
@@ -216,7 +216,7 @@ it('calculates stickiness using distinct actors and the last property-local cale
         [$first->id, '2026-10-07T02:00:00Z'],
         [$second->id, '2026-10-07T16:00:00Z'],
     ] as [$actor, $time]) {
-        SignalEvent::query()->create([
+        SignalEvent::query()->create(['consent_basis' => 'anonymous',
             'tracked_property_id' => $property->id, 'signal_identity_id' => $actor,
             'event_name' => 'custom.active', 'event_category' => 'engagement', 'occurred_at' => $time,
         ]);
@@ -246,7 +246,7 @@ it('calculates stickiness using distinct actors and the last property-local cale
 it('rejects malformed property identifiers and fails closed on malformed segment identifiers', function (): void {
     $read = app(AnalyticsRead::class);
     $property = TrackedProperty::query()->create(['name' => 'Malformed scope', 'slug' => 'malformed-scope']);
-    SignalEvent::query()->create([
+    SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id, 'event_name' => 'custom.scoped',
         'event_category' => 'engagement', 'occurred_at' => '2026-10-01T10:00:00Z',
     ]);
@@ -261,7 +261,7 @@ it('reopens a saved navigation metric query without mixing metrics, releases or 
     $other = TrackedProperty::query()->create(['name' => 'Other RUM', 'slug' => 'other-rum']);
 
     foreach ([[$property->id, 'LCP', 'ms', 100, 'v1'], [$property->id, 'LCP', 'ms', 300, 'v1'], [$property->id, 'LCP', 'ms', 500, 'v2'], [$property->id, 'CLS', 'cls_milli', 999, 'v1'], [$property->id, 'FCP', 'ms', 999, 'v1'], [$other->id, 'LCP', 'ms', 999, 'v1']] as [$id, $name, $unit, $value, $release]) {
-        SignalEvent::query()->create([
+        SignalEvent::query()->create(['consent_basis' => 'anonymous',
             'tracked_property_id' => $id, 'event_name' => 'custom.performance.metric',
             'event_category' => 'performance', 'occurred_at' => '2026-10-01T10:00:00Z', 'path' => '/catalog',
             'properties' => ['metric_name' => $name, 'metric_unit' => $unit, 'metric_value' => $value, 'release_version' => $release],
@@ -297,11 +297,11 @@ it('reopens a saved navigation metric query without mixing metrics, releases or 
 it('keeps experience observations out of ordinary report membership and alert metrics', function (): void {
     $property = TrackedProperty::query()->create(['name' => 'Private report membership', 'slug' => 'private-report-membership']);
     $now = CarbonImmutable::now();
-    $identity = SignalIdentity::query()->create(['tracked_property_id' => $property->id, 'anonymous_id' => 'private-map-visitor', 'first_seen_at' => $now, 'last_seen_at' => $now]);
-    $session = SignalSession::query()->create(['tracked_property_id' => $property->id, 'signal_identity_id' => $identity->id, 'session_identifier' => 'private-map-session', 'started_at' => $now]);
+    $identity = SignalIdentity::query()->create(['consent_basis' => 'anonymous', 'tracked_property_id' => $property->id, 'anonymous_id' => 'private-map-visitor', 'first_seen_at' => $now, 'last_seen_at' => $now]);
+    $session = SignalSession::query()->create(['consent_basis' => 'anonymous', 'tracked_property_id' => $property->id, 'signal_identity_id' => $identity->id, 'session_identifier' => 'private-map-session', 'started_at' => $now]);
 
     foreach (['custom.engagement.heatmap.point', 'custom.engagement.heatmap.reach', 'page_view'] as $name) {
-        SignalEvent::query()->create([
+        SignalEvent::query()->create(['consent_basis' => 'anonymous',
             'tracked_property_id' => $property->id, 'signal_identity_id' => $identity->id,
             'signal_session_id' => $session->id, 'event_name' => $name, 'event_category' => 'engagement',
             'occurred_at' => $now->subMinute(), 'path' => '/private-map',

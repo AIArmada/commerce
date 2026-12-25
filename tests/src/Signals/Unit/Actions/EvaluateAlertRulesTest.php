@@ -36,7 +36,7 @@ it('evaluates and dispatches matching alert rules', function (): void {
         'severity' => 'warning',
     ]);
 
-    SignalEvent::query()->create([
+    SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'occurred_at' => CarbonImmutable::now()->subMinutes(5),
         'event_name' => 'page_view',
@@ -73,7 +73,7 @@ it('skips rules in cooldown', function (): void {
         'last_triggered_at' => CarbonImmutable::now()->subMinutes(5),
     ]);
 
-    SignalEvent::query()->create([
+    SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'occurred_at' => CarbonImmutable::now()->subMinutes(5),
         'event_name' => 'page_view',
@@ -116,7 +116,7 @@ it('respects dry run mode', function (): void {
         'severity' => 'warning',
     ]);
 
-    SignalEvent::query()->create([
+    SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'occurred_at' => CarbonImmutable::now()->subMinutes(5),
         'event_name' => 'page_view',

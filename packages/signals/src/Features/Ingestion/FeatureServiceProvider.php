@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Signals\Features\Ingestion;
 
+use AIArmada\Signals\Contracts\PrivacyPolicyResolver;
 use AIArmada\Signals\Contracts\ReportInterface;
 use AIArmada\Signals\Contracts\ReverseGeocoderContract;
 use AIArmada\Signals\Contracts\SignalLocationResolverContract;
@@ -14,6 +15,7 @@ use AIArmada\Signals\Features\Ingestion\Actions\CommerceSignalsRecorder;
 use AIArmada\Signals\Features\Ingestion\Actions\IngestSignal;
 use AIArmada\Signals\Features\Ingestion\Actions\LinkSignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
+use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalSubject;
 use AIArmada\Signals\Features\Ingestion\Actions\Recorders\AffiliateNetworkSignalRecorder;
 use AIArmada\Signals\Features\Ingestion\Actions\RequestPageSnapshot;
 use AIArmada\Signals\Features\Ingestion\Actions\ResolveBrowserProperty;
@@ -41,9 +43,11 @@ use AIArmada\Signals\Features\Ingestion\Api\JourneyReportRead;
 use AIArmada\Signals\Features\Ingestion\Api\LiveActivityReportRead;
 use AIArmada\Signals\Features\Ingestion\Api\PageSnapshotAdministration;
 use AIArmada\Signals\Features\Ingestion\Api\PageSnapshotRead;
+use AIArmada\Signals\Features\Ingestion\Api\PrivacyPostureRead;
 use AIArmada\Signals\Features\Ingestion\Api\PropertyAdministration;
 use AIArmada\Signals\Features\Ingestion\Api\RetentionReportRead;
 use AIArmada\Signals\Features\Ingestion\Api\SignalIngestion;
+use AIArmada\Signals\Features\Ingestion\Api\SubjectAdministration;
 use AIArmada\Signals\Features\Ingestion\Api\SubjectExplorerRead;
 use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
 use AIArmada\Signals\Features\Ingestion\Api\TrustedSignalAcceptance;
@@ -71,11 +75,13 @@ use AIArmada\Signals\Features\Ingestion\Queries\ReadDailyTelemetry;
 use AIArmada\Signals\Features\Ingestion\Queries\ReadHeatmaps;
 use AIArmada\Signals\Features\Ingestion\Queries\ReadIngestionHealth;
 use AIArmada\Signals\Features\Ingestion\Queries\ReadPageSnapshots;
+use AIArmada\Signals\Features\Ingestion\Queries\ReadPrivacyPosture;
 use AIArmada\Signals\Features\Ingestion\Queries\ReadSignalConsent;
 use AIArmada\Signals\Features\Ingestion\Queries\ReadSubjectExplorer;
 use AIArmada\Signals\Features\Ingestion\Queries\ReadTelemetry;
 use AIArmada\Signals\Features\Ingestion\Support\BrowserContextCache;
 use AIArmada\Signals\Features\Ingestion\Support\CommerceSignalsIntegrationRegistrar;
+use AIArmada\Signals\Features\Ingestion\Support\ConfigPrivacyPolicyResolver;
 use AIArmada\Signals\Features\Ingestion\Support\RequestConsentTokenResolver;
 use AIArmada\Signals\Features\Ingestion\Support\VerifiedSignalContexts;
 use Illuminate\Support\ServiceProvider;
@@ -91,6 +97,7 @@ final class FeatureServiceProvider extends ServiceProvider
         $app->bindIf(ConsentTokenResolver::class, RequestConsentTokenResolver::class);
         $app->bind(ConsentRead::class, ReadSignalConsent::class);
         $app->bind(ConsentAdministration::class, ManageSignalConsent::class);
+        $app->bind(SubjectAdministration::class, ManageSignalSubject::class);
         $app->bind(IdentityLinkAdministration::class, LinkSignalIdentity::class);
         $app->bind(AnalyticsRead::class, ReadAnalytics::class);
         $app->bind(HeatmapRead::class, ReadHeatmaps::class);
@@ -99,6 +106,8 @@ final class FeatureServiceProvider extends ServiceProvider
         $app->bind(PageSnapshotRenderer::class, ChromiumPageSnapshotRenderer::class);
         $app->bind(PageSnapshotStorage::class, LaravelPageSnapshotStorage::class);
         $app->bind(IngestionHealthRead::class, ReadIngestionHealth::class);
+        $app->bind(PrivacyPolicyResolver::class, ConfigPrivacyPolicyResolver::class);
+        $app->bind(PrivacyPostureRead::class, ReadPrivacyPosture::class);
         $app->bind(SubjectExplorerRead::class, ReadSubjectExplorer::class);
         $app->bind(TrustedSignalAcceptance::class, IngestSignal::class);
 

@@ -28,7 +28,7 @@ it('creates a complete encrypted export beyond the interactive limit and enforce
     $user = User::query()->firstOrFail();
 
     foreach (range(1, 501) as $index) {
-        SignalEvent::query()->create([
+        SignalEvent::query()->create(['consent_basis' => 'anonymous',
             'tracked_property_id' => $property->id,
             'event_name' => 'custom.export',
             'event_category' => 'engagement',

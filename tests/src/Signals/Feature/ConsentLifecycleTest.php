@@ -130,11 +130,10 @@ it('prunes bounded expired raw events repeatably without touching recent records
     $ingest->handle($property, $payload, false);
 
     $prune = app(PruneSignalTelemetry::class);
-    expect($prune->run(1))->toBe(0);
+    expect($prune->run(1)['total'])->toBe(0);
     app(ProcessSignalProjections::class)->run();
-    expect($prune->run(1))->toBe(1)
-        ->and($prune->run(1))->toBe(1)
-        ->and($prune->run(1))->toBe(0)
+    expect($prune->run(1)['total'])->toBe(2)
+        ->and($prune->run(1)['total'])->toBe(0)
         ->and($property->events()->count())->toBe(1);
 });
 
@@ -374,7 +373,7 @@ it('scrubs historical declared and nested marketing properties after catalog cha
 });
 
 it('scrubs marketing traits independently of identity linkage and prevents reintroduction through direct or deferred collection', function (): void {
-    config()->set('signals.features.privacy.property_allowlist', ['*']);
+    config()->set('signals.features.privacy.properties.allowlist', ['*']);
     $property = consentProperty('consent-marketing-traits');
     $manage = app(ManageSignalConsent::class);
     $identify = app(IdentifySignalIdentity::class);

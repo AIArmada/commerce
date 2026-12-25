@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Signals\Exceptions\CommerceSignalRecordingFailed;
 use AIArmada\Signals\Exceptions\SignalConsentDenied;
 use AIArmada\Signals\Features\Alerts\Api\AlertEventEvaluation;
+use AIArmada\Signals\Features\Ingestion\Api\SignalPurpose;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
@@ -21,6 +22,7 @@ use AIArmada\Signals\Features\Ingestion\Support\LockedSignalContext;
 use AIArmada\Signals\Features\Ingestion\Support\PrepareSignalEvent;
 use AIArmada\Signals\Features\Ingestion\Support\SignalEventPropertyTypeInferrer;
 use AIArmada\Signals\Features\Ingestion\Support\SignalOwnershipGuard;
+use AIArmada\Signals\Features\Ingestion\Support\SpatialActorReference;
 use AIArmada\Signals\Features\Reporting\Api\RecordProjectionWork;
 use AIArmada\Signals\Support\DuplicateKeyViolation;
 use AIArmada\Signals\Support\RecordingTransaction;
@@ -104,16 +106,26 @@ final readonly class IngestSignalEvent
                     }
 
                     CrossTenantQuery::assertOpenLockedEvent($lockedProperty, $occurredAt);
+                    $policy = $this->consent->policy((string) $lockedProperty->id);
+                    $now = CarbonImmutable::now();
                     $acceptedKeys = $proof !== null && is_array($payload['marketing_property_keys'] ?? null)
                         ? array_values(array_filter($payload['marketing_property_keys'], 'is_string'))
                         : [];
-                    $payload = $this->prepare->restrict($payload, $grant, $ingestionSource, $acceptedKeys, trackedProperty: $lockedProperty);
-                    $spatial = HeatmapObservation::isExperienceEvent((string) $payload['event_name']);
+                    $payload = $this->prepare->restrict($payload, $grant, $ingestionSource, $acceptedKeys, $now, $policy, $lockedProperty);
+                    $spatial = HeatmapObservation::isExperienceEvent((string) ($payload['event_name'] ?? ''));
+                    $eventBasis = $spatial
+                        ? $this->consent->evaluatePurpose($policy, SignalPurpose::ExperienceRecording, $grant, $now)
+                        : $context->consentBasis();
+
+                    if ($eventBasis === null) {
+                        throw new SignalConsentDenied;
+                    }
+
                     $properties = is_array($payload['properties'] ?? null) ? $payload['properties'] : null;
                     $properties = $properties === [] ? null : $properties;
                     $propertyTypes = $this->propertyTypeInferrer->infer($properties);
-                    $marketingKeys = $this->prepare->marketingKeys((string) $payload['event_name'], $properties ?? [], $acceptedKeys);
-                    $marketing = $grant !== null && $grant->allows('marketing', CarbonImmutable::now());
+                    $marketingKeys = $spatial ? [] : $this->prepare->marketingKeys((string) $payload['event_name'], $properties ?? [], $acceptedKeys);
+                    $marketing = $spatial ? false : $this->consent->evaluatePurpose($policy, SignalPurpose::Marketing, $grant, $now) !== null;
 
                     return SignalOwnershipGuard::withVerifiedContext($context, function () use (
                         $context,
@@ -128,28 +140,37 @@ final readonly class IngestSignalEvent
                         $activeDuration,
                         $currency,
                         $proof,
+                        $grant,
                         $grantId,
+                        $spatial,
+                        $eventBasis,
                         $properties,
                         $propertyTypes,
                         $marketingKeys,
                         $marketing,
-                        $spatial,
                     ): SignalEvent {
-                        $identity = $spatial ? null : $this->resolveIdentity($trackedProperty, $payload, $occurredAt, $proof, $context);
+                        if ($spatial) {
+                            $reference = SpatialActorReference::resolve($trackedProperty, $grant, $payload);
+                            $identity = $reference['identity'];
+                            $session = $reference['session'];
+                        } else {
+                            $identity = $this->resolveIdentity($trackedProperty, $payload, $occurredAt, $proof, $context);
 
-                        if ($identity instanceof SignalIdentity) {
-                            $context->markVerifiedIdentity($identity->id);
-                        }
+                            if ($identity instanceof SignalIdentity) {
+                                $context->markVerifiedIdentity($identity->id);
+                            }
 
-                        $session = $spatial ? null : $this->resolveSession->handle($trackedProperty, $identity, $payload, $proof, $context);
+                            $session = $this->resolveSession->handle($trackedProperty, $identity, $payload, $proof, $context);
 
-                        if ($session instanceof SignalSession) {
-                            $context->markVerifiedSession($session->id);
+                            if ($session instanceof SignalSession) {
+                                $context->markVerifiedSession($session->id);
+                            }
                         }
 
                         $event = new SignalEvent([
                             'tracked_property_id' => $trackedProperty->id,
                             'consent_id' => $grantId,
+                            'consent_basis' => $eventBasis->value,
                             'signal_session_id' => $session?->id,
                             'signal_identity_id' => $identity?->id,
                             'occurred_at' => $occurredAt,
@@ -168,7 +189,7 @@ final readonly class IngestSignalEvent
                             'term' => $marketing ? ($payload['term'] ?? ($payload['utm_term'] ?? $session?->utm_term)) : null,
                             'revenue_minor' => $revenueMinor,
                             'refunded_minor' => $refundedMinor,
-                            'active_duration_milliseconds' => $activeDuration,
+                            'active_duration_milliseconds' => $spatial ? 0 : $activeDuration,
                             'currency' => $currency,
                             'properties' => $properties,
                             'property_types' => $propertyTypes,

@@ -11,6 +11,7 @@
         "store:signals:trusted:signature",
         "store:signals:page-snapshots",
         "table:signal_consents",
+        "table:signal_consent_events",
         "table:signal_inbox"
     ],
     "exports": [

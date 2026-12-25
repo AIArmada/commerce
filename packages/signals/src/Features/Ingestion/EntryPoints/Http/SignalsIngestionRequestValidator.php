@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace AIArmada\Signals\Features\Ingestion\EntryPoints\Http;
 
+use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Support\BrowserPayloadPolicy;
 use AIArmada\Signals\Features\Ingestion\Support\HeatmapObservation;
 use AIArmada\Signals\Features\Ingestion\Support\HeatmapPagePolicy;
+use AIArmada\Signals\Support\Http\ClientIpResolver;
+use AIArmada\Signals\Support\SignalIdentifier;
 use Illuminate\Cache\RateLimiter;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -40,7 +43,7 @@ final class SignalsIngestionRequestValidator
 
     public function assertBrowserPayload(Request $request, string $writeKey, string $eventName): void
     {
-        $this->assertHeatmapPrivacySignal($request, $eventName);
+        $this->assertHeatmapEventName($eventName);
         $this->assertPublicPayload($request, $writeKey, $eventName);
     }
 
@@ -54,13 +57,11 @@ final class SignalsIngestionRequestValidator
             $this->payloadPolicy->assertEvent($eventName, $request->all());
         }
 
-        $this->assertRateLimit(
-            key: 'signals:browser:ip:' . hash('sha256', $request->ip() ?? 'unknown'),
-            attempts: max(1, (int) config('signals.ingestion.browser.rate_limit_per_minute', 1200)),
-        );
-        $this->assertRateLimit(
-            key: 'signals:browser:property:' . hash('sha256', $writeKey),
-            attempts: max(1, (int) config('signals.ingestion.browser.property_rate_limit_per_minute', 30000)),
+        $clientIpHash = $this->clientIpHash($request);
+        $this->assertBrowserRateLimits(
+            clientIpHash: $clientIpHash,
+            writeKey: $writeKey,
+            actorCounts: $this->extractActorCounts([$request->all()], $clientIpHash),
         );
     }
 
@@ -69,7 +70,7 @@ final class SignalsIngestionRequestValidator
         $this->assertWriteKeyNotInQueryString($request);
         $this->assertPayloadWithinLimits($request, 'trusted');
         $this->assertRateLimit(
-            key: 'signals:trusted:ip:' . hash('sha256', $request->ip() ?? 'unknown'),
+            key: 'signals:trusted:ip:' . $this->clientIpHash($request),
             attempts: max(1, (int) config('signals.ingestion.trusted.rate_limit_per_minute', 60000)),
         );
 
@@ -81,7 +82,8 @@ final class SignalsIngestionRequestValidator
         }
     }
 
-    public function assertBatchEnvelope(Request $request, string $writeKey, int $eventCount, bool $trusted): void
+    /** @param array<int, mixed> $events Validated batch events (the same list the caller will process). */
+    public function assertBatchEnvelope(Request $request, string $writeKey, array $events, bool $trusted): void
     {
         $this->assertWriteKeyNotInQueryString($request);
 
@@ -95,9 +97,22 @@ final class SignalsIngestionRequestValidator
             throw ValidationException::withMessages(['payload' => 'Signals batch exceeds its byte limit.']);
         }
 
-        $boundary = $trusted ? 'trusted' : 'browser';
-        $this->assertRateLimit('signals:' . $boundary . ':ip:' . hash('sha256', $request->ip() ?? 'unknown'), max(1, (int) config("signals.ingestion.{$boundary}.rate_limit_per_minute", $trusted ? 60000 : 1200)), $eventCount);
-        $this->assertRateLimit('signals:' . $boundary . ':property:' . hash('sha256', $writeKey), max(1, (int) config("signals.ingestion.{$boundary}.property_rate_limit_per_minute", $trusted ? 60000 : 30000)), $eventCount);
+        $eventCount = count($events);
+        $clientIpHash = $this->clientIpHash($request);
+
+        if ($trusted) {
+            $this->assertRateLimit('signals:trusted:ip:' . $clientIpHash, max(1, (int) config('signals.ingestion.trusted.rate_limit_per_minute', 60000)), $eventCount);
+            $this->assertRateLimit('signals:trusted:property:' . hash('sha256', $writeKey), max(1, (int) config('signals.ingestion.trusted.property_rate_limit_per_minute', 60000)), $eventCount);
+
+            return;
+        }
+
+        $this->assertBrowserRateLimits(
+            clientIpHash: $clientIpHash,
+            writeKey: $writeKey,
+            actorCounts: $this->extractActorCounts($events, $clientIpHash),
+            eventCount: $eventCount,
+        );
     }
 
     /** @param array<string, mixed> $event */
@@ -119,7 +134,7 @@ final class SignalsIngestionRequestValidator
             }
 
             if ($request !== null) {
-                $this->assertHeatmapPrivacySignal($request, $name);
+                $this->assertHeatmapEventName($name);
             }
 
             $this->payloadPolicy->assertEvent($name, $event);
@@ -131,7 +146,7 @@ final class SignalsIngestionRequestValidator
     {
         $eventName = $payload['event_name'] ?? null;
 
-        if (! is_string($eventName) || ! HeatmapObservation::isExperienceEvent($eventName)) {
+        if (! is_string($eventName) || ! in_array($eventName, SignalEvent::EXPERIENCE_RECORDING_EVENTS, true)) {
             return;
         }
 
@@ -151,7 +166,7 @@ final class SignalsIngestionRequestValidator
         }
     }
 
-    private function assertHeatmapPrivacySignal(Request $request, string $eventName): void
+    private function assertHeatmapEventName(string $eventName): void
     {
         if (! HeatmapObservation::isReservedName($eventName)) {
             return;
@@ -161,10 +176,6 @@ final class SignalsIngestionRequestValidator
             HeatmapObservation::assertEventName($eventName);
         } catch (InvalidArgumentException $exception) {
             throw ValidationException::withMessages(['event_name' => $exception->getMessage()]);
-        }
-
-        if ($this->heatmapPagePolicy->requestRejectsObservation($request)) {
-            throw ValidationException::withMessages(['event_name' => 'Privacy preference blocks heatmap observation.']);
         }
     }
 
@@ -199,6 +210,60 @@ final class SignalsIngestionRequestValidator
         }
 
         $this->payloadPolicy->assertStructure($request->all(), $boundary);
+    }
+
+    private function clientIpHash(Request $request): string
+    {
+        return hash('sha256', ClientIpResolver::fromRequest($request) ?? 'unknown');
+    }
+
+    /**
+     * @param  array<string, int>  $actorCounts
+     */
+    private function assertBrowserRateLimits(string $clientIpHash, string $writeKey, array $actorCounts, int $eventCount = 1): void
+    {
+        $writeKeyHash = hash('sha256', $writeKey);
+        $propertyLimit = max(1, (int) config('signals.ingestion.browser.property_rate_limit_per_minute', 30000));
+
+        // Spoofed actor identifiers only split their own bucket; the IP ceiling
+        // and property cap remain hard backstops.
+        $actorLimit = max(1, (int) config('signals.ingestion.browser.actor_rate_limit_per_minute', 240));
+        $ipCeiling = max(1, (int) config('signals.ingestion.browser.ip_ceiling_per_minute', 15000));
+
+        foreach ($actorCounts as $actorHash => $weight) {
+            $this->assertRateLimit(
+                key: 'signals:browser:actor:' . $writeKeyHash . ':' . $actorHash,
+                attempts: $actorLimit,
+                amount: $weight,
+            );
+        }
+
+        $this->assertRateLimit('signals:browser:ip:' . $clientIpHash, $ipCeiling, $eventCount);
+        $this->assertRateLimit('signals:browser:property:' . $writeKeyHash, $propertyLimit, $eventCount);
+    }
+
+    /**
+     * @param  array<mixed>  $events
+     * @return array<string, int>
+     */
+    private function extractActorCounts(array $events, string $clientIpHash): array
+    {
+        $counts = [];
+
+        foreach ($events as $event) {
+            $actor = null;
+
+            if (is_array($event)) {
+                $actor = SignalIdentifier::normalize($event['session_identifier'] ?? null)
+                    ?? SignalIdentifier::normalize($event['anonymous_id'] ?? null)
+                    ?? SignalIdentifier::normalize($event['external_id'] ?? null);
+            }
+
+            $actorHash = $actor !== null ? hash('sha256', $actor) : 'ip:' . $clientIpHash;
+            $counts[$actorHash] = ($counts[$actorHash] ?? 0) + 1;
+        }
+
+        return $counts;
     }
 
     private function assertRateLimit(string $key, int $attempts, int $amount = 1): void

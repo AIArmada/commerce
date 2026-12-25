@@ -45,7 +45,7 @@ final readonly class BatchSignalController
         ]);
         $key = (string) $envelope['write_key'];
         $events = $envelope['events'];
-        $this->validator->assertBatchEnvelope($request, $key, count($events), $trusted);
+        $this->validator->assertBatchEnvelope($request, $key, $events, $trusted);
         $property = $trusted ? $this->validator->resolveTrustedProperty($key) : $this->validator->resolveTrackedProperty($request, $key);
         $receipts = [];
         $payloads = [];
@@ -71,7 +71,7 @@ final readonly class BatchSignalController
         }
 
         if (! $trusted && $payloads !== []) {
-            $captured = $this->sessionMetadata->capture($request);
+            $captured = $this->sessionMetadata->capture($request, (string) $property->id);
 
             foreach ($payloads as $index => $payload) {
                 $payloads[$index] = $this->sessionMetadata->applyToBrowserPayload($payload, $captured);

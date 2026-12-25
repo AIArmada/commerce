@@ -9,7 +9,6 @@ use AIArmada\Signals\Exceptions\SignalConsentDenied;
 use AIArmada\Signals\Features\Ingestion\Actions\IngestSignalEvent;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalSubject;
-use AIArmada\Signals\Features\Ingestion\Api\ConsentRead;
 use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
 use AIArmada\Signals\Features\Ingestion\Api\PageSnapshotStatus;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
@@ -18,7 +17,6 @@ use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Support\HeatmapPagePolicy;
 use AIArmada\Signals\Features\Ingestion\Support\RequestConsentTokenResolver;
 use Carbon\CarbonImmutable;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Str;
 
@@ -39,7 +37,7 @@ function heatmapPrivacyProperty(string $slug): TrackedProperty
     ]);
 }
 
-it('gates tracker heatmap configuration on feature, pages and experience consent', function (): void {
+it('gates tracker heatmap configuration on feature, pages and resolved experience policy', function (): void {
     $property = heatmapPrivacyProperty('tracker-heatmap');
     config()->set('signals.integrations.browser.auto_inject', false);
     config()->set('signals.integrations.browser.tracked_property.slug', $property->slug);
@@ -48,40 +46,47 @@ it('gates tracker heatmap configuration on feature, pages and experience consent
     config()->set('signals.integrations.browser.heatmaps.pages', [[
         'property' => $property->slug, 'origin' => 'https://storefront.example', 'path' => '/', 'page_version' => 'home-v1',
     ]]);
+    config()->set('signals.features.privacy.purposes', [
+        'analytics' => 'anonymous',
+        'marketing' => 'required',
+        'identity_linkage' => 'required',
+        'precise_location' => 'disabled',
+        'experience_recording' => 'exempt',
+    ]);
+    config()->set('signals.features.privacy.browser_signals', [
+        'gpc_mode' => 'suppress_implicit',
+        'gpc_suppressed_purposes' => ['marketing', 'identity_linkage', 'precise_location', 'experience_recording'],
+        'dnt_mode' => 'ignore',
+        'dnt_suppressed_purposes' => ['marketing', 'identity_linkage', 'precise_location', 'experience_recording'],
+    ]);
+    app()->bind(ConsentTokenResolver::class, RequestConsentTokenResolver::class);
 
     $path = '/heatmap-privacy-render-' . Str::lower(Str::random(8));
     $this->app['router']->middleware('web')->get($path, static fn () => response(Blade::render('<!doctype html><html><body>@signalsTracker</body></html>')));
     $this->app['router']->getRoutes()->refreshNameLookups();
 
-    app()->instance(ConsentRead::class, new class implements ConsentRead
-    {
-        public function revision(string $propertyId, ?string $token = null): ?string
-        {
-            return str_repeat('b', 64);
-        }
-
-        public function allows(string $propertyId, string $purpose = 'analytics'): bool
-        {
-            return true;
-        }
-    });
-
     $content = $this->get($path)->assertOk()->getContent();
 
-    expect($content)->toContain('data-enable-heatmaps="true"')
+    expect($content)->toContain('data-signals-tracker="1"')
+        ->and($content)->toContain('data-enable-heatmaps="true"')
         ->and($content)->toContain('data-heatmap-config="')
         ->and($content)->toContain('&quot;sampling_percent&quot;:20')
         ->and($content)->toContain('&quot;path&quot;:&quot;/&quot;')
         ->and($content)->toContain('&quot;page_version&quot;:&quot;home-v1&quot;')
         ->and($content)->toContain('&quot;origin&quot;:&quot;https://storefront.example&quot;');
 
-    foreach ([['Sec-GPC' => '1'], ['DNT' => '1']] as $privacyHeaders) {
-        $privacyContent = $this->withHeaders($privacyHeaders)->get($path)->assertOk()->getContent();
+    $gpcContent = $this->withHeaders(['Sec-GPC' => '1'])->get($path)->assertOk()->getContent();
 
-        expect($privacyContent)->toContain('data-signals-tracker="1"')
-            ->and($privacyContent)->toContain('data-enable-heatmaps="false"')
-            ->and($privacyContent)->not->toContain('data-heatmap-config=');
-    }
+    expect($gpcContent)->toContain('data-signals-tracker="1"')
+        ->and($gpcContent)->toContain('data-enable-heatmaps="false"')
+        ->and($gpcContent)->not->toContain('data-heatmap-config=');
+
+    $this->flushHeaders();
+
+    $dntContent = $this->withHeaders(['DNT' => '1'])->get($path)->assertOk()->getContent();
+
+    expect($dntContent)->toContain('data-enable-heatmaps="true"')
+        ->and($dntContent)->toContain('data-heatmap-config="');
 
     $this->flushHeaders();
 
@@ -91,18 +96,14 @@ it('gates tracker heatmap configuration on feature, pages and experience consent
         ->not->toContain('data-heatmap-config=');
 
     config()->set('signals.integrations.browser.heatmaps.enabled', true);
-    app()->instance(ConsentRead::class, new class implements ConsentRead
-    {
-        public function revision(string $propertyId, ?string $token = null): ?string
-        {
-            return str_repeat('c', 64);
-        }
+    config()->set('signals.features.privacy.purposes.experience_recording', 'required');
 
-        public function allows(string $propertyId, string $purpose = 'analytics'): bool
-        {
-            return $purpose === 'analytics';
-        }
-    });
+    expect($this->get($path)->assertOk()->getContent())
+        ->toContain('data-signals-tracker="1"')
+        ->toContain('data-enable-heatmaps="false"')
+        ->not->toContain('data-heatmap-config=');
+
+    config()->set('signals.features.privacy.purposes.experience_recording', 'disabled');
 
     expect($this->get($path)->assertOk()->getContent())
         ->toContain('data-enable-heatmaps="false"')
@@ -165,18 +166,19 @@ it('validates registry origins, versions, duplicates and snapshot settings', fun
     expect(fn () => $policy->snapshotMaxBytes())->toThrow(InvalidArgumentException::class);
 });
 
-it('honours privacy request signals and fails closed for anonymous or expired spatial observations', function (): void {
-    $policy = new HeatmapPagePolicy;
-    expect($policy->requestRejectsObservation(Request::create('/', 'POST', server: ['HTTP_SEC_GPC' => '1'])))->toBeTrue()
-        ->and($policy->requestRejectsObservation(Request::create('/', 'POST', server: ['HTTP_DNT' => '1'])))->toBeTrue()
-        ->and($policy->requestRejectsObservation(Request::create('/', 'POST')))->toBeFalse();
-
+it('fails closed for consent-required spatial observations and preserves page snapshots on subject erasure', function (): void {
     $property = heatmapPrivacyProperty('privacy-consent');
     config()->set('signals.integrations.browser.heatmaps.enabled', true);
     config()->set('signals.integrations.browser.heatmaps.pages', [[
         'property' => $property->slug, 'origin' => 'https://storefront.example', 'path' => '/', 'page_version' => 'home-v1',
     ]]);
-    config()->set('signals.features.privacy.consent_mode', 'anonymous_analytics');
+    config()->set('signals.features.privacy.purposes', [
+        'analytics' => 'required',
+        'marketing' => 'required',
+        'identity_linkage' => 'required',
+        'precise_location' => 'required',
+        'experience_recording' => 'required',
+    ]);
     app()->bind(ConsentTokenResolver::class, RequestConsentTokenResolver::class);
     $payload = [
         'event_name' => 'custom.engagement.heatmap.point', 'event_category' => 'engagement', 'path' => '/',
@@ -189,9 +191,8 @@ it('honours privacy request signals and fails closed for anonymous or expired sp
 
     expect(fn () => app(IngestSignalEvent::class)->handle($property, $payload, false))->toThrow(SignalConsentDenied::class);
 
-    config()->set('signals.features.privacy.consent_mode', 'required');
     $token = app(ManageSignalConsent::class)->grant($property->id, 'subject', ['analytics', 'experience_recording'], CarbonImmutable::now()->addDay());
-    $event = app(ManageSignalSubject::class);
+    $subject = app(ManageSignalSubject::class);
     app(IngestSignalEvent::class)->handle($property, [...$payload, 'consent_token' => $token], false);
 
     $snapshot = SignalPageSnapshot::query()->create([
@@ -200,7 +201,7 @@ it('honours privacy request signals and fails closed for anonymous or expired sp
         'status' => PageSnapshotStatus::Ready, 'requested_at' => CarbonImmutable::now(),
     ]);
 
-    $event->delete($property->id, 'subject');
+    $subject->delete($property->id, 'subject');
 
     expect(SignalEvent::query()->where('tracked_property_id', $property->id)->count())->toBe(0)
         ->and(SignalPageSnapshot::query()->find($snapshot->id))->not->toBeNull()

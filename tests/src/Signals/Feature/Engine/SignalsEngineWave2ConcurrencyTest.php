@@ -53,6 +53,7 @@ function wave2PolishSeedEvents(string $propertyId): void
     foreach (range(1, 3) as $index) {
         SignalEvent::query()->create([
             'tracked_property_id' => $propertyId,
+            'consent_basis' => 'anonymous',
             'event_name' => 'custom.wave2export',
             'event_category' => 'engagement',
             'occurred_at' => '2026-10-01T12:00:00Z',
@@ -294,6 +295,7 @@ it('blocks no consent withdrawal during slow geocoding and writes nothing back a
     $session = SignalSession::query()->create([
         'tracked_property_id' => $property->id,
         'consent_id' => $consentRow->id,
+        'consent_basis' => 'consent',
         'session_identifier' => 'wave2-geo-session',
         'started_at' => CarbonImmutable::now(),
         'latitude' => 3.139,
@@ -398,10 +400,12 @@ it('skips a busy property projection and processes another property', function (
         }
     };
 
+    $shardA = (int) SignalProjectionWork::query()->forOwner()->where('tracked_property_id', $propertyA->id)->sole()->shard_id;
+
     $results = EngineRace::run([
-        'holder' => static function (string $dir) use ($propertyA, $await): bool {
-            return DB::transaction(static function () use ($dir, $propertyA, $await): bool {
-                DB::selectOne("SELECT pg_advisory_xact_lock(hashtextextended('signals:projection:' || CAST(? AS text), 0))", [$propertyA->id]);
+        'holder' => static function (string $dir) use ($propertyA, $shardA, $await): bool {
+            return DB::transaction(static function () use ($dir, $propertyA, $shardA, $await): bool {
+                DB::selectOne("SELECT pg_advisory_xact_lock(hashtextextended('signals:projection:' || CAST(? AS text) || ':shard:' || CAST(? AS text), 0))", [$propertyA->id, $shardA]);
                 file_put_contents($dir . '/projection-held', '1');
                 $await($dir . '/projection-done');
 
@@ -641,12 +645,12 @@ it('prunes expired telemetry concurrently with consent withdrawal without deadlo
         SignalConsent::query()->forOwner()->whereKey($expiredConsentId)->update(['expires_at' => CarbonImmutable::now()->subMinute()]);
         DB::table('signal_inbox')->where('idempotency_key', 'prune-stale-' . $round)->update(['created_at' => CarbonImmutable::now()->subDays(400)]);
         $expiredIdentity = SignalIdentity::query()->create([
-            'tracked_property_id' => $propertyId, 'consent_id' => $expiredConsentId,
+            'tracked_property_id' => $propertyId, 'consent_id' => $expiredConsentId, 'consent_basis' => 'consent',
             'anonymous_id' => 'prune-expired-' . $round,
             'first_seen_at' => CarbonImmutable::now()->subDays(400), 'last_seen_at' => CarbonImmutable::now()->subDays(400),
         ]);
         $geoSession = SignalSession::query()->create([
-            'tracked_property_id' => $propertyId, 'consent_id' => $expiredConsentId,
+            'tracked_property_id' => $propertyId, 'consent_id' => $expiredConsentId, 'consent_basis' => 'consent',
             'session_identifier' => 'prune-geo-' . $round,
             'started_at' => CarbonImmutable::now()->subDays(40),
             'latitude' => 3.139, 'longitude' => 101.6869,
@@ -661,7 +665,7 @@ it('prunes expired telemetry concurrently with consent withdrawal without deadlo
             ->and(SignalReportExport::query()->forOwner()->whereKey($exportId)->value('status'))->toBe('ready');
 
         $results = EngineRace::run([
-            'prune' => static fn (): int => app(PruneSignalTelemetry::class)->run(),
+            'prune' => static fn (): int => app(PruneSignalTelemetry::class)->run()['total'],
             'withdraw' => static function () use ($propertyId, $activeSubject): bool {
                 app(ManageSignalConsent::class)->withdraw($propertyId, $activeSubject);
 
@@ -746,6 +750,7 @@ it('blocks external geocoder disclosure while withdrawal is in flight and discar
     $session = SignalSession::query()->create([
         'tracked_property_id' => $property->id,
         'consent_id' => $consentRow->id,
+        'consent_basis' => 'consent',
         'session_identifier' => 'wave2-geo-fence-session',
         'started_at' => CarbonImmutable::now(),
         'latitude' => 3.139,
@@ -805,6 +810,7 @@ it('blocks external geocoder disclosure while withdrawal is in flight and discar
     $sessionB = SignalSession::query()->create([
         'tracked_property_id' => $property->id,
         'consent_id' => $consentB->id,
+        'consent_basis' => 'consent',
         'session_identifier' => 'wave2-geo-midflight-session',
         'started_at' => CarbonImmutable::now(),
         'latitude' => 3.139,

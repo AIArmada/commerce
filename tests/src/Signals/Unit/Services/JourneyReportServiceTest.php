@@ -53,7 +53,7 @@ it('builds an owner-safe journey report', function (): void {
 
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerA));
 
-    $sessionA1 = SignalSession::query()->create([
+    $sessionA1 = SignalSession::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyA->id,
         'session_identifier' => 'journey-a-1',
         'started_at' => CarbonImmutable::parse('2026-03-10 09:00:00'),
@@ -63,7 +63,7 @@ it('builds an owner-safe journey report', function (): void {
     ]);
     $sessionA1->assignOwner($ownerA)->save();
 
-    $sessionA2 = SignalSession::query()->create([
+    $sessionA2 = SignalSession::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyA->id,
         'session_identifier' => 'journey-a-2',
         'started_at' => CarbonImmutable::parse('2026-03-10 10:00:00'),
@@ -74,7 +74,7 @@ it('builds an owner-safe journey report', function (): void {
     ]);
     $sessionA2->assignOwner($ownerA)->save();
 
-    $sessionA3 = SignalSession::query()->create([
+    $sessionA3 = SignalSession::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyA->id,
         'session_identifier' => 'journey-a-3',
         'started_at' => CarbonImmutable::parse('2026-03-10 11:00:00'),
@@ -86,7 +86,7 @@ it('builds an owner-safe journey report', function (): void {
 
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerB));
 
-    $sessionB = SignalSession::query()->create([
+    $sessionB = SignalSession::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyB->id,
         'session_identifier' => 'journey-b-1',
         'started_at' => CarbonImmutable::parse('2026-03-10 12:00:00'),
@@ -138,7 +138,7 @@ it('applies signal segments to journey reports through session events', function
         'write_key' => 'journey-segment-key',
     ]);
 
-    $landingSessionA = SignalSession::query()->create([
+    $landingSessionA = SignalSession::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'session_identifier' => 'journey-segment-a',
         'started_at' => CarbonImmutable::parse('2026-03-10 09:00:00'),
@@ -147,7 +147,7 @@ it('applies signal segments to journey reports through session events', function
         'exit_path' => '/checkout',
     ]);
 
-    $landingSessionB = SignalSession::query()->create([
+    $landingSessionB = SignalSession::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'session_identifier' => 'journey-segment-b',
         'started_at' => CarbonImmutable::parse('2026-03-10 10:00:00'),
@@ -157,7 +157,7 @@ it('applies signal segments to journey reports through session events', function
         'bounced_at' => CarbonImmutable::parse('2026-03-10 10:00:00'),
     ]);
 
-    $pricingSession = SignalSession::query()->create([
+    $pricingSession = SignalSession::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'session_identifier' => 'journey-segment-c',
         'started_at' => CarbonImmutable::parse('2026-03-10 11:00:00'),
@@ -171,7 +171,7 @@ it('applies signal segments to journey reports through session events', function
         ['session' => $landingSessionB->id, 'path' => '/landing', 'occurred_at' => '2026-03-10 10:05:00'],
         ['session' => $pricingSession->id, 'path' => '/pricing', 'occurred_at' => '2026-03-10 11:05:00'],
     ] as $eventData) {
-        SignalEvent::query()->create([
+        SignalEvent::query()->create(['consent_basis' => 'anonymous',
             'tracked_property_id' => $property->id,
             'signal_session_id' => $eventData['session'],
             'occurred_at' => CarbonImmutable::parse($eventData['occurred_at']),
@@ -225,7 +225,7 @@ it('uses saved journey report breakdown dimensions', function (): void {
         ['id' => 'journey-breakdown-b', 'device_type' => 'desktop', 'started_at' => '2026-03-10 10:00:00'],
         ['id' => 'journey-breakdown-c', 'device_type' => 'mobile', 'started_at' => '2026-03-10 11:00:00'],
     ] as $sessionData) {
-        SignalSession::query()->create([
+        SignalSession::query()->create(['consent_basis' => 'anonymous',
             'tracked_property_id' => $property->id,
             'session_identifier' => $sessionData['id'],
             'started_at' => CarbonImmutable::parse($sessionData['started_at']),

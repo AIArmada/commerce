@@ -66,7 +66,7 @@ it('reports alert failures with persisted identifiers and no previous text', fun
         'is_active' => true,
     ]);
 
-    $event = SignalEvent::query()->create([
+    $event = SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'occurred_at' => now(),
         'event_name' => 'custom.probe',

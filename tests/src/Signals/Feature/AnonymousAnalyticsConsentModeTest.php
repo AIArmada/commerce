@@ -7,6 +7,8 @@ use AIArmada\Commerce\Tests\Signals\SignalsTestCase;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
+use AIArmada\Signals\Contracts\PrivacyEvaluationContext;
+use AIArmada\Signals\Contracts\PrivacyPolicyResolver;
 use AIArmada\Signals\Exceptions\SignalConsentDenied;
 use AIArmada\Signals\Features\Alerts\Actions\AdministerAlertRule;
 use AIArmada\Signals\Features\Alerts\Actions\EvaluateAlertRules;
@@ -19,14 +21,15 @@ use AIArmada\Signals\Features\Ingestion\Api\AnalyticsQuery;
 use AIArmada\Signals\Features\Ingestion\Api\AnalyticsRead;
 use AIArmada\Signals\Features\Ingestion\Api\ConsentRead;
 use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
+use AIArmada\Signals\Features\Ingestion\Api\PurposePolicy;
 use AIArmada\Signals\Features\Ingestion\Api\RetentionReportRead;
+use AIArmada\Signals\Features\Ingestion\Api\SignalPurpose;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Support\RequestConsentTokenResolver;
-use AIArmada\Signals\Features\Ingestion\Support\SignalConsentMode;
 use AIArmada\Signals\Features\Reporting\Actions\AdministerGoal;
 use AIArmada\Signals\Features\Reporting\Actions\AdministerSegment;
 use AIArmada\Signals\Features\Reporting\Actions\ProcessSignalProjections;
@@ -43,7 +46,7 @@ uses(SignalsTestCase::class);
 
 beforeEach(function (): void {
     app()->bind(ConsentTokenResolver::class, RequestConsentTokenResolver::class);
-    config()->set('signals.features.privacy.consent_mode', 'anonymous_analytics');
+    config()->set('signals.features.privacy.purposes.analytics', 'anonymous');
     config()->set('signals.integrations.browser.consent.enabled', false);
     config()->set('signals.integrations.browser.enabled', true);
     config()->set('signals.integrations.browser.auto_inject', true);
@@ -67,24 +70,25 @@ function createAnonymousTestProperty(string $slugPrefix = 'anon-prop'): TrackedP
     ]);
 }
 
-it('resolves SignalConsentMode failing closed for default, invalid, and contradictory configurations', function (): void {
-    config()->set('signals.features.privacy.consent_mode', 'required');
-    expect(SignalConsentMode::current())->toBe(SignalConsentMode::Required)
-        ->and(SignalConsentMode::current()->allowsAnonymousAnalytics())->toBeFalse();
+it('resolves per-purpose analytics policy failing closed for default and invalid configurations', function (): void {
+    $resolver = app(PrivacyPolicyResolver::class);
+    $context = new PrivacyEvaluationContext;
 
-    config()->set('signals.features.privacy.consent_mode', 'anonymous_analytics');
-    expect(SignalConsentMode::current())->toBe(SignalConsentMode::AnonymousAnalytics)
-        ->and(SignalConsentMode::current()->allowsAnonymousAnalytics())->toBeTrue();
+    config()->set('signals.features.privacy.purposes.analytics', 'required');
+    $required = $resolver->resolve($context);
+    expect($required->policyFor(SignalPurpose::Analytics))->toBe(PurposePolicy::Required)
+        ->and($required->allowsWithoutCredential(SignalPurpose::Analytics))->toBeFalse();
 
-    config()->set('signals.integrations.browser.consent.enabled', true);
-    expect(SignalConsentMode::current())->toBe(SignalConsentMode::Required)
-        ->and(SignalConsentMode::current()->allowsAnonymousAnalytics())->toBeFalse();
+    config()->set('signals.features.privacy.purposes.analytics', 'anonymous');
+    $anonymous = $resolver->resolve($context);
+    expect($anonymous->policyFor(SignalPurpose::Analytics))->toBe(PurposePolicy::Anonymous)
+        ->and($anonymous->allowsWithoutCredential(SignalPurpose::Analytics))->toBeTrue();
 
-    config()->set('signals.integrations.browser.consent.enabled', false);
-
-    foreach (['', 'invalid', 'auto', null, 123, true, ['anonymous_analytics']] as $invalid) {
-        config()->set('signals.features.privacy.consent_mode', $invalid);
-        expect(SignalConsentMode::current())->toBe(SignalConsentMode::Required);
+    foreach (['', 'invalid', 'auto', null, 123, true, ['anonymous']] as $invalid) {
+        config()->set('signals.features.privacy.purposes.analytics', $invalid);
+        $resolved = $resolver->resolve($context);
+        expect($resolved->policyFor(SignalPurpose::Analytics))->toBe(PurposePolicy::Required)
+            ->and($resolved->errors)->not->toBeEmpty();
     }
 });
 
@@ -239,6 +243,7 @@ it('ingests anonymous browser-batch events with null consent and deduplicates id
     expect(fn () => SignalIdentity::query()->create([
         'tracked_property_id' => $property->id,
         'consent_id' => null,
+        'consent_basis' => 'anonymous',
         'anonymous_id' => $anonId,
     ]))->toThrow(Throwable::class);
 });
@@ -411,7 +416,7 @@ it('discards queued anonymous inbox receipts when switching back to required con
     ])->assertAccepted()
         ->assertJsonPath('receipts.0.status', 'pending');
 
-    config()->set('signals.features.privacy.consent_mode', 'required');
+    config()->set('signals.features.privacy.purposes.analytics', 'required');
 
     $result = app(ProcessSignalInbox::class)->run();
     expect($result['discarded'])->toBe(1)
@@ -530,7 +535,8 @@ it('projects and reports anonymous null-consent telemetry across dashboard, anal
         $exportId = app(RequestReportExport::class)->run($exportQuery, 'json', $owner);
         expect(SignalReportExport::query()->find($exportId)?->status)->toBe('pending');
 
-        $pruned = app(PruneSignalTelemetry::class)->run(limit: 50);
-        expect($pruned)->toBeInt();
+        $pruned = app(PruneSignalTelemetry::class)->run(batchSize: 50);
+        expect($pruned)->toBeArray()->toHaveKey('total')
+            ->and($pruned['total'])->toBeInt();
     });
 });

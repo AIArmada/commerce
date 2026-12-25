@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace AIArmada\Signals\Features\Ingestion\Queries;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Signals\Contracts\ResolvedPrivacyPolicy;
+use AIArmada\Signals\Features\Ingestion\Api\ConsentBasis;
+use AIArmada\Signals\Features\Ingestion\Api\ConsentRead;
 use AIArmada\Signals\Features\Ingestion\Api\HeatmapBin;
 use AIArmada\Signals\Features\Ingestion\Api\HeatmapElement;
 use AIArmada\Signals\Features\Ingestion\Api\HeatmapPageOption;
@@ -17,6 +20,8 @@ use AIArmada\Signals\Features\Ingestion\Api\HeatmapType;
 use AIArmada\Signals\Features\Ingestion\Api\PageSnapshotDescriptor;
 use AIArmada\Signals\Features\Ingestion\Api\PageSnapshotRead;
 use AIArmada\Signals\Features\Ingestion\Api\PageSnapshotStatus;
+use AIArmada\Signals\Features\Ingestion\Api\PurposePolicy;
+use AIArmada\Signals\Features\Ingestion\Api\SignalPurpose;
 use AIArmada\Signals\Features\Ingestion\Models\SignalConsent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
@@ -48,6 +53,7 @@ final readonly class ReadHeatmaps implements HeatmapRead
         private PageSnapshotRead $snapshots,
         private SignalSegmentReportFilter $segments,
         private ReportConfiguration $configuration,
+        private ConsentRead $consent,
     ) {}
 
     public function query(HeatmapQuery $query): HeatmapResult
@@ -62,6 +68,7 @@ final readonly class ReadHeatmaps implements HeatmapRead
 
         $minimum = $this->cohortMinimum();
         $sampling = $this->policy->samplingPercent();
+        $privacyPolicy = $this->consent->policy((string) $property->id);
         $matchingEntries = $this->policy->approvedEntriesForQuery($property, $query->path);
 
         if ($matchingEntries === []) {
@@ -108,9 +115,9 @@ final readonly class ReadHeatmaps implements HeatmapRead
         [$snapshot, $backgroundStatus, $imageWidth, $imageHeight] = $this->resolveBackground($property, $approvedPaths, $query);
 
         $eventName = $query->type === HeatmapType::Scroll ? HeatmapObservation::REACH_EVENT : HeatmapObservation::POINT_EVENT;
-        $base = $this->baseQuery($property, $eventName, $query, $approvedPaths, $effectiveStart, $end, $segment);
+        $base = $this->baseQuery($property, $eventName, $query, $approvedPaths, $effectiveStart, $end, $segment, $privacyPolicy);
         $complementBase = $segment !== null
-            ? $this->baseQuery($property, $eventName, $query, $approvedPaths, $effectiveStart, $end, $segment, true)
+            ? $this->baseQuery($property, $eventName, $query, $approvedPaths, $effectiveStart, $end, $segment, $privacyPolicy, true)
             : null;
 
         $cohortKey = ReportActor::eventCohortKey('e');
@@ -181,7 +188,8 @@ final readonly class ReadHeatmaps implements HeatmapRead
         }
 
         $minimum = $this->cohortMinimum();
-        $observed = array_flip($this->observedPages($property, $minimum));
+        $privacyPolicy = $this->consent->policy((string) $property->id);
+        $observed = array_flip($this->observedPages($property, $minimum, $privacyPolicy));
         $options = [];
         $entries = $this->policy->entriesForProperty($property);
         usort($entries, static fn (array $left, array $right): int => strcmp($left['path'], $right['path']) ?: strcmp($left['page_version'], $right['page_version']));
@@ -253,6 +261,7 @@ final readonly class ReadHeatmaps implements HeatmapRead
         CarbonImmutable $start,
         CarbonImmutable $end,
         ?QueryBuilder $segment,
+        ResolvedPrivacyPolicy $privacyPolicy,
         bool $excludeSegment = false,
     ): QueryBuilder {
         $connection = (new SignalEvent)->getConnection();
@@ -264,7 +273,6 @@ final readonly class ReadHeatmaps implements HeatmapRead
             ->where('e.occurred_at', '>=', $start->toIso8601String())
             ->where('e.occurred_at', '<', $end->toIso8601String())
             ->whereNotNull('e.properties')
-            ->whereNotNull('e.consent_id')
             ->whereRaw("e.properties->>'page_version' = ?", [$query->pageVersion])
             ->whereRaw("e.properties->>'viewport_bucket' = ?", [$query->viewport->value])
             ->whereRaw("e.properties->>'view_id' IS NOT NULL");
@@ -282,7 +290,7 @@ final readonly class ReadHeatmaps implements HeatmapRead
             $builder->whereRaw("e.properties->>'reach_bp' IS NOT NULL");
         }
 
-        $this->applyLiveConsent($builder, 'e');
+        $this->applyConsentAccess($builder, 'e', $privacyPolicy);
 
         if ($segment !== null) {
             $membership = function (QueryBuilder $sub) use ($segment, $property): void {
@@ -291,7 +299,17 @@ final readonly class ReadHeatmaps implements HeatmapRead
                     ->where('segment_member.tracked_property_id', $property->id)
                     ->whereRaw('segment_member.owner_type IS NOT DISTINCT FROM ?', [$property->owner_type])
                     ->whereRaw('segment_member.owner_id IS NOT DISTINCT FROM CAST(? AS uuid)', [$property->owner_id])
-                    ->whereColumn('segment_member.consent_id', 'e.consent_id');
+                    ->where(function (QueryBuilder $actor): void {
+                        $actor->where(function (QueryBuilder $consented): void {
+                            $consented->whereNotNull('segment_member.consent_id')
+                                ->whereColumn('segment_member.consent_id', 'e.consent_id');
+                        })->orWhere(function (QueryBuilder $consentless): void {
+                            $consentless->whereNull('segment_member.consent_id')
+                                ->whereNull('e.consent_id')
+                                ->whereRaw(self::raw("segment_member.actor_kind = CASE WHEN e.signal_identity_id IS NOT NULL THEN 'identity' WHEN e.signal_session_id IS NOT NULL THEN 'session' ELSE 'event' END"))
+                                ->whereRaw(self::raw('segment_member.actor_id = COALESCE(e.signal_identity_id, e.signal_session_id, e.id)'));
+                        });
+                    });
             };
 
             if ($excludeSegment) {
@@ -335,22 +353,56 @@ final readonly class ReadHeatmaps implements HeatmapRead
             ->first() !== null;
     }
 
-    private function applyLiveConsent(QueryBuilder $query, string $alias): void
+    private function applyConsentAccess(QueryBuilder $query, string $alias, ResolvedPrivacyPolicy $privacyPolicy): void
     {
+        if ($privacyPolicy->policyVersionInvalid) {
+            $query->whereRaw('1 = 0');
+
+            return;
+        }
+
+        $allowConsented = ! $privacyPolicy->isHardDisabled(SignalPurpose::ExperienceRecording);
+        $allowExempt = $privacyPolicy->policyFor(SignalPurpose::ExperienceRecording) === PurposePolicy::Exempt;
+
+        if (! $allowConsented && ! $allowExempt) {
+            $query->whereRaw('1 = 0');
+
+            return;
+        }
+
         $consentTable = (new SignalConsent)->getTable();
         $nowIso = CarbonImmutable::now()->utc()->toIso8601String();
-        $purposes = json_encode(['analytics', 'experience_recording'], JSON_THROW_ON_ERROR);
+        $experiencePurposes = json_encode([SignalPurpose::ExperienceRecording->value], JSON_THROW_ON_ERROR);
 
-        $query->whereExists(function (QueryBuilder $sub) use ($consentTable, $alias, $nowIso, $purposes): void {
-            $sub->selectRaw('1')
-                ->from($consentTable . ' as live_consent')
-                ->whereColumn('live_consent.id', $alias . '.consent_id')
-                ->whereColumn('live_consent.tracked_property_id', $alias . '.tracked_property_id')
-                ->where('live_consent.status', 'granted')
-                ->where('live_consent.expires_at', '>', $nowIso)
-                ->whereRaw('live_consent.purposes @> CAST(? AS jsonb)', [$purposes])
-                ->whereRaw(self::raw('live_consent.owner_type IS NOT DISTINCT FROM ' . $alias . '.owner_type'))
-                ->whereRaw(self::raw('live_consent.owner_id IS NOT DISTINCT FROM ' . $alias . '.owner_id'));
+        $query->where(function (QueryBuilder $branch) use ($alias, $consentTable, $nowIso, $allowConsented, $allowExempt, $privacyPolicy, $experiencePurposes): void {
+            if ($allowConsented) {
+                $branch->where(function (QueryBuilder $consented) use ($alias, $consentTable, $nowIso, $allowExempt, $privacyPolicy, $experiencePurposes): void {
+                    $consented->where($alias . '.consent_basis', ConsentBasis::Consent->value)
+                        ->whereExists(function (QueryBuilder $sub) use ($alias, $consentTable, $nowIso, $allowExempt, $privacyPolicy, $experiencePurposes): void {
+                            $sub->selectRaw('1')
+                                ->from($consentTable . ' as live_consent')
+                                ->whereColumn('live_consent.id', $alias . '.consent_id')
+                                ->whereColumn('live_consent.tracked_property_id', $alias . '.tracked_property_id')
+                                ->where('live_consent.status', 'granted')
+                                ->where('live_consent.expires_at', '>', $nowIso)
+                                ->whereRaw(self::raw('live_consent.owner_type IS NOT DISTINCT FROM ' . $alias . '.owner_type'))
+                                ->whereRaw(self::raw('live_consent.owner_id IS NOT DISTINCT FROM ' . $alias . '.owner_id'));
+
+                            if ($privacyPolicy->policyVersion !== null) {
+                                $sub->where('live_consent.policy_version', $privacyPolicy->policyVersion);
+                            }
+
+                            if (! $allowExempt) {
+                                $sub->whereRaw('live_consent.purposes @> CAST(? AS jsonb)', [$experiencePurposes]);
+                            }
+                        });
+                });
+            }
+
+            if ($allowExempt) {
+                $method = $allowConsented ? 'orWhere' : 'where';
+                $branch->{$method}($alias . '.consent_basis', ConsentBasis::Exempt->value);
+            }
         });
     }
 
@@ -806,7 +858,7 @@ final readonly class ReadHeatmaps implements HeatmapRead
     /**
      * @return list<string>
      */
-    private function observedPages(TrackedProperty $property, int $minimum): array
+    private function observedPages(TrackedProperty $property, int $minimum, ResolvedPrivacyPolicy $privacyPolicy): array
     {
         $connection = (new SignalEvent)->getConnection();
         $table = (new SignalEvent)->getTable();
@@ -817,7 +869,6 @@ final readonly class ReadHeatmaps implements HeatmapRead
             ->where('e.occurred_at', '>=', $since)
             ->whereNotNull('e.properties')
             ->whereNotNull('e.path')
-            ->whereNotNull('e.consent_id')
             ->whereRaw("e.properties->>'page_version' IS NOT NULL");
 
         if ($property->owner_type === null && $property->owner_id === null) {
@@ -826,7 +877,7 @@ final readonly class ReadHeatmaps implements HeatmapRead
             $builder->where('e.owner_type', $property->owner_type)->where('e.owner_id', $property->owner_id);
         }
 
-        $this->applyLiveConsent($builder, 'e');
+        $this->applyConsentAccess($builder, 'e', $privacyPolicy);
         $aggregate = $builder
             ->selectRaw('e.path AS path')
             ->selectRaw("e.properties->>'page_version' AS page_version")
@@ -851,7 +902,7 @@ final readonly class ReadHeatmaps implements HeatmapRead
 
     private function cohortMinimum(): int
     {
-        $configured = config('signals.features.privacy.minimum_cohort_size', 5);
+        $configured = config('signals.reporting.privacy.min_cohort_size', 5);
         $value = is_int($configured) ? $configured : (is_numeric($configured) ? (int) $configured : 5);
 
         return max(5, $value);

@@ -113,7 +113,7 @@ final readonly class ReadDailyTelemetry implements DailyTelemetryRead
         return $this->projectionLockContext($property);
     }
 
-    public function tryLockProjectionProperty(string $propertyId): ?array
+    public function tryLockProjectionShard(string $propertyId, int $shardId): ?array
     {
         $property = TrackedProperty::query()->forOwner()->whereKey($propertyId)->sharedLock()->first();
 
@@ -127,7 +127,10 @@ final readonly class ReadDailyTelemetry implements DailyTelemetryRead
             return $this->projectionLockContext($property);
         }
 
-        $locked = (bool) $connection->scalar("SELECT pg_try_advisory_xact_lock(hashtextextended('signals:projection:' || CAST(? AS text), 0))", [$property->id]);
+        $locked = (bool) $connection->scalar(
+            "SELECT pg_try_advisory_xact_lock(hashtextextended('signals:projection:' || CAST(? AS text) || ':shard:' || CAST(? AS text), 0))",
+            [$property->id, $shardId],
+        );
 
         return $locked ? $this->projectionLockContext($property) : null;
     }

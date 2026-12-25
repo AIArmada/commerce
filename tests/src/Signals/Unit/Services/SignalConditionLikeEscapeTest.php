@@ -18,7 +18,7 @@ function seedLikeEscapeEvents(): array
         'write_key' => 'like-escape-key',
     ]);
 
-    $percent = SignalEvent::query()->create([
+    $percent = SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'occurred_at' => CarbonImmutable::parse('2026-03-10 10:05:00'),
         'event_name' => 'page.view',
@@ -26,7 +26,7 @@ function seedLikeEscapeEvents(): array
         'source' => 'promo_a',
     ]);
 
-    SignalEvent::query()->create([
+    SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'occurred_at' => CarbonImmutable::parse('2026-03-10 10:06:00'),
         'event_name' => 'page.view',
@@ -110,7 +110,7 @@ it('compares native JSONB numbers without casting mixed property values', functi
         [null, 'null'],
         [2, 'number'],
     ] as [$value, $type]) {
-        SignalEvent::query()->create([
+        SignalEvent::query()->create(['consent_basis' => 'anonymous',
             'tracked_property_id' => $property->id,
             'occurred_at' => CarbonImmutable::parse('2026-03-10 10:07:00'),
             'event_name' => 'page.view',

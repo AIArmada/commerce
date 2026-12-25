@@ -3,7 +3,9 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Signals\SignalsTestCase;
+use AIArmada\Signals\Features\Ingestion\Actions\IngestSignalEvent;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
+use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
 use AIArmada\Signals\Features\Ingestion\Api\HeatmapQuery;
 use AIArmada\Signals\Features\Ingestion\Api\HeatmapRead;
 use AIArmada\Signals\Features\Ingestion\Api\HeatmapResultStatus;
@@ -12,8 +14,11 @@ use AIArmada\Signals\Features\Ingestion\Api\HeatmapViewport;
 use AIArmada\Signals\Features\Ingestion\Api\PageSnapshotStatus;
 use AIArmada\Signals\Features\Ingestion\Models\SignalConsent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
+use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Models\SignalPageSnapshot;
+use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Ingestion\Support\RequestConsentTokenResolver;
 use AIArmada\Signals\Features\Reporting\Models\SignalSegment;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
@@ -193,7 +198,7 @@ it('aggregates point bins, elements and rage/dead maps with independent cohort g
 });
 
 it('suppresses the whole result when distinct consenting subjects are below the non-disableable minimum', function (): void {
-    config()->set('signals.features.privacy.minimum_cohort_size', 1);
+    config()->set('signals.reporting.privacy.min_cohort_size', 1);
     $property = heatmapReadProperty('heatmap-read-suppressed');
     heatmapReadConfigure($property);
     heatmapReadSnapshot($property);
@@ -466,7 +471,7 @@ it('requires a live consent at query time and excludes scrubbed or anonymous obs
     }
 
     SignalEvent::query()->create([
-        'tracked_property_id' => $property->id, 'consent_id' => null,
+        'tracked_property_id' => $property->id, 'consent_id' => null, 'consent_basis' => 'exempt',
         'event_name' => 'custom.engagement.heatmap.point', 'event_category' => 'engagement',
         'occurred_at' => $now, 'path' => '/', 'properties' => heatmapReadPoint(),
     ]);
@@ -620,4 +625,63 @@ it('normalizes numeric authored element keys across snapshot descriptors and agg
         ->and($element->elements[0]->key)->toBe('123')
         ->and($element->elements[0]->x)->toBe(100)
         ->and($element->elements[0]->y)->toBe(200);
+});
+
+it('records and queries consent-free spatial heatmaps when experience recording is exempt', function (): void {
+    app()->bind(ConsentTokenResolver::class, RequestConsentTokenResolver::class);
+    config()->set('signals.features.privacy.purposes', [
+        'analytics' => 'anonymous',
+        'marketing' => 'exempt',
+        'identity_linkage' => 'exempt',
+        'precise_location' => 'disabled',
+        'experience_recording' => 'exempt',
+    ]);
+    $property = heatmapReadProperty('heatmap-read-consent-exempt');
+    heatmapReadConfigure($property);
+    heatmapReadSnapshot($property);
+    $now = CarbonImmutable::now();
+    $ingest = app(IngestSignalEvent::class);
+
+    for ($i = 0; $i < 5; $i++) {
+        $ingest->handle($property, [
+            'event_name' => 'page_view',
+            'event_category' => 'page_view',
+            'path' => '/',
+            'anonymous_id' => 'exempt-anon-' . $i,
+            'session_identifier' => 'exempt-session-' . $i,
+            'occurred_at' => $now->toIso8601String(),
+        ], false);
+
+        $spatial = $ingest->handle($property, [
+            'event_name' => 'custom.engagement.heatmap.point',
+            'event_category' => 'engagement',
+            'path' => '/',
+            'anonymous_id' => 'exempt-anon-' . $i,
+            'session_identifier' => 'exempt-session-' . $i,
+            'occurred_at' => $now->toIso8601String(),
+            'properties' => heatmapReadPoint(['view_id' => (string) Str::uuid()]),
+        ], false);
+
+        expect($spatial->consent_id)->toBeNull()
+            ->and($spatial->consent_basis)->toBe('exempt')
+            ->and($spatial->signal_identity_id)->not->toBeNull()
+            ->and($spatial->signal_session_id)->not->toBeNull();
+    }
+
+    expect(SignalIdentity::query()->count())->toBe(5)
+        ->and(SignalSession::query()->count())->toBe(5);
+
+    $result = app(HeatmapRead::class)->query(new HeatmapQuery(
+        $now->toDateString(),
+        $now->toDateString(),
+        $property->id,
+        '/',
+        'home-v1',
+        HeatmapViewport::Desktop,
+    ));
+
+    expect($result->status)->toBe(HeatmapResultStatus::Ready)
+        ->and($result->bins)->toHaveCount(1)
+        ->and($result->bins[0]->actors)->toBe(5)
+        ->and($result->bins[0]->clicks)->toBe(5);
 });

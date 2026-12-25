@@ -48,7 +48,7 @@ With the default settings, Signals will:
 
 - register the `signals.browser` middleware alias
 - auto-append that middleware to the `web` group
-- resolve or auto-create a `commerce-browser` tracked property when configured
+- resolve or auto-create the configured tracked property (default slug `website`, name `Website`) when configured
 - only after an explicit live property-scoped analytics grant, queue `sig_vid` and `sig_sid` cookies and inject the tracker into eligible successful `GET` HTML responses
 - suppress tracking and clear expired or withdrawn browser identifiers
 
@@ -75,7 +75,7 @@ Signals only renders tracker markup when browser integration is enabled, it reso
 
 ## 5a. Visual heatmap snapshots (optional)
 
-Visual heatmaps are disabled by default. Enable `signals.integrations.browser.heatmaps.enabled`, register exact approved public pages in `signals.integrations.browser.heatmaps.pages`, and grant the separate `experience_recording` purpose. Baseline screenshots are optional per page; observations without a ready snapshot still surface as background-pending/missing/failed states.
+Visual heatmaps are disabled by default. Enable `signals.integrations.browser.heatmaps.enabled` and register exact approved public pages in `signals.integrations.browser.heatmaps.pages`. Collection follows the resolved privacy policy: `signals.features.privacy.purposes.experience_recording = 'exempt'` (with `analytics` `'anonymous'` or `'exempt'`) enables consent-free heatmaps; a `'required'` purpose instead needs a live `experience_recording` grant, and `browser_signals` GPC/DNT modes apply through the policy engine (see [Visual Heatmaps](09-visual-heatmaps.md)). Baseline screenshots are optional per page; observations without a ready snapshot still surface as background-pending/missing/failed states.
 
 Snapshot rendering is isolated from PHP and from the tracker bundle:
 

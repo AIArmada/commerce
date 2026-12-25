@@ -151,6 +151,7 @@ function r3ArtSeedEvents(string $propertyId): void
     foreach (range(1, 3) as $index) {
         SignalEvent::query()->create([
             'tracked_property_id' => $propertyId,
+            'consent_basis' => 'anonymous',
             'event_name' => 'custom.r3art',
             'event_category' => 'engagement',
             'occurred_at' => '2026-10-01T12:00:00Z',

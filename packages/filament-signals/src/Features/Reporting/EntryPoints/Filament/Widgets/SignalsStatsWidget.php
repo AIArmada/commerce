@@ -8,6 +8,7 @@ use AIArmada\FilamentSignals\Features\Configuration\Api\TrackedPropertyResourceA
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\Concerns\FormatsSignalsReportValues;
 use AIArmada\FilamentSignals\Features\Reporting\Support\DashboardScope;
 use AIArmada\FilamentSignals\Platform\SignalsUiConfig;
+use AIArmada\Signals\Features\Ingestion\Api\PrivacyPostureRead;
 use AIArmada\Signals\Features\Reporting\Api\DashboardRead;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Filament\Widgets\StatsOverviewWidget;
@@ -35,9 +36,8 @@ final class SignalsStatsWidget extends StatsOverviewWidget
     protected function getDescription(): string
     {
         $scope = DashboardScope::fromFilters($this->pageFilters);
-        $anonymousAnalytics = config('signals.features.privacy.consent_mode') === 'anonymous_analytics'
-            && ! (bool) config('signals.integrations.browser.consent.enabled', false);
-        $activityLabel = $anonymousAnalytics ? 'Projected activity' : 'Projected, consented activity';
+        $posture = app(PrivacyPostureRead::class)->current($scope->property);
+        $activityLabel = $posture->allowsImplicitAnalytics() ? 'Projected activity' : 'Projected, consented activity';
 
         return $scope->label() . ' · Property-local calendar dates. ' . $activityLabel . '; alert counts reflect current state.'
             . ($scope->compare ? ' Compared with ' . $scope->previous()->label() . '.' : '');

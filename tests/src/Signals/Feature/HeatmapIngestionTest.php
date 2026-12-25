@@ -8,6 +8,7 @@ use AIArmada\Signals\Features\Ingestion\Actions\AcceptSignalInbox;
 use AIArmada\Signals\Features\Ingestion\Actions\IngestSignalEvent;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
 use AIArmada\Signals\Features\Ingestion\Actions\ProcessSignalInbox;
+use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
 use AIArmada\Signals\Features\Ingestion\Api\EventCatalog;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
@@ -16,13 +17,19 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Support\BrowserPayloadPolicy;
 use AIArmada\Signals\Features\Ingestion\Support\HeatmapObservation;
+use AIArmada\Signals\Features\Ingestion\Support\RequestConsentTokenResolver;
 use AIArmada\Signals\Features\Reporting\Models\SignalProjectionWork;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 uses(SignalsTestCase::class);
+
+beforeEach(function (): void {
+    app()->bind(ConsentTokenResolver::class, RequestConsentTokenResolver::class);
+});
 
 function heatmapIngestionProperty(string $slug): TrackedProperty
 {
@@ -149,21 +156,40 @@ it('rejects legacy heatmap events and reserved variants over HTTP and in the eve
         ->and($response->json('receipts.2.status'))->toBe('rejected')
         ->and($response->json('receipts.3.status'))->toBe('rejected');
 
-    foreach ([['Sec-GPC' => '1'], ['DNT' => '1']] as $headers) {
-        $privacy = $this->withHeaders(array_merge($headers, ['Origin' => 'https://storefront.example']))->postJson('https://storefront.example/api/signals/collect/browser-batch', [
-            'write_key' => $property->write_key,
-            'events' => [[...$valid, 'idempotency_key' => 'privacy-' . array_key_first($headers)]],
-        ])->assertAccepted();
+    config()->set('signals.features.privacy.purposes', [
+        'analytics' => 'exempt',
+        'marketing' => 'required',
+        'identity_linkage' => 'required',
+        'precise_location' => 'required',
+        'experience_recording' => 'exempt',
+    ]);
 
-        expect($privacy->json('receipts.0.status'))->toBe('rejected')
-            ->and($privacy->json('receipts.0.code'))->toBe('invalid_event');
-    }
+    $gpc = $this->withHeaders(['Sec-GPC' => '1', 'Origin' => 'https://storefront.example'])->postJson('https://storefront.example/api/signals/collect/browser-batch', [
+        'write_key' => $property->write_key,
+        'events' => [[...heatmapIngestionEvent(), 'idempotency_key' => 'privacy-gpc']],
+    ])->assertAccepted();
+
+    expect($gpc->json('receipts.0.status'))->toBe('rejected')
+        ->and($gpc->json('receipts.0.code'))->toBe('consent_denied');
+
+    $this->flushHeaders();
+
+    $dnt = $this->withHeaders(['DNT' => '1', 'Origin' => 'https://storefront.example'])->postJson('https://storefront.example/api/signals/collect/browser-batch', [
+        'write_key' => $property->write_key,
+        'events' => [[...heatmapIngestionEvent(), 'idempotency_key' => 'privacy-dnt']],
+    ])->assertAccepted();
+
+    expect($dnt->json('receipts.0.status'))->toBe('pending');
+
+    $this->flushHeaders();
 
     $this->withHeaders(['Sec-GPC' => '1', 'Origin' => 'https://storefront.example'])->postJson('https://storefront.example/api/signals/collect/browser-event', [
         'write_key' => $property->write_key,
         ...heatmapIngestionEvent(),
-        'consent_token' => $token,
-    ])->assertUnprocessable();
+    ])->assertForbidden();
+
+    $this->flushHeaders();
+    $this->app->instance('request', Request::create('/', 'GET'));
 
     $catalog = app(EventCatalog::class);
     expect($catalog->definitions())->toHaveKeys(['custom.engagement.heatmap.point', 'custom.engagement.heatmap.reach'])
@@ -171,8 +197,57 @@ it('rejects legacy heatmap events and reserved variants over HTTP and in the eve
         ->and(fn () => app(BrowserPayloadPolicy::class)->assertEvent('custom.engagement.heatmap_click', []))->toThrow(ValidationException::class)
         ->and(fn () => $catalog->assertPayload('custom.page_event', 'browser', ['page_version' => 'v1']))->toThrow(InvalidArgumentException::class);
 
-    expect(app(ProcessSignalInbox::class)->run()['processed'])->toBe(1)
-        ->and($property->events()->where('event_name', 'custom.engagement.heatmap.point')->count())->toBe(1);
+    expect(app(ProcessSignalInbox::class)->run()['processed'])->toBe(2)
+        ->and($property->events()->where('event_name', 'custom.engagement.heatmap.point')->count())->toBe(2);
+});
+
+it('processes consent-free spatial batches with exempt experience recording and reuses anonymous actor references', function (): void {
+    config()->set('signals.features.privacy.purposes', [
+        'analytics' => 'anonymous',
+        'marketing' => 'required',
+        'identity_linkage' => 'required',
+        'precise_location' => 'required',
+        'experience_recording' => 'exempt',
+    ]);
+    $property = heatmapIngestionProperty('heatmap-ingestion-exempt');
+    heatmapIngestionConfigurePage($property);
+
+    $receipts = app(AcceptSignalInbox::class)->acceptBatch($property, [
+        0 => [
+            'event_name' => 'page_view',
+            'event_category' => 'page_view',
+            'path' => '/',
+            'anonymous_id' => 'exempt-anon',
+            'session_identifier' => 'exempt-session',
+            'idempotency_key' => 'exempt-page',
+        ],
+        1 => [
+            ...heatmapIngestionEvent(),
+            'anonymous_id' => 'exempt-anon',
+            'session_identifier' => 'exempt-session',
+            'idempotency_key' => 'exempt-heatmap',
+        ],
+    ], false);
+
+    expect($receipts[0]['status'])->toBe('pending')
+        ->and($receipts[1]['status'])->toBe('pending')
+        ->and(app(ProcessSignalInbox::class)->run()['processed'])->toBe(2);
+
+    $page = SignalEvent::query()->where('idempotency_key', 'exempt-page')->sole();
+    $heatmap = SignalEvent::query()->where('idempotency_key', 'exempt-heatmap')->sole();
+
+    expect($page->consent_id)->toBeNull()
+        ->and($page->consent_basis)->toBe('anonymous')
+        ->and($heatmap->consent_id)->toBeNull()
+        ->and($heatmap->consent_basis)->toBe('exempt')
+        ->and($heatmap->signal_identity_id)->not->toBeNull()
+        ->and($heatmap->signal_identity_id)->toBe($page->signal_identity_id)
+        ->and($heatmap->signal_session_id)->not->toBeNull()
+        ->and($heatmap->signal_session_id)->toBe($page->signal_session_id)
+        ->and(SignalIdentity::query()->count())->toBe(1)
+        ->and(SignalSession::query()->count())->toBe(1)
+        ->and(SignalProjectionWork::query()->whereKey($heatmap->id)->exists())->toBeFalse()
+        ->and(SignalProjectionWork::query()->whereKey($page->id)->exists())->toBeTrue();
 });
 
 it('validates scroll milestones and reach geometry strictly', function (): void {

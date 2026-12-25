@@ -162,6 +162,8 @@ final class HeatmapObservation
             'occurred_at',
             'path',
             'properties',
+            'anonymous_id',
+            'session_identifier',
             'consent_token',
             'consent_revision',
             'idempotency_key',

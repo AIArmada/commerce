@@ -28,7 +28,7 @@ final readonly class BrowserEventController
         );
         $trackedProperty = $this->requestValidator->resolveTrackedProperty($request, (string) $payload['write_key']);
         $this->requestValidator->assertHeatmapRequestOrigin($request, $trackedProperty, $payload);
-        $payload = $this->sessionMetadata->applyToBrowserPayload($payload, $this->sessionMetadata->capture($request));
+        $payload = $this->sessionMetadata->applyToBrowserPayload($payload, $this->sessionMetadata->capture($request, (string) $trackedProperty->id));
         $event = $this->action->handle($trackedProperty, $payload, trusted: false);
 
         return response()->json([

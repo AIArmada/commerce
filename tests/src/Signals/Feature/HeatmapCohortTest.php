@@ -142,7 +142,7 @@ it('filters point aggregation through cohort membership and rejects incompatible
 });
 
 it('applies the non-disableable cohort floor to bin suppression and path/version discovery', function (): void {
-    config()->set('signals.features.privacy.minimum_cohort_size', 0);
+    config()->set('signals.reporting.privacy.min_cohort_size', 0);
     $property = heatmapCohortProperty('cohort-floor');
     heatmapCohortConfigure($property);
     $now = CarbonImmutable::now();

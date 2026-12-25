@@ -77,4 +77,20 @@ final class DataHealth extends Page
 
         return $scope->property === null ? 'All accessible properties' : (app(TelemetryRead::class)->propertyLabel($scope->property) ?? 'Unavailable property');
     }
+
+    public function ipTrackingDetail(string $mode): ?string
+    {
+        return match ($mode) {
+            'truncate' => sprintf(
+                'IPv4 /%d · IPv6 /%d',
+                (int) config('signals.features.ip_tracking.ipv4_prefix_bits', 24),
+                (int) config('signals.features.ip_tracking.ipv6_prefix_bits', 48),
+            ),
+            'keyed_hash' => sprintf(
+                'Rotates every %d day(s)',
+                (int) config('signals.features.ip_tracking.hash_rotation_days', 1),
+            ),
+            default => null,
+        };
+    }
 }

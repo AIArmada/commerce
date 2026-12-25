@@ -70,7 +70,7 @@ it('renders stats and chart data for the current owner', function (): void {
 
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerA));
 
-    $identityA = SignalIdentity::query()->create([
+    $identityA = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyA->id,
         'external_id' => 'identity-a',
         'last_seen_at' => CarbonImmutable::now(),
@@ -79,7 +79,7 @@ it('renders stats and chart data for the current owner', function (): void {
 
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerB));
 
-    $identityB = SignalIdentity::query()->create([
+    $identityB = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyB->id,
         'external_id' => 'identity-b',
         'last_seen_at' => CarbonImmutable::now(),
@@ -88,7 +88,7 @@ it('renders stats and chart data for the current owner', function (): void {
 
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerA));
 
-    $sessionA = SignalSession::query()->create([
+    $sessionA = SignalSession::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyA->id,
         'signal_identity_id' => $identityA->id,
         'session_identifier' => 'widget-session-a',
@@ -98,7 +98,7 @@ it('renders stats and chart data for the current owner', function (): void {
 
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerB));
 
-    $sessionB = SignalSession::query()->create([
+    $sessionB = SignalSession::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyB->id,
         'signal_identity_id' => $identityB->id,
         'session_identifier' => 'widget-session-b',
@@ -108,7 +108,7 @@ it('renders stats and chart data for the current owner', function (): void {
 
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerA));
 
-    $eventA = SignalEvent::query()->create([
+    $eventA = SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyA->id,
         'signal_session_id' => $sessionA->id,
         'signal_identity_id' => $identityA->id,
@@ -121,7 +121,7 @@ it('renders stats and chart data for the current owner', function (): void {
 
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerB));
 
-    $eventB = SignalEvent::query()->create([
+    $eventB = SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyB->id,
         'signal_session_id' => $sessionB->id,
         'signal_identity_id' => $identityB->id,
@@ -324,4 +324,17 @@ it('refuses to build the pending alerts table without owner context', function (
 
     expect(fn () => filamentSignals_invokeProtected($widget, 'getPendingAlertsQuery'))
         ->toThrow(NoCurrentOwnerException::class);
+});
+
+it('reflects privacy posture in the stats widget description', function (): void {
+    $widget = app(SignalsStatsWidget::class);
+
+    config()->set('signals.features.privacy.purposes.analytics', 'required');
+    expect(filamentSignals_invokeProtected($widget, 'getDescription'))->toContain('Projected, consented activity');
+
+    config()->set('signals.features.privacy.purposes.analytics', 'anonymous');
+    expect(filamentSignals_invokeProtected($widget, 'getDescription'))->toContain('Projected activity');
+
+    config()->set('signals.features.privacy.purposes.analytics', 'exempt');
+    expect(filamentSignals_invokeProtected($widget, 'getDescription'))->toContain('Projected activity');
 });

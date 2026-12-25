@@ -12,21 +12,54 @@
     return;
   }
 
-  function privacyOptedOut() {
-    if (navigator.globalPrivacyControl === true) return true;
-    if (navigator.doNotTrack === '1' || navigator.doNotTrack === 'yes') return true;
-    return window.doNotTrack === '1' || window.doNotTrack === 'yes';
-  }
-
   var writeKey = script.dataset.writeKey;
+  var identifierStrategy = script.dataset.identifierStrategy || 'cookie';
+  var isStateless = identifierStrategy === 'stateless';
   var consentRevision = script.dataset.consentRevision || null;
-  var anonymousId = script.dataset.anonymousId || null;
-  var sessionId = script.dataset.sessionId || null;
+  var anonymousId = isStateless ? null : (script.dataset.anonymousId || null);
+  var sessionId = isStateless ? null : (script.dataset.sessionId || null);
   var sessionStartedAt = script.dataset.sessionStartedAt || new Date().toISOString();
 
-  if (!writeKey || !anonymousId || !sessionId) {
+  function generateMemorySessionId() {
+    if (!window.crypto || !window.crypto.getRandomValues) return null;
+    var bytes = window.crypto.getRandomValues(new Uint8Array(16));
+    return 'sigm_' + Array.from(bytes, function (byte) { return byte.toString(16).padStart(2, '0'); }).join('');
+  }
+
+  if (isStateless) {
+    sessionId = generateMemorySessionId();
+  }
+
+  if (!writeKey || (!isStateless && !anonymousId) || !sessionId) {
     console.warn('Signals tracker requires write key and identifiers.');
     return;
+  }
+
+  function parseStringArray(raw) {
+    if (!raw) {
+      return [];
+    }
+
+    try {
+      var parsed = JSON.parse(raw);
+
+      return Array.isArray(parsed) ? parsed.filter(function (item) { return typeof item === 'string'; }) : [];
+    } catch (error) {
+      return [];
+    }
+  }
+
+  var rawGpcMode = script.dataset.gpcMode || 'suppress_implicit';
+  var gpcMode = rawGpcMode === 'ignore' || rawGpcMode === 'override_all' ? rawGpcMode : 'suppress_implicit';
+  var gpcSuppressedPurposes = parseStringArray(script.dataset.gpcSuppressedPurposes);
+  var grantedPurposes = parseStringArray(script.dataset.grantedPurposes);
+  var gpcActive = !!(typeof navigator !== 'undefined' && navigator.globalPrivacyControl === true);
+
+  function isGpcSuppressed(purpose) {
+    if (!gpcActive || gpcMode === 'ignore') return false;
+    if (gpcSuppressedPurposes.indexOf(purpose) === -1) return false;
+    if (gpcMode === 'override_all') return true;
+    return grantedPurposes.indexOf(purpose) === -1;
   }
 
   var batchEndpoint = script.dataset.batchEndpoint || null;
@@ -38,18 +71,115 @@
   var finalizePerformance = function () {};
   var engagement = null;
   var heatmaps = null;
+  var heatmapsAvailable = script.dataset.heatmapsAvailable === 'true';
+  var geolocationAvailable = script.dataset.geolocationAvailable === 'true';
+  var identifyAvailable = script.dataset.identifyAvailable === 'true';
+  var analyticsBaseline = script.dataset.analyticsBaseline === 'true';
   var identifyEndpoint = script.dataset.identifyEndpoint || null;
   var geoEndpoint = script.dataset.geoEndpoint || null;
-  var externalId = script.dataset.externalId || null;
-  var enabled = true;
-  var marketing = script.dataset.enableMarketing === 'true';
+  var externalId = !identifyAvailable || isGpcSuppressed('identity_linkage') ? null : (script.dataset.externalId || null);
+  var enabled = !isGpcSuppressed('analytics');
+  var marketing = script.dataset.enableMarketing === 'true' && !isGpcSuppressed('marketing');
   var engagementEnabled = script.dataset.enableEngagement === 'true';
-  var heatmapsEnabled = script.dataset.enableHeatmaps === 'true';
+  var heartbeatIntervalMs = (function () {
+    var raw = script.dataset.engagementHeartbeatIntervalMs;
+    if (raw === undefined || raw === '') return 60000;
+    var parsed = Number(raw);
+    if (!Number.isFinite(parsed)) return 60000;
+    parsed = Math.floor(parsed);
+    if (parsed === 0) return 0;
+    return Math.max(5000, Math.min(300000, parsed));
+  }());
+  var maxActiveDurationMs = (function () {
+    var raw = script.dataset.engagementMaxActiveDurationMs;
+    var parsed = raw === undefined || raw === '' ? 60000 : Number(raw);
+    if (!Number.isFinite(parsed)) parsed = 60000;
+    return Math.min(300000, Math.max(60000, Math.floor(parsed), heartbeatIntervalMs));
+  }());
+  var scrollEnabled = script.dataset.engagementScroll !== 'false';
+  var scrollThresholds = (function () {
+    var fallback = [25, 50, 75, 100];
+    var raw = script.dataset.engagementScrollThresholds;
+    if (!raw) return fallback;
+    try {
+      var parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return fallback;
+      var filtered = Array.from(new Set(parsed.filter(function (v) { return Number.isInteger(v) && v >= 1 && v <= 100; }))).sort(function (a, b) { return a - b; });
+      return filtered.length ? filtered : fallback;
+    } catch (error) {
+      return fallback;
+    }
+  }());
+  var maxScrollThreshold = scrollThresholds[scrollThresholds.length - 1];
+  var impressionsEnabled = script.dataset.engagementImpressions !== 'false';
+  var formsEnabled = script.dataset.engagementForms !== 'false';
+  var mediaEnabled = script.dataset.engagementMedia !== 'false';
+  var outboundAndDownloadsEnabled = script.dataset.engagementOutboundAndDownloads !== 'false';
+  var frictionEnabled = script.dataset.engagementFriction !== 'false';
+  var maxTrackedElements = (function () {
+    var raw = script.dataset.engagementMaxTrackedElements;
+    if (raw === undefined || raw === '') return 100;
+    var parsed = Number(raw);
+    return Number.isFinite(parsed) ? Math.max(1, Math.min(1000, Math.floor(parsed))) : 100;
+  }());
+  var transportFlushIntervalMs = (function () {
+    var raw = script.dataset.transportFlushIntervalMs;
+    if (raw === undefined || raw === '') return 5000;
+    var parsed = Number(raw);
+    return Number.isFinite(parsed) ? Math.max(500, Math.min(30000, Math.floor(parsed))) : 5000;
+  }());
+  var transportMaxBatchSize = (function () {
+    var raw = script.dataset.transportMaxBatchSize;
+    if (raw === undefined || raw === '') return 50;
+    var parsed = Number(raw);
+    return Number.isFinite(parsed) ? Math.max(1, Math.min(100, Math.floor(parsed))) : 50;
+  }());
+  var samplingRates = (function () {
+    var raw = script.dataset.samplingRates;
+    if (!raw) return null;
+    try {
+      var parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+      var entries = [];
+      Object.keys(parsed).forEach(function (prefix) {
+        var rate = Number(parsed[prefix]);
+        if (prefix && Number.isFinite(rate)) {
+          entries.push([prefix, Math.max(0, Math.min(1, rate))]);
+        }
+      });
+      entries.sort(function (a, b) { return b[0].length - a[0].length; });
+      return entries.length ? entries : null;
+    } catch (error) {
+      return null;
+    }
+  }());
+  var heatmapsEnabled = heatmapsAvailable && script.dataset.enableHeatmaps === 'true' && !isGpcSuppressed('experience_recording');
   var heartbeatTimer = null;
   var scrollListening = false;
   var scrollScheduled = false;
   var clickHandlers = [];
+  var activeClickRules = [];
   var pageRegexes = new WeakMap();
+  var withdrawing = false;
+  var tabId = (function () {
+    if (window.crypto && window.crypto.getRandomValues) {
+      var bytes = window.crypto.getRandomValues(new Uint8Array(8));
+      return Array.from(bytes, function (byte) { return byte.toString(16).padStart(2, '0'); }).join('');
+    }
+    return String(Date.now()) + '-' + Math.random().toString(16).slice(2);
+  }());
+  var consentChannelName = 'signals:consent:' + writeKey;
+  var consentPingKey = 'signals:consent-ping:' + writeKey;
+  var consentChannel = null;
+  var lastSyncSignature = null;
+  function clearSignalsSessionStorage() {
+    try {
+      for (var i = sessionStorage.length - 1; i >= 0; i--) {
+        var key = sessionStorage.key(i);
+        if (key && key.indexOf('signals:') === 0) sessionStorage.removeItem(key);
+      }
+    } catch (error) {}
+  }
   function stopHeartbeat() {
     if (heartbeatTimer !== null) {
       window.clearInterval(heartbeatTimer);
@@ -58,38 +188,69 @@
   }
   function startHeartbeat() {
     stopHeartbeat();
-    if (!enabled || !engagementEnabled) return;
+    if (!enabled || !engagementEnabled || heartbeatIntervalMs === 0) return;
     heartbeatTimer = window.setInterval(function () {
       if (enabled && document.visibilityState === 'visible') flushActive();
-    }, 15000);
+    }, heartbeatIntervalMs);
   }
-  window.addEventListener('signals:consent-withdrawn', function () {
+  function teardownTracking() {
     enabled = false;
+    marketing = false;
+    heatmapsEnabled = false;
+    enableGeolocation = false;
     stopHeartbeat();
     detachScroll();
+    stopHeatmaps();
     if (transport) transport.clear();
     if (engagement) {
       engagement.stop();
       engagement = null;
     }
-    if (heatmaps) {
-      heatmaps.stop();
-      heatmaps = null;
-    }
     activeContext = null;
     activeSince = null;
+    lastUrl = null;
     consentRevision = null;
+    grantedPurposes = [];
     externalId = null;
     anonymousId = null;
     sessionId = null;
+    clearSignalsSessionStorage();
+  }
+  function broadcastConsent(message) {
+    var outgoing = Object.assign({
+      type: 'signals:consent-updated',
+      originTab: tabId,
+      timestamp: Date.now()
+    }, message);
+    lastSyncSignature = JSON.stringify([outgoing.action, outgoing.consentRevision, outgoing.purposes, outgoing.timestamp]);
+    if (consentChannel) {
+      try {
+        consentChannel.postMessage(outgoing);
+      } catch (error) {}
+    }
     try {
-      for (var i = sessionStorage.length - 1; i >= 0; i--) {
-        var key = sessionStorage.key(i);
-        if (key && key.indexOf('signals:') === 0) sessionStorage.removeItem(key);
-      }
+      window.localStorage.setItem(consentPingKey, JSON.stringify(outgoing));
+      window.localStorage.removeItem(consentPingKey);
     } catch (error) {}
+  }
+  function withdrawAndNotify(shouldBroadcast) {
+    if (withdrawing) return;
+    withdrawing = true;
+    try {
+      teardownTracking();
+      if (shouldBroadcast) {
+        broadcastConsent({ action: 'reject_all', consentRevision: null, purposes: [] });
+      }
+      window.dispatchEvent(new Event('signals:consent-withdrawn'));
+    } finally {
+      withdrawing = false;
+    }
+  }
+  window.addEventListener('signals:consent-withdrawn', function () {
+    if (withdrawing) return;
+    teardownTracking();
   });
-  var enableGeolocation = script.dataset.enableGeolocation === 'true';
+  var enableGeolocation = geolocationAvailable && script.dataset.enableGeolocation === 'true' && !isGpcSuppressed('precise_location');
   var inlineTrackingEnabled = script.dataset.inlineTracking !== 'false';
   var interactionRules = (function () {
     if (!script.dataset.interactionRules) {
@@ -140,6 +301,10 @@
       writeKey: writeKey,
       consentRevision: consentRevision,
       endpoint: batchEndpoint,
+      flushIntervalMs: transportFlushIntervalMs,
+      maxBatchSize: transportMaxBatchSize,
+      samplingRates: samplingRates,
+      samplingIdentity: function () { return anonymousId || externalId || sessionId || ''; },
       fetch: window.fetch.bind(window),
       now: Date.now,
       schedule: window.setTimeout.bind(window),
@@ -154,41 +319,145 @@
   }
   transport = createTransport();
 
-  window.addEventListener('signals:consent-granted', function (event) {
-    var detail = event && event.detail && typeof event.detail === 'object' ? event.detail : null;
-    if (!detail) return;
-    var nextRevision = typeof detail.consentRevision === 'string' && detail.consentRevision.length > 0 ? detail.consentRevision : null;
+  function applyConsent(detail, shouldBroadcast) {
+    if (!detail || typeof detail !== 'object') return false;
+    if (detail.action === 'reject_all') {
+      withdrawAndNotify(shouldBroadcast);
+      return true;
+    }
+    var nextRevision = detail.consentRevision === undefined
+      ? consentRevision
+      : (typeof detail.consentRevision === 'string' && detail.consentRevision.length > 0 ? detail.consentRevision : null);
+    var nextPurposes = Array.isArray(detail.purposes)
+      ? detail.purposes.filter(function (item) { return typeof item === 'string'; })
+      : (nextRevision === null ? [] : grantedPurposes.slice());
+    var analyticsAllowed = nextRevision !== null && nextPurposes.indexOf('analytics') !== -1;
+    if (!analyticsAllowed && !analyticsBaseline) {
+      withdrawAndNotify(shouldBroadcast);
+      return true;
+    }
     var nextAnonymousId = detail.anonymousId === undefined ? anonymousId : detail.anonymousId;
     var nextSessionId = detail.sessionId === undefined ? sessionId : detail.sessionId;
+    if (isStateless && !nextSessionId) {
+      nextSessionId = generateMemorySessionId();
+    }
     var nextSessionStartedAt = detail.sessionStartedAt === undefined ? sessionStartedAt : detail.sessionStartedAt;
     var nextExternalId = detail.externalId === undefined ? externalId : detail.externalId;
-    if (!nextRevision || typeof nextAnonymousId !== 'string' || nextAnonymousId.length === 0 || typeof nextSessionId !== 'string' || nextSessionId.length === 0 || typeof nextSessionStartedAt !== 'string' || !Number.isFinite(Date.parse(nextSessionStartedAt)) || (nextExternalId !== null && typeof nextExternalId !== 'string')) return;
-    if (typeof detail.enableMarketing === 'boolean') marketing = detail.enableMarketing;
-    if (typeof detail.enableHeatmaps === 'boolean') heatmapsEnabled = detail.enableHeatmaps;
+    if ((!isStateless && (typeof nextAnonymousId !== 'string' || nextAnonymousId.length === 0))
+      || (isStateless && nextAnonymousId !== null && typeof nextAnonymousId !== 'string')
+      || typeof nextSessionId !== 'string' || nextSessionId.length === 0
+      || typeof nextSessionStartedAt !== 'string' || !Number.isFinite(Date.parse(nextSessionStartedAt))
+      || (nextExternalId !== null && typeof nextExternalId !== 'string')) {
+      return false;
+    }
+
+    var nextMarketing = marketing;
+    var nextHeatmaps = heatmapsEnabled;
+    var nextGeolocation = enableGeolocation;
+    if (Array.isArray(detail.purposes)) {
+      nextMarketing = typeof detail.enableMarketing === 'boolean' ? detail.enableMarketing : nextPurposes.indexOf('marketing') !== -1;
+      nextHeatmaps = typeof detail.enableHeatmaps === 'boolean' ? detail.enableHeatmaps : nextPurposes.indexOf('experience_recording') !== -1;
+      nextGeolocation = typeof detail.enableGeolocation === 'boolean' ? detail.enableGeolocation : nextPurposes.indexOf('precise_location') !== -1;
+      if (nextPurposes.indexOf('identity_linkage') === -1) {
+        nextExternalId = null;
+      }
+    } else if (nextRevision === null) {
+      nextMarketing = typeof detail.enableMarketing === 'boolean' ? detail.enableMarketing : false;
+      nextHeatmaps = typeof detail.enableHeatmaps === 'boolean' ? detail.enableHeatmaps : false;
+      nextGeolocation = typeof detail.enableGeolocation === 'boolean' ? detail.enableGeolocation : false;
+      nextExternalId = null;
+    } else {
+      if (typeof detail.enableMarketing === 'boolean') nextMarketing = detail.enableMarketing;
+      if (typeof detail.enableHeatmaps === 'boolean') nextHeatmaps = detail.enableHeatmaps;
+      if (typeof detail.enableGeolocation === 'boolean') nextGeolocation = detail.enableGeolocation;
+    }
+
+    grantedPurposes = nextPurposes;
     consentRevision = nextRevision;
-    anonymousId = nextAnonymousId;
+    anonymousId = isStateless ? null : nextAnonymousId;
     sessionId = nextSessionId;
     sessionStartedAt = nextSessionStartedAt;
-    externalId = nextExternalId;
-    enabled = true;
+    enabled = !isGpcSuppressed('analytics');
+    marketing = nextMarketing && !isGpcSuppressed('marketing');
+    heatmapsEnabled = heatmapsAvailable && nextHeatmaps && !isGpcSuppressed('experience_recording');
+    enableGeolocation = geolocationAvailable && nextGeolocation && !isGpcSuppressed('precise_location');
+    externalId = !identifyAvailable || isGpcSuppressed('identity_linkage') ? null : nextExternalId;
+
     if (transport) transport.clear();
     transport = createTransport();
     if (engagement) {
       engagement.stop();
       engagement = null;
     }
-    if (heatmaps) {
-      heatmaps.stop();
-      heatmaps = null;
-    }
+    stopHeatmaps();
+    stopHeartbeat();
+    detachScroll();
     lastUrl = null;
     activeContext = null;
     activeSince = null;
-    installEngagement();
-    attachScroll();
-    sendIdentify();
-    sendPageView();
-    installHeatmaps();
+
+    if (enabled) {
+      installEngagement();
+      installHeatmaps();
+      attachScroll();
+      if (externalId) sendIdentify();
+      sendPageView();
+      if (enableGeolocation) captureGeolocation();
+    }
+
+    if (shouldBroadcast) {
+      broadcastConsent({
+        action: typeof detail.action === 'string' ? detail.action : 'save',
+        consentRevision: consentRevision,
+        purposes: grantedPurposes.slice()
+      });
+    }
+
+    return true;
+  }
+
+  function handleIncomingSync(data) {
+    if (!data || typeof data !== 'object' || data.type !== 'signals:consent-updated') return;
+    if (data.originTab && data.originTab === tabId) return;
+    var purposes = Array.isArray(data.purposes) ? data.purposes.filter(function (item) { return typeof item === 'string'; }) : [];
+    var revision = typeof data.consentRevision === 'string' && data.consentRevision.length > 0 ? data.consentRevision : null;
+    var action = typeof data.action === 'string' ? data.action : 'save';
+    var signature = JSON.stringify([action, revision, purposes, data.timestamp || null]);
+    if (lastSyncSignature === signature) return;
+    lastSyncSignature = signature;
+    if (action === 'reject_all') {
+      withdrawAndNotify(false);
+      return;
+    }
+    applyConsent({
+      action: action,
+      consentRevision: revision,
+      purposes: purposes
+    }, false);
+  }
+
+  if (typeof BroadcastChannel === 'function') {
+    try {
+      consentChannel = new BroadcastChannel(consentChannelName);
+      consentChannel.onmessage = function (event) {
+        handleIncomingSync(event && event.data);
+      };
+    } catch (error) {
+      consentChannel = null;
+    }
+  }
+
+  window.addEventListener('storage', function (event) {
+    if (!event || event.key !== consentPingKey || !event.newValue) return;
+    try {
+      handleIncomingSync(JSON.parse(event.newValue));
+    } catch (error) {}
+  });
+
+  window.addEventListener('signals:consent-granted', function (event) {
+    var detail = event && event.detail && typeof event.detail === 'object' ? event.detail : null;
+    if (!detail) return;
+    applyConsent(detail, false);
   });
 
   function track(data) {
@@ -219,10 +488,9 @@
       ? Object.assign({}, pageProperties)
       : {};
 
-    return {
+    var data = {
       write_key: writeKey,
       external_id: externalId,
-      anonymous_id: anonymousId,
       session_identifier: sessionId,
       session_started_at: sessionStartedAt,
       occurred_at: new Date().toISOString(),
@@ -236,6 +504,10 @@
       utm_term: marketing ? params.get('utm_term') : null,
       properties: Object.keys(properties).length > 0 ? properties : null
     };
+    if (anonymousId !== null) {
+      data.anonymous_id = anonymousId;
+    }
+    return data;
   }
 
   function emit(endpointUrl, data) {
@@ -270,20 +542,25 @@
       return;
     }
 
-    var markerKey = 'signals:identified:' + writeKey + ':' + externalId;
+    if (!isStateless) {
+      var markerKey = 'signals:identified:' + writeKey + ':' + externalId;
 
-    try {
-      if (sessionStorage.getItem(markerKey) === anonymousId) return;
-      sessionStorage.setItem(markerKey, anonymousId);
-    } catch (error) {}
+      try {
+        if (sessionStorage.getItem(markerKey) === anonymousId) return;
+        sessionStorage.setItem(markerKey, anonymousId);
+      } catch (error) {}
+    }
 
-    emit(identifyEndpoint, {
+    var identifyData = {
       write_key: writeKey,
       external_id: externalId,
-      anonymous_id: anonymousId,
       seen_at: new Date().toISOString(),
       url: window.location.origin + window.location.pathname
-    });
+    };
+    if (anonymousId !== null) {
+      identifyData.anonymous_id = anonymousId;
+    }
+    emit(identifyEndpoint, identifyData);
   }
 
   function sendPageView() {
@@ -307,10 +584,9 @@
   function currentTrackingContext() {
     var params = new URLSearchParams(window.location.search);
 
-    return {
+    var ctx = {
       write_key: writeKey,
       external_id: externalId,
-      anonymous_id: anonymousId,
       session_identifier: sessionId,
       session_started_at: sessionStartedAt,
       occurred_at: new Date().toISOString(),
@@ -323,6 +599,10 @@
       utm_content: marketing ? params.get('utm_content') : null,
       utm_term: marketing ? params.get('utm_term') : null
     };
+    if (anonymousId !== null) {
+      ctx.anonymous_id = anonymousId;
+    }
+    return ctx;
   }
 
   function normalizeText(value) {
@@ -417,6 +697,10 @@
       return true;
     }
 
+    if (isStateless) {
+      return true;
+    }
+
     var key = 'signals:rule:' + (rule.id || rule.slug || rule.event_name) + ':' + marker;
 
     try {
@@ -475,6 +759,11 @@
 
   function addClickHandler(handler) {
     clickHandlers.push(handler);
+  }
+
+  function removeClickHandler(handler) {
+    var index = clickHandlers.indexOf(handler);
+    if (index !== -1) clickHandlers.splice(index, 1);
   }
 
   function dispatchClick(event) {
@@ -622,6 +911,7 @@
     var clickRules = interactionRules.filter(function (rule) {
       return rule.trigger_type === 'click' && !!rule.selector;
     });
+    activeClickRules = clickRules;
     var accordionRules = interactionRules.filter(function (rule) {
       return rule.trigger_type === 'accordion' && !!rule.selector;
     });
@@ -671,7 +961,9 @@
 
     var geoKey = 'signals:geo-captured:' + writeKey + ':' + sessionId;
 
-    try { if (sessionStorage.getItem(geoKey) === '1') return; } catch (error) {}
+    if (!isStateless) {
+      try { if (sessionStorage.getItem(geoKey) === '1') return; } catch (error) {}
+    }
 
     navigator.geolocation.getCurrentPosition(
       function (position) {
@@ -691,7 +983,7 @@
           if (!enabled || (data.consent_revision || null) !== (consentRevision || null) || ++attempts > 6 || new URL(geoEndpoint, location.href).origin !== location.origin) return;
           fetch(geoEndpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data), credentials: 'same-origin' }).then(function (response) {
             if (!enabled) return;
-            if (response.ok) { try { sessionStorage.setItem(geoKey, '1'); } catch (error) {} }
+            if (response.ok) { if (!isStateless) { try { sessionStorage.setItem(geoKey, '1'); } catch (error) {} } }
             else if (response.status === 404 || response.status === 422 || response.status === 429 || response.status >= 500) setTimeout(deliver, Math.min(30000, 1000 * Math.pow(2, attempts - 1)));
           }).catch(function () { if (enabled) setTimeout(deliver, Math.min(30000, 1000 * Math.pow(2, attempts - 1))); });
         }
@@ -853,10 +1145,29 @@
     }, true);
   }
 
+  function shouldSuppressOutbound(target) {
+    if (!enabled) return false;
+    if (inlineTrackingEnabled && batchEndpoint) {
+      var trigger = target instanceof Element ? target.closest('[data-signal-event]') : null;
+      if (trigger && !trigger.matches('[disabled], [aria-disabled="true"]') && !trigger.closest('[data-signal-private],[contenteditable],input[type="password"]')) {
+        return true;
+      }
+    }
+    for (var i = 0; i < activeClickRules.length; i++) {
+      var rule = activeClickRules[i];
+      if (!shouldTrackRule(rule)) continue;
+      var matched = safeClosest(target, rule.selector || '');
+      if (matched && !(matched.closest && matched.closest('[data-signal-private],[contenteditable],input[type="password"]'))) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   function flushActive() {
     if (!enabled || !engagementEnabled || activeSince === null || !activeContext) return;
     var now = performance.now();
-    var duration = Math.min(60000, Math.max(0, Math.floor(now - activeSince)));
+    var duration = Math.min(maxActiveDurationMs, Math.max(0, Math.floor(now - activeSince)));
     activeSince = now;
     if (duration < 1000) return;
     track(Object.assign({}, activeContext, {
@@ -868,12 +1179,12 @@
   }
 
   function scrollTrackersComplete() {
-    return (!engagementEnabled || scrollDepth >= 100) && (!heatmaps || !heatmaps.isActive());
+    return (!engagementEnabled || !scrollEnabled || scrollDepth >= maxScrollThreshold) && (!heatmaps || !heatmaps.isActive());
   }
 
   function scrollTrackerActive() {
     if (!enabled) return false;
-    if (engagementEnabled && scrollDepth < 100) return true;
+    if (engagementEnabled && scrollEnabled && scrollDepth < maxScrollThreshold) return true;
     return !!(heatmaps && heatmaps.isActive());
   }
 
@@ -900,11 +1211,11 @@
     window.requestAnimationFrame(function () {
       scrollScheduled = false;
       if (!enabled) return;
-      if (engagementEnabled && scrollDepth < 100) {
+      if (engagementEnabled && scrollEnabled && scrollDepth < maxScrollThreshold) {
         var root = document.documentElement;
         if (root.scrollHeight > window.innerHeight) {
           var percent = Math.min(100, Math.floor((window.scrollY + window.innerHeight) * 100 / root.scrollHeight));
-          [25, 50, 75, 100].forEach(function (threshold) {
+          scrollThresholds.forEach(function (threshold) {
             if (threshold > scrollDepth && percent >= threshold) {
               scrollDepth = threshold;
               track(Object.assign(currentTrackingContext(), {
@@ -921,11 +1232,22 @@
   }
 
   function installEngagement() {
-    if (!engagementEnabled) return;
+    if (engagement) {
+      engagement.stop();
+      engagement = null;
+    }
+    stopHeartbeat();
+    if (!enabled || !engagementEnabled) return;
 
-    if (engagement) engagement.stop();
     engagement = createSignalsEngagement({
       enabled: function () { return enabled; },
+      impressions: impressionsEnabled,
+      forms: formsEnabled,
+      media: mediaEnabled,
+      outboundAndDownloads: outboundAndDownloadsEnabled,
+      friction: frictionEnabled,
+      maxTrackedElements: maxTrackedElements,
+      shouldSuppressOutbound: shouldSuppressOutbound,
       context: currentTrackingContext,
       emit: function (name, properties, context) {
         track(Object.assign({}, context || currentTrackingContext(), { event_name: name, event_category: 'engagement', occurred_at: new Date().toISOString(), properties: properties }));
@@ -933,6 +1255,13 @@
     });
     startHeartbeat();
     attachScroll();
+  }
+
+  function stopHeatmaps() {
+    if (heatmaps) {
+      heatmaps.stop();
+      heatmaps = null;
+    }
   }
 
   function parseHeatmapConfig() {
@@ -948,14 +1277,14 @@
   }
 
   function installHeatmaps() {
-    if (!heatmapsEnabled || !enabled || privacyOptedOut()) return;
+    stopHeatmaps();
+    if (!heatmapsEnabled || !enabled) return;
     var config = parseHeatmapConfig();
     if (!config) return;
-    if (heatmaps) heatmaps.stop();
     heatmaps = createSignalsHeatmaps({
       config: config,
       samplingKey: writeKey,
-      enabled: function () { return enabled && heatmapsEnabled && !privacyOptedOut(); },
+      enabled: function () { return enabled && heatmapsEnabled; },
       track: function (name, properties, path) {
         if (!enabled) return;
         track({
@@ -1091,22 +1420,34 @@
     search: function (resultCount) { return engagement ? engagement.search(resultCount) : false; },
     track: function (name, properties) {
       if (!enabled || typeof name !== 'string' || name.length > 255) return false;
-      return transport.enqueue(Object.assign(currentTrackingContext(), {
+      var data = Object.assign(currentTrackingContext(), {
         event_name: name, event_category: 'custom', properties: properties || {}
-      }));
+      });
+      return transport.enqueue(data);
+    },
+    updateConsent: function (detail) {
+      return applyConsent(detail, true);
+    },
+    withdrawConsent: function () {
+      withdrawAndNotify(true);
+      return true;
     }
   });
 
-  sendIdentify();
-  sendPageView();
-  installEngagement();
-  installPerformance();
-  installHeatmaps();
+  if (enabled) {
+    sendIdentify();
+    sendPageView();
+    installEngagement();
+    installPerformance();
+    installHeatmaps();
+  }
   installInteractionTracking();
   installInlineAttributeTracking();
   addClickHandler(function (event) {
     if (heatmaps) heatmaps.handleClick(event);
   });
   document.addEventListener('click', dispatchClick, true);
-  setTimeout(captureGeolocation, 500);
+  if (enabled) {
+    setTimeout(captureGeolocation, 500);
+  }
 })();

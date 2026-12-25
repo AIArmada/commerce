@@ -7,7 +7,7 @@ title: Troubleshooting
 ## No Events Are Ingested
 
 - Confirm `write_key` belongs to an existing active `TrackedProperty` in the selected owner context.
-- Confirm the host has issued a live property-scoped analytics grant and supplies its token or the current browser grant revision. Never issue a grant automatically to resolve missing telemetry.
+- Confirm the effective privacy policy under `signals.features.privacy.purposes.*` allows collection: purposes set to `'required'` need a live property-scoped grant (and token or matching browser grant revision), `'anonymous'` or `'exempt'` permit collection without a grant unless suppressed by GPC/DNT or an explicit invalid credential, and `'disabled'` rejects collection unconditionally. Never issue a grant automatically to resolve missing telemetry.
 - An explicit non-null `tracked_property.id` must be a valid UUID of the selected active property; malformed or unavailable IDs fail closed rather than falling back to another property.
 - Confirm `signals.http.prefix` and `signals.http.middleware` match your app routing.
 - Check request validation errors for required fields (`session_identifier`, `path`, `url` for page views).
@@ -30,7 +30,7 @@ title: Troubleshooting
 
 - Ensure the `signals.browser` middleware ran for the request that rendered the page.
 - If you disabled automatic middleware registration, attach `signals.browser` manually to your web routes or middleware group.
-- Check cookie settings under `signals.integrations.browser.identifiers.*` if you are serving across subdomains or HTTPS-only environments.
+- Check identifier strategy and cookie settings under `signals.integrations.browser.identifiers.*` (`strategy = 'cookie'` is required for visitor/session cookies; `'ephemeral_hash'` and `'stateless'` intentionally omit persistent cookies). Check path/domain/secure/SameSite if serving across subdomains or HTTPS-only environments.
 
 ## Device / Browser Fields Stay Empty
 
@@ -42,7 +42,9 @@ title: Troubleshooting
 
 - Ensure `signals.features.geolocation.enabled` is true.
 - Confirm the rendered tracker script includes `data-enable-geolocation="true"`.
-- Verify the subject granted the separate `precise_location` purpose and the browser granted geolocation permission.
+- Verify the subject granted the separate `precise_location` purpose (or `precise_location` is configured as `exempt`) and the browser granted geolocation permission.
+- Check `signals.features.privacy.policy_version` and `ConsentRead::reconsentRequired()` if existing browser grants stopped collecting after a policy bump.
+- Inspect the **Privacy posture** section in Filament Data Health (or `PrivacyPostureRead::current()`) for fail-closed configuration errors, relaxed-mode warnings (`exempt`, `raw` IP, `min_cohort_size = 0`), and effective GPC/DNT overrides.
 - Confirm `POST /api/signals/collect/geo` is reachable through the configured Signals HTTP prefix.
 
 ## Cloudflare IP / Country Headers Are Ignored
@@ -114,12 +116,12 @@ php artisan signals:process-alerts --dry-run
 ## Visual Heatmaps Are Empty or Rejected
 
 - Confirm `signals.integrations.browser.heatmaps.enabled` is true and the current route is an exact entry in `heatmaps.pages` with a matching `data-signals-heatmap-version` marker in the page container. Browser requests also require the page `Origin` header, scheme/host and raw `Host` to match the approved origin, and slug property references must resolve uniquely across all owners; use the property UUID when owners share a slug.
-- Confirm the subject has a live grant containing both `analytics` and `experience_recording`; anonymous analytics mode, expired or narrowed grants, and scrubbed observations fail closed.
+- Confirm the resolved privacy policy permits collection: `signals.features.privacy.purposes.experience_recording = 'exempt'` (with `analytics` `'anonymous'` or `'exempt'`) enables consent-free heatmaps, while a `'required'` purpose needs a live grant carrying both `analytics` and `experience_recording`; narrowed, expired or withdrawn grants and scrubbed observations fail closed whenever a live grant is required. Check `browser_signals` GPC/DNT modes, which can downgrade or hard-disable a purpose through the policy engine.
 - Confirm `Sec-GPC: 1`, `DNT: 1`, `navigator.globalPrivacyControl` and `navigator.doNotTrack` are not suppressing collection in the browser or server.
 - Confirm sampling did not exclude the view (deterministic default 20%), the page is not on an excluded/private/form target, and the per-view caps (100 points, 12 reach, 16 pending classifications) were not exceeded.
 - Missing background statuses are expected until a snapshot is ready: `background_pending` while queued/capturing, `background_missing` when no approved snapshot exists, and `background_failed` after exhausted attempts. Request/retry requires `signal-report.heatmap.capture`; force refresh resets near-expiry snapshots.
 - `version_mismatch` means the requested layout revision is not currently approved; historical versions are not merged. `outside_retention` means the whole requested property-local range is before the raw-pruning watermark.
-- `suppressed` means the effective cohort floor `max(5, signals.features.privacy.minimum_cohort_size)` was not met for the whole result, a bin, an element, a scroll band or a complementary remainder. Small counts are withheld rather than shown as zero.
+- `suppressed` means the effective cohort floor `max(5, signals.reporting.privacy.min_cohort_size)` was not met for the whole result, a bin, an element, a scroll band or a complementary remainder. This heatmap floor is non-disableable: setting `min_cohort_size` to `0` disables generic-report suppression only and must not disable heatmap suppression. Small counts are withheld rather than shown as zero.
 - `unsupported_segment` means the selected segment is not a compatible cohort-membership segment; generic event segments cannot be applied to spatial rows.
 
 ## Page Snapshot Capture Fails

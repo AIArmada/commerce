@@ -13,7 +13,15 @@ export function createSignalsEngagement(options) {
   var revision = 0;
   var stopped = false;
   var observedCount = 0;
-  var MAX_TRACKED = 100;
+  var rawMaxTracked = Number(options.maxTrackedElements);
+  var MAX_TRACKED = Number.isFinite(rawMaxTracked) ? Math.max(1, Math.min(1000, Math.floor(rawMaxTracked))) : 100;
+  var impressionsEnabled = options.impressions !== false;
+  var formsEnabled = options.forms !== false;
+  var mediaEnabled = options.media !== false;
+  var outboundAndDownloadsEnabled = options.outboundAndDownloads !== false;
+  var frictionEnabled = options.friction !== false;
+  var NON_FIELD_INPUT_TYPES = ['button', 'hidden', 'image', 'reset', 'submit'];
+  var FORM_FIELD_ROLES = ['checkbox', 'combobox', 'listbox', 'option', 'radio', 'searchbox', 'slider', 'spinbutton', 'switch', 'textbox'];
 
   function active() { return !stopped && options.enabled(); }
   function privateElement(element) {
@@ -34,6 +42,7 @@ export function createSignalsEngagement(options) {
     stale.forEach(function (form) { forms.delete(form); });
   }
   function start(form) {
+    if (!formsEnabled) return;
     var key = marker(form, 'data-signal-form');
     if (!active() || privateElement(form) || !key || forms.has(form) || forms.size >= MAX_TRACKED) return;
     var context = options.context();
@@ -49,7 +58,7 @@ export function createSignalsEngagement(options) {
   }
   function submitted(event) {
     var form = event.target;
-    if (!active() || !(form instanceof HTMLFormElement) || privateElement(form)) return;
+    if (!formsEnabled || !active() || !(form instanceof HTMLFormElement) || privateElement(form)) return;
     var key = marker(form, 'data-signal-form');
     if (!key) return;
     start(form);
@@ -57,7 +66,7 @@ export function createSignalsEngagement(options) {
     forms.delete(form);
   }
   function formCompleted(key) {
-    if (!active() || typeof key !== 'string' || !/^[A-Za-z0-9._-]{1,64}$/.test(key)) return false;
+    if (!formsEnabled || !active() || typeof key !== 'string' || !/^[A-Za-z0-9._-]{1,64}$/.test(key)) return false;
     forms.forEach(function (record, form) { if (record.key === key) forms.delete(form); });
     emit('form_complete', { interaction_key: key });
     return true;
@@ -109,7 +118,7 @@ export function createSignalsEngagement(options) {
   }
   function progress(event) {
     var element = event.target;
-    if (!element || media.get(element) === 100) return;
+    if (!mediaEnabled || !element || media.get(element) === 100) return;
     if (!active() || !(element instanceof HTMLMediaElement) || privateElement(element)) return;
     var key = marker(element, 'data-signal-media');
     if (!key || !Number.isFinite(element.duration) || element.duration <= 0) return;
@@ -124,16 +133,19 @@ export function createSignalsEngagement(options) {
   }
   function click(event) {
     if (!active() || !event.isTrusted || event.button !== 0 || privateElement(event.target)) return;
-    var anchor = event.target.closest('a[href]');
-    if (anchor && !privateElement(anchor)) {
-      try {
-        var target = new URL(anchor.href, location.href);
-        if (target.protocol === 'https:' || target.protocol === 'http:') {
-          if (anchor.hasAttribute('download') || /\.(pdf|zip|csv|xlsx?|docx?|pptx?|mp[34]|wav)$/i.test(target.pathname)) emit('download', {});
-          else if (target.origin !== location.origin) emit('outbound', {});
-        }
-      } catch (error) {}
+    if (outboundAndDownloadsEnabled) {
+      var anchor = event.target.closest('a[href]');
+      if (anchor && !privateElement(anchor)) {
+        try {
+          var target = new URL(anchor.href, location.href);
+          if (target.protocol === 'https:' || target.protocol === 'http:') {
+            if (anchor.hasAttribute('download') || /\.(pdf|zip|csv|xlsx?|docx?|pptx?|mp[34]|wav)$/i.test(target.pathname)) emit('download', {});
+            else if (target.origin !== location.origin && !(anchor.closest && anchor.closest('[data-signal-ignore-outbound]')) && !(typeof options.shouldSuppressOutbound === 'function' && options.shouldSuppressOutbound(event.target, anchor))) emit('outbound', {});
+          }
+        } catch (error) {}
+      }
     }
+    if (!frictionEnabled) return;
     var element = event.target.closest('[data-signal-friction]');
     var key = marker(element, 'data-signal-friction');
     if (!key || privateElement(element) || element.closest('form,input,textarea,select,button,a,[role="button"],[aria-disabled="true"],[disabled]')) return;
@@ -180,18 +192,62 @@ export function createSignalsEngagement(options) {
     if (scanTimer !== null) clearTimeout(scanTimer);
     if (observer) observer.disconnect();
     if (mutations) mutations.disconnect();
-    document.removeEventListener('focusin', focus, true);
-    document.removeEventListener('submit', submitted, true);
-    document.removeEventListener('click', click, true);
-    document.removeEventListener('timeupdate', progress, true);
-    document.removeEventListener('ended', progress, true);
+    if (formsEnabled) {
+      document.removeEventListener('focusin', focus, true);
+      document.removeEventListener('submit', submitted, true);
+    }
+    if (outboundAndDownloadsEnabled || frictionEnabled) {
+      document.removeEventListener('click', click, true);
+    }
+    if (mediaEnabled) {
+      document.removeEventListener('timeupdate', progress, true);
+      document.removeEventListener('ended', progress, true);
+    }
+  }
+  function disabledElement(element) {
+    return !!(
+      element.disabled === true ||
+      (element.hasAttribute && element.hasAttribute('disabled')) ||
+      (element.getAttribute && element.getAttribute('aria-disabled') === 'true') ||
+      (element.closest && element.closest('[aria-disabled="true"]')) ||
+      (element.matches && element.matches(':disabled'))
+    );
+  }
+  function formField(element) {
+    if (!element || element.nodeType !== 1 || !element.tagName || disabledElement(element)) return null;
+    var tag = String(element.tagName).toLowerCase();
+    if (tag === 'input') {
+      var type = String((element.getAttribute ? element.getAttribute('type') : '') || 'text').trim().toLowerCase();
+      return NON_FIELD_INPUT_TYPES.indexOf(type) === -1 ? element : null;
+    }
+    if (tag === 'select' || tag === 'textarea') return element;
+    if (tag === 'option') {
+      var select = element.closest && element.closest('select');
+      return select && !disabledElement(select) ? select : null;
+    }
+    var role = String((element.getAttribute ? element.getAttribute('role') : '') || '').trim().toLowerCase();
+    if (!role) return null;
+    var roles = role.split(/\s+/);
+    for (var i = 0; i < roles.length; i++) {
+      if (FORM_FIELD_ROLES.indexOf(roles[i]) !== -1) return element;
+    }
+    return null;
+  }
+  function formForField(field) {
+    if (typeof HTMLFormElement === 'function' && field.form instanceof HTMLFormElement) {
+      return marker(field.form, 'data-signal-form') ? field.form : null;
+    }
+    if (field.hasAttribute && field.hasAttribute('form')) return null;
+    return field.closest ? field.closest('form[data-signal-form]') : null;
   }
   function focus(event) {
-    if (!active() || privateElement(event.target)) return;
-    var form = event.target.closest('form[data-signal-form]');
+    if (!formsEnabled || !active() || privateElement(event.target)) return;
+    var field = formField(event.target);
+    if (!field) return;
+    var form = formForField(field);
     if (form) start(form);
   }
-  if (typeof IntersectionObserver === 'function') {
+  if (impressionsEnabled && typeof IntersectionObserver === 'function') {
     observer = new IntersectionObserver(function (entries) {
       entries.forEach(function (entry) {
         var element = entry.target;
@@ -203,15 +259,15 @@ export function createSignalsEngagement(options) {
       });
     }, { threshold: 0.5 });
   }
-  if (typeof MutationObserver === 'function') {
+  if ((impressionsEnabled || formsEnabled || frictionEnabled) && typeof MutationObserver === 'function') {
     mutations = new MutationObserver(function (records) {
       revision++;
       var queued = false;
       for (var i = 0; i < records.length; i++) {
         var record = records[i];
         if (record.type === 'childList') {
-          if (record.removedNodes && record.removedNodes.length > 0) pruneForms();
-          if (record.addedNodes && record.addedNodes.length > 0) {
+          if (formsEnabled && record.removedNodes && record.removedNodes.length > 0) pruneForms();
+          if (impressionsEnabled && record.addedNodes && record.addedNodes.length > 0) {
             for (var j = 0; j < record.addedNodes.length; j++) {
               var added = record.addedNodes[j];
               if (added && added.nodeType === 1 && pendingNodes.size < MAX_TRACKED) {
@@ -220,7 +276,7 @@ export function createSignalsEngagement(options) {
               }
             }
           }
-        } else if (record.type === 'attributes') {
+        } else if (impressionsEnabled && record.type === 'attributes') {
           var target = record.target;
           if (target && target.nodeType === 1 && pendingNodes.size < MAX_TRACKED) {
             pendingNodes.add(target);
@@ -232,11 +288,17 @@ export function createSignalsEngagement(options) {
     });
     mutations.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-signal-impression', 'data-signal-private', 'aria-expanded', 'hidden'] });
   }
-  document.addEventListener('focusin', focus, true);
-  document.addEventListener('submit', submitted, true);
-  document.addEventListener('click', click, true);
-  document.addEventListener('timeupdate', progress, true);
-  document.addEventListener('ended', progress, true);
-  scan();
+  if (formsEnabled) {
+    document.addEventListener('focusin', focus, true);
+    document.addEventListener('submit', submitted, true);
+  }
+  if (outboundAndDownloadsEnabled || frictionEnabled) {
+    document.addEventListener('click', click, true);
+  }
+  if (mediaEnabled) {
+    document.addEventListener('timeupdate', progress, true);
+    document.addEventListener('ended', progress, true);
+  }
+  if (impressionsEnabled) scan();
   return Object.freeze({ pageChanged: pageChanged, abandon: abandon, stop: stop, formCompleted: formCompleted, search: search });
 }

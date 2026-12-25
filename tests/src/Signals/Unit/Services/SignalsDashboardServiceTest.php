@@ -60,7 +60,7 @@ it('builds dashboard metrics and respects owner scoping', function (): void {
 
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerA));
 
-    $identityA = SignalIdentity::query()->create([
+    $identityA = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyA->id,
         'external_id' => 'customer-a',
         'last_seen_at' => CarbonImmutable::parse('2026-03-10 10:00:00'),
@@ -69,7 +69,7 @@ it('builds dashboard metrics and respects owner scoping', function (): void {
 
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerB));
 
-    $identityB = SignalIdentity::query()->create([
+    $identityB = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyB->id,
         'external_id' => 'customer-b',
         'last_seen_at' => CarbonImmutable::parse('2026-03-10 10:00:00'),
@@ -78,7 +78,7 @@ it('builds dashboard metrics and respects owner scoping', function (): void {
 
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerA));
 
-    $sessionA = SignalSession::query()->create([
+    $sessionA = SignalSession::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyA->id,
         'signal_identity_id' => $identityA->id,
         'session_identifier' => 'session-a',
@@ -89,7 +89,7 @@ it('builds dashboard metrics and respects owner scoping', function (): void {
 
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerB));
 
-    $sessionB = SignalSession::query()->create([
+    $sessionB = SignalSession::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyB->id,
         'signal_identity_id' => $identityB->id,
         'session_identifier' => 'session-b',
@@ -100,7 +100,7 @@ it('builds dashboard metrics and respects owner scoping', function (): void {
 
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerA));
 
-    $pageView = SignalEvent::query()->create([
+    $pageView = SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyA->id,
         'signal_session_id' => $sessionA->id,
         'signal_identity_id' => $identityA->id,
@@ -111,7 +111,7 @@ it('builds dashboard metrics and respects owner scoping', function (): void {
     ]);
     $pageView->assignOwner($ownerA)->save();
 
-    $conversion = SignalEvent::query()->create([
+    $conversion = SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyA->id,
         'signal_session_id' => $sessionA->id,
         'signal_identity_id' => $identityA->id,
@@ -124,7 +124,7 @@ it('builds dashboard metrics and respects owner scoping', function (): void {
 
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerB));
 
-    $otherOwnerEvent = SignalEvent::query()->create([
+    $otherOwnerEvent = SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyB->id,
         'signal_session_id' => $sessionB->id,
         'signal_identity_id' => $identityB->id,
@@ -340,7 +340,7 @@ it('reads additive dashboard totals and trends from daily rollups', function ():
         'revenue_minor' => 2500,
     ]);
 
-    SignalEvent::query()->create([
+    SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'occurred_at' => CarbonImmutable::parse('2026-03-10 12:00:00'),
         'event_name' => 'raw_event_not_in_rollup',
@@ -410,19 +410,19 @@ it('counts historical identified activity once even when the identity returns la
         'write_key' => 'historical-identity-key',
     ]);
 
-    $returning = SignalIdentity::query()->create([
+    $returning = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'external_id' => 'returning',
         'last_seen_at' => CarbonImmutable::parse('2026-03-15 10:00:00'),
     ]);
-    $identifyOnly = SignalIdentity::query()->create([
+    $identifyOnly = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'external_id' => 'identify-only',
         'last_seen_at' => CarbonImmutable::parse('2026-03-10 10:00:00'),
     ]);
 
     foreach (['2026-03-10 10:00:00', '2026-03-11 10:00:00', '2026-03-15 10:00:00'] as $date) {
-        SignalEvent::query()->create([
+        SignalEvent::query()->create(['consent_basis' => 'anonymous',
             'tracked_property_id' => $property->id,
             'signal_identity_id' => $returning->id,
             'event_name' => 'page_view',
@@ -447,14 +447,14 @@ it('counts historical identified activity once even when the identity returns la
     expect($report['identities'])->toBe(1)
         ->and($report['visitors'])->toBe(1);
 
-    $anonymousSession = SignalSession::query()->create([
+    $anonymousSession = SignalSession::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'session_identifier' => 'anonymous-returning',
         'started_at' => CarbonImmutable::parse('2026-03-10 10:00:00'),
     ]);
 
     foreach (['2026-03-10 11:00:00', '2026-03-11 11:00:00'] as $date) {
-        SignalEvent::query()->create([
+        SignalEvent::query()->create(['consent_basis' => 'anonymous',
             'tracked_property_id' => $property->id,
             'signal_session_id' => $anonymousSession->id,
             'event_name' => 'page_view',
@@ -463,7 +463,7 @@ it('counts historical identified activity once even when the identity returns la
         ]);
     }
 
-    SignalEvent::query()->create([
+    SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'event_name' => 'page_view',
         'event_category' => 'page_view',

@@ -336,14 +336,6 @@ final class HeatmapPagePolicy
         return $environment;
     }
 
-    public function requestRejectsObservation(Request $request): bool
-    {
-        $gpc = $request->headers->get('Sec-GPC');
-        $dnt = $request->headers->get('DNT');
-
-        return $gpc === '1' || $dnt === '1';
-    }
-
     private function assertTrackedPropertyAllowed(TrackedProperty $property): void
     {
         $type = $property->type ?? null;

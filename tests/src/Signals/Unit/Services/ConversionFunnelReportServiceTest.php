@@ -55,14 +55,14 @@ it('builds an owner-safe conversion funnel summary', function (): void {
 
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerA));
 
-    $identityA1 = SignalIdentity::query()->create([
+    $identityA1 = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyA->id,
         'external_id' => 'owner-a-customer-1',
         'last_seen_at' => CarbonImmutable::parse('2026-03-10 10:00:00'),
     ]);
     $identityA1->assignOwner($ownerA)->save();
 
-    $identityA2 = SignalIdentity::query()->create([
+    $identityA2 = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyA->id,
         'external_id' => 'owner-a-customer-2',
         'last_seen_at' => CarbonImmutable::parse('2026-03-10 11:00:00'),
@@ -71,7 +71,7 @@ it('builds an owner-safe conversion funnel summary', function (): void {
 
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerB));
 
-    $identityB = SignalIdentity::query()->create([
+    $identityB = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyB->id,
         'external_id' => 'owner-b-customer-1',
         'last_seen_at' => CarbonImmutable::parse('2026-03-10 12:00:00'),
@@ -80,7 +80,7 @@ it('builds an owner-safe conversion funnel summary', function (): void {
 
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerA));
 
-    $startedA1 = SignalEvent::query()->create([
+    $startedA1 = SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyA->id,
         'signal_identity_id' => $identityA1->id,
         'occurred_at' => CarbonImmutable::parse('2026-03-10 10:05:00'),
@@ -90,7 +90,7 @@ it('builds an owner-safe conversion funnel summary', function (): void {
     ]);
     $startedA1->assignOwner($ownerA)->save();
 
-    $startedA2 = SignalEvent::query()->create([
+    $startedA2 = SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyA->id,
         'signal_identity_id' => $identityA2->id,
         'occurred_at' => CarbonImmutable::parse('2026-03-10 11:05:00'),
@@ -100,7 +100,7 @@ it('builds an owner-safe conversion funnel summary', function (): void {
     ]);
     $startedA2->assignOwner($ownerA)->save();
 
-    $completedA1 = SignalEvent::query()->create([
+    $completedA1 = SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyA->id,
         'signal_identity_id' => $identityA1->id,
         'occurred_at' => CarbonImmutable::parse('2026-03-10 10:15:00'),
@@ -110,7 +110,7 @@ it('builds an owner-safe conversion funnel summary', function (): void {
     ]);
     $completedA1->assignOwner($ownerA)->save();
 
-    $paidA1 = SignalEvent::query()->create([
+    $paidA1 = SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyA->id,
         'signal_identity_id' => $identityA1->id,
         'occurred_at' => CarbonImmutable::parse('2026-03-10 10:20:00'),
@@ -123,7 +123,7 @@ it('builds an owner-safe conversion funnel summary', function (): void {
 
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerB));
 
-    $startedB = SignalEvent::query()->create([
+    $startedB = SignalEvent::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $propertyB->id,
         'signal_identity_id' => $identityB->id,
         'occurred_at' => CarbonImmutable::parse('2026-03-10 12:05:00'),
@@ -177,13 +177,13 @@ it('applies signal segments to conversion funnel metrics', function (): void {
         'write_key' => 'funnel-segment-key',
     ]);
 
-    $pricingIdentity = SignalIdentity::query()->create([
+    $pricingIdentity = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'external_id' => 'pricing-checkout-customer',
         'last_seen_at' => CarbonImmutable::parse('2026-03-10 10:30:00'),
     ]);
 
-    $checkoutIdentity = SignalIdentity::query()->create([
+    $checkoutIdentity = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'external_id' => 'checkout-direct-customer',
         'last_seen_at' => CarbonImmutable::parse('2026-03-10 11:30:00'),
@@ -196,7 +196,7 @@ it('applies signal segments to conversion funnel metrics', function (): void {
         ['identity' => $checkoutIdentity->id, 'event_name' => 'page_view', 'event_category' => 'page_view', 'path' => '/checkout', 'revenue_minor' => 0, 'occurred_at' => '2026-03-10 11:05:00'],
         ['identity' => $checkoutIdentity->id, 'event_name' => 'page_view', 'event_category' => 'page_view', 'path' => '/checkout', 'revenue_minor' => 0, 'occurred_at' => '2026-03-10 11:10:00'],
     ] as $eventData) {
-        SignalEvent::query()->create([
+        SignalEvent::query()->create(['consent_basis' => 'anonymous',
             'tracked_property_id' => $property->id,
             'signal_identity_id' => $eventData['identity'],
             'occurred_at' => CarbonImmutable::parse($eventData['occurred_at']),
@@ -241,7 +241,7 @@ it('matches the configured primary outcome without requiring a conversion catego
         'write_key' => 'primary-outcome-funnel-key',
     ]);
 
-    $identity = SignalIdentity::query()->create([
+    $identity = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'external_id' => 'primary-outcome-funnel-visitor',
         'last_seen_at' => CarbonImmutable::parse('2026-03-10 09:30:00'),
@@ -252,7 +252,7 @@ it('matches the configured primary outcome without requiring a conversion catego
         ['event_name' => 'page_view', 'event_category' => 'page_view', 'occurred_at' => '2026-03-10 09:05:00'],
         ['event_name' => 'registration.completed', 'event_category' => 'engagement', 'occurred_at' => '2026-03-10 09:10:00'],
     ] as $eventData) {
-        SignalEvent::query()->create([
+        SignalEvent::query()->create(['consent_basis' => 'anonymous',
             'tracked_property_id' => $property->id,
             'signal_identity_id' => $identity->id,
             'occurred_at' => CarbonImmutable::parse($eventData['occurred_at']),
@@ -286,13 +286,13 @@ it('uses saved funnel definitions for custom conversion funnel reports', functio
         'write_key' => 'saved-funnel-key',
     ]);
 
-    $identityOne = SignalIdentity::query()->create([
+    $identityOne = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'external_id' => 'saved-funnel-visitor-1',
         'last_seen_at' => CarbonImmutable::parse('2026-03-10 09:30:00'),
     ]);
 
-    $identityTwo = SignalIdentity::query()->create([
+    $identityTwo = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'external_id' => 'saved-funnel-visitor-2',
         'last_seen_at' => CarbonImmutable::parse('2026-03-10 10:30:00'),
@@ -305,7 +305,7 @@ it('uses saved funnel definitions for custom conversion funnel reports', functio
         ['identity' => $identityTwo->id, 'event_name' => 'landing_viewed', 'event_category' => 'page_view', 'occurred_at' => '2026-03-10 10:00:00', 'revenue_minor' => 0],
         ['identity' => $identityTwo->id, 'event_name' => 'signup_started', 'event_category' => 'engagement', 'occurred_at' => '2026-03-10 10:05:00', 'revenue_minor' => 0],
     ] as $eventData) {
-        SignalEvent::query()->create([
+        SignalEvent::query()->create(['consent_basis' => 'anonymous',
             'tracked_property_id' => $property->id,
             'signal_identity_id' => $eventData['identity'],
             'occurred_at' => CarbonImmutable::parse($eventData['occurred_at']),
@@ -378,19 +378,19 @@ it('requires sequential funnel progression and allows a later valid attempt with
         'write_key' => 'sequential-funnel-key',
     ]);
 
-    $identitySequential = SignalIdentity::query()->create([
+    $identitySequential = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'external_id' => 'sequential-visitor',
         'last_seen_at' => CarbonImmutable::parse('2026-03-10 09:20:00'),
     ]);
 
-    $identitySkipped = SignalIdentity::query()->create([
+    $identitySkipped = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'external_id' => 'skipped-visitor',
         'last_seen_at' => CarbonImmutable::parse('2026-03-10 09:30:00'),
     ]);
 
-    $identityExpired = SignalIdentity::query()->create([
+    $identityExpired = SignalIdentity::query()->create(['consent_basis' => 'anonymous',
         'tracked_property_id' => $property->id,
         'external_id' => 'expired-visitor',
         'last_seen_at' => CarbonImmutable::parse('2026-03-10 11:30:00'),
@@ -408,7 +408,7 @@ it('requires sequential funnel progression and allows a later valid attempt with
         ['identity' => $identitySequential->id, 'event_name' => 'signup_started', 'event_category' => 'engagement', 'occurred_at' => '2026-03-10 07:05:00', 'revenue_minor' => 0],
         ['identity' => $identitySequential->id, 'event_name' => 'subscription_activated', 'event_category' => 'conversion', 'occurred_at' => '2026-03-10 09:12:00', 'revenue_minor' => 6100],
     ] as $eventData) {
-        SignalEvent::query()->create([
+        SignalEvent::query()->create(['consent_basis' => 'anonymous',
             'tracked_property_id' => $property->id,
             'signal_identity_id' => $eventData['identity'],
             'occurred_at' => CarbonImmutable::parse($eventData['occurred_at']),
@@ -462,12 +462,12 @@ it('requires sequential funnel progression and allows a later valid attempt with
 
 it('supports optional intermediate steps, explicit actor scope and total conversion windows', function (): void {
     $property = TrackedProperty::query()->create(['name' => 'Funnel Modes', 'slug' => 'funnel-modes', 'write_key' => 'funnel-modes']);
-    $identity = SignalIdentity::query()->create(['tracked_property_id' => $property->id, 'external_id' => 'visitor']);
-    $firstSession = SignalSession::query()->create(['tracked_property_id' => $property->id, 'signal_identity_id' => $identity->id, 'started_at' => CarbonImmutable::parse('2026-03-10 09:00:00')]);
-    $secondSession = SignalSession::query()->create(['tracked_property_id' => $property->id, 'signal_identity_id' => $identity->id, 'started_at' => CarbonImmutable::parse('2026-03-10 09:15:00')]);
+    $identity = SignalIdentity::query()->create(['consent_basis' => 'anonymous', 'tracked_property_id' => $property->id, 'external_id' => 'visitor']);
+    $firstSession = SignalSession::query()->create(['consent_basis' => 'anonymous', 'tracked_property_id' => $property->id, 'signal_identity_id' => $identity->id, 'started_at' => CarbonImmutable::parse('2026-03-10 09:00:00')]);
+    $secondSession = SignalSession::query()->create(['consent_basis' => 'anonymous', 'tracked_property_id' => $property->id, 'signal_identity_id' => $identity->id, 'started_at' => CarbonImmutable::parse('2026-03-10 09:15:00')]);
 
     foreach ([[$firstSession, 'landing', '09:00:00'], [$secondSession, 'outcome', '09:15:00']] as [$session, $event, $time]) {
-        SignalEvent::query()->create([
+        SignalEvent::query()->create(['consent_basis' => 'anonymous',
             'tracked_property_id' => $property->id,
             'signal_identity_id' => $identity->id,
             'signal_session_id' => $session->id,
@@ -508,10 +508,10 @@ it('supports optional intermediate steps, explicit actor scope and total convers
 
 it('matches unordered funnel steps with distinct events inside the complete time span', function (): void {
     $property = TrackedProperty::query()->create(['name' => 'Unordered Funnel', 'slug' => 'unordered-funnel', 'write_key' => 'unordered-funnel']);
-    $identity = SignalIdentity::query()->create(['tracked_property_id' => $property->id, 'external_id' => 'unordered-visitor']);
+    $identity = SignalIdentity::query()->create(['consent_basis' => 'anonymous', 'tracked_property_id' => $property->id, 'external_id' => 'unordered-visitor']);
 
     foreach ([['outcome', '09:00:00', 4000], ['visit', '09:10:00', 0], ['visit', '09:20:00', 0]] as [$event, $time, $revenue]) {
-        SignalEvent::query()->create([
+        SignalEvent::query()->create(['consent_basis' => 'anonymous',
             'tracked_property_id' => $property->id,
             'signal_identity_id' => $identity->id,
             'event_name' => $event,
@@ -557,8 +557,8 @@ it('matches unordered funnel steps with distinct events inside the complete time
 
 it('keeps each actor in one entry breakdown and preserves zero-count groups', function (): void {
     $property = TrackedProperty::query()->create(['name' => 'Breakdown', 'slug' => 'breakdown', 'write_key' => 'breakdown']);
-    $converted = SignalIdentity::query()->create(['tracked_property_id' => $property->id, 'external_id' => 'converted']);
-    $dropped = SignalIdentity::query()->create(['tracked_property_id' => $property->id, 'external_id' => 'dropped']);
+    $converted = SignalIdentity::query()->create(['consent_basis' => 'anonymous', 'tracked_property_id' => $property->id, 'external_id' => 'converted']);
+    $dropped = SignalIdentity::query()->create(['consent_basis' => 'anonymous', 'tracked_property_id' => $property->id, 'external_id' => 'dropped']);
 
     foreach ([
         [$converted, 'visit', 'search', '09:00:00', 0],
@@ -566,7 +566,7 @@ it('keeps each actor in one entry breakdown and preserves zero-count groups', fu
         [$converted, 'purchase', 'email', '09:02:00', 7000],
         [$dropped, 'visit', null, '09:00:00', 0],
     ] as [$identity, $event, $source, $time, $revenue]) {
-        SignalEvent::query()->create([
+        SignalEvent::query()->create(['consent_basis' => 'anonymous',
             'tracked_property_id' => $property->id,
             'signal_identity_id' => $identity->id,
             'event_name' => $event,
@@ -612,10 +612,10 @@ it('preserves unavailable required goal steps and restricts property-bound goals
     ]);
 
     foreach ([$first, $second] as $property) {
-        $identity = SignalIdentity::query()->create(['tracked_property_id' => $property->id, 'external_id' => 'visitor']);
+        $identity = SignalIdentity::query()->create(['consent_basis' => 'anonymous', 'tracked_property_id' => $property->id, 'external_id' => 'visitor']);
 
         foreach ([['visit', '09:00:00'], ['purchase', '09:01:00']] as [$event, $time]) {
-            SignalEvent::query()->create([
+            SignalEvent::query()->create(['consent_basis' => 'anonymous',
                 'tracked_property_id' => $property->id,
                 'signal_identity_id' => $identity->id,
                 'event_name' => $event,

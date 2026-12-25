@@ -70,6 +70,7 @@ function growthPresentationCreateIdentityForUser(TrackedProperty $trackedPropert
 {
     return OwnerContext::withOwner($owner, fn (): SignalIdentity => SignalIdentity::query()->create([
         'tracked_property_id' => $trackedProperty->getKey(),
+        'consent_basis' => 'anonymous',
         'external_id' => (string) $owner->getKey(),
         'anonymous_id' => 'identity-anon-' . Str::lower(Str::random(8)),
         'email' => $owner->email,
@@ -86,6 +87,7 @@ function growthPresentationCreateSessionForIdentifier(
 ): SignalSession {
     return OwnerContext::withOwner($owner, fn (): SignalSession => SignalSession::query()->create([
         'tracked_property_id' => $trackedProperty->getKey(),
+        'consent_basis' => 'anonymous',
         'signal_identity_id' => $identity?->getKey(),
         'session_identifier' => $sessionIdentifier,
         'started_at' => now(),
