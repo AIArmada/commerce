@@ -20,8 +20,10 @@ use AIArmada\Signals\Features\Ingestion\Support\HeatmapObservation;
 use AIArmada\Signals\Features\Ingestion\Support\RequestConsentTokenResolver;
 use AIArmada\Signals\Features\Reporting\Models\SignalProjectionWork;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -29,6 +31,11 @@ uses(SignalsTestCase::class);
 
 beforeEach(function (): void {
     app()->bind(ConsentTokenResolver::class, RequestConsentTokenResolver::class);
+});
+
+afterEach(function (): void {
+    TrustProxies::flushState();
+    Request::setTrustedProxies([], Request::HEADER_X_FORWARDED_FOR);
 });
 
 function heatmapIngestionProperty(string $slug): TrackedProperty
@@ -511,4 +518,173 @@ it('keeps bounced sessions bounced when consent-exempt spatial observations refe
     expect(app(ProcessSignalInbox::class)->run()['processed'])->toBe(1);
 
     expect(SignalSession::query()->where('tracked_property_id', $inboxProperty->id)->where('session_identifier', 'bounce-inbox-session')->sole()->bounced_at)->not->toBeNull();
+});
+
+it('logs the rejection reason for rejected heatmap batch events', function (): void {
+    Log::spy();
+    $property = heatmapIngestionProperty('heatmap-ingestion-reason');
+    heatmapIngestionConfigurePage($property);
+    $token = heatmapIngestionGrant($property, 'reason-subject');
+    $event = [...heatmapIngestionEvent(), 'consent_token' => $token, 'idempotency_key' => 'reason-bad-origin'];
+
+    $response = $this->withHeaders(['Origin' => 'https://evil.example'])
+        ->postJson('https://storefront.example/api/signals/collect/browser-batch', [
+            'write_key' => $property->write_key,
+            'events' => [$event],
+        ])->assertAccepted();
+
+    expect($response->json('receipts.0'))->toBe([
+        'index' => 0,
+        'status' => 'rejected',
+        'code' => 'invalid_event',
+    ]);
+
+    Log::shouldHaveReceived('info')->withArgs(function (string $message, array $context): bool {
+        return $message === 'signals.ingestion.batch'
+            && ($context['rejected'] ?? 0) === 1
+            && ($context['rejection_reasons'] ?? []) === ['Heatmap observation origin does not match the approved origin.'];
+    })->once();
+});
+
+it('logs stage-2 acceptance rejection reasons for heatmap geometry and consent failures without exposing receipt details', function (): void {
+    Log::spy();
+    $property = heatmapIngestionProperty('heatmap-ingestion-stage2-reasons');
+    heatmapIngestionConfigurePage($property);
+    $token = heatmapIngestionGrant($property, 'stage2-subject');
+
+    $badGeometry = [
+        ...heatmapIngestionEvent(['properties' => heatmapIngestionPoint(['scroll_y' => 0, 'y_bp' => 5000])]),
+        'consent_token' => $token,
+        'idempotency_key' => 'stage2-bad-geometry',
+    ];
+    $missingConsent = [
+        ...heatmapIngestionEvent(),
+        'idempotency_key' => 'stage2-missing-consent',
+    ];
+
+    $response = $this->withHeaders(['Origin' => 'https://storefront.example'])
+        ->postJson('https://storefront.example/api/signals/collect/browser-batch', [
+            'write_key' => $property->write_key,
+            'events' => [$badGeometry, $missingConsent],
+        ])->assertAccepted();
+
+    expect($response->json('receipts.0'))->toBe([
+        'index' => 0,
+        'status' => 'rejected',
+        'code' => 'invalid_event',
+    ])->and($response->json('receipts.1'))->toBe([
+        'index' => 1,
+        'status' => 'rejected',
+        'code' => 'consent_denied',
+    ]);
+
+    Log::shouldHaveReceived('info')->withArgs(function (string $message, array $context): bool {
+        return $message === 'signals.ingestion.batch'
+            && ($context['rejected'] ?? 0) === 2
+            && ($context['rejection_reasons'] ?? []) === [
+                'Heatmap point position is outside the visible document geometry.',
+                'Signals collection requires an active consent grant for this property and purpose.',
+            ];
+    })->once();
+});
+
+it('sanitizes schema validation failures and caps deduplicated batch rejection reasons at five', function (): void {
+    Log::spy();
+    $property = heatmapIngestionProperty('heatmap-ingestion-cap');
+    heatmapIngestionConfigurePage($property);
+    $token = heatmapIngestionGrant($property, 'cap-subject');
+
+    $response = $this->withHeaders(['Origin' => 'https://storefront.example'])
+        ->postJson('https://storefront.example/api/signals/collect/browser-batch', [
+            'write_key' => $property->write_key,
+            'events' => [
+                'not-an-array',
+                'also-not-an-array',
+                [...heatmapIngestionEvent(), 'consent_token' => 'super-secret-short-token', 'idempotency_key' => 'cap-bad-token'],
+                [...heatmapIngestionEvent(['event_name' => 'custom.engagement.heatmap.unknown']), 'consent_token' => $token, 'idempotency_key' => 'cap-reserved-variant'],
+                [...heatmapIngestionEvent(), 'revenue_minor' => 100, 'consent_token' => $token, 'idempotency_key' => 'cap-forbidden-field'],
+                [...heatmapIngestionEvent(['properties' => heatmapIngestionPoint(['page_version' => 'unapproved-v9'])]), 'consent_token' => $token, 'idempotency_key' => 'cap-unapproved-page'],
+                [...heatmapIngestionEvent(['properties' => heatmapIngestionPoint(['x_bp' => 10001])]), 'consent_token' => $token, 'idempotency_key' => 'cap-geometry-overflow'],
+            ],
+        ])->assertAccepted();
+
+    expect($response->json('receipts'))->toHaveCount(7);
+
+    Log::shouldHaveReceived('info')->withArgs(function (string $message, array $context): bool {
+        $reasons = $context['rejection_reasons'] ?? [];
+
+        return $message === 'signals.ingestion.batch'
+            && ($context['rejected'] ?? 0) === 7
+            && $reasons === [
+                'Invalid event envelope.',
+                'Invalid consent_token (size).',
+                'Reserved Signals heatmap event variant is not allowed.',
+                'Financial and transaction identifiers require the signed server-outcome route.',
+                'Heatmap page is not approved.',
+            ]
+            && ! str_contains(json_encode($reasons, JSON_THROW_ON_ERROR), 'super-secret-short-token');
+    })->once();
+});
+
+it('accepts tls-terminated reverse proxy heatmap batches only when proxies are trusted and raw host is preserved', function (): void {
+    Log::spy();
+    $property = heatmapIngestionProperty('heatmap-ingestion-proxy');
+    heatmapIngestionConfigurePage($property);
+    $token = heatmapIngestionGrant($property, 'proxy-subject');
+
+    TrustProxies::at([]);
+    $untrusted = $this->withServerVariables(['REMOTE_ADDR' => '127.0.0.1'])
+        ->withHeaders([
+            'Origin' => 'https://storefront.example',
+            'X-Forwarded-Proto' => 'https',
+        ])
+        ->postJson('http://storefront.example/api/signals/collect/browser-batch', [
+            'write_key' => $property->write_key,
+            'events' => [[...heatmapIngestionEvent(), 'consent_token' => $token, 'idempotency_key' => 'proxy-untrusted']],
+        ])->assertAccepted();
+
+    expect($untrusted->json('receipts.0.status'))->toBe('rejected')
+        ->and($untrusted->json('receipts.0.code'))->toBe('invalid_event');
+
+    $this->flushHeaders();
+    TrustProxies::at(['127.0.0.1']);
+    $trusted = $this->withServerVariables(['REMOTE_ADDR' => '127.0.0.1'])
+        ->withHeaders([
+            'Origin' => 'https://storefront.example',
+            'X-Forwarded-Proto' => 'https',
+        ])
+        ->postJson('http://storefront.example/api/signals/collect/browser-batch', [
+            'write_key' => $property->write_key,
+            'events' => [[...heatmapIngestionEvent(), 'consent_token' => $token, 'idempotency_key' => 'proxy-trusted-ok']],
+        ])->assertAccepted();
+
+    expect($trusted->json('receipts.0.status'))->toBe('pending');
+
+    $this->flushHeaders();
+    $rewrittenHost = $this->withServerVariables(['REMOTE_ADDR' => '127.0.0.1'])
+        ->withHeaders([
+            'Origin' => 'https://storefront.example',
+            'X-Forwarded-Proto' => 'https',
+            'X-Forwarded-Host' => 'storefront.example',
+        ])
+        ->postJson('http://127.0.0.1:8000/api/signals/collect/browser-batch', [
+            'write_key' => $property->write_key,
+            'events' => [[...heatmapIngestionEvent(), 'consent_token' => $token, 'idempotency_key' => 'proxy-rewritten-host']],
+        ])->assertAccepted();
+
+    expect($rewrittenHost->json('receipts.0.status'))->toBe('rejected')
+        ->and($rewrittenHost->json('receipts.0.code'))->toBe('invalid_event');
+
+    Log::shouldHaveReceived('info')->withArgs(function (string $message, array $context): bool {
+        return $message === 'signals.ingestion.batch'
+            && ($context['rejected'] ?? 0) === 1
+            && ($context['rejection_reasons'] ?? []) === ['Heatmap observation origin does not match the approved origin.'];
+    })->twice();
+
+    Log::shouldHaveReceived('info')->withArgs(function (string $message, array $context): bool {
+        return $message === 'signals.ingestion.batch'
+            && ($context['accepted'] ?? 0) === 1
+            && ($context['rejected'] ?? 0) === 0
+            && ($context['rejection_reasons'] ?? null) === [];
+    })->once();
 });
