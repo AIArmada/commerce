@@ -9,6 +9,7 @@
     "mcp": true,
     "nightwatch": false,
     "packages": [
+        "aiarmada/dune",
         "filament/blueprint",
         "filament/filament",
         "spatie/laravel-ray",

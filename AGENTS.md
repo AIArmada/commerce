@@ -621,15 +621,93 @@ Before relying on a package's API, confirm its installed version:
 - When test coverage applies, run the affected tests and ensure they pass.
 - Test the changed behavior and its important failure modes, but do not add tests beyond them.
 - Read the `testing-best-practices` skill before writing tests.
-</laravel-boost-guidelines>
+
+=== laravel/core rules ===
+
+# Do Things the Laravel Way
+
+- Use `php vendor/bin/testbench make:` commands to create new files (i.e. migrations, controllers, models, etc.). You can list available Artisan commands using `php vendor/bin/testbench list` and check their parameters with `php vendor/bin/testbench [command] --help`.
+- If you're creating a generic PHP class, use `php vendor/bin/testbench make:class`.
+- Pass `--no-interaction` to all Artisan commands to ensure they work without user input. You should also pass the correct `--options` to ensure correct behavior.
+
+## Testing
+
+- Faker: Use methods such as `$this->faker->word()` or `fake()->randomDigit()`. Follow existing conventions whether to use `$this->faker` or `fake()`.
+- When creating tests, make use of `php vendor/bin/testbench make:test [options] {name}` to create a feature test, and pass `--unit` to create a unit test. Most tests should be feature tests.
+
+=== laravel/v13 rules ===
+
+# Laravel 13
+
+- This project uses the streamlined Laravel 11+ structure: register middleware, exceptions, and routing in `bootstrap/app.php` and service providers in `bootstrap/providers.php`. There is no `app/Http/Kernel.php` or `app/Console/Kernel.php`, and commands in `app/Console/Commands/` auto-register.
+
+## Database
+
+- When modifying a column, the migration must include all of the attributes that were previously defined on the column. Otherwise, they will be dropped and lost.
+
+- Laravel allows limiting eagerly loaded records natively, without external packages: `$query->latest()->limit(10);`.
+
+### Models
+
+- Casts can and likely should be set in a `casts()` method on a model rather than the `$casts` property. Follow existing conventions from other models.
+
+=== pint/core rules ===
+
+# Laravel Pint Code Formatter
+
+- If you have modified any PHP files, you must run `vendor/bin/pint --dirty --format agent` before finalizing changes to ensure your code matches the project's expected style.
+- Do not run `vendor/bin/pint --test --format agent`, simply run `vendor/bin/pint --format agent` to fix any formatting issues.
+
+=== pest/core rules ===
+
+# Pest
+
+- This project uses Pest. Create tests with `php vendor/bin/testbench make:test --pest {name}`.
+- Do not include the test suite directory in `{name}`. Use `SomeFeatureTest`, not `Feature/SomeFeatureTest`.
+- Read the `testing-best-practices` skill for guidance on coverage, naming, structure, dependency isolation, and review.
+- Do not delete tests or test files without approval. They are part of the application.
+
+## Running Tests
+
+- Run the narrowest set of tests that covers the change. Pass a file path or `--filter=testName` to `php vendor/bin/testbench test --compact`.
+- Rerun a test after each change to it.
+- Run `vendor/bin/pest` to call the test runner directly. It accepts the same file path and `--filter=testName` arguments.
+
+=== aiarmada/dune/core rules ===
 
 <!-- dune:guidelines:start -->
 
 # Dune
 
-Agent-first: minimize architectural ambiguity. One canonical path per responsibility. Laravel owns runtime behavior; Dune provides development-time navigation and proven structural boundaries, not runtime interpretation.
+Agent-first: minimize architectural ambiguity. One canonical path per responsibility. Prefer native Laravel features and APIs over custom alternatives unless native Laravel hurts performance. Laravel owns runtime behavior; Dune provides development-time navigation and proven structural boundaries, not runtime interpretation.
 Composer require alone does not publish agent context. Read `bootstrap-and-conversion.md`; use `vendor/bin/dune install --dry-run`, then install. Use `dune-development`; sync after Boost.
 Run `vendor/bin/dune rules`, inventory, doctor, diagnose. Dev-only; confirmed violations and tool failures block; verify unknown evidence; no suppressions or legacy. `vendor/bin/dune ci` enforces PHPStan Level 8 (only `missingType.generics` ignored), tests and native boundaries; run consumer-owned quality and behavioral checks as applicable.
 Use the `dune-development` no-comments review before handing off source changes.
 
 <!-- dune:guidelines:end -->
+
+=== spatie/guidelines-skills/core rules ===
+
+# Project Coding Guidelines
+
+- This codebase follows Spatie's coding guidelines.
+- Always activate the `spatie-laravel-php` skill when writing, editing, reviewing, or formatting Laravel or PHP code.
+- Always activate the `spatie-javascript` skill when writing, editing, reviewing, or formatting JavaScript or TypeScript code.
+- Always activate the `spatie-version-control` skill when creating commits, branches, or managing Git operations.
+- Always activate the `spatie-security` skill when configuring security, signing commits, reviewing authentication, or setting up servers and databases.
+
+=== spatie/laravel-activitylog/core rules ===
+
+## Activitylog
+
+- `spatie/laravel-activitylog` logs model events and manual activities to a database table, with subjects, causers, tracked attribute changes, and custom properties.
+- Always activate the `activitylog-development` skill when working with activity logging or any code that uses the `LogsActivity`, `CausesActivity`, or `HasActivity` traits, `LogOptions`, the `Activity` model, or the `activity()` helper.
+- If the skill is unavailable, read `vendor/spatie/laravel-activitylog/resources/boost/skills/activitylog-development/SKILL.md` before making changes.
+
+=== spatie/laravel-medialibrary/core rules ===
+
+## Media Library
+
+- `spatie/laravel-medialibrary` associates files with Eloquent models, with support for collections, conversions, and responsive images.
+- Always activate the `medialibrary-development` skill when working with media uploads, conversions, collections, responsive images, or any code that uses the `HasMedia` interface or `InteractsWithMedia` trait.
+</laravel-boost-guidelines>
