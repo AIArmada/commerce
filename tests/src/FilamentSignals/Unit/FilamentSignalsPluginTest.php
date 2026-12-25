@@ -71,6 +71,7 @@ it('registers the dashboard, report pages, and tracked property resource', funct
     $preservedRoute = Route::getRoutes()->getByName('filament-signals.heatmap-snapshot');
 
     expect($preservedRoute)->not->toBeNull()
+        ->and(Route::getRoutes()->getByName('filament.signals-test.filament-signals.heatmap-snapshot'))->toBeNull()
         ->and($preservedRoute?->uri())->toBe('filament-signals/heatmap-snapshots/{snapshot}')
         ->and($preservedRoute?->gatherMiddleware())->toContain('signed');
 });

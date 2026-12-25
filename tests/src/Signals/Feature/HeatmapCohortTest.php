@@ -3,7 +3,9 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Signals\SignalsTestCase;
+use AIArmada\Signals\Features\Ingestion\Actions\IngestSignalEvent;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
+use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
 use AIArmada\Signals\Features\Ingestion\Api\HeatmapQuery;
 use AIArmada\Signals\Features\Ingestion\Api\HeatmapRead;
 use AIArmada\Signals\Features\Ingestion\Api\HeatmapResultStatus;
@@ -14,6 +16,7 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalConsent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalPageSnapshot;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Ingestion\Support\RequestConsentTokenResolver;
 use AIArmada\Signals\Features\Reporting\Models\SignalSegment;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
@@ -285,4 +288,69 @@ it('suppresses scroll bands when the outside-segment complement reached or unrea
                 ->and($band->reachPercent)->toBeNull();
         }
     }
+});
+
+it('filters consent-exempt heatmaps through actor-based cohort membership', function (): void {
+    app()->bind(ConsentTokenResolver::class, RequestConsentTokenResolver::class);
+    config()->set('signals.features.privacy.purposes', [
+        'analytics' => 'anonymous',
+        'marketing' => 'exempt',
+        'identity_linkage' => 'exempt',
+        'precise_location' => 'disabled',
+        'experience_recording' => 'exempt',
+    ]);
+    $property = heatmapCohortProperty('cohort-exempt-members');
+    heatmapCohortConfigure($property);
+    $now = CarbonImmutable::now();
+    $ingest = app(IngestSignalEvent::class);
+
+    for ($i = 0; $i < 10; $i++) {
+        $ingest->handle($property, [
+            'event_name' => 'page_view',
+            'event_category' => 'page_view',
+            'path' => '/',
+            'anonymous_id' => 'cohort-exempt-' . $i,
+            'session_identifier' => 'cohort-exempt-session-' . $i,
+            'occurred_at' => $now->toIso8601String(),
+        ], false);
+
+        if ($i < 5) {
+            $ingest->handle($property, [
+                'event_name' => 'product.viewed',
+                'event_category' => 'page_view',
+                'path' => '/',
+                'anonymous_id' => 'cohort-exempt-' . $i,
+                'session_identifier' => 'cohort-exempt-session-' . $i,
+                'occurred_at' => $now->subMinute()->toIso8601String(),
+            ], false);
+        }
+
+        $ingest->handle($property, [
+            'event_name' => 'custom.engagement.heatmap.point',
+            'event_category' => 'engagement',
+            'path' => '/',
+            'anonymous_id' => 'cohort-exempt-' . $i,
+            'session_identifier' => 'cohort-exempt-session-' . $i,
+            'occurred_at' => $now->toIso8601String(),
+            'properties' => heatmapCohortPoint(),
+        ], false);
+    }
+
+    $cohort = SignalSegment::query()->create([
+        'name' => 'Exempt cohort members', 'slug' => 'exempt-cohort-members', 'membership_type' => 'cohort',
+        'match_type' => 'all', 'lookback_days' => 30, 'minimum_events' => 1,
+        'conditions' => [['field' => 'event_name', 'operator' => 'equals', 'value' => 'product.viewed']],
+    ]);
+
+    $date = $now->toDateString();
+    $read = app(HeatmapRead::class);
+    $unfiltered = $read->query(new HeatmapQuery($date, $date, $property->id, '/', 'home-v1', HeatmapViewport::Desktop));
+    $filtered = $read->query(new HeatmapQuery($date, $date, $property->id, '/', 'home-v1', HeatmapViewport::Desktop, segmentId: $cohort->id));
+
+    expect($unfiltered->bins)->toHaveCount(1)
+        ->and($unfiltered->bins[0]->actors)->toBe(10)
+        ->and($unfiltered->bins[0]->clicks)->toBe(10)
+        ->and($filtered->bins)->toHaveCount(1)
+        ->and($filtered->bins[0]->actors)->toBe(5)
+        ->and($filtered->bins[0]->clicks)->toBe(5);
 });

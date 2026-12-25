@@ -69,6 +69,7 @@ it('gates tracker heatmap configuration on feature, pages and resolved experienc
 
     expect($content)->toContain('data-signals-tracker="1"')
         ->and($content)->toContain('data-enable-heatmaps="true"')
+        ->and($content)->toContain('data-heatmap-baseline="true"')
         ->and($content)->toContain('data-heatmap-config="')
         ->and($content)->toContain('&quot;sampling_percent&quot;:20')
         ->and($content)->toContain('&quot;path&quot;:&quot;/&quot;')
@@ -79,13 +80,15 @@ it('gates tracker heatmap configuration on feature, pages and resolved experienc
 
     expect($gpcContent)->toContain('data-signals-tracker="1"')
         ->and($gpcContent)->toContain('data-enable-heatmaps="false"')
-        ->and($gpcContent)->not->toContain('data-heatmap-config=');
+        ->and($gpcContent)->toContain('data-heatmap-baseline="false"')
+        ->and($gpcContent)->toContain('data-heatmap-config="');
 
     $this->flushHeaders();
 
     $dntContent = $this->withHeaders(['DNT' => '1'])->get($path)->assertOk()->getContent();
 
     expect($dntContent)->toContain('data-enable-heatmaps="true"')
+        ->and($dntContent)->toContain('data-heatmap-baseline="true"')
         ->and($dntContent)->toContain('data-heatmap-config="');
 
     $this->flushHeaders();
@@ -101,7 +104,8 @@ it('gates tracker heatmap configuration on feature, pages and resolved experienc
     expect($this->get($path)->assertOk()->getContent())
         ->toContain('data-signals-tracker="1"')
         ->toContain('data-enable-heatmaps="false"')
-        ->not->toContain('data-heatmap-config=');
+        ->toContain('data-heatmap-baseline="false"')
+        ->toContain('data-heatmap-config=');
 
     config()->set('signals.features.privacy.purposes.experience_recording', 'disabled');
 

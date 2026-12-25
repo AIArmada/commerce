@@ -21,6 +21,7 @@ use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Support\RequestConsentTokenResolver;
 use AIArmada\Signals\Features\Reporting\Models\SignalSegment;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
 uses(SignalsTestCase::class);
@@ -671,6 +672,8 @@ it('records and queries consent-free spatial heatmaps when experience recording 
     expect(SignalIdentity::query()->count())->toBe(5)
         ->and(SignalSession::query()->count())->toBe(5);
 
+    app()->instance('request', Request::create('/', 'GET', server: ['HTTP_SEC_GPC' => '1', 'HTTP_DNT' => '1']));
+
     $result = app(HeatmapRead::class)->query(new HeatmapQuery(
         $now->toDateString(),
         $now->toDateString(),
@@ -684,4 +687,96 @@ it('records and queries consent-free spatial heatmaps when experience recording 
         ->and($result->bins)->toHaveCount(1)
         ->and($result->bins[0]->actors)->toBe(5)
         ->and($result->bins[0]->clicks)->toBe(5);
+});
+
+it('aggregates consent-exempt scroll heatmaps with stable actor references', function (): void {
+    app()->bind(ConsentTokenResolver::class, RequestConsentTokenResolver::class);
+    config()->set('signals.features.privacy.purposes', [
+        'analytics' => 'anonymous',
+        'marketing' => 'exempt',
+        'identity_linkage' => 'exempt',
+        'precise_location' => 'disabled',
+        'experience_recording' => 'exempt',
+    ]);
+    $property = heatmapReadProperty('heatmap-read-scroll-exempt');
+    heatmapReadConfigure($property, '/long');
+    heatmapReadSnapshot($property, '/long', 'home-v1', [
+        'image_height' => 3000,
+        'document_height' => 3000,
+        'element_bounds' => [],
+    ]);
+    $now = CarbonImmutable::now();
+    $ingest = app(IngestSignalEvent::class);
+
+    for ($i = 0; $i < 5; $i++) {
+        $ingest->handle($property, [
+            'event_name' => 'page_view',
+            'event_category' => 'page_view',
+            'path' => '/long',
+            'anonymous_id' => 'scroll-exempt-anon-' . $i,
+            'session_identifier' => 'scroll-exempt-session-' . $i,
+            'occurred_at' => $now->toIso8601String(),
+        ], false);
+
+        $reach = $ingest->handle($property, [
+            'event_name' => 'custom.engagement.heatmap.reach',
+            'event_category' => 'engagement',
+            'path' => '/long',
+            'anonymous_id' => 'scroll-exempt-anon-' . $i,
+            'session_identifier' => 'scroll-exempt-session-' . $i,
+            'occurred_at' => $now->toIso8601String(),
+            'properties' => heatmapReadReach(2200, (string) Str::uuid(), 10000),
+        ], false);
+
+        expect($reach->consent_basis)->toBe('exempt')
+            ->and($reach->signal_identity_id)->not->toBeNull()
+            ->and($reach->signal_session_id)->not->toBeNull();
+    }
+
+    $result = app(HeatmapRead::class)->query(new HeatmapQuery(
+        $now->toDateString(),
+        $now->toDateString(),
+        $property->id,
+        '/long',
+        'home-v1',
+        HeatmapViewport::Desktop,
+        HeatmapType::Scroll,
+    ));
+
+    expect($result->status)->toBe(HeatmapResultStatus::Ready)
+        ->and($result->scrollTotalViews)->toBe(5)
+        ->and($result->scrollTotalActors)->toBe(5)
+        ->and($result->bands)->toHaveCount(20)
+        ->and($result->bands[0]->views)->toBe(5)
+        ->and($result->bands[19]->views)->toBe(5);
+});
+
+it('excludes heatmap observations without a stable actor from cohort counts', function (): void {
+    $property = heatmapReadProperty('heatmap-read-unstable-actors');
+    heatmapReadConfigure($property);
+    $now = CarbonImmutable::now();
+
+    for ($i = 0; $i < 5; $i++) {
+        SignalEvent::query()->create([
+            'tracked_property_id' => $property->id, 'consent_id' => null, 'consent_basis' => 'exempt',
+            'event_name' => 'custom.engagement.heatmap.point', 'event_category' => 'engagement',
+            'occurred_at' => $now, 'path' => '/', 'properties' => heatmapReadPoint(),
+        ]);
+    }
+
+    $read = app(HeatmapRead::class);
+    $query = new HeatmapQuery($now->toDateString(), $now->toDateString(), $property->id, '/', 'home-v1', HeatmapViewport::Desktop);
+
+    expect($read->query($query)->status)->toBe(HeatmapResultStatus::NoData);
+
+    for ($i = 0; $i < 4; $i++) {
+        $consent = heatmapReadConsent($property, 'stable-' . $i);
+        SignalEvent::query()->create([
+            'tracked_property_id' => $property->id, 'consent_id' => $consent->id,
+            'event_name' => 'custom.engagement.heatmap.point', 'event_category' => 'engagement',
+            'occurred_at' => $now, 'path' => '/', 'properties' => heatmapReadPoint(),
+        ]);
+    }
+
+    expect($read->query($query)->status)->toBe(HeatmapResultStatus::Suppressed);
 });

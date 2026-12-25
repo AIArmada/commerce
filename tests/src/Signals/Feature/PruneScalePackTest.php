@@ -9,8 +9,10 @@ use AIArmada\Signals\Features\Ingestion\Actions\IngestSignalEvent;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
 use AIArmada\Signals\Features\Ingestion\Actions\PruneSignalTelemetry;
 use AIArmada\Signals\Features\Ingestion\Api\ConsentBasis;
+use AIArmada\Signals\Features\Ingestion\Api\PageSnapshotStatus;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
+use AIArmada\Signals\Features\Ingestion\Models\SignalPageSnapshot;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Reporting\Actions\ProcessSignalProjections;
@@ -577,4 +579,34 @@ it('resolves prune batch and sleep defaults from config when options are omitted
         ->expectsOutputToContain('"has_more":true');
 
     expect(SignalEvent::query()->where('tracked_property_id', $property->id)->count())->toBe(3);
+});
+
+it('does not expire page snapshots when only consents is selected and accepts page_snapshots stage', function (): void {
+    config()->set('signals.retention.days.page_snapshots', 90);
+
+    $property = prunePackProperty('page-snapshots-stage');
+    $old = CarbonImmutable::now()->subDays(120);
+    $snapshot = SignalPageSnapshot::query()->create([
+        'tracked_property_id' => $property->id,
+        'owner_type' => $property->owner_type,
+        'owner_id' => $property->owner_id,
+        'path' => '/',
+        'page_version' => 'home-v1',
+        'viewport_bucket' => 'desktop',
+        'viewport_width' => 1440,
+        'viewport_height' => 900,
+        'status' => PageSnapshotStatus::Ready,
+        'requested_at' => $old,
+        'captured_at' => $old,
+        'expires_at' => $old->addDays(90),
+    ]);
+
+    $consentsOnly = app(PruneSignalTelemetry::class)->run(batchSize: 100, deadlineNs: null, maxBatches: 0, sleepMs: 0, onlyStages: ['consents']);
+
+    expect($consentsOnly['counts'])->not->toHaveKey('page_snapshots')
+        ->and(SignalPageSnapshot::query()->findOrFail($snapshot->id)->status)->toBe(PageSnapshotStatus::Ready);
+
+    $this->artisan('signals:prune', ['--only' => 'page_snapshots', '--json' => true])->assertSuccessful();
+
+    expect(SignalPageSnapshot::query()->findOrFail($snapshot->id)->status)->toBe(PageSnapshotStatus::Deleting);
 });

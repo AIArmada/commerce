@@ -23,8 +23,14 @@ final readonly class HeatmapSnapshotController
         private HeatmapPagePolicy $pagePolicy,
     ) {}
 
-    public function __invoke(Request $request, string $snapshot): Response
+    public function __invoke(Request $request, mixed ...$parameters): Response
     {
+        $snapshot = $request->route('snapshot');
+
+        if (! is_string($snapshot)) {
+            abort(404);
+        }
+
         if (! (bool) config('filament-signals.features.heatmaps', true) || ! (bool) config('signals.integrations.browser.heatmaps.enabled', false)) {
             abort(404);
         }

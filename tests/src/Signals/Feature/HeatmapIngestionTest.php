@@ -439,3 +439,76 @@ it('enforces the approved origin for single and batch spatial browser events', f
 
     expect($pageViewBatch->json('receipts.0.status'))->toBe('pending');
 });
+
+it('keeps bounced sessions bounced when consent-exempt spatial observations reference them', function (): void {
+    config()->set('signals.features.privacy.purposes', [
+        'analytics' => 'anonymous',
+        'marketing' => 'required',
+        'identity_linkage' => 'exempt',
+        'precise_location' => 'disabled',
+        'experience_recording' => 'exempt',
+    ]);
+    $now = CarbonImmutable::now();
+    $ingest = app(IngestSignalEvent::class);
+
+    $property = heatmapIngestionProperty('heatmap-bounce-direct');
+    heatmapIngestionConfigurePage($property);
+    $ingest->handle($property, [
+        'event_name' => 'custom.engagement.active',
+        'event_category' => 'engagement',
+        'path' => '/',
+        'anonymous_id' => 'bounce-anon',
+        'session_identifier' => 'bounce-session',
+        'occurred_at' => $now->toIso8601String(),
+    ], false);
+    $ingest->handle($property, [
+        ...heatmapIngestionEvent(),
+        'anonymous_id' => 'bounce-anon',
+        'session_identifier' => 'bounce-session',
+        'occurred_at' => $now->toIso8601String(),
+    ], false);
+    $ingest->handle($property, [
+        'event_name' => 'page_view',
+        'event_category' => 'page_view',
+        'path' => '/',
+        'anonymous_id' => 'bounce-anon',
+        'session_identifier' => 'bounce-session',
+        'occurred_at' => $now->toIso8601String(),
+    ], false);
+
+    expect(SignalSession::query()->where('tracked_property_id', $property->id)->where('session_identifier', 'bounce-session')->sole()->bounced_at)->not->toBeNull();
+
+    $inboxProperty = heatmapIngestionProperty('heatmap-bounce-inbox');
+    heatmapIngestionConfigurePage($inboxProperty);
+    app(AcceptSignalInbox::class)->acceptBatch($inboxProperty, [
+        0 => [
+            'event_name' => 'custom.engagement.active',
+            'event_category' => 'engagement',
+            'path' => '/',
+            'anonymous_id' => 'bounce-inbox-anon',
+            'session_identifier' => 'bounce-inbox-session',
+            'idempotency_key' => 'aa-bounce-active',
+        ],
+        1 => [
+            ...heatmapIngestionEvent(),
+            'anonymous_id' => 'bounce-inbox-anon',
+            'session_identifier' => 'bounce-inbox-session',
+            'idempotency_key' => 'zz-bounce-heatmap',
+        ],
+    ], false);
+    expect(app(ProcessSignalInbox::class)->run()['processed'])->toBe(2);
+
+    app(AcceptSignalInbox::class)->acceptBatch($inboxProperty, [
+        0 => [
+            'event_name' => 'page_view',
+            'event_category' => 'page_view',
+            'path' => '/',
+            'anonymous_id' => 'bounce-inbox-anon',
+            'session_identifier' => 'bounce-inbox-session',
+            'idempotency_key' => 'bounce-page',
+        ],
+    ], false);
+    expect(app(ProcessSignalInbox::class)->run()['processed'])->toBe(1);
+
+    expect(SignalSession::query()->where('tracked_property_id', $inboxProperty->id)->where('session_identifier', 'bounce-inbox-session')->sole()->bounced_at)->not->toBeNull();
+});

@@ -90,14 +90,14 @@
         <x-filament::section>
             <div class="signals-heatmap-summary">
                 <p class="font-medium">{{ $result->path }} · {{ $result->pageVersion }} · {{ $result->viewport->label() }} · {{ $result->from }} – {{ $result->until }}</p>
-                <p class="text-sm text-gray-500">Cohort minimum: {{ $result->cohortMinimum }} distinct consenting subjects. Sampling: {{ $result->samplingPercent }}% of eligible page views. The background is one approved static layout screenshot; no session replay, DOM recording or mouse-move map is shown.</p>
+                <p class="text-sm text-gray-500">Cohort minimum: {{ $result->cohortMinimum }} distinct eligible subjects. Sampling: {{ $result->samplingPercent }}% of eligible page views. The background is one approved static layout screenshot; no session replay, DOM recording or mouse-move map is shown.</p>
                 @if ($result->partialCoverage)
                     <p role="status" class="signal-heatmap-warning">Coverage is partial because earlier raw telemetry has been pruned.</p>
                 @endif
                 @if ($result->status === \AIArmada\Signals\Features\Ingestion\Api\HeatmapResultStatus::NoData)
                     <p role="status">No eligible observations match these filters.</p>
                 @elseif ($result->status === \AIArmada\Signals\Features\Ingestion\Api\HeatmapResultStatus::Suppressed)
-                    <p role="status">Results are hidden because fewer than {{ $result->cohortMinimum }} distinct consenting subjects match.</p>
+                    <p role="status">Results are hidden because fewer than {{ $result->cohortMinimum }} distinct eligible subjects match.</p>
                 @elseif ($result->status === \AIArmada\Signals\Features\Ingestion\Api\HeatmapResultStatus::VersionMismatch)
                     <p role="status">This layout version is not currently approved for the selected route. Historical versions are not merged or shown.</p>
                 @elseif ($result->status === \AIArmada\Signals\Features\Ingestion\Api\HeatmapResultStatus::OutsideRetention)
@@ -172,7 +172,7 @@
                         </tbody>
                     </table>
                 </div>
-                <p class="mt-2 text-xs text-gray-500">One final maximum reach is used per consent-backed subject and view. Suppressed bands and complementary remainders are withheld rather than represented as zero.</p>
+                <p class="mt-2 text-xs text-gray-500">One final maximum reach is used per eligible subject and view. Suppressed bands and complementary remainders are withheld rather than represented as zero.</p>
             </x-filament::section>
         @else
             @if ($snapshotUrl !== null || $result->bins !== [] || $result->elements !== [])
