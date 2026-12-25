@@ -308,18 +308,38 @@ it('skips a locked shard without counting rows as processed while still draining
     }
 });
 
-it('skips projection work for zero-delta heatmap events across direct and inbox ingestion', function (): void {
+it('generates no projection work for experience heatmap events across direct and inbox ingestion', function (): void {
     app()->bind(ConsentTokenResolver::class, RequestConsentTokenResolver::class);
     config()->set('signals.integrations.browser.heatmaps.enabled', true);
 
     $property = TrackedProperty::query()->create(['name' => 'Heatmap Skip', 'slug' => 'heatmap-skip', 'timezone' => 'UTC', 'currency' => 'MYR']);
+    config()->set('signals.integrations.browser.heatmaps.pages', [[
+        'property' => $property->slug,
+        'origin' => 'https://storefront.example',
+        'path' => '/',
+        'page_version' => 'home-v1',
+    ]]);
     $token = app(ManageSignalConsent::class)->grant($property->id, 'hm-subject', ['analytics', 'experience_recording'], CarbonImmutable::now()->addDay());
     $now = CarbonImmutable::parse('2026-12-01T14:00:00Z');
     $ingest = app(IngestSignalEvent::class);
+    $point = static fn (): array => [
+        'page_version' => 'home-v1',
+        'viewport_bucket' => 'desktop',
+        'viewport_width' => 1200,
+        'viewport_height' => 800,
+        'document_width' => 1200,
+        'document_height' => 1800,
+        'scroll_x' => 0,
+        'scroll_y' => 900,
+        'x_bp' => 5000,
+        'y_bp' => 5000,
+        'view_id' => (string) Str::uuid(),
+        'rage' => false,
+        'dead' => false,
+    ];
 
-    // Direct: heatmap event creating a new session (sessionDelta = 1) MUST enqueue projection work
     $first = $ingest->handle($property, [
-        'event_name' => 'custom.engagement.heatmap_click',
+        'event_name' => 'custom.engagement.heatmap.point',
         'event_category' => 'engagement',
         'session_identifier' => 'hm-direct-session',
         'session_started_at' => $now->toIso8601String(),
@@ -327,12 +347,12 @@ it('skips projection work for zero-delta heatmap events across direct and inbox 
         'consent_token' => $token,
         'idempotency_key' => 'hm-direct-1',
         'occurred_at' => $now->toIso8601String(),
-        'properties' => ['heatmap_cell' => 12, 'viewport_class' => 'desktop', 'page_version' => 'v1'],
+        'path' => '/',
+        'properties' => $point(),
     ], false);
 
-    // Direct: second heatmap event un-bounces the session (bouncedDelta = -1) so MUST enqueue projection work
     $second = $ingest->handle($property, [
-        'event_name' => 'custom.engagement.heatmap_click',
+        'event_name' => 'custom.engagement.heatmap.point',
         'event_category' => 'engagement',
         'session_identifier' => 'hm-direct-session',
         'session_started_at' => $now->toIso8601String(),
@@ -340,12 +360,12 @@ it('skips projection work for zero-delta heatmap events across direct and inbox 
         'consent_token' => $token,
         'idempotency_key' => 'hm-direct-2',
         'occurred_at' => $now->addSeconds(5)->toIso8601String(),
-        'properties' => ['heatmap_cell' => 34, 'viewport_class' => 'desktop', 'page_version' => 'v1'],
+        'path' => '/',
+        'properties' => $point(),
     ], false);
 
-    // Direct: third heatmap event with zero deltas MUST NOT enqueue projection work
     $third = $ingest->handle($property, [
-        'event_name' => 'custom.engagement.heatmap_click',
+        'event_name' => 'custom.engagement.heatmap.point',
         'event_category' => 'engagement',
         'session_identifier' => 'hm-direct-session',
         'session_started_at' => $now->toIso8601String(),
@@ -353,10 +373,10 @@ it('skips projection work for zero-delta heatmap events across direct and inbox 
         'consent_token' => $token,
         'idempotency_key' => 'hm-direct-3',
         'occurred_at' => $now->addSeconds(8)->toIso8601String(),
-        'properties' => ['heatmap_cell' => 56, 'viewport_class' => 'desktop', 'page_version' => 'v1'],
+        'path' => '/',
+        'properties' => $point(),
     ], false);
 
-    // Direct: non-heatmap zero-delta event MUST still enqueue projection work
     $fourth = $ingest->handle($property, [
         'event_name' => 'custom.engagement.active',
         'event_category' => 'engagement',
@@ -368,15 +388,15 @@ it('skips projection work for zero-delta heatmap events across direct and inbox 
         'occurred_at' => $now->addSeconds(10)->toIso8601String(),
     ], false);
 
-    expect(SignalProjectionWork::query()->whereKey($first->id)->exists())->toBeTrue()
-        ->and(SignalProjectionWork::query()->whereKey($second->id)->exists())->toBeTrue()
+    expect($first->consent_id)->not->toBeNull()
+        ->and(SignalProjectionWork::query()->whereKey($first->id)->exists())->toBeFalse()
+        ->and(SignalProjectionWork::query()->whereKey($second->id)->exists())->toBeFalse()
         ->and(SignalProjectionWork::query()->whereKey($third->id)->exists())->toBeFalse()
         ->and(SignalProjectionWork::query()->whereKey($fourth->id)->exists())->toBeTrue();
 
-    // Inbox: heatmap creating session -> enqueues; un-bounce -> enqueues; zero-delta heatmap -> skipped; zero-delta non-heatmap -> enqueues
     $accept = app(AcceptSignalInbox::class);
     $r1 = $accept->accept($property, [
-        'event_name' => 'custom.engagement.heatmap_click',
+        'event_name' => 'custom.engagement.heatmap.point',
         'event_category' => 'engagement',
         'session_identifier' => 'hm-inbox-session',
         'session_started_at' => $now->toIso8601String(),
@@ -384,10 +404,11 @@ it('skips projection work for zero-delta heatmap events across direct and inbox 
         'consent_token' => $token,
         'idempotency_key' => 'hm-inbox-1',
         'occurred_at' => $now->toIso8601String(),
-        'properties' => ['heatmap_cell' => 3, 'viewport_class' => 'desktop', 'page_version' => 'v1'],
+        'path' => '/',
+        'properties' => $point(),
     ], false);
     $r2 = $accept->accept($property, [
-        'event_name' => 'custom.engagement.heatmap_click',
+        'event_name' => 'custom.engagement.heatmap.point',
         'event_category' => 'engagement',
         'session_identifier' => 'hm-inbox-session',
         'session_started_at' => $now->toIso8601String(),
@@ -395,10 +416,11 @@ it('skips projection work for zero-delta heatmap events across direct and inbox 
         'consent_token' => $token,
         'idempotency_key' => 'hm-inbox-2',
         'occurred_at' => $now->addSeconds(3)->toIso8601String(),
-        'properties' => ['heatmap_cell' => 4, 'viewport_class' => 'desktop', 'page_version' => 'v1'],
+        'path' => '/',
+        'properties' => $point(),
     ], false);
     $r3 = $accept->accept($property, [
-        'event_name' => 'custom.engagement.heatmap_click',
+        'event_name' => 'custom.engagement.heatmap.point',
         'event_category' => 'engagement',
         'session_identifier' => 'hm-inbox-session',
         'session_started_at' => $now->toIso8601String(),
@@ -406,7 +428,8 @@ it('skips projection work for zero-delta heatmap events across direct and inbox 
         'consent_token' => $token,
         'idempotency_key' => 'hm-inbox-3',
         'occurred_at' => $now->addSeconds(5)->toIso8601String(),
-        'properties' => ['heatmap_cell' => 5, 'viewport_class' => 'desktop', 'page_version' => 'v1'],
+        'path' => '/',
+        'properties' => $point(),
     ], false);
     $r4 = $accept->accept($property, [
         'event_name' => 'custom.engagement.active',
@@ -426,8 +449,8 @@ it('skips projection work for zero-delta heatmap events across direct and inbox 
     $e3 = SignalInbox::query()->findOrFail($r3['receipt_id'])->event_id;
     $e4 = SignalInbox::query()->findOrFail($r4['receipt_id'])->event_id;
 
-    expect(SignalProjectionWork::query()->whereKey($e1)->exists())->toBeTrue()
-        ->and(SignalProjectionWork::query()->whereKey($e2)->exists())->toBeTrue()
+    expect(SignalProjectionWork::query()->whereKey($e1)->exists())->toBeFalse()
+        ->and(SignalProjectionWork::query()->whereKey($e2)->exists())->toBeFalse()
         ->and(SignalProjectionWork::query()->whereKey($e3)->exists())->toBeFalse()
         ->and(SignalProjectionWork::query()->whereKey($e4)->exists())->toBeTrue();
 });

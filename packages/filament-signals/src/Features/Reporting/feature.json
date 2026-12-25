@@ -3,6 +3,7 @@
     "name": "Reporting",
     "owns": [],
     "exports": [
+        "EntryPoints/Http/HeatmapSnapshotController.php",
         "FeatureServiceProvider.php"
     ]
 }

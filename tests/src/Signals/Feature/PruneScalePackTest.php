@@ -20,6 +20,7 @@ use AIArmada\Signals\Support\RetentionPolicy;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 
 uses(SignalsTestCase::class);
 
@@ -108,6 +109,12 @@ it('batches anonymization into set-based updates writing each event row once wit
     config()->set('signals.integrations.browser.heatmaps.enabled', true);
 
     $property = prunePackProperty('batched-anon');
+    config()->set('signals.integrations.browser.heatmaps.pages', [[
+        'property' => $property->slug,
+        'origin' => 'https://storefront.example',
+        'path' => '/',
+        'page_version' => 'home-v1',
+    ]]);
     $token = app(ManageSignalConsent::class)->grant($property->id, 'batched-anon-sub', ['analytics', 'marketing', 'experience_recording'], CarbonImmutable::now()->addDay());
     $old = CarbonImmutable::now()->subDays(45);
 
@@ -149,15 +156,26 @@ it('batches anonymization into set-based updates writing each event row once wit
     ], trusted: false);
 
     $heatmapEvent = $ingest->handle($property, [
-        'event_name' => 'custom.engagement.heatmap_click',
+        'event_name' => 'custom.engagement.heatmap.point',
         'consent_token' => $token,
         'session_identifier' => 'sess-batch-anon',
         'idempotency_key' => 'heatmap-1',
         'occurred_at' => $old->addSeconds(12)->toIso8601String(),
+        'path' => '/',
         'properties' => [
-            'heatmap_cell' => 12,
-            'viewport_class' => 'desktop',
-            'page_version' => 'v1',
+            'page_version' => 'home-v1',
+            'viewport_bucket' => 'desktop',
+            'viewport_width' => 1200,
+            'viewport_height' => 800,
+            'document_width' => 1200,
+            'document_height' => 1800,
+            'scroll_x' => 0,
+            'scroll_y' => 900,
+            'x_bp' => 5000,
+            'y_bp' => 5000,
+            'view_id' => (string) Str::uuid(),
+            'rage' => false,
+            'dead' => false,
         ],
     ], trusted: false);
 

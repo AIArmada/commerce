@@ -9,6 +9,10 @@ use AIArmada\Signals\Features\Ingestion\Api\AnalyticsQuery;
 use AIArmada\Signals\Features\Ingestion\Api\AnalyticsRead;
 use AIArmada\Signals\Features\Ingestion\Api\CohortSuppressionScope;
 use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
+use AIArmada\Signals\Features\Ingestion\Api\HeatmapQuery;
+use AIArmada\Signals\Features\Ingestion\Api\HeatmapRead;
+use AIArmada\Signals\Features\Ingestion\Api\HeatmapResultStatus;
+use AIArmada\Signals\Features\Ingestion\Api\HeatmapViewport;
 use AIArmada\Signals\Features\Ingestion\Api\PrivacyPostureRead;
 use AIArmada\Signals\Features\Ingestion\Extensions\AcquisitionReportService;
 use AIArmada\Signals\Features\Ingestion\Extensions\ContentPerformanceReportService;
@@ -21,6 +25,7 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Support\RequestConsentTokenResolver;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Str;
 
 uses(SignalsTestCase::class);
 
@@ -33,7 +38,26 @@ function cohortProperty(string $slug): TrackedProperty
     ]);
 }
 
-it('collapses rotating anonymous_ids under one consented actor for heatmap suppression and allows exempt heatmaps', function (): void {
+function cohortHeatmapPoint(): array
+{
+    return [
+        'page_version' => 'v1',
+        'viewport_bucket' => 'desktop',
+        'viewport_width' => 1200,
+        'viewport_height' => 800,
+        'document_width' => 1200,
+        'document_height' => 1800,
+        'scroll_x' => 0,
+        'scroll_y' => 900,
+        'x_bp' => 5000,
+        'y_bp' => 5000,
+        'view_id' => (string) Str::uuid(),
+        'rage' => false,
+        'dead' => false,
+    ];
+}
+
+it('collapses rotating anonymous_ids under one consented actor for heatmap suppression', function (): void {
     config()->set('signals.integrations.browser.heatmaps.enabled', true);
     config()->set('signals.features.privacy.purposes.analytics', 'required');
     config()->set('signals.features.privacy.purposes.experience_recording', 'required');
@@ -41,43 +65,38 @@ it('collapses rotating anonymous_ids under one consented actor for heatmap suppr
     config()->set('signals.reporting.privacy.suppression_scope', CohortSuppressionScope::Sensitive->value);
 
     $property = cohortProperty('cohort-heatmap');
+    config()->set('signals.integrations.browser.heatmaps.pages', [[
+        'property' => $property->slug,
+        'origin' => 'https://storefront.example',
+        'path' => '/',
+        'page_version' => 'v1',
+    ]]);
     $manage = app(ManageSignalConsent::class);
     $ingest = app(IngestSignalEvent::class);
     $token = $manage->grant($property->id, 'single-subject', ['analytics', 'experience_recording'], CarbonImmutable::now()->addDay());
 
     for ($i = 0; $i < 6; $i++) {
         $ingest->handle($property, [
-            'event_name' => 'custom.engagement.heatmap_click',
+            'event_name' => 'custom.engagement.heatmap.point',
+            'event_category' => 'engagement',
             'consent_token' => $token,
             'anonymous_id' => 'rot-' . $i,
             'path' => '/',
-            'properties' => [
-                'heatmap_cell' => 12,
-                'viewport_class' => 'desktop',
-                'page_version' => 'v1',
-            ],
+            'properties' => cohortHeatmapPoint(),
         ], trusted: false);
     }
 
     $today = CarbonImmutable::now('UTC')->toDateString();
-    $query = new AnalyticsQuery(
-        propertyId: $property->id,
-        from: $today,
-        until: $today,
-        eventNames: ['custom.engagement.heatmap_click'],
-        metric: 'count',
-        dimensions: ['heatmap_cell'],
-        conditions: [
-            ['field' => 'path', 'operator' => 'equals', 'value' => '/'],
-            ['field' => 'properties.viewport_class', 'operator' => 'equals', 'value' => 'desktop'],
-            ['field' => 'properties.page_version', 'operator' => 'equals', 'value' => 'v1'],
-        ],
-    );
+    $query = new HeatmapQuery($today, $today, $property->id, '/', 'v1', HeatmapViewport::Desktop);
 
-    expect(app(AnalyticsRead::class)->query($query)['rows'])->toBeEmpty();
+    $suppressed = app(HeatmapRead::class)->query($query);
+    expect($suppressed->status)->toBe(HeatmapResultStatus::Suppressed)
+        ->and($suppressed->bins)->toBe([]);
 
     config()->set('signals.reporting.privacy.min_cohort_size', 0);
-    expect(app(AnalyticsRead::class)->query($query)['rows'])->toHaveCount(1)
+    $stillSuppressed = app(HeatmapRead::class)->query($query);
+    expect($stillSuppressed->status)->toBe(HeatmapResultStatus::Suppressed)
+        ->and($stillSuppressed->bins)->toBe([])
         ->and(implode(' ', app(PrivacyPostureRead::class)->current($property->id)->warnings))->toContain('suppression is disabled');
 });
 

@@ -24,7 +24,12 @@ use AIArmada\Signals\Features\Ingestion\Api\ConsentBasis;
 use AIArmada\Signals\Features\Ingestion\Api\ConsentDecisionContext;
 use AIArmada\Signals\Features\Ingestion\Api\ConsentRead;
 use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
+use AIArmada\Signals\Features\Ingestion\Api\HeatmapQuery;
+use AIArmada\Signals\Features\Ingestion\Api\HeatmapRead;
+use AIArmada\Signals\Features\Ingestion\Api\HeatmapResultStatus;
+use AIArmada\Signals\Features\Ingestion\Api\HeatmapViewport;
 use AIArmada\Signals\Features\Ingestion\Api\IngestionHealthRead;
+use AIArmada\Signals\Features\Ingestion\Api\PageSnapshotStatus;
 use AIArmada\Signals\Features\Ingestion\Api\PrivacyPostureRead;
 use AIArmada\Signals\Features\Ingestion\Api\PurposePolicy;
 use AIArmada\Signals\Features\Ingestion\Api\SignalPurpose;
@@ -33,6 +38,7 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalConsentEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
+use AIArmada\Signals\Features\Ingestion\Models\SignalPageSnapshot;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Support\RequestConsentTokenResolver;
@@ -79,6 +85,56 @@ beforeEach(function (): void {
     config()->set('signals.features.geolocation.reverse_geocode.enabled', true);
     config()->set('signals.features.geolocation.reverse_geocode.async', false);
 });
+
+function privacyHeatmapPage(TrackedProperty $property, string $path, string $version = 'v1'): void
+{
+    config()->set('signals.integrations.browser.heatmaps.pages', [[
+        'property' => $property->slug,
+        'origin' => 'https://storefront.example',
+        'path' => $path,
+        'page_version' => $version,
+    ]]);
+}
+
+function privacyHeatmapPoint(array $overrides = []): array
+{
+    return array_replace([
+        'page_version' => 'v1',
+        'viewport_bucket' => 'desktop',
+        'viewport_width' => 1200,
+        'viewport_height' => 800,
+        'document_width' => 1200,
+        'document_height' => 1800,
+        'scroll_x' => 0,
+        'scroll_y' => 900,
+        'x_bp' => 5000,
+        'y_bp' => 5000,
+        'view_id' => (string) Str::uuid(),
+        'rage' => false,
+        'dead' => false,
+    ], $overrides);
+}
+
+function privacyHeatmapSnapshot(TrackedProperty $property, string $path): void
+{
+    SignalPageSnapshot::query()->create([
+        'tracked_property_id' => $property->id,
+        'owner_type' => $property->owner_type,
+        'owner_id' => $property->owner_id,
+        'path' => $path,
+        'page_version' => 'v1',
+        'viewport_bucket' => 'desktop',
+        'viewport_width' => 1440,
+        'viewport_height' => 900,
+        'document_width' => 1440,
+        'document_height' => 1800,
+        'image_width' => 1440,
+        'image_height' => 1800,
+        'status' => PageSnapshotStatus::Ready,
+        'requested_at' => CarbonImmutable::now(),
+        'expires_at' => CarbonImmutable::now()->addDays(30),
+    ]);
+}
 
 function privacyProperty(string $prefix = 'privacy'): TrackedProperty
 {
@@ -242,16 +298,15 @@ it('enforces the policy matrix across anonymous, exempt, hybrid, disabled, and i
         ->and($hybridEvent->consent_basis)->toBe(ConsentBasis::Consent->value)
         ->and($hybridEvent->source)->toBe('newsletter');
 
+    privacyHeatmapPage($property, '/');
+
     $heatmap = $ingest->handle($property, [
-        'event_name' => 'custom.engagement.heatmap_click',
+        'event_name' => 'custom.engagement.heatmap.point',
         'event_category' => 'engagement',
+        'path' => '/',
         'anonymous_id' => 'anon-1',
         'session_identifier' => 'sess-1',
-        'properties' => [
-            'heatmap_cell' => 11,
-            'viewport_class' => 'desktop',
-            'page_version' => 'v1',
-        ],
+        'properties' => privacyHeatmapPoint(),
     ], trusted: false);
 
     expect($heatmap->consent_id)->toBeNull()
@@ -465,6 +520,9 @@ it('supports exempt heatmap and precise geography reporting with actor-keyed coh
     });
     app()->forgetInstance(SignalLocationResolverPipeline::class);
 
+    privacyHeatmapPage($property, '/exempt');
+    privacyHeatmapSnapshot($property, '/exempt');
+
     $today = CarbonImmutable::now()->toDateString();
 
     for ($i = 1; $i <= 5; $i++) {
@@ -476,14 +534,17 @@ it('supports exempt heatmap and precise geography reporting with actor-keyed coh
             'session_identifier' => 'exempt-sess-' . $i,
         ], trusted: false);
 
-        $ingest->handle($property, [
-            'event_name' => 'custom.engagement.heatmap_click',
+        $heatmapEvent = $ingest->handle($property, [
+            'event_name' => 'custom.engagement.heatmap.point',
             'event_category' => 'engagement',
             'path' => '/exempt',
             'anonymous_id' => 'exempt-anon-' . $i,
             'session_identifier' => 'exempt-sess-' . $i,
-            'properties' => ['heatmap_cell' => 42, 'viewport_class' => 'desktop', 'page_version' => 'v1'],
+            'properties' => privacyHeatmapPoint(),
         ], trusted: false);
+
+        expect($heatmapEvent->consent_id)->toBeNull()
+            ->and($heatmapEvent->consent_basis)->toBe(ConsentBasis::Exempt->value);
 
         app(CaptureSignalGeolocation::class)->handle([
             'session_identifier' => 'exempt-sess-' . $i,
@@ -509,20 +570,7 @@ it('supports exempt heatmap and precise geography reporting with actor-keyed coh
         ]);
     }
 
-    $heatmapConditions = [
-        ['field' => 'path', 'operator' => 'equals', 'value' => '/exempt'],
-        ['field' => 'properties.viewport_class', 'operator' => 'equals', 'value' => 'desktop'],
-        ['field' => 'properties.page_version', 'operator' => 'equals', 'value' => 'v1'],
-    ];
-
-    $heatmapRows = app(AnalyticsRead::class)->query(new AnalyticsQuery(
-        from: $today,
-        until: $today,
-        propertyId: $property->id,
-        eventNames: ['custom.engagement.heatmap_click'],
-        dimensions: ['heatmap_cell'],
-        conditions: $heatmapConditions,
-    ))['rows'];
+    $heatmapResult = app(HeatmapRead::class)->query(new HeatmapQuery($today, $today, $property->id, '/exempt', 'v1', HeatmapViewport::Desktop));
 
     $geoRows = app(AnalyticsRead::class)->query(new AnalyticsQuery(
         from: $today,
@@ -531,20 +579,19 @@ it('supports exempt heatmap and precise geography reporting with actor-keyed coh
         dimensions: ['city'],
     ))['rows'];
 
-    expect($heatmapRows)->toBe([['dimensions' => ['heatmap_cell' => '42'], 'value' => '5']])
+    expect($heatmapResult->status)->toBe(HeatmapResultStatus::Ready)
+        ->and($heatmapResult->bins)->toHaveCount(1)
+        ->and($heatmapResult->bins[0]->clicks)->toBe(5)
+        ->and($heatmapResult->bins[0]->actors)->toBe(5)
         ->and($geoRows)->toBe([['dimensions' => ['city' => 'Petaling Jaya'], 'value' => '5']]);
 
     config()->set('signals.features.privacy.purposes.experience_recording', 'required');
     config()->set('signals.features.privacy.purposes.precise_location', 'required');
 
-    expect(app(AnalyticsRead::class)->query(new AnalyticsQuery(
-        from: $today,
-        until: $today,
-        propertyId: $property->id,
-        eventNames: ['custom.engagement.heatmap_click'],
-        dimensions: ['heatmap_cell'],
-        conditions: $heatmapConditions,
-    ))['rows'])->toBe([])
+    $requiredHeatmap = app(HeatmapRead::class)->query(new HeatmapQuery($today, $today, $property->id, '/exempt', 'v1', HeatmapViewport::Desktop));
+
+    expect($requiredHeatmap->status)->toBe(HeatmapResultStatus::NoData)
+        ->and($requiredHeatmap->bins)->toBe([])
         ->and(app(AnalyticsRead::class)->query(new AnalyticsQuery(
             from: $today,
             until: $today,
@@ -645,6 +692,9 @@ it('keeps hybrid exempt rows readable under a live analytics-only grant and does
     });
     app()->forgetInstance(SignalLocationResolverPipeline::class);
 
+    privacyHeatmapPage($property, '/hybrid');
+    privacyHeatmapSnapshot($property, '/hybrid');
+
     $today = CarbonImmutable::now()->toDateString();
     $tokens = [];
 
@@ -664,13 +714,13 @@ it('keeps hybrid exempt rows readable under a live analytics-only grant and does
         ], trusted: false);
 
         $ingest->handle($property, [
-            'event_name' => 'custom.engagement.heatmap_click',
+            'event_name' => 'custom.engagement.heatmap.point',
             'event_category' => 'engagement',
             'path' => '/hybrid',
             'consent_token' => $token,
             'anonymous_id' => 'hybrid-anon-' . $i,
             'session_identifier' => 'hybrid-sess-' . $i,
-            'properties' => ['heatmap_cell' => 77, 'viewport_class' => 'desktop', 'page_version' => 'v1'],
+            'properties' => privacyHeatmapPoint(),
         ], trusted: false);
 
         app(CaptureSignalGeolocation::class)->handle([
@@ -696,18 +746,7 @@ it('keeps hybrid exempt rows readable under a live analytics-only grant and does
         ]);
     }
 
-    $heatmapRows = app(AnalyticsRead::class)->query(new AnalyticsQuery(
-        from: $today,
-        until: $today,
-        propertyId: $property->id,
-        eventNames: ['custom.engagement.heatmap_click'],
-        dimensions: ['heatmap_cell'],
-        conditions: [
-            ['field' => 'path', 'operator' => 'equals', 'value' => '/hybrid'],
-            ['field' => 'properties.viewport_class', 'operator' => 'equals', 'value' => 'desktop'],
-            ['field' => 'properties.page_version', 'operator' => 'equals', 'value' => 'v1'],
-        ],
-    ))['rows'];
+    $heatmapResult = app(HeatmapRead::class)->query(new HeatmapQuery($today, $today, $property->id, '/hybrid', 'v1', HeatmapViewport::Desktop));
 
     $geoRows = app(AnalyticsRead::class)->query(new AnalyticsQuery(
         from: $today,
@@ -716,13 +755,16 @@ it('keeps hybrid exempt rows readable under a live analytics-only grant and does
         dimensions: ['city'],
     ))['rows'];
 
-    expect($heatmapRows)->toBe([['dimensions' => ['heatmap_cell' => '77'], 'value' => '5']])
+    expect($heatmapResult->status)->toBe(HeatmapResultStatus::Ready)
+        ->and($heatmapResult->bins)->toHaveCount(1)
+        ->and($heatmapResult->bins[0]->clicks)->toBe(5)
+        ->and($heatmapResult->bins[0]->actors)->toBe(5)
         ->and($geoRows)->toBe([['dimensions' => ['city' => 'Shah Alam'], 'value' => '5']]);
 
     $manage->grant($property->id, 'hybrid-subject-1', [SignalPurpose::Analytics], CarbonImmutable::now()->addDays(20));
 
     $updatedSession = SignalSession::query()->where('tracked_property_id', $property->id)->where('session_identifier', 'hybrid-sess-1')->sole();
-    $updatedHeatmap = SignalEvent::query()->where('tracked_property_id', $property->id)->where('consent_id', $updatedSession->consent_id)->where('event_name', 'custom.engagement.heatmap_click')->sole();
+    $updatedHeatmap = SignalEvent::query()->where('tracked_property_id', $property->id)->where('consent_id', $updatedSession->consent_id)->where('event_name', 'custom.engagement.heatmap.point')->sole();
     $updatedPageView = SignalEvent::query()->where('tracked_property_id', $property->id)->where('consent_id', $updatedSession->consent_id)->where('event_name', 'page_view')->sole();
     $updatedIdentity = SignalIdentity::query()->where('tracked_property_id', $property->id)->where('consent_id', $updatedSession->consent_id)->sole();
 
@@ -730,7 +772,7 @@ it('keeps hybrid exempt rows readable under a live analytics-only grant and does
         ->and($updatedSession->resolved_city)->toBe('Shah Alam')
         ->and($updatedSession->utm_source)->toBe('newsletter')
         ->and($updatedPageView->source)->toBe('newsletter')
-        ->and($updatedHeatmap->properties)->toMatchArray(['heatmap_cell' => 77])
+        ->and($updatedHeatmap->properties)->toMatchArray(['page_version' => 'v1', 'viewport_bucket' => 'desktop', 'x_bp' => 5000, 'y_bp' => 5000])
         ->and($updatedIdentity->external_id)->toBe('hybrid-ext-1');
 });
 

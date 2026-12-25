@@ -216,6 +216,7 @@ it('invalidates tracker bundles when same-size same-mtime assets change content'
         'transport.js' => "export function createSignalsTransport() { return {}; }\n",
         'performance.js' => "export function createSignalsPerformance() { return {}; }\n",
         'engagement.js' => "export function createSignalsEngagement() { return {}; }\n",
+        'heatmaps.js' => "export function createSignalsHeatmaps() { return {}; }\n",
     ];
 
     try {

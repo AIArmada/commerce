@@ -18,6 +18,8 @@ use AIArmada\Signals\Features\Ingestion\Api\JourneyReportRead;
 use AIArmada\Signals\Features\Ingestion\Api\LiveActivityReportRead;
 use AIArmada\Signals\Features\Ingestion\Api\RetentionReportRead;
 use AIArmada\Signals\Features\Ingestion\Api\SubjectExplorerRead;
+use AIArmada\Signals\Features\Ingestion\EntryPoints\Console\CapturePageSnapshotsCommand;
+use AIArmada\Signals\Features\Ingestion\EntryPoints\Console\CleanUpPageSnapshotsCommand;
 use AIArmada\Signals\Features\Ingestion\EntryPoints\Console\DiscoverSignalCatalogCommand;
 use AIArmada\Signals\Features\Ingestion\EntryPoints\Console\ProcessSignalInboxCommand;
 use AIArmada\Signals\Features\Ingestion\EntryPoints\Console\PruneSignalsCommand;
@@ -65,6 +67,8 @@ it('configures the package name, config, and migrations', function (): void {
     $package->shouldReceive('hasCommand')->once()->with(CleanupReportExportArtifactsCommand::class)->andReturnSelf();
     $package->shouldReceive('hasCommand')->once()->with(SignalsHealthCommand::class)->andReturnSelf();
     $package->shouldReceive('hasCommand')->once()->with(DiscoverSignalCatalogCommand::class)->andReturnSelf();
+    $package->shouldReceive('hasCommand')->once()->with(CapturePageSnapshotsCommand::class)->andReturnSelf();
+    $package->shouldReceive('hasCommand')->once()->with(CleanUpPageSnapshotsCommand::class)->andReturnSelf();
 
     $provider = new SignalsServiceProvider(app());
     $provider->configurePackage($package);

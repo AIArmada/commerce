@@ -9,10 +9,11 @@ import { createSignalsEngagement } from '../../packages/signals/resources/js/eng
 const source = readFileSync(new URL('../../packages/signals/resources/js/transport.js', import.meta.url), 'utf8');
 const performanceSource = readFileSync(new URL('../../packages/signals/resources/js/performance.js', import.meta.url), 'utf8');
 const engagementSource = readFileSync(new URL('../../packages/signals/resources/js/engagement.js', import.meta.url), 'utf8');
+const heatmapsSource = readFileSync(new URL('../../packages/signals/resources/js/heatmaps.js', import.meta.url), 'utf8');
 const tracker = readFileSync(new URL('../../packages/signals/resources/js/tracker.js', import.meta.url), 'utf8');
 
 function composeTracker() {
-    return tracker.replace('__SIGNALS_TRANSPORT__', source.replace('export function createSignalsTransport', 'function createSignalsTransport')).replace('__SIGNALS_PERFORMANCE__', performanceSource.replace('export function createSignalsPerformance', 'function createSignalsPerformance')).replace('__SIGNALS_ENGAGEMENT__', engagementSource.replace('export function createSignalsEngagement', 'function createSignalsEngagement')).replace('__SIGNALS_PAGE_VIEW_EVENT__', '"page_view"').replaceAll('__TRACKER_SCRIPT_PATTERN__', 'tracker\\.js');
+    return tracker.replace('__SIGNALS_TRANSPORT__', source.replace('export function createSignalsTransport', 'function createSignalsTransport')).replace('__SIGNALS_PERFORMANCE__', performanceSource.replace('export function createSignalsPerformance', 'function createSignalsPerformance')).replace('__SIGNALS_ENGAGEMENT__', engagementSource.replace('export function createSignalsEngagement', 'function createSignalsEngagement')).replace('__SIGNALS_HEATMAPS__', heatmapsSource.replace('export function createSignalsHeatmaps', 'function createSignalsHeatmaps')).replace('__SIGNALS_PAGE_VIEW_EVENT__', '"page_view"').replaceAll('__TRACKER_SCRIPT_PATTERN__', 'tracker\\.js');
 }
 
 class FakeElement {
@@ -110,7 +111,9 @@ function createTrackerEnvironment(config = {}) {
     };
     const heatmapPage = config.heatmapPage === false ? null : new FakeElement('main');
     if (heatmapPage) {
-        heatmapPage.dataset.signalsHeatmapVersion = 'version-1';
+        heatmapPage.attrs['data-signals-heatmap-version'] = 'home-v1';
+        heatmapPage.dataset.signalsHeatmapVersion = 'home-v1';
+        heatmapPage.isConnected = true;
         heatmapPage.bounds = config.heatmapBounds ?? { top: 0, height: 1000 };
         heatmapPage.getBoundingClientRect = function () { return this.bounds; };
         heatmapPage.closest = function (selector) { return config.heatmapPrivate && selector.includes('data-signal-private') ? heatmapPage : null; };
@@ -158,6 +161,14 @@ function createTrackerEnvironment(config = {}) {
             batchEndpoint: 'https://example.test/collect/browser-batch',
             enableEngagement: config.engagement === false ? 'false' : 'true',
             enableHeatmaps: config.heatmaps === false ? 'false' : 'true',
+            heatmapConfig: config.heatmaps === false || config.heatmapsAvailable === false ? undefined : JSON.stringify({
+                sampling_percent: 100,
+                pages: [
+                    { path: '/', page_version: 'home-v1', origin: 'https://example.test' },
+                    { path: '/products/1', page_version: 'home-v1', origin: 'https://example.test' },
+                    { path: '/bfcache', page_version: 'home-v1', origin: 'https://example.test' },
+                ],
+            }),
             enablePerformance: 'false',
             enableGeolocation: 'false',
             inlineTracking: config.inlineTracking === false ? 'false' : 'true',
@@ -202,7 +213,7 @@ function createTrackerEnvironment(config = {}) {
         location,
         history,
         sessionStorage,
-        navigator: { userAgent: 'Mozilla/5.0', sendBeacon: undefined, geolocation: undefined },
+        navigator: { userAgent: 'Mozilla/5.0', sendBeacon: undefined, geolocation: undefined, globalPrivacyControl: config.gpc === true },
         performance: { now: config.now ?? (() => 1), getEntriesByType: () => [] },
         Element: FakeElement,
         HTMLElement: FakeHTMLElement,
@@ -793,7 +804,7 @@ test('tracker consolidates click and scroll listeners, applies bfcache, Livewire
         environment.windowEmitter.emit('scroll');
         environment.runRafs();
         assert.equal(environment.getHeatmapQueries(), 1);
-        assert.equal(environment.windowEmitter.count('scroll', 'onScroll'), 0);
+        assert.equal(environment.windowEmitter.count('scroll', 'onScroll'), 1);
         environment.location.pathname = '/products/1';
         environment.documentEmitter.emit('livewire:navigated', {});
         environment.runTimeouts(0);
@@ -823,34 +834,38 @@ test('tracker consolidates click and scroll listeners, applies bfcache, Livewire
     }
 });
 
-test('tracker emits one canonical scroll stream and attributes approved heatmap containers', async () => {
+test('tracker emits one canonical scroll stream alongside visual heatmap reach events', async () => {
     const attributed = createTrackerEnvironment();
     attributed.window.scrollY = 200;
-    attributed.heatmapPage.bounds = { top: -200, height: 1000 };
     attributed.windowEmitter.emit('scroll');
     attributed.runRafs();
     const attributedEvents = await flushedTrackerEvents(attributed);
     const attributedScroll = attributedEvents.filter(event => event.event_name === 'custom.engagement.scroll');
 
-    assert.deepEqual(attributedScroll.map(event => event.properties.depth_percent), [25, 50, 75, 100]);
-    assert.ok(attributedScroll.every(event => event.properties.viewport_class === 'desktop' && event.properties.page_version === 'version-1'));
+    assert.deepEqual(attributedScroll.map(event => event.properties), [
+        { depth_percent: 25 },
+        { depth_percent: 50 },
+        { depth_percent: 75 },
+        { depth_percent: 100 },
+    ]);
     assert.equal(attributedEvents.filter(event => event.event_name === 'custom.engagement.heatmap_scroll').length, 0);
+    assert.equal(attributedEvents.filter(event => event.event_name === 'custom.engagement.heatmap_click').length, 0);
+    assert.ok(attributedEvents.some(event => event.event_name === 'custom.engagement.heatmap.reach' && event.properties.page_version === 'home-v1'));
     assert.equal(attributed.getHeatmapQueries(), 1);
-    assert.equal(attributed.windowEmitter.count('scroll', 'onScroll'), 0);
+    assert.equal(attributed.windowEmitter.count('scroll', 'onScroll'), 1);
 
     const analyticsOnly = createTrackerEnvironment({ heatmaps: false, heatmapsAvailable: false });
     analyticsOnly.window.scrollY = 200;
-    analyticsOnly.heatmapPage.bounds = { top: -200, height: 1000 };
     analyticsOnly.windowEmitter.emit('scroll');
     analyticsOnly.runRafs();
     const analyticsOnlyEvents = await flushedTrackerEvents(analyticsOnly);
     const analyticsOnlyScroll = analyticsOnlyEvents.filter(event => event.event_name === 'custom.engagement.scroll');
     assert.deepEqual(analyticsOnlyScroll.map(event => event.properties.depth_percent), [25, 50, 75, 100]);
-    assert.ok(analyticsOnlyScroll.every(event => event.properties.viewport_class === 'desktop' && event.properties.page_version === 'version-1'));
     analyticsOnly.heatmapPage.contains = () => true;
     analyticsOnly.documentEmitter.emit('click', { target: new FakeElement('div'), isTrusted: true, button: 0, clientX: 10, clientY: 10 });
     const analyticsOnlyAfterClick = await flushedTrackerEvents(analyticsOnly);
-    assert.equal(analyticsOnlyAfterClick.filter(event => event.event_name === 'custom.engagement.heatmap_click').length, 0);
+    assert.equal(analyticsOnlyAfterClick.filter(event => event.event_name === 'custom.engagement.heatmap_click' || event.event_name === 'custom.engagement.heatmap.point').length, 0);
+    assert.equal(analyticsOnlyEvents.filter(event => event.event_name === 'custom.engagement.heatmap.reach').length, 0);
 
     const noPage = createTrackerEnvironment({ heatmapPage: false });
     noPage.window.scrollY = 100;
@@ -881,6 +896,35 @@ test('tracker emits one canonical scroll stream and attributes approved heatmap 
         ]);
         assert.equal(fallbackEvents.filter(event => event.event_name === 'custom.engagement.heatmap_scroll').length, 0);
     }
+});
+
+test('tracker suppresses visual heatmaps when GPC policy suppresses experience_recording', async () => {
+    const suppressed = createTrackerEnvironment({
+        gpc: true,
+        dataset: {
+            gpcMode: 'override_all',
+            gpcSuppressedPurposes: JSON.stringify(['experience_recording']),
+        },
+    });
+    suppressed.window.scrollY = 200;
+    suppressed.windowEmitter.emit('scroll');
+    suppressed.runRafs();
+    const suppressedEvents = await flushedTrackerEvents(suppressed);
+    assert.ok(suppressedEvents.some(event => event.event_name === 'page_view'));
+    assert.equal(suppressedEvents.filter(event => event.event_name.startsWith('custom.engagement.heatmap.')).length, 0);
+
+    const granted = createTrackerEnvironment({
+        gpc: true,
+        dataset: {
+            gpcMode: 'suppress_implicit',
+            gpcSuppressedPurposes: JSON.stringify(['experience_recording']),
+        },
+    });
+    granted.window.scrollY = 200;
+    granted.windowEmitter.emit('scroll');
+    granted.runRafs();
+    const grantedEvents = await flushedTrackerEvents(granted);
+    assert.ok(grantedEvents.some(event => event.event_name === 'custom.engagement.heatmap.reach'));
 });
 
 test('tracker suppresses duplicate outbound events while preserving downloads and ordinary external links', async () => {
@@ -1015,10 +1059,10 @@ test('tracker supports heartbeat disable, raised maxActiveDurationMs, scroll tog
 
     const dropped = createTrackerEnvironment({
         dataset: {
-            samplingRates: JSON.stringify({ 'custom.engagement.heatmap_click': 0, 'custom.performance.metric': 0, 'custom.engagement.media_progress': 0 }),
+            samplingRates: JSON.stringify({ 'custom.engagement.heatmap.point': 0, 'custom.performance.metric': 0, 'custom.engagement.media_progress': 0 }),
         },
     });
-    assert.equal(dropped.sandbox.window.Signals.track('custom.engagement.heatmap_click', {}), false);
+    assert.equal(dropped.sandbox.window.Signals.track('custom.engagement.heatmap.point', {}), false);
     assert.equal(dropped.sandbox.window.Signals.track('custom.performance.metric', {}), false);
     assert.equal(dropped.sandbox.window.Signals.track('custom.engagement.media_progress', {}), false);
     assert.equal(dropped.sandbox.window.Signals.track('custom.keep_me', {}), true);
@@ -1052,7 +1096,7 @@ test('transport sampling matches exact event names and dot namespaces only', () 
     assert.equal(transport.enqueue({ event_name: 'custom.format' }), true);
     assert.equal(transport.enqueue({ event_name: 'checkout.scroll_cta_clicked' }), true);
     assert.equal(transport.enqueue({ event_name: 'custom.engagement.scroll' }), false);
-    assert.equal(transport.enqueue({ event_name: 'custom.engagement.heatmap_click' }), false);
+    assert.equal(transport.enqueue({ event_name: 'custom.engagement.heatmap.point' }), false);
     assert.equal(transport.enqueue({ event_name: 'custom.engagement' }), false);
 });
 

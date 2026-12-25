@@ -5,6 +5,7 @@ declare(strict_types=1);
 use AIArmada\Commerce\Tests\FilamentSignals\FilamentSignalsTestCase;
 use AIArmada\FilamentSignals\FilamentSignalsPlugin;
 use AIArmada\FilamentSignals\FilamentSignalsServiceProvider;
+use Illuminate\Support\Facades\Route;
 use Mockery\MockInterface;
 use Spatie\LaravelPackageTools\Package;
 
@@ -23,6 +24,13 @@ it('configures the package name and config file', function (): void {
 
     $provider = new FilamentSignalsServiceProvider(app());
     $provider->configurePackage($package);
+});
+
+it('does not register a global heatmap snapshot route', function (): void {
+    app()->register(FilamentSignalsServiceProvider::class);
+
+    expect(Route::getRoutes()->getByName('filament-signals.heatmap-snapshot'))->toBeNull()
+        ->and(file_exists(__DIR__ . '/../../../../packages/filament-signals/routes/web.php'))->toBeFalse();
 });
 
 it('registers the filament signals plugin singleton', function (): void {

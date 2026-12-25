@@ -14,6 +14,7 @@ const source = asset('tracker.js')
     .replace('__SIGNALS_TRANSPORT__', asset('transport.js').replace('export function createSignalsTransport', 'function createSignalsTransport'))
     .replace('__SIGNALS_PERFORMANCE__', asset('performance.js').replace('export function createSignalsPerformance', 'function createSignalsPerformance'))
     .replace('__SIGNALS_ENGAGEMENT__', asset('engagement.js').replace('export function createSignalsEngagement', 'function createSignalsEngagement'))
+    .replace('__SIGNALS_HEATMAPS__', asset('heatmaps.js').replace('export function createSignalsHeatmaps', 'function createSignalsHeatmaps'))
     .replace('__SIGNALS_PAGE_VIEW_EVENT__', '"page_view"')
     .replaceAll('__TRACKER_SCRIPT_PATTERN__', 'tracker\\.js');
 

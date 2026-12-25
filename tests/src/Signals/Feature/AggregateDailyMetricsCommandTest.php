@@ -324,7 +324,7 @@ it('shares exact distinct actor semantics between dashboard and rollups even whe
         ['signal_session_id' => $actorId, 'event_name' => 'screen_view', 'event_category' => 'screen_view'],
         ['signal_session_id' => $actorId, 'event_name' => 'custom.convert', 'event_category' => 'conversion', 'revenue_minor' => 300],
         ['id' => $actorId, 'event_name' => 'page_view', 'event_category' => 'page_view'],
-        ['event_name' => 'custom.engagement.heatmap_click', 'event_category' => 'engagement'],
+        ['event_name' => 'custom.engagement.heatmap.point', 'event_category' => 'conversion'],
     ];
 
     foreach ($rows as $row) {

@@ -503,6 +503,7 @@ function makeHarness(dataset, opts = {}) {
       enableMarketing: 'false',
       enableGeolocation: 'false',
       enablePerformance: 'false',
+      heatmapConfig: JSON.stringify({ sampling_percent: 100, pages: [{ origin: 'https://example.test', path: '/page', page_version: 'v1' }] }),
       heatmapsAvailable: 'false',
       geolocationAvailable: 'false',
       identifyAvailable: 'false',
@@ -656,12 +657,15 @@ function makeHarness(dataset, opts = {}) {
   const heatmapNode = {
     isConnected: true,
     dataset: { signalsHeatmapVersion: 'v1' },
+    closest() { return null; },
+    getAttribute(name) { return name === 'data-signals-heatmap-version' ? 'v1' : null; },
     contains() { return true; },
     getBoundingClientRect() { return { top: 0, height: 2000 }; }
   };
   const tabHeat = makeHarness({
     consentRevision: 'rev_h',
-    heatmapsAvailable: 'true'
+    heatmapsAvailable: 'true',
+    enableHeatmaps: 'true'
   }, { heatmapPage: heatmapNode });
   tabHeat.win.Signals.updateConsent({ action: 'save', consentRevision: 'rev_h2', purposes: ['analytics', 'experience_recording'] });
   tabHeat.win.dispatchEvent(new tabHeat.win.CustomEvent('signals:consent-granted', {
@@ -674,8 +678,71 @@ function makeHarness(dataset, opts = {}) {
   }
   tabHeat.win.dispatchEvent(new tabHeat.win.Event('pagehide'));
   await Promise.resolve();
-  const heatmapEvents = tabHeat.sent.flatMap(r => r.body.events).filter(ev => ev.event_name === 'custom.engagement.heatmap_click');
-  assert.equal(heatmapEvents.length, 1);
+  const heatEvents = tabHeat.sent.flatMap(r => r.body.events);
+  const heatmapPoints = heatEvents.filter(ev => ev.event_name === 'custom.engagement.heatmap.point');
+  assert.equal(heatmapPoints.length, 1);
+  assert.equal(heatmapPoints[0].properties.page_version, 'v1');
+  assert.equal(heatmapPoints[0].properties.viewport_bucket, 'desktop');
+  assert.equal(heatmapPoints[0].properties.viewport_width, 1200);
+  assert.equal(heatmapPoints[0].properties.viewport_height, 800);
+  assert.equal(heatmapPoints[0].properties.document_width, 1200);
+  assert.equal(heatmapPoints[0].properties.document_height, 1000);
+  assert.equal(heatmapPoints[0].properties.scroll_x, 0);
+  assert.equal(heatmapPoints[0].properties.scroll_y, 0);
+  assert.equal(heatmapPoints[0].properties.x_bp, 833);
+  assert.equal(heatmapPoints[0].properties.y_bp, 1000);
+  assert.equal(heatmapPoints[0].properties.rage, false);
+  assert.equal(heatmapPoints[0].properties.dead, false);
+  assert.match(heatmapPoints[0].properties.view_id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  const heatmapReaches = heatEvents.filter(ev => ev.event_name === 'custom.engagement.heatmap.reach');
+  assert.ok(heatmapReaches.length >= 1);
+  assert.equal(heatmapReaches[0].properties.page_version, 'v1');
+  assert.equal(heatmapReaches[0].properties.reach_bp, 8000);
+  assert.ok(heatmapReaches.some(ev => ev.properties.view_id === heatmapPoints[0].properties.view_id));
+  assert.equal(heatEvents.filter(ev => ev.event_name === 'custom.engagement.heatmap_click').length, 0);
+
+  const tabScroll = makeHarness({
+    consentRevision: 'rev_scroll',
+    analyticsBaseline: 'true',
+    enableEngagement: 'true',
+    heatmapsAvailable: 'false',
+    enableHeatmaps: 'false'
+  }, { heatmapPage: heatmapNode });
+  tabScroll.sent.length = 0;
+  tabScroll.win.scrollY = 0;
+  for (const fn of (tabScroll.winListeners.scroll || [])) {
+    fn({});
+  }
+  tabScroll.win.dispatchEvent(new tabScroll.win.Event('pagehide'));
+  await Promise.resolve();
+  const scrollEvents = tabScroll.sent.flatMap(r => r.body.events);
+  const depthEvents = scrollEvents.filter(ev => ev.event_name === 'custom.engagement.scroll');
+  assert.ok(depthEvents.length >= 1);
+  for (const ev of depthEvents) {
+    assert.deepEqual(Object.keys(ev.properties), ['depth_percent']);
+    assert.ok([25, 50, 75, 100].includes(ev.properties.depth_percent));
+  }
+  assert.equal(scrollEvents.filter(ev => ev.event_name === 'custom.engagement.heatmap.point').length, 0);
+  assert.equal(scrollEvents.filter(ev => ev.event_name === 'custom.engagement.heatmap.reach').length, 0);
+
+  const tabHeatWithdraw = makeHarness({
+    consentRevision: 'rev_hw',
+    heatmapsAvailable: 'true',
+    enableHeatmaps: 'true',
+    grantedPurposes: JSON.stringify(['analytics', 'experience_recording'])
+  }, { heatmapPage: heatmapNode });
+  tabHeatWithdraw.sent.length = 0;
+  for (const fn of (tabHeatWithdraw.docListeners.click || [])) {
+    fn({ target: new tabHeatWithdraw.FakeElement(), isTrusted: true, button: 0, clientX: 100, clientY: 100 });
+  }
+  assert.equal(tabHeatWithdraw.win.Signals.withdrawConsent(), true);
+  tabHeatWithdraw.win.dispatchEvent(new tabHeatWithdraw.win.Event('pagehide'));
+  await Promise.resolve();
+  const withdrawEvents = tabHeatWithdraw.sent.flatMap(r => r.body.events);
+  assert.equal(withdrawEvents.filter(ev => ev.event_name === 'custom.engagement.heatmap.point').length, 0);
+  assert.equal(withdrawEvents.filter(ev => ev.event_name === 'custom.engagement.heatmap.reach').length, 0);
+  assert.equal(withdrawEvents.filter(ev => ev.event_name === 'custom.engagement.heatmap_click').length, 0);
+  assert.equal(tabHeatWithdraw.win.Signals.track('custom.after_heat_withdraw', {}), false);
 
   const gpcSuppress = makeHarness({
     enableMarketing: 'true',
@@ -695,6 +762,42 @@ function makeHarness(dataset, opts = {}) {
     gpcSuppressedPurposes: JSON.stringify(['analytics', 'marketing'])
   }, { gpc: true });
   assert.equal(gpcIgnore.win.Signals.track('custom.gpc_ignored', {}), true);
+
+  const tabHeatGpcImplicit = makeHarness({
+    consentRevision: 'rev_hg_i',
+    heatmapsAvailable: 'true',
+    enableHeatmaps: 'true',
+    grantedPurposes: JSON.stringify(['analytics', 'experience_recording'])
+  }, { gpc: true, heatmapPage: heatmapNode });
+  tabHeatGpcImplicit.sent.length = 0;
+  for (const fn of (tabHeatGpcImplicit.docListeners.click || [])) {
+    fn({ target: new tabHeatGpcImplicit.FakeElement(), isTrusted: true, button: 0, clientX: 100, clientY: 100 });
+  }
+  tabHeatGpcImplicit.win.dispatchEvent(new tabHeatGpcImplicit.win.Event('pagehide'));
+  await Promise.resolve();
+  const gpcImplicitEvents = tabHeatGpcImplicit.sent.flatMap(r => r.body.events);
+  assert.equal(gpcImplicitEvents.filter(ev => ev.event_name === 'custom.engagement.heatmap.point').length, 1);
+  assert.ok(gpcImplicitEvents.filter(ev => ev.event_name === 'custom.engagement.heatmap.reach').length >= 1);
+
+  const tabHeatGpcOverride = makeHarness({
+    consentRevision: 'rev_hg_o',
+    heatmapsAvailable: 'true',
+    enableHeatmaps: 'true',
+    gpcMode: 'override_all',
+    gpcSuppressedPurposes: JSON.stringify(['experience_recording']),
+    grantedPurposes: JSON.stringify(['analytics', 'experience_recording'])
+  }, { gpc: true, heatmapPage: heatmapNode });
+  tabHeatGpcOverride.sent.length = 0;
+  tabHeatGpcOverride.win.Signals.updateConsent({ action: 'save', consentRevision: 'rev_hg_o2', purposes: ['analytics', 'experience_recording'] });
+  for (const fn of (tabHeatGpcOverride.docListeners.click || [])) {
+    fn({ target: new tabHeatGpcOverride.FakeElement(), isTrusted: true, button: 0, clientX: 100, clientY: 100 });
+  }
+  tabHeatGpcOverride.win.dispatchEvent(new tabHeatGpcOverride.win.Event('pagehide'));
+  await Promise.resolve();
+  const gpcOverrideHeatEvents = tabHeatGpcOverride.sent.flatMap(r => r.body.events);
+  assert.equal(gpcOverrideHeatEvents.filter(ev => ev.event_name === 'custom.engagement.heatmap.point').length, 0);
+  assert.equal(gpcOverrideHeatEvents.filter(ev => ev.event_name === 'custom.engagement.heatmap.reach').length, 0);
+  assert.equal(gpcOverrideHeatEvents.filter(ev => ev.event_name === 'custom.engagement.heatmap_click').length, 0);
 
   let geoPrompts = 0;
   const disabledChannels = [];
@@ -722,6 +825,8 @@ function makeHarness(dataset, opts = {}) {
   await Promise.resolve();
   assert.equal(geoPrompts, 0);
   const disabledEvents = tabDisabled.sent.flatMap(r => r.body.events);
+  assert.equal(disabledEvents.filter(ev => ev.event_name === 'custom.engagement.heatmap.point').length, 0);
+  assert.equal(disabledEvents.filter(ev => ev.event_name === 'custom.engagement.heatmap.reach').length, 0);
   assert.equal(disabledEvents.filter(ev => ev.event_name === 'custom.engagement.heatmap_click').length, 0);
   assert.equal(disabledEvents.some(ev => ev.external_id !== null), false);
 
@@ -750,7 +855,10 @@ function makeHarness(dataset, opts = {}) {
   tabDisabledSync.win.dispatchEvent(new tabDisabledSync.win.Event('pagehide'));
   await Promise.resolve();
   assert.equal(geoPrompts, 0);
-  assert.equal(tabDisabledSync.sent.flatMap(r => r.body.events).filter(ev => ev.event_name === 'custom.engagement.heatmap_click').length, 0);
+  const disabledSyncEvents = tabDisabledSync.sent.flatMap(r => r.body.events);
+  assert.equal(disabledSyncEvents.filter(ev => ev.event_name === 'custom.engagement.heatmap.point').length, 0);
+  assert.equal(disabledSyncEvents.filter(ev => ev.event_name === 'custom.engagement.heatmap.reach').length, 0);
+  assert.equal(disabledSyncEvents.filter(ev => ev.event_name === 'custom.engagement.heatmap_click').length, 0);
 
   const tabRequiredLocal = makeHarness({
     consentRevision: 'rev_req',

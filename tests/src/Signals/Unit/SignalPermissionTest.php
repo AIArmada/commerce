@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Gate;
 uses(SignalsTestCase::class);
 
 it('exposes canonical signal permission cases', function (): void {
-    expect(SignalPermission::cases())->toHaveCount(8);
+    expect(SignalPermission::cases())->toHaveCount(9);
 
     foreach (SignalPermission::cases() as $case) {
         expect(PermissionKey::isValid($case->value))->toBeTrue()
@@ -26,7 +26,8 @@ it('exposes canonical signal permission cases', function (): void {
         ->and(SignalPermission::DeliverSlack->value)->toBe('signal-report.deliver.slack')
         ->and(SignalPermission::DeliverWebhook->value)->toBe('signal-report.deliver.webhook')
         ->and(SignalPermission::SubjectView->value)->toBe('signal-subject.view')
-        ->and(SignalPermission::DashboardManage->value)->toBe('signal-dashboard.manage');
+        ->and(SignalPermission::DashboardManage->value)->toBe('signal-dashboard.manage')
+        ->and(SignalPermission::HeatmapCapture->value)->toBe('signal-report.heatmap.capture');
 });
 
 it('maps delivery channels to permissions', function (): void {

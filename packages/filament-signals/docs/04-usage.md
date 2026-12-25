@@ -32,10 +32,17 @@ Use the report pages for:
 - goals
 - devices and technology
 - Event Explorer (generic event aggregates, comparisons and exports)
+- Visual Heatmaps (click, rage, dead, scroll reach and approved-element overlays on approved static page snapshots)
 - Visitor and Session Explorers (separate subject-view authorization)
 - custom dashboards
 
-The acquisition, conversion-funnel, content-performance, journey, retention, and Event Explorer pages can preload a compatible `SavedSignalReport`. Event Explorer settings also drive custom dashboard widgets.
+The acquisition, conversion-funnel, content-performance, journey, retention, and Event Explorer pages can preload a compatible `SavedSignalReport`. Event Explorer settings also drive custom dashboard widgets. The Heatmaps page is intentionally a standalone screen rather than a saved `ReportPage`.
+
+## Visual Heatmaps page
+
+The Heatmaps page provides property, exact approved path, layout version, viewport bucket, date range (max 90 days), compatible cohort segment, map type (Clicks, Rage, Dead, Scroll reach, Elements), opacity and effective bin-resolution controls. A ready snapshot is rendered as an approved static background with a transparent Canvas 2D overlay served by an asset-registered script; there are no inline scripts, iframes, CDNs or session-replay surfaces. Accessible tables list bins and approved elements (paginated 25 default, max 100) and scroll-reach bands as percentages of observed views.
+
+Every submitted property, path, version, viewport, segment, snapshot and element page id is revalidated server-side. Capture/refresh controls require `signal-report.heatmap.capture`; capture statuses distinguish pending, missing, failed (with authorized retry), version mismatch, outside retention, unsupported segment, no data and cohort suppression. The background image route is registered inside the authenticated Filament panel and tenant middleware boundary with short-lived signed URLs, exact owner/property checks, live property and current page-policy revalidation, and private no-store headers. Generic Event Explorer, exports/dashboards and alerts exclude experience-recording heatmap events; use this page or `HeatmapRead`.
 
 Saved-report ids, tracked-property ids, and segment ids are sanitized against the current owner scope before the page applies them. Page views are bounded to the page's sanitized date range, and acquisition campaign search uses the attributed campaign for the active attribution model.
 
@@ -128,7 +135,7 @@ Use Custom Dashboards to arrange existing saved Event Explorer reports, choose w
 
 ### Guided analytics and visual reports
 
-Choose a guided report in Event Explorer for acquisition, content, commerce, mobile, performance, engagement, search or geography. Presets are validated AnalyticsQuery specifications, not additional calculators. The technical editor suggests declared event names from the catalog, and the existing saved-report editor remains available for reusable definitions. Descriptions identify observation counts, distinct-group caveats and metric units. The executive dashboard links to scoped reports with the active date/property selection. Funnel bars and the cohort matrix use the exact report values; unobservable retention remains unavailable. Custom dashboards render scalar KPIs, chronological daily trends, privacy-safe click grids or breakdown charts alongside exact values and supported additive comparisons. Missing daily observations are gaps rather than zero. Monetary numeric queries report minor units and retain currency boundaries.
+Choose a guided report in Event Explorer for acquisition, content, commerce, mobile, performance, engagement, search or geography. Presets are validated AnalyticsQuery specifications, not additional calculators. The technical editor suggests declared event names from the catalog, and the existing saved-report editor remains available for reusable definitions. Descriptions identify observation counts, distinct-group caveats and metric units. The executive dashboard links to scoped reports with the active date/property selection. Funnel bars and the cohort matrix use the exact report values; unobservable retention remains unavailable. Custom dashboards render scalar KPIs, chronological daily trends or breakdown charts alongside exact values and supported additive comparisons. Visual heatmaps are not a dashboard widget; they are reported only through the dedicated Heatmaps page and `HeatmapRead`. Missing daily observations are gaps rather than zero. Monetary numeric queries report minor units and retain currency boundaries.
 
 ### Data health and report delivery
 

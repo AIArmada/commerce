@@ -306,18 +306,36 @@ it('handles anonymous browser-event, pageview, identify, geolocation, and heatma
         ->and($session->referrer)->toBeNull()
         ->and($session->utm_source)->toBeNull();
 
-    $heatmap = $this->postJson('/api/signals/collect/browser-batch', [
+    config()->set('signals.integrations.browser.heatmaps.pages', [[
+        'property' => $property->slug,
+        'origin' => 'https://storefront.example',
+        'path' => '/',
+        'page_version' => 'v1',
+    ]]);
+
+    $heatmap = $this->withHeaders(['Origin' => 'https://storefront.example'])->postJson('https://storefront.example/api/signals/collect/browser-batch', [
         'write_key' => $property->write_key,
         'events' => [[
-            'event_name' => 'custom.engagement.heatmap_click',
+            'event_name' => 'custom.engagement.heatmap.point',
             'event_category' => 'engagement',
             'idempotency_key' => 'hm-' . Str::random(8),
             'anonymous_id' => $anonId,
             'session_identifier' => $sessionId,
+            'path' => '/',
             'properties' => [
-                'heatmap_cell' => 12,
-                'viewport_class' => 'desktop',
                 'page_version' => 'v1',
+                'viewport_bucket' => 'desktop',
+                'viewport_width' => 1200,
+                'viewport_height' => 800,
+                'document_width' => 1200,
+                'document_height' => 3000,
+                'scroll_x' => 0,
+                'scroll_y' => 600,
+                'x_bp' => 2500,
+                'y_bp' => 2667,
+                'view_id' => (string) Str::uuid(),
+                'rage' => false,
+                'dead' => false,
             ],
         ]],
     ])->assertAccepted();
