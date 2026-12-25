@@ -95,6 +95,12 @@ These files are intentionally split by concern for easier maintenance. Read and 
 
 # Database Guidelines
 
+## Database Engine
+
+- PostgreSQL is the only supported relational database engine in Commerce-owned code, migrations and tests.
+- Use PostgreSQL-native SQL and remove driver-specific compatibility branches rather than maintaining parallel implementations.
+- Database tests must use isolated disposable PostgreSQL schemas; pure unit tests must not require database initialization.
+
 ## Primary Keys
 
 - Use `uuid('id')->primary()` for primary keys.
@@ -136,7 +142,7 @@ These files are intentionally split by concern for easier maintenance. Read and 
 - Run `php .github/scripts/check-migration-policy.php` (CI also runs its fixtures).
 - Reject foreign-key declarations and referential actions: `rg -ni -- '->\s*(foreign|constrained|cascadeOnDelete|restrictOnDelete|nullOnDelete|noActionOnDelete|onDelete|onUpdate)\s*\(|\bFOREIGN\s+KEY\b' packages/*/database`
 - Ensure no soft deletes slipped in: `rg -n -- "softDeletes\(|SoftDeletes" packages/*/database packages/*/src`
-- Reject plain JSON columns: `rg -n -- "->json\(" packages/*/database`
+- Reject plain JSON columns: `rg -n -- '->json\s*\(' packages/*/database demo/database tests/database`
 
 === .ai/development rules ===
 
@@ -550,7 +556,6 @@ This application is a Laravel application running on PHP 8.6. Always use the API
 
 Before relying on a package's API, confirm its installed version:
 - PHP packages: run `composer show --direct` to list direct dependencies with versions, or `composer show <vendor/package>` for a single package.
-- JS packages: check `package.json` for the installed versions.
 
 ## Conventions
 
@@ -567,10 +572,6 @@ Before relying on a package's API, confirm its installed version:
 - Stick to existing directory structure; don't create new base folders without approval.
 - Do not change the application's dependencies without approval.
 
-## Frontend Bundling
-
-- If a frontend change doesn't show in the UI or you get a "Unable to locate file in Vite manifest" error, run `npm run build` or ask the user to run `npm run dev`.
-
 ## Documentation Files
 
 - You must only create documentation files if explicitly requested by the user.
@@ -585,15 +586,15 @@ Before relying on a package's API, confirm its installed version:
 
 ## Artisan
 
-- Run Artisan commands directly via the command line (e.g., `php artisan route:list`). Use `php artisan list` to discover available commands and `php artisan [command] --help` to check parameters.
-- Inspect routes with `php artisan route:list`. Filter with: `--method=GET`, `--name=users`, `--path=api`, `--except-vendor`, `--only-vendor`.
-- Read configuration values using dot notation: `php artisan config:show app.name`, `php artisan config:show database.default`. Or read config files directly from the `config/` directory.
+- Run Artisan commands directly via the command line (e.g., `php vendor/bin/testbench route:list`). Use `php vendor/bin/testbench list` to discover available commands and `php vendor/bin/testbench [command] --help` to check parameters.
+- Inspect routes with `php vendor/bin/testbench route:list`. Filter with: `--method=GET`, `--name=users`, `--path=api`, `--except-vendor`, `--only-vendor`.
+- Read configuration values using dot notation: `php vendor/bin/testbench config:show app.name`, `php vendor/bin/testbench config:show database.default`. Or read config files directly from the `config/` directory.
 
 ## Tinker
 
-- Execute PHP in app context for debugging and testing code. Do not create models without user approval, prefer tests with factories instead. Prefer existing Artisan commands over custom tinker code.
-- Always use single quotes to prevent shell expansion: `php artisan tinker --execute 'Your::code();'`
-  - Double quotes for PHP strings inside: `php artisan tinker --execute 'User::where("active", true)->count();'`
+- Execute PHP in app context for debugging and testing code. Do not create models without user approval, prefer tests instead. Prefer existing Artisan commands over custom tinker code.
+- Always use single quotes to prevent shell expansion: `php vendor/bin/testbench tinker --execute 'Your::code();'`
+  - Double quotes for PHP strings inside: `php vendor/bin/testbench tinker --execute 'User::where("active", true)->count();'`
 
 === php rules ===
 
