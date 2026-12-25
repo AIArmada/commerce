@@ -2,14 +2,13 @@
 paths:
   - packages/**
   - tests/**
-  - demo/**
   - verify/**
 ---
 
 # Verification, Hygiene & Anti-Slop Governance
 
 ## Verification
-- Read the root Dune development skill for package architecture and run `vendor/bin/dune doctor`, `vendor/bin/dune diagnose --json` and the relevant canonical Dune checks. Review actual findings; do not suppress them or treat unknowns as proven violations. The demo is outside Dune governance.
+- Read the root Dune development skill for package architecture and run `vendor/bin/dune doctor`, `vendor/bin/dune diagnose --json` and the relevant canonical Dune checks. Review actual findings; do not suppress them or treat unknowns as proven violations.
 - Run scoped Pint and Rector checks, `composer test:phpstan` (Level 8 with only `missingType.generics` ignored), and affected Pest tests. Run the full CI suite for cross-package structural changes.
 - Test observable behavior: HTTP responses, persisted state, authorization and tenant isolation, rollback, idempotency and concurrency where relevant.
 - Verify native Laravel route and configuration caches on structural changes when applicable. Use Boost diagnostics when available, and refresh guidelines with `php artisan commerce:boost-update` followed by `vendor/bin/dune sync` for development installs.

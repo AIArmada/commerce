@@ -285,10 +285,14 @@ final class AffiliateForm
     {
         /** @var array<int, BackedEnum> $cases */
         $cases = $enum::cases();
+        $options = [];
 
-        return collect($cases)
-            ->mapWithKeys(static fn ($case): array => [$case->value => method_exists($case, 'label') ? $case->label() : ucfirst((string) $case->value)])
-            ->toArray();
+        foreach ($cases as $case) {
+            $label = method_exists($case, 'label') ? $case->label() : null;
+            $options[(string) $case->value] = is_string($label) ? $label : ucfirst((string) $case->value);
+        }
+
+        return $options;
     }
 
     private static function hasNonCommercialPurpose(?Affiliate $affiliate): bool

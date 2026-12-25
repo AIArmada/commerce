@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 function migrationPolicyPath(string $path): bool
 {
-    return preg_match('~^(?:packages/[^/]+/(?:database/migrations|src/(?:Features/[^/]+/)?Database/Migrations)|(?:demo|tests)/database/migrations)/.+\.php(?:\.stub)?$~D', $path) === 1;
+    return preg_match('~^(?:packages/[^/]+/(?:database/migrations|src/(?:Features/[^/]+/)?Database/Migrations)|tests/database/migrations)/.+\.php(?:\.stub)?$~D', $path) === 1;
 }
 
 function runtimePolicyPath(string $path): bool
@@ -22,7 +22,7 @@ function runtimePolicyViolations(string $source): array
         }
 
         $parts = explode('\\', $token[1]);
-        if (strtolower((string) end($parts)) === 'softdeletes') {
+        if (mb_strtolower((string) end($parts)) === 'softdeletes') {
             $violations[] = ['line' => $token[2], 'rule' => 'runtime.soft-delete', 'message' => 'Do not reference the Eloquent SoftDeletes trait in package source.'];
         }
     }
@@ -39,10 +39,10 @@ function literalMigrationSql(array $tokens, int $index): ?string
 
     if ($token[0] === T_CONSTANT_ENCAPSED_STRING) {
         $literal = $token[1];
-        $value = substr($literal, 1, -1);
+        $value = mb_substr($literal, 1, -1);
 
         return $literal[0] === "'"
-            ? str_replace(["\\\\", "\\'"], ["\\", "'"], $value)
+            ? str_replace(['\\\\', "\\'"], ['\\', "'"], $value)
             : stripcslashes($value);
     }
 
@@ -83,7 +83,7 @@ function migrationPolicyViolations(string $path, string $source): array
 {
     $tokens = array_values(array_filter(
         token_get_all($source),
-        static fn (array|string $token): bool => ! is_array($token) || ! in_array($token[0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true),
+        static fn (array | string $token): bool => ! is_array($token) || ! in_array($token[0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true),
     ));
     $package = str_starts_with($path, 'packages/');
     $foreignMethods = ['foreign', 'constrained', 'references', 'ondelete', 'onupdate', 'cascadeondelete', 'cascadeonupdate', 'restrictondelete', 'restrictonupdate', 'nullondelete', 'nullonupdate', 'noactionondelete', 'noactiononupdate'];
@@ -112,7 +112,7 @@ function migrationPolicyViolations(string $path, string $source): array
             continue;
         }
 
-        $name = strtolower($method[1]);
+        $name = mb_strtolower($method[1]);
         $line = $method[2];
 
         if ($name === 'json') {
@@ -153,7 +153,7 @@ function migrationPolicyViolations(string $path, string $source): array
 function checkMigrationPolicy(string $root): int
 {
     $process = proc_open(
-        ['git', '-C', $root, 'ls-files', '-z', '--', 'packages', 'demo/database', 'tests/database'],
+        ['git', '-C', $root, 'ls-files', '-z', '--', 'packages', 'tests/database'],
         [1 => ['pipe', 'w'], 2 => STDERR],
         $pipes,
     );

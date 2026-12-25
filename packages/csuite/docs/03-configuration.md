@@ -45,7 +45,7 @@ JNT_PASSWORD=your-password
 | `JNT_PRIVATE_KEY` | Your J&T private key | - |
 | `JNT_CUSTOMER_CODE` | Your customer code | - |
 | `JNT_PASSWORD` | Your J&T API password | - |
-| `JNT_BASE_URL_TESTING` | Testing API endpoint override | Demo endpoint |
+| `JNT_BASE_URL_TESTING` | Testing API endpoint override | Testing endpoint |
 | `JNT_BASE_URL_PRODUCTION` | Production API endpoint override | Production endpoint |
 
 ### Database

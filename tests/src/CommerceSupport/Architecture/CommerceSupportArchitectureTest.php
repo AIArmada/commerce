@@ -140,9 +140,6 @@ it('keeps runtime database code free of unsupported database dialects', function
         ...(glob("{$repositoryPath}/packages/*/database", GLOB_ONLYDIR) ?: []),
         ...(glob("{$repositoryPath}/packages/*/resources", GLOB_ONLYDIR) ?: []),
         "{$repositoryPath}/stubs",
-        "{$repositoryPath}/demo/app",
-        "{$repositoryPath}/demo/config",
-        "{$repositoryPath}/demo/database",
     ];
     $patterns = [
         '/\b(?:pdo_mysql|pdo_sqlite|pdo_sqlsrv|mysql|mariadb|sqlite|sqlsrv|sqlserver)\b/i',

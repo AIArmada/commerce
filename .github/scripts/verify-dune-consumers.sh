@@ -199,20 +199,20 @@ PHP
 require "vendor/autoload.php"; $mode = getenv("CONSUMER_MODE"); if (!class_exists(AIArmada\CommerceSupport\SupportServiceProvider::class) || Composer\InstalledVersions::isInstalled("aiarmada/dune") !== in_array($mode, ["dune", "both"], true) || Composer\InstalledVersions::isInstalled("laravel/boost") !== in_array($mode, ["boost", "both"], true)) { exit(1); }
 PHP
     test -z "$(find vendor/aiarmada/commerce-support/resources/boost -iname 'laravel-dune*' -o -iname 'dune-development')"
+    if [[ "$mode" == boost || "$mode" == both ]]; then
+      php artisan boost:install --guidelines --skills --no-interaction
+      php artisan boost:update --no-interaction
+      grep -q 'Commerce Support' AGENTS.md
+    fi
     if [[ "$mode" == dune || "$mode" == both ]]; then
       vendor/bin/dune install --dry-run
       vendor/bin/dune install
       vendor/bin/dune doctor
       test -f .agents/skills/dune-development/SKILL.md
     fi
-    if [[ "$mode" == boost || "$mode" == both ]]; then
-      php artisan boost:install --guidelines --skills --no-interaction
-      php artisan boost:update --no-interaction
-      if [[ "$mode" == both ]]; then
-        vendor/bin/dune sync
-        vendor/bin/dune doctor
-      fi
-      grep -q 'Commerce Support' AGENTS.md
+    if [[ "$mode" == both ]]; then
+      vendor/bin/dune sync
+      vendor/bin/dune doctor
     fi
     if [[ "$mode" == both ]]; then
       rm -rf vendor

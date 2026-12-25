@@ -403,23 +403,6 @@ it('reports admin access from the configured ability', function (): void {
 });
 ```
 
-## Real Chrome smoke test
-
-`demo/tests/chrome/affiliate-surfaces.mjs` proves the surfaces in real Chrome via
-Puppeteer: login, offers table, offer Legs tab + reverse/adjust, site token
-rotation, statements list, and postback settings. Deterministic `CHROME-*`
-fixtures come from `demo/database/seeders/ChromeSmokeSeeder.php`.
-
-```bash
-# From demo/, against a migrated + served app:
-npm run chrome:affiliates
-BASE_URL=http://127.0.0.1:8000 npm run chrome:affiliates
-node tests/chrome/affiliate-surfaces.mjs --no-seed
-```
-
-Screenshots land in `demo/tests/chrome/screenshots/` (gitignored). The script
-exits non-zero with the failing check names.
-
 ## Tips
 
 ```php
