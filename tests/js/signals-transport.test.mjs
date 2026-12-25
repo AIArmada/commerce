@@ -153,6 +153,7 @@ function createTrackerEnvironment(config = {}) {
             consentRevision: 'revision-1',
             grantedPurposes: JSON.stringify(config.grantedPurposes ?? ['analytics', 'marketing', 'experience_recording', 'identity_linkage']),
             analyticsBaseline: config.analyticsBaseline === true ? 'true' : 'false',
+            heatmapBaseline: config.heatmapBaseline === true ? 'true' : 'false',
             heatmapsAvailable: config.heatmapsAvailable === false ? 'false' : 'true',
             identifyAvailable: config.identifyAvailable === false ? 'false' : 'true',
             anonymousId: 'anonymous-1',
@@ -850,7 +851,11 @@ test('tracker emits one canonical scroll stream alongside visual heatmap reach e
     ]);
     assert.equal(attributedEvents.filter(event => event.event_name === 'custom.engagement.heatmap_scroll').length, 0);
     assert.equal(attributedEvents.filter(event => event.event_name === 'custom.engagement.heatmap_click').length, 0);
-    assert.ok(attributedEvents.some(event => event.event_name === 'custom.engagement.heatmap.reach' && event.properties.page_version === 'home-v1'));
+    const attributedReach = attributedEvents.find(event => event.event_name === 'custom.engagement.heatmap.reach');
+    assert.ok(attributedReach);
+    assert.equal(attributedReach.anonymous_id, 'anonymous-1');
+    assert.equal(attributedReach.session_identifier, 'session-1');
+    assert.equal(attributedReach.properties.page_version, 'home-v1');
     assert.equal(attributed.getHeatmapQueries(), 1);
     assert.equal(attributed.windowEmitter.count('scroll', 'onScroll'), 1);
 
@@ -925,6 +930,49 @@ test('tracker suppresses visual heatmaps when GPC policy suppresses experience_r
     granted.runRafs();
     const grantedEvents = await flushedTrackerEvents(granted);
     assert.ok(grantedEvents.some(event => event.event_name === 'custom.engagement.heatmap.reach'));
+});
+
+test('tracker preserves exempt heatmaps across unrelated consent updates and activates required heatmaps after a grant', async () => {
+    const exemptHeatmaps = createTrackerEnvironment({ heatmapBaseline: true });
+    exemptHeatmaps.windowEmitter.emit('signals:consent-granted', {
+        detail: {
+            consentRevision: 'revision-2',
+            purposes: ['analytics', 'marketing'],
+            anonymousId: 'anonymous-1',
+            sessionId: 'session-1',
+            sessionStartedAt: '2026-01-01T00:00:00.000Z',
+        },
+    });
+    exemptHeatmaps.window.scrollY = 200;
+    exemptHeatmaps.windowEmitter.emit('scroll');
+    exemptHeatmaps.runRafs();
+    const exemptEvents = await flushedTrackerEvents(exemptHeatmaps);
+    assert.ok(exemptEvents.some(event => event.event_name === 'custom.engagement.heatmap.reach'));
+
+    const requiredHeatmaps = createTrackerEnvironment({
+        analyticsBaseline: true,
+        heatmapBaseline: false,
+        dataset: {
+            enableHeatmaps: 'false',
+            grantedPurposes: JSON.stringify(['analytics']),
+        },
+    });
+    requiredHeatmaps.windowEmitter.emit('signals:consent-granted', {
+        detail: {
+            consentRevision: 'revision-2',
+            purposes: ['analytics', 'experience_recording'],
+            anonymousId: 'anonymous-1',
+            sessionId: 'session-1',
+            sessionStartedAt: '2026-01-01T00:00:00.000Z',
+        },
+    });
+    requiredHeatmaps.window.scrollY = 200;
+    requiredHeatmaps.windowEmitter.emit('scroll');
+    requiredHeatmaps.runRafs();
+    const requiredEvents = await flushedTrackerEvents(requiredHeatmaps);
+    assert.ok(requiredEvents.some(event => event.event_name === 'custom.engagement.heatmap.reach'));
+    assert.equal(requiredEvents.find(event => event.event_name === 'custom.engagement.heatmap.reach').anonymous_id, 'anonymous-1');
+    assert.equal(requiredEvents.find(event => event.event_name === 'custom.engagement.heatmap.reach').session_identifier, 'session-1');
 });
 
 test('tracker suppresses duplicate outbound events while preserving downloads and ordinary external links', async () => {

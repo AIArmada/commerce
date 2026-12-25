@@ -181,7 +181,9 @@ it('skips prior non-heartbeat session probe on heartbeat-only chunks', function 
 
     $priorProbeQueries = [];
     DB::listen(static function ($query) use (&$priorProbeQueries): void {
-        if (str_contains($query->sql, "event_name <> 'custom.engagement.active'")) {
+        if (str_contains($query->sql, 'signal_session_id')
+            && str_contains($query->sql, 'event_name')
+            && str_contains(mb_strtolower($query->sql), 'not in')) {
             $priorProbeQueries[] = $query->sql;
         }
     });

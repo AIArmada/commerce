@@ -23,10 +23,13 @@ use AIArmada\Signals\Features\Reporting\Api\SegmentOptions;
 use BackedEnum;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
+use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Filament\Panel;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\URL as UrlFacade;
 use InvalidArgumentException;
@@ -359,10 +362,28 @@ final class Heatmaps extends Page
             return null;
         }
 
+        $panel = Filament::getCurrentOrDefaultPanel();
+
+        if (! $panel instanceof Panel) {
+            return null;
+        }
+
+        $parameters = ['snapshot' => $verified->id, 'property' => $verified->propertyId];
+
+        if ($panel->hasTenancy()) {
+            $tenant = Filament::getTenant();
+
+            if (! $tenant instanceof Model) {
+                return null;
+            }
+
+            $parameters = ['tenant' => $tenant, ...$parameters];
+        }
+
         return UrlFacade::temporarySignedRoute(
-            'filament-signals.heatmap-snapshot',
+            $panel->generateRouteName('filament-signals.heatmap-snapshot'),
             CarbonImmutable::now()->addMinutes(5),
-            ['snapshot' => $verified->id, 'property' => $verified->propertyId],
+            $parameters,
         );
     }
 

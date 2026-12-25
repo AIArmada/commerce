@@ -51,7 +51,7 @@ it('serves ready snapshot images through short-lived signed authenticated panel 
         'size_bytes' => mb_strlen($contents, '8bit'),
     ])->save();
 
-    $routeName = 'filament-signals.heatmap-snapshot';
+    $routeName = 'filament.signals-test.filament-signals.heatmap-snapshot';
 
     $snapshotRoute = Route::getRoutes()->getByName($routeName);
 

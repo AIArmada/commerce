@@ -74,6 +74,8 @@ it('renders visual click heatmaps with controls, snapshot image, element breakdo
     $this->get($url)->assertOk()
         ->assertSee('Visual Heatmaps')
         ->assertSee('Cohort minimum')
+        ->assertSee('distinct eligible subjects')
+        ->assertDontSee('distinct consenting subjects')
         ->assertSee('Sampling')
         ->assertSee('Effective resolution')
         ->assertSee('hero-explore-collection')
@@ -152,6 +154,8 @@ it('shows scroll-reach bands with complementary suppression and clear version-mi
 
     $this->get($url)->assertOk()
         ->assertSee('Scroll reach')
+        ->assertSee('per eligible subject and view')
+        ->assertDontSee('consent-backed subject')
         ->assertSee('Not shown')
         ->assertSee('Observed views')
         ->assertSee('signals-heatmap-overlay', false)

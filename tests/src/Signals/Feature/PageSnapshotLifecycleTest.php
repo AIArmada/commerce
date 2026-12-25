@@ -632,3 +632,23 @@ it('keeps failed snapshot metadata for cleanup retry when storage deletion fails
         ->and($row->disk)->toBeNull()
         ->and($inner->allPaths('snapshots'))->toBe([]);
 });
+
+it('does not expire a freshly requested refresh of an old ready snapshot', function (): void {
+    Queue::fake();
+    $storage = new InMemoryPageSnapshotStorage;
+    [$property, $row] = pageSnapshotReadyRow('snapshot-fresh-refresh', $storage);
+    $oldCapturedAt = CarbonImmutable::now()->subDays(120)->startOfSecond();
+    SignalPageSnapshot::query()->whereKey($row->id)->update(['captured_at' => $oldCapturedAt]);
+
+    $refreshed = app(PageSnapshotAdministration::class)->request($property->id, '/', 'home-v1', HeatmapViewport::Desktop, force: true);
+    $pending = SignalPageSnapshot::query()->findOrFail($refreshed->id);
+
+    expect($pending->status)->toBe(PageSnapshotStatus::Pending)
+        ->and($pending->captured_at?->lessThan(CarbonImmutable::now()->subDays(90)))->toBeTrue()
+        ->and($pending->requested_at->greaterThan(CarbonImmutable::now()->subMinute()))->toBeTrue();
+
+    $expired = app(CleanUpPageSnapshots::class)->expireProperty($property, CarbonImmutable::now()->subDays(90));
+
+    expect($expired)->toBe(0)
+        ->and(SignalPageSnapshot::query()->findOrFail($row->id)->status)->toBe(PageSnapshotStatus::Pending);
+});

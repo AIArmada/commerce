@@ -30,6 +30,7 @@ it('does not register a global heatmap snapshot route', function (): void {
     app()->register(FilamentSignalsServiceProvider::class);
 
     expect(Route::getRoutes()->getByName('filament-signals.heatmap-snapshot'))->toBeNull()
+        ->and(Route::getRoutes()->getByName('filament.signals-test.filament-signals.heatmap-snapshot'))->toBeNull()
         ->and(file_exists(__DIR__ . '/../../../../packages/filament-signals/routes/web.php'))->toBeFalse();
 });
 
