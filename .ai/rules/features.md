@@ -1,12 +1,11 @@
 ---
 paths:
   - packages/**
-  - demo/app/Features/**
 ---
 
 # Features
 
-For Commerce packages, use the root Dune development skill and its canonical ownership and boundary rules. The demo remains independently governed by Commerce.
+For Commerce packages, use the root Dune development skill and its canonical ownership and boundary rules.
 
 ## Ownership and Laravel Composition
 - Declare owned resources in each feature's schema 1 `feature.json` `owns` list. Declare deliberate public exports using exact relative paths where appropriate. Metadata is for development tooling only.

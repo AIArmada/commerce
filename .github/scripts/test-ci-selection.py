@@ -26,7 +26,7 @@ class SelectionTest(unittest.TestCase):
         self.original = Path.cwd()
         self.temp = tempfile.TemporaryDirectory()
         os.chdir(self.temp.name)
-        Path("pint.json").write_text(json.dumps({"notPath": ["demo", "docs", "resources/boost", "vendor"]}))
+        Path("pint.json").write_text(json.dumps({"notPath": ["docs", "resources/boost", "vendor"]}))
         self.add("vouchers", ["Vouchers"])
         self.add("filament-authz", ["FilamentAuthz", "FilamentAuthzScoped"])
         self.add("base", ["Base"])

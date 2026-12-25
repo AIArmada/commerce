@@ -36,10 +36,9 @@ it('adds nullable morph IDs using Laravel default morph key types', function ():
     }
 });
 
-it('defines JSONB columns in package, demo and test migrations and published stubs', function (): void {
+it('defines JSONB columns in package and test migrations and published stubs', function (): void {
     $files = array_merge(
         glob(helpersAndMigrationStubsRepoPath('packages/*/database/migrations/*.{php,stub}'), GLOB_BRACE) ?: [],
-        glob(helpersAndMigrationStubsRepoPath('demo/database/migrations/*.php')) ?: [],
         glob(helpersAndMigrationStubsRepoPath('tests/database/migrations/*.php')) ?: [],
         glob(helpersAndMigrationStubsRepoPath('tests/database/migrations/*/*.php')) ?: [],
     );

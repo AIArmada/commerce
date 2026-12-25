@@ -33,27 +33,6 @@ function monorepoAuthzPackageFiles(string $relativeDirectory): array
     return $files;
 }
 
-/**
- * @return list<string>
- */
-function monorepoAuthzDemoFiles(): array
-{
-    $root = monorepoAuthzRepositoryPath();
-    $files = [];
-
-    foreach (['app', 'config', 'database'] as $relativeDirectory) {
-        $directory = "{$root}/demo/{$relativeDirectory}";
-
-        if (is_dir($directory)) {
-            foreach ((new Filesystem)->allFiles($directory) as $file) {
-                $files[] = $file->getPathname();
-            }
-        }
-    }
-
-    return $files;
-}
-
 it('registers only canonical permission keys in the catalog', function (): void {
     $catalog = app(PermissionCatalog::class);
     $names = $catalog->allPermissionNames();
@@ -125,10 +104,10 @@ it('registers only canonical literal capability keys in package source', functio
     expect($checked)->toBeGreaterThanOrEqual(2);
 });
 
-it('keeps FilamentPermission out of package and demo source', function (): void {
+it('keeps FilamentPermission out of package source', function (): void {
     $violations = [];
 
-    foreach ([...monorepoAuthzPackageFiles('src'), ...monorepoAuthzPackageFiles('config'), ...monorepoAuthzDemoFiles()] as $path) {
+    foreach ([...monorepoAuthzPackageFiles('src'), ...monorepoAuthzPackageFiles('config')] as $path) {
         if (str_contains((string) file_get_contents($path), 'FilamentPermission')) {
             $violations[] = $path;
         }
@@ -153,7 +132,7 @@ it('keeps permission checks out of model policies', function (): void {
     expect($violations)->toBe([]);
 });
 
-it('keeps legacy permission-key configuration out of packages and demo', function (): void {
+it('keeps legacy permission-key configuration out of packages', function (): void {
     $needles = [
         'authz.permissions.separator',
         'authz.permissions.case',
@@ -166,7 +145,7 @@ it('keeps legacy permission-key configuration out of packages and demo', functio
     ];
     $violations = [];
 
-    foreach ([...monorepoAuthzPackageFiles('src'), ...monorepoAuthzPackageFiles('config'), ...monorepoAuthzDemoFiles()] as $path) {
+    foreach ([...monorepoAuthzPackageFiles('src'), ...monorepoAuthzPackageFiles('config')] as $path) {
         $contents = (string) file_get_contents($path);
 
         foreach ($needles as $needle) {

@@ -1,12 +1,11 @@
 ---
 paths:
   - packages/*/src/Drivers/**
-  - demo/app/Host/**
 ---
 
 # Host & External Boundaries
 
-> **Monorepo root:** Applies to package drivers under `packages/*/src/Drivers/**` (implementing package `Contracts/`) and external host integrations under `demo/app/Host/**`.
+> **Monorepo root:** Applies to package drivers under `packages/*/src/Drivers/**` (implementing package `Contracts/`).
 
 ## Keep Privileged Runtime & SDKs in the Box
 - All third-party HTTP/SDK integrations (Stripe, LLM providers, mail/SMS APIs, webhooks), filesystem gateways, and OS/process execution (`Process::run`) live in `app/Host/<Integration>/`.

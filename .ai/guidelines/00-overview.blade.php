@@ -21,7 +21,6 @@ These files are intentionally split by concern for easier maintenance. Read and 
 - `test` — test execution, parallelism, coverage.
 
 - Dune architecture guidance is provided by the root `aiarmada/dune` development dependency. Read `.agents/skills/dune-development/SKILL.md`; run `vendor/bin/dune rules`, `vendor/bin/dune inventory`, and `vendor/bin/dune doctor`. Commerce Support does not distribute Dune.
-- The `demo/` application is outside Dune governance. Use Commerce's existing independent demo checks.
 - For package work, follow the Commerce model, database, and owner-scoping policies. Refresh Commerce Boost guidelines with `php artisan commerce:boost-update`, then `vendor/bin/dune sync`; refresh the project rules index using `php artisan commerce:boost-index-rules`.
 
 ## Rule Hierarchy

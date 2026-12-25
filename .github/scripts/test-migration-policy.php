@@ -5,7 +5,7 @@ declare(strict_types=1);
 require __DIR__ . '/check-migration-policy.php';
 
 $package = 'packages/cart/database/migrations/create_cart.php';
-$demo = 'demo/database/migrations/create_users.php';
+$tests = 'tests/database/migrations/create_users.php';
 $cases = [
     [$package, '<?php $table->json("a");', ['migration.jsonb:1']],
     [$package, "<?php\n\$table->\n /* comment */ JSON ('a');", ['migration.jsonb:3']],
@@ -31,8 +31,8 @@ $cases = [
     ['packages/chip/database/migrations/another_table.php', '<?php $table->timestampTz("deleted_at")->nullable();', ['migration.soft-delete:1']],
     [$package, '<?php $table->timestampTz("archived_at")->nullable();', []],
     [$package, '<?php $table->string("deleted_at_reason");', []],
-    [$demo, '<?php $table->foreignId("user_id")->constrained(); $table->softDeletes();', []],
-    [$demo, '<?php $table->json("settings");', ['migration.jsonb:1']],
+    [$tests, '<?php $table->foreignId("user_id")->constrained(); $table->softDeletes();', []],
+    [$tests, '<?php $table->json("settings");', ['migration.jsonb:1']],
     [$package, '<?php DB::statement("ALTER TABLE lines ADD CONSTRAINT lines_order_fk FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE");', ['migration.foreign-key:1']],
     [$package, '<?php DB::unprepared("CREATE TABLE lines (order_id uuid REFERENCES public.orders(id))");', ['migration.foreign-key:1']],
     [$package, '<?php DB::statement("ALTER TABLE lines ADD COLUMN order_id uuid REFERENCES orders");', ['migration.foreign-key:1']],
@@ -46,7 +46,7 @@ $cases = [
     [$package, '<?php DB::unprepared("CREATE INDEX idx ON lines (order_id); ALTER TABLE lines ADD FOREIGN KEY (order_id) REFERENCES orders(id)");', ['migration.foreign-key:1']],
     [$package, '<?php DB::unprepared("CREATE TABLE lines (note text); SELECT * FROM references_table");', []],
     [$package, '<?php DB::unprepared("SELECT * FROM references_table; CREATE TABLE lines (order_id uuid REFERENCES orders(id))");', ['migration.foreign-key:1']],
-    [$demo, '<?php DB::statement("CREATE TABLE lines (order_id uuid REFERENCES orders(id))");', []],
+    [$tests, '<?php DB::statement("CREATE TABLE lines (order_id uuid REFERENCES orders(id))");', []],
 ];
 
 foreach ($cases as [$path, $source, $expected]) {
@@ -59,7 +59,7 @@ foreach ($cases as [$path, $source, $expected]) {
 $paths = [
     $package => true,
     'packages/commerce-support/database/migrations/create_table.php.stub' => true,
-    $demo => true,
+    $tests => true,
     'tests/database/migrations/cart/create_cart.php' => true,
     'packages/addressing/src/Database/Migrations/SpatialSchema.php' => true,
     'packages/cart/src/Features/Checkout/Database/Migrations/CreateCheckout.php' => true,

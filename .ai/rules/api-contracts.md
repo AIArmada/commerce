@@ -5,16 +5,14 @@ paths:
   - packages/*/src/Data/**
   - packages/*/src/DTOs/**
   - packages/*/src/Api/**
-  - demo/app/Features/*/Api/**
-  - demo/app/Shared/Contracts/**
 ---
 
 # Public API & Shared Contracts
 
-> **Monorepo root:** Applies to package contract/DTO/API surfaces under `packages/*/src/{Contracts,Data,DTOs,Api}` as well as `demo/app/Features/*/Api/**` and `demo/app/Shared/Contracts/**`.
+> **Monorepo root:** Applies to package contract/DTO/API surfaces under `packages/*/src/{Contracts,Data,DTOs,Api}`.
 
 ## Pure Immutable Boundary Shapes
-- All classes in `app/Features/*/Api/**` and `app/Shared/Contracts/**` must be `interface`, `enum`, or `final readonly class` value objects / DTOs.
+- All classes in package contract/DTO/API surfaces (`Contracts`, `Data`, `DTOs`, `Api`) must be `interface`, `enum`, or `final readonly class` value objects / DTOs.
 - NEVER expose Eloquent `Model`, `Builder`, `Collection`, `Request`, `Response`, or any `Illuminate\*` runtime type in public signatures or DTO properties. Use scalar/branded IDs, backed enums, `CarbonImmutable`, or immutable DTOs.
 
 ## Parse Once at the Boundary
