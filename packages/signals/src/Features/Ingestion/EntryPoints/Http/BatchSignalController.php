@@ -49,6 +49,7 @@ final readonly class BatchSignalController
         $property = $trusted ? $this->validator->resolveTrustedProperty($key) : $this->validator->resolveTrackedProperty($request, $key);
         $receipts = [];
         $payloads = [];
+        $rejections = [];
 
         foreach ($events as $index => $event) {
             try {
@@ -65,7 +66,9 @@ final readonly class BatchSignalController
                 $payloads[$index] = $trusted
                     ? SignalEventInput::trusted($event)->toEventPayload()
                     : SignalEventInput::browser($event, deferred: true);
-            } catch (ValidationException | InvalidArgumentException) {
+            } catch (ValidationException | InvalidArgumentException $exception) {
+                $reason = $this->rejectionReason($exception);
+                $rejections[$index] = $reason;
                 $receipts[$index] = ['index' => $index, 'status' => 'rejected', 'code' => 'invalid_event'];
             }
         }
@@ -89,9 +92,27 @@ final readonly class BatchSignalController
         Log::info('signals.ingestion.batch', [
             'property_id' => $property->id, 'source' => $trusted ? 'trusted' : 'browser',
             'accepted' => count($receipts) - $rejected - $duplicates, 'rejected' => $rejected, 'duplicates' => $duplicates,
+            'rejection_reasons' => array_slice(array_values(array_unique($rejections)), 0, 5),
             'elapsed_ms' => (hrtime(true) - $startedAt) / 1000000,
         ]);
 
         return response()->json(['receipts' => $receipts], 202);
+    }
+
+    private function rejectionReason(ValidationException | InvalidArgumentException $exception): string
+    {
+        $reason = $exception->getMessage();
+
+        if ($exception instanceof ValidationException) {
+            foreach ($exception->errors() as $messages) {
+                foreach ((array) $messages as $message) {
+                    $reason = (string) $message;
+
+                    break 2;
+                }
+            }
+        }
+
+        return mb_substr(mb_trim($reason), 0, 200);
     }
 }

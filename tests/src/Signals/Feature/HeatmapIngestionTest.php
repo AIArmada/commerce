@@ -22,6 +22,7 @@ use AIArmada\Signals\Features\Reporting\Models\SignalProjectionWork;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -511,4 +512,27 @@ it('keeps bounced sessions bounced when consent-exempt spatial observations refe
     expect(app(ProcessSignalInbox::class)->run()['processed'])->toBe(1);
 
     expect(SignalSession::query()->where('tracked_property_id', $inboxProperty->id)->where('session_identifier', 'bounce-inbox-session')->sole()->bounced_at)->not->toBeNull();
+});
+
+it('logs the rejection reason for rejected heatmap batch events', function (): void {
+    Log::spy();
+    $property = heatmapIngestionProperty('heatmap-ingestion-reason');
+    heatmapIngestionConfigurePage($property);
+    $token = heatmapIngestionGrant($property, 'reason-subject');
+    $event = [...heatmapIngestionEvent(), 'consent_token' => $token, 'idempotency_key' => 'reason-bad-origin'];
+
+    $response = $this->withHeaders(['Origin' => 'https://evil.example'])
+        ->postJson('https://storefront.example/api/signals/collect/browser-batch', [
+            'write_key' => $property->write_key,
+            'events' => [$event],
+        ])->assertAccepted();
+
+    expect($response->json('receipts.0.status'))->toBe('rejected')
+        ->and($response->json('receipts.0.code'))->toBe('invalid_event');
+
+    Log::shouldHaveReceived('info')->withArgs(function (string $message, array $context): bool {
+        return $message === 'signals.ingestion.batch'
+            && ($context['rejected'] ?? 0) === 1
+            && in_array('Heatmap observation origin does not match the approved origin.', $context['rejection_reasons'] ?? [], true);
+    })->once();
 });
