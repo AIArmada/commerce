@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages;
 
+use AIArmada\FilamentSignals\Platform\SignalsNavigation;
 use AIArmada\Signals\Features\Ingestion\Api\ContentPerformanceReportRead;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
@@ -21,6 +22,8 @@ final class ContentPerformanceReport extends ReportPage implements HasTable
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedDocumentChartBar;
 
     protected static ?string $navigationLabel = 'Content Performance';
+
+    protected static ?string $navigationParentItem = SignalsNavigation::BEHAVIOR;
 
     protected static ?string $title = 'Content Performance';
 

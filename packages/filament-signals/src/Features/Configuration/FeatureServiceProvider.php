@@ -22,6 +22,7 @@ final class FeatureServiceProvider extends ServiceProvider
     {
         $this->app->tag(Extensions\AdminPanelContribution::class, AdminPanelContribution::class);
 
+        $this->app->bind(Api\SignalGoalResourceAccess::class, Queries\SignalGoalResourceAuthorization::class);
         $this->app->bind(Api\TrackedPropertyResourceAccess::class, Queries\TrackedPropertyResourceAuthorization::class);
     }
 

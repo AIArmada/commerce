@@ -7,6 +7,7 @@ namespace AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\R
 use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\SignalSegmentResource\Pages;
 use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\SignalSegmentResource\Schemas\SignalSegmentForm;
 use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\SignalSegmentResource\Tables\SignalSegmentTable;
+use AIArmada\FilamentSignals\Platform\SignalsNavigation;
 use AIArmada\Signals\Features\Reporting\Models\SignalSegment;
 use BackedEnum;
 use Filament\Resources\Resource;
@@ -26,6 +27,8 @@ final class SignalSegmentResource extends Resource
     protected static ?string $navigationLabel = 'Audience Segments';
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-users';
+
+    protected static ?string $navigationParentItem = SignalsNavigation::AUDIENCE;
 
     protected static ?string $recordTitleAttribute = 'name';
 

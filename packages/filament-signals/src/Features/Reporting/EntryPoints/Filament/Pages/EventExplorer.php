@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\FilamentSignals\Features\Reporting\Support\ExplorerFields;
 use AIArmada\FilamentSignals\Features\Reporting\Support\ExplorerPresets;
 use AIArmada\FilamentSignals\Features\Reporting\Support\ReportOperationsAccess;
+use AIArmada\FilamentSignals\Platform\SignalsNavigation;
 use AIArmada\Signals\Authorization\SignalPermission;
 use AIArmada\Signals\Features\Ingestion\Api\AnalyticsQuery;
 use AIArmada\Signals\Features\Ingestion\Api\AnalyticsRead;
@@ -30,6 +31,8 @@ final class EventExplorer extends ReportPage
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedChartBar;
 
     protected static ?string $navigationLabel = 'Event Explorer';
+
+    protected static ?string $navigationParentItem = SignalsNavigation::BEHAVIOR;
 
     protected static ?string $title = 'Event Explorer';
 

@@ -7,6 +7,7 @@ namespace AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\R
 use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\TrackedPropertyResource\Pages;
 use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\TrackedPropertyResource\Schemas\TrackedPropertyForm;
 use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\TrackedPropertyResource\Tables\TrackedPropertyTable;
+use AIArmada\FilamentSignals\Platform\SignalsNavigation;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use BackedEnum;
 use Filament\Resources\Resource;
@@ -20,6 +21,8 @@ final class TrackedPropertyResource extends Resource
     protected static ?string $model = TrackedProperty::class;
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-rss';
+
+    protected static ?string $navigationParentItem = SignalsNavigation::TRACKING;
 
     protected static ?string $recordTitleAttribute = 'name';
 

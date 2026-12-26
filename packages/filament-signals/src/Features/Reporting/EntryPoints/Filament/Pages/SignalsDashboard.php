@@ -9,6 +9,7 @@ use AIArmada\FilamentSignals\Features\Alerts\Api\AlertDashboardWidgets;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Widgets\EventTrendWidget;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Widgets\SignalsStatsWidget;
 use AIArmada\FilamentSignals\Features\Reporting\Support\DashboardScope;
+use AIArmada\FilamentSignals\Platform\SignalsNavigation;
 use AIArmada\Signals\Authorization\SignalPermission;
 use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
 use BackedEnum;
@@ -26,6 +27,8 @@ final class SignalsDashboard extends Dashboard
     use HasFiltersForm;
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-chart-bar-square';
+
+    protected static ?string $navigationParentItem = SignalsNavigation::OVERVIEW;
 
     protected static ?string $title = 'Signals Dashboard';
 

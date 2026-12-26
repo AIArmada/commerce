@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages;
 
+use AIArmada\FilamentSignals\Platform\SignalsNavigation;
 use AIArmada\Signals\Features\Ingestion\Api\AcquisitionReportRead;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
@@ -30,6 +31,8 @@ final class AcquisitionReport extends ReportPage implements HasTable
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedArrowTrendingUp;
 
     protected static ?string $navigationLabel = 'Acquisition';
+
+    protected static ?string $navigationParentItem = SignalsNavigation::AUDIENCE;
 
     protected static ?string $title = 'Acquisition';
 
