@@ -33,7 +33,7 @@ final class TrackedPropertyMutationGuard
 
         if (! is_string($trackedPropertyId) || ! Str::isUuid($trackedPropertyId)) {
             throw ValidationException::withMessages([
-                $field => 'Selected tracked property is not accessible.',
+                'data.' . $field => 'Selected tracked property is not accessible.',
             ]);
         }
 
@@ -46,7 +46,7 @@ final class TrackedPropertyMutationGuard
             );
         } catch (AuthorizationException | InvalidArgumentException) {
             throw ValidationException::withMessages([
-                $field => 'Selected tracked property is not accessible.',
+                'data.' . $field => 'Selected tracked property is not accessible.',
             ]);
         }
 

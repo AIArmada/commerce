@@ -10,6 +10,8 @@ use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 
 final class CreateTrackedProperty extends CreateRecord
 {
@@ -17,7 +19,16 @@ final class CreateTrackedProperty extends CreateRecord
 
     protected function handleRecordCreation(array $data): Model
     {
-        $id = app(PropertyAdministration::class)->create($data);
+        try {
+            $id = app(PropertyAdministration::class)->create($data);
+        } catch (InvalidArgumentException $exception) {
+            $message = $exception->getMessage();
+            $field = str_contains(mb_strtolower($message), 'timezone')
+                ? 'timezone'
+                : (str_contains(mb_strtolower($message), 'currency') ? 'currency' : 'name');
+
+            throw ValidationException::withMessages(['data.' . $field => $message]);
+        }
 
         return TrackedProperty::query()->findOrFail($id);
     }

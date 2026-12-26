@@ -19,21 +19,25 @@
                             @foreach (['current' => 'Current period', 'previous' => 'Previous period'] as $period => $label)
                                 @if ($widget[$period] !== null)
                                     @php($result = $widget[$period])
-                                    <h4 class="mt-2 text-sm font-medium">{{ $label }} {{ $result['currency'] ? '(' . $result['currency'] . ')' : '' }}</h4>
+                                    @php($showWidgetCurrency = $result['currency'] && \AIArmada\FilamentSignals\Features\Reporting\Support\ExplorerFields::isMonetarySettings(is_array($widget['settings'] ?? null) ? $widget['settings'] : []))
+                                    <h4 class="mt-2 text-sm font-medium">{{ $label }} {{ $showWidgetCurrency ? '(' . $result['currency'] . ')' : '' }}</h4>
                                     @if ($result['truncated'])<p class="text-xs text-warning-600">Group limit reached.</p>@endif
                                     @include('filament-signals::partials.analytics-visualization', ['result' => $result])
-                                    <div class="overflow-x-auto">
-                                        <table class="w-full text-sm">
-                                            @forelse ($result['rows'] as $row)
-                                                <tr class="border-b border-gray-200 dark:border-gray-700">
-                                                    <td class="py-2">@forelse ($row['dimensions'] as $key => $value){{ str_replace('_', ' ', $key) }}: {{ $value ?? 'Unknown' }} @empty All matching events @endforelse</td>
-                                                    <td class="py-2 text-right tabular-nums">{{ $row['value'] ?? '—' }}</td>
-                                                </tr>
-                                            @empty
-                                                <tr><td class="py-2 text-gray-500">No matching observations.</td></tr>
-                                            @endforelse
-                                        </table>
-                                    </div>
+                                    @php($showExplorerTable = $result['rows'] === [] || $result['truncated'] || array_keys($result['rows'][0]['dimensions'] ?? []) === ['day'])
+                                    @if ($showExplorerTable)
+                                        <div class="overflow-x-auto">
+                                            <table class="w-full text-sm">
+                                                @forelse ($result['rows'] as $row)
+                                                    <tr class="border-b border-gray-200 dark:border-gray-700">
+                                                        <td class="py-2">@forelse ($row['dimensions'] as $key => $value){{ str_replace('_', ' ', $key) }}: {{ $value ?? 'Unknown' }} @empty All matching events @endforelse</td>
+                                                        <td class="py-2 text-right tabular-nums">{{ $row['value'] ?? '—' }}</td>
+                                                    </tr>
+                                                @empty
+                                                    <tr><td class="py-2 text-gray-500">No matching observations.</td></tr>
+                                                @endforelse
+                                            </table>
+                                        </div>
+                                    @endif
                                 @endif
                             @endforeach
                             @else

@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Widgets;
 
-use AIArmada\FilamentSignals\Features\Configuration\Api\TrackedPropertyResourceAccess;
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\Concerns\FormatsSignalsReportValues;
 use AIArmada\FilamentSignals\Features\Reporting\Support\DashboardScope;
 use AIArmada\FilamentSignals\Platform\SignalsUiConfig;
+use AIArmada\Signals\Authorization\SignalPermission;
 use AIArmada\Signals\Features\Ingestion\Api\PrivacyPostureRead;
 use AIArmada\Signals\Features\Reporting\Api\DashboardRead;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
@@ -18,7 +19,7 @@ final class SignalsStatsWidget extends StatsOverviewWidget
 {
     public static function canView(): bool
     {
-        return app(TrackedPropertyResourceAccess::class)->canViewAny();
+        return FilamentGate::allows(SignalPermission::ReportView);
     }
 
     use FormatsSignalsReportValues;

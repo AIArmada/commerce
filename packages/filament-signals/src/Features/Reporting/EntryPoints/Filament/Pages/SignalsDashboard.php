@@ -161,7 +161,8 @@ final class SignalsDashboard extends Dashboard
             $widgets[] = EventTrendWidget::class;
         }
 
-        if (config('filament-signals.features.pending_alerts_widget', true)) {
+        if (config('filament-signals.features.pending_alerts_widget', true)
+            && config('filament-signals.features.alert_logs', true)) {
             array_push($widgets, ...app(AlertDashboardWidgets::class)->widgets());
         }
 

@@ -71,7 +71,6 @@ final class SignalsDashboardService implements DashboardRead
                         ...$metrics,
                         ...$counts,
                         'conversion_rate' => $counts['converted_visitors'] === null || $counts['visitors'] === null ? null : $this->rate($counts['converted_visitors'], $counts['visitors']),
-                        ...$this->alertSummary->counts($trackedPropertyId),
                     ];
                 });
             };
@@ -88,10 +87,17 @@ final class SignalsDashboardService implements DashboardRead
                     $endAt->toDateString(),
                 ]));
 
-                return OwnerCache::remember(OwnerContext::resolve(), 'signals.dashboard.summary.' . $key, 60, $snapshot);
+                /** @var array<string, mixed> $summary */
+                $summary = OwnerCache::remember(OwnerContext::resolve(), 'signals.dashboard.summary.' . $key, 60, $snapshot);
+
+                // Alert counts reflect current state and must not be trapped in
+                // the 60-second telemetry summary cache.
+                return [...$summary, ...$this->alertSummary->counts($trackedPropertyId)];
             }
 
-            return $snapshot();
+            $summary = $snapshot();
+
+            return [...$summary, ...$this->alertSummary->counts($trackedPropertyId)];
         });
     }
 

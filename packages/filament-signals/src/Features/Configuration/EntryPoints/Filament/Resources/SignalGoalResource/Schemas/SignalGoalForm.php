@@ -12,6 +12,7 @@ use Filament\Forms;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Unique;
 
@@ -30,7 +31,15 @@ final class SignalGoalForm
                         ->placeholder('Example: Shared link produced a signup')
                         ->helperText('Shown to teammates in dashboards, funnels, and reports.')
                         ->live(onBlur: true)
-                        ->afterStateUpdated(fn (Set $set, ?string $state) => $set('slug', $state ? Str::slug($state) : '')),
+                        ->afterStateUpdated(function (Set $set, ?string $state, mixed $record = null): void {
+                            // On edit the slug is a stable key referenced by funnel
+                            // steps; renaming the goal must not rewrite it silently.
+                            if ($record instanceof Model) {
+                                return;
+                            }
+
+                            $set('slug', $state ? Str::slug($state) : '');
+                        }),
 
                     Forms\Components\TextInput::make('slug')
                         ->label('Slug / internal key')

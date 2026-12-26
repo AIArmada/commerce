@@ -12,6 +12,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Unique;
 
@@ -30,7 +31,14 @@ final class SignalSegmentForm
                         ->placeholder('Example: Visitors from Telegram')
                         ->helperText('Shown to teammates in reports and filter pickers.')
                         ->live(onBlur: true)
-                        ->afterStateUpdated(fn (Set $set, ?string $state) => $set('slug', $state ? Str::slug($state) : '')),
+                        ->afterStateUpdated(function (Set $set, ?string $state, mixed $record = null): void {
+                            // On edit the slug is a stable internal key; only derive it on create.
+                            if ($record instanceof Model) {
+                                return;
+                            }
+
+                            $set('slug', $state ? Str::slug($state) : '');
+                        }),
 
                     Forms\Components\TextInput::make('slug')
                         ->label('Slug / internal key')
@@ -87,6 +95,7 @@ final class SignalSegmentForm
                     Forms\Components\Repeater::make('conditions')
                         ->label('Rules')
                         ->helperText('Add one or more rules that describe who belongs in this segment.')
+                        ->required(fn (Get $get): bool => $get('membership_type') === 'cohort')
                         ->schema([
                             Forms\Components\TextInput::make('field')
                                 ->label('Field to check')

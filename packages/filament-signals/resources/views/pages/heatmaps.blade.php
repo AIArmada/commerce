@@ -124,7 +124,14 @@
                 @endif
                 @if ($this->canCaptureSnapshots() && $result->snapshot?->status === \AIArmada\Signals\Features\Ingestion\Api\PageSnapshotStatus::Failed)
                     <button type="button" wire:click="retryFailedSnapshot" class="signals-heatmap-action">Retry screenshot capture</button>
-                @elseif ($this->canCaptureSnapshots() && $snapshotUrl === null)
+                @elseif ($this->canCaptureSnapshots()
+                    && $snapshotUrl === null
+                    && ! in_array($result->status, [
+                        \AIArmada\Signals\Features\Ingestion\Api\HeatmapResultStatus::BackgroundPending,
+                        \AIArmada\Signals\Features\Ingestion\Api\HeatmapResultStatus::VersionMismatch,
+                        \AIArmada\Signals\Features\Ingestion\Api\HeatmapResultStatus::OutsideRetention,
+                        \AIArmada\Signals\Features\Ingestion\Api\HeatmapResultStatus::UnsupportedSegment,
+                    ], true))
                     <button type="button" wire:click="requestCapture" class="signals-heatmap-action">Capture approved screenshot</button>
                 @endif
             </div>

@@ -53,8 +53,10 @@ final class SavedSignalReportTable
             ])
             ->defaultSort('created_at', 'desc')
             ->filters([
-                TernaryFilter::make('is_shared'),
-                TernaryFilter::make('is_active'),
+                TernaryFilter::make('is_shared')
+                    ->placeholder('All'),
+                TernaryFilter::make('is_active')
+                    ->placeholder('All'),
                 SelectFilter::make('report_type')
                     ->options(SavedSignalReportDefinition::reportTypeOptions()),
             ])

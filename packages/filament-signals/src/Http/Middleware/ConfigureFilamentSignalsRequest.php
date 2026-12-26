@@ -21,6 +21,18 @@ final readonly class ConfigureFilamentSignalsRequest
     {
         if ((bool) config('filament-signals.features.exclude_panel_from_browser_tracking', true)) {
             $this->browserContextManager->suppress($request);
+
+            // Livewire replays persistent panel middleware against a duplicated
+            // route request during component updates. Suppress the live request
+            // as well so the browser-bootstrap middleware that already ran on it
+            // does not queue Signals cookies or inject tracker markup.
+            if (app()->bound('request')) {
+                $currentRequest = app('request');
+
+                if ($currentRequest !== $request) {
+                    $this->browserContextManager->suppress($currentRequest);
+                }
+            }
         }
 
         if (! OwnerScopeConfigFactory::fromGlobal()->enabled

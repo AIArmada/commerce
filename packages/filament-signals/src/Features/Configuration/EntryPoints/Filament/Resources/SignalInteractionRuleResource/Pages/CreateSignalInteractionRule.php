@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\SignalInteractionRuleResource\Pages;
 
 use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\SignalInteractionRuleResource;
+use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\SignalInteractionRuleResource\Schemas\SignalInteractionRuleForm;
 use AIArmada\FilamentSignals\Platform\TrackedPropertyMutationGuard;
 use AIArmada\Signals\Features\Ingestion\Api\InteractionRuleAdministration;
 use AIArmada\Signals\Features\Ingestion\Models\SignalInteractionRule;
@@ -17,6 +18,8 @@ final class CreateSignalInteractionRule extends CreateRecord
 
     protected function handleRecordCreation(array $data): Model
     {
+        $data['settings'] = SignalInteractionRuleForm::normalizeSettings($data['settings'] ?? null);
+
         $id = app(InteractionRuleAdministration::class)->create($data);
 
         return SignalInteractionRule::query()->findOrFail($id);

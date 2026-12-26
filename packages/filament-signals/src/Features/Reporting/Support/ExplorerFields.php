@@ -16,6 +16,30 @@ use Illuminate\Support\Str;
 
 final class ExplorerFields
 {
+    /** @return array<string, mixed> */
+    public static function defaults(): array
+    {
+        return [
+            'event_names' => [],
+            'metric' => 'count',
+            'field' => null,
+            'dimensions' => ['event_name'],
+            'percentile' => 95,
+            'limit' => 100,
+            'conditions' => [],
+        ];
+    }
+
+    /** @param array<string, mixed> $settings */
+    public static function isMonetarySettings(array $settings): bool
+    {
+        $metric = $settings['metric'] ?? 'count';
+        $field = $settings['field'] ?? null;
+
+        return in_array($metric, ['sum', 'avg', 'min', 'max', 'median', 'percentile'], true)
+            && in_array($field, ['revenue_minor', 'refunded_minor', 'net_revenue_minor'], true);
+    }
+
     /** @return list<Component> */
     public static function schema(string $prefix = ''): array
     {
@@ -28,7 +52,7 @@ final class ExplorerFields
             Select::make($prefix . 'dimensions')->multiple()->options($options(AnalyticsQuery::DIMENSIONS))->default(['event_name'])->maxItems(2),
             TextInput::make($prefix . 'percentile')->numeric()->minValue(0)->maxValue(100)->default(95),
             TextInput::make($prefix . 'limit')->integer()->minValue(1)->maxValue(500)->default(100)->required(),
-            Repeater::make($prefix . 'conditions')->schema([
+            Repeater::make($prefix . 'conditions')->defaultItems(0)->schema([
                 TextInput::make('field')->required()->maxLength(255),
                 Select::make('operator')->options($options(SignalCondition::SUPPORTED_OPERATORS))->required(),
                 TextInput::make('value')->required()->maxLength(1024),

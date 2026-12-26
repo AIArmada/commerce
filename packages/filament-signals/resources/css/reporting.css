@@ -99,6 +99,7 @@
 .signals-metric > .text-2xl { font-weight: 650; letter-spacing: -.025em; color: inherit; }
 .signals-report .overflow-x-auto > table { width: 100%; }
 .signals-report .overflow-x-auto > table th { white-space: nowrap; }
+.signals-report .overflow-x-auto > table tbody td { overflow-wrap: break-word; }
 .signals-report .overflow-x-auto > table tbody tr:hover { background: rgb(128 128 128 / .06); }
 @media (max-width: 640px) {
 
@@ -128,6 +129,7 @@
         text-align: end;
         white-space: normal;
     }
+    .signals-report .signals-records td[data-label] { overflow-wrap: anywhere; }
     .signals-records td[data-label]::before {
         content: attr(data-label);
         text-align: start;

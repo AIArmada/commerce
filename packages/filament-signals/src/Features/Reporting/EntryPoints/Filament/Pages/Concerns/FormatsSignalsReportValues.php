@@ -69,6 +69,21 @@ trait FormatsSignalsReportValues
             : null;
     }
 
+    public function formatAggregateNumber(mixed $value): string
+    {
+        if ($value === null || $value === '') {
+            return '—';
+        }
+
+        if (! is_numeric($value)) {
+            return (string) $value;
+        }
+
+        $formatted = mb_rtrim(mb_rtrim(number_format((float) $value, 2, '.', ''), '0'), '.');
+
+        return $formatted === '' || $formatted === '-0' ? '0' : $formatted;
+    }
+
     public function formatDurationMs(int $milliseconds): string
     {
         $totalSeconds = max(0, (int) round($milliseconds / 1000));

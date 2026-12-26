@@ -113,7 +113,7 @@ final class ContentPerformanceReport extends ReportPage implements HasTable
                     ->formatStateUsing(fn (mixed $state): ?string => $this->formatAggregateTimestamp($state))
                     ->sortable(),
             ])
-            ->emptyStateHeading('No content performance data recorded yet')
-            ->emptyStateDescription('Paths and outcome performance will appear here once page views and primary outcomes start flowing through Signals.');
+            ->emptyStateHeading('No content performance rows to show')
+            ->emptyStateDescription('Adjust the property, segment, dates, or search to see path and outcome performance.');
     }
 }

@@ -231,9 +231,16 @@ final readonly class SignalAlertDispatcher
             $rule->name,
             $rule->metric_key,
             $rule->operator,
-            number_format($rule->threshold, 4, '.', ''),
+            $this->formatMetricValue((float) $rule->threshold),
             $rule->timeframe_minutes,
-            number_format($metricValue, 4, '.', ''),
+            $this->formatMetricValue($metricValue),
         );
+    }
+
+    private function formatMetricValue(float $value): string
+    {
+        $formatted = mb_rtrim(mb_rtrim(number_format($value, 4, '.', ''), '0'), '.');
+
+        return $formatted === '' || $formatted === '-0' ? '0' : $formatted;
     }
 }
