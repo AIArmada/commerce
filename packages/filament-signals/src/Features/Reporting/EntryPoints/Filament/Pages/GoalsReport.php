@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages;
 
-use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\SignalGoalResource;
+use AIArmada\FilamentSignals\Features\Configuration\Api\SignalGoalResourceAccess;
 use AIArmada\FilamentSignals\Platform\SignalsNavigation;
 use AIArmada\Signals\Features\Ingestion\Api\GoalsReportRead;
 use BackedEnum;
@@ -29,11 +29,14 @@ final class GoalsReport extends ReportPage
     {
         $actions = parent::getHeaderActions();
 
-        if (config('filament-signals.features.goals', true) && SignalGoalResource::canCreate()) {
+        $goalAccess = app(SignalGoalResourceAccess::class);
+        $goalCreateUrl = $goalAccess->createUrl($this->trackedPropertyId ?: null);
+
+        if ($goalCreateUrl !== null) {
             $actions[] = Action::make('newGoal')
                 ->label('New goal')
                 ->icon('heroicon-m-plus')
-                ->url(fn (): string => SignalGoalResource::getUrl('create', ['property' => $this->trackedPropertyId ?: null]));
+                ->url($goalCreateUrl);
         }
 
         return $actions;

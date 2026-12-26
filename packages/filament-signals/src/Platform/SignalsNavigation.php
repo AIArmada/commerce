@@ -29,11 +29,24 @@ final class SignalsNavigation
 
         $items = [];
 
-        foreach ([self::OVERVIEW, self::AUDIENCE, self::BEHAVIOR, self::CONVERSION, self::OPERATIONS, self::TRACKING] as $index => $label) {
+        $parents = [
+            self::OVERVIEW => 'heroicon-o-squares-2x2',
+            self::AUDIENCE => 'heroicon-o-users',
+            self::BEHAVIOR => 'heroicon-o-eye',
+            self::CONVERSION => 'heroicon-o-funnel',
+            self::OPERATIONS => 'heroicon-o-cog-6-tooth',
+            self::TRACKING => 'heroicon-o-signal',
+        ];
+
+        $sort = 0;
+
+        foreach ($parents as $label => $icon) {
             $items[] = NavigationItem::make($label)
                 ->key('signals-parent-' . mb_strtolower($label))
                 ->group($group)
-                ->sort($index * 100);
+                ->icon($icon)
+                ->sort($sort);
+            $sort += 100;
         }
 
         return $items;
