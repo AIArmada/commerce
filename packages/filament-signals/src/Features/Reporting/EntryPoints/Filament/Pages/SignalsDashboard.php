@@ -9,6 +9,7 @@ use AIArmada\FilamentSignals\Features\Alerts\Api\AlertDashboardWidgets;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Widgets\EventTrendWidget;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Widgets\SignalsStatsWidget;
 use AIArmada\FilamentSignals\Features\Reporting\Support\DashboardScope;
+use AIArmada\FilamentSignals\Features\Reporting\Support\SignalsDateRangePreset;
 use AIArmada\FilamentSignals\Platform\SignalsNavigation;
 use AIArmada\Signals\Authorization\SignalPermission;
 use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
@@ -20,6 +21,7 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Toggle;
 use Filament\Pages\Dashboard;
 use Filament\Pages\Dashboard\Concerns\HasFiltersForm;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 
 final class SignalsDashboard extends Dashboard
@@ -71,8 +73,34 @@ final class SignalsDashboard extends Dashboard
                 ->options(fn (): array => app(TelemetryRead::class)->propertyOptions())
                 ->placeholder('All accessible properties')
                 ->searchable(),
-            DatePicker::make('from')->label('From')->default(fn (): string => CarbonImmutable::now()->subDays(29)->toDateString())->required(),
-            DatePicker::make('to')->label('To')->default(fn (): string => CarbonImmutable::now()->toDateString())->required(),
+            Select::make('preset')
+                ->label('Date preset')
+                ->options(SignalsDateRangePreset::options())
+                ->placeholder('Custom range')
+                ->live()
+                ->afterStateUpdated(static function (?string $state, Set $set): void {
+                    $preset = $state === null ? null : SignalsDateRangePreset::tryFrom($state);
+
+                    if ($preset === null) {
+                        return;
+                    }
+
+                    $range = $preset->resolve();
+                    $set('from', $range['from']);
+                    $set('to', $range['to']);
+                }),
+            DatePicker::make('from')
+                ->label('From')
+                ->default(fn (): string => CarbonImmutable::now()->subDays(29)->toDateString())
+                ->required()
+                ->live()
+                ->afterStateUpdated(static fn (Set $set) => $set('preset', null)),
+            DatePicker::make('to')
+                ->label('To')
+                ->default(fn (): string => CarbonImmutable::now()->toDateString())
+                ->required()
+                ->live()
+                ->afterStateUpdated(static fn (Set $set) => $set('preset', null)),
             Toggle::make('compare')->label('Compare previous period')->default(true),
         ]);
     }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages;
 
 use AIArmada\CommerceSupport\Authorization\FilamentGate;
+use AIArmada\FilamentSignals\Features\Reporting\Support\SignalsDateRangePreset;
 use AIArmada\FilamentSignals\Features\Reporting\Support\SignalsReportStateSanitizer;
 use AIArmada\FilamentSignals\Platform\SignalsNavigation;
 use AIArmada\Signals\Authorization\SignalPermission;
@@ -24,7 +25,6 @@ use AIArmada\Signals\Features\Reporting\Api\SegmentOptions;
 use BackedEnum;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
-use Filament\Actions\ActionGroup;
 use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
@@ -434,20 +434,10 @@ final class Heatmaps extends Page
     protected function getHeaderActions(): array
     {
         return [
-            ActionGroup::make([
-                Action::make('last7days')
-                    ->label('Last 7 days')
-                    ->outlined()
-                    ->action(fn (): bool => $this->applyQuickRange(7)),
-                Action::make('last30days')
-                    ->label('Last 30 days')
-                    ->outlined()
-                    ->action(fn (): bool => $this->applyQuickRange(30)),
-                Action::make('last90days')
-                    ->label('Last 90 days')
-                    ->outlined()
-                    ->action(fn (): bool => $this->applyQuickRange(90)),
-            ])->label('Date presets')->button()->outlined(),
+            SignalsDateRangePreset::actionGroup(
+                fn (SignalsDateRangePreset $preset): bool => $this->applyDatePreset($preset),
+                HeatmapQuery::MAX_RANGE_DAYS,
+            ),
             Action::make('captureSnapshot')
                 ->label('Capture snapshot')
                 ->visible(fn (): bool => static::canAccess() && FilamentGate::allows(SignalPermission::HeatmapCapture))
@@ -483,11 +473,12 @@ final class Heatmaps extends Page
         }
     }
 
-    private function applyQuickRange(int $days): bool
+    private function applyDatePreset(SignalsDateRangePreset $preset): bool
     {
         abort_unless(static::canAccess(), 403);
-        $this->dateFrom = CarbonImmutable::now()->subDays($days - 1)->toDateString();
-        $this->dateTo = CarbonImmutable::now()->toDateString();
+        $range = $preset->resolve();
+        $this->dateFrom = $range['from'];
+        $this->dateTo = $range['to'];
         $this->elementPage = 1;
         $this->forgetState();
         $this->sanitizeState();

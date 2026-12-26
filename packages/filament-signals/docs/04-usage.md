@@ -15,7 +15,7 @@ Depending on feature flags, it mounts:
 - `SignalsStatsWidget` — tracked properties, observed identities, unique visitors, page views, screen views, sessions, bounced sessions, events, outcomes, alerts, and monetary totals
 - `EventTrendWidget` — event and outcome trend lines with an equal-length previous-period comparison when enabled. Missing projected daily rows remain gaps in the comparison chart.
 
-The dashboard filters select an accessible property and a bounded property-local calendar period. Comparison descriptions distinguish percentage-point changes in rates from relative changes in counts, and avoid computing relative change without a prior baseline. The pending-alert table is an owner-wide current queue, not a historical date-range report.
+The dashboard filters select an accessible property, a date preset (`Today`, `Yesterday`, `Last 7 days`, `This week`, `Last week`, `Last 30 days`, `This month`, `Last month`, `Last 90 days`, `This quarter`, `Last quarter`, `This year`, `Last year`), or a custom bounded property-local calendar period. Comparison descriptions distinguish percentage-point changes in rates from relative changes in counts, and avoid computing relative change without a prior baseline. The pending-alert table is an owner-wide current queue, not a historical date-range report.
 - `PendingSignalAlertsWidget` — unread alerts table with quick mark-read actions
 
 ## Reports
@@ -117,7 +117,7 @@ Report pages and the Signals dashboard require the `signal-report.view` ability 
 
 ## Date filter validation
 
-The `dateFrom`/`dateTo` URL state accepts strict `Y-m-d` values only, is ordered automatically, and is clamped to a one-year span so forged values cannot 500 the page or trigger unbounded reports.
+The `dateFrom`/`dateTo` URL state accepts strict `Y-m-d` values only, is ordered automatically, and is clamped to a one-year span so forged values cannot 500 the page or trigger unbounded reports. Shared date presets (`Today`, `Yesterday`, `Last 7 days`, `This week`, `Last week`, `Last 30 days`, `This month`, `Last month`, `Last 90 days`, `This quarter`, `Last quarter`, `This year`, and `Last year`) are available across report pages, custom dashboards, subject explorers, and the Signals dashboard; week presets use ISO Monday–Sunday boundaries, and period-to-date presets end on today. Heatmaps exposes only the presets that fit its 90-day limit.
 
 ## Scanner bounds
 
@@ -127,7 +127,7 @@ Local source scans stop after 500 files, skip views larger than 256 KiB, and exc
 
 Visitor and Session Explorers are opt-in (`filament-signals.features.visitor_explorer` and `session_explorer`). Both require the `signal-report.view` and `signal-subject.view` abilities and an owner-resolved context. Select a property and calendar range, optionally a behavioural segment. Open a pseudonymous record's keyset-paginated timeline or navigate from a visitor to its sessions. No raw identity aliases, account IDs, contact details, traits, IP addresses, precise coordinates or raw property payloads are shown. This is a restricted subject-level reporting surface, not a customer profile or data export permission.
 
-General Live Activity returns a bounded event projection without account/session identifiers, IP addresses or raw properties. Use the separately authorized subject explorers for linked histories.
+General Live Activity adds a live visitors panel backed by `LiveActivityReportRead::liveVisitors()` with selectable 1m, 5m, 15m, or 30m windows and toggleable 15-second polling. It shows distinct active visitors, active sessions, active pages, events/page views in the window, average elapsed and active session durations, visitors grouped by their current page, and aggregate `entry → current` movement flows without account/session identifiers, IP addresses, or raw properties. When the operator also has Session Explorer access, a shortcut opens it scoped to the current property and today. Use the separately authorized subject explorers for linked histories.
 
 ### Custom dashboards
 

@@ -47,6 +47,13 @@ test('authenticated Signals reporting panel supports desktop and mobile decision
             await page.setViewport({ width, height });
             await visit('/signals-test/signals', 'Signals Dashboard');
             await page.waitForFunction(() => document.body.innerText.includes('Events') && document.body.innerText.includes('Investigate conversion'));
+            await page.evaluate(async () => {
+                for (const element of document.querySelectorAll('[x-intersect]')) {
+                    element.scrollIntoView({ behavior: 'instant', block: 'center' });
+                    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+                }
+                window.scrollTo(0, 0);
+            });
             await page.waitForSelector('canvas', { visible: true });
             await capture(`${size}-dashboard`);
 

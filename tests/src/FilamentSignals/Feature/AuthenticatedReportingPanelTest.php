@@ -16,6 +16,7 @@ use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\DataH
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\EventExplorer;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\GoalsReport;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\Heatmaps;
+use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\LiveActivityReport;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\ReportOperations;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\ReportPage;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\SignalsDashboard;
@@ -61,7 +62,16 @@ it('renders the authenticated reporting panel and guided data rather than only i
     ]);
 
     $this->get(SignalsDashboard::getUrl())->assertOk()
-        ->assertSee('Signals Dashboard')->assertSee('Tracked property')->assertSee('Investigate conversion');
+        ->assertSee('Signals Dashboard')->assertSee('Tracked property')->assertSee('Date preset')->assertSee('Investigate conversion');
+
+    $this->get(LiveActivityReport::getUrl(['trackedPropertyId' => $property->id]))->assertOk()
+        ->assertSee('Live visitors right now')
+        ->assertSee('Active visitors')
+        ->assertSee('Current pages')
+        ->assertSee('Active movement (entry → current)')
+        ->assertSee('Today')
+        ->assertSee('This week')
+        ->assertSee('Last month');
 
     $this->get(EventExplorer::getUrl([
         'preset' => 'content',

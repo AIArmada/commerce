@@ -8,15 +8,20 @@ use AIArmada\FilamentSignals\Platform\SignalsNavigation;
 use AIArmada\Signals\Features\Ingestion\Api\LiveActivityReportRead;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use BackedEnum;
+use Carbon\CarbonImmutable;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
+use Livewire\Attributes\Url;
 
 final class LiveActivityReport extends ReportPage implements HasTable
 {
     use InteractsWithTable;
+
+    /** @var list<int> */
+    public const array LIVE_WINDOW_OPTIONS = [1, 5, 15, 30];
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedBolt;
 
@@ -29,6 +34,11 @@ final class LiveActivityReport extends ReportPage implements HasTable
     protected static ?string $slug = 'signals/live-activity';
 
     protected string $view = 'filament-signals::pages.live-activity-report';
+
+    #[Url]
+    public int $liveWindowMinutes = 5;
+
+    public bool $livePolling = true;
 
     public static function savedReportType(): string
     {
@@ -46,6 +56,65 @@ final class LiveActivityReport extends ReportPage implements HasTable
             && static::canAccess();
     }
 
+    public function updatedLiveWindowMinutes(): void
+    {
+        $this->liveWindowMinutes = $this->sanitizedLiveWindowMinutes();
+    }
+
+    public function setLiveWindowMinutes(int $minutes): void
+    {
+        abort_unless(static::canAccess(), 403);
+        $this->liveWindowMinutes = in_array($minutes, self::LIVE_WINDOW_OPTIONS, true) ? $minutes : 5;
+    }
+
+    public function toggleLivePolling(): void
+    {
+        abort_unless(static::canAccess(), 403);
+        $this->livePolling = ! $this->livePolling;
+    }
+
+    /**
+     * @return array{
+     *     window_minutes:int,
+     *     as_of:string,
+     *     since:string,
+     *     active_visitors:int,
+     *     active_sessions:int,
+     *     active_pages:int,
+     *     events:int,
+     *     page_views:int,
+     *     avg_duration_milliseconds:int,
+     *     avg_active_duration_milliseconds:int,
+     *     pages:list<array{tracked_property_id:string,path:string,visitors:int,sessions:int,avg_duration_milliseconds:int,avg_active_duration_milliseconds:int,last_occurred_at:string|null}>,
+     *     flows:list<array{tracked_property_id:string,entry_path:string,current_path:string,visitors:int,avg_duration_milliseconds:int,avg_active_duration_milliseconds:int}>,
+     *     suppressed:bool
+     * }
+     */
+    public function getLiveVisitors(): array
+    {
+        return app(LiveActivityReportRead::class)->liveVisitors(
+            $this->trackedPropertyId !== '' ? $this->trackedPropertyId : null,
+            $this->sanitizedLiveWindowMinutes(),
+            $this->signalSegmentId !== '' ? $this->signalSegmentId : null,
+        );
+    }
+
+    public function sessionExplorerUrl(): ?string
+    {
+        if (! SessionExplorer::canAccess()) {
+            return null;
+        }
+
+        $today = CarbonImmutable::now()->toDateString();
+
+        return SessionExplorer::getUrl([
+            'trackedPropertyId' => $this->trackedPropertyId,
+            'signalSegmentId' => $this->signalSegmentId,
+            'dateFrom' => $today,
+            'dateTo' => $today,
+        ]);
+    }
+
     /**
      * @return array{events:int,page_views:int,conversions:int,revenue_minor?:int,currency?:string,revenue?:array<string, int>}
      */
@@ -57,6 +126,13 @@ final class LiveActivityReport extends ReportPage implements HasTable
             $this->dateTo,
             $this->signalSegmentId !== '' ? $this->signalSegmentId : null,
         );
+    }
+
+    private function sanitizedLiveWindowMinutes(): int
+    {
+        return in_array($this->liveWindowMinutes, self::LIVE_WINDOW_OPTIONS, true)
+            ? $this->liveWindowMinutes
+            : 5;
     }
 
     public function table(Table $table): Table
