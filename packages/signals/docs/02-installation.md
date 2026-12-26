@@ -31,10 +31,17 @@ This package edits its creation migrations in place, so a database that already 
 ```sql
 DROP INDEX IF EXISTS signal_events_heatmap_idx;
 CREATE INDEX CONCURRENTLY IF NOT EXISTS signal_events_visual_map_idx ON signal_events (tracked_property_id, path, (properties->>'page_version'), (properties->>'viewport_bucket'), event_name, occurred_at, id) WHERE event_name IN ('custom.engagement.heatmap.point', 'custom.engagement.heatmap.reach') AND properties IS NOT NULL;
-CREATE INDEX CONCURRENTLY IF NOT EXISTS signal_events_first_path_visit_idx ON signal_events (tracked_property_id, event_name, path, occurred_at, id) WHERE path IS NOT NULL;
 ```
 
 Substitute the configured `signals.database.tables.events` table name if customized; the retired index name is unchanged. This is an index build only — it does not backfill or convert retired spatial observations. See [Visual Heatmaps](09-visual-heatmaps.md) for the full upgrade notes.
+
+#### Existing databases: first-path-visit index
+
+Databases that already ran `2001_02_01_000004_create_signals_events_table` before `FirstPathVisitRead` was introduced should create `signal_events_first_path_visit_idx` once as operational DDL in `psql` outside a transaction so `CONCURRENTLY` can take effect (substituting `signals.database.tables.events` if customized):
+
+```sql
+CREATE INDEX CONCURRENTLY IF NOT EXISTS signal_events_first_path_visit_idx ON signal_events (tracked_property_id, event_name, path, occurred_at, id) WHERE path IS NOT NULL;
+```
 
 ## 4. Configure a tracked property
 

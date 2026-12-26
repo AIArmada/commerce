@@ -136,7 +136,6 @@ it('supports declared scalar and array custom dimensions while keeping privacy a
         ['dimensions' => ['surface' => null, 'filter_keys' => '42,district,true'], 'value' => '1'],
     ]);
 
-    // Verify HTTP endpoint and CSV export path with custom dimensions
     config()->set('signals.http.analytics_enabled', true);
     $user = User::query()->firstOrFail();
     $this->actingAs($user);
@@ -167,7 +166,17 @@ it('supports declared scalar and array custom dimensions while keeping privacy a
         ->not->toContain('secret')
         ->not->toContain('nested');
 
-    // Combined two-dimension distinct and percentile binding order
+    $distinctUngrouped = $analytics->query(new AnalyticsQuery(
+        from: '2026-10-01',
+        until: '2026-10-02',
+        propertyId: $property->id,
+        eventNames: ['search.executed', 'listing.filtered'],
+        metric: 'distinct',
+        field: 'filter_keys',
+        dimensions: [],
+    ));
+    expect($distinctUngrouped['rows'])->toBe([['dimensions' => [], 'value' => '2']]);
+
     $distinct = $analytics->query(new AnalyticsQuery(
         from: '2026-10-01',
         until: '2026-10-02',
@@ -177,7 +186,11 @@ it('supports declared scalar and array custom dimensions while keeping privacy a
         field: 'filter_keys',
         dimensions: ['surface', 'filter_keys'],
     ));
-    expect($distinct['rows'])->toHaveCount(3);
+    expect($distinct['rows'])->toBe([
+        ['dimensions' => ['surface' => 'events', 'filter_keys' => 'district,language_codes'], 'value' => '1'],
+        ['dimensions' => ['surface' => null, 'filter_keys' => '42,district,true'], 'value' => '1'],
+        ['dimensions' => ['surface' => 'institutions', 'filter_keys' => null], 'value' => '0'],
+    ]);
 
     $percentile = $analytics->query(new AnalyticsQuery(
         from: '2026-10-01',
@@ -192,7 +205,6 @@ it('supports declared scalar and array custom dimensions while keeping privacy a
     expect($percentile['rows'])->toHaveCount(3)
         ->and($percentile['rows'][0]['value'])->toBe('0');
 
-    // Export-only suppression leaves interactive query visible and suppresses export
     config()->set('signals.reporting.privacy.suppression_scope', 'exports');
     config()->set('signals.reporting.privacy.min_cohort_size', 5);
     expect($analytics->query(new AnalyticsQuery('2026-10-01', '2026-10-02', propertyId: $property->id, dimensions: ['surface']))['rows'])->toHaveCount(3)
