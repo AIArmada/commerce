@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\Concerns;
 
+use AIArmada\FilamentSignals\Features\Reporting\Support\SignalsDateRangePreset;
 use AIArmada\FilamentSignals\Features\Reporting\Support\SignalsReportStateSanitizer;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
@@ -80,21 +81,20 @@ trait InteractsWithSignalsDateRange
 
                     $this->sanitizeSignalsFilterState();
                 }),
-            ActionGroup::make([
-                Action::make('last7days')
-                    ->label('Last 7 Days')
-                    ->outlined()
-                    ->action(fn (): bool => $this->applyQuickRange(7)),
-                Action::make('last30days')
-                    ->label('Last 30 Days')
-                    ->outlined()
-                    ->action(fn (): bool => $this->applyQuickRange(30)),
-                Action::make('last90days')
-                    ->label('Last 90 Days')
-                    ->outlined()
-                    ->action(fn (): bool => $this->applyQuickRange(90)),
-            ])->label('Date presets')->button()->outlined(),
+            SignalsDateRangePreset::actionGroup(
+                fn (SignalsDateRangePreset $preset): bool => $this->applyDatePreset($preset),
+            ),
         ];
+    }
+
+    protected function applyDatePreset(SignalsDateRangePreset $preset): bool
+    {
+        $range = $preset->resolve();
+        $this->dateFrom = $range['from'];
+        $this->dateTo = $range['to'];
+        $this->sanitizeSignalsFilterState();
+
+        return true;
     }
 
     protected function applyQuickRange(int $days): bool

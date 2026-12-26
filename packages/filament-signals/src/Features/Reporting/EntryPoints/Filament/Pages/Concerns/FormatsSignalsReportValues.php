@@ -69,6 +69,27 @@ trait FormatsSignalsReportValues
             : null;
     }
 
+    public function formatDurationMs(int $milliseconds): string
+    {
+        $totalSeconds = max(0, (int) round($milliseconds / 1000));
+
+        if ($totalSeconds < 60) {
+            return $totalSeconds . 's';
+        }
+
+        $minutes = intdiv($totalSeconds, 60);
+        $seconds = $totalSeconds % 60;
+
+        if ($minutes < 60) {
+            return $seconds === 0 ? $minutes . 'm' : $minutes . 'm ' . $seconds . 's';
+        }
+
+        $hours = intdiv($minutes, 60);
+        $remainingMinutes = $minutes % 60;
+
+        return $remainingMinutes === 0 ? $hours . 'h' : $hours . 'h ' . $remainingMinutes . 'm';
+    }
+
     public function outcomesLabel(): string
     {
         return SignalsUiConfig::outcomesLabel();

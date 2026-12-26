@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliates;
 
+use AIArmada\CommerceSupport\Filament\Assets\ContentHashedCss;
 use AIArmada\FilamentAffiliates\Features\Portal\Api\PortalContribution;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -130,7 +131,7 @@ class AffiliatePanelProvider extends PanelProvider
     protected function getAssets(): array
     {
         $assets = [
-            Css::make('affiliate-portal', __DIR__ . '/../resources/css/affiliate-portal.css'),
+            ContentHashedCss::make('affiliate-portal', __DIR__ . '/../resources/css/affiliate-portal.css'),
         ];
 
         if ($this->viteBuildAvailable()) {

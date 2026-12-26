@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals;
 
+use AIArmada\CommerceSupport\Filament\Assets\ContentHashedCss;
+use AIArmada\CommerceSupport\Filament\Assets\ContentHashedJs;
 use AIArmada\FilamentSignals\Contracts\PageMarkupFetcher;
 use AIArmada\FilamentSignals\Drivers\PinnedPageMarkupFetcher;
-use Filament\Support\Assets\Css;
-use Filament\Support\Assets\Js;
 use Filament\Support\Facades\FilamentAsset;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
@@ -25,8 +25,8 @@ final class FilamentSignalsServiceProvider extends PackageServiceProvider
     public function packageBooted(): void
     {
         FilamentAsset::register([
-            Css::make('signals-reporting', __DIR__ . '/../resources/css/reporting.css'),
-            Js::make('signals-heatmaps', __DIR__ . '/../resources/js/heatmaps.js'),
+            ContentHashedCss::make('signals-reporting', __DIR__ . '/../resources/css/reporting.css'),
+            ContentHashedJs::make('signals-heatmaps', __DIR__ . '/../resources/js/heatmaps.js'),
         ], 'aiarmada/filament-signals');
     }
 
