@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Resources\SavedSignalReportResource\Tables;
 
+use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\ReportPage;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Resources\SavedSignalReportResource;
 use AIArmada\Signals\Features\Reporting\Api\SavedReportAdministration;
+use AIArmada\Signals\Features\Reporting\Models\SavedSignalReport;
 use AIArmada\Signals\Support\SavedSignalReportDefinition;
+use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
@@ -30,6 +33,7 @@ final class SavedSignalReportTable
                     ->searchable()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('report_type')
+                    ->formatStateUsing(fn (string $state): string => SavedSignalReportDefinition::reportTypeOptions()[$state] ?? $state)
                     ->badge()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('tracked_property_name')
@@ -55,6 +59,11 @@ final class SavedSignalReportTable
                     ->options(SavedSignalReportDefinition::reportTypeOptions()),
             ])
             ->actions([
+                Action::make('openReport')
+                    ->label('Open report')
+                    ->icon('heroicon-m-arrow-top-right-on-square')
+                    ->visible(fn (SavedSignalReport $record): bool => ReportPage::urlForReport($record) !== null)
+                    ->url(fn (SavedSignalReport $record): ?string => ReportPage::urlForReport($record)),
                 EditAction::make(),
                 DeleteAction::make()->using(static fn (Model $record): bool => app(SavedReportAdministration::class)->delete((string) $record->getKey())),
             ])

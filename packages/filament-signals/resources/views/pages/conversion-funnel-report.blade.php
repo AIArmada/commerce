@@ -5,20 +5,16 @@
     @endphp
 
     <div class="space-y-6">
-        <div class="text-sm text-gray-500 dark:text-gray-400">
-            {{ \Carbon\CarbonImmutable::parse($this->dateFrom)->format('M j, Y') }} - {{ \Carbon\CarbonImmutable::parse($this->dateTo)->format('M j, Y') }}
-        </div>
-
-        <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
+        <div class="signals-metrics">
             <x-filament::section>
-                <div class="text-center">
+                <div class="signals-metric">
                     <div class="text-2xl font-bold text-primary-600">{{ number_format($summary['started']) }}</div>
                     <div class="text-sm text-gray-500">{{ $summary['started_label'] }}</div>
                 </div>
             </x-filament::section>
 
             <x-filament::section>
-                <div class="text-center">
+                <div class="signals-metric">
                     <div class="text-2xl font-bold text-info-600">{{ number_format($summary['completed']) }}</div>
                     <div class="text-sm text-gray-500">{{ $summary['completed_label'] }}</div>
                     <div class="text-xs text-gray-400">{{ number_format($summary['start_to_complete_rate'], 2) }}%</div>
@@ -26,7 +22,7 @@
             </x-filament::section>
 
             <x-filament::section>
-                <div class="text-center">
+                <div class="signals-metric">
                     <div class="text-2xl font-bold text-success-600">{{ number_format($summary['paid']) }}</div>
                     <div class="text-sm text-gray-500">{{ $summary['paid_label'] }}</div>
                     <div class="text-xs text-gray-400">{{ number_format($summary['overall_rate'], 2) }}% overall</div>
@@ -34,7 +30,7 @@
             </x-filament::section>
 
             <x-filament::section>
-                <div class="text-center">
+                <div class="signals-metric">
                     <div class="text-2xl font-bold text-warning-600">{{ number_format($summary['start_drop_off']) }}</div>
                     <div class="text-sm text-gray-500">Dropped After Start</div>
                 </div>
@@ -42,7 +38,7 @@
 
 @if(config('signals.features.monetary.enabled', true))
             <x-filament::section>
-                <div class="text-center">
+                <div class="signals-metric">
                     <div class="text-2xl font-bold text-success-700">{{ $this->formatRevenue($summary['revenue'] ?? $summary['revenue_minor'] ?? 0, $summary['currency'] ?? null) }}</div>
                     <div class="text-sm text-gray-500">{{ $this->monetaryValueLabel() }}</div>
                 </div>
@@ -54,7 +50,7 @@
 
         <x-filament::section>
             <div class="overflow-x-auto">
-                <table class="min-w-full divide-y divide-gray-200 text-sm dark:divide-white/10">
+                <table class="signals-records min-w-full divide-y divide-gray-200 text-sm dark:divide-white/10">
                     <thead>
                         <tr class="text-left text-gray-500 dark:text-gray-400">
                             <th class="px-4 py-3 font-medium">Stage</th>
@@ -73,30 +69,30 @@
                     <tbody class="divide-y divide-gray-100 dark:divide-white/5">
                         @forelse ($stages as $stage)
                             <tr>
-                                <td class="px-4 py-3 font-medium text-gray-950 dark:text-white">{{ $stage['label'] }}{{ $stage['optional'] ? ' (optional)' : '' }}</td>
-                                <td class="px-4 py-3 text-gray-600 dark:text-gray-300">{{ $stage['event_name'] }}</td>
-                                <td class="px-4 py-3">{{ number_format($stage['count']) }}</td>
-                                <td class="px-4 py-3">{{ number_format($stage['matched_count']) }}</td>
-                                <td class="px-4 py-3">{{ $stage['average_duration_seconds'] === null ? '—' : number_format($stage['average_duration_seconds'], 2) }}</td>
-                                <td class="px-4 py-3">{{ number_format($stage['rate_from_previous'], 2) }}%</td>
-                                <td class="px-4 py-3">{{ number_format($stage['rate_from_start'], 2) }}%</td>
-                                <td class="px-4 py-3">{{ number_format($stage['drop_off']) }}</td>
+                                <td data-label="Stage" class="px-4 py-3 font-medium text-gray-950 dark:text-white">{{ $stage['label'] }}{{ $stage['optional'] ? ' (optional)' : '' }}</td>
+                                <td data-label="Event" class="px-4 py-3 text-gray-600 dark:text-gray-300">{{ $stage['event_name'] }}</td>
+                                <td data-label="Reached" class="px-4 py-3">{{ number_format($stage['count']) }}</td>
+                                <td data-label="Matched" class="px-4 py-3">{{ number_format($stage['matched_count']) }}</td>
+                                <td data-label="Average elapsed (s)" class="px-4 py-3">{{ $stage['average_duration_seconds'] === null ? '—' : number_format($stage['average_duration_seconds'], 2) }}</td>
+                                <td data-label="From Previous" class="px-4 py-3">{{ number_format($stage['rate_from_previous'], 2) }}%</td>
+                                <td data-label="From Start" class="px-4 py-3">{{ number_format($stage['rate_from_start'], 2) }}%</td>
+                                <td data-label="Drop Off" class="px-4 py-3">{{ number_format($stage['drop_off']) }}</td>
                                 @if(config('signals.features.monetary.enabled', true))
-                                <td class="px-4 py-3">{{ $this->formatRevenue($stage['revenue'] ?? $stage['revenue_minor'] ?? 0, $stage['currency'] ?? null) }}</td>
+                                <td data-label="{{ $this->monetaryValueLabel() }}" class="px-4 py-3">{{ $this->formatRevenue($stage['revenue'] ?? $stage['revenue_minor'] ?? 0, $stage['currency'] ?? null) }}</td>
                                 @endif
                             </tr>
                             @foreach ($stage['breakdown'] as $group)
                                 <tr class="bg-gray-50 text-xs dark:bg-white/5">
-                                    <td class="px-4 py-2 pl-8">{{ \AIArmada\Signals\Support\SavedSignalReportDefinition::funnelBreakdownOptions()[$stage['breakdown_dimension']] }}</td>
-                                    <td class="px-4 py-2">{{ $group['value'] ?? 'Unknown' }}</td>
-                                    <td class="px-4 py-2">{{ number_format($group['count']) }}</td>
-                                    <td class="px-4 py-2">{{ number_format($group['matched_count']) }}</td>
-                                    <td class="px-4 py-2">{{ $group['average_duration_seconds'] === null ? '—' : number_format($group['average_duration_seconds'], 2) }}</td>
-                                    <td class="px-4 py-2">{{ number_format($group['rate_from_previous'], 2) }}%</td>
-                                    <td class="px-4 py-2">{{ number_format($group['rate_from_start'], 2) }}%</td>
-                                    <td class="px-4 py-2">{{ number_format($group['drop_off']) }}</td>
+                                    <td data-label="Stage" class="px-4 py-2 pl-8">{{ \AIArmada\Signals\Support\SavedSignalReportDefinition::funnelBreakdownOptions()[$stage['breakdown_dimension']] }}</td>
+                                    <td data-label="Event" class="px-4 py-2">{{ $group['value'] ?? 'Unknown' }}</td>
+                                    <td data-label="Reached" class="px-4 py-2">{{ number_format($group['count']) }}</td>
+                                    <td data-label="Matched" class="px-4 py-2">{{ number_format($group['matched_count']) }}</td>
+                                    <td data-label="Average elapsed (s)" class="px-4 py-2">{{ $group['average_duration_seconds'] === null ? '—' : number_format($group['average_duration_seconds'], 2) }}</td>
+                                    <td data-label="From Previous" class="px-4 py-2">{{ number_format($group['rate_from_previous'], 2) }}%</td>
+                                    <td data-label="From Start" class="px-4 py-2">{{ number_format($group['rate_from_start'], 2) }}%</td>
+                                    <td data-label="Drop Off" class="px-4 py-2">{{ number_format($group['drop_off']) }}</td>
                                     @if(config('signals.features.monetary.enabled', true))
-                                        <td class="px-4 py-2">{{ $this->formatRevenue($group['revenue']) }}</td>
+                                        <td data-label="{{ $this->monetaryValueLabel() }}" class="px-4 py-2">{{ $this->formatRevenue($group['revenue']) }}</td>
                                     @endif
                                 </tr>
                             @endforeach

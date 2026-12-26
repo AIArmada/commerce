@@ -39,6 +39,7 @@ providers:
   - AIArmada\FilamentPricing\FilamentPricingServiceProvider
   - AIArmada\FilamentProducts\FilamentProductsServiceProvider
   - AIArmada\FilamentShipping\FilamentShippingServiceProvider
+  - AIArmada\FilamentSignals\FilamentSignalsServiceProvider
   - AIArmada\FilamentTax\FilamentTaxServiceProvider
   - AIArmada\FilamentVouchers\FilamentVouchersServiceProvider
 

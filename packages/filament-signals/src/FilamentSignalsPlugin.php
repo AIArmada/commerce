@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace AIArmada\FilamentSignals;
 
 use AIArmada\FilamentSignals\Contracts\AdminPanelContribution;
+use AIArmada\FilamentSignals\Contracts\WorkspaceNavigation;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Http\HeatmapSnapshotController;
 use AIArmada\FilamentSignals\Http\Middleware\ConfigureFilamentSignalsRequest;
 use Filament\Contracts\Plugin;
 use Filament\Panel;
+use Filament\View\PanelsRenderHook;
+use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Route;
 
 final class FilamentSignalsPlugin implements Plugin
@@ -46,7 +49,10 @@ final class FilamentSignalsPlugin implements Plugin
         ksort($pages);
         ksort($resources);
 
+        $registered = [...$pages, ...$resources];
+
         $panel
+            ->renderHook(PanelsRenderHook::PAGE_START, static fn (): View => view('filament-signals::partials.navigation', app(WorkspaceNavigation::class)->items($pages, $resources)), scopes: $registered)
             ->middleware([ConfigureFilamentSignalsRequest::class], isPersistent: true)
             ->authenticatedTenantRoutes(static function (): void {
                 Route::get('filament-signals/heatmap-snapshots/{snapshot}', HeatmapSnapshotController::class)

@@ -21,8 +21,10 @@ use Filament\Forms\Components\Toggle;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Component;
 use Filament\Support\Icons\Heroicon;
+use Livewire\Attributes\Computed;
 use Livewire\Attributes\Url;
 
+/** @property-read array<string, string> $propertyLabels */
 final class CustomDashboards extends Page
 {
     use InteractsWithSignalsDateRange;
@@ -72,12 +74,19 @@ final class CustomDashboards extends Page
         return (int) config('filament-signals.resources.navigation_sort.custom_dashboards', 27);
     }
 
+    /** @return array<string, string> */
+    #[Computed]
+    public function propertyLabels(): array
+    {
+        return app(TelemetryRead::class)->propertyOptions();
+    }
+
     protected function getHeaderActions(): array
     {
         $read = app(DashboardLayoutRead::class);
 
         return [
-            ...$this->getDateRangeHeaderActions(app(TelemetryRead::class)->propertyOptions(), app(SegmentOptions::class)->getSegmentOptions()),
+            ...$this->getDateRangeHeaderActions($this->propertyLabels, app(SegmentOptions::class)->getSegmentOptions()),
             Action::make('chooseDashboard')->label('Choose dashboard')
                 ->schema([Select::make('dashboard_id')->options($read->options())->required()->searchable()])
                 ->fillForm(['dashboard_id' => $this->dashboardId])
@@ -113,13 +122,6 @@ final class CustomDashboards extends Page
         return $this->dashboardId === '' ? [] : app(DashboardLayoutRead::class)->render($this->dashboardId, $this->dateFrom, $this->dateTo, $this->trackedPropertyId ?: null, $this->signalSegmentId ?: null);
     }
 
-    public function explorerUrl(string $reportId, ?string $propertyId, ?string $segmentId): string
-    {
-        abort_unless(static::canAccess() && EventExplorer::canAccess(), 403);
-
-        return EventExplorer::getUrl(['savedReportId' => $reportId, 'dateFrom' => $this->dateFrom, 'dateTo' => $this->dateTo, 'trackedPropertyId' => $propertyId ?? '', 'signalSegmentId' => $segmentId ?? '']);
-    }
-
     private function canManage(): bool
     {
         return static::canAccess() && FilamentGate::allows(SignalPermission::DashboardManage);
@@ -138,7 +140,7 @@ final class CustomDashboards extends Page
         return [
             TextInput::make('name')->required()->maxLength(100),
             Repeater::make('widgets')->minItems(1)->maxItems(12)->required()->schema([
-                Select::make('report_id')->label('Saved Explorer report')->options(app(ReportConfiguration::class)->savedReportOptions('event_explorer'))->searchable()->required(),
+                Select::make('report_id')->label('Saved report')->helperText('Choose an active report. The dashboard sets its date range.')->options(app(ReportConfiguration::class)->savedReportOptions())->searchable()->required(),
                 Select::make('width')->options(['1' => 'Half width', '2' => 'Full width'])->default('1')->required(),
                 Toggle::make('compare')->label('Compare previous period')->default(false),
             ])->columns(3)->reorderable(),

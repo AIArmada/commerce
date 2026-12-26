@@ -27,7 +27,7 @@ final class LiveActivityReport extends ReportPage implements HasTable
 
     protected string $view = 'filament-signals::pages.live-activity-report';
 
-    protected function savedReportType(): string
+    public static function savedReportType(): string
     {
         return 'live_activity';
     }

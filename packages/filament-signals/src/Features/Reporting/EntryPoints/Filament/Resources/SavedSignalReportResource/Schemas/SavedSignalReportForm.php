@@ -6,6 +6,7 @@ namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Resou
 
 use AIArmada\CommerceSupport\Support\OwnerUniqueRule;
 use AIArmada\FilamentSignals\Features\Reporting\Support\ExplorerFields;
+use AIArmada\FilamentSignals\Features\Reporting\Support\SignalsReportStateSanitizer;
 use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
 use AIArmada\Signals\Features\Reporting\Models\SavedSignalReport;
 use AIArmada\Signals\Features\Reporting\Models\SignalGoal;
@@ -42,10 +43,20 @@ final class SavedSignalReportForm
 
                     Forms\Components\Select::make('report_type')
                         ->options(SavedSignalReportDefinition::reportTypeOptions())
+                        ->default(function (): ?string {
+                            $type = request()->query('type');
+
+                            return is_string($type) && isset(SavedSignalReportDefinition::reportTypeOptions()[$type]) ? $type : null;
+                        })
                         ->live()
                         ->required(),
 
                     Forms\Components\Select::make('tracked_property_id')
+                        ->default(function (): ?string {
+                            $value = request()->query('property');
+
+                            return is_string($value) ? (app(SignalsReportStateSanitizer::class)->sanitizeTrackedPropertyId($value) ?: null) : null;
+                        })
                         ->label('Tracked Property')
                         ->getSearchResultsUsing(fn (string $search): array => app(TelemetryRead::class)->searchPropertyOptions($search))
                         ->getOptionLabelUsing(fn (mixed $value): ?string => is_scalar($value) ? app(TelemetryRead::class)->propertyLabel((string) $value) : null)
@@ -53,6 +64,11 @@ final class SavedSignalReportForm
                         ->searchable(),
 
                     Forms\Components\Select::make('signal_segment_id')
+                        ->default(function (): ?string {
+                            $value = request()->query('segment');
+
+                            return is_string($value) ? (app(SignalsReportStateSanitizer::class)->sanitizeSignalSegmentId($value) ?: null) : null;
+                        })
                         ->label('Segment')
                         ->relationship(
                             name: 'segment',
@@ -76,6 +92,7 @@ final class SavedSignalReportForm
                         ->columnSpanFull(),
 
                     Forms\Components\Repeater::make('filters')
+                        ->defaultItems(0)
                         ->schema([
                             Forms\Components\Select::make('key')
                                 ->options(SavedSignalReportDefinition::filterFieldOptions())
@@ -89,7 +106,7 @@ final class SavedSignalReportForm
                         ->columns(2)
                         ->columnSpanFull()
                         ->addActionLabel('Add Filter')
-                        ->helperText('Supported filters: From Date and To Date.'),
+                        ->helperText('Leave dates empty for a rolling report. Add dates only to keep a fixed period.'),
 
                     Section::make('Event Explorer Settings')
                         ->schema(ExplorerFields::schema('settings.'))
@@ -111,7 +128,7 @@ final class SavedSignalReportForm
                                 ->live()
                                 ->required(),
                             Forms\Components\Select::make('settings.funnel_actor')
-                                ->label('Funnel actor')
+                                ->label('Count each')
                                 ->options(['visitor' => 'Visitor', 'identity' => 'Identified visitor', 'session' => 'Session'])
                                 ->default('visitor')
                                 ->required(),
@@ -121,9 +138,14 @@ final class SavedSignalReportForm
                                 ->minValue(1),
                             Forms\Components\Repeater::make('settings.funnel_steps')
                                 ->label('Funnel steps')
+                                ->defaultItems(0)
+                                ->collapsible()
+                                ->itemLabel(fn (array $state): string => filled($state['label'] ?? null) ? $state['label'] : 'New step')
+                                ->reorderableWithButtons()
                                 ->schema([
                                     Forms\Components\TextInput::make('label')
                                         ->label('Step name')
+                                        ->live(onBlur: true)
                                         ->required()
                                         ->maxLength(100)
                                         ->placeholder('Example: Viewed the event page')

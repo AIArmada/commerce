@@ -6,18 +6,22 @@ namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages
 
 use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\FilamentSignals\Features\Reporting\Support\ReportOperationsAccess;
+use AIArmada\FilamentSignals\Features\Reporting\Support\SignalsReportStateSanitizer;
 use AIArmada\Signals\Authorization\SignalPermission;
 use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
 use AIArmada\Signals\Features\Reporting\Api\ReportConfiguration;
 use AIArmada\Signals\Features\Reporting\Api\ReportExportRead;
+use AIArmada\Signals\Features\Reporting\Api\ReportExportRequest;
 use AIArmada\Signals\Features\Reporting\Api\ReportScheduleAdministration;
 use AIArmada\Signals\Features\Reporting\Api\ReportScheduleRead;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -58,10 +62,44 @@ final class ReportOperations extends Page
             Action::make('refreshReports')->label('Refresh status')->action(function (): void {
                 abort_unless(static::canAccess(), 403);
             }),
+            Action::make('exportReport')->label('Export saved report')
+                ->modalDescription('Use the saved property, segment and settings with the dates below. Temporary changes on a report page are not included.')
+                ->schema(function (array $arguments): array {
+                    $range = app(SignalsReportStateSanitizer::class)->sanitizeDateRange(
+                        is_string($arguments['from'] ?? null) ? $arguments['from'] : null,
+                        is_string($arguments['until'] ?? null) ? $arguments['until'] : null,
+                    );
+
+                    return [
+                        $this->reportPicker($arguments['report'] ?? null),
+                        DatePicker::make('from')->required()->default($range['from']),
+                        DatePicker::make('until')->label('To')->required()->afterOrEqual('from')->default($range['to']),
+                        Select::make('format')->options(['csv' => 'CSV', 'json' => 'JSON'])->default('csv')->required(),
+                    ];
+                })
+                ->modalSubmitActionLabel('Queue export')
+                ->action(function (array $data): void {
+                    $requester = ReportOperationsAccess::authorize();
+
+                    try {
+                        app(ReportExportRequest::class)->saved((string) $data['report_id'], (string) $data['from'], (string) $data['until'], null, null, (string) $data['format'], $requester);
+                    } catch (InvalidArgumentException $exception) {
+                        Notification::make()->title($exception->getMessage())->danger()->send();
+
+                        return;
+                    } catch (ModelNotFoundException) {
+                        Notification::make()->title('The selected report is unavailable.')->danger()->send();
+
+                        return;
+                    }
+
+                    Notification::make()->title('Export queued')->body('Refresh status to check when your download is ready.')->success()->send();
+                }),
             Action::make('scheduleReport')->label('Schedule saved report')
+                ->modalDescription('Each run uses the saved report settings and the previous complete day or week in the property’s time zone.')
                 ->visible(fn (): bool => $this->canSchedule())
-                ->schema([
-                    Select::make('report_id')->label('Saved Event Explorer report')->options(fn (): array => app(ReportConfiguration::class)->savedReportOptions('event_explorer'))->searchable()->required(),
+                ->schema(fn (array $arguments): array => [
+                    $this->reportPicker($arguments['report'] ?? null),
                     Select::make('cadence')->options(['daily' => 'Daily', 'weekly' => 'Weekly'])->default('daily')->required(),
                     Select::make('format')->options(['csv' => 'CSV', 'json' => 'JSON'])->default('csv')->required(),
                     Select::make('channel')->label('Optional notification channel')->options(fn (): array => $this->channelOptions()),
@@ -86,11 +124,26 @@ final class ReportOperations extends Page
                         Notification::make()->title($exception->getMessage())->danger()->send();
 
                         return;
+                    } catch (ModelNotFoundException) {
+                        Notification::make()->title('The saved report is unavailable.')->danger()->send();
+
+                        return;
                     }
 
                     Notification::make()->title('Report scheduled')->success()->send();
                 }),
         ];
+    }
+
+    private function reportPicker(mixed $reportId): Select
+    {
+        $options = app(ReportConfiguration::class)->savedReportOptions(requireProperty: true);
+
+        return Select::make('report_id')->label('Saved report')
+            ->helperText('Only active reports saved for one property appear here. Edit the saved report to assign a property.')
+            ->options($options)
+            ->default(is_string($reportId) && isset($options[$reportId]) ? $reportId : null)
+            ->searchable()->required();
     }
 
     /** @return array<string, string> */
@@ -140,7 +193,7 @@ final class ReportOperations extends Page
     {
         abort_unless($this->canSchedule(), 403);
 
-        return app(ReportConfiguration::class)->savedReportOptions('event_explorer');
+        return app(ReportConfiguration::class)->savedReportOptions(requireProperty: true);
     }
 
     public function downloadExport(string $id): StreamedResponse

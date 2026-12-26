@@ -24,7 +24,7 @@ final class SignalGoalResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Goals';
 
-    protected static ?string $navigationLabel = 'Goals';
+    protected static ?string $navigationLabel = 'Manage goals';
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-trophy';
 

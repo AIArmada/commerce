@@ -28,7 +28,7 @@ final class ContentPerformanceReport extends ReportPage implements HasTable
 
     protected string $view = 'filament-signals::pages.content-performance-report';
 
-    protected function savedReportType(): string
+    public static function savedReportType(): string
     {
         return 'content_performance';
     }

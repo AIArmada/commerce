@@ -13,7 +13,7 @@ use Filament\Support\Icons\Heroicon;
 
 trait InteractsWithSavedSignalReportState
 {
-    abstract protected function savedReportType(): string;
+    abstract public static function savedReportType(): string;
 
     protected function initializeSavedReportState(): void
     {
@@ -22,17 +22,20 @@ trait InteractsWithSavedSignalReportState
 
     protected function savedReportHeaderAction(): Action
     {
+        $options = app(ReportConfiguration::class)->savedReportOptions(static::savedReportType());
+
         return Action::make('savedReport')
-            ->label('Saved Report')
+            ->label(fn (): string => $options[$this->savedReportId] ?? (static::savedReportType() === 'conversion_funnel' ? 'Choose funnel' : 'Open report'))
+            ->outlined()
             ->icon(Heroicon::OutlinedBookmarkSquare)
             ->schema([
                 Select::make('savedReportId')
                     ->label('Saved Report')
-                    ->options(app(ReportConfiguration::class)->savedReportOptions($this->savedReportType()))
+                    ->options($options)
                     ->searchable()
                     ->preload(),
             ])
-            ->fillForm(['savedReportId' => $this->savedReportId])
+            ->fillForm(fn (): array => ['savedReportId' => $this->savedReportId])
             ->action(function (array $data): void {
                 $this->savedReportId = is_string($data['savedReportId'] ?? null) ? $data['savedReportId'] : '';
                 $this->updatedSavedReportId();
@@ -48,9 +51,9 @@ trait InteractsWithSavedSignalReportState
     private function applySavedReportState(bool $overwrite): void
     {
         $this->savedReportId = app(SignalsReportStateSanitizer::class)
-            ->sanitizeSavedReportId($this->savedReportId, $this->savedReportType());
+            ->sanitizeSavedReportId($this->savedReportId, static::savedReportType());
 
-        $savedReport = app(ReportConfiguration::class)->savedReport($this->savedReportType(), $this->savedReportId);
+        $savedReport = app(ReportConfiguration::class)->savedReport(static::savedReportType(), $this->savedReportId);
 
         if ($savedReport === null) {
             return;
@@ -65,7 +68,7 @@ trait InteractsWithSavedSignalReportState
         }
 
         $metric = $savedReport->settings['metric'] ?? null;
-        $days = $this->savedReportType() === 'event_explorer' && is_string($metric)
+        $days = static::savedReportType() === 'event_explorer' && is_string($metric)
             ? AnalyticsQuery::requiredCalendarDays($metric)
             : null;
 

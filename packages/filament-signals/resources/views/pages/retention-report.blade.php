@@ -6,26 +6,22 @@
 
     <div class="space-y-6">
         <div class="text-sm text-gray-500 dark:text-gray-400">
-            {{ \Carbon\CarbonImmutable::parse($this->dateFrom)->format('M j, Y') }} - {{ \Carbon\CarbonImmutable::parse($this->dateTo)->format('M j, Y') }}
-        </div>
-
-        <div class="text-sm text-gray-500 dark:text-gray-400">
             {{ \AIArmada\Signals\Support\SavedSignalReportDefinition::retentionModeOptions()[$summary['mode']] }}
             @if ($summary['return_event_name'] !== null)
                 · {{ $summary['return_event_name'] }}
             @endif
         </div>
 
-        <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
+        <div class="signals-metrics">
             <x-filament::section>
-                <div class="text-center">
+                <div class="signals-metric">
                     <div class="text-2xl font-bold text-primary-600">{{ number_format($summary['cohorts']) }}</div>
                     <div class="text-sm text-gray-500">Cohorts</div>
                 </div>
             </x-filament::section>
 
             <x-filament::section>
-                <div class="text-center">
+                <div class="signals-metric">
                     <div class="text-2xl font-bold text-info-600">{{ number_format($summary['identities']) }}</div>
                     <div class="text-sm text-gray-500">Identities</div>
                 </div>
@@ -33,7 +29,7 @@
 
             @foreach ($summary['windows'] as $window)
                 <x-filament::section>
-                    <div class="text-center">
+                    <div class="signals-metric">
                         <div class="text-2xl font-bold text-success-600">{{ number_format($window['retained']) }}</div>
                         <div class="text-sm text-gray-500">Retained {{ $window['days'] }}d</div>
                         <div class="text-xs text-gray-400">{{ $window['retention_rate'] === null ? 'Not yet observable' : number_format($window['retention_rate'], 2) . '%' }} · {{ number_format($window['eligible']) }} eligible</div>

@@ -52,7 +52,7 @@ final class AdminPanelContribution implements ContributionContract
     public function resources(): array
     {
         return array_filter([
-            3 => config('filament-signals.features.saved_reports', true) ? SavedSignalReportResource::class : null,
+            self::SAVED_REPORT => config('filament-signals.features.saved_reports', true) ? SavedSignalReportResource::class : null,
         ], static fn (?string $class): bool => $class !== null);
     }
 }

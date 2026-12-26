@@ -28,6 +28,7 @@ use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Resources\S
 use AIArmada\FilamentSignals\FilamentSignalsPlugin;
 use AIArmada\FilamentSignals\Http\Middleware\ConfigureFilamentSignalsRequest;
 use Filament\Panel;
+use Filament\View\PanelsRenderHook;
 use Illuminate\Support\Facades\Route;
 use Mockery\MockInterface;
 
@@ -40,6 +41,10 @@ afterEach(function (): void {
 it('registers the dashboard, report pages, and tracked property resource', function (): void {
     /** @var Panel&MockInterface $panel */
     $panel = Mockery::mock(Panel::class);
+    $panel->shouldReceive('renderHook')
+        ->once()
+        ->with(PanelsRenderHook::PAGE_START, Mockery::type(Closure::class), Mockery::on(fn (array $scopes): bool => in_array(GoalsReport::class, $scopes, true) && in_array(SignalGoalResource::class, $scopes, true)))
+        ->andReturnSelf();
     $panel->shouldReceive('middleware')
         ->once()
         ->with([ConfigureFilamentSignalsRequest::class], true)

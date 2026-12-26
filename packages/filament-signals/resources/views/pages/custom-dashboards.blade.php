@@ -1,7 +1,7 @@
 <x-filament-panels::page class="signals-report">
     @php($widgets = $this->getWidgets())
     @if ($this->dashboardId === '')
-        <x-filament::section><p>Choose a dashboard or create a layout from saved Explorer reports.</p></x-filament::section>
+        <x-filament::section><p>Choose a dashboard or create one from saved reports. You can combine funnels, goals and other reports in one layout.</p></x-filament::section>
     @else
         <p class="text-sm text-gray-500">{{ $this->dateFrom }} – {{ $this->dateTo }} · Retained event observations</p>
         <div class="signals-dashboard-grid">
@@ -11,6 +11,7 @@
                         @if (isset($widget['error']))
                             <p role="alert" class="text-sm text-warning-600">{{ $widget['error'] }}</p>
                         @else
+                            @if ($widget['report_type'] === 'event_explorer')
                             <p class="text-sm text-gray-500">{{ \AIArmada\FilamentSignals\Features\Reporting\Support\ExplorerPresets::describe($widget['settings']) }}</p>
                             @if ($widget['comparison'] !== null)
                                 <p class="my-2 text-sm font-medium">Observed change: {{ $widget['comparison']['delta'] > 0 ? '+' : '' }}{{ $widget['comparison']['delta'] }} (selected metric units)</p>
@@ -35,8 +36,12 @@
                                     </div>
                                 @endif
                             @endforeach
-                            @if (\AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\EventExplorer::canAccess())
-                                <x-filament::button tag="a" color="gray" size="sm" class="mt-3" :href="$this->explorerUrl($widget['report_id'], $widget['property_id'], $widget['segment_id'])">Explore report</x-filament::button>
+                            @else
+                                @include('filament-signals::partials.report-widget', ['widget' => $widget])
+                            @endif
+                            @php($url = \AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\ReportPage::reportUrl($widget['report_type'], $widget['report_id'], ['dateFrom' => $this->dateFrom, 'dateTo' => $this->dateTo, 'trackedPropertyId' => $widget['property_id'] ?? '', 'signalSegmentId' => $widget['segment_id'] ?? '']))
+                            @if ($url !== null)
+                                <x-filament::button tag="a" color="gray" size="sm" class="mt-3" :href="$url">Open report</x-filament::button>
                             @endif
                         @endif
                     </x-filament::section>

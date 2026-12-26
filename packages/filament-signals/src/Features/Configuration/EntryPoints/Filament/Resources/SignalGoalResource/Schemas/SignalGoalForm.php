@@ -43,6 +43,11 @@ final class SignalGoalForm
 
                     Forms\Components\Select::make('tracked_property_id')
                         ->label('Website or app')
+                        ->default(function (): ?string {
+                            $property = request()->query('property');
+
+                            return is_string($property) && Str::isUuid($property) && app(TelemetryRead::class)->propertyLabel($property) !== null ? $property : null;
+                        })
                         ->getSearchResultsUsing(fn (string $search): array => app(TelemetryRead::class)->searchPropertyOptions($search))
                         ->getOptionLabelUsing(fn (mixed $value): ?string => is_scalar($value) ? app(TelemetryRead::class)->propertyLabel((string) $value) : null)
                         ->helperText('Choose which tracked property this goal should watch.')
@@ -128,7 +133,7 @@ final class SignalGoalForm
                         ])
                         ->columns(3)
                         ->columnSpanFull()
-                        ->defaultItems(1)
+                        ->defaultItems(0)
                         ->addActionLabel('Add rule'),
                 ])
                 ->columns(2),

@@ -80,3 +80,104 @@
     .signals-heatmap-controls input[type="range"],
     .signals-heatmap-controls select { width: 100%; }
 }
+
+.signals-mobile-menu { display: none; }
+.signals-workspace,
+.signals-shortcuts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+}
+.signals-workspace {
+    padding-block-end: .875rem;
+    border-block-end: 1px solid rgb(128 128 128 / .22);
+}
+.signals-shortcuts { margin-inline-start: auto; }
+.signals-metrics {
+    display: grid;
+    gap: .875rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+}
+.signals-metrics > * { min-width: 0; }
+.signals-metric {
+    display: flex;
+    flex-direction: column;
+    gap: .25rem;
+    text-align: start;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+}
+.signals-metric > .text-sm { order: -1; font-weight: 500; }
+.signals-metric > .text-2xl { font-weight: 650; letter-spacing: -.025em; color: inherit; }
+.signals-report .overflow-x-auto > table { width: 100%; }
+.signals-report .overflow-x-auto > table th { white-space: nowrap; }
+.signals-report .overflow-x-auto > table tbody tr:hover { background: rgb(128 128 128 / .06); }
+@media (max-width: 640px) {
+
+    .signals-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+    .signals-metrics > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+    .signals-metrics .fi-section-content { padding: .875rem; }
+}
+
+@media (max-width: 1023px) {
+    .signals-workspace > .fi-dropdown { display: none; }
+    .signals-mobile-menu { display: block; width: 100%; }
+    .signals-mobile-menu summary,
+    .signals-mobile-menu a {
+        display: flex;
+        align-items: center;
+        gap: .625rem;
+        min-height: 44px;
+        padding: .5rem .75rem;
+        border-radius: .625rem;
+        font-size: .875rem;
+        cursor: pointer;
+    }
+    .signals-mobile-menu summary { font-weight: 600; background: rgb(128 128 128 / .1); }
+    .signals-mobile-menu summary::-webkit-details-marker { display: none; }
+    .signals-mobile-menu svg { width: 1.125rem; height: 1.125rem; flex: none; }
+    .signals-mobile-menu summary svg:last-child { margin-inline-start: auto; }
+    .signals-mobile-menu[open] summary svg:last-child { transform: rotate(180deg); }
+    .signals-mobile-menu h2 { margin: 1rem .75rem .25rem; font-size: .75rem; font-weight: 700; }
+    .signals-mobile-menu a[aria-current] { background: rgb(128 128 128 / .12); font-weight: 600; }
+    .signals-mobile-menu a:focus-visible,
+    .signals-mobile-menu summary:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+    .signals-shortcuts { width: 100%; }
+    .signals-shortcuts .fi-btn { flex: 1 1 auto; }
+    .signals-shortcuts .fi-btn,
+    .signals-report .fi-header .fi-btn,
+    .signals-report .signals-records .fi-btn,
+    .signals-heatmap-controls :is(select, input),
+    .signals-heatmap-action { min-height: 44px; }
+    .signals-report .fi-header .fi-btn { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+    .signals-heatmap-controls :is(select, input) { min-width: 0; width: 100%; font-size: 1rem; }
+    .signals-heatmap-controls label { min-width: 0; width: 100%; }
+    .signals-report .signals-records,
+    .signals-records tbody,
+    .signals-records tr { display: block; }
+    .signals-records thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+    .signals-records tr { padding-block: .625rem; }
+    .signals-records td[data-label] {
+        display: grid;
+        grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+        gap: .75rem;
+        padding: .375rem 0;
+        text-align: end;
+        white-space: normal;
+    }
+    .signals-records td[data-label]::before {
+        content: attr(data-label);
+        text-align: start;
+        font-weight: 500;
+        font-size: .8125rem;
+    }
+    .signals-records td[data-label] > * { min-width: 0; justify-self: end; }
+    .signals-records td[data-label]:first-child { font-weight: 700; }
+    .signals-records td[data-label]:empty { display: none; }
+}
+
+.signals-widget-values { max-height: 22rem; overflow: auto; overflow-wrap: anywhere; margin-block: .5rem 1rem; }
+.signals-widget-values h5:not(:empty) { padding-block: .625rem .25rem; border-block-start: 1px solid rgb(128 128 128 / .2); }
+.signals-widget-values .flex { padding-block: .25rem; }
+.signals-widget-values progress { display: block; width: 100%; height: .5rem; accent-color: var(--primary-500); }

@@ -17,6 +17,7 @@ use AIArmada\Signals\Support\AnalyticsComparison;
 use AIArmada\Signals\Support\AnalyticsExport;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
@@ -64,7 +65,7 @@ final class EventExplorer extends ReportPage
         return ExplorerPresets::definitions()[$this->preset]['description'] ?? null;
     }
 
-    protected function savedReportType(): string
+    public static function savedReportType(): string
     {
         return 'event_explorer';
     }
@@ -93,28 +94,30 @@ final class EventExplorer extends ReportPage
             Action::make('comparePreviousPeriod')->label(fn (): string => $this->comparePreviousPeriod ? 'Hide comparison' : 'Compare previous period')->action(function (): void {
                 $this->comparePreviousPeriod = ! $this->comparePreviousPeriod;
             }),
-            Action::make('exportCsv')->label('Export CSV')->visible(fn (): bool => FilamentGate::allows(SignalPermission::ReportExport))->action(fn (): StreamedResponse => $this->export('csv')),
-            Action::make('exportJson')->label('Export JSON')->visible(fn (): bool => FilamentGate::allows(SignalPermission::ReportExport))->action(fn (): StreamedResponse => $this->export('json')),
-            Action::make('queueExport')
-                ->label('Queue complete export')
-                ->visible(fn (): bool => ReportOperations::canAccess())
-                ->schema([Select::make('format')->options(['csv' => 'CSV', 'json' => 'JSON'])->default('csv')->required()])
-                ->action(function (array $data): void {
-                    abort_unless(static::canAccess() && ReportOperations::canAccess(), 403);
-                    $requester = ReportOperationsAccess::authorize();
+            ActionGroup::make([
+                Action::make('exportCsv')->label('Export CSV')->visible(fn (): bool => FilamentGate::allows(SignalPermission::ReportExport))->action(fn (): StreamedResponse => $this->export('csv')),
+                Action::make('exportJson')->label('Export JSON')->visible(fn (): bool => FilamentGate::allows(SignalPermission::ReportExport))->action(fn (): StreamedResponse => $this->export('json')),
+                Action::make('queueExport')
+                    ->label('Queue complete export')
+                    ->visible(fn (): bool => ReportOperations::canAccess())
+                    ->schema([Select::make('format')->options(['csv' => 'CSV', 'json' => 'JSON'])->default('csv')->required()])
+                    ->action(function (array $data): void {
+                        abort_unless(static::canAccess() && ReportOperations::canAccess(), 403);
+                        $requester = ReportOperationsAccess::authorize();
 
-                    try {
-                        $query = AnalyticsQuery::fromSettings($this->dateFrom, $this->dateTo, $this->trackedPropertyId ?: null, $this->signalSegmentId ?: null, $this->settings());
-                        app(ReportExportRequest::class)->run($query, (string) $data['format'], $requester);
-                    } catch (InvalidArgumentException $exception) {
-                        Notification::make()->title($exception->getMessage())->danger()->send();
+                        try {
+                            $query = AnalyticsQuery::fromSettings($this->dateFrom, $this->dateTo, $this->trackedPropertyId ?: null, $this->signalSegmentId ?: null, $this->settings());
+                            app(ReportExportRequest::class)->run($query, (string) $data['format'], $requester);
+                        } catch (InvalidArgumentException $exception) {
+                            Notification::make()->title($exception->getMessage())->danger()->send();
 
-                        return;
-                    }
+                            return;
+                        }
 
-                    Notification::make()->title('Export queued')->body('Open Report Exports and Schedules to check status and download.')->success()->send();
-                }),
-            Action::make('reportOperations')->label('Export status')->visible(fn (): bool => ReportOperations::canAccess())->url(fn (): ?string => ReportOperations::canAccess() ? ReportOperations::getUrl() : null),
+                        Notification::make()->title('Export queued')->body('Open Report Exports and Schedules to check status and download.')->success()->send();
+                    }),
+                Action::make('reportOperations')->label('Export status')->visible(fn (): bool => ReportOperations::canAccess())->url(fn (): ?string => ReportOperations::canAccess() ? ReportOperations::getUrl() : null),
+            ])->label('Exports')->button()->outlined(),
             Action::make('configureQuery')
                 ->label('Configure query')
                 ->schema(ExplorerFields::schema())
@@ -130,7 +133,7 @@ final class EventExplorer extends ReportPage
     /** @return array<string, mixed> */
     private function settings(): array
     {
-        return app(ReportConfiguration::class)->savedReport($this->savedReportType(), $this->savedReportId)->settings ?? ExplorerPresets::settings($this->preset) ?? $this->explorerSettings;
+        return app(ReportConfiguration::class)->savedReport(static::savedReportType(), $this->savedReportId)->settings ?? ExplorerPresets::settings($this->preset) ?? $this->explorerSettings;
     }
 
     /** @return array{rows: list<array{dimensions: array<string, string|null>, value: string|null}>, truncated: bool, currency: string|null, error?: string} */
