@@ -272,3 +272,15 @@ it('filters read_at timestamps, nulls, and blank values within the current owner
         ->and($filteredIds(null))->toEqualCanonicalizing([$readLogA->id, $unreadLogA->id])
         ->and($filteredIds(''))->toEqualCanonicalizing([$readLogA->id, $unreadLogA->id]);
 });
+
+it('pairs delivery channels with their status in the alert log table', function (): void {
+    $log = new SignalAlertLog;
+    $log->delivery_results = [
+        'database' => ['status' => 'created'],
+        'email' => ['status' => 'retrying', 'total' => 2, 'sent' => 1, 'failed' => 1],
+    ];
+
+    $table = SignalAlertLogTable::configure(Table::make(app(ListSignalAlertLogs::class)));
+
+    expect($table->getColumn('delivery_results')?->record($log)->getState())->toBe('database: created, email: retrying');
+});

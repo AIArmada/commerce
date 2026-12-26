@@ -426,7 +426,7 @@ final class SavedSignalReportForm
             ->forOwner()
             ->where('is_active', true)
             ->when(
-                is_string($trackedPropertyId) && filled($trackedPropertyId),
+                is_string($trackedPropertyId) && Str::isUuid($trackedPropertyId),
                 fn (Builder $query): Builder => $query->where(function (Builder $goalQuery) use ($trackedPropertyId): void {
                     $goalQuery->where('tracked_property_id', $trackedPropertyId)
                         ->orWhereNull('tracked_property_id');

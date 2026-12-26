@@ -59,7 +59,7 @@ final class SavedSignalReportMutationGuard
         /** @var array<int, mixed> $funnelSteps */
         $funnelSteps = $settings['funnel_steps'];
 
-        foreach ($funnelSteps as $index => $step) {
+        foreach ($funnelSteps as $step) {
             if (! is_array($step)) {
                 continue;
             }
@@ -87,7 +87,7 @@ final class SavedSignalReportMutationGuard
             }
 
             throw ValidationException::withMessages([
-                sprintf('data.settings.funnel_steps.%d.goal_slug', $index) => 'Selected goal is not accessible.',
+                'data.settings.funnel_steps' => 'Selected goal is not accessible.',
             ]);
         }
 

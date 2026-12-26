@@ -23,7 +23,7 @@
                                     <h4 class="mt-2 text-sm font-medium">{{ $label }} {{ $showWidgetCurrency ? '(' . $result['currency'] . ')' : '' }}</h4>
                                     @if ($result['truncated'])<p class="text-xs text-warning-600">Group limit reached.</p>@endif
                                     @include('filament-signals::partials.analytics-visualization', ['result' => $result])
-                                    @php($showExplorerTable = $result['rows'] === [] || $result['truncated'] || array_keys($result['rows'][0]['dimensions'] ?? []) === ['day'])
+                                    @php($showExplorerTable = \AIArmada\FilamentSignals\Features\Reporting\Support\ExplorerFields::needsResultsTable($result))
                                     @if ($showExplorerTable)
                                         <div class="overflow-x-auto">
                                             <table class="w-full text-sm">

@@ -12,7 +12,6 @@ use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
-use RuntimeException;
 
 final class EditSignalAlertRule extends EditRecord
 {
@@ -31,7 +30,7 @@ final class EditSignalAlertRule extends EditRecord
     {
         try {
             app(AlertRuleAdministration::class)->update((string) $record->getKey(), $data);
-        } catch (InvalidArgumentException | RuntimeException $exception) {
+        } catch (InvalidArgumentException $exception) {
             throw ValidationException::withMessages([
                 'data.' . SignalAlertRuleForm::errorFieldFor($exception->getMessage()) => $exception->getMessage(),
             ]);

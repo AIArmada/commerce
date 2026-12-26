@@ -14,7 +14,7 @@
                     <p role="status" class="text-sm text-warning-600">Only the configured number of groups is shown. Narrow the filters or raise the result limit.</p>
                 @endif
                 @include('filament-signals::partials.analytics-visualization', ['result' => $result])
-                @php($showExplorerTable = $result['rows'] === [] || $result['truncated'] || array_keys($result['rows'][0]['dimensions'] ?? []) === ['day'])
+                @php($showExplorerTable = \AIArmada\FilamentSignals\Features\Reporting\Support\ExplorerFields::needsResultsTable($result))
                 @if ($showExplorerTable)
                     <div class="overflow-x-auto">
                         <table class="w-full divide-y divide-gray-200 text-sm dark:divide-white/10">

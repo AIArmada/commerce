@@ -1,11 +1,12 @@
 @if (! isset($result['error']) && ! $result['truncated'] && $result['rows'] !== [] && $result['rows'][0]['dimensions'] !== [])
     @php
-        $rows = collect($result['rows'])->take(20);
+        $limit = \AIArmada\FilamentSignals\Features\Reporting\Support\ExplorerFields::BREAKDOWN_LIMIT;
+        $rows = collect($result['rows'])->take($limit);
         $maximum = max(1, $rows->max(fn ($row) => is_numeric($row['value']) && is_finite((float) $row['value']) ? abs((float) $row['value']) : 0) ?? 0);
     @endphp
     <section class="space-y-3" aria-label="Metric breakdown chart">
         <h3 class="font-medium">Metric breakdown chart</h3>
-        <p class="text-sm text-gray-500">First 20 groups in report order, with bars scaled to the largest absolute displayed value. Exact values and signs appear alongside the bars.</p>
+        <p class="text-sm text-gray-500">First {{ $limit }} groups in report order, with bars scaled to the largest absolute displayed value. Exact values and signs appear alongside the bars.</p>
         @foreach ($rows as $row)
             @php
                 $value = $row['value'];

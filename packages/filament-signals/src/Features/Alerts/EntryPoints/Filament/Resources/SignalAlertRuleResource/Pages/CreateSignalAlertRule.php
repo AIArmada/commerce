@@ -13,7 +13,6 @@ use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
-use RuntimeException;
 
 final class CreateSignalAlertRule extends CreateRecord
 {
@@ -23,7 +22,7 @@ final class CreateSignalAlertRule extends CreateRecord
     {
         try {
             $id = app(AlertRuleAdministration::class)->create($data);
-        } catch (InvalidArgumentException | RuntimeException $exception) {
+        } catch (InvalidArgumentException $exception) {
             throw ValidationException::withMessages([
                 'data.' . SignalAlertRuleForm::errorFieldFor($exception->getMessage()) => $exception->getMessage(),
             ]);

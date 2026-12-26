@@ -61,14 +61,10 @@ final class SignalAlertLogTable
                     ->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('delivery_results')
                     ->label('Delivery')
-                    ->formatStateUsing(static function (mixed $state): string {
-                        if (! is_array($state)) {
-                            return '';
-                        }
-
+                    ->getStateUsing(static function (SignalAlertLog $record): string {
                         $parts = [];
 
-                        foreach ($state as $channel => $result) {
+                        foreach ($record->delivery_results ?? [] as $channel => $result) {
                             $outcome = is_array($result) ? ($result['status'] ?? null) : $result;
 
                             if (is_scalar($outcome) && (string) $outcome !== '') {

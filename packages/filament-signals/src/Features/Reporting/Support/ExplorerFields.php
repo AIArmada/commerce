@@ -16,6 +16,17 @@ use Illuminate\Support\Str;
 
 final class ExplorerFields
 {
+    public const int BREAKDOWN_LIMIT = 20;
+
+    /** @param array{rows: list<array{dimensions: array<string, mixed>}>, truncated: bool} $result */
+    public static function needsResultsTable(array $result): bool
+    {
+        return $result['rows'] === []
+            || $result['truncated']
+            || count($result['rows']) > self::BREAKDOWN_LIMIT
+            || array_keys($result['rows'][0]['dimensions']) === ['day'];
+    }
+
     /** @return array<string, mixed> */
     public static function defaults(): array
     {
