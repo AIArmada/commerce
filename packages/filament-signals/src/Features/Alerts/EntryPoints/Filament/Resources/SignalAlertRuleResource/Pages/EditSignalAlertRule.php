@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace AIArmada\FilamentSignals\Features\Alerts\EntryPoints\Filament\Resources\SignalAlertRuleResource\Pages;
 
 use AIArmada\FilamentSignals\Features\Alerts\EntryPoints\Filament\Resources\SignalAlertRuleResource;
+use AIArmada\FilamentSignals\Features\Alerts\EntryPoints\Filament\Resources\SignalAlertRuleResource\Schemas\SignalAlertRuleForm;
 use AIArmada\FilamentSignals\Platform\TrackedPropertyMutationGuard;
 use AIArmada\Signals\Features\Alerts\Api\AlertRuleAdministration;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 
 final class EditSignalAlertRule extends EditRecord
 {
@@ -25,7 +28,13 @@ final class EditSignalAlertRule extends EditRecord
 
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
-        app(AlertRuleAdministration::class)->update((string) $record->getKey(), $data);
+        try {
+            app(AlertRuleAdministration::class)->update((string) $record->getKey(), $data);
+        } catch (InvalidArgumentException $exception) {
+            throw ValidationException::withMessages([
+                'data.' . SignalAlertRuleForm::errorFieldFor($exception->getMessage()) => $exception->getMessage(),
+            ]);
+        }
 
         return $record->refresh();
     }

@@ -38,6 +38,11 @@ final class SignalAlertRuleTable
                     ->badge()
                     ->separator(',')
                     ->toggleable(),
+                Tables\Columns\TextColumn::make('event_filters.event_categories')
+                    ->label('Categories')
+                    ->badge()
+                    ->separator(',')
+                    ->toggleable(),
                 Tables\Columns\TextColumn::make('channels')
                     ->badge()
                     ->separator(',')
@@ -73,7 +78,8 @@ final class SignalAlertRuleTable
                         'warning' => 'Warning',
                         'critical' => 'Critical',
                     ]),
-                TernaryFilter::make('is_active'),
+                TernaryFilter::make('is_active')
+                    ->placeholder('All'),
             ])
             ->actions([
                 EditAction::make(),

@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Widgets;
 
-use AIArmada\FilamentSignals\Features\Configuration\Api\TrackedPropertyResourceAccess;
+use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\FilamentSignals\Features\Reporting\Support\DashboardScope;
 use AIArmada\FilamentSignals\Platform\SignalsUiConfig;
+use AIArmada\Signals\Authorization\SignalPermission;
 use AIArmada\Signals\Features\Reporting\Api\DashboardRead;
 use Filament\Widgets\ChartWidget;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
@@ -17,7 +18,7 @@ final class EventTrendWidget extends ChartWidget
 
     public static function canView(): bool
     {
-        return app(TrackedPropertyResourceAccess::class)->canViewAny();
+        return FilamentGate::allows(SignalPermission::ReportView);
     }
 
     protected ?string $heading = 'Events and outcomes by day';

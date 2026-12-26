@@ -19,11 +19,24 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Unique;
 
 final class SavedSignalReportForm
 {
+    public static function settingsErrorKey(mixed $reportType): string
+    {
+        return match ($reportType) {
+            'conversion_funnel' => 'settings.funnel_steps',
+            'acquisition' => 'settings.attribution_model',
+            'journey', 'content_performance' => 'settings.breakdown_dimension',
+            'retention' => 'settings.retention_mode',
+            'event_explorer' => 'settings.metric',
+            default => 'settings',
+        };
+    }
+
     public static function configure(Schema $schema): Schema
     {
         return $schema->schema([
@@ -33,7 +46,13 @@ final class SavedSignalReportForm
                         ->required()
                         ->maxLength(255)
                         ->live(onBlur: true)
-                        ->afterStateUpdated(fn (Set $set, ?string $state) => $set('slug', $state ? Str::slug($state) : '')),
+                        ->afterStateUpdated(function (Set $set, ?string $state, mixed $record = null): void {
+                            if ($record instanceof Model) {
+                                return;
+                            }
+
+                            $set('slug', $state ? Str::slug($state) : '');
+                        }),
 
                     Forms\Components\TextInput::make('slug')
                         ->required()
@@ -49,7 +68,10 @@ final class SavedSignalReportForm
                             return is_string($type) && isset(SavedSignalReportDefinition::reportTypeOptions()[$type]) ? $type : null;
                         })
                         ->live()
-                        ->required(),
+                        ->required()
+                        ->afterStateUpdated(function (Set $set, ?string $state): void {
+                            $set('settings', self::defaultSettingsForReportType($state));
+                        }),
 
                     Forms\Components\Select::make('tracked_property_id')
                         ->default(function (): ?string {
@@ -192,27 +214,30 @@ final class SavedSignalReportForm
                                     Forms\Components\Select::make('goal_slug')
                                         ->label('Goal to count')
                                         ->options(function (Get $get): array {
-                                            $trackedPropertyId = $get('../../tracked_property_id');
+                                            $options = self::availableGoalOptions($get('../../../tracked_property_id'));
+                                            $current = $get('goal_slug');
 
-                                            return SignalGoal::query()
-                                                ->forOwner()
-                                                ->where('is_active', true)
-                                                ->when(
-                                                    filled($trackedPropertyId),
-                                                    fn (Builder $query): Builder => $query->where(function (Builder $goalQuery) use ($trackedPropertyId): void {
-                                                        $goalQuery->where('tracked_property_id', $trackedPropertyId)
-                                                            ->orWhereNull('tracked_property_id');
-                                                    }),
-                                                )
-                                                ->orderBy('name')
-                                                ->pluck('name', 'slug')
-                                                ->all();
+                                            if (is_string($current) && $current !== '' && ! array_key_exists($current, $options)) {
+                                                $options[$current] = 'Unavailable goal (' . $current . ')';
+                                            }
+
+                                            return $options;
                                         })
                                         ->searchable()
                                         ->preload()
-                                        ->helperText(fn (Get $get): string => filled($get('../../tracked_property_id'))
-                                            ? 'Shows active goals for the selected tracked property, plus shared goals.'
-                                            : 'Choose a tracked property first if you want a shorter list. Without one, all active goals are shown.')
+                                        ->helperText(function (Get $get): string {
+                                            $trackedPropertyId = $get('../../../tracked_property_id');
+                                            $current = $get('goal_slug');
+
+                                            if (is_string($current) && $current !== '' && ! array_key_exists($current, self::availableGoalOptions($trackedPropertyId))) {
+                                                return 'The previously selected goal is no longer available. Choose another goal or change how this step is matched before saving.';
+                                            }
+
+                                            return filled($trackedPropertyId)
+                                                ? 'Shows active goals for the selected tracked property, plus shared goals.'
+                                                : 'Choose a tracked property first if you want a shorter list. Without one, all active goals are shown.';
+                                        })
+                                        ->required(fn (Get $get): bool => $get('step_type') === 'goal')
                                         ->visible(fn (Get $get): bool => $get('step_type') === 'goal'),
                                     Forms\Components\Select::make('route_name')
                                         ->label('Page or route')
@@ -220,12 +245,14 @@ final class SavedSignalReportForm
                                         ->searchable()
                                         ->preload()
                                         ->helperText('Choose a page from your site. Dynamic routes are matched by their path prefix automatically.')
+                                        ->required(fn (Get $get): bool => $get('step_type') === 'route')
                                         ->visible(fn (Get $get): bool => $get('step_type') === 'route'),
                                     Forms\Components\TextInput::make('event_name')
                                         ->label('Event name')
                                         ->helperText('Use this for event-based steps. Leave it empty when you are using a goal or a page route.')
                                         ->maxLength(255)
                                         ->placeholder('Example: page_view or affiliate.conversion.recorded')
+                                        ->required(fn (Get $get): bool => in_array($get('step_type'), ['event', 'conditions'], true))
                                         ->visible(fn (Get $get): bool => in_array($get('step_type'), ['event', 'conditions'], true)),
                                     Forms\Components\TextInput::make('event_category')
                                         ->label('Event category (optional)')
@@ -312,26 +339,17 @@ final class SavedSignalReportForm
                         ->columns(2)
                         ->columnSpanFull(),
 
-                    Section::make('Journey Settings')
+                    Section::make('Breakdown Settings')
                         ->schema([
                             Forms\Components\Select::make('settings.breakdown_dimension')
                                 ->label('Breakdown Dimension')
-                                ->options(SavedSignalReportDefinition::journeyBreakdownDimensionOptions())
-                                ->default('path_pair')
+                                ->options(fn (Get $get): array => $get('report_type') === 'journey'
+                                    ? SavedSignalReportDefinition::journeyBreakdownDimensionOptions()
+                                    : SavedSignalReportDefinition::contentBreakdownDimensionOptions())
+                                ->default(fn (Get $get): string => $get('report_type') === 'journey' ? 'path_pair' : 'path')
                                 ->required(),
                         ])
-                        ->visible(fn (Get $get): bool => $get('report_type') === 'journey')
-                        ->columnSpanFull(),
-
-                    Section::make('Content Settings')
-                        ->schema([
-                            Forms\Components\Select::make('settings.breakdown_dimension')
-                                ->label('Breakdown Dimension')
-                                ->options(SavedSignalReportDefinition::contentBreakdownDimensionOptions())
-                                ->default('path')
-                                ->required(),
-                        ])
-                        ->visible(fn (Get $get): bool => $get('report_type') === 'content_performance')
+                        ->visible(fn (Get $get): bool => in_array($get('report_type'), ['journey', 'content_performance'], true))
                         ->columnSpanFull(),
 
                     Section::make('Retention Settings')
@@ -376,5 +394,50 @@ final class SavedSignalReportForm
                 ])
                 ->columns(2),
         ]);
+    }
+
+    /** @return array<string, mixed> */
+    private static function defaultSettingsForReportType(?string $reportType): array
+    {
+        return match ($reportType) {
+            'conversion_funnel' => [
+                'funnel_breakdown' => 'none',
+                'funnel_order' => 'ordered',
+                'funnel_actor' => 'visitor',
+            ],
+            'acquisition' => [
+                'attribution_model' => SavedSignalReportDefinition::ATTRIBUTION_MODEL_EVENT,
+                'lookback_days' => 30,
+                'conversion_event_name' => SavedSignalReportDefinition::conversionEventName(null),
+            ],
+            'journey' => ['breakdown_dimension' => 'path_pair'],
+            'content_performance' => ['breakdown_dimension' => 'path'],
+            'retention' => ['retention_mode' => 'rolling'],
+            'event_explorer' => [
+                'metric' => 'count',
+                'dimensions' => ['event_name'],
+                'percentile' => 95,
+                'limit' => 100,
+            ],
+            default => [],
+        };
+    }
+
+    /** @return array<string, string> */
+    private static function availableGoalOptions(mixed $trackedPropertyId): array
+    {
+        return SignalGoal::query()
+            ->forOwner()
+            ->where('is_active', true)
+            ->when(
+                is_string($trackedPropertyId) && Str::isUuid($trackedPropertyId),
+                fn (Builder $query): Builder => $query->where(function (Builder $goalQuery) use ($trackedPropertyId): void {
+                    $goalQuery->where('tracked_property_id', $trackedPropertyId)
+                        ->orWhereNull('tracked_property_id');
+                }),
+            )
+            ->orderBy('name')
+            ->pluck('name', 'slug')
+            ->all();
     }
 }

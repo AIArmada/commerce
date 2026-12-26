@@ -69,6 +69,7 @@ final class DevicesReport extends ReportPage implements HasTable
 
     public function setTab(string $tab): void
     {
+        abort_unless(static::canAccess(), 403);
         abort_unless(in_array($tab, ['brand_model', 'browser', 'device_type', 'os'], true), 422);
 
         $this->activeTab = $tab;
@@ -77,6 +78,7 @@ final class DevicesReport extends ReportPage implements HasTable
 
     public function toggleBots(): void
     {
+        abort_unless(static::canAccess(), 403);
         $this->includeBots = ! $this->includeBots;
         $this->resetTable();
     }
@@ -150,7 +152,9 @@ final class DevicesReport extends ReportPage implements HasTable
             ->defaultSort('sessions', 'desc')
             ->defaultKeySort(false)
             ->columns($columns)
-            ->emptyStateHeading('No device data recorded yet')
-            ->emptyStateDescription('Device information will appear here once Signals starts capturing traffic with User-Agent parsing enabled.');
+            ->emptyStateHeading(fn (): string => filled($this->tableSearch) ? 'No devices match this search' : 'No device data recorded yet')
+            ->emptyStateDescription(fn (): string => filled($this->tableSearch)
+                ? 'Try a different browser, operating system, or device value.'
+                : 'Device information will appear here once Signals starts capturing traffic with User-Agent parsing enabled.');
     }
 }

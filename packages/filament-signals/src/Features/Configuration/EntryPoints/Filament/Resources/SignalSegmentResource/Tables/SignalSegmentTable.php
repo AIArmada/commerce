@@ -45,7 +45,7 @@ final class SignalSegmentTable
                     ->sortable(),
                 Tables\Columns\TextColumn::make('conditions')
                     ->label('Rules')
-                    ->formatStateUsing(fn (mixed $state): string => (string) count(is_array($state) ? $state : [])),
+                    ->getStateUsing(static fn (Model $record): string => (string) count(is_array($record->getAttribute('conditions')) ? $record->getAttribute('conditions') : [])),
                 Tables\Columns\IconColumn::make('is_active')
                     ->label('Active')
                     ->boolean(),
@@ -60,7 +60,8 @@ final class SignalSegmentTable
             ->emptyStateDescription('Create your first reusable audience group to filter reports and compare visitor behavior.')
             ->filters([
                 TernaryFilter::make('is_active')
-                    ->label('Active'),
+                    ->label('Active')
+                    ->placeholder('All'),
                 SelectFilter::make('match_type')
                     ->label('Rule match')
                     ->options([

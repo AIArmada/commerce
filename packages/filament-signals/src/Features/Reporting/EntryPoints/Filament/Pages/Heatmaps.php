@@ -466,11 +466,45 @@ final class Heatmaps extends Page
 
         try {
             $path = app(HeatmapPagePolicy::class)->normalizePath($this->path);
-            app(PageSnapshotAdministration::class)->request($this->trackedPropertyId, $path, $this->pageVersion, $viewport, $force);
-            Notification::make()->title($force ? 'Page snapshot refresh queued.' : 'Page snapshot capture queued.')->success()->send();
+            $descriptor = app(PageSnapshotAdministration::class)->request($this->trackedPropertyId, $path, $this->pageVersion, $viewport, $force);
         } catch (InvalidArgumentException | AuthorizationException | RuntimeException) {
             Notification::make()->title('Page snapshot capture is unavailable.')->danger()->send();
+
+            return;
         }
+
+        if ($force) {
+            $queued = in_array($descriptor->status, [PageSnapshotStatus::Pending, PageSnapshotStatus::Capturing], true);
+
+            Notification::make()
+                ->title($queued ? 'Page snapshot refresh queued.' : 'Page snapshot refresh was not queued.')
+                ->{$queued ? 'success' : 'warning'}()
+                ->send();
+
+            return;
+        }
+
+        match ($descriptor->status) {
+            PageSnapshotStatus::Ready => Notification::make()
+                ->title('Page snapshot is already up to date.')
+                ->body('Use Refresh snapshot to force a new capture.')
+                ->info()
+                ->send(),
+            PageSnapshotStatus::Failed => Notification::make()
+                ->title('Page snapshot capture previously failed.')
+                ->body('Use Retry screenshot capture to requeue it.')
+                ->warning()
+                ->send(),
+            PageSnapshotStatus::Deleting => Notification::make()
+                ->title('Page snapshot is unavailable.')
+                ->danger()
+                ->send(),
+            default => Notification::make()
+                ->title('Page snapshot capture is pending.')
+                ->body('Capture runs in the background. Use Refresh snapshot to force a new capture.')
+                ->success()
+                ->send(),
+        };
     }
 
     private function applyDatePreset(SignalsDateRangePreset $preset): bool

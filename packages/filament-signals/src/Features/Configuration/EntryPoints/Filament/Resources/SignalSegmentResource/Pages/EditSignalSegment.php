@@ -8,6 +8,8 @@ use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resourc
 use AIArmada\Signals\Features\Reporting\Api\SegmentAdministration;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 
 final class EditSignalSegment extends EditRecord
 {
@@ -15,7 +17,13 @@ final class EditSignalSegment extends EditRecord
 
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
-        app(SegmentAdministration::class)->update((string) $record->getKey(), $data);
+        try {
+            app(SegmentAdministration::class)->update((string) $record->getKey(), $data);
+        } catch (InvalidArgumentException $exception) {
+            throw ValidationException::withMessages([
+                'data.conditions' => $exception->getMessage(),
+            ]);
+        }
 
         return $record->refresh();
     }

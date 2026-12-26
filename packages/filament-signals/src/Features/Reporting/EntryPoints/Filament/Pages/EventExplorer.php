@@ -68,6 +68,11 @@ final class EventExplorer extends ReportPage
         return ExplorerPresets::definitions()[$this->preset]['description'] ?? null;
     }
 
+    public function showsCurrency(): bool
+    {
+        return ExplorerFields::isMonetarySettings($this->settings());
+    }
+
     public static function savedReportType(): string
     {
         return 'event_explorer';
@@ -95,11 +100,12 @@ final class EventExplorer extends ReportPage
                     $this->explorerSettings = [];
                 }),
             Action::make('comparePreviousPeriod')->label(fn (): string => $this->comparePreviousPeriod ? 'Hide comparison' : 'Compare previous period')->action(function (): void {
+                abort_unless(static::canAccess(), 403);
                 $this->comparePreviousPeriod = ! $this->comparePreviousPeriod;
             }),
             ActionGroup::make([
-                Action::make('exportCsv')->label('Export CSV')->visible(fn (): bool => FilamentGate::allows(SignalPermission::ReportExport))->action(fn (): StreamedResponse => $this->export('csv')),
-                Action::make('exportJson')->label('Export JSON')->visible(fn (): bool => FilamentGate::allows(SignalPermission::ReportExport))->action(fn (): StreamedResponse => $this->export('json')),
+                Action::make('exportCsv')->label('Export CSV')->visible(fn (): bool => FilamentGate::allows(SignalPermission::ReportExport))->action(fn (): ?StreamedResponse => $this->export('csv')),
+                Action::make('exportJson')->label('Export JSON')->visible(fn (): bool => FilamentGate::allows(SignalPermission::ReportExport))->action(fn (): ?StreamedResponse => $this->export('json')),
                 Action::make('queueExport')
                     ->label('Queue complete export')
                     ->visible(fn (): bool => ReportOperations::canAccess())
@@ -124,8 +130,9 @@ final class EventExplorer extends ReportPage
             Action::make('configureQuery')
                 ->label('Configure query')
                 ->schema(ExplorerFields::schema())
-                ->fillForm($this->settings())
+                ->fillForm(fn (): array => [...ExplorerFields::defaults(), ...$this->settings()])
                 ->action(function (array $data): void {
+                    abort_unless(static::canAccess(), 403);
                     $this->savedReportId = '';
                     $this->preset = '';
                     $this->explorerSettings = $data;
@@ -171,11 +178,26 @@ final class EventExplorer extends ReportPage
         }
     }
 
-    private function export(string $format): StreamedResponse
+    private function export(string $format): ?StreamedResponse
     {
         abort_unless(static::canAccess() && FilamentGate::allows(SignalPermission::ReportExport), 403);
         $result = $this->getResult();
-        abort_if(isset($result['error']) || $result['truncated'], 422, 'Refine the query before exporting a complete result.');
+
+        if (isset($result['error'])) {
+            Notification::make()->title($result['error'])->danger()->send();
+
+            return null;
+        }
+
+        if ($result['truncated']) {
+            Notification::make()
+                ->title('Refine the query before exporting a complete result.')
+                ->body('The result exceeds the configured group limit.')
+                ->warning()
+                ->send();
+
+            return null;
+        }
 
         return response()->streamDownload(static function () use ($result, $format): void {
             foreach (AnalyticsExport::chunks($result, $format) as $chunk) {

@@ -6,6 +6,7 @@ namespace AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\R
 
 use AIArmada\CommerceSupport\Support\OwnerUniqueRule;
 use AIArmada\FilamentSignals\Platform\SignalFormOptionLists;
+use AIArmada\FilamentSignals\Platform\SlugAutofill;
 use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
 use AIArmada\Signals\Features\Reporting\Models\SignalGoal;
 use Filament\Forms;
@@ -30,7 +31,9 @@ final class SignalGoalForm
                         ->placeholder('Example: Shared link produced a signup')
                         ->helperText('Shown to teammates in dashboards, funnels, and reports.')
                         ->live(onBlur: true)
-                        ->afterStateUpdated(fn (Set $set, ?string $state) => $set('slug', $state ? Str::slug($state) : '')),
+                        ->afterStateUpdated(function (Set $set, ?string $state, mixed $record = null): void {
+                            SlugAutofill::onCreate($set, $state, $record);
+                        }),
 
                     Forms\Components\TextInput::make('slug')
                         ->label('Slug / internal key')

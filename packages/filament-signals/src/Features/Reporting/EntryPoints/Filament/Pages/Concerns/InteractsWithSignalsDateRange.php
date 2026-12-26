@@ -16,6 +16,13 @@ use Throwable;
 
 trait InteractsWithSignalsDateRange
 {
+    protected function refreshSignalsTable(): void
+    {
+        if (method_exists($this, 'resetTable')) {
+            $this->resetTable();
+        }
+    }
+
     protected function initializeDefaultDateRange(): void
     {
         if ($this->dateFrom === '') {
@@ -80,6 +87,7 @@ trait InteractsWithSignalsDateRange
                         : '';
 
                     $this->sanitizeSignalsFilterState();
+                    $this->refreshSignalsTable();
                 }),
             SignalsDateRangePreset::actionGroup(
                 fn (SignalsDateRangePreset $preset): bool => $this->applyDatePreset($preset),
@@ -93,6 +101,7 @@ trait InteractsWithSignalsDateRange
         $this->dateFrom = $range['from'];
         $this->dateTo = $range['to'];
         $this->sanitizeSignalsFilterState();
+        $this->refreshSignalsTable();
 
         return true;
     }
@@ -120,21 +129,25 @@ trait InteractsWithSignalsDateRange
     {
         $this->trackedPropertyId = app(SignalsReportStateSanitizer::class)
             ->sanitizeTrackedPropertyId($this->trackedPropertyId);
+        $this->refreshSignalsTable();
     }
 
     public function updatedSignalSegmentId(): void
     {
         $this->signalSegmentId = app(SignalsReportStateSanitizer::class)
             ->sanitizeSignalSegmentId($this->signalSegmentId);
+        $this->refreshSignalsTable();
     }
 
     public function updatedDateFrom(): void
     {
         $this->sanitizeSignalsFilterState();
+        $this->refreshSignalsTable();
     }
 
     public function updatedDateTo(): void
     {
         $this->sanitizeSignalsFilterState();
+        $this->refreshSignalsTable();
     }
 }

@@ -45,7 +45,7 @@ final class SignalGoalTable
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('conditions')
                     ->label('Rules')
-                    ->formatStateUsing(fn (mixed $state): string => (string) count(is_array($state) ? $state : [])),
+                    ->getStateUsing(static fn (Model $record): string => (string) count(is_array($record->getAttribute('conditions')) ? $record->getAttribute('conditions') : [])),
                 Tables\Columns\IconColumn::make('is_active')
                     ->label('Active')
                     ->boolean(),
@@ -60,7 +60,8 @@ final class SignalGoalTable
             ->emptyStateDescription('Create your first success event definition so dashboards and funnels can measure it.')
             ->filters([
                 TernaryFilter::make('is_active')
-                    ->label('Active'),
+                    ->label('Active')
+                    ->placeholder('All'),
                 SelectFilter::make('goal_type')
                     ->label('Type')
                     ->options(function (): array {

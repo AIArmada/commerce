@@ -92,6 +92,8 @@ final class LiveActivityReport extends ReportPage implements HasTable
      */
     public function getLiveVisitors(): array
     {
+        abort_unless(static::canAccess(), 403);
+
         return app(LiveActivityReportRead::class)->liveVisitors(
             $this->trackedPropertyId !== '' ? $this->trackedPropertyId : null,
             $this->sanitizedLiveWindowMinutes(),
@@ -101,6 +103,8 @@ final class LiveActivityReport extends ReportPage implements HasTable
 
     public function sessionExplorerUrl(): ?string
     {
+        abort_unless(static::canAccess(), 403);
+
         if (! SessionExplorer::canAccess()) {
             return null;
         }
@@ -120,6 +124,8 @@ final class LiveActivityReport extends ReportPage implements HasTable
      */
     public function getSummary(): array
     {
+        abort_unless(static::canAccess(), 403);
+
         return app(LiveActivityReportRead::class)->summary(
             $this->trackedPropertyId !== '' ? $this->trackedPropertyId : null,
             $this->dateFrom,

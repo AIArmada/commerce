@@ -30,6 +30,13 @@ final class SavedSignalReportMutationGuard
         $data = $this->propertyGuard->sanitize($data);
         $data['signal_segment_id'] = $this->sanitizeSignalSegmentId($data['signal_segment_id'] ?? null);
 
+        if (array_key_exists('settings', $data)) {
+            $data['settings'] = $this->retainSettingsAllowedForReportType(
+                $data['settings'],
+                $data['report_type'] ?? null,
+            );
+        }
+
         if (! is_array($data['settings'] ?? null)) {
             return $data;
         }
@@ -48,7 +55,7 @@ final class SavedSignalReportMutationGuard
         /** @var array<int, mixed> $funnelSteps */
         $funnelSteps = $settings['funnel_steps'];
 
-        foreach ($funnelSteps as $index => $step) {
+        foreach ($funnelSteps as $step) {
             if (! is_array($step)) {
                 continue;
             }
@@ -76,11 +83,40 @@ final class SavedSignalReportMutationGuard
             }
 
             throw ValidationException::withMessages([
-                sprintf('settings.funnel_steps.%d.goal_slug', $index) => 'Selected goal is not accessible.',
+                'data.settings.funnel_steps' => 'Selected goal is not accessible.',
             ]);
         }
 
         return $data;
+    }
+
+    private function retainSettingsAllowedForReportType(mixed $settings, mixed $reportType): mixed
+    {
+        $filtered = is_array($settings)
+            ? array_intersect_key($settings, array_flip($this->allowedSettingKeys($reportType)))
+            : $settings;
+
+        return $filtered === [] ? null : $filtered;
+    }
+
+    /** @return list<string> */
+    private function allowedSettingKeys(mixed $reportType): array
+    {
+        return match ($reportType) {
+            'conversion_funnel' => [
+                'funnel_steps',
+                'funnel_actor',
+                'funnel_order',
+                'funnel_breakdown',
+                'conversion_window_minutes',
+                'step_window_minutes',
+            ],
+            'acquisition' => ['attribution_model', 'lookback_days', 'conversion_event_name'],
+            'journey', 'content_performance' => ['breakdown_dimension'],
+            'retention' => ['retention_mode', 'retention_windows', 'retention_interval_days', 'return_event_name'],
+            'event_explorer' => ['event_names', 'metric', 'field', 'dimensions', 'conditions', 'percentile', 'limit'],
+            default => [],
+        };
     }
 
     private function sanitizeSignalSegmentId(mixed $signalSegmentId): ?string
@@ -91,7 +127,7 @@ final class SavedSignalReportMutationGuard
 
         if (! is_string($signalSegmentId) || ! Str::isUuid($signalSegmentId)) {
             throw ValidationException::withMessages([
-                'signal_segment_id' => 'Selected segment is not accessible.',
+                'data.signal_segment_id' => 'Selected segment is not accessible.',
             ]);
         }
 
@@ -104,7 +140,7 @@ final class SavedSignalReportMutationGuard
             );
         } catch (AuthorizationException | InvalidArgumentException) {
             throw ValidationException::withMessages([
-                'signal_segment_id' => 'Selected segment is not accessible.',
+                'data.signal_segment_id' => 'Selected segment is not accessible.',
             ]);
         }
 

@@ -9,6 +9,8 @@ use AIArmada\Signals\Features\Reporting\Api\SegmentAdministration;
 use AIArmada\Signals\Features\Reporting\Models\SignalSegment;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 
 final class CreateSignalSegment extends CreateRecord
 {
@@ -16,7 +18,13 @@ final class CreateSignalSegment extends CreateRecord
 
     protected function handleRecordCreation(array $data): Model
     {
-        $id = app(SegmentAdministration::class)->create($data);
+        try {
+            $id = app(SegmentAdministration::class)->create($data);
+        } catch (InvalidArgumentException $exception) {
+            throw ValidationException::withMessages([
+                'data.conditions' => $exception->getMessage(),
+            ]);
+        }
 
         return SignalSegment::query()->findOrFail($id);
     }

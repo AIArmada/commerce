@@ -6,6 +6,7 @@ namespace AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\R
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeKey;
+use AIArmada\FilamentSignals\Platform\SlugAutofill;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use Filament\Forms;
 use Filament\Schemas\Components\Section;
@@ -13,11 +14,33 @@ use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Unique;
 
 final class SignalInteractionRuleForm
 {
+    public static function normalizeSettings(mixed $settings): mixed
+    {
+        if (! is_array($settings)) {
+            return $settings;
+        }
+
+        foreach ($settings as $key => $value) {
+            if (! is_string($value)) {
+                continue;
+            }
+
+            $normalized = mb_strtolower(mb_trim($value));
+
+            if ($normalized === 'true') {
+                $settings[$key] = true;
+            } elseif ($normalized === 'false') {
+                $settings[$key] = false;
+            }
+        }
+
+        return $settings;
+    }
+
     public static function configure(Schema $schema): Schema
     {
         return $schema->schema([
@@ -30,7 +53,9 @@ final class SignalInteractionRuleForm
                         ->maxLength(255)
                         ->placeholder('Hero CTA click')
                         ->live(onBlur: true)
-                        ->afterStateUpdated(fn (Set $set, ?string $state) => $set('slug', $state ? Str::slug($state) : '')),
+                        ->afterStateUpdated(function (Set $set, ?string $state, mixed $record = null): void {
+                            SlugAutofill::onCreate($set, $state, $record);
+                        }),
 
                     Forms\Components\TextInput::make('slug')
                         ->label('Slug / internal key')
