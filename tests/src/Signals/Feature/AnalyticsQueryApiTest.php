@@ -13,6 +13,7 @@ use AIArmada\Signals\Features\Ingestion\Api\AnalyticsQuery;
 use AIArmada\Signals\Features\Ingestion\Api\AnalyticsRead;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Gate;
 
 uses(SignalsTestCase::class);
@@ -60,4 +61,97 @@ it('requires explicit global reporting authorization even with owner scoping dis
     expect(fn () => $analytics->query($query))->toThrow(NoCurrentOwnerException::class);
     $result = OwnerContext::withOwner(null, fn (): array => $analytics->query($query));
     expect($result['rows'][0]['value'])->toBe('0');
+});
+
+it('supports declared scalar and array custom dimensions while keeping privacy and validation', function (): void {
+    expect(fn (): AnalyticsQuery => new AnalyticsQuery('2026-10-01', '2026-10-02', dimensions: ['surface']))
+        ->toThrow(InvalidArgumentException::class);
+
+    config()->set('signals.reporting.custom_dimensions', ['path']);
+    expect(fn (): array => AnalyticsQuery::customDimensions())->toThrow(InvalidArgumentException::class);
+
+    config()->set('signals.reporting.custom_dimensions', ['Bad-Key']);
+    expect(fn (): array => AnalyticsQuery::customDimensions())->toThrow(InvalidArgumentException::class);
+
+    config()->set('signals.reporting.custom_dimensions', ['surface', 'filter_keys']);
+    config()->set('signals.reporting.privacy.suppression_scope', 'sensitive');
+
+    $property = TrackedProperty::query()->create(['name' => 'Discovery', 'slug' => 'discovery', 'currency' => 'MYR']);
+    SignalEvent::query()->create([
+        'consent_basis' => 'anonymous',
+        'tracked_property_id' => $property->id,
+        'event_name' => 'search.executed',
+        'event_category' => 'engagement',
+        'properties' => ['surface' => 'events', 'filter_keys' => ['language_codes', 'district'], 'result_count' => 0],
+        'property_types' => ['surface' => 'string', 'filter_keys' => 'array', 'result_count' => 'number'],
+        'occurred_at' => '2026-10-01T10:00:00Z',
+    ]);
+    SignalEvent::query()->create([
+        'consent_basis' => 'anonymous',
+        'tracked_property_id' => $property->id,
+        'event_name' => 'listing.filtered',
+        'event_category' => 'engagement',
+        'properties' => ['surface' => 'events', 'filter_keys' => ['district', 'language_codes'], 'result_count' => 0],
+        'property_types' => ['surface' => 'string', 'filter_keys' => 'array', 'result_count' => 'number'],
+        'occurred_at' => '2026-10-01T11:00:00Z',
+    ]);
+    SignalEvent::query()->create([
+        'consent_basis' => 'anonymous',
+        'tracked_property_id' => $property->id,
+        'event_name' => 'search.executed',
+        'event_category' => 'engagement',
+        'properties' => ['surface' => 'institutions', 'filter_keys' => [], 'result_count' => 0],
+        'property_types' => ['surface' => 'string', 'filter_keys' => 'array', 'result_count' => 'number'],
+        'occurred_at' => '2026-10-01T12:00:00Z',
+    ]);
+
+    $analytics = app(AnalyticsRead::class);
+
+    $grouped = $analytics->query(new AnalyticsQuery(
+        from: '2026-10-01',
+        until: '2026-10-02',
+        propertyId: $property->id,
+        eventNames: ['search.executed', 'listing.filtered'],
+        metric: 'count',
+        dimensions: ['surface', 'filter_keys'],
+        conditions: [['field' => 'properties.result_count', 'operator' => 'equals', 'value' => '0']],
+    ));
+
+    expect($grouped['rows'])->toBe([
+        ['dimensions' => ['surface' => 'events', 'filter_keys' => 'district,language_codes'], 'value' => '2'],
+        ['dimensions' => ['surface' => 'institutions', 'filter_keys' => null], 'value' => '1'],
+    ]);
+
+    $distinct = $analytics->query(new AnalyticsQuery(
+        from: '2026-10-01',
+        until: '2026-10-02',
+        propertyId: $property->id,
+        eventNames: ['search.executed', 'listing.filtered'],
+        metric: 'distinct',
+        field: 'surface',
+        dimensions: [],
+    ));
+
+    expect($distinct['rows'])->toBe([['dimensions' => [], 'value' => '2']]);
+
+    config()->set('signals.reporting.privacy.suppression_scope', 'all_breakdowns');
+    config()->set('signals.reporting.privacy.min_cohort_size', 5);
+
+    $suppressed = $analytics->query(new AnalyticsQuery(
+        from: '2026-10-01',
+        until: '2026-10-02',
+        propertyId: $property->id,
+        dimensions: ['surface'],
+    ));
+
+    expect($suppressed['rows'])->toBe([]);
+
+    $stale = new AnalyticsQuery('2026-10-01', '2026-10-02', propertyId: $property->id, dimensions: ['surface']);
+    config()->set('signals.reporting.custom_dimensions', []);
+
+    expect(fn () => $analytics->query($stale))->toThrow(InvalidArgumentException::class);
+
+    config()->set('signals.reporting.custom_dimensions', ['surface', 'filter_keys']);
+    expect(Artisan::call('signals:catalog'))->toBe(0);
+    expect(Artisan::output())->toContain('"surface"', '"filter_keys"');
 });
