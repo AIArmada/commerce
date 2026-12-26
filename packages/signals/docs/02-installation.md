@@ -35,14 +35,6 @@ CREATE INDEX CONCURRENTLY IF NOT EXISTS signal_events_visual_map_idx ON signal_e
 
 Substitute the configured `signals.database.tables.events` table name if customized; the retired index name is unchanged. This is an index build only — it does not backfill or convert retired spatial observations. See [Visual Heatmaps](09-visual-heatmaps.md) for the full upgrade notes.
 
-#### Existing databases: first-path-visit index
-
-Databases that already ran `2001_02_01_000004_create_signals_events_table` before `FirstPathVisitRead` was introduced should create `signal_events_first_path_visit_idx` once as operational DDL in `psql` outside a transaction so `CONCURRENTLY` can take effect (substituting `signals.database.tables.events` if customized):
-
-```sql
-CREATE INDEX CONCURRENTLY IF NOT EXISTS signal_events_first_path_visit_idx ON signal_events (tracked_property_id, event_name, path, occurred_at, id) WHERE path IS NOT NULL;
-```
-
 ## 4. Configure a tracked property
 
 Create at least one `TrackedProperty` record and keep its `write_key` for ingestion requests.
