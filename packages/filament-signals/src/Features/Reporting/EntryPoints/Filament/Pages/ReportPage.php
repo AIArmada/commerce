@@ -9,12 +9,14 @@ use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\Conce
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\Concerns\InteractsWithSavedSignalReportState;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\Concerns\InteractsWithSignalsDateRange;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Resources\SavedSignalReportResource;
+use AIArmada\FilamentSignals\Features\Reporting\Support\ReportOperationsAccess;
 use AIArmada\Signals\Authorization\SignalPermission;
 use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
 use AIArmada\Signals\Features\Reporting\Api\SegmentOptions;
 use AIArmada\Signals\Features\Reporting\Models\SavedSignalReport;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Facades\Filament;
 use Filament\Pages\Page;
 use Livewire\Attributes\Computed;
@@ -80,6 +82,17 @@ abstract class ReportPage extends Page
 
         if (config('filament-signals.features.saved_reports', true)) {
             $actions[] = $this->savedReportHeaderAction();
+            if (ReportOperationsAccess::canExport()) {
+                $actions[] = ActionGroup::make([
+                    Action::make('exportSavedReport')->label('Export saved report')
+                        ->url(fn (): string => ReportOperations::getUrl(['action' => 'exportReport', 'actionArguments' => [
+                            'report' => $this->savedReportId, 'from' => $this->dateFrom, 'until' => $this->dateTo,
+                        ]])),
+                    Action::make('scheduleSavedReport')->label('Schedule saved report')
+                        ->visible(fn (): bool => ReportOperationsAccess::canSchedule())
+                        ->url(fn (): string => ReportOperations::getUrl(['action' => 'scheduleReport', 'actionArguments' => ['report' => $this->savedReportId]])),
+                ])->label('Delivery')->button()->outlined()->visible(fn (): bool => $this->savedReportId !== '');
+            }
             if (! $this instanceof ConversionFunnelReport && SavedSignalReportResource::canCreate()) {
                 $actions[] = Action::make('newReport')->label('New report')->icon('heroicon-m-plus')
                     ->url(fn (): string => SavedSignalReportResource::getUrl('create', [
@@ -95,13 +108,19 @@ abstract class ReportPage extends Page
 
     public static function urlForReport(SavedSignalReport $report): ?string
     {
-        if (! $report->is_active || ! static::canAccess()) {
+        return $report->is_active ? self::reportUrl($report->report_type, $report->id) : null;
+    }
+
+    /** @param array<string, string> $scope */
+    public static function reportUrl(string $type, string $id, array $scope = []): ?string
+    {
+        if (! static::canAccess()) {
             return null;
         }
 
         foreach (Filament::getCurrentPanel()?->getPages() ?? [] as $page) {
-            if (is_subclass_of($page, self::class) && $page::savedReportType() === $report->report_type && $page::shouldRegisterNavigation()) {
-                return $page::getUrl(['savedReportId' => $report->getKey()]);
+            if (is_subclass_of($page, self::class) && $page::savedReportType() === $type && $page::shouldRegisterNavigation()) {
+                return $page::getUrl([...$scope, 'savedReportId' => $id]);
             }
         }
 

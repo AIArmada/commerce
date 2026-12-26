@@ -2,39 +2,37 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\FilamentSignals;
+namespace AIArmada\FilamentSignals\Features\Reporting\Support;
 
-use AIArmada\FilamentSignals\Features\Alerts\EntryPoints\Filament\Resources as Alerts;
-use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources as Setup;
+use AIArmada\FilamentSignals\Contracts\AdminPanelContribution;
+use AIArmada\FilamentSignals\Contracts\WorkspaceNavigation;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Resources\SavedSignalReportResource;
-use AIArmada\FilamentSignals\Features\Reporting\Support\DashboardScope;
 use Filament\Resources\Pages\Page;
 use Filament\Resources\Resource;
-use Illuminate\Contracts\View\View;
 use Livewire\Livewire;
 
-final class SignalsNavigation
+final class SignalsNavigation implements WorkspaceNavigation
 {
-    private const GROUPS = [
-        'Overview' => [Pages\SignalsDashboard::class, Pages\CustomDashboards::class, Pages\LiveActivityReport::class],
-        'Audience' => [Pages\AcquisitionReport::class, Pages\RetentionReport::class, Pages\DevicesReport::class, Setup\SignalSegmentResource::class, Pages\VisitorExplorer::class, Pages\SessionExplorer::class],
-        'Behavior' => [Pages\PageViewsReport::class, Pages\ContentPerformanceReport::class, Pages\JourneyReport::class, Pages\Heatmaps::class, Pages\EventExplorer::class],
-        'Conversion' => [Pages\GoalsReport::class, Pages\ConversionFunnelReport::class, Setup\SignalGoalResource::class],
-        'Operations' => [SavedSignalReportResource::class, Pages\ReportOperations::class, Alerts\SignalAlertRuleResource::class, Alerts\SignalAlertLogResource::class, Pages\DataHealth::class],
-        'Tracking' => [Setup\TrackedPropertyResource::class, Setup\SignalInteractionRuleResource::class],
-    ];
-
-    /** @param array<int, class-string> $registered */
-    public function render(array $registered): View
+    public function items(array $pages, array $resources): array
     {
+        $registered = [...$pages, ...$resources];
+        $destinationsByGroup = [
+            'Overview' => [Pages\SignalsDashboard::class, Pages\CustomDashboards::class, Pages\LiveActivityReport::class],
+            'Audience' => [Pages\AcquisitionReport::class, Pages\RetentionReport::class, Pages\DevicesReport::class, $resources[AdminPanelContribution::SEGMENT] ?? null, Pages\VisitorExplorer::class, Pages\SessionExplorer::class],
+            'Behavior' => [Pages\PageViewsReport::class, Pages\ContentPerformanceReport::class, Pages\JourneyReport::class, Pages\Heatmaps::class, Pages\EventExplorer::class],
+            'Conversion' => [Pages\GoalsReport::class, Pages\ConversionFunnelReport::class, $resources[AdminPanelContribution::GOAL] ?? null],
+            'Operations' => [SavedSignalReportResource::class, Pages\ReportOperations::class, $resources[AdminPanelContribution::ALERT_RULE] ?? null, $resources[AdminPanelContribution::ALERT_LOG] ?? null, Pages\DataHealth::class],
+            'Tracking' => [$resources[AdminPanelContribution::PROPERTY] ?? null, $resources[AdminPanelContribution::INTERACTION_RULE] ?? null],
+        ];
+
         $current = Livewire::current();
         $scope = $this->scope($current);
         $groups = [];
         $activeGroup = null;
-        foreach (self::GROUPS as $group => $destinations) {
+        foreach ($destinationsByGroup as $group => $destinations) {
             foreach ($destinations as $destination) {
-                if (! in_array($destination, $registered, true) || ! $destination::shouldRegisterNavigation() || ! $destination::canAccess()) {
+                if ($destination === null || ! in_array($destination, $registered, true) || ! $destination::shouldRegisterNavigation() || ! $destination::canAccess()) {
                     continue;
                 }
 
@@ -55,11 +53,12 @@ final class SignalsNavigation
         }
 
         $shortcuts = [];
+        $goal = $resources[AdminPanelContribution::GOAL] ?? null;
         if ($current instanceof Pages\GoalsReport || $current instanceof Pages\SignalsDashboard || $current instanceof Pages\ConversionFunnelReport) {
             if (config('filament-signals.features.goals', true)
-                && in_array(Setup\SignalGoalResource::class, $registered, true)
-                && Setup\SignalGoalResource::canCreate()) {
-                $shortcuts['New goal'] = Setup\SignalGoalResource::getUrl('create', ['property' => $scope['trackedPropertyId'] ?? null]);
+                && $goal !== null
+                && $goal::canCreate()) {
+                $shortcuts['New goal'] = $goal::getUrl('create', ['property' => $scope['trackedPropertyId'] ?? null]);
             }
             if (config('filament-signals.features.saved_reports', true)
                 && in_array(SavedSignalReportResource::class, $registered, true)
@@ -74,7 +73,7 @@ final class SignalsNavigation
             }
         }
 
-        return view('filament-signals::partials.navigation', compact('groups', 'activeGroup', 'shortcuts'));
+        return compact('groups', 'activeGroup', 'shortcuts');
     }
 
     /** @return array<string, string> */

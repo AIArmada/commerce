@@ -20,10 +20,10 @@ final class AdminPanelContribution implements ContributionContract
     public function resources(): array
     {
         return array_filter([
-            0 => config('filament-signals.features.properties', true) ? TrackedPropertyResource::class : null,
-            1 => config('filament-signals.features.goals', true) ? SignalGoalResource::class : null,
-            2 => config('filament-signals.features.segments', true) ? SignalSegmentResource::class : null,
-            6 => config('filament-signals.features.interaction_rules', true) ? SignalInteractionRuleResource::class : null,
+            self::PROPERTY => config('filament-signals.features.properties', true) ? TrackedPropertyResource::class : null,
+            self::GOAL => config('filament-signals.features.goals', true) ? SignalGoalResource::class : null,
+            self::SEGMENT => config('filament-signals.features.segments', true) ? SignalSegmentResource::class : null,
+            self::INTERACTION_RULE => config('filament-signals.features.interaction_rules', true) ? SignalInteractionRuleResource::class : null,
         ], static fn (?string $class): bool => $class !== null);
     }
 }

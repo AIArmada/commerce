@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentSignals;
 
 use AIArmada\FilamentSignals\Contracts\AdminPanelContribution;
+use AIArmada\FilamentSignals\Contracts\WorkspaceNavigation;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Http\HeatmapSnapshotController;
 use AIArmada\FilamentSignals\Http\Middleware\ConfigureFilamentSignalsRequest;
 use Filament\Contracts\Plugin;
@@ -51,7 +52,7 @@ final class FilamentSignalsPlugin implements Plugin
         $registered = [...$pages, ...$resources];
 
         $panel
-            ->renderHook(PanelsRenderHook::PAGE_START, static fn (): View => app(SignalsNavigation::class)->render($registered), scopes: $registered)
+            ->renderHook(PanelsRenderHook::PAGE_START, static fn (): View => view('filament-signals::partials.navigation', app(WorkspaceNavigation::class)->items($pages, $resources)), scopes: $registered)
             ->middleware([ConfigureFilamentSignalsRequest::class], isPersistent: true)
             ->authenticatedTenantRoutes(static function (): void {
                 Route::get('filament-signals/heatmap-snapshots/{snapshot}', HeatmapSnapshotController::class)

@@ -1,18 +1,18 @@
 <x-filament-panels::page class="signals-report">
     @php($properties = $this->getPropertyOptions())
     <x-filament::section heading="Your recent exports">
-        <p class="mb-4 text-sm text-gray-500">In Event Explorer, select one property and choose Exports → Queue complete export. Return here to download your file before it expires.</p>
+        <p class="mb-4 text-sm text-gray-500">Choose Export saved report to download a CSV or JSON file. Refresh status to check whether it is ready. Files expire after 24 hours.</p>
         @php($exports = $this->getExports())
         @if ($exports === [])
-            <p class="text-sm text-gray-500">No unexpired exports. Choose a property and query in Event Explorer to get started.</p>
+            <p class="text-sm text-gray-500">No downloads are available yet.</p>
         @else
         <div class="overflow-x-auto">
             <table class="signals-records w-full divide-y divide-gray-200 text-sm dark:divide-white/10">
-                <thead><tr><th class="p-2 text-left">Property</th><th class="p-2 text-left">Format / status</th><th class="p-2 text-right">Rows</th><th class="p-2 text-left">Expires</th><th class="p-2 text-right">Action</th></tr></thead>
+                <thead><tr><th class="p-2 text-left">Report / property</th><th class="p-2 text-left">Format / status</th><th class="p-2 text-right">Rows</th><th class="p-2 text-left">Expires</th><th class="p-2 text-right">Action</th></tr></thead>
                 <tbody>
                     @foreach ($exports as $export)
                         <tr wire:key="export-{{ $export['id'] }}">
-                            <td data-label="Property" class="p-2">{{ $properties[$export['tracked_property_id']] ?? 'Unavailable property' }}</td>
+                            <td data-label="Report" class="p-2"><div><strong class="block">{{ $export['report_name'] }}</strong><span class="block text-xs">{{ $export['date_from'] }} – {{ $export['date_to'] }}</span>{{ $properties[$export['tracked_property_id']] ?? 'Unavailable property' }}</div></td>
                             <td data-label="Format / status" class="p-2"><div>{{ strtoupper($export['format']) }} · {{ $export['status'] }} @if ($export['failure_code'])<span class="block text-xs text-danger-600">{{ $export['failure_code'] }}</span>@endif @if ($export['notification_status'])<span class="block text-xs text-gray-500">Notification: {{ $export['notification_status'] }}</span>@endif</div></td>
                             <td data-label="Rows" class="p-2 text-right tabular-nums">{{ $export['row_count'] ?? '—' }}</td>
                             <td data-label="Expires" class="p-2 whitespace-nowrap">{{ $export['expires_at'] }}</td>
@@ -27,7 +27,7 @@
     @if ($this->canSchedule())
         @php($reports = $this->getReportOptions())
         <x-filament::section heading="Your recurring reports">
-            <p class="mb-4 text-sm text-gray-500">You can schedule active Event Explorer reports saved for one property. Funnels cannot be scheduled. Each export covers the previous full day or week in the property’s time zone.</p>
+            <p class="mb-4 text-sm text-gray-500">Schedule any active report saved for one property, including a conversion funnel. Each export covers the previous full day or week in the property’s time zone.</p>
             @php($schedules = $this->getSchedules())
             @if ($schedules === [])
                 <p class="text-sm text-gray-500">No schedules yet. Choose Schedule saved report to set up a daily or weekly export.</p>

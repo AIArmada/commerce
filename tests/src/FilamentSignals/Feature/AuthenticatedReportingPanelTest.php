@@ -10,6 +10,7 @@ use AIArmada\CommerceSupport\Support\NullOwnerResolver;
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\SignalGoalResource;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\ConversionFunnelReport;
+use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\CustomDashboards;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\DataHealth;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\EventExplorer;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\GoalsReport;
@@ -23,6 +24,7 @@ use AIArmada\FilamentSignals\Http\Middleware\ConfigureFilamentSignalsRequest;
 use AIArmada\Signals\Authorization\SignalPermission;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Reporting\Api\DashboardLayoutAdministration;
 use AIArmada\Signals\Features\Reporting\Models\SavedSignalReport;
 use AIArmada\Signals\Support\SavedSignalReportDefinition;
 use Carbon\CarbonImmutable;
@@ -87,7 +89,7 @@ it('renders the authenticated reporting panel and guided data rather than only i
 
     $this->get(ReportOperations::getUrl())->assertOk()
         ->assertSee('Report Exports and Schedules')->assertSee('Schedule saved report')
-        ->assertSee('Funnels cannot be scheduled.');
+        ->assertSee('Export saved report');
 
     config()->set('signals.integrations.browser.heatmaps.enabled', true);
     config()->set('signals.integrations.browser.heatmaps.pages', [[
@@ -365,4 +367,37 @@ it('opens every supported saved report in the matching workspace', function (): 
 
     Gate::define(SignalPermission::ReportView, static fn (): bool => false);
     expect(ReportPage::urlForReport($report))->toBeNull();
+});
+
+it('queues and schedules a funnel from the panel and opens the matching dashboard widget', function (): void {
+    $owner = SignalsPanelUser::query()->firstOrFail();
+    app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($owner));
+    $this->actingAs($owner);
+    Filament::setCurrentPanel(Filament::getPanel('signals-test'));
+    foreach ([SignalPermission::ReportView, SignalPermission::ReportExport, SignalPermission::ReportSchedule, SignalPermission::DashboardManage] as $ability) {
+        Gate::define($ability, static fn (): bool => true);
+    }
+    $property = TrackedProperty::query()->create(['name' => 'Shop', 'slug' => 'shop']);
+    $report = SavedSignalReport::query()->create([
+        'name' => 'Checkout funnel', 'slug' => 'checkout-funnel', 'report_type' => 'conversion_funnel', 'tracked_property_id' => $property->id,
+    ]);
+    $this->get(ConversionFunnelReport::getUrl(['savedReportId' => $report->id]))->assertOk()->assertSee('Delivery')->assertSee('Schedule saved report');
+
+    Livewire::test(ReportOperations::class)
+        ->mountAction('exportReport', ['report' => $report->id, 'from' => '2026-08-01', 'until' => '2026-08-12'])
+        ->assertSchemaStateSet(['report_id' => $report->id, 'from' => '2026-08-01', 'until' => '2026-08-12'])
+        ->callMountedAction()->assertHasNoActionErrors()
+        ->assertNotified('Export queued')
+        ->callAction('scheduleReport', ['report_id' => $report->id, 'format' => 'csv', 'cadence' => 'weekly'])
+        ->assertHasNoActionErrors()->assertNotified('Report scheduled')->assertSee('Weekly');
+
+    $dashboard = app(DashboardLayoutAdministration::class)->save(null, 'Shop', [
+        ['report_id' => $report->id, 'width' => 1, 'compare' => true],
+    ]);
+    $this->get(CustomDashboards::getUrl(['dashboardId' => $dashboard]))
+        ->assertOk()->assertSee('Checkout funnel')->assertSee('Previous period')->assertSee('Reached')
+        ->assertSee('/signals/conversion-funnel?');
+
+    Gate::define(SignalPermission::ReportSchedule, static fn (): bool => false);
+    Livewire::test(ReportOperations::class)->assertActionHidden('scheduleReport');
 });

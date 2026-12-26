@@ -176,3 +176,8 @@
     .signals-records td[data-label]:first-child { font-weight: 700; }
     .signals-records td[data-label]:empty { display: none; }
 }
+
+.signals-widget-values { max-height: 22rem; overflow: auto; overflow-wrap: anywhere; margin-block: .5rem 1rem; }
+.signals-widget-values h5:not(:empty) { padding-block: .625rem .25rem; border-block-start: 1px solid rgb(128 128 128 / .2); }
+.signals-widget-values .flex { padding-block: .25rem; }
+.signals-widget-values progress { display: block; width: 100%; height: .5rem; accent-color: var(--primary-500); }

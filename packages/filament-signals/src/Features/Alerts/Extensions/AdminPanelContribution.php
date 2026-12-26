@@ -18,8 +18,8 @@ final class AdminPanelContribution implements ContributionContract
     public function resources(): array
     {
         return array_filter([
-            4 => config('filament-signals.features.alert_rules', true) ? SignalAlertRuleResource::class : null,
-            5 => config('filament-signals.features.alert_logs', true) ? SignalAlertLogResource::class : null,
+            self::ALERT_RULE => config('filament-signals.features.alert_rules', true) ? SignalAlertRuleResource::class : null,
+            self::ALERT_LOG => config('filament-signals.features.alert_logs', true) ? SignalAlertLogResource::class : null,
         ], static fn (?string $class): bool => $class !== null);
     }
 }
