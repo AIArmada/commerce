@@ -344,7 +344,7 @@ final readonly class ReadAnalytics implements AnalyticsRead
 
         if (in_array($dimension, AnalyticsQuery::customDimensions(), true)) {
             return [
-                "CASE WHEN jsonb_typeof(properties -> ?) = 'array' THEN NULLIF(array_to_string(ARRAY(SELECT value FROM jsonb_array_elements_text(properties -> ?) AS elements(value) ORDER BY value), ','), '') WHEN jsonb_typeof(properties -> ?) IN ('string', 'number', 'boolean') THEN properties ->> ? END",
+                "CASE WHEN jsonb_typeof(properties -> ?) = 'array' THEN NULLIF(array_to_string(ARRAY(SELECT elements.item #>> '{}' FROM jsonb_array_elements(properties -> ?) AS elements(item) WHERE jsonb_typeof(elements.item) IN ('string', 'number', 'boolean') ORDER BY elements.item #>> '{}'), ','), '') WHEN jsonb_typeof(properties -> ?) IN ('string', 'number', 'boolean') THEN properties ->> ? END",
                 [$dimension, $dimension, $dimension, $dimension],
             ];
         }

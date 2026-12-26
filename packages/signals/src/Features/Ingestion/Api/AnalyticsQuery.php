@@ -21,6 +21,9 @@ final readonly class AnalyticsQuery
     public const array NUMERIC_FIELDS = ['active_duration_milliseconds', 'revenue_minor', 'refunded_minor', 'net_revenue_minor'];
 
     /** @var list<string> */
+    private const array RESERVED_CUSTOM_DIMENSIONS = ['value'];
+
+    /** @var list<string> */
     public array $eventNames;
 
     /** @var list<string> */
@@ -161,8 +164,8 @@ final readonly class AnalyticsQuery
                 throw new InvalidArgumentException('Custom analytics dimensions must match /^[a-z][a-z0-9_]{0,63}$/.');
             }
 
-            if (in_array($dimension, self::DIMENSIONS, true)) {
-                throw new InvalidArgumentException("Custom analytics dimension [{$dimension}] collides with a built-in dimension.");
+            if (in_array($dimension, self::DIMENSIONS, true) || in_array($dimension, self::RESERVED_CUSTOM_DIMENSIONS, true)) {
+                throw new InvalidArgumentException("Custom analytics dimension [{$dimension}] is reserved or collides with a built-in dimension.");
             }
 
             $dimensions[] = $dimension;

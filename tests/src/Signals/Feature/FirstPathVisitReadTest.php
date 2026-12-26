@@ -13,6 +13,7 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Facades\DB;
 
 uses(SignalsTestCase::class);
 
@@ -82,4 +83,22 @@ it('enforces owner context, property ownership and input validation', function (
 
     expect(fn () => $reader->firstVisitedAt($property->id, '/owned'))->toThrow(NoCurrentOwnerException::class)
         ->and(OwnerContext::withOwner(null, fn (): ?CarbonImmutable => $reader->firstVisitedAt($property->id, '/owned')))->toBeInstanceOf(CarbonImmutable::class);
+});
+
+it('creates the first path visit index and uses it for missing-path lookups', function (): void {
+    $property = TrackedProperty::query()->create(['name' => 'Indexed', 'slug' => 'indexed', 'currency' => 'MYR']);
+    $table = (new SignalEvent)->getTable();
+    $indexes = collect(DB::select('SELECT indexname FROM pg_indexes WHERE tablename = ?', [$table]))
+        ->pluck('indexname')
+        ->all();
+
+    expect($indexes)->toContain('signal_events_first_path_visit_idx');
+
+    DB::statement('SET LOCAL enable_seqscan = off');
+    $plan = collect(DB::select(
+        "EXPLAIN SELECT occurred_at FROM {$table} WHERE tracked_property_id = ? AND event_name = ? AND path = ? ORDER BY occurred_at, id LIMIT 1",
+        [$property->id, 'page_view', '/missing-slug'],
+    ))->pluck('QUERY PLAN')->implode("\n");
+
+    expect($plan)->toContain('signal_events_first_path_visit_idx');
 });
