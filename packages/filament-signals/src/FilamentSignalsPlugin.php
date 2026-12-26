@@ -10,6 +10,7 @@ use AIArmada\FilamentSignals\Http\Middleware\ConfigureFilamentSignalsRequest;
 use AIArmada\FilamentSignals\Platform\SignalsNavigation;
 use Filament\Contracts\Plugin;
 use Filament\Panel;
+use Filament\View\PanelsRenderHook;
 use Illuminate\Support\Facades\Route;
 
 final class FilamentSignalsPlugin implements Plugin
@@ -49,6 +50,10 @@ final class FilamentSignalsPlugin implements Plugin
 
         $panel
             ->navigationItems(SignalsNavigation::parentItems())
+            ->renderHook(
+                PanelsRenderHook::HEAD_END,
+                static fn () => $panel->hasTopNavigation() ? SignalsNavigation::topNavigationSubmenuMarkup() : '',
+            )
             ->middleware([ConfigureFilamentSignalsRequest::class], isPersistent: true)
             ->authenticatedTenantRoutes(static function (): void {
                 Route::get('filament-signals/heatmap-snapshots/{snapshot}', HeatmapSnapshotController::class)

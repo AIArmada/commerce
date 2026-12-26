@@ -29,6 +29,7 @@ use AIArmada\FilamentSignals\FilamentSignalsPlugin;
 use AIArmada\FilamentSignals\Http\Middleware\ConfigureFilamentSignalsRequest;
 use Filament\Navigation\NavigationItem;
 use Filament\Panel;
+use Filament\View\PanelsRenderHook;
 use Illuminate\Support\Facades\Route;
 use Mockery\MockInterface;
 
@@ -41,12 +42,25 @@ afterEach(function (): void {
 it('registers the dashboard, report pages, and tracked property resource', function (): void {
     /** @var Panel&MockInterface $panel */
     $panel = Mockery::mock(Panel::class);
+    $renderHook = null;
     $panel->shouldReceive('navigationItems')
         ->once()
         ->with(Mockery::on(fn (array $items): bool => collect($items)->every(fn (NavigationItem $item): bool => $item instanceof NavigationItem)
             && collect($items)->map(fn (NavigationItem $item): string => (string) $item->getLabel())->all() === ['Overview', 'Audience', 'Behavior', 'Conversion', 'Operations', 'Tracking']
-            && collect($items)->every(fn (NavigationItem $item): bool => $item->getGroup() === 'Insights')))
+            && collect($items)->every(fn (NavigationItem $item): bool => $item->getGroup() === 'Insights')
+            && collect($items)->every(fn (NavigationItem $item): bool => array_key_exists('data-signals-nav-parent', $item->getExtraAttributes()))))
         ->andReturnSelf();
+    $panel->shouldReceive('renderHook')
+        ->once()
+        ->with(PanelsRenderHook::HEAD_END, Mockery::on(function (Closure $hook) use (&$renderHook): bool {
+            $renderHook = $hook;
+
+            return true;
+        }))
+        ->andReturnSelf();
+    $panel->shouldReceive('hasTopNavigation')
+        ->twice()
+        ->andReturn(true, false);
     $panel->shouldReceive('middleware')
         ->once()
         ->with([ConfigureFilamentSignalsRequest::class], true)
@@ -70,6 +84,10 @@ it('registers the dashboard, report pages, and tracked property resource', funct
         ->andReturnSelf();
 
     app(FilamentSignalsPlugin::class)->register($panel);
+
+    expect($renderHook)->toBeInstanceOf(Closure::class)
+        ->and((string) $renderHook())->toContain('data-signals-submenu')
+        ->and((string) $renderHook())->toBe('');
 
     expect($panelRoutes)->toBeInstanceOf(Closure::class);
     $panelRoutes();
