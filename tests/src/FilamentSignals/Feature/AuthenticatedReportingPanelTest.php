@@ -9,6 +9,7 @@ use AIArmada\CommerceSupport\Exceptions\NoCurrentOwnerException;
 use AIArmada\CommerceSupport\Support\NullOwnerResolver;
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\SignalGoalResource;
+use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\SignalGoalResource\Pages\CreateSignalGoal;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\ConversionFunnelReport;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\CustomDashboards;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\DataHealth;
@@ -26,6 +27,7 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Reporting\Api\DashboardLayoutAdministration;
 use AIArmada\Signals\Features\Reporting\Models\SavedSignalReport;
+use AIArmada\Signals\Features\Reporting\Models\SignalGoal;
 use AIArmada\Signals\Support\SavedSignalReportDefinition;
 use Carbon\CarbonImmutable;
 use Filament\Facades\Filament;
@@ -310,6 +312,15 @@ it('keeps the investigation scope across reports and exposes only permitted crea
         ->assertSee(SavedSignalReportResource::getUrl('create', ['type' => 'conversion_funnel', 'property' => $property->id]));
 
     $this->get(SignalGoalResource::getUrl('create', ['property' => $property->id]))->assertOk()->assertSee('Shop');
+
+    Livewire::withQueryParams(['property' => $property->id])
+        ->test(CreateSignalGoal::class)
+        ->fillForm(['name' => 'Purchase', 'slug' => 'purchase', 'event_name' => 'conversion.completed'])
+        ->call('create')->assertHasNoFormErrors();
+
+    $goal = SignalGoal::query()->forOwner()->where('slug', 'purchase')->sole();
+    expect($goal->tracked_property_id)->toBe($property->id)
+        ->and($goal->conditions)->toBeEmpty();
 });
 
 it('builds an active funnel from the shortcut and opens it with its saved definition', function (): void {

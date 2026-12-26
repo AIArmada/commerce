@@ -133,7 +133,7 @@ final class SignalGoalForm
                         ])
                         ->columns(3)
                         ->columnSpanFull()
-                        ->defaultItems(1)
+                        ->defaultItems(0)
                         ->addActionLabel('Add rule'),
                 ])
                 ->columns(2),
