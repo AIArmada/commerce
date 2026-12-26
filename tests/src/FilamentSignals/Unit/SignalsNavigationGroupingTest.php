@@ -103,3 +103,20 @@ it('groups report pages under parent items in both navigation builders', functio
             ->and($summary['Insights']['Behavior'] ?? [])->toContain('Page Views');
     }
 });
+
+it('tags parent navigation items and provides top-navigation submenu markup', function (): void {
+    $parents = SignalsNavigation::parentItems();
+    $attrs = array_map(
+        static fn ($item): string => (string) ($item->getExtraAttributes()['data-signals-nav-parent'] ?? ''),
+        $parents,
+    );
+
+    expect($attrs)->toBe(['overview', 'audience', 'behavior', 'conversion', 'operations', 'tracking']);
+
+    $markup = (string) SignalsNavigation::topNavigationSubmenuMarkup();
+
+    expect($markup)
+        ->toContain('data-signals-submenu')
+        ->toContain('signals-submenu-panel')
+        ->toContain('data-signals-nav-parent');
+});
