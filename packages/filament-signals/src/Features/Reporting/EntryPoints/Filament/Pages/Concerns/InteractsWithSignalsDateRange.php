@@ -7,6 +7,7 @@ namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages
 use AIArmada\FilamentSignals\Features\Reporting\Support\SignalsReportStateSanitizer;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Support\Icons\Heroicon;
@@ -30,7 +31,7 @@ trait InteractsWithSignalsDateRange
     /**
      * @param  array<string, string>  $trackedPropertyOptions
      * @param  array<string, string>  $signalSegmentOptions
-     * @return array<int, Action>
+     * @return array<int, Action|ActionGroup>
      */
     protected function getDateRangeHeaderActions(array $trackedPropertyOptions = [], array $signalSegmentOptions = []): array
     {
@@ -79,18 +80,20 @@ trait InteractsWithSignalsDateRange
 
                     $this->sanitizeSignalsFilterState();
                 }),
-            Action::make('last7days')
-                ->label('Last 7 Days')
-                ->outlined()
-                ->action(fn (): bool => $this->applyQuickRange(7)),
-            Action::make('last30days')
-                ->label('Last 30 Days')
-                ->outlined()
-                ->action(fn (): bool => $this->applyQuickRange(30)),
-            Action::make('last90days')
-                ->label('Last 90 Days')
-                ->outlined()
-                ->action(fn (): bool => $this->applyQuickRange(90)),
+            ActionGroup::make([
+                Action::make('last7days')
+                    ->label('Last 7 Days')
+                    ->outlined()
+                    ->action(fn (): bool => $this->applyQuickRange(7)),
+                Action::make('last30days')
+                    ->label('Last 30 Days')
+                    ->outlined()
+                    ->action(fn (): bool => $this->applyQuickRange(30)),
+                Action::make('last90days')
+                    ->label('Last 90 Days')
+                    ->outlined()
+                    ->action(fn (): bool => $this->applyQuickRange(90)),
+            ])->label('Date presets')->button()->outlined(),
         ];
     }
 

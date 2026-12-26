@@ -9,6 +9,8 @@ use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Http\HeatmapSnapshot
 use AIArmada\FilamentSignals\Http\Middleware\ConfigureFilamentSignalsRequest;
 use Filament\Contracts\Plugin;
 use Filament\Panel;
+use Filament\View\PanelsRenderHook;
+use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Route;
 
 final class FilamentSignalsPlugin implements Plugin
@@ -46,7 +48,10 @@ final class FilamentSignalsPlugin implements Plugin
         ksort($pages);
         ksort($resources);
 
+        $registered = [...$pages, ...$resources];
+
         $panel
+            ->renderHook(PanelsRenderHook::PAGE_START, static fn (): View => app(SignalsNavigation::class)->render($registered), scopes: $registered)
             ->middleware([ConfigureFilamentSignalsRequest::class], isPersistent: true)
             ->authenticatedTenantRoutes(static function (): void {
                 Route::get('filament-signals/heatmap-snapshots/{snapshot}', HeatmapSnapshotController::class)

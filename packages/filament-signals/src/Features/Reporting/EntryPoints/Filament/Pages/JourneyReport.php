@@ -27,7 +27,7 @@ final class JourneyReport extends ReportPage implements HasTable
 
     protected string $view = 'filament-signals::pages.journey-report';
 
-    protected function savedReportType(): string
+    public static function savedReportType(): string
     {
         return 'journey';
     }

@@ -49,7 +49,7 @@ final class ConversionFunnelReport extends ReportPage
         return $this->reportCache;
     }
 
-    protected function savedReportType(): string
+    public static function savedReportType(): string
     {
         return 'conversion_funnel';
     }

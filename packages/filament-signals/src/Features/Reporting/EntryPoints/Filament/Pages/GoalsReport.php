@@ -12,9 +12,9 @@ final class GoalsReport extends ReportPage
 {
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedTrophy;
 
-    protected static ?string $navigationLabel = 'Goals';
+    protected static ?string $navigationLabel = 'Goal performance';
 
-    protected static ?string $title = 'Goals';
+    protected static ?string $title = 'Goal performance';
 
     protected static ?string $slug = 'signals/goals';
 
@@ -31,7 +31,7 @@ final class GoalsReport extends ReportPage
     /** @var list<string|null> */
     private array $reportCacheParameters = [];
 
-    protected function savedReportType(): string
+    public static function savedReportType(): string
     {
         return 'goals';
     }

@@ -10,6 +10,7 @@ use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Support\SavedSignalReportDefinition;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
@@ -36,7 +37,7 @@ final class AcquisitionReport extends ReportPage implements HasTable
 
     protected string $view = 'filament-signals::pages.acquisition-report';
 
-    protected function savedReportType(): string
+    public static function savedReportType(): string
     {
         return 'acquisition';
     }
@@ -156,34 +157,36 @@ final class AcquisitionReport extends ReportPage implements HasTable
     {
         return [
             ...parent::getHeaderActions(),
-            Action::make('eventTouch')
-                ->label('Event Touch')
-                ->outlined()
-                ->action(fn (): string => $this->attributionModel = SavedSignalReportDefinition::ATTRIBUTION_MODEL_EVENT),
-            Action::make('firstTouch')
-                ->label('First Touch')
-                ->outlined()
-                ->action(fn (): string => $this->attributionModel = SavedSignalReportDefinition::ATTRIBUTION_MODEL_FIRST_TOUCH),
-            Action::make('lastTouch')
-                ->label('Last Touch')
-                ->outlined()
-                ->action(fn (): string => $this->attributionModel = SavedSignalReportDefinition::ATTRIBUTION_MODEL_LAST_TOUCH),
-            Action::make('lastNonDirect')
-                ->label('Last Non-Direct Touch')
-                ->outlined()
-                ->action(fn (): string => $this->attributionModel = SavedSignalReportDefinition::ATTRIBUTION_MODEL_LAST_NON_DIRECT),
-            Action::make('linear')
-                ->label('Linear')
-                ->outlined()
-                ->action(fn (): string => $this->attributionModel = SavedSignalReportDefinition::ATTRIBUTION_MODEL_LINEAR),
-            Action::make('timeDecay')
-                ->label('Time Decay')
-                ->outlined()
-                ->action(fn (): string => $this->attributionModel = SavedSignalReportDefinition::ATTRIBUTION_MODEL_TIME_DECAY),
-            Action::make('positionBased')
-                ->label('Position Based')
-                ->outlined()
-                ->action(fn (): string => $this->attributionModel = SavedSignalReportDefinition::ATTRIBUTION_MODEL_POSITION),
+            ActionGroup::make([
+                Action::make('eventTouch')
+                    ->label('Event Touch')
+                    ->outlined()
+                    ->action(fn (): string => $this->attributionModel = SavedSignalReportDefinition::ATTRIBUTION_MODEL_EVENT),
+                Action::make('firstTouch')
+                    ->label('First Touch')
+                    ->outlined()
+                    ->action(fn (): string => $this->attributionModel = SavedSignalReportDefinition::ATTRIBUTION_MODEL_FIRST_TOUCH),
+                Action::make('lastTouch')
+                    ->label('Last Touch')
+                    ->outlined()
+                    ->action(fn (): string => $this->attributionModel = SavedSignalReportDefinition::ATTRIBUTION_MODEL_LAST_TOUCH),
+                Action::make('lastNonDirect')
+                    ->label('Last Non-Direct Touch')
+                    ->outlined()
+                    ->action(fn (): string => $this->attributionModel = SavedSignalReportDefinition::ATTRIBUTION_MODEL_LAST_NON_DIRECT),
+                Action::make('linear')
+                    ->label('Linear')
+                    ->outlined()
+                    ->action(fn (): string => $this->attributionModel = SavedSignalReportDefinition::ATTRIBUTION_MODEL_LINEAR),
+                Action::make('timeDecay')
+                    ->label('Time Decay')
+                    ->outlined()
+                    ->action(fn (): string => $this->attributionModel = SavedSignalReportDefinition::ATTRIBUTION_MODEL_TIME_DECAY),
+                Action::make('positionBased')
+                    ->label('Position Based')
+                    ->outlined()
+                    ->action(fn (): string => $this->attributionModel = SavedSignalReportDefinition::ATTRIBUTION_MODEL_POSITION),
+            ])->label('Attribution')->button()->outlined(),
         ];
     }
 }

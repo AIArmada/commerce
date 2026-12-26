@@ -138,7 +138,7 @@ final class CustomDashboards extends Page
         return [
             TextInput::make('name')->required()->maxLength(100),
             Repeater::make('widgets')->minItems(1)->maxItems(12)->required()->schema([
-                Select::make('report_id')->label('Saved Explorer report')->options(app(ReportConfiguration::class)->savedReportOptions('event_explorer'))->searchable()->required(),
+                Select::make('report_id')->label('Saved Explorer report')->helperText('Widgets use active Event Explorer reports.')->options(app(ReportConfiguration::class)->savedReportOptions('event_explorer'))->searchable()->required(),
                 Select::make('width')->options(['1' => 'Half width', '2' => 'Full width'])->default('1')->required(),
                 Toggle::make('compare')->label('Compare previous period')->default(false),
             ])->columns(3)->reorderable(),

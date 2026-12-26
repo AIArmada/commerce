@@ -2,7 +2,7 @@
     @php($result = $this->getResult())
     <x-filament::section>
         <div class="space-y-4">
-            <p class="text-sm text-gray-500">{{ $this->dateFrom }} – {{ $this->dateTo }}. Results use retained event observations.</p>
+            <p class="text-sm text-gray-500">Results use retained event observations.</p>
             <p class="text-sm font-medium">{{ $this->metricDescription() }}@if ($result['currency']) · {{ $result['currency'] }} @endif</p>
             @if ($this->presetDescription() !== null)
                 <p class="text-sm text-gray-500">{{ $this->presetDescription() }}</p>

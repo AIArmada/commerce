@@ -8,15 +8,23 @@ use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Exceptions\NoCurrentOwnerException;
 use AIArmada\CommerceSupport\Support\NullOwnerResolver;
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
+use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\SignalGoalResource;
+use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\ConversionFunnelReport;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\DataHealth;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\EventExplorer;
+use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\GoalsReport;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\Heatmaps;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\ReportOperations;
+use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\ReportPage;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\SignalsDashboard;
+use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Resources\SavedSignalReportResource;
+use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Resources\SavedSignalReportResource\Pages\CreateSavedSignalReport;
 use AIArmada\FilamentSignals\Http\Middleware\ConfigureFilamentSignalsRequest;
 use AIArmada\Signals\Authorization\SignalPermission;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Reporting\Models\SavedSignalReport;
+use AIArmada\Signals\Support\SavedSignalReportDefinition;
 use Carbon\CarbonImmutable;
 use Filament\Facades\Filament;
 use Illuminate\Support\Facades\Gate;
@@ -272,4 +280,88 @@ it('renders relaxed privacy notices, warnings, and fail-closed errors on data he
         ->assertSee('Configuration errors (fail-closed behavior active)')
         ->assertSee('Invalid signals.features.ip_tracking.mode; failing closed to drop.')
         ->assertSee('Invalid signals.integrations.browser.identifiers.strategy; failing closed to stateless.');
+});
+
+it('keeps the investigation scope across reports and exposes only permitted creation paths', function (): void {
+    $owner = SignalsPanelUser::query()->firstOrFail();
+    app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($owner));
+    $this->actingAs($owner);
+    Filament::setCurrentPanel(Filament::getPanel('signals-test'));
+    Gate::define(SignalPermission::ReportView, static fn (): bool => true);
+    $property = TrackedProperty::query()->create(['name' => 'Shop', 'slug' => 'shop']);
+    $scope = ['trackedPropertyId' => $property->id, 'dateFrom' => '2026-08-01', 'dateTo' => '2026-08-07'];
+
+    $this->get(GoalsReport::getUrl($scope))->assertOk()
+        ->assertSee('Signals workspace')->assertSee('Goal performance')->assertSee('Shop · All visitors · Aug 1, 2026')
+        ->assertSee(ConversionFunnelReport::getUrl($scope))
+        ->assertDontSee('New goal')->assertDontSee('New funnel')->assertDontSee('Manage goals');
+
+    Gate::define('signal-goal.viewAny', static fn (): bool => true);
+    Gate::define('signal-goal.create', static fn (): bool => true);
+    Gate::define('saved-signal-report.create', static fn (): bool => true);
+    Gate::define('saved-signal-report.viewAny', static fn (): bool => true);
+
+    $this->get(ConversionFunnelReport::getUrl($scope))->assertOk()
+        ->assertSee('Manage goals')->assertSee('New goal')->assertSee('New funnel')
+        ->assertSee(SignalGoalResource::getUrl('create', ['property' => $property->id]))
+        ->assertSee(SavedSignalReportResource::getUrl('create', ['type' => 'conversion_funnel', 'property' => $property->id]));
+
+    $this->get(SignalGoalResource::getUrl('create', ['property' => $property->id]))->assertOk()->assertSee('Shop');
+});
+
+it('builds an active funnel from the shortcut and opens it with its saved definition', function (): void {
+    $owner = SignalsPanelUser::query()->firstOrFail();
+    app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($owner));
+    $this->actingAs($owner);
+    Filament::setCurrentPanel(Filament::getPanel('signals-test'));
+    Gate::define(SignalPermission::ReportView, static fn (): bool => true);
+    Gate::define('saved-signal-report.create', static fn (): bool => true);
+    Gate::define('saved-signal-report.viewAny', static fn (): bool => true);
+    $property = TrackedProperty::query()->create(['name' => 'Storefront', 'slug' => 'storefront']);
+
+    Livewire::withQueryParams(['type' => 'invalid', 'property' => 'invalid', 'segment' => ['bad']])
+        ->test(CreateSavedSignalReport::class)
+        ->assertFormSet(['report_type' => null, 'tracked_property_id' => null, 'signal_segment_id' => null]);
+
+    $form = Livewire::withQueryParams(['type' => 'conversion_funnel', 'property' => $property->id])
+        ->test(CreateSavedSignalReport::class)
+        ->assertSee('Funnel Settings')
+        ->assertFormSet(['report_type' => 'conversion_funnel', 'tracked_property_id' => $property->id])
+        ->fillForm(['name' => 'Purchase journey', 'slug' => 'purchase-journey'])
+        ->call('create')->assertHasNoFormErrors();
+
+    $report = SavedSignalReport::query()->forOwner()->where('slug', 'purchase-journey')->sole();
+    $url = ConversionFunnelReport::getUrl(['savedReportId' => $report->id]);
+    $form->assertRedirect($url);
+    $this->get($url)->assertOk()->assertSee('Purchase journey');
+    $this->get(SavedSignalReportResource::getUrl())->assertOk()->assertSee($url);
+
+    $report->is_active = false;
+    expect(ReportPage::urlForReport($report))->toBeNull();
+    $report->is_active = true;
+    config()->set('filament-signals.features.conversion_funnel', false);
+    expect(ReportPage::urlForReport($report))->toBeNull();
+});
+
+it('opens every supported saved report in the matching workspace', function (): void {
+    $owner = SignalsPanelUser::query()->firstOrFail();
+    app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($owner));
+    $this->actingAs($owner);
+    Filament::setCurrentPanel(Filament::getPanel('signals-test'));
+    Gate::define(SignalPermission::ReportView, static fn (): bool => true);
+
+    foreach (SavedSignalReportDefinition::reportTypeOptions() as $type => $label) {
+        $report = SavedSignalReport::query()->create([
+            'name' => "Saved $label",
+            'slug' => "saved-$type",
+            'report_type' => $type,
+            'is_active' => true,
+        ]);
+        $url = ReportPage::urlForReport($report);
+        expect($url)->toBeString();
+        $this->get($url)->assertOk()->assertSee("Saved $label")->assertSee('Date presets');
+    }
+
+    Gate::define(SignalPermission::ReportView, static fn (): bool => false);
+    expect(ReportPage::urlForReport($report))->toBeNull();
 });

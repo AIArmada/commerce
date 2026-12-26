@@ -4,27 +4,23 @@
     @endphp
 
     <div class="space-y-6">
-        <div class="text-sm text-gray-500 dark:text-gray-400">
-            {{ \Carbon\CarbonImmutable::parse($this->dateFrom)->format('M j, Y') }} - {{ \Carbon\CarbonImmutable::parse($this->dateTo)->format('M j, Y') }}
-        </div>
-
-        <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <div class="signals-metrics">
             <x-filament::section>
-                <div class="text-center">
+                <div class="signals-metric">
                     <div class="text-2xl font-bold text-primary-600">{{ number_format($summary['events']) }}</div>
                     <div class="text-sm text-gray-500">Events</div>
                 </div>
             </x-filament::section>
 
             <x-filament::section>
-                <div class="text-center">
+                <div class="signals-metric">
                     <div class="text-2xl font-bold text-info-600">{{ number_format($summary['page_views']) }}</div>
                     <div class="text-sm text-gray-500">Page Views</div>
                 </div>
             </x-filament::section>
 
             <x-filament::section>
-                <div class="text-center">
+                <div class="signals-metric">
                     <div class="text-2xl font-bold text-success-600">{{ number_format($summary['conversions']) }}</div>
                     <div class="text-sm text-gray-500">{{ $this->outcomesLabel() }}</div>
                 </div>
@@ -32,7 +28,7 @@
 
             @if(config('signals.features.monetary.enabled', true))
             <x-filament::section>
-                <div class="text-center">
+                <div class="signals-metric">
                     <div class="text-2xl font-bold text-success-700">{{ $this->formatRevenue($summary['revenue'] ?? $summary['revenue_minor'] ?? 0, $summary['currency'] ?? null) }}</div>
                     <div class="text-sm text-gray-500">{{ $this->monetaryValueLabel() }}</div>
                 </div>

@@ -8,12 +8,22 @@ use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\Concerns\FormatsSignalsReportValues;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\Concerns\InteractsWithSavedSignalReportState;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\Concerns\InteractsWithSignalsDateRange;
+use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Resources\SavedSignalReportResource;
 use AIArmada\Signals\Authorization\SignalPermission;
 use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
 use AIArmada\Signals\Features\Reporting\Api\SegmentOptions;
+use AIArmada\Signals\Features\Reporting\Models\SavedSignalReport;
+use Carbon\CarbonImmutable;
+use Filament\Actions\Action;
+use Filament\Facades\Filament;
 use Filament\Pages\Page;
+use Livewire\Attributes\Computed;
 use Livewire\Attributes\Url;
 
+/**
+ * @property-read array<string, string> $reportProperties
+ * @property-read array<string, string> $reportSegments
+ */
 abstract class ReportPage extends Page
 {
     use FormatsSignalsReportValues;
@@ -41,15 +51,61 @@ abstract class ReportPage extends Page
         $this->initializeDefaultDateRange();
     }
 
+    /** @return array<string, string> */
+    #[Computed]
+    public function reportProperties(): array
+    {
+        return app(TelemetryRead::class)->propertyOptions();
+    }
+
+    /** @return array<string, string> */
+    #[Computed]
+    public function reportSegments(): array
+    {
+        return app(SegmentOptions::class)->getSegmentOptions();
+    }
+
+    public function getSubheading(): string
+    {
+        return implode(' · ', [
+            $this->reportProperties[$this->trackedPropertyId] ?? 'All properties',
+            $this->reportSegments[$this->signalSegmentId] ?? 'All visitors',
+            CarbonImmutable::parse($this->dateFrom)->format('M j, Y') . ' – ' . CarbonImmutable::parse($this->dateTo)->format('M j, Y'),
+        ]);
+    }
+
     protected function getHeaderActions(): array
     {
-        return [
-            ...$this->getDateRangeHeaderActions(
-                app(TelemetryRead::class)->propertyOptions(),
-                app(SegmentOptions::class)->getSegmentOptions(),
-            ),
-            $this->savedReportHeaderAction(),
-        ];
+        $actions = $this->getDateRangeHeaderActions($this->reportProperties, $this->reportSegments);
+
+        if (config('filament-signals.features.saved_reports', true)) {
+            $actions[] = $this->savedReportHeaderAction();
+            if (! $this instanceof ConversionFunnelReport && SavedSignalReportResource::canCreate()) {
+                $actions[] = Action::make('newReport')->label('New report')->icon('heroicon-m-plus')
+                    ->url(fn (): string => SavedSignalReportResource::getUrl('create', [
+                        'type' => static::savedReportType(),
+                        'property' => $this->trackedPropertyId ?: null,
+                        'segment' => $this->signalSegmentId ?: null,
+                    ]));
+            }
+        }
+
+        return $actions;
+    }
+
+    public static function urlForReport(SavedSignalReport $report): ?string
+    {
+        if (! $report->is_active || ! static::canAccess()) {
+            return null;
+        }
+
+        foreach (Filament::getCurrentPanel()?->getPages() ?? [] as $page) {
+            if (is_subclass_of($page, self::class) && $page::savedReportType() === $report->report_type && $page::shouldRegisterNavigation()) {
+                return $page::getUrl(['savedReportId' => $report->getKey()]);
+            }
+        }
+
+        return null;
     }
 
     public static function canAccess(): bool
