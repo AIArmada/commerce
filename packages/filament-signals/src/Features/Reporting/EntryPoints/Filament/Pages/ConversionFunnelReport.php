@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages;
 
+use AIArmada\FilamentSignals\Platform\SignalsNavigation;
 use AIArmada\Signals\Features\Ingestion\Api\ConversionFunnelReportRead;
 use BackedEnum;
 use Filament\Support\Icons\Heroicon;
@@ -13,6 +14,8 @@ final class ConversionFunnelReport extends ReportPage
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedFunnel;
 
     protected static ?string $navigationLabel = 'Conversion Funnel';
+
+    protected static ?string $navigationParentItem = SignalsNavigation::CONVERSION;
 
     protected static ?string $title = 'Conversion Funnel';
 

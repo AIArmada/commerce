@@ -6,6 +6,7 @@ namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages
 
 use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\Concerns\InteractsWithSignalsDateRange;
+use AIArmada\FilamentSignals\Platform\SignalsNavigation;
 use AIArmada\Signals\Authorization\SignalPermission;
 use AIArmada\Signals\Features\Ingestion\Api\AnalyticsQuery;
 use AIArmada\Signals\Features\Ingestion\Api\SubjectExplorerRead;
@@ -19,6 +20,8 @@ use Livewire\Attributes\Url;
 abstract class SubjectExplorerPage extends Page
 {
     use InteractsWithSignalsDateRange;
+
+    protected static ?string $navigationParentItem = SignalsNavigation::AUDIENCE;
 
     protected string $view = 'filament-signals::pages.subject-explorer';
 

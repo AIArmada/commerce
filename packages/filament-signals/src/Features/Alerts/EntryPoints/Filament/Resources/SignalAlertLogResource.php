@@ -7,6 +7,7 @@ namespace AIArmada\FilamentSignals\Features\Alerts\EntryPoints\Filament\Resource
 use AIArmada\FilamentSignals\Features\Alerts\EntryPoints\Filament\Resources\SignalAlertLogResource\Pages;
 use AIArmada\FilamentSignals\Features\Alerts\EntryPoints\Filament\Resources\SignalAlertLogResource\Schemas\SignalAlertLogForm;
 use AIArmada\FilamentSignals\Features\Alerts\EntryPoints\Filament\Resources\SignalAlertLogResource\Tables\SignalAlertLogTable;
+use AIArmada\FilamentSignals\Platform\SignalsNavigation;
 use AIArmada\Signals\Features\Alerts\Models\SignalAlertLog;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use BackedEnum;
@@ -21,6 +22,8 @@ final class SignalAlertLogResource extends Resource
     protected static ?string $model = SignalAlertLog::class;
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-bell';
+
+    protected static ?string $navigationParentItem = SignalsNavigation::OPERATIONS;
 
     /**
      * @return Builder<SignalAlertLog>

@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages;
 
+use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\SignalGoalResource;
+use AIArmada\FilamentSignals\Platform\SignalsNavigation;
 use AIArmada\Signals\Features\Ingestion\Api\GoalsReportRead;
 use BackedEnum;
+use Filament\Actions\Action;
 use Filament\Support\Icons\Heroicon;
 
 final class GoalsReport extends ReportPage
@@ -14,11 +17,27 @@ final class GoalsReport extends ReportPage
 
     protected static ?string $navigationLabel = 'Goal performance';
 
+    protected static ?string $navigationParentItem = SignalsNavigation::CONVERSION;
+
     protected static ?string $title = 'Goal performance';
 
     protected static ?string $slug = 'signals/goals';
 
     protected string $view = 'filament-signals::pages.goals-report';
+
+    protected function getHeaderActions(): array
+    {
+        $actions = parent::getHeaderActions();
+
+        if (config('filament-signals.features.goals', true) && SignalGoalResource::canCreate()) {
+            $actions[] = Action::make('newGoal')
+                ->label('New goal')
+                ->icon('heroicon-m-plus')
+                ->url(fn (): string => SignalGoalResource::getUrl('create', ['property' => $this->trackedPropertyId ?: null]));
+        }
+
+        return $actions;
+    }
 
     /**
      * @var array{

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages;
 
+use AIArmada\FilamentSignals\Platform\SignalsNavigation;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use BackedEnum;
 use Carbon\CarbonImmutable;
@@ -23,6 +24,8 @@ final class PageViewsReport extends ReportPage implements HasTable
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedChartBar;
 
     protected static ?string $navigationLabel = 'Page Views';
+
+    protected static ?string $navigationParentItem = SignalsNavigation::BEHAVIOR;
 
     protected static ?string $title = 'Page Views';
 

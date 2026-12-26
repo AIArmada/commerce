@@ -7,6 +7,7 @@ namespace AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\R
 use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\SignalInteractionRuleResource\Pages;
 use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\SignalInteractionRuleResource\Schemas\SignalInteractionRuleForm;
 use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\SignalInteractionRuleResource\Tables\SignalInteractionRuleTable;
+use AIArmada\FilamentSignals\Platform\SignalsNavigation;
 use AIArmada\Signals\Features\Ingestion\Models\SignalInteractionRule;
 use BackedEnum;
 use Filament\Resources\Resource;
@@ -26,6 +27,8 @@ final class SignalInteractionRuleResource extends Resource
     protected static ?string $navigationLabel = 'Interaction Rules';
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-cursor-arrow-rays';
+
+    protected static ?string $navigationParentItem = SignalsNavigation::TRACKING;
 
     protected static ?string $recordTitleAttribute = 'name';
 

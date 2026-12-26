@@ -14,6 +14,8 @@ Configuration is defined in `config/filament-signals.php`.
 ],
 ```
 
+All Signals pages and resources register in this group, grouped under `Overview`, `Audience`, `Behavior`, `Conversion`, `Operations`, and `Tracking` parent items. In topbar panels the parents appear as labelled sections inside the group dropdown; in sidebar panels they render as expandable submenus. Parents with no accessible or enabled children are omitted.
+
 ## Features
 
 Each feature flag controls whether corresponding pages/resources/widgets are registered.

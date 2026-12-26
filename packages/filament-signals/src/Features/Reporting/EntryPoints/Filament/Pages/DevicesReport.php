@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages;
 
+use AIArmada\FilamentSignals\Platform\SignalsNavigation;
 use AIArmada\Signals\Features\Ingestion\Api\DevicesReportRead;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use BackedEnum;
@@ -28,6 +29,8 @@ final class DevicesReport extends ReportPage implements HasTable
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedDevicePhoneMobile;
 
     protected static ?string $navigationLabel = 'Devices & Technology';
+
+    protected static ?string $navigationParentItem = SignalsNavigation::AUDIENCE;
 
     protected static ?string $title = 'Devices & Technology';
 

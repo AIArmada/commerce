@@ -27,8 +27,8 @@ use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\Signa
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Resources\SavedSignalReportResource;
 use AIArmada\FilamentSignals\FilamentSignalsPlugin;
 use AIArmada\FilamentSignals\Http\Middleware\ConfigureFilamentSignalsRequest;
+use Filament\Navigation\NavigationItem;
 use Filament\Panel;
-use Filament\View\PanelsRenderHook;
 use Illuminate\Support\Facades\Route;
 use Mockery\MockInterface;
 
@@ -41,9 +41,11 @@ afterEach(function (): void {
 it('registers the dashboard, report pages, and tracked property resource', function (): void {
     /** @var Panel&MockInterface $panel */
     $panel = Mockery::mock(Panel::class);
-    $panel->shouldReceive('renderHook')
+    $panel->shouldReceive('navigationItems')
         ->once()
-        ->with(PanelsRenderHook::PAGE_START, Mockery::type(Closure::class), Mockery::on(fn (array $scopes): bool => in_array(GoalsReport::class, $scopes, true) && in_array(SignalGoalResource::class, $scopes, true)))
+        ->with(Mockery::on(fn (array $items): bool => collect($items)->every(fn (NavigationItem $item): bool => $item instanceof NavigationItem)
+            && collect($items)->map(fn (NavigationItem $item): string => (string) $item->getLabel())->all() === ['Overview', 'Audience', 'Behavior', 'Conversion', 'Operations', 'Tracking']
+            && collect($items)->every(fn (NavigationItem $item): bool => $item->getGroup() === 'Insights')))
         ->andReturnSelf();
     $panel->shouldReceive('middleware')
         ->once()

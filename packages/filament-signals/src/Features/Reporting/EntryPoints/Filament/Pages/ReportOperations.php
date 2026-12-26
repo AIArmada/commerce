@@ -7,6 +7,7 @@ namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages
 use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\FilamentSignals\Features\Reporting\Support\ReportOperationsAccess;
 use AIArmada\FilamentSignals\Features\Reporting\Support\SignalsReportStateSanitizer;
+use AIArmada\FilamentSignals\Platform\SignalsNavigation;
 use AIArmada\Signals\Authorization\SignalPermission;
 use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
 use AIArmada\Signals\Features\Reporting\Api\ReportConfiguration;
@@ -29,6 +30,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 final class ReportOperations extends Page
 {
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-arrow-down-tray';
+
+    protected static ?string $navigationParentItem = SignalsNavigation::OPERATIONS;
 
     protected static ?string $title = 'Report Exports and Schedules';
 

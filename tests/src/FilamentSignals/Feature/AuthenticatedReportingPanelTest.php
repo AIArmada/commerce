@@ -287,7 +287,7 @@ it('renders relaxed privacy notices, warnings, and fail-closed errors on data he
         ->assertSee('Invalid signals.integrations.browser.identifiers.strategy; failing closed to stateless.');
 });
 
-it('keeps the investigation scope across reports and exposes only permitted creation paths', function (): void {
+it('exposes only permitted creation paths from the goals and funnel reports', function (): void {
     $owner = SignalsPanelUser::query()->firstOrFail();
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($owner));
     $this->actingAs($owner);
@@ -297,8 +297,8 @@ it('keeps the investigation scope across reports and exposes only permitted crea
     $scope = ['trackedPropertyId' => $property->id, 'dateFrom' => '2026-08-01', 'dateTo' => '2026-08-07'];
 
     $this->get(GoalsReport::getUrl($scope))->assertOk()
-        ->assertSee('Signals workspace')->assertSee('Browse reports and tools')->assertSee('Goal performance')->assertSee('Shop · All visitors · Aug 1, 2026')
-        ->assertSee(ConversionFunnelReport::getUrl($scope))
+        ->assertSee('Goal performance')->assertSee('Shop · All visitors · Aug 1, 2026')
+        ->assertDontSee('Signals workspace')->assertDontSee('Browse reports and tools')
         ->assertDontSee('New goal')->assertDontSee('New funnel')->assertDontSee('Manage goals');
 
     Gate::define('signal-goal.viewAny', static fn (): bool => true);
@@ -306,9 +306,12 @@ it('keeps the investigation scope across reports and exposes only permitted crea
     Gate::define('saved-signal-report.create', static fn (): bool => true);
     Gate::define('saved-signal-report.viewAny', static fn (): bool => true);
 
+    $this->get(GoalsReport::getUrl($scope))->assertOk()
+        ->assertSee('New goal')
+        ->assertSee(SignalGoalResource::getUrl('create', ['property' => $property->id]));
+
     $this->get(ConversionFunnelReport::getUrl($scope))->assertOk()
-        ->assertSee('Manage goals')->assertSee('New goal')->assertSee('New funnel')
-        ->assertSee(SignalGoalResource::getUrl('create', ['property' => $property->id]))
+        ->assertSee('Manage goals')->assertSee('New funnel')
         ->assertSee(SavedSignalReportResource::getUrl('create', ['type' => 'conversion_funnel', 'property' => $property->id]));
 
     $this->get(SignalGoalResource::getUrl('create', ['property' => $property->id]))->assertOk()->assertSee('Shop');

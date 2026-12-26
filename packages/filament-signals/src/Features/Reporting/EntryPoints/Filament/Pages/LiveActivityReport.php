@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages;
 
+use AIArmada\FilamentSignals\Platform\SignalsNavigation;
 use AIArmada\Signals\Features\Ingestion\Api\LiveActivityReportRead;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use BackedEnum;
@@ -20,6 +21,8 @@ final class LiveActivityReport extends ReportPage implements HasTable
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedBolt;
 
     protected static ?string $navigationLabel = 'Live Activity';
+
+    protected static ?string $navigationParentItem = SignalsNavigation::OVERVIEW;
 
     protected static ?string $title = 'Live Activity';
 

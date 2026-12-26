@@ -6,6 +6,7 @@ namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages
 
 use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\FilamentSignals\Features\Reporting\Support\SignalsReportStateSanitizer;
+use AIArmada\FilamentSignals\Platform\SignalsNavigation;
 use AIArmada\Signals\Authorization\SignalPermission;
 use AIArmada\Signals\Features\Ingestion\Api\HeatmapPageOption;
 use AIArmada\Signals\Features\Ingestion\Api\HeatmapQuery;
@@ -43,6 +44,8 @@ final class Heatmaps extends Page
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedFire;
 
     protected static ?string $navigationLabel = 'Heatmaps';
+
+    protected static ?string $navigationParentItem = SignalsNavigation::BEHAVIOR;
 
     protected static ?string $title = 'Visual Heatmaps';
 

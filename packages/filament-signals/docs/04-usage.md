@@ -113,7 +113,7 @@ When `signals.features.monetary.enabled` is false, monetary fields and metrics a
 
 ## Report access
 
-Report pages and the Signals dashboard require the `signal-report.view` ability on top of their feature flags. Without it the pages return 403 and stay out of navigation. The canonical ability keys are the `AIArmada\Signals\Authorization\SignalPermission` enum cases registered under the `Signals` group in `PermissionCatalog`; model resources additionally check the canonical model permissions derived from their policy models.
+Report pages and the Signals dashboard require the `signal-report.view` ability on top of their feature flags. Without it the pages return 403 and stay out of navigation. Navigation stays in the configured panel group, with reports and resources grouped under parent items; the Goal performance page exposes a permission-aware `New goal` header action and the Conversion Funnel page exposes `New funnel`, both carrying the current tracked property scope. The canonical ability keys are the `AIArmada\Signals\Authorization\SignalPermission` enum cases registered under the `Signals` group in `PermissionCatalog`; model resources additionally check the canonical model permissions derived from their policy models.
 
 ## Date filter validation
 

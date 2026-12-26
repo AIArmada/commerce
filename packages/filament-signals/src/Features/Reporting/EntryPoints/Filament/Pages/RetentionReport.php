@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages;
 
+use AIArmada\FilamentSignals\Platform\SignalsNavigation;
 use AIArmada\Signals\Features\Ingestion\Api\RetentionReportRead;
 use BackedEnum;
 use Filament\Support\Icons\Heroicon;
@@ -13,6 +14,8 @@ final class RetentionReport extends ReportPage
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedUsers;
 
     protected static ?string $navigationLabel = 'Retention';
+
+    protected static ?string $navigationParentItem = SignalsNavigation::AUDIENCE;
 
     protected static ?string $title = 'Retention';
 

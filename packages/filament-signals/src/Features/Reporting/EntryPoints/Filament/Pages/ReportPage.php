@@ -93,8 +93,8 @@ abstract class ReportPage extends Page
                         ->url(fn (): string => ReportOperations::getUrl(['action' => 'scheduleReport', 'actionArguments' => ['report' => $this->savedReportId]])),
                 ])->label('Delivery')->button()->outlined()->visible(fn (): bool => $this->savedReportId !== '');
             }
-            if (! $this instanceof ConversionFunnelReport && SavedSignalReportResource::canCreate()) {
-                $actions[] = Action::make('newReport')->label('New report')->icon('heroicon-m-plus')
+            if (SavedSignalReportResource::canCreate()) {
+                $actions[] = Action::make('newReport')->label($this instanceof ConversionFunnelReport ? 'New funnel' : 'New report')->icon('heroicon-m-plus')
                     ->url(fn (): string => SavedSignalReportResource::getUrl('create', [
                         'type' => static::savedReportType(),
                         'property' => $this->trackedPropertyId ?: null,

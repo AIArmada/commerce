@@ -7,6 +7,7 @@ namespace AIArmada\FilamentSignals\Features\Alerts\EntryPoints\Filament\Resource
 use AIArmada\FilamentSignals\Features\Alerts\EntryPoints\Filament\Resources\SignalAlertRuleResource\Pages;
 use AIArmada\FilamentSignals\Features\Alerts\EntryPoints\Filament\Resources\SignalAlertRuleResource\Schemas\SignalAlertRuleForm;
 use AIArmada\FilamentSignals\Features\Alerts\EntryPoints\Filament\Resources\SignalAlertRuleResource\Tables\SignalAlertRuleTable;
+use AIArmada\FilamentSignals\Platform\SignalsNavigation;
 use AIArmada\Signals\Features\Alerts\Models\SignalAlertRule;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use BackedEnum;
@@ -21,6 +22,8 @@ final class SignalAlertRuleResource extends Resource
     protected static ?string $model = SignalAlertRule::class;
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-bell-alert';
+
+    protected static ?string $navigationParentItem = SignalsNavigation::OPERATIONS;
 
     protected static ?string $recordTitleAttribute = 'name';
 

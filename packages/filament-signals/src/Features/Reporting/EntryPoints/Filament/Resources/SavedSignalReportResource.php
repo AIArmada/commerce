@@ -7,6 +7,7 @@ namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Resou
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Resources\SavedSignalReportResource\Pages;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Resources\SavedSignalReportResource\Schemas\SavedSignalReportForm;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Resources\SavedSignalReportResource\Tables\SavedSignalReportTable;
+use AIArmada\FilamentSignals\Platform\SignalsNavigation;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Reporting\Models\SavedSignalReport;
 use BackedEnum;
@@ -21,6 +22,8 @@ final class SavedSignalReportResource extends Resource
     protected static ?string $model = SavedSignalReport::class;
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-bookmark-square';
+
+    protected static ?string $navigationParentItem = SignalsNavigation::OPERATIONS;
 
     protected static ?string $recordTitleAttribute = 'name';
 

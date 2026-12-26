@@ -6,6 +6,7 @@ namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages
 
 use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\FilamentSignals\Features\Reporting\Support\DashboardScope;
+use AIArmada\FilamentSignals\Platform\SignalsNavigation;
 use AIArmada\Signals\Authorization\SignalPermission;
 use AIArmada\Signals\Features\Ingestion\Api\IngestionHealthRead;
 use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
@@ -18,6 +19,8 @@ use Livewire\Attributes\Url;
 final class DataHealth extends Page
 {
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-heart';
+
+    protected static ?string $navigationParentItem = SignalsNavigation::OPERATIONS;
 
     protected static ?string $title = 'Analytics Data Health';
 

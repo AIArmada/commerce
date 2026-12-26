@@ -7,6 +7,7 @@ namespace AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\R
 use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\SignalGoalResource\Pages;
 use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\SignalGoalResource\Schemas\SignalGoalForm;
 use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\SignalGoalResource\Tables\SignalGoalTable;
+use AIArmada\FilamentSignals\Platform\SignalsNavigation;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Reporting\Models\SignalGoal;
 use BackedEnum;
@@ -27,6 +28,8 @@ final class SignalGoalResource extends Resource
     protected static ?string $navigationLabel = 'Manage goals';
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-trophy';
+
+    protected static ?string $navigationParentItem = SignalsNavigation::CONVERSION;
 
     protected static ?string $recordTitleAttribute = 'name';
 
