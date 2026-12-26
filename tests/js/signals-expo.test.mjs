@@ -80,10 +80,6 @@ const modules = {
                     assert.equal(isClosed, false);
                     execLog.push({ name, sql });
                     if (sql.startsWith('PRAGMA key') || sql.startsWith('PRAGMA busy_timeout')) return;
-                    if (sql.startsWith('DROP TABLE IF EXISTS signals_queue')) {
-                        state.tables.delete('signals_queue');
-                        return;
-                    }
                     if (sql.startsWith('CREATE TABLE IF NOT EXISTS signals_queue_items')) {
                         state.tables.add('signals_queue_items');
                         return;
@@ -312,7 +308,6 @@ test('queue database uses secure_delete with DELETE journal and per-event rows',
     const sql = execLog.filter(entry => entry.name === name).map(entry => entry.sql).join('\n');
     assert.ok(sql.includes('PRAGMA busy_timeout = 5000; PRAGMA secure_delete = ON; PRAGMA journal_mode = DELETE;'));
     assert.ok(!/journal_mode\s*=\s*WAL/i.test(sql));
-    assert.ok(sql.includes('DROP TABLE IF EXISTS signals_queue'));
     assert.ok(sql.includes('CREATE TABLE IF NOT EXISTS signals_queue_items (id TEXT PRIMARY KEY NOT NULL, revision TEXT NOT NULL, anonymous_id TEXT NOT NULL, payload TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL)'));
     assert.ok(sql.includes('CREATE INDEX IF NOT EXISTS signals_queue_items_order_idx ON signals_queue_items (created_at, id)'));
     const revision = 'a'.repeat(64);
