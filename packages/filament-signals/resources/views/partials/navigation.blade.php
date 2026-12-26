@@ -1,4 +1,22 @@
 <nav aria-label="Signals workspace" class="signals-workspace">
+    <details class="signals-mobile-menu">
+        <summary>
+            <x-filament::icon icon="heroicon-m-bars-3" />
+            Browse reports and tools
+            <x-filament::icon icon="heroicon-m-chevron-down" />
+        </summary>
+        @foreach ($groups as $group => $links)
+            <section>
+                <h2>{{ $group }}</h2>
+                @foreach ($links as $link)
+                    <a href="{{ $link['url'] }}" @if ($link['active']) aria-current="page" @endif>
+                        <x-filament::icon :icon="$link['icon']" />
+                        {{ $link['label'] }}
+                    </a>
+                @endforeach
+            </section>
+        @endforeach
+    </details>
     @foreach ($groups as $group => $links)
         <x-filament::dropdown placement="bottom-start" width="xs" teleport>
             <x-slot name="trigger">

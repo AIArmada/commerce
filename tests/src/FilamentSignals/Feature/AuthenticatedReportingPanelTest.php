@@ -86,7 +86,8 @@ it('renders the authenticated reporting panel and guided data rather than only i
         ->assertSee('Do Not Track (DNT)');
 
     $this->get(ReportOperations::getUrl())->assertOk()
-        ->assertSee('Report Exports and Schedules')->assertSee('Schedule saved report');
+        ->assertSee('Report Exports and Schedules')->assertSee('Schedule saved report')
+        ->assertSee('Funnels cannot be scheduled.');
 
     config()->set('signals.integrations.browser.heatmaps.enabled', true);
     config()->set('signals.integrations.browser.heatmaps.pages', [[
@@ -292,7 +293,7 @@ it('keeps the investigation scope across reports and exposes only permitted crea
     $scope = ['trackedPropertyId' => $property->id, 'dateFrom' => '2026-08-01', 'dateTo' => '2026-08-07'];
 
     $this->get(GoalsReport::getUrl($scope))->assertOk()
-        ->assertSee('Signals workspace')->assertSee('Goal performance')->assertSee('Shop · All visitors · Aug 1, 2026')
+        ->assertSee('Signals workspace')->assertSee('Browse reports and tools')->assertSee('Goal performance')->assertSee('Shop · All visitors · Aug 1, 2026')
         ->assertSee(ConversionFunnelReport::getUrl($scope))
         ->assertDontSee('New goal')->assertDontSee('New funnel')->assertDontSee('Manage goals');
 

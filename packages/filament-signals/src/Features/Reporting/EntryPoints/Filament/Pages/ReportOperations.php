@@ -61,7 +61,7 @@ final class ReportOperations extends Page
             Action::make('scheduleReport')->label('Schedule saved report')
                 ->visible(fn (): bool => $this->canSchedule())
                 ->schema([
-                    Select::make('report_id')->label('Saved Event Explorer report')->helperText('Only active Event Explorer reports can be scheduled.')->options(fn (): array => app(ReportConfiguration::class)->savedReportOptions('event_explorer'))->searchable()->required(),
+                    Select::make('report_id')->label('Saved Event Explorer report')->helperText('Choose an active Event Explorer report saved for one property. Funnels cannot be scheduled.')->options(fn (): array => app(ReportConfiguration::class)->savedReportOptions('event_explorer'))->searchable()->required(),
                     Select::make('cadence')->options(['daily' => 'Daily', 'weekly' => 'Weekly'])->default('daily')->required(),
                     Select::make('format')->options(['csv' => 'CSV', 'json' => 'JSON'])->default('csv')->required(),
                     Select::make('channel')->label('Optional notification channel')->options(fn (): array => $this->channelOptions()),

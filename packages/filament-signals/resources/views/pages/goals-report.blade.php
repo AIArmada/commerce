@@ -47,7 +47,7 @@
 
         <x-filament::section>
             <div class="overflow-x-auto">
-                <table class="min-w-full divide-y divide-gray-200 text-sm dark:divide-white/10">
+                <table class="signals-records min-w-full divide-y divide-gray-200 text-sm dark:divide-white/10">
                     <thead>
                         <tr class="text-left text-gray-500 dark:text-gray-400">
                             <th class="px-4 py-3 font-medium">Goal</th>
@@ -67,23 +67,25 @@
                     <tbody class="divide-y divide-gray-100 dark:divide-white/5">
                         @forelse ($rows as $row)
                             <tr>
-                                <td class="px-4 py-3 font-medium text-gray-950 dark:text-white">{{ $row['name'] }}</td>
-                                <td class="px-4 py-3">{{ str_replace('_', ' ', ucfirst($row['goal_type'])) }}</td>
-                                <td class="px-4 py-3">{{ $row['tracked_property_name'] ?? 'All Properties' }}</td>
-                                <td class="px-4 py-3">
-                                    <div>{{ $row['event_name'] }}</div>
-                                    @if ($row['event_category'])
-                                        <div class="text-xs text-gray-400">{{ $row['event_category'] }}</div>
-                                    @endif
+                                <td data-label="Goal" class="px-4 py-3 font-medium text-gray-950 dark:text-white">{{ $row['name'] }}</td>
+                                <td data-label="Type" class="px-4 py-3">{{ str_replace('_', ' ', ucfirst($row['goal_type'])) }}</td>
+                                <td data-label="Property" class="px-4 py-3">{{ $row['tracked_property_name'] ?? 'All Properties' }}</td>
+                                <td data-label="Event" class="px-4 py-3">
+                                    <div>
+                                        {{ $row['event_name'] }}
+                                        @if ($row['event_category'])
+                                            <div class="text-xs text-gray-400">{{ $row['event_category'] }}</div>
+                                        @endif
+                                    </div>
                                 </td>
-                                <td class="px-4 py-3">{{ number_format($row['goal_hits']) }}</td>
-                                <td class="px-4 py-3">{{ number_format($row['converted_visitors']) }}</td>
-                                <td class="px-4 py-3">{{ number_format($row['eligible_visitors']) }}</td>
-                                <td class="px-4 py-3">{{ number_format($row['goal_rate'], 2) }}%</td>
+                                <td data-label="Hits" class="px-4 py-3">{{ number_format($row['goal_hits']) }}</td>
+                                <td data-label="Converted Visitors" class="px-4 py-3">{{ number_format($row['converted_visitors']) }}</td>
+                                <td data-label="Eligible Visitors" class="px-4 py-3">{{ number_format($row['eligible_visitors']) }}</td>
+                                <td data-label="Goal Rate" class="px-4 py-3">{{ number_format($row['goal_rate'], 2) }}%</td>
                                 @if(config('signals.features.monetary.enabled', true))
-                                <td class="px-4 py-3">{{ $this->formatRevenue($row['revenue'] ?? $row['revenue_minor'] ?? 0, $row['currency'] ?? null) }}</td>
+                                <td data-label="{{ $this->monetaryValueLabel() }}" class="px-4 py-3">{{ $this->formatRevenue($row['revenue'] ?? $row['revenue_minor'] ?? 0, $row['currency'] ?? null) }}</td>
                                 @endif
-                                <td class="px-4 py-3">{{ $row['last_hit_at'] ? $this->formatAggregateTimestamp($row['last_hit_at']) : 'Never' }}</td>
+                                <td data-label="Last Hit" class="px-4 py-3">{{ $row['last_hit_at'] ? $this->formatAggregateTimestamp($row['last_hit_at']) : 'Never' }}</td>
                             </tr>
                         @empty
                             <tr>

@@ -1,7 +1,7 @@
 <x-filament-panels::page class="signals-report">
     @php($widgets = $this->getWidgets())
     @if ($this->dashboardId === '')
-        <x-filament::section><p>Choose a dashboard or create a layout from saved Explorer reports.</p></x-filament::section>
+        <x-filament::section><p>Choose a dashboard or create one from active Event Explorer reports. Saved funnels are available under Conversion → Conversion Funnel.</p></x-filament::section>
     @else
         <p class="text-sm text-gray-500">{{ $this->dateFrom }} – {{ $this->dateTo }} · Retained event observations</p>
         <div class="signals-dashboard-grid">
