@@ -6,6 +6,7 @@ namespace AIArmada\FilamentSignals\Features\Alerts\EntryPoints\Filament\Resource
 
 use AIArmada\CommerceSupport\Support\OwnerUniqueRule;
 use AIArmada\FilamentSignals\Platform\SignalFormOptionLists;
+use AIArmada\FilamentSignals\Platform\SlugAutofill;
 use AIArmada\Signals\Features\Alerts\Models\SignalAlertRule;
 use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
 use Filament\Forms;
@@ -13,8 +14,6 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Unique;
 
 final class SignalAlertRuleForm
@@ -29,12 +28,7 @@ final class SignalAlertRuleForm
                         ->maxLength(255)
                         ->live(onBlur: true)
                         ->afterStateUpdated(function (Set $set, ?string $state, mixed $record = null): void {
-                            // On edit the slug is a stable key referenced by alert logs and destinations.
-                            if ($record instanceof Model) {
-                                return;
-                            }
-
-                            $set('slug', $state ? Str::slug($state) : '');
+                            SlugAutofill::onCreate($set, $state, $record);
                         }),
 
                     Forms\Components\TextInput::make('slug')

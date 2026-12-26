@@ -31,14 +31,10 @@ final class SavedSignalReportMutationGuard
         $data['signal_segment_id'] = $this->sanitizeSignalSegmentId($data['signal_segment_id'] ?? null);
 
         if (array_key_exists('settings', $data)) {
-            // Hidden settings sections from another (previously selected) report
-            // type can linger in form state; keep only keys the target type accepts.
-            $rawSettings = $data['settings'];
-            $settings = is_array($rawSettings)
-                ? array_intersect_key($rawSettings, array_flip($this->allowedSettingKeys($data['report_type'] ?? null)))
-                : $rawSettings;
-
-            $data['settings'] = $settings === [] ? null : $settings;
+            $data['settings'] = $this->retainSettingsAllowedForReportType(
+                $data['settings'],
+                $data['report_type'] ?? null,
+            );
         }
 
         if (! is_array($data['settings'] ?? null)) {
@@ -92,6 +88,15 @@ final class SavedSignalReportMutationGuard
         }
 
         return $data;
+    }
+
+    private function retainSettingsAllowedForReportType(mixed $settings, mixed $reportType): mixed
+    {
+        $filtered = is_array($settings)
+            ? array_intersect_key($settings, array_flip($this->allowedSettingKeys($reportType)))
+            : $settings;
+
+        return $filtered === [] ? null : $filtered;
     }
 
     /** @return list<string> */

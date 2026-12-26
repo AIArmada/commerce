@@ -6,6 +6,7 @@ namespace AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\R
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeKey;
+use AIArmada\FilamentSignals\Platform\SlugAutofill;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use Filament\Forms;
 use Filament\Schemas\Components\Section;
@@ -13,7 +14,6 @@ use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Unique;
 
 final class SignalInteractionRuleForm
@@ -54,13 +54,7 @@ final class SignalInteractionRuleForm
                         ->placeholder('Hero CTA click')
                         ->live(onBlur: true)
                         ->afterStateUpdated(function (Set $set, ?string $state, mixed $record = null): void {
-                            // Rule slugs are recorded on events as interaction_rule_slug; renaming
-                            // a rule must not rewrite the slug existing/new events resolve against.
-                            if ($record instanceof Model) {
-                                return;
-                            }
-
-                            $set('slug', $state ? Str::slug($state) : '');
+                            SlugAutofill::onCreate($set, $state, $record);
                         }),
 
                     Forms\Components\TextInput::make('slug')

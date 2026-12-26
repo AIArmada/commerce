@@ -6,13 +6,13 @@ namespace AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\R
 
 use AIArmada\CommerceSupport\Support\OwnerUniqueRule;
 use AIArmada\FilamentSignals\Platform\SignalFormOptionLists;
+use AIArmada\FilamentSignals\Platform\SlugAutofill;
 use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
 use AIArmada\Signals\Features\Reporting\Models\SignalGoal;
 use Filament\Forms;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Unique;
 
@@ -32,13 +32,7 @@ final class SignalGoalForm
                         ->helperText('Shown to teammates in dashboards, funnels, and reports.')
                         ->live(onBlur: true)
                         ->afterStateUpdated(function (Set $set, ?string $state, mixed $record = null): void {
-                            // On edit the slug is a stable key referenced by funnel
-                            // steps; renaming the goal must not rewrite it silently.
-                            if ($record instanceof Model) {
-                                return;
-                            }
-
-                            $set('slug', $state ? Str::slug($state) : '');
+                            SlugAutofill::onCreate($set, $state, $record);
                         }),
 
                     Forms\Components\TextInput::make('slug')

@@ -42,9 +42,15 @@ final class EditSavedSignalReport extends EditRecord
     {
         $data = app(SavedSignalReportMutationGuard::class)->sanitize($data);
 
-        // When switching report type, hidden sections may stop dehydrating
-        // settings entirely; clear the old model settings so normalization for
-        // the new type does not see settings from the previous type.
+        return $this->clearSettingsWhenReportTypeChanges($data);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function clearSettingsWhenReportTypeChanges(array $data): array
+    {
         if (($data['report_type'] ?? null) !== $this->getRecord()->getAttribute('report_type') && ! array_key_exists('settings', $data)) {
             $data['settings'] = null;
         }

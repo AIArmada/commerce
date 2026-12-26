@@ -363,7 +363,6 @@
     });
   }
 
-  // Keep element rows/buttons and the canvas highlight in sync, including after Livewire morphs.
   function applySelectedRow(key) {
     document.querySelectorAll('[data-signals-heatmap-element-row]').forEach(function (row) {
       var selected = key !== null && row.getAttribute('data-signals-heatmap-element-row') === key;

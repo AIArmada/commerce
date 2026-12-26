@@ -70,30 +70,7 @@ final class SavedSignalReportForm
                         ->live()
                         ->required()
                         ->afterStateUpdated(function (Set $set, ?string $state): void {
-                            // Switching report type must not carry another type's
-                            // settings into validation or model normalization.
-                            $set('settings', match ($state) {
-                                'conversion_funnel' => [
-                                    'funnel_breakdown' => 'none',
-                                    'funnel_order' => 'ordered',
-                                    'funnel_actor' => 'visitor',
-                                ],
-                                'acquisition' => [
-                                    'attribution_model' => SavedSignalReportDefinition::ATTRIBUTION_MODEL_EVENT,
-                                    'lookback_days' => 30,
-                                    'conversion_event_name' => SavedSignalReportDefinition::conversionEventName(null),
-                                ],
-                                'journey' => ['breakdown_dimension' => 'path_pair'],
-                                'content_performance' => ['breakdown_dimension' => 'path'],
-                                'retention' => ['retention_mode' => 'rolling'],
-                                'event_explorer' => [
-                                    'metric' => 'count',
-                                    'dimensions' => ['event_name'],
-                                    'percentile' => 95,
-                                    'limit' => 100,
-                                ],
-                                default => [],
-                            });
+                            $set('settings', self::defaultSettingsForReportType($state));
                         }),
 
                     Forms\Components\Select::make('tracked_property_id')
@@ -417,6 +394,33 @@ final class SavedSignalReportForm
                 ])
                 ->columns(2),
         ]);
+    }
+
+    /** @return array<string, mixed> */
+    private static function defaultSettingsForReportType(?string $reportType): array
+    {
+        return match ($reportType) {
+            'conversion_funnel' => [
+                'funnel_breakdown' => 'none',
+                'funnel_order' => 'ordered',
+                'funnel_actor' => 'visitor',
+            ],
+            'acquisition' => [
+                'attribution_model' => SavedSignalReportDefinition::ATTRIBUTION_MODEL_EVENT,
+                'lookback_days' => 30,
+                'conversion_event_name' => SavedSignalReportDefinition::conversionEventName(null),
+            ],
+            'journey' => ['breakdown_dimension' => 'path_pair'],
+            'content_performance' => ['breakdown_dimension' => 'path'],
+            'retention' => ['retention_mode' => 'rolling'],
+            'event_explorer' => [
+                'metric' => 'count',
+                'dimensions' => ['event_name'],
+                'percentile' => 95,
+                'limit' => 100,
+            ],
+            default => [],
+        };
     }
 
     /** @return array<string, string> */

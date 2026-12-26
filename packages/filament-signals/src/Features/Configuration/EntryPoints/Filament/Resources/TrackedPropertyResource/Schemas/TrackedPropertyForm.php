@@ -6,13 +6,13 @@ namespace AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\R
 
 use AIArmada\CommerceSupport\Support\OwnerUniqueRule;
 use AIArmada\FilamentSignals\Platform\SignalFormOptionLists;
+use AIArmada\FilamentSignals\Platform\SlugAutofill;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use DateTimeZone;
 use Filament\Forms;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Unique;
@@ -32,13 +32,7 @@ final class TrackedPropertyForm
                         ->maxLength(255)
                         ->live(onBlur: true)
                         ->afterStateUpdated(function (Set $set, ?string $state, mixed $record = null): void {
-                            // The slug is a stable key used by tracker/heatmap config and APIs;
-                            // renaming a property must not rewrite it silently on edit.
-                            if ($record instanceof Model) {
-                                return;
-                            }
-
-                            $set('slug', $state ? Str::slug($state) : '');
+                            SlugAutofill::onCreate($set, $state, $record);
                         }),
 
                     Forms\Components\TextInput::make('slug')

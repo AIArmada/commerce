@@ -87,18 +87,32 @@ final class SignalsDashboardService implements DashboardRead
                     $endAt->toDateString(),
                 ]));
 
-                /** @var array<string, mixed> $summary */
-                $summary = OwnerCache::remember(OwnerContext::resolve(), 'signals.dashboard.summary.' . $key, 60, $snapshot);
-
-                // Alert counts reflect current state and must not be trapped in
-                // the 60-second telemetry summary cache.
-                return [...$summary, ...$this->alertSummary->counts($trackedPropertyId)];
+                return [
+                    ...$this->cachedTelemetrySummary($key, $snapshot),
+                    ...$this->currentAlertCounts($trackedPropertyId),
+                ];
             }
 
-            $summary = $snapshot();
-
-            return [...$summary, ...$this->alertSummary->counts($trackedPropertyId)];
+            return [
+                ...$snapshot(),
+                ...$this->currentAlertCounts($trackedPropertyId),
+            ];
         });
+    }
+
+    /**
+     * @param  callable(): array<string, mixed>  $snapshot
+     * @return array<string, mixed>
+     */
+    private function cachedTelemetrySummary(string $key, callable $snapshot): array
+    {
+        return OwnerCache::remember(OwnerContext::resolve(), 'signals.dashboard.telemetry_summary.' . $key, 60, $snapshot);
+    }
+
+    /** @return array{active_alert_rules:int, unread_alerts:int} */
+    private function currentAlertCounts(?string $trackedPropertyId): array
+    {
+        return $this->alertSummary->counts($trackedPropertyId);
     }
 
     /**
