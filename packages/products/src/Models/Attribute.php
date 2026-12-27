@@ -195,17 +195,11 @@ class Attribute extends Model implements Auditable
         return $this->hasMany(AttributeValue::class, 'attribute_id');
     }
 
-    /**
-     * Cast a raw value to the appropriate PHP type based on this attribute's type.
-     */
     public function castValue(mixed $value): mixed
     {
         return $this->type->castValue($value);
     }
 
-    /**
-     * Serialize a value for storage based on this attribute's type.
-     */
     public function serializeValue(mixed $value): ?string
     {
         return $this->type->serializeValue($value);
@@ -229,9 +223,6 @@ class Attribute extends Model implements Auditable
         return $rules;
     }
 
-    /**
-     * Check if this attribute has predefined options.
-     */
     public function hasOptions(): bool
     {
         return $this->type->hasOptions() && ! empty($this->options);

@@ -170,7 +170,7 @@ it('renders empty applied vouchers once the cart record is cleared', function ()
         $widget->hydrateVerifiesRecordOwnerContext();
     });
 
-    $method = new ReflectionMethod($widget, 'getAppliedVouchersQuery');
+    $method = new ReflectionMethod($widget, 'getAppliedVouchers');
     $method->setAccessible(true);
 
     expect($widget->record)->toBeNull()

@@ -39,7 +39,7 @@ final class AppliedVouchersWidget extends BaseWidget
     public function table(Table $table): Table
     {
         return $table
-            ->records(fn (): Collection => $this->getAppliedVouchersQuery())
+            ->records(fn (): Collection => $this->getAppliedVouchers())
             ->columns([
                 TextColumn::make('code')
                     ->label('Voucher Code')
@@ -90,10 +90,7 @@ final class AppliedVouchersWidget extends BaseWidget
         return 'Vouchers currently applied to this cart';
     }
 
-    /**
-     * Get query builder for applied vouchers
-     */
-    protected function getAppliedVouchersQuery(): mixed
+    protected function getAppliedVouchers(): Collection
     {
         if (! $this->record instanceof Cart) {
             return collect([]);
