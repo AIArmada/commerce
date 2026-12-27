@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Customers\Features\Identity\Actions;
 
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
+use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Customers\Models\Customer;
 use InvalidArgumentException;
 use LogicException;
@@ -18,8 +19,20 @@ final class SetDefaultCustomerAddress
             default => throw new InvalidArgumentException('Customer address default kind must be billing or shipping.'),
         };
 
+        if (! $customer->exists || $customer->getKey() === null) {
+            throw new LogicException('Only persisted customers can have a default address.');
+        }
+
         if (! $address->exists) {
             throw new LogicException('Only persisted addresses can be made default.');
+        }
+
+        if (Customer::ownerScopeConfig()->enabled) {
+            OwnerWriteGuard::findOrFailForOwner(Customer::class, $customer->getKey());
+        }
+
+        if (Address::ownerScopeConfig()->enabled) {
+            OwnerWriteGuard::findOrFailForOwner(Address::class, $address->getKey());
         }
 
         if (! $this->shareOwner($customer, $address)) {

@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
+use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
+use AIArmada\CommerceSupport\Support\NullOwnerResolver;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Customers\Enums\CustomerStatus;
 use AIArmada\Customers\Features\Segmentation\Actions\AssignCustomerToSegment;
@@ -86,6 +88,29 @@ it('does not match customers across tenant boundary', function (): void {
     expect($matchedIds)
         ->toContain($customerA->id)
         ->not->toContain($customerB->id);
+});
+
+it('deletes a customer fetched without owner scope outside owner context', function (): void {
+    config([
+        'customers.owner.enabled' => true,
+        'customers.owner.include_global' => false,
+    ]);
+
+    $owner = CustomersTestOwner::query()->create(['name' => 'Owner Delete']);
+    $customer = OwnerContext::withOwner($owner, fn (): Customer => Customer::query()->create([
+        'first_name' => 'Context',
+        'last_name' => 'Delete',
+        'status' => CustomerStatus::Active,
+    ]));
+
+    request()->attributes->remove(OwnerContext::REQUEST_KEY);
+    app()->instance(OwnerResolverInterface::class, new NullOwnerResolver);
+    Model::clearBootedModels();
+
+    $unscoped = Customer::withoutOwnerScope()->findOrFail($customer->getKey());
+
+    expect($unscoped->delete())->toBeTrue()
+        ->and(Customer::withoutOwnerScope()->whereKey($customer->getKey())->exists())->toBeFalse();
 });
 
 it('prevents cross-tenant segment membership changes', function (): void {

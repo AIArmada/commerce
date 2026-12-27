@@ -510,9 +510,9 @@ use AIArmada\Customers\Features\Segmentation\Models\CustomerGroup;
 $group = CustomerGroup::create([
     'name' => 'Corporate Buyers',
     'description' => 'B2B corporate purchasing group',
-    'spending_limit' => 500000_00, // RM 5,000 monthly limit
+    'spending_limit' => 500000_00, // Configurable limit metadata for host checkout flows
     'is_active' => true,
-    'requires_approval' => true,
+    'requires_approval' => true, // Configurable approval metadata for host checkout flows
 ]);
 ```
 

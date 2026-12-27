@@ -111,8 +111,8 @@ cutover.
 ### Customer Groups
 - **Group Management**: Organize customers into buying groups
 - **Role-Based Access**: Admin and member roles within groups
-- **Spending Limits**: Optional spending limits per group
-- **Approval Workflow**: Optional approval requirements for purchases
+- **Spending Limit Metadata**: Optional `spending_limit` value available to host checkout flows
+- **Approval Metadata**: Optional `requires_approval` flag available to host checkout flows
 
 ### Customer Notes
 - **Internal Notes**: Staff-only notes for customer records

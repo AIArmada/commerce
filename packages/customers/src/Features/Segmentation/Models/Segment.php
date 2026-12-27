@@ -297,6 +297,8 @@ class Segment extends Model implements Auditable
      */
     protected function applyConditions(Builder $query, array $conditions): void
     {
+        $now = CarbonImmutable::now();
+
         foreach ($conditions as $condition) {
             $field = $condition['field'] ?? null;
 
@@ -307,17 +309,31 @@ class Segment extends Model implements Auditable
             }
 
             $value = SegmentConditionValue::resolve($field, $condition);
+            $operator = SegmentConditionValue::operator($field, $condition);
 
-            if ($value === null) {
+            if ($value === null || $operator === null) {
                 $query->whereRaw('1 = 0');
 
                 continue;
             }
 
             match ($field) {
-                'accepts_marketing' => $query->where('accepts_marketing', $value),
-                'status' => $query->where('status', $value),
-                'created_days_ago' => is_int($value) ? $query->where('created_at', '<=', CarbonImmutable::now()->subDays($value)) : $query->whereRaw('1 = 0'),
+                'accepts_marketing' => match ($operator) {
+                    '=' => $query->where('accepts_marketing', $value),
+                    default => $query->whereRaw('1 = 0'),
+                },
+                'status' => match ($operator) {
+                    '=' => $query->where('status', $value),
+                    '!=' => $query->where('status', '!=', $value),
+                    default => $query->whereRaw('1 = 0'),
+                },
+                'created_days_ago' => is_int($value) ? match ($operator) {
+                    '>=' => $query->where('created_at', '<=', $now->subDays($value)),
+                    '>' => $query->where('created_at', '<', $now->subDays($value)),
+                    '<=' => $query->where('created_at', '>=', $now->subDays($value)),
+                    '<' => $query->where('created_at', '>', $now->subDays($value)),
+                    default => $query->whereRaw('1 = 0'),
+                } : $query->whereRaw('1 = 0'),
                 default => $query->whereRaw('1 = 0'),
             };
         }

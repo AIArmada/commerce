@@ -9,6 +9,7 @@ use AIArmada\Addressing\Features\AddressLifecycle\Traits\HasAddresses;
 use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
 use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
 use AIArmada\CommerceSupport\Persistence\DeletesAtomically;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
@@ -81,7 +82,9 @@ use Spatie\Tags\HasTags;
  */
 class Customer extends Model implements Auditable, HasMedia
 {
-    use DeletesAtomically;
+    use DeletesAtomically {
+        delete as private deleteAtomically;
+    }
     use HasAddresses;
     use HasCommerceAudit;
     use HasContactMethods {
@@ -386,6 +389,22 @@ class Customer extends Model implements Auditable, HasMedia
         static::deleting(function (Customer $customer): void {
             app(CustomerDependentsCleaner::class)->cleanup((string) $customer->getKey());
         });
+    }
+
+    public function delete(): ?bool
+    {
+        if (! Customer::ownerScopeConfig()->enabled || ! $this->exists) {
+            return $this->deleteAtomically();
+        }
+
+        if (OwnerContext::resolveConfigured(Customer::ownerScopeConfig()) !== null) {
+            return $this->deleteAtomically();
+        }
+
+        return OwnerContext::withOwner(
+            OwnerContext::fromTypeAndId($this->owner_type, $this->owner_id),
+            fn (): ?bool => $this->deleteAtomically(),
+        );
     }
 
     /**

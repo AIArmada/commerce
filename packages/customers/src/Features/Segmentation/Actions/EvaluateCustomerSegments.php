@@ -149,15 +149,40 @@ final class EvaluateCustomerSegments
         }
 
         $value = SegmentConditionValue::resolve($field, $condition);
+        $operator = SegmentConditionValue::operator($field, $condition);
 
-        if ($value === null) {
+        if ($value === null || $operator === null) {
             return false;
         }
 
         return match ($field) {
-            'accepts_marketing' => $customer->accepts_marketing === $value,
-            'status' => $customer->status->value === $value,
-            'created_days_ago' => is_int($value) && $customer->created_at !== null && $customer->created_at->lte(CarbonImmutable::now()->subDays($value)),
+            'accepts_marketing' => match ($operator) {
+                '=' => $customer->accepts_marketing === $value,
+                default => false,
+            },
+            'status' => match ($operator) {
+                '=' => $customer->status->value === $value,
+                '!=' => $customer->status->value !== $value,
+                default => false,
+            },
+            'created_days_ago' => $this->matchesCreatedDaysAgo($customer, $value, $operator),
+            default => false,
+        };
+    }
+
+    private function matchesCreatedDaysAgo(Customer $customer, mixed $value, string $operator): bool
+    {
+        if (! is_int($value) || $customer->created_at === null) {
+            return false;
+        }
+
+        $threshold = CarbonImmutable::now()->subDays($value);
+
+        return match ($operator) {
+            '>=' => $customer->created_at->lte($threshold),
+            '>' => $customer->created_at->lt($threshold),
+            '<=' => $customer->created_at->gte($threshold),
+            '<' => $customer->created_at->gt($threshold),
             default => false,
         };
     }

@@ -61,7 +61,7 @@ describe('CustomerGroup Model', function (): void {
     describe('Spending Limit', function (): void {
         it('returns null for unlimited spending', function (): void {
             $group = new CustomerGroup(['spending_limit' => null]);
-            expect($group->getRemainingSpendingLimit())->toBeNull();
+            expect($group->spendingLimit())->toBeNull();
         });
     });
 

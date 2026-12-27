@@ -43,7 +43,8 @@ final class MergeCustomers
         $owner = OwnerContext::fromTypeAndIdOrFail($source->owner_type, $source->owner_id);
 
         return OwnerContext::withOwner($owner, function () use ($source, $target): Customer {
-            $source->getConnection()->transaction(function () use ($source, $target): void {
+            $metadataMoved = false;
+            $source->getConnection()->transaction(function () use ($source, $target, &$metadataMoved): void {
                 $locked = $source->newQuery()
                     ->whereKey([$source->getKey(), $target->getKey()])
                     ->orderBy('id')
@@ -76,6 +77,8 @@ final class MergeCustomers
                     if (! $target->save()) {
                         throw new RuntimeException('Customer merge metadata persistence was cancelled.');
                     }
+
+                    $metadataMoved = true;
                 }
 
                 if (! $source->delete()) {
@@ -84,7 +87,10 @@ final class MergeCustomers
             });
 
             $mergedCustomer = $target->refresh();
-            event(new CustomerUpdated($mergedCustomer));
+
+            if (! $metadataMoved) {
+                event(new CustomerUpdated($mergedCustomer));
+            }
 
             return $mergedCustomer;
         });

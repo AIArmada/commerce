@@ -247,7 +247,7 @@ describe('RebuildAllSegments', function (): void {
                 'accepts_marketing' => false,
             ]);
 
-            $segment->customers()->attach([$matching->id, $nonMatching->id]);
+            $segment->customers()->syncWithoutDetaching([$matching->id, $nonMatching->id]);
 
             $this->action->rebuildSegment($segment);
 
@@ -258,6 +258,49 @@ describe('RebuildAllSegments', function (): void {
         });
     });
 
+});
+
+it('resolves the segment membership pivot table with the table_prefix fallback', function (): void {
+    $originalTables = config('customers.database.tables');
+    $originalPrefix = config('customers.database.table_prefix');
+
+    $tables = is_array($originalTables) ? $originalTables : [];
+    unset($tables['segment_customer']);
+    config()->set('customers.database.tables', $tables);
+    config()->set('customers.database.table_prefix', 'prefixed_');
+
+    Schema::dropIfExists('prefixed_segment_customer');
+    Schema::create('prefixed_segment_customer', function (Blueprint $table): void {
+        $table->uuid('segment_id');
+        $table->uuid('customer_id');
+        $table->timestamps();
+    });
+
+    try {
+        $segment = Segment::create([
+            'name' => 'Prefix Pivot ' . uniqid(),
+            'slug' => 'prefix-pivot-' . uniqid(),
+            'is_automatic' => true,
+            'conditions' => [
+                ['field' => 'accepts_marketing', 'operator' => '=', 'value' => true],
+            ],
+        ]);
+
+        createRebuildActionTestCustomer([
+            'first_name' => 'Prefix',
+            'last_name' => 'Member',
+            'email' => 'prefix-member-' . uniqid() . '@example.com',
+            'status' => CustomerStatus::Active,
+            'accepts_marketing' => true,
+        ]);
+
+        expect(app(RebuildAllSegments::class)->rebuildSegment($segment))->toBe(1)
+            ->and($segment->customers()->count())->toBe(1);
+    } finally {
+        Schema::dropIfExists('prefixed_segment_customer');
+        config()->set('customers.database.tables', $originalTables);
+        config()->set('customers.database.table_prefix', $originalPrefix);
+    }
 });
 
 it('rejects rebuilding a segment with a missing owner instead of using an orphaned owner context', function (): void {
