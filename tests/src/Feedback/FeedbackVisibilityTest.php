@@ -2,12 +2,16 @@
 
 declare(strict_types=1);
 
+use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Feedback\Data\CreateFeedbackFormData;
 use AIArmada\Feedback\Data\SubmitFeedbackResponseData;
 use AIArmada\Feedback\Data\SubmittedAnswerData;
+use AIArmada\Feedback\Enums\FeedbackInvitationStatus;
 use AIArmada\Feedback\Features\Forms\Actions\CreateFeedbackFormAction;
 use AIArmada\Feedback\Features\Forms\Actions\SaveFeedbackFormStructureAction;
 use AIArmada\Feedback\Features\Forms\Api\QuestionDefinition;
+use AIArmada\Feedback\Features\Invitations\Models\FeedbackInvitation;
+use AIArmada\Feedback\Features\Responses\Actions\StartFeedbackResponseAction;
 use AIArmada\Feedback\Features\Responses\Actions\SubmitFeedbackResponseAction;
 use AIArmada\Feedback\Features\Responses\Actions\ValidateFeedbackAnswersAction;
 use AIArmada\Feedback\Support\VisibilityRuleEvaluator;
@@ -96,6 +100,59 @@ it('validates literal question keys without interpreting dots or wildcards', fun
         ->and(fn () => $validate->execute([$question], []))
         ->toThrow(RuntimeException::class, 'Validation failed');
 })->with(['customer.age', '*', 'items.*']);
+
+it('enforces invite-only and private form visibility on submissions', function (): void {
+    $inviteOnly = app(CreateFeedbackFormAction::class)->execute(new CreateFeedbackFormData(
+        name: 'Invite Only Form',
+        status: 'published',
+        visibility: 'invite_only',
+    ));
+    $private = app(CreateFeedbackFormAction::class)->execute(new CreateFeedbackFormData(
+        name: 'Private Form',
+        status: 'published',
+        visibility: 'private',
+    ));
+    $respondent = User::query()->create([
+        'name' => 'Visibility Respondent',
+        'email' => 'visibility-respondent-' . uniqid() . '@example.com',
+        'password' => 'secret',
+    ]);
+    $invitation = FeedbackInvitation::query()->create([
+        'feedback_form_id' => $inviteOnly->id,
+        'token_hash' => hash('sha256', 'visibility-invite-' . uniqid()),
+        'status' => FeedbackInvitationStatus::Pending,
+    ]);
+
+    expect(fn () => app(StartFeedbackResponseAction::class)->execute($inviteOnly->id, isAnonymous: true))
+        ->toThrow(RuntimeException::class, 'requires an invitation')
+        ->and(fn () => app(SubmitFeedbackResponseAction::class)->execute(new SubmitFeedbackResponseData(
+            formId: $inviteOnly->id,
+            answers: [],
+            isAnonymous: true,
+        )))->toThrow(RuntimeException::class, 'requires an invitation')
+        ->and(fn () => app(SubmitFeedbackResponseAction::class)->execute(new SubmitFeedbackResponseData(
+            formId: $private->id,
+            answers: [],
+            isAnonymous: true,
+        )))->toThrow(RuntimeException::class, 'Private forms require');
+
+    $invited = app(SubmitFeedbackResponseAction::class)->execute(new SubmitFeedbackResponseData(
+        formId: $inviteOnly->id,
+        answers: [],
+        respondentType: $respondent->getMorphClass(),
+        respondentId: (string) $respondent->getKey(),
+        invitationId: $invitation->id,
+    ));
+    $signedIn = app(SubmitFeedbackResponseAction::class)->execute(new SubmitFeedbackResponseData(
+        formId: $private->id,
+        answers: [],
+        respondentType: $respondent->getMorphClass(),
+        respondentId: (string) $respondent->getKey(),
+    ));
+
+    expect($invited->feedback_form_id)->toBe($inviteOnly->id)
+        ->and($signedIn->feedback_form_id)->toBe($private->id);
+});
 
 it('rejects malformed choice payloads even when no options are configured', function (string $type): void {
     $question = new QuestionDefinition(

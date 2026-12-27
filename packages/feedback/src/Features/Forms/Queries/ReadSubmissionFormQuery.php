@@ -26,6 +26,7 @@ final readonly class ReadSubmissionFormQuery implements ReadsSubmissionForm
         return new SubmissionFormDefinition(
             id: $form->id,
             status: $form->status->value,
+            visibility: $form->visibility->value,
             opensAt: $form->opens_at?->toIso8601String(),
             closesAt: $form->closes_at?->toIso8601String(),
             isAnonymousAllowed: $form->is_anonymous_allowed,

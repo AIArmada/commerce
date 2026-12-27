@@ -7,9 +7,11 @@ use AIArmada\Feedback\Data\SubmitFeedbackResponseData;
 use AIArmada\Feedback\Data\SubmittedAnswerData;
 use AIArmada\Feedback\Features\Forms\Actions\CreateFeedbackFormAction;
 use AIArmada\Feedback\Features\Forms\Actions\SaveFeedbackFormStructureAction;
+use AIArmada\Feedback\Features\Forms\Api\QuestionDefinition;
 use AIArmada\Feedback\Features\Responses\Actions\CalculateFeedbackResponseScoreAction;
 use AIArmada\Feedback\Features\Responses\Actions\SubmitFeedbackResponseAction;
 use AIArmada\Feedback\Features\Responses\Models\FeedbackAnswer;
+use AIArmada\Feedback\Support\ScoreCalculator;
 
 it('submits and scores each supported question type', function (
     string $type,
@@ -100,6 +102,34 @@ it('submits and scores each supported question type', function (
         ],
     ],
 ]);
+
+it('calculates max scores for map-scored and multi-select questions', function (): void {
+    $calculator = app(ScoreCalculator::class);
+
+    $mapped = new QuestionDefinition(
+        id: 'mapped',
+        key: 'mapped',
+        type: 'short_text',
+        isRequired: true,
+        isScored: true,
+        scoringRules: ['map' => ['yes' => 5, 'no' => 0]],
+    );
+    $multiSelect = new QuestionDefinition(
+        id: 'multi',
+        key: 'multi',
+        type: 'multiple_choice',
+        isRequired: true,
+        isScored: true,
+        options: [
+            ['value' => 'a', 'score' => 3.0],
+            ['value' => 'b', 'score' => 4.0],
+            ['value' => 'c', 'score' => 0.0],
+        ],
+    );
+
+    expect($calculator->calculateMaxScore($mapped))->toBe(5.0)
+        ->and($calculator->calculateMaxScore($multiSelect))->toBe(7.0);
+});
 
 it('excludes scores from answers referencing questions outside the response form', function (): void {
     $create = app(CreateFeedbackFormAction::class);

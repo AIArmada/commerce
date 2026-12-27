@@ -46,10 +46,8 @@ final class ScoreCalculator
             return null;
         }
 
-        if ($question->isScored && $type->isChoiceType()) {
-            $scores = array_filter(array_column($question->options, 'score'), static fn (?float $score): bool => $score !== null);
-
-            return $scores === [] ? null : max($scores);
+        if (! $question->isScored && ! $type->isScoredType()) {
+            return null;
         }
 
         if ($type->isScoredType()) {
@@ -60,6 +58,36 @@ final class ScoreCalculator
                 FeedbackQuestionType::Csat => 5,
                 default => $settings['max'] ?? 10,
             };
+        }
+
+        if ($type->isChoiceType()) {
+            $scores = array_values(array_filter(
+                array_map(static fn (mixed $score): ?float => is_numeric($score) ? (float) $score : null, array_column($question->options, 'score')),
+                static fn (?float $score): bool => $score !== null,
+            ));
+
+            if ($scores === []) {
+                return null;
+            }
+
+            if (in_array($type, [FeedbackQuestionType::MultipleChoice, FeedbackQuestionType::Ranking], true)) {
+                $positiveScores = array_filter($scores, static fn (float $score): bool => $score > 0);
+
+                return $positiveScores === [] ? 0.0 : array_sum($positiveScores);
+            }
+
+            return max($scores);
+        }
+
+        $map = $question->scoringRules['map'] ?? null;
+
+        if (is_array($map)) {
+            $scores = array_values(array_filter(
+                array_map(static fn (mixed $score): ?float => is_numeric($score) ? (float) $score : null, $map),
+                static fn (?float $score): bool => $score !== null,
+            ));
+
+            return $scores === [] ? null : max($scores);
         }
 
         return null;

@@ -9,12 +9,15 @@ use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Contacting\Features\ContactMethods\Concerns\HasContactMethods;
 use AIArmada\Contacting\Features\SocialProfiles\Concerns\HasSocialProfiles;
+use AIArmada\Feedback\Enums\FeedbackResponseStatus;
 use AIArmada\Feedback\Enums\FeedbackTestimonialStatus;
+use AIArmada\Feedback\Features\Responses\Models\FeedbackResponse;
 use Carbon\CarbonImmutable;
 use Eloquent;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 
 /**
@@ -99,7 +102,24 @@ final class FeedbackTestimonial extends Model
             ->where('status', FeedbackTestimonialStatus::Published->value)
             ->whereNotNull('published_at')
             ->whereNotNull('permission_given_at')
-            ->whereNull('hidden_at');
+            ->whereNull('hidden_at')
+            ->where(function (Builder $builder): void {
+                $builder->whereNull('feedback_response_id')
+                    ->orWhereHas('feedbackResponse', static function (Builder $responseQuery): void {
+                        $responseQuery->whereIn('status', [
+                            FeedbackResponseStatus::Submitted->value,
+                            FeedbackResponseStatus::Reviewed->value,
+                        ]);
+                    });
+            });
+    }
+
+    /**
+     * @return BelongsTo<FeedbackResponse, $this>
+     */
+    public function feedbackResponse(): BelongsTo
+    {
+        return $this->belongsTo(FeedbackResponse::class, 'feedback_response_id');
     }
 
     public function subject(): MorphTo

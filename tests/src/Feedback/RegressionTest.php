@@ -208,6 +208,42 @@ it('guards response, form, invitation, and testimonial lifecycle writes by owner
         ->and($form->fresh()->status->value)->toBe('draft');
 });
 
+it('enforces feedback response moderation state transitions', function (): void {
+    $form = regressionPublishedForm('Transition Matrix Form');
+    $draft = FeedbackResponse::query()->create([
+        'feedback_form_id' => $form->id,
+        'status' => FeedbackResponseStatus::Draft,
+        'is_anonymous' => true,
+    ]);
+
+    foreach ([ReviewFeedbackResponseAction::class, RejectFeedbackResponseAction::class, MarkFeedbackResponseAsSpamAction::class] as $action) {
+        expect(fn () => app($action)->execute($draft))->toThrow(RuntimeException::class);
+    }
+
+    $submitted = FeedbackResponse::query()->create([
+        'feedback_form_id' => $form->id,
+        'status' => FeedbackResponseStatus::Submitted,
+        'is_anonymous' => true,
+    ]);
+    $reviewed = app(ReviewFeedbackResponseAction::class)->execute($submitted);
+
+    expect($reviewed->status)->toBe(FeedbackResponseStatus::Reviewed);
+
+    $rejected = app(RejectFeedbackResponseAction::class)->execute($reviewed);
+
+    expect($rejected->status)->toBe(FeedbackResponseStatus::Rejected)
+        ->and(fn () => app(MarkFeedbackResponseAsSpamAction::class)->execute($rejected))
+        ->toThrow(RuntimeException::class);
+
+    $spamCandidate = FeedbackResponse::query()->create([
+        'feedback_form_id' => $form->id,
+        'status' => FeedbackResponseStatus::Submitted,
+        'is_anonymous' => true,
+    ]);
+
+    expect(app(MarkFeedbackResponseAsSpamAction::class)->execute($spamCandidate)->status)->toBe(FeedbackResponseStatus::Spam);
+});
+
 it('returns the reviewed response on resubmit but allows resubmit after rejection', function (): void {
     $respondent = feedbackRegressionUser('Review Resubmit');
     $form = regressionPublishedForm('Review Resubmit Form', ['isOneResponsePerRespondent' => true]);
