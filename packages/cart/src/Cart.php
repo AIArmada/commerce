@@ -56,6 +56,8 @@ final class Cart implements CheckoutableInterface
 
     private bool $syncingConditionProviders = false;
 
+    private int $conditionProviderSyncGeneration = 0;
+
     private ?CartFactory $cartFactory = null;
 
     private ?ConditionPipelineFactory $pipelineFactory = null;
@@ -303,6 +305,7 @@ final class Cart implements CheckoutableInterface
             return;
         }
 
+        $this->conditionProviderSyncGeneration++;
         $this->syncingConditionProviders = true;
 
         try {
@@ -310,6 +313,16 @@ final class Cart implements CheckoutableInterface
         } finally {
             $this->syncingConditionProviders = false;
         }
+    }
+
+    public function isSyncingConditionProviders(): bool
+    {
+        return $this->syncingConditionProviders;
+    }
+
+    public function getConditionProviderSyncGeneration(): int
+    {
+        return $this->conditionProviderSyncGeneration;
     }
 
     private function applyConditionProviders(): void

@@ -140,9 +140,7 @@ class StackingPolicy implements StackingPolicyInterface
         }
 
         return $vouchers->sortBy(function (VoucherCondition $voucher): int {
-            $priority = $voucher->getVoucher()->metadata['stacking_priority'] ?? 100;
-
-            return is_int($priority) ? $priority : 100;
+            return $voucher->getVoucher()->stackingPriority;
         })->values();
     }
 

@@ -156,8 +156,7 @@ trait InteractsWithVouchers
     {
         $discount = 0;
         $cart = $this->getUnderlyingCart();
-        $subtotalMoney = $cart->subtotal();
-        $baseValue = (int) $subtotalMoney->getAmount();
+        $baseValue = (int) $cart->getRawSubtotalWithoutConditions();
         $policy = $this->getStackingPolicy();
         $mode = $policy->getMode();
 

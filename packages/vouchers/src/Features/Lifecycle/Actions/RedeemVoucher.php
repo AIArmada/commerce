@@ -93,11 +93,7 @@ final class RedeemVoucher implements VoucherRedemption
             ? new RecordReference((string) $order->customer_type, (string) $order->customer_id)
             : null;
 
-        $discount = $discountAmount ?? match ($voucherType) {
-            VoucherType::Percentage => $this->percentageRedeemDiscount($voucher, $order),
-            VoucherType::Fixed => (int) ($voucher->value ?? 0),
-            default => 0,
-        };
+        $discount = $discountAmount ?? $this->fallbackRedeemDiscount($voucher, $voucherType, $order);
         if ($discount < 0) {
             throw ValidationException::withMessages(['discount_amount' => 'Voucher discount cannot be negative.']);
         }
@@ -142,6 +138,68 @@ final class RedeemVoucher implements VoucherRedemption
         }
 
         return $normalized;
+    }
+
+    private function fallbackRedeemDiscount(VoucherModel $voucher, ?VoucherType $voucherType, ?Order $order): int
+    {
+        if ($order instanceof Order) {
+            $allocated = $this->allocatedDiscountFor($order, $voucher);
+
+            if ($allocated !== null) {
+                return $allocated;
+            }
+
+            $discountTotal = $order->getAttribute('discount_total');
+
+            if (is_numeric($discountTotal) && (int) $discountTotal > 0
+                && ($voucherType === VoucherType::Percentage || $voucherType?->isCompound() === true)) {
+                return (int) $discountTotal;
+            }
+        }
+
+        return match ($voucherType) {
+            VoucherType::Percentage => $this->percentageRedeemDiscount($voucher, $order),
+            VoucherType::Fixed => (int) ($voucher->value ?? 0),
+            default => 0,
+        };
+    }
+
+    private function allocatedDiscountFor(Order $order, VoucherModel $voucher): ?int
+    {
+        $metadata = $order->getAttribute('metadata');
+        $allocations = data_get(is_array($metadata) ? $metadata : [], 'discount_data.allocations', []);
+
+        if (! is_array($allocations)) {
+            return null;
+        }
+
+        $voucherId = (string) $voucher->getKey();
+        $voucherCode = (string) $voucher->code;
+
+        foreach ($allocations as $allocation) {
+            if (! is_array($allocation) || ($allocation['provider_key'] ?? null) !== 'vouchers') {
+                continue;
+            }
+
+            $meta = is_array($allocation['meta'] ?? null) ? $allocation['meta'] : [];
+            $allocationVoucherId = is_string($meta['voucher_id'] ?? null) ? $meta['voucher_id'] : null;
+            $allocationCode = is_string($allocation['code'] ?? null) ? $allocation['code'] : null;
+            $matchesVoucher = $allocationVoucherId !== null
+                ? $allocationVoucherId === $voucherId
+                : $allocationCode === $voucherCode;
+
+            if (! $matchesVoucher) {
+                continue;
+            }
+
+            $amount = $allocation['requested_amount'] ?? null;
+
+            if (is_numeric($amount) && (int) $amount >= 0) {
+                return (int) $amount;
+            }
+        }
+
+        return null;
     }
 
     /**

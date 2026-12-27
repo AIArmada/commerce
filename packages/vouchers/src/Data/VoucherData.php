@@ -67,6 +67,9 @@ final readonly class VoucherData implements JsonSerializable
         public ?string $affiliateId = null,
         public ?string $affiliateProgramId = null,
         public ?array $affiliateUplineLevels = null,
+        /** @var array<string>|null */
+        public ?array $exclusionGroups = null,
+        public int $stackingPriority = 100,
     ) {
         $this->startsAt = $startsAt === null ? null : DateTimeImmutable::createFromInterface($startsAt);
         $this->expiresAt = $expiresAt === null ? null : DateTimeImmutable::createFromInterface($expiresAt);
@@ -96,7 +99,22 @@ final readonly class VoucherData implements JsonSerializable
         self::validateIntegerField($data, 'usage_limit', 'uses');
         self::validateIntegerField($data, 'usage_limit_per_user', 'uses per user');
         self::validateIntegerField($data, 'affiliate_commission_value', 'basis points or cents');
+        self::validateIntegerField($data, 'stacking_priority', 'priority');
         self::validateAffiliateUplineLevels($data['affiliate_upline_levels'] ?? null);
+
+        $metadata = is_array($data['metadata'] ?? null) ? $data['metadata'] : null;
+        $rawExclusionGroups = $data['exclusion_groups'] ?? ($metadata['exclusion_groups'] ?? null);
+        $exclusionGroups = is_array($rawExclusionGroups)
+            ? array_values(array_filter($rawExclusionGroups, static fn (mixed $group): bool => is_string($group)))
+            : null;
+
+        if (array_key_exists('stacking_priority', $data) && is_numeric($data['stacking_priority'])) {
+            $stackingPriority = (int) $data['stacking_priority'];
+        } elseif (is_int($metadata['stacking_priority'] ?? null)) {
+            $stackingPriority = $metadata['stacking_priority'];
+        } else {
+            $stackingPriority = 100;
+        }
 
         $type = $data['type'] ?? VoucherType::Fixed;
         if (is_string($type)) {
@@ -153,6 +171,8 @@ final readonly class VoucherData implements JsonSerializable
             affiliateId: $data['affiliate_id'] ?? null,
             affiliateProgramId: $data['affiliate_program_id'] ?? null,
             affiliateUplineLevels: $data['affiliate_upline_levels'] ?? null,
+            exclusionGroups: $exclusionGroups,
+            stackingPriority: $stackingPriority,
         );
     }
 
@@ -324,6 +344,8 @@ final readonly class VoucherData implements JsonSerializable
             'affiliate_id' => $this->affiliateId,
             'affiliate_program_id' => $this->affiliateProgramId,
             'affiliate_upline_levels' => $this->affiliateUplineLevels,
+            'exclusion_groups' => $this->exclusionGroups,
+            'stacking_priority' => $this->stackingPriority,
         ];
     }
 

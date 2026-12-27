@@ -54,6 +54,18 @@ final readonly class VoucherInputValidator
             $errors['value'] = 'Percentage values are basis points and cannot exceed 10000.';
         }
 
+        if ($voucherType === VoucherType::Tiered && is_array($data['value_config'] ?? null)
+            && array_key_exists('apply_highest_only', $data['value_config'])) {
+            $applyHighestOnly = $data['value_config']['apply_highest_only'];
+            $normalizedApplyHighestOnly = is_bool($applyHighestOnly)
+                ? $applyHighestOnly
+                : filter_var($applyHighestOnly, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+
+            if ($normalizedApplyHighestOnly !== true) {
+                $errors['value_config'] = 'Tiered vouchers only support apply_highest_only=true.';
+            }
+        }
+
         if (array_key_exists('currency', $data) && $data['currency'] !== null) {
             $currency = is_string($data['currency']) ? mb_strtoupper(mb_trim($data['currency'])) : '';
 

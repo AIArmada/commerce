@@ -44,6 +44,8 @@ final class VoucherSnapshot
             affiliateId: $voucher->affiliate_id,
             affiliateProgramId: $voucher->affiliate_program_id,
             affiliateUplineLevels: $voucher->affiliate_upline_levels,
+            exclusionGroups: $voucher->exclusion_groups,
+            stackingPriority: $voucher->getStackingPriority(),
         );
     }
 

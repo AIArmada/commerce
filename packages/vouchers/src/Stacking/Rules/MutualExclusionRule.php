@@ -80,8 +80,8 @@ final class MutualExclusionRule implements StackingRuleInterface
     {
         $voucherData = $voucher->getVoucher();
 
-        $groups = $voucherData->metadata['exclusion_groups'] ?? [];
+        $groups = $voucherData->exclusionGroups ?? ($voucherData->metadata['exclusion_groups'] ?? []);
 
-        return is_array($groups) ? $groups : [];
+        return is_array($groups) ? array_values($groups) : [];
     }
 }
