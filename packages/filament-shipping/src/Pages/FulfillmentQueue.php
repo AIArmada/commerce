@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\FilamentShipping\Pages;
 
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
-use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentOrders\Resources\OrderResource;
 use AIArmada\FilamentShipping\Support\OwnerScopedQuery;
@@ -143,19 +142,10 @@ class FulfillmentQueue extends Page implements HasTable
                     ->sortable()
                     ->description(fn ($record) => $record->created_at->diffForHumans()),
 
-                Tables\Columns\TextColumn::make('customer.full_name')
+                Tables\Columns\TextColumn::make('customer_name')
                     ->label('Customer')
-                    ->searchable(query: function (Builder $query, string $search): Builder {
-                        $pattern = LikeSearch::contains($search);
-
-                        return $query->whereHas('customer', function (Builder $customerQuery) use ($pattern): void {
-                            $customerQuery->where(function (Builder $nameQuery) use ($pattern): void {
-                                LikeSearch::whereLike($nameQuery, 'first_name', $pattern, 'or');
-                                LikeSearch::whereLike($nameQuery, 'last_name', $pattern, 'or');
-                                LikeSearch::whereLike($nameQuery, 'company', $pattern, 'or');
-                            });
-                        });
-                    })
+                    ->state(fn (Order $record): ?string => $record->customerDisplayName())
+                    ->searchable(query: fn (Builder $query, string $search): Builder => $query->whereCustomerNameMatches($search))
                     ->placeholder('Guest')
                     ->description(function (Order $record): string {
                         $customer = $record->customer;

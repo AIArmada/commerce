@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentOrders\Resources;
 
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
+use AIArmada\FilamentOrders\FilamentOrdersPlugin;
 use AIArmada\FilamentOrders\Pages\OrderFulfillmentPage;
 use AIArmada\FilamentOrders\Pages\OrderTimelinePage;
 use AIArmada\FilamentOrders\Persistence\FilamentOrdersCache;
@@ -141,11 +142,11 @@ final class OrderResource extends Resource
         ];
 
         if (config('filament-orders.pages.timeline', true)) {
-            $pages['timeline'] = OrderTimelinePage::route('/timeline');
+            $pages['timeline'] = FilamentOrdersPlugin::optionalPage(OrderTimelinePage::route('/timeline'));
         }
 
         if (config('filament-orders.pages.fulfillment', true)) {
-            $pages['fulfillment'] = OrderFulfillmentPage::route('/fulfillment');
+            $pages['fulfillment'] = FilamentOrdersPlugin::optionalPage(OrderFulfillmentPage::route('/fulfillment'));
         }
 
         return [

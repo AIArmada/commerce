@@ -56,19 +56,7 @@ class OrderInfolist
                 ->schema([
                     TextEntry::make('customer_name')
                         ->label('Name')
-                        ->state(function (Order $record): ?string {
-                            $customer = $record->customer;
-
-                            if ($customer === null) {
-                                return null;
-                            }
-
-                            $name = method_exists($customer, 'getFullNameAttribute')
-                                ? $customer->getAttribute('full_name')
-                                : ($customer->getAttributes()['name'] ?? null);
-
-                            return is_string($name) && $name !== '' ? $name : null;
-                        })
+                        ->state(fn (Order $record): ?string => $record->customerDisplayName())
                         ->placeholder('Guest'),
 
                     TextEntry::make('customer_email')
