@@ -11,8 +11,8 @@ use AIArmada\Referrals\Enums\ReferralInviteStatus;
 use AIArmada\Referrals\Models\ReferralInvite;
 use AIArmada\Referrals\Models\ReferralProgram;
 use AIArmada\Referrals\Support\ReferralDatabase;
-use AIArmada\Referrals\Support\ReferralProgramGuard;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Collection;
 use RuntimeException;
 use Throwable;
 
@@ -96,34 +96,39 @@ final readonly class ExpireReferralInvites
 
     private function expireCurrentOwner(CarbonImmutable $now): int
     {
-        $dueInvites = ReferralInvite::query()
+        $count = 0;
+
+        ReferralInvite::query()
             ->whereIn('program_id', ReferralProgram::query()->select('id'))
             ->whereIn('status', [ReferralInviteStatus::Pending->value, ReferralInviteStatus::Accepted->value])
             ->whereNotNull('expired_at')
             ->where('expired_at', '<=', $now)
-            ->lazyById(500);
+            ->chunkById(500, function (Collection $dueInvites) use ($now, &$count): void {
+                $count += ReferralDatabase::connection()->transaction(function () use ($dueInvites, $now): int {
+                    $invites = ReferralInvite::query()
+                        ->whereIn('program_id', ReferralProgram::query()->select('id'))
+                        ->whereIn('status', [ReferralInviteStatus::Pending->value, ReferralInviteStatus::Accepted->value])
+                        ->whereNotNull('expired_at')
+                        ->where('expired_at', '<=', $now)
+                        ->whereIn('id', $dueInvites->modelKeys())
+                        ->lockForUpdate()
+                        ->get();
 
-        $count = 0;
+                    $expired = 0;
 
-        foreach ($dueInvites as $dueInvite) {
-            $count += ReferralDatabase::connection()->transaction(function () use ($dueInvite, $now): int {
-                $guard = app(ReferralProgramGuard::class);
-                $invite = $guard->invite((string) $dueInvite->getKey(), true);
+                    foreach ($invites as $invite) {
+                        $invite->status = ReferralInviteStatus::Expired;
 
-                if (! in_array($invite->status, [ReferralInviteStatus::Pending, ReferralInviteStatus::Accepted], true)
-                    || $invite->expired_at === null
-                    || $invite->expired_at->greaterThan($now)) {
-                    return 0;
-                }
+                        if (! $invite->save()) {
+                            throw new RuntimeException('Referral invite expiry was cancelled.');
+                        }
 
-                $invite->status = ReferralInviteStatus::Expired;
-                if (! $invite->save()) {
-                    throw new RuntimeException('Referral invite expiry was cancelled.');
-                }
+                        $expired++;
+                    }
 
-                return 1;
+                    return $expired;
+                });
             });
-        }
 
         return $count;
     }
