@@ -118,6 +118,8 @@ $exemption->isActive();    // approved + valid dates + not expired
 $exemption->isExpired();   // expires_at < now
 ```
 
+Tax calculation evaluates exemption validity at the calculation instant (`calculated_at`, defaulting to one effective timestamp shared by the calculation and its memo), not at wall-clock time. Pass `calculated_at` for historical or backdated calculations so start and expiry windows are evaluated against that instant. Writable exemptions require a resolvable exemptable model and an existing row; owner-scoped entities must also be accessible within the current owner scope, even when tax owner scoping itself is disabled.
+
 > **info**
 > `status` is cast to the `AIArmada\Tax\States\TaxExemptionState` `ModelStates` state machine with six states: `pending`, `under_review`, `approved`, `rejected`, `expired`, `revoked`. Only the transitions declared in `TaxExemptionState::config()` are legal, and the model exposes `markUnderReview()`, `revoke()`, and `expire()` alongside `approve()` and `reject()`.
 

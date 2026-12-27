@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace AIArmada\Tax\Persistence;
 
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScope;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use InvalidArgumentException;
 use Throwable;
 
 abstract class TaxModel extends Model
@@ -48,6 +50,48 @@ abstract class TaxModel extends Model
     }
 
     protected function lockTaxReferences(): void {}
+
+    protected function performDeleteOnModel(): void
+    {
+        $this->guardTaxDeletion();
+
+        $this->setKeysForSaveQuery($this->newModelQuery())->toBase()->delete();
+
+        $this->exists = false;
+    }
+
+    protected function guardTaxDeletion(): void
+    {
+        $config = OwnerScopeConfigFactory::forModelClass(static::class);
+
+        if (! $config->enabled) {
+            return;
+        }
+
+        $ownerType = $this->getAttribute($config->ownerTypeColumn);
+        $ownerId = $this->getAttribute($config->ownerIdColumn);
+
+        if (($ownerType === null) !== ($ownerId === null)) {
+            throw new InvalidArgumentException('Owner type and owner id must both be present or both be null.');
+        }
+
+        if ($ownerType === null && $ownerId === null) {
+            if (! OwnerContext::isExplicitGlobal()) {
+                throw new AuthorizationException(sprintf(
+                    'Explicit global owner context is required to delete global %s records.',
+                    static::class,
+                ));
+            }
+
+            return;
+        }
+
+        $owner = OwnerContext::resolveConfigured($config);
+
+        if ($owner === null || $ownerType !== $owner->getMorphClass() || (string) $ownerId !== (string) $owner->getKey()) {
+            throw new AuthorizationException(sprintf('Cross-owner delete blocked for %s.', static::class));
+        }
+    }
 
     protected function locksPersistedRowOnSave(): bool
     {

@@ -218,7 +218,7 @@ TaxClass::factory()->create([
 
 ### Deleting Classes
 
-Both `$class->delete()` and `DeleteTaxClassesAction` are supported. Deletion runs in one transaction and locks every class in the affected owner scope (`FOR UPDATE`) once, ordered by `is_default` descending, then `position`, then `id`. Rates are reassigned before any class row is removed.
+Both `$class->delete()` and `DeleteTaxClassesAction` are supported, including `deleteQuietly()` and class-deletion calls with uppercase UUIDs. Deletion runs in one transaction and locks every class in the affected owner scope (`FOR UPDATE`) once, ordered by `is_default` descending, then `position`, then `id`. Rates are reassigned before any class row is removed. Quiet saves and deletes on tax zones, rates, classes, and exemptions retain the same owner, uniqueness, date-window, and reference guards as normal writes.
 
 - A bulk deletion never reassigns a rate to another class that is part of the same deletion.
 - Rates move to the first retained class in that order, or to the built-in `standard` slug when no class remains.

@@ -14,11 +14,11 @@ use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Tax\Actions\ReassignDeletedTaxClassRatesAction;
 use AIArmada\Tax\Database\Factories\TaxClassFactory;
 use AIArmada\Tax\Persistence\TaxClassDeletion;
+use AIArmada\Tax\Persistence\TaxModel;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
 use OwenIt\Auditing\Contracts\Auditable;
 use Spatie\Activitylog\Support\LogOptions;
@@ -36,7 +36,7 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property bool $is_active
  * @property int $position
  */
-class TaxClass extends Model implements Auditable
+class TaxClass extends TaxModel implements Auditable
 {
     use DeletesAtomically;
     use HasCommerceAudit;
@@ -83,53 +83,61 @@ class TaxClass extends Model implements Auditable
         ];
     }
 
-    protected static function booted(): void
+    protected function lockTaxReferences(): void
     {
-        static::saving(function (self $class): void {
-            $config = OwnerScopeConfigFactory::forModelClass($class::class);
+        $this->guardSave();
+    }
 
-            if ($config->enabled) {
-                $owner = OwnerContext::resolveConfigured($config);
+    protected function guardSave(): void
+    {
+        $config = OwnerScopeConfigFactory::forModelClass($this::class);
 
-                if ($owner === null) {
-                    if ($class->getAttribute($config->ownerTypeColumn) !== null || $class->getAttribute($config->ownerIdColumn) !== null) {
-                        throw new AuthorizationException('Cannot write owned tax classes without an owner context.');
+        if ($config->enabled) {
+            $owner = OwnerContext::resolveConfigured($config);
+            $ownerType = $this->getAttribute($config->ownerTypeColumn);
+            $ownerId = $this->getAttribute($config->ownerIdColumn);
+
+            if ($owner === null) {
+                if ($ownerType !== null || $ownerId !== null) {
+                    throw new AuthorizationException('Cannot write owned tax classes without an owner context.');
+                }
+
+                OwnerContext::assertResolvedOrExplicitGlobal($owner);
+            } else {
+                if ($ownerType === null && $ownerId === null) {
+                    if ($this->exists) {
+                        throw new AuthorizationException('Cannot mutate global tax classes without explicit global context.');
                     }
-                } else {
-                    if ($class->getAttribute($config->ownerTypeColumn) === null && $class->getAttribute($config->ownerIdColumn) === null) {
-                        if ($class->exists) {
-                            throw new AuthorizationException('Cannot mutate global tax classes without explicit global context.');
-                        }
 
-                        if ($config->autoAssignOnCreate) {
-                            $class->assignOwner($owner);
-                        }
-                    }
-
-                    if (! $class->belongsToOwner($owner)) {
-                        throw new AuthorizationException('Cannot write tax classes outside the current owner scope.');
+                    if ($config->autoAssignOnCreate) {
+                        $this->assignOwner($owner);
                     }
                 }
-            }
 
-            if ($class->exists && $class->isDirty('slug')) {
-                throw ValidationException::withMessages([
-                    'slug' => 'A tax class slug cannot be changed after creation.',
-                ]);
+                if (! $this->belongsToOwner($owner)) {
+                    throw new AuthorizationException('Cannot write tax classes outside the current owner scope.');
+                }
             }
+        }
 
-            if (! $class->exists) {
-                self::assertSlugIsUnique($class);
-            }
-        });
+        if ($this->exists && $this->isDirty('slug')) {
+            throw ValidationException::withMessages([
+                'slug' => 'A tax class slug cannot be changed after creation.',
+            ]);
+        }
 
-        static::deleting(static function (TaxClass $class): void {
-            if (TaxClassDeletion::isPrepared($class)) {
-                return;
-            }
+        if (! $this->exists) {
+            self::assertSlugIsUnique($this);
+        }
+    }
 
-            app(ReassignDeletedTaxClassRatesAction::class)->execute($class);
-        });
+    protected function performDeleteOnModel(): void
+    {
+        if (! TaxClassDeletion::isPrepared($this)) {
+            app(ReassignDeletedTaxClassRatesAction::class)->execute($this);
+        }
+
+        parent::performDeleteOnModel();
     }
 
     public static function isReservedSlug(string $slug): bool

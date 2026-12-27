@@ -26,7 +26,13 @@ final class TaxZoneAreaPivot extends Pivot
 
             TaxGeographyReferenceLock::lockAreas([$areaId], $zone->country_id, $this->getConnectionName());
 
-            return parent::save($options);
+            $saved = parent::save($options);
+
+            if ($saved) {
+                TaxZone::clearResolverCache();
+            }
+
+            return $saved;
         });
     }
 
@@ -35,7 +41,13 @@ final class TaxZoneAreaPivot extends Pivot
         return $this->getConnection()->transaction(function (): int {
             $this->lockZone();
 
-            return parent::delete();
+            $deleted = parent::delete();
+
+            if ($deleted > 0) {
+                TaxZone::clearResolverCache();
+            }
+
+            return $deleted;
         });
     }
 

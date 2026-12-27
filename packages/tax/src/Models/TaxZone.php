@@ -211,11 +211,15 @@ class TaxZone extends TaxZoneDeletionModel implements Auditable
             ->useLogName('tax');
     }
 
-    protected static function booted(): void
+    public function save(array $options = []): bool
     {
-        static::saved(static function (): void {
+        $saved = parent::save($options);
+
+        if ($saved) {
             self::clearResolverCache();
-        });
+        }
+
+        return $saved;
     }
 
     protected function locksPersistedRowBeforeReferences(): bool
@@ -281,7 +285,7 @@ class TaxZone extends TaxZoneDeletionModel implements Auditable
         $this->getConnection()->afterCommit(self::clearResolverCache(...));
     }
 
-    private static function clearResolverCache(): void
+    public static function clearResolverCache(): void
     {
         if (! app()->bound(TaxZoneResolverInterface::class)) {
             return;

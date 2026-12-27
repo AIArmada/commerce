@@ -49,7 +49,7 @@ final readonly class ReassignDeletedTaxClassRatesAction
 
         $targetIds = array_map(static fn (TaxClass $class): string => (string) $class->getKey(), $classes);
         $targetSlugs = array_values(array_unique(array_map(
-            static fn (TaxClass $class): string => (string) $class->slug,
+            static fn (TaxClass $class): string => (string) ($class->getRawOriginal('slug') ?? $class->slug),
             $classes,
         )));
 
