@@ -112,7 +112,8 @@ it('covers cart-related widgets and voucher suggestions', function (): void {
     $collection = $queryMethod->invoke($tableWidget);
 
     expect($collection)->toBeIterable()
-        ->and($collection->pluck('code')->all())->toContain('APPLIED');
+        ->and($collection->pluck('code')->all())->toContain('APPLIED')
+        ->and($collection->firstWhere('code', 'APPLIED')['discount'])->toBeString()->toContain('5.00');
 
     $quick = app(QuickApplyVoucherWidget::class);
     $quick->voucherCode = 'CODE';
