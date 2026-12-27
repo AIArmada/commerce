@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAddressing\Tables;
 
+use Filament\Actions\EditAction;
+use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
@@ -49,6 +51,11 @@ class AddressStateTable
                     ->preload(),
             ])
             ->defaultSort('country.name')
+            ->recordActions([
+                ViewAction::make(),
+                EditAction::make()
+                    ->visible(fn (): bool => ! (bool) config('filament-addressing.resources.states.read_only', false)),
+            ])
             ->paginated([10, 25, 50, 100]);
     }
 }
