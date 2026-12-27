@@ -167,7 +167,11 @@ final class ContactMethod extends Model
 
             $contactMethod->normalizeForSave();
             $contactMethod->guardAllowedType();
-            $contactMethod->guardContactableOwner();
+
+            if (! $contactMethod->exists || $contactMethod->isDirty(['contactable_type', 'contactable_id'])) {
+                $contactMethod->guardContactableOwner();
+            }
+
             $contactMethod->syncVerificationState();
         });
     }

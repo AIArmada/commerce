@@ -21,7 +21,8 @@ return new class extends Migration
             $table->uuid('id')->primary();
 
             $table->nullableUuidMorphs('owner');
-            $table->nullableUuidMorphs('contactable');
+            $table->string('contactable_type')->nullable();
+            $table->uuid('contactable_id')->nullable();
 
             $table->string('type');
             $table->string('purpose')->default('general');
@@ -48,9 +49,6 @@ return new class extends Migration
             $table->timestamps();
 
             $table->index(['type', 'purpose']);
-            $table->index(['is_primary']);
-            $table->index(['is_public']);
-            $table->index(['is_verified']);
             $table->index(['country_code']);
             $table->index(
                 ['contactable_type', 'contactable_id', 'is_primary'],

@@ -37,10 +37,6 @@ return new class extends Migration
 
             $table->timestamps();
 
-            $table->index(['snapshot_type']);
-            $table->index(['channel']);
-            $table->index(['reason']);
-            $table->index(['is_public']);
             $table->index(['source_type', 'source_id']);
         });
     }

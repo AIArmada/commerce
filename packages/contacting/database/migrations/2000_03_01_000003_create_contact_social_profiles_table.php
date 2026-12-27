@@ -22,7 +22,8 @@ return new class extends Migration
             $table->uuid('id')->primary();
 
             $table->nullableUuidMorphs('owner');
-            $table->nullableUuidMorphs('socialable');
+            $table->string('socialable_type')->nullable();
+            $table->uuid('socialable_id')->nullable();
 
             $table->string('platform');
             $table->string('purpose')->default('general');
@@ -49,9 +50,6 @@ return new class extends Migration
             $table->timestamps();
 
             $table->index(['platform', 'purpose']);
-            $table->index(['is_primary']);
-            $table->index(['is_public']);
-            $table->index(['is_verified']);
             $table->index(
                 ['socialable_type', 'socialable_id', 'is_primary'],
                 str_replace(['.', '-', ' '], '_', $tableName) . '_socialable_primary_index',

@@ -42,6 +42,12 @@ test('NormalizesPhoneNumber respects country codes for local numbers', function 
     expect($result['display'])->toBe('+60 12-345 6789');
 });
 
+test('NormalizesPhoneNumber returns null for unparseable input', function (): void {
+    $normalizer = new NormalizesPhoneNumber;
+
+    expect($normalizer->normalize('n/a', 'MY'))->toBe(['normalized' => null, 'display' => null]);
+});
+
 test('NormalizesUrl normalizes URLs', function (): void {
     $normalizer = new NormalizesUrl;
 

@@ -100,6 +100,20 @@ test('extractHandle returns null for non-matching URL on prefix platform', funct
     expect($this->config->extractHandle('facebook', 'https://example.com/something'))->toBeNull();
 });
 
+test('extractHandle rejects reserved path segments and ignored subdomains', function (): void {
+    expect($this->config->extractHandle('instagram', 'https://www.instagram.com/p/C9xYzAbCdEf/'))->toBeNull()
+        ->and($this->config->extractHandle('facebook', 'https://www.facebook.com/groups/123'))->toBeNull()
+        ->and($this->config->extractHandle('linkedin', 'https://www.linkedin.com/company/acme'))->toBeNull()
+        ->and($this->config->extractHandle('youtube', 'https://www.youtube.com/watch?v=abc'))->toBeNull()
+        ->and($this->config->extractHandle('medium', 'https://www.medium.com/@x'))->toBeNull()
+        ->and($this->config->extractHandle('medium', 'https://m.medium.com/@x'))->toBeNull();
+});
+
+test('extractHandle matches schemed hosts case-insensitively', function (): void {
+    expect($this->config->extractHandle('facebook', 'https://WWW.Facebook.com/ourpage'))->toBe('ourpage')
+        ->and($this->config->extractHandle('instagram', 'HTTPS://WWW.INSTAGRAM.COM/UserName'))->toBe('UserName');
+});
+
 test('normalize action builds URL when only handle is given', function (): void {
     $action = new NormalizeSocialProfileAction(
         new SocialProfileConfig,
