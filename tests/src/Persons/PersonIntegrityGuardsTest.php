@@ -91,9 +91,18 @@ describe('person integrity guards', function (): void {
             'status' => AssignmentStatus::Active,
         ]);
 
+        $revoked = Title::create([
+            'category_id' => $category->id,
+            'name' => 'Former',
+            'usage_position' => TitleUsagePosition::BeforeName,
+            'sort_order' => 2,
+        ]);
+        app(AssignTitleAction::class)->execute($person, $revoked->id, ['status' => AssignmentStatus::Revoked]);
+
         $loaded = Person::withFormattedName()->findOrFail($person->id);
 
-        expect($loaded->relationLoaded('titleAssignments'))->toBeTrue();
+        expect($loaded->relationLoaded('titleAssignments'))->toBeTrue()
+            ->and($loaded->titleAssignments)->toHaveCount(2);
 
         DB::enableQueryLog();
         $name = $loaded->formatted_name;
@@ -316,6 +325,15 @@ it('rejects invalid credential dates and cross-person assignment writes', functi
     ]))->toThrow(InvalidArgumentException::class, 'The expiry date');
 
     $assignment = $action->execute($person, $definition->id);
+    $otherDefinition = CredentialDefinition::create([
+        'name' => 'Other licence',
+        'credential_type' => CredentialType::ProfessionalLicense,
+    ]);
+    $action->execute($person, $otherDefinition->id);
+
+    expect(fn () => $action->update($person, $assignment, ['credential_id' => $otherDefinition->id]))
+        ->toThrow(InvalidArgumentException::class, 'already');
+
     expect(fn () => $action->update($other, $assignment, ['status' => 'revoked']))
         ->toThrow(AuthorizationException::class);
     expect(fn () => $action->delete($other, $assignment))
@@ -491,7 +509,7 @@ it('synchronizes titles atomically while retaining selected assignment identitie
     $original = $assign->execute($person, $first->id, ['date_awarded' => '2020-01-01', 'status' => AssignmentStatus::Revoked]);
     $foreign = $assign->execute($other, $third->id);
 
-    $sync->handleIds($person, [$first->id, $second->id, $first->id]);
+    $sync->handleIds($person, [mb_strtoupper($first->id), $second->id, $first->id]);
 
     expect($original->fresh()->status)->toBe(AssignmentStatus::Revoked)
         ->and($original->fresh()->date_awarded?->toDateString())->toBe('2020-01-01')
@@ -501,16 +519,24 @@ it('synchronizes titles atomically while retaining selected assignment identitie
         ->toThrow(InvalidArgumentException::class, 'does not belong')
         ->and($person->titleAssignments()->count())->toBe(2);
 
-    $sync->handle($person, [new TitleAssignmentData($first->id, $original->id, dateAwarded: '2021-01-01')]);
+    expect(fn () => $assign->update($person, $original, ['title_id' => $second->id]))
+        ->toThrow(InvalidArgumentException::class, 'already');
+
+    $sync->handle($person, [new TitleAssignmentData(mb_strtoupper($first->id), mb_strtoupper($original->id), dateAwarded: '2021-01-01')]);
 
     expect($original->fresh()->date_awarded?->toDateString())->toBe('2021-01-01')
         ->and($person->titleAssignments()->count())->toBe(1)
         ->and($foreign->fresh())->not->toBeNull();
 
-    $sync->handle($person, [new TitleAssignmentData($first->id, dateAwarded: '2021-01-01')]);
+    $sync->handle($person, [new TitleAssignmentData(mb_strtoupper($first->id), dateAwarded: '2021-01-01')]);
 
     expect($original->fresh())->not->toBeNull()
         ->and($person->titleAssignments()->count())->toBe(1);
+
+    $assign->execute($person, $second->id);
+    $sync->handle($person, [new TitleAssignmentData($second->id, $original->id)]);
+    expect($person->titleAssignments()->sole()->id)->toBe($original->id)
+        ->and($original->fresh()->title_id)->toBe($second->id);
 });
 
 it('rolls back a title synchronization when a later assignment save is vetoed', function (): void {
@@ -540,7 +566,7 @@ it('synchronizes names with an explicit locale and preserves other persons and p
         ->and($name->fresh()->full_name)->toBe('Original');
 
     $sync->handle($person, [
-        new PersonNameData($name->id, PersonNameType::Display, 'Edited', isPrimary: true),
+        new PersonNameData(mb_strtoupper($name->id), PersonNameType::Display, 'Edited', isPrimary: true),
         new PersonNameData(nameType: PersonNameType::Display, fullName: 'Arabic', languageCode: 'ar', isPrimary: true),
     ], 'ms');
 
@@ -595,7 +621,7 @@ it('synchronizes institution affiliations through guarded writers and cleans rem
         ->and($original->fresh()->is_primary)->toBeTrue();
 
     $sync->handle($person, [
-        new InstitutionAffiliationData($first->id, AffiliationType::Member, 'Edited', false),
+        new InstitutionAffiliationData(mb_strtoupper($first->id), AffiliationType::Member, 'Edited', false),
         new InstitutionAffiliationData($second->id, AffiliationType::Member, 'New', true),
     ], $validator);
 
@@ -671,5 +697,28 @@ it('serializes competing title name and affiliation replacements in both orders'
         expect($countAffiliations())->toBe(0);
         $race->onSecond($setAffiliations);
         expect($countAffiliations())->toBe(1);
+    });
+});
+
+it('requires an affiliation type before creating or clearing an affiliation', function (): void {
+    $person = Person::factory()->create();
+    $writer = app(SaveAffiliation::class);
+    expect(fn () => $writer->create($person, []))->toThrow(InvalidArgumentException::class);
+    $record = $writer->create($person, ['affiliation_type' => AffiliationType::Member]);
+    expect(fn () => $writer->update($person, $record, ['affiliation_type' => null]))->toThrow(InvalidArgumentException::class)
+        ->and($record->fresh()->affiliation_type)->toBe(AffiliationType::Member);
+});
+
+it('serializes issuer deletion with assignment writes', function (): void {
+    ExtractionRaceDatabase::run('persons', function (ExtractionRaceDatabase $race): void {
+        $person = Person::factory()->create();
+        $issuer = TitleIssuer::create(['issuer_name' => 'Board', 'issuer_type' => 'professional_board']);
+        $category = TitleCategory::create(['code' => 'board', 'name' => 'Board']);
+        $title = Title::create(['category_id' => $category->id, 'name' => 'Dr', 'usage_position' => TitleUsagePosition::BeforeName, 'sort_order' => 1]);
+        $race->blocked(
+            fn () => app(DeleteTitleIssuer::class)->execute($issuer),
+            fn () => app(AssignTitleAction::class)->execute(Person::query()->findOrFail($person->id), $title->id, ['issuer_id' => $issuer->id]),
+        );
+        expect($person->titleAssignments()->count())->toBe(0);
     });
 });

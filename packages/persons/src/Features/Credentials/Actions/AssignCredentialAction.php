@@ -103,6 +103,10 @@ final class AssignCredentialAction
                 throw new InvalidArgumentException('A valid assignment reference is required.');
             }
 
+            if (mb_strtolower($reference) !== $record->credential_id && $person->credentialAssignments()->where('credential_id', $reference)->exists()) {
+                throw new InvalidArgumentException('The selected credential already belongs to another assignment.');
+            }
+
             $record->fill($this->validate($attributes));
             $record->credential_id = $reference;
             $this->assertDates($record);

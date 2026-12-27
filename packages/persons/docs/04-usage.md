@@ -49,7 +49,7 @@ $title = app(ReorderTitleAction::class)->create([
 - `AssignTitleAction`/`AssignCredentialAction` are idempotent: re-assigning the same title/credential returns the existing assignment (`CreatePersonAction` always creates).
 - `CreatePersonAction` validates input: `name` is required (1–255 chars), `family_name`/`middle_name` cap at 100 chars, and `gender`/`status`/`slug` must be valid when present.
 - Title and credential assignments carry database unique indexes on their `(titleable_type, titleable_id, title_id)` and `(credentialable_type, credentialable_id, credential_id)` tuples; concurrent double-assigns resolve to the existing row instead of duplicating.
-- `Person::withFormattedName()` eager-loads the title graph behind `formatted_name`; use it in lists to avoid one query per person. The accessor itself never populates relations.
+- `Person::withFormattedName()` eager-loads the title graph behind `formatted_name`; use it in lists to avoid one query per person. The loaded relation includes all assignments. Only active titles appear in the formatted name.
 - `ReorderTitleAction::create()/update()` renumbers the `(category_id, usage_position)` scope gaplessly (`1..N`) in a transaction with `lockForUpdate`.
 
 ## Multi-context names
@@ -287,3 +287,9 @@ use the Sortable APIs (`Person::setNewOrder([...])`, `moveOrderUp()`, and so
 on) to move them back deliberately.
 
 `ReorderFeaturedPersonsAction::handle($modelClass, $ids, $afterReordering)` reorders a subset within the full featured sequence, preserving other records’ slots. It validates distinct featured IDs, locks the selection in a transaction, and persists through Spatie Sortable. The optional callback receives the old/new complete ID sequences inside the transaction for application audit integration. Callers must authorize curation.
+
+## Assignment and affiliation updates
+
+Title, institution and name synchronization matches UUIDs case-insensitively. A replacement can retain an assignment ID and move it to a title vacated by a removed assignment. Assigning a title or credential already held by another retained assignment raises `InvalidArgumentException`.
+
+**Breaking change** — Supply an `affiliation_type` when creating an affiliation through `SaveAffiliation`. Omit the field on update to preserve it. Passing null raises `InvalidArgumentException`.

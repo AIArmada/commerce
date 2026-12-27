@@ -10,8 +10,10 @@ use InvalidArgumentException;
 
 final readonly class PersonNameData
 {
+    public ?string $id;
+
     public function __construct(
-        public ?string $id = null,
+        ?string $id = null,
         public ?PersonNameType $nameType = null,
         public ?string $fullName = null,
         public ?string $languageCode = null,
@@ -28,6 +30,8 @@ final readonly class PersonNameData
         if ($languageCode !== null && (mb_trim($languageCode) === '' || mb_strlen(mb_trim($languageCode)) > 10)) {
             throw new InvalidArgumentException('The language code must contain between 1 and 10 characters.');
         }
+
+        $this->id = $id === null ? null : mb_strtolower($id);
     }
 
     /** @return array<string, mixed> */
