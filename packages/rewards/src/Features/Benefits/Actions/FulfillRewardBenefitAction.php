@@ -8,6 +8,7 @@ use AIArmada\Rewards\Contracts\RewardBenefitCouponFulfillment;
 use AIArmada\Rewards\Contracts\RewardRecipientResolver;
 use AIArmada\Rewards\Data\RewardCouponTerms;
 use AIArmada\Rewards\Data\RewardReservationSubmissionStatus;
+use AIArmada\Rewards\Drivers\NullRewardBenefitCouponFulfillment;
 use AIArmada\Rewards\Enums\RewardBenefitGrantStatus;
 use AIArmada\Rewards\Enums\RewardBenefitStockKind;
 use AIArmada\Rewards\Features\Benefits\Models\RewardBenefitGrant;
@@ -17,6 +18,7 @@ use AIArmada\Rewards\Features\Benefits\Persistence\RewardBenefitStockLedger;
 use AIArmada\Rewards\Features\Benefits\Queries\RewardCouponMapper;
 use AIArmada\Rewards\Features\Points\Api\RewardPointsApi;
 use AIArmada\Rewards\Support\RewardLedgerEntries;
+use AIArmada\Rewards\Support\RewardOperationKeys;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
@@ -131,6 +133,8 @@ final readonly class FulfillRewardBenefitAction
 
             if ($locked->status === RewardBenefitGrantStatus::Reserved) {
                 $this->assertItemFulfillable($item, $decided);
+                $this->assertCouponAdapter();
+                $this->assertCouponRecipient($locked);
 
                 $terms = RewardCouponMapper::terms($item);
                 $terms->assertValidVoucherTerms();
@@ -169,7 +173,13 @@ final readonly class FulfillRewardBenefitAction
             throw new InvalidArgumentException('Coupon fulfillment is missing its frozen terms.');
         }
 
-        $externalRef = $this->issueCoupon($prepared['grant'], $terms, $decided);
+        try {
+            $externalRef = $this->issueCoupon($prepared['grant'], $terms, $decided);
+        } catch (InvalidArgumentException $exception) {
+            $this->releaseIssuingClaim($grantId);
+
+            throw $exception;
+        }
 
         return DB::transaction(function () use ($grantId, $externalRef, $handoffEvidence, $actorType, $actorId, $actorRole, $decided): RewardBenefitGrant {
             $locked = $this->lockGrant($grantId);
@@ -228,7 +238,7 @@ final readonly class FulfillRewardBenefitAction
     ): void {
         RewardBenefitStockLedger::append(
             RewardBenefitStockKind::Consume,
-            "stock-consume:{$grant->grant_key}",
+            RewardOperationKeys::bounded("stock-consume:{$grant->grant_key}"),
             (string) $item->getKey(),
             (int) $grant->quantity,
             (string) $grant->getKey(),
@@ -264,8 +274,8 @@ final readonly class FulfillRewardBenefitAction
             (string) $grant->reservation_key,
             (string) $grant->recipient_type,
             (string) $grant->recipient_id,
-            "capture:{$grant->reservation_key}",
-            "benefit-fulfillment:{$grant->grant_key}",
+            RewardOperationKeys::bounded("capture:{$grant->reservation_key}"),
+            RewardOperationKeys::bounded("benefit-fulfillment:{$grant->grant_key}"),
             $decided,
             $actorType,
             $actorId,
@@ -286,6 +296,20 @@ final readonly class FulfillRewardBenefitAction
         RewardCouponTerms $terms,
         CarbonImmutable $decided,
     ): string {
+        $this->assertCouponRecipient($grant);
+
+        return app(RewardBenefitCouponFulfillment::class)->issue(RewardCouponMapper::grant($grant), $terms, $decided);
+    }
+
+    private function assertCouponAdapter(): void
+    {
+        if (app(RewardBenefitCouponFulfillment::class) instanceof NullRewardBenefitCouponFulfillment) {
+            throw new InvalidArgumentException('Coupon fulfillment requires a bound RewardBenefitCouponFulfillment; non-coupon benefits are unaffected.');
+        }
+    }
+
+    private function assertCouponRecipient(RewardBenefitGrant $grant): void
+    {
         $allowed = RewardLedgerEntries::recipientTypes();
 
         if (! in_array((string) $grant->recipient_type, $allowed, true)) {
@@ -295,7 +319,18 @@ final readonly class FulfillRewardBenefitAction
         if (! app(RewardRecipientResolver::class)->exists((string) $grant->recipient_type, (string) $grant->recipient_id)) {
             throw new InvalidArgumentException('Coupon recipient is missing.');
         }
+    }
 
-        return app(RewardBenefitCouponFulfillment::class)->issue(RewardCouponMapper::grant($grant), $terms, $decided);
+    private function releaseIssuingClaim(string $grantId): void
+    {
+        DB::transaction(function () use ($grantId): void {
+            $locked = $this->lockGrant($grantId);
+
+            if ($locked->status !== RewardBenefitGrantStatus::Issuing) {
+                return;
+            }
+
+            $locked->forceFill(['status' => RewardBenefitGrantStatus::Reserved])->save();
+        });
     }
 }

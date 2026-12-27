@@ -127,6 +127,20 @@ final class RewardPointLedger
     /**
      * @param  Collection<int, RewardPointMovement>  $movements
      */
+    public static function settleExpiredLot(RewardPointLot $lot, Collection $movements): void
+    {
+        if ($lot->expired_at === null || $lot->status !== RewardPointLotStatus::Open) {
+            return;
+        }
+
+        if (self::activeReserved($lot, $movements) === 0) {
+            $lot->forceFill(['status' => RewardPointLotStatus::Expired])->save();
+        }
+    }
+
+    /**
+     * @param  Collection<int, RewardPointMovement>  $movements
+     */
     public static function activeReserved(RewardPointLot $lot, Collection $movements): int
     {
         $lotMovements = $movements->filter(

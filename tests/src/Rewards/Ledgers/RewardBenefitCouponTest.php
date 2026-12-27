@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Rewards\Contracts\RewardBenefitCouponFulfillment;
+use AIArmada\Rewards\Data\RewardCouponGrant;
+use AIArmada\Rewards\Data\RewardCouponTerms;
 use AIArmada\Rewards\Enums\RewardBenefitGrantStatus;
 use AIArmada\Rewards\Enums\RewardProgramMode;
 use AIArmada\Rewards\Features\Benefits\Actions\ConsumeRewardBenefitAction;
@@ -129,4 +131,86 @@ it('revokes unissued-coupon grants through the bound contract', function (): voi
     );
 
     expect($revoked->status)->toBe(RewardBenefitGrantStatus::Revoked);
+});
+
+it('does not strand coupon grants in issuing when local preconditions fail', function (): void {
+    [, $item, $grant, $staff] = couponHarness('coupon-precondition');
+
+    expect(fn () => FulfillRewardBenefitAction::run($grant, ['handoff' => 'counter'], 'user', $staff, 'staff'))
+        ->toThrow(InvalidArgumentException::class, 'RewardBenefitCouponFulfillment');
+
+    expect($grant->refresh()->status)->toBe(RewardBenefitGrantStatus::Reserved);
+
+    $throwing = new class implements RewardBenefitCouponFulfillment
+    {
+        public function issue(RewardCouponGrant $grant, RewardCouponTerms $item, CarbonImmutable $decided): string
+        {
+            throw new InvalidArgumentException('coupon adapter precondition failed before provider.');
+        }
+
+        public function assertCanonicalUsage(RewardCouponGrant $grant, array $useEvidence): void {}
+
+        public function assertRevocable(RewardCouponGrant $grant): void {}
+
+        public function revoke(RewardCouponGrant $grant): void {}
+    };
+    app()->instance(RewardBenefitCouponFulfillment::class, $throwing);
+
+    expect(fn () => FulfillRewardBenefitAction::run($grant->refresh(), ['handoff' => 'counter'], 'user', $staff, 'staff'))
+        ->toThrow(InvalidArgumentException::class, 'precondition failed');
+
+    expect($grant->refresh()->status)->toBe(RewardBenefitGrantStatus::Reserved);
+
+    $fake = new FakeRewardBenefitCouponFulfillment;
+    app()->instance(RewardBenefitCouponFulfillment::class, $fake);
+    $missing = RewardBenefitGrant::factory()->create([
+        'grant_key' => 'grant-missing-' . Str::lower(Str::random(6)),
+        'item_id' => $item->getKey(),
+        'recipient_type' => 'user',
+        'recipient_id' => (string) Str::uuid(),
+        'status' => RewardBenefitGrantStatus::Reserved,
+        'fulfillment_adapter' => 'coupon',
+    ]);
+
+    expect(fn () => FulfillRewardBenefitAction::run($missing, ['handoff' => 'counter'], 'user', $staff, 'staff'))
+        ->toThrow(InvalidArgumentException::class, 'recipient is missing');
+
+    expect($missing->refresh()->status)->toBe(RewardBenefitGrantStatus::Reserved);
+});
+
+it('releases a revoking claim when coupon revocation hits a deterministic adapter precondition', function (): void {
+    $fake = new FakeRewardBenefitCouponFulfillment;
+    app()->instance(RewardBenefitCouponFulfillment::class, $fake);
+
+    [, , $grant, $staff] = couponHarness('coupon-revoke-precondition');
+
+    FulfillRewardBenefitAction::run($grant, ['handoff' => 'counter'], 'user', $staff, 'staff');
+
+    app()->instance(RewardBenefitCouponFulfillment::class, new class implements RewardBenefitCouponFulfillment
+    {
+        public function issue(RewardCouponGrant $grant, RewardCouponTerms $item, CarbonImmutable $decided): string
+        {
+            return 'X';
+        }
+
+        public function assertCanonicalUsage(RewardCouponGrant $grant, array $useEvidence): void {}
+
+        public function assertRevocable(RewardCouponGrant $grant): void {}
+
+        public function revoke(RewardCouponGrant $grant): void
+        {
+            throw new InvalidArgumentException('revocation capability unavailable.');
+        }
+    });
+
+    expect(fn () => RevokeRewardBenefitGrantAction::run(
+        $grant->refresh(),
+        'user',
+        $staff,
+        'staff',
+        'cleanup',
+        CarbonImmutable::parse('2026-06-18T00:00:00Z'),
+    ))->toThrow(InvalidArgumentException::class, 'revocation capability unavailable');
+
+    expect($grant->refresh()->status)->toBe(RewardBenefitGrantStatus::Issued);
 });

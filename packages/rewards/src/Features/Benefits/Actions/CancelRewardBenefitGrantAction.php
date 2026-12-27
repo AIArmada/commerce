@@ -13,6 +13,7 @@ use AIArmada\Rewards\Features\Benefits\Persistence\RewardBenefitGuard;
 use AIArmada\Rewards\Features\Benefits\Persistence\RewardBenefitStockLedger;
 use AIArmada\Rewards\Features\Points\Api\RewardPointsApi;
 use AIArmada\Rewards\Support\RewardLedgerEntries;
+use AIArmada\Rewards\Support\RewardOperationKeys;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
@@ -73,7 +74,7 @@ final readonly class CancelRewardBenefitGrantAction
 
             RewardBenefitStockLedger::append(
                 RewardBenefitStockKind::Release,
-                "stock-release:{$locked->grant_key}",
+                RewardOperationKeys::bounded("stock-release:{$locked->grant_key}"),
                 (string) $locked->item_id,
                 (int) $locked->quantity,
                 (string) $locked->getKey(),
@@ -86,7 +87,7 @@ final readonly class CancelRewardBenefitGrantAction
             if ($locked->reservation_key !== null) {
                 app(RewardPointsApi::class)->release(
                     (string) $locked->reservation_key,
-                    "benefit-cancel:{$reason}",
+                    RewardOperationKeys::bounded("benefit-cancel:{$reason}"),
                     $decided,
                     $actorType,
                     $actorId,

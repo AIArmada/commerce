@@ -569,3 +569,38 @@ it('rechecks under the coordinator model connection instead of the facade defaul
         config(['database.connections.' . $name => null]);
     }
 });
+
+it('rechecks current sources that become invalid cancelled or bot', function (): void {
+    foreach ([
+        'invalid' => ['isValid' => false],
+        'cancelled' => ['isCancelled' => true],
+        'bot' => ['isBot' => true],
+    ] as $label => $override) {
+        [$program, , , $memberId] = RewardLedgerFixtures::seedActiveEnrolled('sweep-current-' . $label);
+        $reader = new FakeRewardSourceFactReader;
+        $key = 'src-sweep-current-' . $label;
+        $reader->seed(RewardLedgerFixtures::fact($key, $memberId));
+
+        $award = (new EvaluateRewardEntitlementAction($reader))->handle(
+            (string) $program->getKey(),
+            RewardComponent::Points,
+            'user',
+            $memberId,
+            RewardBeneficiaryRole::Recipient,
+            $key,
+            CarbonImmutable::parse('2026-06-15T00:00:00Z'),
+        )->award->refresh();
+
+        expect($award->status)->toBe(RewardAwardStatus::Approved);
+
+        $reader->seed(RewardLedgerFixtures::fact($key, $memberId, '2026-06-12T00:00:00Z', 'attendance', $override));
+
+        (new RecheckRewardAwardsJob($key))->handle(
+            $reader,
+            new TransitionRewardAwardAction,
+            app(InvalidateRewardMilestoneContributionAction::class),
+        );
+
+        expect($award->refresh()->status)->toBe(RewardAwardStatus::Reversed);
+    }
+});

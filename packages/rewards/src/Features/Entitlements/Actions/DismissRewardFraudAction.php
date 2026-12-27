@@ -78,12 +78,21 @@ final readonly class DismissRewardFraudAction
                 throw new InvalidArgumentException('Fraud can only be dismissed on held or pending-review awards.');
             }
 
-            if ($sourceOperationId !== null && RewardAwardEntry::query()
-                ->where('award_id', $locked->getKey())
-                ->where('source_operation_id', $sourceOperationId)
-                ->exists()
-            ) {
-                return $locked;
+            if ($sourceOperationId !== null) {
+                $prior = RewardAwardEntry::query()
+                    ->where('award_id', $locked->getKey())
+                    ->where('source_operation_id', $sourceOperationId)
+                    ->first();
+
+                if ($prior instanceof RewardAwardEntry) {
+                    if ((string) $prior->to_status !== RewardAwardStatus::Held->value
+                        || (string) $prior->reason !== 'fraud_cleared:' . $reason
+                    ) {
+                        throw new InvalidArgumentException('Source operation id is already bound to a different transition; supply a fresh id.');
+                    }
+
+                    return $locked;
+                }
             }
 
             $from = $locked->status->value;

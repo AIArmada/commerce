@@ -55,7 +55,10 @@ final readonly class RecheckRewardSourceAction
                 throw new InvalidArgumentException('Source reader returned a different business key.');
             }
 
-            if ($fact->correctionStatus === RewardSourceCorrectionStatus::Current
+            if ($fact->isValid
+                && ! $fact->isCancelled
+                && ! $fact->isBot
+                && $fact->correctionStatus === RewardSourceCorrectionStatus::Current
                 && $fact->fraudStatus !== RewardSourceFraudStatus::Confirmed) {
                 return;
             }

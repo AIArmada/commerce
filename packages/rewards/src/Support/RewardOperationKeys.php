@@ -59,7 +59,7 @@ final class RewardOperationKeys
         return self::bounded("{$kind}:{$rootType}:{$rootId}:{$nonce}");
     }
 
-    private static function bounded(string $key): string
+    public static function bounded(string $key): string
     {
         if (mb_strlen($key) <= self::MAX_LENGTH) {
             return $key;

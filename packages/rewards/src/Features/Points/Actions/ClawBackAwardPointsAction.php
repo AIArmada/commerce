@@ -171,6 +171,7 @@ final readonly class ClawBackAwardPointsAction
 
                 if (RewardPointLedger::isExpired($lot, $decided)) {
                     $expired += max(0, $residual);
+                    RewardPointLedger::settleExpiredLot($lot, $lotMovements);
 
                     continue;
                 }
@@ -192,16 +193,20 @@ final readonly class ClawBackAwardPointsAction
                         'award_id' => $awardId,
                         'actor_type' => $actorType,
                         'actor_id' => $actorId,
-                        'reason' => 'reversal-clawback:' . $reason,
+                        'reason' => RewardOperationKeys::bounded('reversal-clawback:' . $reason),
                         'occurred_at' => $decided,
                     ]);
                 }
 
                 if ($reserved === 0 && $lot->status === RewardPointLotStatus::Open) {
-                    $lot->forceFill([
-                        'status' => RewardPointLotStatus::Depleted,
-                        'depleted_at' => $decided,
-                    ])->save();
+                    if ($lot->expired_at !== null) {
+                        $lot->forceFill(['status' => RewardPointLotStatus::Expired])->save();
+                    } else {
+                        $lot->forceFill([
+                            'status' => RewardPointLotStatus::Depleted,
+                            'depleted_at' => $decided,
+                        ])->save();
+                    }
                 }
             }
 
@@ -320,7 +325,7 @@ final readonly class ClawBackAwardPointsAction
                 'award_id' => $reserve->award_id,
                 'actor_type' => $actorType,
                 'actor_id' => $actorId,
-                'reason' => 'reversal-void:' . $reason,
+                'reason' => RewardOperationKeys::bounded('reversal-void:' . $reason),
                 'occurred_at' => $decided,
             ]);
 

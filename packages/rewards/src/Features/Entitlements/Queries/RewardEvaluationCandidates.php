@@ -7,11 +7,10 @@ namespace AIArmada\Rewards\Features\Entitlements\Queries;
 use AIArmada\Rewards\Data\RewardBeneficiaryRole;
 use AIArmada\Rewards\Data\RewardComponent;
 use AIArmada\Rewards\Data\RewardSourceFact;
-use AIArmada\Rewards\Data\RewardVerificationLevel;
+use AIArmada\Rewards\Features\Entitlements\Support\RewardMilestoneEligibility;
 use AIArmada\Rewards\Features\Programs\Api\RewardPolicySnapshot;
 use AIArmada\Rewards\Features\Programs\Api\RewardProgramLockApi;
 use AIArmada\Rewards\Features\Programs\Api\RewardProgramSnapshot;
-use AIArmada\Rewards\Queries\RewardModerationPolicyQuery;
 use Carbon\CarbonImmutable;
 
 /**
@@ -119,35 +118,12 @@ final class RewardEvaluationCandidates
 
                 $milestones = [];
 
-                $eligibility = is_array($rules['eligibility'] ?? null) ? $rules['eligibility'] : [];
-                $eligibilityOutcomes = is_array($eligibility['outcomes'] ?? null) ? $eligibility['outcomes'] : [];
-
                 foreach (is_array($rules['milestones'] ?? null) ? $rules['milestones'] : [] as $milestone) {
                     if (! is_array($milestone)) {
                         continue;
                     }
 
-                    $outcomes = is_array($milestone['outcomes'] ?? null) ? $milestone['outcomes'] : $eligibilityOutcomes;
-
-                    if (($eligibilityOutcomes !== [] && ! in_array($fact->outcome, $eligibilityOutcomes, true))
-                        || ($outcomes !== [] && ! in_array($fact->outcome, $outcomes, true))) {
-                        continue;
-                    }
-
-                    $roles = is_array($milestone['roles'] ?? null) ? $milestone['roles'] : [];
-
-                    if ($roles !== [] && ! in_array($side['role']->value, $roles, true)) {
-                        continue;
-                    }
-
-                    $minimum = RewardVerificationLevel::tryFrom((string) ($milestone['min_verification'] ?? $eligibility['min_verification'] ?? ''));
-
-                    if ($minimum instanceof RewardVerificationLevel
-                        && ! $fact->verification->satisfiesFor($minimum, $fact->outcome, RewardModerationPolicyQuery::outcomes())) {
-                        continue;
-                    }
-
-                    if (($milestone['first_only'] ?? false) === true && ! $fact->isFirstTime) {
+                    if (RewardMilestoneEligibility::violation($rules, $milestone, $fact, $side['role']) !== null) {
                         continue;
                     }
 

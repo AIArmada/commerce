@@ -9,7 +9,6 @@ use AIArmada\Rewards\Contracts\RewardSourceFactReader;
 use AIArmada\Rewards\Data\RewardBeneficiaryRole;
 use AIArmada\Rewards\Data\RewardComponent;
 use AIArmada\Rewards\Data\RewardSourceFact;
-use AIArmada\Rewards\Data\RewardVerificationLevel;
 use AIArmada\Rewards\Enums\RewardAwardStatus;
 use AIArmada\Rewards\Enums\RewardMilestoneStatus;
 use AIArmada\Rewards\Features\Enrollment\Api\RewardEnrollmentConsentApi;
@@ -18,10 +17,10 @@ use AIArmada\Rewards\Features\Entitlements\Models\RewardMilestoneContribution;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardMilestoneCycle;
 use AIArmada\Rewards\Features\Entitlements\Persistence\RewardLedgerWriter;
 use AIArmada\Rewards\Features\Entitlements\Persistence\RewardSourceCoordinatorLock;
+use AIArmada\Rewards\Features\Entitlements\Support\RewardMilestoneEligibility;
 use AIArmada\Rewards\Features\Programs\Api\RewardPolicySnapshot;
 use AIArmada\Rewards\Features\Programs\Api\RewardProgramLockApi;
 use AIArmada\Rewards\Persistence\RewardUniqueViolation;
-use AIArmada\Rewards\Queries\RewardModerationPolicyQuery;
 use AIArmada\Rewards\Support\RewardDeadlock;
 use AIArmada\Rewards\Support\RewardLedgerEntries;
 use AIArmada\Rewards\Support\RewardMilestoneCycleIdentity;
@@ -613,33 +612,14 @@ final readonly class RecordRewardMilestoneContributionAction
         RewardSourceFact $fact,
         RewardBeneficiaryRole $role,
     ): void {
-        $rules = $version->rules;
-        $eligibility = is_array($rules['eligibility'] ?? null) ? $rules['eligibility'] : [];
-        $outcomes = is_array($eligibility['outcomes'] ?? null) ? $eligibility['outcomes'] : [];
-        $milestoneOutcomes = is_array($milestone['outcomes'] ?? null) ? $milestone['outcomes'] : $outcomes;
-
-        if (($outcomes !== [] && ! in_array($outcome, $outcomes, true))
-            || ($milestoneOutcomes !== [] && ! in_array($outcome, $milestoneOutcomes, true))
-        ) {
+        if ($fact->outcome !== $outcome) {
             throw new InvalidArgumentException('Refused: incompatible outcome is not eligible under the published version.');
         }
 
-        $roles = is_array($milestone['roles'] ?? null) ? $milestone['roles'] : [];
+        $violation = RewardMilestoneEligibility::violation($version->rules, $milestone, $fact, $role);
 
-        if ($roles !== [] && ! in_array($role->value, $roles, true)) {
-            throw new InvalidArgumentException('Refused: contributor role is not eligible for this milestone.');
-        }
-
-        $minimum = RewardVerificationLevel::tryFrom((string) ($milestone['min_verification'] ?? $eligibility['min_verification'] ?? ''));
-
-        if ($minimum instanceof RewardVerificationLevel
-            && ! $fact->verification->satisfiesFor($minimum, $outcome, RewardModerationPolicyQuery::outcomes())
-        ) {
-            throw new InvalidArgumentException('Refused: contributing fact verification is below the published minimum.');
-        }
-
-        if (($milestone['first_only'] ?? false) === true && ! $fact->isFirstTime) {
-            throw new InvalidArgumentException('Refused: this milestone accepts first-time facts only.');
+        if ($violation !== null) {
+            throw new InvalidArgumentException('Refused: ' . $violation);
         }
     }
 }

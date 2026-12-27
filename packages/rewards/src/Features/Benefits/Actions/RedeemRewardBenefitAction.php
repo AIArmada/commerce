@@ -13,6 +13,7 @@ use AIArmada\Rewards\Features\Benefits\Models\RewardBenefitItem;
 use AIArmada\Rewards\Features\Benefits\Persistence\RewardBenefitGuard;
 use AIArmada\Rewards\Features\Benefits\Persistence\RewardBenefitStockLedger;
 use AIArmada\Rewards\Features\Points\Api\RewardPointsApi;
+use AIArmada\Rewards\Features\Programs\Api\RewardProgramLockApi;
 use AIArmada\Rewards\Persistence\RewardUniqueViolation;
 use AIArmada\Rewards\Support\RewardDeadlock;
 use AIArmada\Rewards\Support\RewardLedgerEntries;
@@ -93,17 +94,8 @@ final readonly class RedeemRewardBenefitAction
 
         RewardOperationKeys::assertValid($redemptionKey);
 
-        $grantKey = "redeem:{$redemptionKey}";
-
-        if (mb_strlen($grantKey) > 191) {
-            throw new InvalidArgumentException('Redemption key is too long for the grant identity.');
-        }
-
-        $reservationKey = "rsv:redeem:{$redemptionKey}";
-
-        if (mb_strlen($reservationKey) > 191) {
-            throw new InvalidArgumentException('Redemption key is too long for the reservation identity.');
-        }
+        $grantKey = RewardOperationKeys::bounded("redeem:{$redemptionKey}");
+        $reservationKey = RewardOperationKeys::bounded("rsv:redeem:{$redemptionKey}");
 
         $itemId = $item instanceof RewardBenefitItem ? (string) $item->getKey() : $item;
         $decided = $decidedAt === null
@@ -206,6 +198,12 @@ final readonly class RedeemRewardBenefitAction
             throw new InvalidArgumentException('Unknown reward benefit item.');
         }
 
+        $program = app(RewardProgramLockApi::class)->readProgram((string) $itemRow->program_id);
+
+        if ($program->familyKey !== $familyKey) {
+            throw new InvalidArgumentException('Redemption family must match the benefit item program family.');
+        }
+
         if ($itemRow->direct_entitlement) {
             throw new InvalidArgumentException('Direct-entitlement benefits are granted by award, not redeemed for points.');
         }
@@ -242,7 +240,7 @@ final readonly class RedeemRewardBenefitAction
             $unit,
             $total,
             $reservationKey,
-            "benefit-redemption:{$grantKey}",
+            RewardOperationKeys::bounded("benefit-redemption:{$grantKey}"),
             $decided,
             $actorType,
             $actorId,
@@ -267,7 +265,7 @@ final readonly class RedeemRewardBenefitAction
 
         RewardBenefitStockLedger::append(
             RewardBenefitStockKind::Reserve,
-            "stock-reserve:{$grantKey}",
+            RewardOperationKeys::bounded("stock-reserve:{$grantKey}"),
             (string) $itemRow->getKey(),
             $quantity,
             (string) $grant->getKey(),

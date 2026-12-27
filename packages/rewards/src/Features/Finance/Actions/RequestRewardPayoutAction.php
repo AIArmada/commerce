@@ -381,10 +381,15 @@ final readonly class RequestRewardPayoutAction
         $evidence['attempt'] = $attempt;
         $evidence['requeued_at'] = $decided->toIso8601String();
 
-        if ($existing->external_payout_id !== null) {
+        if ($existing->external_payout_id !== null
+            || $existing->external_reference_id !== null
+            || $existing->external_provider !== null
+        ) {
             $priors = $evidence['prior_payouts'] ?? [];
             $priors[] = [
-                'id' => (string) $existing->external_payout_id,
+                'id' => $existing->external_payout_id !== null ? (string) $existing->external_payout_id : null,
+                'reference_id' => $existing->external_reference_id !== null ? (string) $existing->external_reference_id : null,
+                'provider' => $existing->external_provider !== null ? (string) $existing->external_provider : null,
                 'attempt' => $attempt - 1,
             ];
             $evidence['prior_payouts'] = $priors;
@@ -394,6 +399,8 @@ final readonly class RequestRewardPayoutAction
             'status' => RewardPayoutRequestStatus::Requested,
             'attempt' => $attempt,
             'external_payout_id' => null,
+            'external_reference_id' => null,
+            'external_provider' => null,
             'failure_code' => null,
             'evidence' => $evidence,
         ])->save();

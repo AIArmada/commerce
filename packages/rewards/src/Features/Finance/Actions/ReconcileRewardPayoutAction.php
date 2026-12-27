@@ -76,6 +76,12 @@ final readonly class ReconcileRewardPayoutAction
             throw new InvalidArgumentException('Only unknown, submitted, or in-flight payouts can be reconciled.');
         }
 
+        $preAward = app(RewardAwardLockApi::class)->findAwardDecision((string) $pre->award_id);
+
+        if ($preAward !== null && $actorId === $preAward->recipientId) {
+            throw new InvalidArgumentException('Recipient-owned payout reconciliation is prohibited.');
+        }
+
         if ($pre->status === RewardPayoutRequestStatus::Submitting
             && ($pre->evidence['submission_started_at'] ?? null) === null) {
             throw new InvalidArgumentException('Payout carries no durable submission attempt; refusing to reconcile an unsent request.');

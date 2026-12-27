@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -26,7 +27,11 @@ return new class extends Migration
             $table->timestampTz('expires_at')->nullable();
             $table->timestampTz('retired_at')->nullable();
             $table->timestampsTz();
-            $table->unique(['program_id', 'benefit_key']);
         });
+
+        DB::statement(sprintf(
+            "CREATE UNIQUE INDEX reward_benefit_items_active_unique ON %s (program_id, benefit_key) WHERE status = 'active'",
+            config('rewards.database.tables.benefit_items', 'reward_benefit_items'),
+        ));
     }
 };

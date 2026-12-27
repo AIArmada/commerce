@@ -42,6 +42,8 @@ final readonly class RewardEnrollmentConsentQuery implements RewardEnrollmentCon
 
     public function previewConsent(string $programId, string $recipientType, string $recipientId, ?string $materialHash, CarbonImmutable $decision): ?RewardEnrollmentConsentPreview
     {
+        app(RewardProgramLockApi::class)->assertProgramInScope($programId);
+
         $enrollment = RewardEnrollment::query()
             ->where('program_id', $programId)
             ->where('member_type', $recipientType)
@@ -88,11 +90,21 @@ final readonly class RewardEnrollmentConsentQuery implements RewardEnrollmentCon
 
     public function coveringJoinedAt(string $enrollmentId, CarbonImmutable $decision): ?CarbonImmutable
     {
+        $enrollment = RewardEnrollment::query()->whereKey($enrollmentId)->first();
+
+        if (! $enrollment instanceof RewardEnrollment) {
+            return null;
+        }
+
+        app(RewardProgramLockApi::class)->assertProgramInScope((string) $enrollment->program_id);
+
         return $this->joinedAt($enrollmentId, $decision, false);
     }
 
     private function resolve(string $programId, string $recipientType, string $recipientId, string $materialHash, CarbonImmutable $decision, bool $lock, bool $milestone = false): ?RewardEnrollmentConsent
     {
+        app(RewardProgramLockApi::class)->assertProgramInScope($programId);
+
         $query = RewardEnrollment::query()
             ->where('program_id', $programId)
             ->where('member_type', $recipientType)

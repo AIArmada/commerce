@@ -20,7 +20,9 @@ final readonly class RewardDecisionHistoryQuery implements RewardDecisionHistory
             ->orderBy('seq')
             ->get(['from_status', 'to_status', 'reason', 'actor_role', 'decided_at'])
             ->map(static fn (RewardAwardEntry $entry): array => [
-                'transition' => $entry->from_status === '' ? 'evaluated' : $entry->from_status . ' → ' . $entry->to_status,
+                'transition' => $entry->from_status === '' || $entry->from_status === 'none'
+                    ? 'evaluated'
+                    : $entry->from_status . ' → ' . $entry->to_status,
                 'reason' => $entry->reason,
                 'decided_by' => $entry->actor_role,
                 'decided_at' => (string) $entry->decided_at,

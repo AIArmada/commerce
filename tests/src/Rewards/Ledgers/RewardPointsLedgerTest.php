@@ -403,3 +403,44 @@ it('rolls back point credits when bucket counter persistence is cancelled', func
         RewardPointBucket::clearBootedModels();
     }
 });
+
+it('transitions expired lots out of open once active reservations resolve', function (): void {
+    foreach (['release', 'capture'] as $mode) {
+        [$type, $recipient, $family, $unit] = pointsIdentity('expired-' . $mode);
+
+        CreditRewardPointsAction::run(
+            $type,
+            $recipient,
+            $family,
+            $unit,
+            100,
+            CarbonImmutable::parse('2026-06-01T00:00:00Z'),
+            CarbonImmutable::parse('2026-07-01T00:00:00Z'),
+            null,
+            null,
+            'op:expired-' . $mode,
+            'system',
+            null,
+            'expired-credit',
+            CarbonImmutable::parse('2026-06-01T00:00:00Z'),
+        );
+        ReserveRewardPointsAction::run($type, $recipient, $family, $unit, 40, 'rsv:expired-' . $mode, 'hold', CarbonImmutable::parse('2026-06-05T00:00:00Z'));
+
+        $expired = ExpireRewardPointsAction::run($type, $recipient, $family, $unit, CarbonImmutable::parse('2026-07-02T00:00:00Z'));
+
+        expect($expired)->toHaveCount(1);
+
+        $lot = RewardPointLot::query()->where('recipient_id', $recipient)->firstOrFail();
+
+        expect($lot->status)->toBe(RewardPointLotStatus::Open)
+            ->and($lot->expired_at)->not->toBeNull();
+
+        if ($mode === 'release') {
+            ReleaseRewardPointsAction::run('rsv:expired-' . $mode, 'late-cancel', CarbonImmutable::parse('2026-07-03T00:00:00Z'));
+        } else {
+            DebitRewardPointsAction::run($type, $recipient, $family, $unit, 40, 'spend:expired-' . $mode, 'capture', 'rsv:expired-' . $mode, CarbonImmutable::parse('2026-07-03T00:00:00Z'));
+        }
+
+        expect($lot->refresh()->status)->toBe(RewardPointLotStatus::Expired);
+    }
+});

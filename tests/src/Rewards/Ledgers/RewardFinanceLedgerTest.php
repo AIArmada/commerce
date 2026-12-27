@@ -9,6 +9,7 @@ use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use AIArmada\Rewards\Contracts\RewardFinancialReadinessChecker;
 use AIArmada\Rewards\Contracts\RewardPayoutExecution;
 use AIArmada\Rewards\Contracts\RewardPayoutExecutor;
+use AIArmada\Rewards\Contracts\RewardPayoutMethodCatalog;
 use AIArmada\Rewards\Contracts\RewardReadinessChecker;
 use AIArmada\Rewards\Contracts\RewardSourceFactReader;
 use AIArmada\Rewards\Data\RewardBeneficiaryRole;
@@ -19,6 +20,7 @@ use AIArmada\Rewards\Drivers\NullRewardPayoutExecutor;
 use AIArmada\Rewards\Enums\RewardAwardStatus;
 use AIArmada\Rewards\Enums\RewardBudgetMovementKind;
 use AIArmada\Rewards\Enums\RewardPayeeStatus;
+use AIArmada\Rewards\Enums\RewardPayoutRequestStatus;
 use AIArmada\Rewards\Enums\RewardProgramMode;
 use AIArmada\Rewards\Enums\RewardRecoveryStatus;
 use AIArmada\Rewards\Features\Enrollment\Actions\EnrollRewardMemberAction;
@@ -31,6 +33,7 @@ use AIArmada\Rewards\Features\Entitlements\Actions\WriteOffRewardRecoveryAction;
 use AIArmada\Rewards\Features\Entitlements\EntryPoints\Jobs\EvaluateRewardEntitlementJob;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardRecovery;
+use AIArmada\Rewards\Features\Entitlements\Queries\RewardAwardReadinessMapper;
 use AIArmada\Rewards\Features\Finance\Actions\ApproveRewardPayoutAction;
 use AIArmada\Rewards\Features\Finance\Actions\ConfirmRewardPayoutAction;
 use AIArmada\Rewards\Features\Finance\Actions\RecordRewardFundingAction;
@@ -40,10 +43,12 @@ use AIArmada\Rewards\Features\Finance\Actions\RejectRewardPayeeAction;
 use AIArmada\Rewards\Features\Finance\Actions\RequestRewardPayoutAction;
 use AIArmada\Rewards\Features\Finance\Actions\SubmitRewardPayoutAction;
 use AIArmada\Rewards\Features\Finance\Actions\VerifyRewardPayeeAction;
+use AIArmada\Rewards\Features\Finance\Api\RewardBudgetApi;
 use AIArmada\Rewards\Features\Finance\Models\RewardBudgetBucket;
 use AIArmada\Rewards\Features\Finance\Models\RewardBudgetMovement;
 use AIArmada\Rewards\Features\Finance\Models\RewardFundingEntry;
 use AIArmada\Rewards\Features\Finance\Models\RewardFundingSource;
+use AIArmada\Rewards\Features\Finance\Models\RewardPayee;
 use AIArmada\Rewards\Features\Finance\Persistence\RewardBudgetLedger;
 use AIArmada\Rewards\Features\Finance\Queries\FundedRewardFinancialReadinessChecker;
 use AIArmada\Rewards\Features\Finance\Queries\FundedRewardReadinessChecker;
@@ -303,6 +308,34 @@ it('reverses a confirmed cash payout through recovery and settles the budget', f
         ->and($settled->evidence['settlement']['actor_id'])->toBe($staff)
         ->and(RewardBudgetLedger::balances((string) $program->getKey(), 'MYR'))
         ->toBe(['funded' => 10000, 'reserved' => 0, 'net_spent' => 0, 'available' => 10000]);
+
+    $budget = app(RewardBudgetApi::class);
+    $budget->recoverConfirmedSpend(
+        (string) $program->getKey(),
+        (string) $settled->currency,
+        (string) $settled->award_id,
+        (int) $settled->amount_minor,
+        (string) $settled->recovery_key,
+        'user',
+        $staff,
+        'staff',
+        CarbonImmutable::parse('2026-06-21T01:00:00Z'),
+    );
+
+    expect(RewardBudgetLedger::balances((string) $program->getKey(), 'MYR'))
+        ->toBe(['funded' => 10000, 'reserved' => 0, 'net_spent' => 0, 'available' => 10000]);
+
+    expect(fn () => $budget->recoverConfirmedSpend(
+        (string) $program->getKey(),
+        (string) $settled->currency,
+        (string) $settled->award_id,
+        99,
+        (string) $settled->recovery_key,
+        'user',
+        $staff,
+        'staff',
+        CarbonImmutable::parse('2026-06-21T02:00:00Z'),
+    ))->toThrow(InvalidArgumentException::class, 'different terms');
 
     $written = WriteOffRewardRecoveryAction::run(
         OpenRewardRecoveryAction::run(
@@ -705,3 +738,245 @@ it('rolls back funding and budget movements when persistence is cancelled', func
         RewardBudgetBucket::clearBootedModels();
     }
 });
+
+it('releases unconsumed cash obligations when approved cash awards reverse or correct', function (): void {
+    app()->bind(RewardReadinessChecker::class, FundedRewardReadinessChecker::class);
+    app()->bind(RewardFinancialReadinessChecker::class, FundedRewardFinancialReadinessChecker::class);
+
+    $staff = RewardLedgerFixtures::staffId();
+    $at = CarbonImmutable::parse('2026-06-17T00:00:00Z');
+
+    foreach ([RewardAwardStatus::Reversed, RewardAwardStatus::Corrected] as $target) {
+        [$program] = financeLedgerProgram('fin-obligation-' . mb_strtolower($target->value), 1000);
+        $award = RewardAward::factory()->create([
+            'program_id' => $program->getKey(),
+            'component' => RewardComponent::Cash,
+            'status' => RewardAwardStatus::Approved,
+            'recipient_type' => 'user',
+            'recipient_id' => (string) Str::uuid(),
+            'amount_snapshot' => ['type' => 'cash', 'minor_units' => 100, 'currency' => 'MYR'],
+            'approved_at' => $at,
+        ]);
+        app(RewardBudgetApi::class)->reserveObligation((string) $program->getKey(), 'MYR', (string) $award->getKey(), 100, 0, 'system', null, 'system', $at);
+        $award->forceFill(['obligation_epoch' => 0, 'obligated_minor' => 100])->save();
+
+        expect(RewardBudgetLedger::balances((string) $program->getKey(), 'MYR')['reserved'])->toBe(100);
+
+        $moved = TransitionRewardAwardAction::run(
+            $award,
+            $target,
+            'user',
+            $staff,
+            'staff',
+            'source-error',
+            null,
+            null,
+            $at->addDay(),
+        );
+
+        expect($moved->status)->toBe($target)
+            ->and(RewardBudgetLedger::balances((string) $program->getKey(), 'MYR'))->toBe([
+                'funded' => 1000,
+                'reserved' => 0,
+                'net_spent' => 0,
+                'available' => 1000,
+            ]);
+    }
+});
+
+it('reverses an approved cash award whose payout is already confirmed', function (): void {
+    app()->bind(RewardReadinessChecker::class, FundedRewardReadinessChecker::class);
+    app()->bind(RewardFinancialReadinessChecker::class, FundedRewardFinancialReadinessChecker::class);
+    app()->bind(RewardPayoutExecutor::class, fn (): RewardPayoutExecutor => new ScriptedPayoutExecutor([
+        new RewardPayoutExecution(status: 'pending', externalPayoutId: 'op-approved-paid', externalReferenceId: 'backing-approved-paid', externalProvider: 'scripted', externalReference: 'APPROVED-PAID-REF'),
+    ]));
+
+    [$program, $version] = financeLedgerProgram('fin-approved-reverse');
+    $staff = RewardLedgerFixtures::staffId();
+    $verifier = RewardLedgerFixtures::staffId();
+    $requester = RewardLedgerFixtures::staffId();
+    $approver = RewardLedgerFixtures::staffId();
+    $confirmer = RewardLedgerFixtures::staffId();
+    $memberId = (string) Str::uuid();
+
+    EnrollRewardMemberAction::run(
+        (string) $program->getKey(),
+        'user',
+        $memberId,
+        (string) $version->getKey(),
+        'member-portal',
+        CarbonImmutable::parse('2026-06-10T00:00:00Z'),
+    );
+
+    $reader = new FakeRewardSourceFactReader;
+    $reader->seed(RewardLedgerFixtures::fact('src-fin-approved-reverse-1', $memberId));
+
+    $result = (new EvaluateRewardEntitlementAction($reader))->handle(
+        (string) $program->getKey(),
+        RewardComponent::Cash,
+        'user',
+        $memberId,
+        RewardBeneficiaryRole::Recipient,
+        'src-fin-approved-reverse-1',
+        CarbonImmutable::parse('2026-06-15T00:00:00Z'),
+    );
+
+    $payee = VerifyRewardPayeeAction::run(
+        'user',
+        $memberId,
+        'manual',
+        'ACCT-AR',
+        'Desk AR',
+        'user',
+        $verifier,
+        'staff',
+        null,
+        CarbonImmutable::parse('2026-06-16T00:00:00Z'),
+    );
+
+    $transition = new TransitionRewardAwardAction(app(RewardFinancialReadinessChecker::class), $reader);
+    $approved = $transition->handle(
+        $result->award,
+        RewardAwardStatus::Approved,
+        'user',
+        $staff,
+        'staff',
+        'policy-ok',
+        null,
+        null,
+        CarbonImmutable::parse('2026-06-17T00:00:00Z'),
+    );
+    $request = RequestRewardPayoutAction::run((string) $approved->getKey(), $payee, 'manual', 'program', 'user', $requester, 'staff', null, CarbonImmutable::parse('2026-06-17T00:00:00Z'));
+    $request = ApproveRewardPayoutAction::run($request, 'user', $approver, 'staff', 'finance-ok', CarbonImmutable::parse('2026-06-17T01:00:00Z'));
+    $request = SubmitRewardPayoutAction::run($request, 'user', $staff, 'staff', CarbonImmutable::parse('2026-06-18T00:00:00Z'));
+    $request = ConfirmRewardPayoutAction::run($request, ['bank_reference' => 'APPROVED-PAID-REF'], 'user', $confirmer, 'staff', CarbonImmutable::parse('2026-06-19T00:00:00Z'));
+
+    expect($request->status)->toBe(RewardPayoutRequestStatus::Confirmed)
+        ->and($approved->refresh()->status)->toBe(RewardAwardStatus::Approved);
+
+    $outcome = ReverseRewardFulfillmentAction::run($approved, 'user', $staff, 'staff', 'source-invalid', null, CarbonImmutable::parse('2026-06-20T00:00:00Z'));
+
+    expect($outcome['award']->status)->toBe(RewardAwardStatus::Reversed)
+        ->and($outcome['recovery_ids'])->toHaveCount(1);
+
+    $recovery = RewardRecovery::query()->whereKey($outcome['recovery_ids'][0])->firstOrFail();
+
+    expect($recovery->amount_minor)->toBe(100);
+
+    $settled = SettleRewardRecoveryAction::run($recovery, ['recovery_proof' => 'APPROVED-RETURN'], 'user', $staff, 'staff', CarbonImmutable::parse('2026-06-21T00:00:00Z'));
+
+    expect($settled->status)->toBe(RewardRecoveryStatus::Settled)
+        ->and(RewardBudgetLedger::balances((string) $program->getKey(), 'MYR'))->toBe([
+            'funded' => 10000,
+            'reserved' => 0,
+            'net_spent' => 0,
+            'available' => 10000,
+        ]);
+});
+
+it('requires funding to cover program-paid payout fees at cash approval', function (): void {
+    app()->bind(RewardReadinessChecker::class, FundedRewardReadinessChecker::class);
+    app()->bind(RewardFinancialReadinessChecker::class, FundedRewardFinancialReadinessChecker::class);
+
+    $memberId = (string) Str::uuid();
+    $staff = RewardLedgerFixtures::staffId();
+    $catalog = new FeeSchedulePayoutMethodCatalog;
+    $checker = new FundedRewardFinancialReadinessChecker($catalog);
+
+    $makeAward = static function (string $prefix, int $funded) use ($memberId): array {
+        [$program] = financeLedgerProgram($prefix, $funded);
+        $award = RewardAward::factory()->create([
+            'program_id' => $program->getKey(),
+            'component' => RewardComponent::Cash,
+            'status' => RewardAwardStatus::Held,
+            'recipient_type' => 'user',
+            'recipient_id' => $memberId,
+            'amount_snapshot' => ['type' => 'cash', 'minor_units' => 1000, 'currency' => 'MYR'],
+        ]);
+
+        return [$program, $award];
+    };
+
+    RewardPayee::factory()->create([
+        'recipient_type' => 'user',
+        'recipient_id' => $memberId,
+        'method' => 'fee-rail',
+        'status' => RewardPayeeStatus::Verified,
+        'verified_at' => CarbonImmutable::parse('2026-06-16T00:00:00Z'),
+        'verified_by' => $staff,
+    ]);
+
+    [, $shortAward] = $makeAward('fin-fee-short', 1050);
+    [, $fullAward] = $makeAward('fin-fee-full', 1100);
+
+    $short = $checker->canApproveFinancial(RewardAwardReadinessMapper::award($shortAward));
+    $full = $checker->canApproveFinancial(RewardAwardReadinessMapper::award($fullAward));
+
+    expect($short->ready)->toBeFalse()
+        ->and($short->blockers)->toContain('insufficient-confirmed-funding')
+        ->and($full->ready)->toBeTrue();
+});
+
+final class FeeSchedulePayoutMethodCatalog implements RewardPayoutMethodCatalog
+{
+    public function registered(): array
+    {
+        return ['fee-rail'];
+    }
+
+    public function isRegistered(string $method): bool
+    {
+        return $method === 'fee-rail';
+    }
+
+    public function isManual(string $method): bool
+    {
+        return false;
+    }
+
+    public function isSupported(string $method): bool
+    {
+        return $method === 'fee-rail';
+    }
+
+    public function describe(): array
+    {
+        return [
+            'fee-rail' => [
+                'registered' => true,
+                'manual' => false,
+                'supported' => true,
+                'missing_credentials' => [],
+            ],
+        ];
+    }
+
+    public function missingCredentials(string $method): array
+    {
+        return $this->isRegistered($method) ? [] : ['missing'];
+    }
+
+    public function feeFor(string $method, int $amountMinor, string $currency): int
+    {
+        if (! $this->isRegistered($method)) {
+            throw new InvalidArgumentException("Payout method [{$method}] is not registered.");
+        }
+
+        return $amountMinor > 0 ? 100 : 0;
+    }
+
+    public function detailsFor(string $method, string $accountRef, array $audit = []): array
+    {
+        return $audit;
+    }
+
+    public function destinationRefFor(string $method, array $details): ?string
+    {
+        return null;
+    }
+
+    public function validateDestination(string $method, array $details): array
+    {
+        return [];
+    }
+}

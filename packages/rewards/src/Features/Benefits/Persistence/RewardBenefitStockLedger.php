@@ -38,25 +38,20 @@ final class RewardBenefitStockLedger
      */
     public static function balances(RewardBenefitItem $item): array
     {
-        $byKind = RewardBenefitStockMovement::query()
+        $bucket = RewardBenefitStockBucket::query()
             ->where('item_id', $item->getKey())
-            ->selectRaw('kind, COALESCE(SUM(quantity), 0) as total')
-            ->groupBy('kind')
-            ->pluck('total', 'kind');
+            ->first();
 
-        $reserved = (int) ($byKind[RewardBenefitStockKind::Reserve->value] ?? 0)
-            - (int) ($byKind[RewardBenefitStockKind::Release->value] ?? 0)
-            - (int) ($byKind[RewardBenefitStockKind::Consume->value] ?? 0);
-        $consumed = (int) ($byKind[RewardBenefitStockKind::Consume->value] ?? 0);
-        $restocked = (int) ($byKind[RewardBenefitStockKind::Restock->value] ?? 0);
-        $capacity = (int) $item->capacity;
+        if (! $bucket instanceof RewardBenefitStockBucket) {
+            return [
+                'capacity' => (int) $item->capacity,
+                'reserved' => 0,
+                'consumed' => 0,
+                'available' => (int) $item->capacity,
+            ];
+        }
 
-        return [
-            'capacity' => $capacity,
-            'reserved' => $reserved,
-            'consumed' => $consumed,
-            'available' => $capacity + $restocked - $reserved - $consumed,
-        ];
+        return self::snapshot($item, $bucket);
     }
 
     /**

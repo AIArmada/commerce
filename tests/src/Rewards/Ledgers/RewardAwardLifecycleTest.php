@@ -15,6 +15,7 @@ use AIArmada\Rewards\Features\Entitlements\Actions\AcknowledgeRewardRecognitionA
 use AIArmada\Rewards\Features\Entitlements\Actions\DismissRewardFraudAction;
 use AIArmada\Rewards\Features\Entitlements\Actions\EvaluateRewardEntitlementAction;
 use AIArmada\Rewards\Features\Entitlements\Actions\TransitionRewardAwardAction;
+use AIArmada\Rewards\Features\Entitlements\Api\RewardDecisionHistoryApi;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardAdjustment;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardBadgeGrant;
 use AIArmada\Rewards\Features\Points\Actions\DebitRewardPointsAction;
@@ -291,9 +292,55 @@ it('dismisses fraud back to held without approving', function (): void {
 
     expect($replay->entries()->count())->toBe($cleared->entries()->count());
 
+    expect(fn () => DismissRewardFraudAction::run(
+        $result->award,
+        'user',
+        $staff,
+        'staff',
+        'different-reason',
+        null,
+        'fraud:lfraud-1',
+        CarbonImmutable::parse('2026-06-17T01:00:00Z'),
+    ))->toThrow(InvalidArgumentException::class, 'different transition');
+
     $reader->seed(RewardLedgerFixtures::fact('src-lfraud-1', $memberId, '2026-06-12T00:00:00Z', 'attendance', ['fraudStatus' => RewardSourceFraudStatus::Clear]));
 
     $approved = lifecycleApprove($result->award, $reader, RewardAwardStatus::Approved, $staff, 'human-approval', '2026-06-18T00:00:00Z');
 
     expect($approved->status)->toBe(RewardAwardStatus::Approved);
+});
+
+it('revokes badge grants when fulfilled badge awards reverse or correct', function (): void {
+    $staff = RewardLedgerFixtures::staffId();
+
+    foreach ([RewardAwardStatus::Reversed, RewardAwardStatus::Corrected] as $index => $target) {
+        [$award, , , $reader] = lifecycleAward(RewardProgramMode::Badges, 'src-life-badge-rev-' . $index);
+        $fulfilled = lifecycleApprove($award, $reader, RewardAwardStatus::Fulfilled, $staff, 'grant-badge', '2026-06-18T00:00:00Z');
+
+        expect(RewardBadgeGrant::query()->where('award_id', $award->getKey())->where('status', RewardBadgeStatus::Granted)->count())->toBe(1);
+
+        $moved = TransitionRewardAwardAction::run($fulfilled, $target, 'user', $staff, 'staff', 'badge-correction', null, null, CarbonImmutable::parse('2026-06-19T00:00:00Z'));
+
+        expect($moved->status)->toBe($target)
+            ->and(RewardBadgeGrant::query()->where('award_id', $award->getKey())->where('status', RewardBadgeStatus::Revoked)->count())->toBe(1);
+    }
+});
+
+it('does not classify an ordinary award by a milestone source prefix', function (): void {
+    [$award, , , $reader] = lifecycleAward(RewardProgramMode::Points, 'milestone:ordinary-award-1');
+
+    expect(TransitionRewardAwardAction::isMilestoneAward($award))->toBeFalse();
+
+    $staff = RewardLedgerFixtures::staffId();
+    $fulfilled = lifecycleApprove($award, $reader, RewardAwardStatus::Fulfilled, $staff, 'fulfill-regular', '2026-06-18T00:00:00Z');
+
+    expect($fulfilled->status)->toBe(RewardAwardStatus::Fulfilled)
+        ->and(RewardPointLot::query()->where('award_id', $award->getKey())->count())->toBe(1);
+});
+
+it('labels initial evaluation entries as evaluated in decision history', function (): void {
+    [$award] = lifecycleAward(RewardProgramMode::Points, 'src-life-history-1');
+    $history = app(RewardDecisionHistoryApi::class)->awardHistory((string) $award->getKey());
+
+    expect($history[0]['transition'])->toBe('evaluated');
 });
