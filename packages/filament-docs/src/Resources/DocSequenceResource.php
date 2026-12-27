@@ -146,7 +146,7 @@ final class DocSequenceResource extends Resource
                 TextColumn::make('doc_type')
                     ->label('Type')
                     ->badge()
-                    ->formatStateUsing(fn (string $state): string => ucfirst(str_replace('_', ' ', $state))),
+                    ->formatStateUsing(fn (DocType | string $state): string => $state instanceof DocType ? $state->label() : ucfirst(str_replace('_', ' ', $state))),
 
                 TextColumn::make('prefix')
                     ->badge()
