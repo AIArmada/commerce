@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\Organizations\OrganizationsTestCase;
+use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
+use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\Membership\Actions\AddMemberAction;
 use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Organizations\Actions\CreateOrganizationAction;
+use AIArmada\Organizations\OrganizationsServiceProvider;
 use AIArmada\Organizations\Resolvers\CurrentOrganizationResolver;
 use AIArmada\Organizations\Resolvers\RequestCurrentOrganizationResolver;
 use Illuminate\Http\Request;
@@ -41,4 +44,23 @@ test('request current organization resolver resolves membership-verified organiz
     app()->instance('request', $queryRequest);
     $this->actingAs($creator);
     expect($resolver->resolve()?->getKey())->toBe($organization->getKey());
+});
+
+test('organization boot preserves both host resolver bindings', function (): void {
+    $current = new RequestCurrentOrganizationResolver;
+    $owner = new class implements OwnerResolverInterface
+    {
+        public function resolve(): ?RecordReference
+        {
+            return null;
+        }
+    };
+    app()->instance(CurrentOrganizationResolver::class, $current);
+    app()->instance(OwnerResolverInterface::class, $owner);
+    $provider = new OrganizationsServiceProvider(app());
+    $provider->registeringPackage();
+    $provider->packageBooted();
+
+    expect(app(OwnerResolverInterface::class))->toBe($owner)
+        ->and(app(CurrentOrganizationResolver::class))->toBe($current);
 });

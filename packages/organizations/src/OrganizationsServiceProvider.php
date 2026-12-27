@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Organizations;
 
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
+use AIArmada\CommerceSupport\Support\NullOwnerResolver;
 use AIArmada\Organizations\Authorization\OrganizationAuthorization;
 use AIArmada\Organizations\Authorization\OrganizationVisibilityTransitionAuthorizer;
 use AIArmada\Organizations\Extensions\OrganizationLifecycleHook;
@@ -40,11 +41,8 @@ final class OrganizationsServiceProvider extends PackageServiceProvider
         $this->app->bind(OrganizationVisibilityTransitionAuthorizer::class, DefaultOrganizationVisibilityTransitionAuthorizer::class);
         $this->app->bind(OrganizationLifecycleHook::class, NullOrganizationLifecycleHook::class);
         $this->app->bind(OrganizationPresentation::class, DefaultOrganizationPresentation::class);
-    }
 
-    public function packageBooted(): void
-    {
-        $this->app->scoped(CurrentOrganizationResolver::class, function (Application $app): CurrentOrganizationResolver {
+        $this->app->scopedIf(CurrentOrganizationResolver::class, function (Application $app): CurrentOrganizationResolver {
             $resolver = config('organizations.resolver', NullCurrentOrganizationResolver::class);
 
             if (! is_string($resolver) || ! class_exists($resolver) || ! is_a($resolver, CurrentOrganizationResolver::class, true)) {
@@ -74,8 +72,13 @@ final class OrganizationsServiceProvider extends PackageServiceProvider
             return $instance;
         });
 
-        $this->app->scoped(OwnerResolverInterface::class, OrganizationOwnerResolver::class);
+        $this->app->extend(OwnerResolverInterface::class, static fn (OwnerResolverInterface $resolver, Application $app): OwnerResolverInterface => $resolver instanceof NullOwnerResolver
+            ? $app->make(OrganizationOwnerResolver::class)
+            : $resolver);
+    }
 
+    public function packageBooted(): void
+    {
         /** @var Router $router */
         $router = $this->app->make('router');
         $router->aliasMiddleware('current.organization', CurrentOrganizationMiddleware::class);
