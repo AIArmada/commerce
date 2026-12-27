@@ -8,6 +8,12 @@ title: Navigation Links
 
 Navigation links allow storing manual Google Maps URLs on addresses, with automatic fallback to generated links when manual links are absent.
 
+## Breaking change for existing installations
+
+Google Maps is now the only provider with dedicated fields. Remove the second provider URL argument from `AddressData` calls. If you use positional arguments, `navigationLinks` now follows `googleMapsUrl` directly. The builder returns only `google_maps_url`, `google_maps_source`, and `links`. Read custom provider data from `links`.
+
+The updated create migrations apply to fresh installs. On existing databases, retire callers of the removed fields, preserve any needed URLs, then drop the obsolete provider URL column from the configured addresses and address snapshots tables. Keep `google_maps_url` and `navigation_links`. No values are converted automatically. Events installations also need the [venue space upgrade](../../events/docs/04-usage.md#managing-venues).
+
 ## Fields
 
 | Column | Type | Description |

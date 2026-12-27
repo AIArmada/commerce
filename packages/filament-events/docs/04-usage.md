@@ -69,6 +69,8 @@ resolved from the venue's canonical primary `HasAddresses` attachment. Venue
 and venue-space resources are global catalogs: their queries are not owner
 scoped, matching the core package's intentional shared vocabularies.
 
+**Breaking change.** Venue details now show only the Google Maps URL from the primary address. Update custom infolists that use the removed provider field. See the [venue upgrade instructions](../../events/docs/04-usage.md#managing-venues).
+
 **Table columns:** name (searchable), venue_type (badge), city, state, country, status (badge), created_at.
 
 **Filters:** venue_type, status.

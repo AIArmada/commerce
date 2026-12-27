@@ -22,8 +22,11 @@ it('uses manual Google Maps URL over generated URLs', function (): void {
 
     $links = $this->action->build($address);
 
-    expect($links['google_maps_url'])->toBe('https://maps.app.goo.gl/manual');
-    expect($links['google_maps_source'])->toBe('manual');
+    expect($links)->toBe([
+        'google_maps_url' => 'https://maps.app.goo.gl/manual',
+        'google_maps_source' => 'manual',
+        'links' => [],
+    ]);
 });
 
 it('uses navigation links when direct URLs are absent', function (): void {

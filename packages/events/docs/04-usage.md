@@ -710,6 +710,8 @@ $primary = $venue->primaryAddress();
 $primary = $location->primaryAddress();
 ```
 
+**Breaking change.** Venue spaces now have one dedicated navigation URL, `google_maps_url`. For existing installations, preserve any needed links and manually drop the other provider URL column from the table configured by `events.database.tables.venue_spaces`. The [address upgrade](../../addressing/docs/12-navigation-links.md#breaking-change-for-existing-installations) also applies to canonical venue addresses.
+
 VenueSpace supports both reusable catalog spaces (`venue_id = null`) and
 venue-owned spaces (`venue_id` set). Slugs are unique within their ownership
 scope: catalog slugs are globally unique, while venue-owned slugs are unique
