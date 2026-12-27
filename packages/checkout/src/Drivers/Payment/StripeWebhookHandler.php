@@ -129,6 +129,17 @@ final class StripeWebhookHandler implements ValidatesWebhookConfiguration, Webho
      */
     private function mapStatus(string $eventType, array $object): PaymentStatus
     {
+        $terminalEventStatus = match ($eventType) {
+            'payment_intent.payment_failed', 'checkout.session.async_payment_failed', 'charge.failed' => PaymentStatus::FAILED,
+            'charge.refunded' => PaymentStatus::REFUNDED,
+            'payment_intent.canceled', 'checkout.session.expired' => PaymentStatus::CANCELLED,
+            default => null,
+        };
+
+        if ($terminalEventStatus !== null) {
+            return $terminalEventStatus;
+        }
+
         $rawStatus = $object['payment_status'] ?? $object['status'] ?? null;
         $normalized = is_string($rawStatus) ? mb_strtolower(mb_trim($rawStatus)) : '';
 

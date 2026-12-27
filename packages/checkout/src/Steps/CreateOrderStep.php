@@ -17,6 +17,7 @@ use AIArmada\Orders\Contracts\OrderPaymentConfirmation;
 use AIArmada\Orders\Contracts\OrderServiceInterface;
 use AIArmada\Orders\Data\OrderIntakeData;
 use AIArmada\Orders\Exceptions\OrderNotAwaitingPayment;
+use AIArmada\Orders\Models\Order;
 use AIArmada\Orders\Support\CartLineSnapshot;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
@@ -60,6 +61,51 @@ final class CreateOrderStep extends AbstractCheckoutStep
         }
 
         return $errors;
+    }
+
+    public function compensate(CheckoutSession $session): StepResult
+    {
+        $orderId = $session->order_id;
+
+        if (! is_string($orderId) || $orderId === '') {
+            return $this->compensated('No order was created', [
+                'operation' => 'order_compensation',
+                'skipped' => true,
+            ]);
+        }
+
+        try {
+            $orderModel = config('checkout.models.order', Order::class);
+
+            if (is_string($orderModel) && class_exists($orderModel) && is_subclass_of($orderModel, Model::class)) {
+                $order = $orderModel::query()->find($orderId);
+
+                if ($order === null) {
+                    return $this->compensated('Order no longer exists', [
+                        'operation' => 'order_compensation',
+                        'order_id' => $orderId,
+                        'skipped' => true,
+                    ]);
+                }
+            }
+
+            app(OrderFulfillment::class)->cancel($orderId, 'Checkout compensation', 'checkout');
+        } catch (Throwable $e) {
+            Log::warning('Order compensation requires manual reconciliation', [
+                'order_id' => $orderId,
+                'error' => $e->getMessage(),
+            ]);
+
+            return $this->observed('Order compensation requires manual reconciliation', [
+                'operation' => 'order_compensation',
+                'order_id' => $orderId,
+            ]);
+        }
+
+        return $this->compensated('Order canceled during checkout compensation', [
+            'operation' => 'order_compensation',
+            'order_id' => $orderId,
+        ]);
     }
 
     public function handle(CheckoutSession $session): StepResult

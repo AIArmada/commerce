@@ -574,7 +574,9 @@ final class PaymentAttemptManager
             $paymentData = $locked->payment_data ?? [];
             $existing = data_get($paymentData, 'payment_failure_operation');
 
-            if (is_array($existing) && (int) ($existing['attempts'] ?? -1) === $attempts) {
+            if (is_array($existing)
+                && (int) ($existing['attempts'] ?? -1) === $attempts
+                && ($existing['status'] ?? 'active') !== 'completed') {
                 return null;
             }
 

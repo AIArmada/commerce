@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace AIArmada\Checkout\Actions;
 
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\States\Cancelled;
+use AIArmada\Checkout\States\PaymentFailed;
 use AIArmada\Orders\Contracts\OrderDocuments;
 use AIArmada\Orders\Models\Order;
 
@@ -18,6 +20,10 @@ final readonly class GenerateCheckoutDocuments
         $session = CheckoutSession::query()->forOwner(includeGlobal: false)->find($sessionId);
 
         if ($session === null) {
+            return;
+        }
+
+        if ($session->status->is(PaymentFailed::class) || $session->status->is(Cancelled::class)) {
             return;
         }
 

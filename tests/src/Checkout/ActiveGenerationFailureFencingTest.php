@@ -528,7 +528,7 @@ describe('active-generation thrown-error fencing', function (): void {
         expect($fresh->status)->toBeInstanceOf(PaymentFailedState::class)
             ->and((int) $fresh->payment_attempts)->toBe(1)
             ->and($fresh->error_message)->toBe('An error occurred during checkout. Please try again.')
-            ->and(data_get($fresh->step_states, 'process_payment'))->toBe(StepStatus::RolledBack->value)
+            ->and(data_get($fresh->step_states, 'process_payment'))->toBe(StepStatus::Failed->value)
             ->and($fresh->getCompensationLog())->not->toBe([])
             ->and($tracker->attempts)->toBe([1])
             ->and($tracker->voided)->toBe([]);

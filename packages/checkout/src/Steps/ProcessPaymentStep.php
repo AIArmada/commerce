@@ -14,6 +14,7 @@ use AIArmada\Checkout\Data\PaymentResult;
 use AIArmada\Checkout\Data\PaymentStatus;
 use AIArmada\Checkout\Data\StepResult;
 use AIArmada\Checkout\Data\StepStatus;
+use AIArmada\Checkout\Enums\PaymentAttemptOutcome;
 use AIArmada\Checkout\Events\CheckoutPaymentCompleted;
 use AIArmada\Checkout\Exceptions\MissingPaymentGatewayException;
 use AIArmada\Checkout\Exceptions\PaymentAttemptExecutionException;
@@ -85,18 +86,21 @@ final class ProcessPaymentStep extends AbstractCheckoutStep
             return $errors;
         }
 
-        $gatewayToValidate = $this->attemptManager()->reconcilableGateway($session)
-            ?? $session->selected_payment_gateway;
+        $reconcilableGateway = $this->attemptManager()->reconcilableGateway($session);
 
-        if ($gatewayToValidate !== null) {
-            if (! $this->paymentResolver->hasGateway($gatewayToValidate)) {
-                $errors['payment_gateway'] = "Selected payment gateway '{$gatewayToValidate}' is not available";
-            }
-        } else {
-            try {
-                $this->paymentResolver->getDefaultGateway();
-            } catch (MissingPaymentGatewayException) {
-                $errors['payment_gateway'] = 'No payment gateway is available';
+        if ($reconcilableGateway === null) {
+            $gatewayToValidate = $session->selected_payment_gateway;
+
+            if ($gatewayToValidate !== null) {
+                if (! $this->paymentResolver->hasGateway($gatewayToValidate)) {
+                    $errors['payment_gateway'] = "Selected payment gateway '{$gatewayToValidate}' is not available";
+                }
+            } else {
+                try {
+                    $this->paymentResolver->getDefaultGateway();
+                } catch (MissingPaymentGatewayException) {
+                    $errors['payment_gateway'] = 'No payment gateway is available';
+                }
             }
         }
 
@@ -133,12 +137,28 @@ final class ProcessPaymentStep extends AbstractCheckoutStep
         $reconcilableGateway = $this->attemptManager()->reconcilableGateway($session);
 
         if ($reconcilableGateway !== null) {
+            if (! $this->paymentResolver->hasGateway($reconcilableGateway)) {
+                return $this->observed('Payment reconciliation requires gateway availability', [
+                    'payment_claim' => 'reconciliation',
+                    'gateway' => $reconcilableGateway,
+                ]);
+            }
+
             $candidateGateway = $reconcilableGateway;
-            $candidateProcessor = $this->paymentResolver->resolve($candidateGateway);
+
+            try {
+                $candidateProcessor = $this->paymentResolver->resolve($candidateGateway);
+            } catch (Throwable) {
+                return $this->observed('Payment reconciliation requires gateway availability', [
+                    'payment_claim' => 'reconciliation',
+                    'gateway' => $reconcilableGateway,
+                ]);
+            }
 
             if (! $candidateProcessor->isAvailable($session)) {
-                return $this->failed('Selected payment method is not available', [
-                    'payment' => 'Payment method not available for this order',
+                return $this->observed('Payment reconciliation requires gateway availability', [
+                    'payment_claim' => 'reconciliation',
+                    'gateway' => $reconcilableGateway,
                 ]);
             }
 
@@ -243,6 +263,20 @@ final class ProcessPaymentStep extends AbstractCheckoutStep
             ?? data_get($session->payment_data ?? [], 'payment_id');
 
         if (! is_string($paymentId) || $paymentId === '') {
+            $frozenClaim = $this->attemptManager()->frozenIdentity($session);
+
+            if (is_array($frozenClaim)
+                && (int) $session->payment_attempts > 0
+                && $this->attemptManager()->outcomeClassification($session) === PaymentAttemptOutcome::Reconcile) {
+                return $this->observed('Payment compensation requires manual reconciliation', [
+                    'operation' => 'reconciliation',
+                    'payment_claim' => 'reconciliation',
+                    'gateway' => $frozenClaim['gateway'] ?? null,
+                    'provider' => $frozenClaim['provider'] ?? null,
+                    'attempt' => $frozenClaim['number'] ?? (int) $session->payment_attempts,
+                ]);
+            }
+
             return $this->compensated('No payment was created', [
                 'operation' => 'payment_compensation',
                 'skipped' => true,
