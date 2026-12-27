@@ -175,6 +175,10 @@ $document = app(DocumentRecords::class)->update($document, [
 ]);
 ```
 
+Documents retain the header tax rate resolved at creation. Replacing items uses that rate even if the configured default changes. An explicit `tax_amount_minor` on any line, including zero, makes the sum of line taxes authoritative for that update.
+
+**Schema change** — Existing installations must add the integer column `tax_rate_basis_points` with a default of zero to the documents table before deploying. Verify rates on existing taxable documents before editing their items. Historical rates cannot be recovered reliably from rounded tax amounts.
+
 Totals are always re-derived from items (or from the stored subtotal/tax when only the discount changes). A `status` key goes through the state machine: unchanged values are a no-op, unreachable transitions throw, and every update records a new version snapshot.
 
 Restore an earlier snapshot through the same path; immutable snapshot keys are ignored and the restore itself is versioned:
@@ -228,3 +232,9 @@ Share links resolve the document back inside its owner or explicit-global contex
 Email open and click tracking are approximate engagement signals: they are GET endpoints and may be triggered by mail clients, prefetchers, or crawlers. Tracking destinations are encrypted in the token and redirects accept only relative paths or `http`/`https` URLs. Tracking tokens expire after `docs.email.tracking.ttl_days` days. Public tracking and share-view routes are throttled to 60 requests per minute, while the share PDF route has an independent 10 requests per minute limit and serves the current content-addressed artifact instead of re-rendering inline. Mailed PDFs reuse the stored file when it is fresh instead of re-rendering on every send.
 
 Document deletion uses the canonical Docs database connection for the document and its dependents. A separately selected connection or mismatched dependent connection is rejected before cleanup; a veto rolls back dependent changes.
+
+## Numbering and manual reminders
+
+The first preview uses the same configured prefix, format and padding as the first issued number. Previewing leaves the sequence uncreated.
+
+**Breaking change** — With owner scoping enabled, construct a single-document `SendDocReminderJob` in the document owner's context or pass both `ownerType` and `ownerId`. For global documents construct the job inside `OwnerContext::withOwner(null, ...)`. A missing context now fails at dispatch. Batch reminders retain their existing fan-out behavior.

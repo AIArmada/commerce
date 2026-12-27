@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Docs\Features\Delivery\EntryPoints\Jobs;
 
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Docs\Features\Delivery\Actions\DeliverDocReminders;
 use AIArmada\Docs\Features\Delivery\Queries\DueDocReminders;
@@ -35,7 +36,20 @@ final class SendDocReminderJob implements ShouldBeUnique, ShouldQueue
         public ?string $ownerType = null,
         public string | int | null $ownerId = null,
         public bool $ownerBatch = false,
-    ) {}
+    ) {
+        if ($docId === null || $ownerType !== null || $ownerId !== null) {
+            return;
+        }
+
+        $config = OwnerScopeConfigFactory::fromConfig('docs.owner');
+
+        if ($config->enabled) {
+            $owner = OwnerContext::resolveConfigured($config);
+            OwnerContext::assertResolvedOrExplicitGlobal($owner);
+            $this->ownerType = $owner?->getMorphClass();
+            $this->ownerId = $owner?->getKey();
+        }
+    }
 
     public function handle(DeliverDocReminders $deliverDocReminders, DueDocReminders $dueDocReminders): void
     {
@@ -127,6 +141,8 @@ final class SendDocReminderJob implements ShouldBeUnique, ShouldQueue
 
         if ($this->docId !== null) {
             return 'docs.reminder.doc.' . hash('sha256', implode('|', [
+                (string) $this->ownerType,
+                (string) $this->ownerId,
                 $this->docId,
                 (string) $this->daysBeforeDue,
                 (string) $this->daysAfterOverdue,

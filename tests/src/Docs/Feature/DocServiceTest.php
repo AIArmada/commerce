@@ -321,3 +321,24 @@ test('resubmitting unchanged items preserves document header tax', function (): 
         ->and($updated->total_minor)->toBe(960)
         ->and($updated->notes)->toBe('Updated notes');
 });
+
+test('changed items use the original header rate unless explicit line taxes override it', function (?int $rate): void {
+    config(['docs.defaults.tax_rate' => 0.06]);
+    $service = app(DocumentRecords::class);
+    $item = ['name' => 'Taxable item', 'quantity' => 1, 'unit_price_minor' => 1000];
+    $doc = $service->create(DocData::from([
+        'items' => [$item],
+        'tax_rate_basis_points' => $rate,
+    ]));
+
+    config(['docs.defaults.tax_rate' => 0.12]);
+    $item['quantity'] = 2;
+    $updated = $service->update($doc->refresh(), ['items' => [$item], 'discount_amount_minor' => 50]);
+    $tax = $rate === null ? 120 : 160;
+    expect($updated->tax_amount_minor)->toBe($tax)
+        ->and($updated->total_minor)->toBe(1950 + $tax);
+
+    $updated = $service->update($updated, ['items' => [$item + ['tax_amount_minor' => 0]]]);
+    expect($updated->tax_amount_minor)->toBe(0)
+        ->and($updated->total_minor)->toBe(1950);
+})->with([null, 800]);

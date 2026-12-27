@@ -15,7 +15,7 @@ final readonly class CalculateDocumentTotals
      * @param  array<int, array<string, mixed>>  $items
      * @return array{subtotal_minor: int, tax_amount_minor: int, total_minor: int}
      */
-    public function calculate(array $items, int $discountAmountMinor = 0, ?string $currency = null): array
+    public function calculate(array $items, int $discountAmountMinor = 0, ?string $currency = null, int $taxRateBasisPoints = 0): array
     {
         if ($discountAmountMinor < 0) {
             throw new InvalidArgumentException('discount_amount_minor must not be negative.');
@@ -24,16 +24,22 @@ final readonly class CalculateDocumentTotals
         $currency = $currency !== null ? mb_strtoupper($currency) : null;
         $subtotalMinor = 0;
         $taxAmountMinor = 0;
+        $hasLineTaxes = false;
 
         foreach ($items as $index => $item) {
             $this->assertMinorUnitItem($item, $index, $currency);
 
             $quantity = (int) ($item['quantity'] ?? 1);
             $unitPriceMinor = (int) $item['unit_price_minor'];
+            $hasLineTaxes = $hasLineTaxes || array_key_exists('tax_amount_minor', $item);
             $itemTaxMinor = (int) ($item['tax_amount_minor'] ?? 0);
 
             $subtotalMinor = $this->add($subtotalMinor, $this->multiply($quantity, $unitPriceMinor));
             $taxAmountMinor = $this->add($taxAmountMinor, $itemTaxMinor);
+        }
+
+        if (! $hasLineTaxes) {
+            $taxAmountMinor = $this->applyBasisPoints($subtotalMinor, $taxRateBasisPoints);
         }
 
         return [

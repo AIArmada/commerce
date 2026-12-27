@@ -95,14 +95,11 @@ final readonly class ManageDocumentRecords implements DocumentRecords
 
             $currency = $this->normalizeCurrency($data->currency ?? $this->resolveDefault($docType, 'currency', 'MYR'));
             $discountAmountMinor = $data->discountAmountMinor ?? 0;
-            $lineTotals = $this->totals->calculate($data->items, $discountAmountMinor, $currency);
-            $calculatedSubtotalMinor = $lineTotals['subtotal_minor'];
             $taxRateBasisPoints = $data->taxRateBasisPoints ?? $this->resolveConfiguredTaxRateBasisPoints();
             $this->assertBasisPoints($taxRateBasisPoints);
-            $hasLineTaxes = array_any($data->items, static fn (array $item): bool => array_key_exists('tax_amount_minor', $item));
-            $calculatedTaxMinor = $hasLineTaxes
-                ? $lineTotals['tax_amount_minor']
-                : $this->applyBasisPoints($calculatedSubtotalMinor, $taxRateBasisPoints);
+            $lineTotals = $this->totals->calculate($data->items, $discountAmountMinor, $currency, $taxRateBasisPoints);
+            $calculatedSubtotalMinor = $lineTotals['subtotal_minor'];
+            $calculatedTaxMinor = $lineTotals['tax_amount_minor'];
 
             if ($data->items !== []) {
                 $this->assertMatchesComputed('subtotal_minor', $data->subtotalMinor, $calculatedSubtotalMinor);
@@ -115,7 +112,9 @@ final readonly class ManageDocumentRecords implements DocumentRecords
             }
 
             $subtotalMinor = $data->subtotalMinor ?? $calculatedSubtotalMinor;
-            $taxAmountMinor = $data->taxAmountMinor ?? ($hasLineTaxes ? $calculatedTaxMinor : $this->applyBasisPoints($subtotalMinor, $taxRateBasisPoints));
+            $taxAmountMinor = $data->taxAmountMinor ?? ($data->items === []
+                ? $this->totals->applyBasisPoints($subtotalMinor, $taxRateBasisPoints)
+                : $calculatedTaxMinor);
             $totalMinor = $data->totalMinor ?? $this->totals->net($subtotalMinor, $taxAmountMinor, $discountAmountMinor);
             $this->assertNonNegativeAmounts($subtotalMinor, $taxAmountMinor, $discountAmountMinor, $totalMinor);
 
@@ -142,6 +141,7 @@ final readonly class ManageDocumentRecords implements DocumentRecords
                 'issue_date' => $data->issueDate ?? CarbonImmutable::now(),
                 'due_date' => $dueDate,
                 'subtotal_minor' => $subtotalMinor,
+                'tax_rate_basis_points' => $taxRateBasisPoints,
                 'tax_amount_minor' => $taxAmountMinor,
                 'discount_amount_minor' => $discountAmountMinor,
                 'total_minor' => $totalMinor,
@@ -235,6 +235,7 @@ final readonly class ManageDocumentRecords implements DocumentRecords
                 if ($source !== null) {
                     $docData = array_merge($docData, [
                         'subtotal_minor' => $source->subtotal_minor,
+                        'tax_rate_basis_points' => $source->tax_rate_basis_points,
                         'tax_amount_minor' => $source->tax_amount_minor,
                         'discount_amount_minor' => $source->discount_amount_minor,
                         'total_minor' => $source->total_minor,
@@ -373,10 +374,11 @@ final readonly class ManageDocumentRecords implements DocumentRecords
 
             if (array_key_exists('items', $attributes)) {
                 $discount = $attributes['discount_amount_minor'] ?? $doc->discount_amount_minor;
-                $totals = $this->calculateTotals(
+                $totals = $this->totals->calculate(
                     $attributes['items'],
                     $discount,
-                    $attributes['currency'] ?? $doc->currency
+                    $attributes['currency'] ?? $doc->currency,
+                    $doc->tax_rate_basis_points,
                 );
                 $attributes = array_merge($attributes, $totals);
             } elseif (array_key_exists('discount_amount_minor', $attributes)) {
@@ -576,11 +578,6 @@ final readonly class ManageDocumentRecords implements DocumentRecords
     public function calculateTotals(array $items, int $discountAmountMinor = 0, ?string $currency = null): array
     {
         return $this->totals->calculate($items, $discountAmountMinor, $currency);
-    }
-
-    private function applyBasisPoints(int $amountMinor, int $basisPoints): int
-    {
-        return $this->totals->applyBasisPoints($amountMinor, $basisPoints);
     }
 
     private function resolveConfiguredTaxRateBasisPoints(): int
