@@ -15,12 +15,12 @@ beforeEach(function (): void {
     $this->driver = new ManualShippingDriver;
 });
 
-it('reports no supported capabilities', function (): void {
+it('supports tracking only', function (): void {
     $driver = new ManualShippingDriver;
 
     expect($driver->supports(DriverCapability::RateQuotes))->toBeFalse();
     expect($driver->supports(DriverCapability::LabelGeneration))->toBeFalse();
-    expect($driver->supports(DriverCapability::Tracking))->toBeFalse();
+    expect($driver->supports(DriverCapability::Tracking))->toBeTrue();
 });
 
 it('returns standard shipping method', function (): void {

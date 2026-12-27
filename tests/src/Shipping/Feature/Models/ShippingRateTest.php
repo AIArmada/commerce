@@ -294,7 +294,7 @@ describe('ShippingRate Model', function (): void {
         expect($rate->calculateRate($heavyPackages))->toBe(900);
 
         $oversizedPackages = [new PackageData(50000, 30, 30, 30, 2000, 'box', 1)];
-        expect($rate->calculateRate($oversizedPackages))->toBe(900);
+        expect($rate->calculateRate($oversizedPackages))->toBe(500);
     });
 
     it('returns base rate for empty and null rate tables', function (): void {

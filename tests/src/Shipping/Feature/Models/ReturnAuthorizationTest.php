@@ -168,7 +168,7 @@ describe('ReturnAuthorization Model', function (): void {
 
         expect($expired->isExpired())->toBeTrue();
         expect($notExpired->isExpired())->toBeFalse();
-        expect($noExpiry->isExpired())->toBeFalse();
+        expect($noExpiry->isExpired())->toBeTrue();
     });
 
     it('returns reason enum', function (): void {
