@@ -2,9 +2,13 @@
 
 declare(strict_types=1);
 
+use AIArmada\Engagement\Enums\BookmarkStatus;
 use AIArmada\Engagement\Features\Counters\Actions\UpdateEngagementCountersAction;
 use AIArmada\Engagement\Features\Counters\Models\EngagementCounter;
+use AIArmada\Engagement\Features\Interactions\Actions\DeleteSubjectEngagementAction;
+use AIArmada\Engagement\Features\Interactions\Actions\ManageActorEngagementLifecycleAction;
 use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
+use AIArmada\Engagement\Features\Interactions\Data\ActorInteractionSelection;
 use AIArmada\Engagement\Features\Interactions\Models\Follow;
 use AIArmada\Engagement\Features\Interactions\Models\Reaction;
 
@@ -79,4 +83,39 @@ it('rolls back aggregate and keyed counters when a keyed reaction counter is can
 
     expect(Reaction::query()->count())->toBe(0)
         ->and(EngagementCounter::query()->count())->toBe(0);
+});
+
+it('updates cached counters when actor engagements are detached', function (): void {
+    $selection = new ActorInteractionSelection(
+        [$this->subject->getMorphClass()],
+        [$this->subject->getMorphClass()],
+        [$this->subject->getMorphClass()],
+    );
+
+    $this->manager->follow($this->actor, $this->subject);
+    $this->manager->bookmark($this->actor, $this->subject);
+    $this->manager->respond($this->actor, $this->subject, 'going');
+
+    expect($this->counters->value($this->subject, 'followers'))->toBe(1)
+        ->and($this->counters->value($this->subject, 'bookmarks'))->toBe(1)
+        ->and($this->counters->value($this->subject, 'responses'))->toBe(1)
+        ->and($this->counters->value($this->subject, 'responses', 'going'))->toBe(1);
+
+    app(ManageActorEngagementLifecycleAction::class)->detach($this->actor, $selection);
+
+    expect($this->counters->value($this->subject, 'followers'))->toBe(0)
+        ->and($this->counters->value($this->subject, 'bookmarks'))->toBe(0)
+        ->and($this->counters->value($this->subject, 'responses'))->toBe(0)
+        ->and($this->counters->value($this->subject, 'responses', 'going'))->toBe(0);
+});
+
+it('updates cached counters when subject engagement is deleted', function (): void {
+    $this->manager->bookmark($this->actor, $this->subject);
+    $this->manager->respond($this->actor, $this->subject, 'going');
+
+    app(DeleteSubjectEngagementAction::class)->execute($this->subject, BookmarkStatus::Active, 'going');
+
+    expect($this->counters->value($this->subject, 'bookmarks'))->toBe(0)
+        ->and($this->counters->value($this->subject, 'responses'))->toBe(0)
+        ->and($this->counters->value($this->subject, 'responses', 'going'))->toBe(0);
 });

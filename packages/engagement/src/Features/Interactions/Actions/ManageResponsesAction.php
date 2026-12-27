@@ -233,8 +233,24 @@ final readonly class ManageResponsesAction
             ->when($selection->responseTypes !== [], static fn ($query) => $query->whereIn('response_type', $selection->responseTypes))
             ->lockForUpdate()
             ->eachById(static function (Response $record): void {
+                $wasActive = $record->status === ResponseStatus::Active;
+                $event = new ResponseCancelled(
+                    $record->id,
+                    $record->responder_type,
+                    $record->responder_id,
+                    $record->respondable_type,
+                    $record->respondable_id,
+                    $record->owner_type,
+                    $record->owner_id,
+                    $record->response_type,
+                );
+
                 if ($record->delete() !== true) {
                     throw new RuntimeException('Interaction deletion failed.');
+                }
+
+                if ($wasActive) {
+                    event($event);
                 }
             });
     }

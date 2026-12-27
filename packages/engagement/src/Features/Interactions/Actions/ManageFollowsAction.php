@@ -263,8 +263,23 @@ final readonly class ManageFollowsAction
             ->whereIn('followable_type', $selection->followableTypes)
             ->lockForUpdate()
             ->eachById(static function (Follow $record): void {
+                $wasActive = $record->status === FollowStatus::Active;
+                $event = new FollowRemoved(
+                    $record->id,
+                    $record->follower_type,
+                    $record->follower_id,
+                    $record->followable_type,
+                    $record->followable_id,
+                    $record->owner_type,
+                    $record->owner_id,
+                );
+
                 if ($record->delete() !== true) {
                     throw new RuntimeException('Interaction deletion failed.');
+                }
+
+                if ($wasActive) {
+                    event($event);
                 }
             });
     }

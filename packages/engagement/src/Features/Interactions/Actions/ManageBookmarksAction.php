@@ -211,8 +211,23 @@ final readonly class ManageBookmarksAction
             ->whereIn('bookmarkable_type', $selection->bookmarkableTypes)
             ->lockForUpdate()
             ->eachById(static function (Bookmark $record): void {
+                $wasActive = $record->status === BookmarkStatus::Active;
+                $event = new BookmarkRemoved(
+                    $record->id,
+                    $record->bookmarker_type,
+                    $record->bookmarker_id,
+                    $record->bookmarkable_type,
+                    $record->bookmarkable_id,
+                    $record->owner_type,
+                    $record->owner_id,
+                );
+
                 if ($record->delete() !== true) {
                     throw new RuntimeException('Interaction deletion failed.');
+                }
+
+                if ($wasActive) {
+                    event($event);
                 }
             });
     }

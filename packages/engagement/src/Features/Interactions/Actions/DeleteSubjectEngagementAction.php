@@ -7,6 +7,9 @@ namespace AIArmada\Engagement\Features\Interactions\Actions;
 use AIArmada\Engagement\Contracts\Bookmarkable;
 use AIArmada\Engagement\Contracts\Respondable;
 use AIArmada\Engagement\Enums\BookmarkStatus;
+use AIArmada\Engagement\Enums\ResponseStatus;
+use AIArmada\Engagement\Events\BookmarkRemoved;
+use AIArmada\Engagement\Events\ResponseCancelled;
 use AIArmada\Engagement\Features\Interactions\Models\Bookmark;
 use AIArmada\Engagement\Features\Interactions\Models\BookmarkCollectionItem;
 use AIArmada\Engagement\Features\Interactions\Models\Response;
@@ -48,16 +51,60 @@ final readonly class DeleteSubjectEngagementAction
                         throw new RuntimeException('Bookmark collection items belong to a different owner.');
                     }
 
+                    $events = [];
+
+                    foreach ($bookmarks as $bookmark) {
+                        if ($bookmark->status === BookmarkStatus::Active) {
+                            $events[] = new BookmarkRemoved(
+                                $bookmark->id,
+                                $bookmark->bookmarker_type,
+                                $bookmark->bookmarker_id,
+                                $bookmark->bookmarkable_type,
+                                $bookmark->bookmarkable_id,
+                                $bookmark->owner_type,
+                                $bookmark->owner_id,
+                            );
+                        }
+                    }
+
                     $items->delete();
 
                     Bookmark::query()->forOwner()->whereKey($ids)->delete();
+
+                    foreach ($events as $event) {
+                        event($event);
+                    }
                 });
 
             Response::query()->forOwner()
                 ->where('respondable_type', $identity['type'])
                 ->where('respondable_id', $identity['id'])
                 ->where('response_type', $responseType)
-                ->delete();
+                ->lockForUpdate()
+                ->chunkById(200, function ($responses): void {
+                    $events = [];
+
+                    foreach ($responses as $response) {
+                        if ($response->status === ResponseStatus::Active) {
+                            $events[] = new ResponseCancelled(
+                                $response->id,
+                                $response->responder_type,
+                                $response->responder_id,
+                                $response->respondable_type,
+                                $response->respondable_id,
+                                $response->owner_type,
+                                $response->owner_id,
+                                $response->response_type,
+                            );
+                        }
+                    }
+
+                    Response::query()->forOwner()->whereKey($responses->modelKeys())->delete();
+
+                    foreach ($events as $event) {
+                        event($event);
+                    }
+                });
         });
     }
 }
