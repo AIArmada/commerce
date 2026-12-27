@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Affiliates\Features\Attribution\EntryPoints\Middleware;
 
 use AIArmada\Affiliates\Features\Attribution\Api\AttributionTracking;
+use AIArmada\Affiliates\Features\Attribution\Support\PublicReferralPath;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateDirectory;
 use Closure;
 use Illuminate\Http\Request;
@@ -28,23 +29,19 @@ final class CaptureAffiliateReferralFromPath
             return $next($request);
         }
 
-        $path = '/' . $request->path();
+        $match = PublicReferralPath::match('/' . $request->path());
 
-        if (! preg_match('#/r/([a-zA-Z0-9_\-]+)$#', $path, $matches)) {
+        if ($match === null) {
             return $next($request);
         }
 
-        $code = $matches[1];
-
-        $affiliate = $this->affiliateLookup->findByCode($code);
+        $affiliate = $this->affiliateLookup->findByCode($match['code']);
 
         if ($affiliate === null || ! $affiliate->canBeAttributed) {
             return $next($request);
         }
 
-        $prefix = mb_substr($path, 0, mb_strlen($path) - mb_strlen('/r/' . $code));
-        $redirectPath = $prefix === '' ? '/' : $prefix;
-        $redirectUrl = $redirectPath . ($request->getQueryString() ? '?' . $request->getQueryString() : '');
+        $redirectUrl = $match['redirectPath'] . ($request->getQueryString() ? '?' . $request->getQueryString() : '');
 
         if (! $this->consent->allows($request)) {
             return redirect($redirectUrl);
@@ -61,7 +58,7 @@ final class CaptureAffiliateReferralFromPath
         $attribution = $this->attributionTracking->track($affiliate->code, $context, $cookieValue);
 
         if ($attribution === null || ! is_string($attribution->cookieValue) || $attribution->cookieValue === '') {
-            return $next($request);
+            return redirect($redirectUrl);
         }
 
         return redirect($redirectUrl)
