@@ -129,7 +129,9 @@ final class ExemptableEntityQuery
     public static function label(Model $entity): string
     {
         if ($entity::class === 'AIArmada\\Customers\\Models\\Customer') {
-            $name = (string) ($entity->getAttributes()['full_name'] ?? $entity->getAttributes()['name'] ?? '');
+            $name = method_exists($entity, 'getFullNameAttribute')
+                ? (string) $entity->getAttribute('full_name')
+                : (string) ($entity->getAttributes()['full_name'] ?? $entity->getAttributes()['name'] ?? '');
             $email = null;
 
             if (method_exists($entity, 'contactMethods')) {
