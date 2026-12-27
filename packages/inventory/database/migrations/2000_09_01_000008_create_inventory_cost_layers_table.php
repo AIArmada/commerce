@@ -20,10 +20,10 @@ return new class extends Migration
             $table->uuidMorphs('inventoryable');
             $table->foreignUuid('location_id')->nullable()->index();
             $table->foreignUuid('batch_id')->nullable()->index();
-            $table->integer('quantity');
-            $table->integer('remaining_quantity');
-            $table->integer('unit_cost_minor');
-            $table->integer('total_cost_minor');
+            $table->bigInteger('quantity');
+            $table->bigInteger('remaining_quantity');
+            $table->bigInteger('unit_cost_minor');
+            $table->bigInteger('total_cost_minor');
             $table->string('currency', 3)->default('MYR');
             $table->string('reference')->nullable();
             $table->string('costing_method');

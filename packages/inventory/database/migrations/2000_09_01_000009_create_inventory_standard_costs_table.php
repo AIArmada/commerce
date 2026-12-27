@@ -18,7 +18,7 @@ return new class extends Migration
         Schema::create($tableName, function (Blueprint $table) use ($tableName): void {
             $table->uuid('id')->primary();
             $table->uuidMorphs('inventoryable');
-            $table->integer('standard_cost_minor');
+            $table->bigInteger('standard_cost_minor');
             $table->string('currency', 3)->default('MYR');
             $table->timestampTz('effective_from');
             $table->timestampTz('effective_to')->nullable();

@@ -20,12 +20,12 @@ return new class extends Migration
             $table->foreignUuid('location_id')->nullable();
             $table->string('costing_method');
             $table->date('snapshot_date');
-            $table->integer('total_quantity');
-            $table->integer('total_value_minor');
-            $table->integer('average_unit_cost_minor');
+            $table->bigInteger('total_quantity');
+            $table->bigInteger('total_value_minor');
+            $table->bigInteger('average_unit_cost_minor');
             $table->string('currency', 3)->default('MYR');
             $table->integer('sku_count');
-            $table->integer('variance_from_previous_minor')->nullable();
+            $table->bigInteger('variance_from_previous_minor')->nullable();
             $table->jsonb('breakdown')->nullable();
             $table->jsonb('metadata')->nullable();
             $table->nullableUuidMorphs('owner');
