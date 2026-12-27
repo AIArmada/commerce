@@ -26,16 +26,12 @@ use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Throwable;
 use UnitEnum;
 
-/**
- * Fulfillment queue page for processing orders ready to ship.
- *
- * This page displays orders in "Processing" state and allows warehouse
- * staff to create shipments with tracking numbers.
- */
 class FulfillmentQueue extends Page implements HasTable
 {
     use InteractsWithTable;
@@ -140,14 +136,42 @@ class FulfillmentQueue extends Page implements HasTable
                     ->sortable()
                     ->description(fn ($record) => $record->created_at->diffForHumans()),
 
-                Tables\Columns\TextColumn::make('customer.full_name')
+                Tables\Columns\TextColumn::make('customer_name')
                     ->label('Customer')
-                    ->searchable()
+                    ->state(fn (Order $record): ?string => $record->customerDisplayName())
+                    ->searchable(query: fn (Builder $query, string $search): Builder => $query->whereCustomerNameMatches($search))
                     ->placeholder('Guest')
                     ->description(function (Order $record): string {
-                        $email = $record->customer?->getAttribute('email');
+                        $customer = $record->customer;
 
-                        return is_string($email) && $email !== '' ? $email : 'Guest';
+                        if ($customer === null) {
+                            return 'Guest';
+                        }
+
+                        $email = $customer->getAttributes()['email'] ?? null;
+
+                        if (is_string($email) && $email !== '') {
+                            return $email;
+                        }
+
+                        $contactMethods = $customer->getRelationValue('contactMethods');
+
+                        if ($contactMethods instanceof Collection) {
+                            $contact = $contactMethods
+                                ->where('type', 'email')
+                                ->sortByDesc('is_primary')
+                                ->first();
+
+                            if ($contact instanceof Model) {
+                                $value = $contact->getAttribute('normalized_value') ?? $contact->getAttribute('value');
+
+                                if (is_string($value) && $value !== '') {
+                                    return $value;
+                                }
+                            }
+                        }
+
+                        return 'Guest';
                     }),
 
                 Tables\Columns\TextColumn::make('items_count')
@@ -310,15 +334,16 @@ class FulfillmentQueue extends Page implements HasTable
             return [];
         }
 
-        $handler = app(FulfillmentHandler::class);
+        $handler = $this->resolveFulfillmentHandler();
 
-        /** @var mixed $handler */
         return $handler instanceof FulfillmentHandler ? $handler->availableCarriers() : [];
     }
 
-    /**
-     * Get the URL to view an order.
-     */
+    private function resolveFulfillmentHandler(): mixed
+    {
+        return app(FulfillmentHandler::class);
+    }
+
     private function hasPackageUnits(Order $order): bool
     {
         return $order->items->contains(fn ($item): bool => PackageUnit::hasShippableComponents($item));

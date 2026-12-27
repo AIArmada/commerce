@@ -6,6 +6,7 @@ namespace AIArmada\FilamentCart\Resources;
 
 use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot as Cart;
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
+use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\FilamentCart\Resources\CartResource\Pages\ListCarts;
 use AIArmada\FilamentCart\Resources\CartResource\Pages\ViewCart;
 use AIArmada\FilamentCart\Resources\CartResource\RelationManagers\ConditionsRelationManager;
@@ -84,6 +85,13 @@ final class CartResource extends Resource
     public static function canEdit(Model $record): bool
     {
         return false;
+    }
+
+    public static function canClear(Cart $record): bool
+    {
+        return static::canView($record)
+            && static::can('update', $record)
+            && OwnerUiScope::canMutateRecord($record);
     }
 
     public static function getNavigationBadge(): ?string

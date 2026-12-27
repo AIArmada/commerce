@@ -50,8 +50,6 @@ final class InvoiceResource extends BaseCashierChipResource
         return [
             'reference',
             'reference_generated',
-            'client->email',
-            'client->full_name',
         ];
     }
 

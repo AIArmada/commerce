@@ -22,6 +22,11 @@ return [
         'disabled' => 'Disabled',
         'archived' => 'Archived',
     ],
+    'catalog_status' => [
+        'active' => 'Active',
+        'hidden' => 'Hidden',
+        'archived' => 'Archived',
+    ],
     'visibility' => [
         'catalog' => 'Catalog only',
         'search' => 'Search only',

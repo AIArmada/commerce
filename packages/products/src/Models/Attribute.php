@@ -158,7 +158,7 @@ class Attribute extends Model implements Auditable
     /**
      * Get the groups this attribute belongs to.
      *
-     * @return BelongsToMany<AttributeGroup, $this>
+     * @return BelongsToMany<AttributeGroup, $this, CatalogPivot, 'pivot'>
      */
     public function groups(): BelongsToMany
     {
@@ -167,13 +167,13 @@ class Attribute extends Model implements Auditable
             config('products.database.tables.attribute_attribute_group', 'attribute_attribute_group'),
             'attribute_id',
             'attribute_group_id'
-        )->withPivot('position')->orderByPivot('position')->withTimestamps();
+        )->using(CatalogPivot::class)->withPivot('position')->orderByPivot('position')->withTimestamps();
     }
 
     /**
      * Get the attribute sets this attribute belongs to.
      *
-     * @return BelongsToMany<AttributeSet, $this>
+     * @return BelongsToMany<AttributeSet, $this, CatalogPivot, 'pivot'>
      */
     public function attributeSets(): BelongsToMany
     {
@@ -182,7 +182,7 @@ class Attribute extends Model implements Auditable
             config('products.database.tables.attribute_attribute_set', 'attribute_attribute_set'),
             'attribute_id',
             'attribute_set_id'
-        )->withPivot('position')->orderByPivot('position')->withTimestamps();
+        )->using(CatalogPivot::class)->withPivot('position')->orderByPivot('position')->withTimestamps();
     }
 
     /**
@@ -195,17 +195,11 @@ class Attribute extends Model implements Auditable
         return $this->hasMany(AttributeValue::class, 'attribute_id');
     }
 
-    /**
-     * Cast a raw value to the appropriate PHP type based on this attribute's type.
-     */
     public function castValue(mixed $value): mixed
     {
         return $this->type->castValue($value);
     }
 
-    /**
-     * Serialize a value for storage based on this attribute's type.
-     */
     public function serializeValue(mixed $value): ?string
     {
         return $this->type->serializeValue($value);
@@ -229,9 +223,6 @@ class Attribute extends Model implements Auditable
         return $rules;
     }
 
-    /**
-     * Check if this attribute has predefined options.
-     */
     public function hasOptions(): bool
     {
         return $this->type->hasOptions() && ! empty($this->options);

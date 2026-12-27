@@ -20,6 +20,10 @@ final class FeedbackDashboard extends Dashboard
 {
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-chart-bar';
 
+    protected static ?string $slug = 'feedback';
+
+    protected static string $routePath = '/feedback';
+
     public static function getNavigationGroup(): ?string
     {
         return config('filament-feedback.navigation.group');

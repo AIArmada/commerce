@@ -11,6 +11,7 @@ use AIArmada\FilamentVouchers\Resources\VoucherResource;
 use AIArmada\FilamentVouchers\Support\CartSnapshotAccess;
 use AIArmada\FilamentVouchers\Support\MoneyHelper;
 use AIArmada\Vouchers\Conditions\VoucherCondition;
+use AIArmada\Vouchers\Data\VoucherType;
 use AIArmada\Vouchers\Features\CartIntegration\EntryPoints\CartWithVouchers;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
@@ -38,13 +39,12 @@ final class AppliedVouchersWidget extends BaseWidget
     public function table(Table $table): Table
     {
         return $table
-            ->query(fn () => $this->getAppliedVouchersQuery())
+            ->records(fn (): Collection => $this->getAppliedVouchers())
             ->columns([
                 TextColumn::make('code')
                     ->label('Voucher Code')
                     ->icon(Heroicon::OutlinedTicket)
                     ->copyable()
-                    ->searchable()
                     ->weight('bold'),
 
                 TextColumn::make('type')
@@ -65,18 +65,6 @@ final class AppliedVouchersWidget extends BaseWidget
 
                 TextColumn::make('discount')
                     ->label('Discount')
-                    ->formatStateUsing(function (array $state): string {
-                        $type = $state['type'] ?? 'fixed';
-                        $value = $state['value'] ?? 0;
-                        $currency = $state['currency'] ?? 'MYR';
-
-                        return match ($type) {
-                            'percentage' => number_format($value / 100, 2) . ' %',
-                            'fixed' => MoneyHelper::formatMoney((int) $value, (string) $currency),
-                            'free_shipping' => 'Free Shipping',
-                            default => 'N/A',
-                        };
-                    })
                     ->weight('semibold'),
 
                 TextColumn::make('description')
@@ -102,10 +90,7 @@ final class AppliedVouchersWidget extends BaseWidget
         return 'Vouchers currently applied to this cart';
     }
 
-    /**
-     * Get query builder for applied vouchers
-     */
-    protected function getAppliedVouchersQuery(): mixed
+    protected function getAppliedVouchers(): Collection
     {
         if (! $this->record instanceof Cart) {
             return collect([]);
@@ -118,20 +103,20 @@ final class AppliedVouchersWidget extends BaseWidget
         try {
             $cartInstance = app(CartInstanceManager::class)->resolveForSnapshot($this->record->toSnapshotData());
 
-            $appliedVouchers = array_map(static fn (VoucherCondition $condition) => $condition->getVoucher(), (new CartWithVouchers($cartInstance))->getAppliedVouchers());
+            $conditions = (new CartWithVouchers($cartInstance))->getAppliedVouchers();
 
-            /** @var Collection<int|string, mixed> $voucherCollection */
-            $voucherCollection = collect($appliedVouchers);
+            return collect($conditions)->map(static function (VoucherCondition $condition): array {
+                $voucher = $condition->getVoucher();
 
-            return $voucherCollection->map(function ($voucher) {
                 return [
-                    'code' => $voucher->code ?? 'N/A',
-                    'type' => $voucher->type->value ?? 'unknown',
-                    'discount' => [
-                        'type' => $voucher->type->value ?? 'fixed',
-                        'value' => $voucher->value ?? 0,
-                        'currency' => $voucher->currency ?? 'MYR',
-                    ],
+                    'code' => $voucher->code,
+                    'type' => $voucher->type->value,
+                    'discount' => match ($voucher->type) {
+                        VoucherType::Percentage => $voucher->getFormattedValue(),
+                        VoucherType::Fixed => MoneyHelper::formatMoney($voucher->value, $voucher->currency),
+                        VoucherType::FreeShipping => 'Free Shipping',
+                        default => 'N/A',
+                    },
                     'description' => $voucher->description ?? '',
                 ];
             });

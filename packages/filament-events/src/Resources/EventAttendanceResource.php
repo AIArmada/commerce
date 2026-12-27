@@ -62,7 +62,8 @@ final class EventAttendanceResource extends Resource
                 Tables\Columns\TextColumn::make('occurrence.title')
                     ->label('Occurrence'),
                 Tables\Columns\TextColumn::make('attendance_type')
-                    ->badge(),
+                    ->badge()
+                    ->formatStateUsing(fn (?string $state): string => $state === null ? '—' : str($state)->replace('_', ' ')->title()->toString()),
                 Tables\Columns\TextColumn::make('checked_in_at')
                     ->dateTime()
                     ->sortable(),
@@ -99,7 +100,9 @@ final class EventAttendanceResource extends Resource
                         TextEntry::make('occurrence.title'),
                         TextEntry::make('session.title'),
                         TextEntry::make('registration.registration_no'),
-                        TextEntry::make('attendance_type')->badge(),
+                        TextEntry::make('attendance_type')
+                            ->badge()
+                            ->formatStateUsing(fn (?string $state): string => $state === null ? '—' : str($state)->replace('_', ' ')->title()->toString()),
                         TextEntry::make('checked_in_at')->dateTime(),
                         TextEntry::make('checked_out_at')->dateTime(),
                         TextEntry::make('check_in_source')->badge(),

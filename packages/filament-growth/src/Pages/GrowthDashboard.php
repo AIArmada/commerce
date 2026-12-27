@@ -21,6 +21,8 @@ final class GrowthDashboard extends Dashboard
 
     protected static ?string $slug = 'growth';
 
+    protected static string $routePath = '/growth';
+
     public static function getNavigationGroup(): ?string
     {
         return config('filament-growth.navigation.group');

@@ -3,6 +3,7 @@
     "name": "SocialProfiles",
     "owns": [],
     "exports": [
-        "FeatureServiceProvider.php"
+        "FeatureServiceProvider.php",
+        "EntryPoints/Filament/RelationManagers/SocialProfilesRelationManager.php"
     ]
 }

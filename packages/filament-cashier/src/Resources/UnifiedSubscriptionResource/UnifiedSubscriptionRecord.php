@@ -67,6 +67,8 @@ final class UnifiedSubscriptionRecord extends Model
 
     public static function fromUnified(UnifiedSubscription $subscription): self
     {
+        $attributes = $subscription->original->getAttributes();
+
         $record = new self;
         $record->subscription = $subscription;
         $record->forceFill([
@@ -83,9 +85,9 @@ final class UnifiedSubscriptionRecord extends Model
             'endsAt' => $subscription->endsAt,
             'nextBillingDate' => $subscription->nextBillingDate,
             'createdAt' => $subscription->createdAt,
-            'billable_type' => $subscription->original->getAttribute('billable_type'),
-            'billable_id' => $subscription->original->getAttribute('billable_id'),
-            'user_id' => $subscription->original->getAttribute('user_id'),
+            'billable_type' => $attributes['billable_type'] ?? null,
+            'billable_id' => $attributes['billable_id'] ?? $attributes['user_id'] ?? null,
+            'user_id' => $attributes['user_id'] ?? ($subscription->userId !== '' ? $subscription->userId : null),
         ]);
 
         $record->syncOriginal();

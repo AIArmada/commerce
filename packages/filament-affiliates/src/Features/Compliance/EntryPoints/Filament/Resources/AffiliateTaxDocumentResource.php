@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace AIArmada\FilamentAffiliates\Features\Compliance\EntryPoints\Filament\Resources;
 
 use AIArmada\Affiliates\Features\Tax\Api\TaxDocumentApi;
+use AIArmada\Affiliates\Features\Tax\Api\TaxDocumentStatus;
 use AIArmada\Affiliates\Features\Tax\Models\AffiliateTaxDocument;
+use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\FilamentAffiliates\Features\Compliance\EntryPoints\Filament\Resources\AffiliateTaxDocumentResource\Pages\ListAffiliateTaxDocuments;
 use AIArmada\FilamentAffiliates\Features\Compliance\EntryPoints\Filament\Resources\AffiliateTaxDocumentResource\Pages\ViewAffiliateTaxDocument;
 use AIArmada\FilamentAffiliates\Support\AffiliateGate;
@@ -69,11 +71,13 @@ final class AffiliateTaxDocumentResource extends Resource
                     ->sortable(),
 
                 TextColumn::make('status')
-                    ->badge(),
+                    ->badge()
+                    ->formatStateUsing(fn (TaxDocumentStatus | string $state): string => $state instanceof TaxDocumentStatus ? $state->label() : (TaxDocumentStatus::tryFrom($state)?->label() ?? $state))
+                    ->color(fn (TaxDocumentStatus | string $state): string => $state instanceof TaxDocumentStatus ? $state->color() : (TaxDocumentStatus::tryFrom($state)?->color() ?? 'gray')),
 
                 TextColumn::make('total_amount_minor')
                     ->label('Total')
-                    ->numeric()
+                    ->formatStateUsing(fn (int $state, AffiliateTaxDocument $record): string => MoneyFormatter::formatMinor($state, $record->currency))
                     ->sortable(),
 
                 TextColumn::make('generated_at')
@@ -113,8 +117,13 @@ final class AffiliateTaxDocumentResource extends Resource
                     TextEntry::make('affiliate_name')->label('Affiliate'),
                     TextEntry::make('document_type'),
                     TextEntry::make('tax_year')->numeric(),
-                    TextEntry::make('status')->badge(),
-                    TextEntry::make('total_amount_minor')->label('Total')->numeric(),
+                    TextEntry::make('status')
+                        ->badge()
+                        ->formatStateUsing(fn (TaxDocumentStatus | string $state): string => $state instanceof TaxDocumentStatus ? $state->label() : (TaxDocumentStatus::tryFrom($state)?->label() ?? $state))
+                        ->color(fn (TaxDocumentStatus | string $state): string => $state instanceof TaxDocumentStatus ? $state->color() : (TaxDocumentStatus::tryFrom($state)?->color() ?? 'gray')),
+                    TextEntry::make('total_amount_minor')
+                        ->label('Total')
+                        ->formatStateUsing(fn (int $state, AffiliateTaxDocument $record): string => MoneyFormatter::formatMinor($state, $record->currency)),
                     TextEntry::make('currency')->badge(),
                     TextEntry::make('document_path')->placeholder('—'),
                     TextEntry::make('notes')->placeholder('—')->columnSpanFull(),

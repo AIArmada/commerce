@@ -30,11 +30,21 @@ final class UnifiedChurnWidget extends StatsOverviewWidget
             ? round((($canceledThisMonth - $canceledLastMonth) / $canceledLastMonth) * 100)
             : null;
 
-        $trendIcon = $trend === null ? 'heroicon-m-minus' : ($trend <= 0 ? 'heroicon-m-arrow-trending-down' : 'heroicon-m-arrow-trending-up');
-        $trendColor = $trend === null ? 'gray' : ($trend <= 0 ? 'success' : 'danger');
-        $trendDescription = $trend === null
-            ? 'No cancellations last month'
-            : ($trend <= 0 ? abs($trend) . '% less than last month' : $trend . '% more than last month');
+        $increased = $canceledThisMonth > $canceledLastMonth;
+
+        if ($trend === null) {
+            $trendIcon = $canceledThisMonth > 0 ? 'heroicon-m-arrow-trending-up' : 'heroicon-m-minus';
+            $trendColor = $canceledThisMonth > 0 ? 'danger' : 'gray';
+            $trendDescription = $canceledThisMonth > 0
+                ? 'Up from none last month'
+                : 'No cancellations this or last month';
+        } else {
+            $trendIcon = $increased ? 'heroicon-m-arrow-trending-up' : 'heroicon-m-arrow-trending-down';
+            $trendColor = $increased ? 'danger' : 'success';
+            $trendDescription = $increased
+                ? $trend . '% more than last month'
+                : abs($trend) . '% less than last month';
+        }
 
         return [
             Stat::make(__('filament-cashier::dashboard.widgets.churn.label'), (string) $canceledThisMonth)

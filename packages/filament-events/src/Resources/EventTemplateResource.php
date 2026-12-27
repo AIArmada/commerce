@@ -11,6 +11,10 @@ use AIArmada\FilamentEvents\Resources\EventTemplateResource\Pages\EditEventTempl
 use AIArmada\FilamentEvents\Resources\EventTemplateResource\Pages\ListEventTemplates;
 use AIArmada\FilamentEvents\Resources\EventTemplateResource\Pages\ViewEventTemplate;
 use BackedEnum;
+use Filament\Actions\CreateAction;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\EditAction;
+use Filament\Actions\ViewAction;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -82,6 +86,13 @@ final class EventTemplateResource extends Resource
                         'occurrence' => 'Occurrence',
                         'session' => 'Session',
                     ]),
+            ])->headerActions([
+                CreateAction::make(),
+            ])
+            ->actions([
+                ViewAction::make(),
+                EditAction::make(),
+                DeleteAction::make(),
             ]);
     }
 

@@ -5,7 +5,11 @@ declare(strict_types=1);
 namespace AIArmada\FilamentOrders;
 
 use Filament\Contracts\Plugin;
+use Filament\Navigation\NavigationItem;
 use Filament\Panel;
+use Filament\Resources\Pages\PageRegistration;
+use Illuminate\Routing\Route;
+use UnitEnum;
 
 final class FilamentOrdersPlugin implements Plugin
 {
@@ -43,7 +47,23 @@ final class FilamentOrdersPlugin implements Plugin
         return $this;
     }
 
-    public function register(Panel $panel): void
+    public static function optionalPage(PageRegistration $registration): PageRegistration
+    {
+        return new PageRegistration($registration->getPage(), static function (Panel $panel) use ($registration): ?Route {
+            $plugin = $panel->getPlugins()['filament-orders'] ?? null;
+
+            if (! $plugin instanceof self || ! in_array($registration->getPage(), $plugin->enabledPages(), true)) {
+                return null;
+            }
+
+            return $registration->registerRoute($panel);
+        });
+    }
+
+    /**
+     * @return list<class-string<Pages\OrderTimelinePage|Pages\OrderFulfillmentPage>>
+     */
+    private function enabledPages(): array
     {
         $pages = [];
 
@@ -55,16 +75,38 @@ final class FilamentOrdersPlugin implements Plugin
             $pages[] = Pages\OrderFulfillmentPage::class;
         }
 
+        return $pages;
+    }
+
+    public function register(Panel $panel): void
+    {
         $panel
             ->resources([
                 Resources\OrderResource::class,
             ])
-            ->pages($pages)
             ->widgets([
                 Widgets\OrderStatsWidget::class,
                 Widgets\RecentOrdersWidget::class,
                 Widgets\OrderStatusDistributionWidget::class,
             ]);
+
+        $navigationItems = [];
+
+        foreach ($this->enabledPages() as $page) {
+            $navigationItems[] = NavigationItem::make($page::getNavigationLabel())
+                ->key($page)
+                ->visible(fn (): bool => Resources\OrderResource::canAccess())
+                ->group(fn (): string | UnitEnum | null => $page::getNavigationGroup())
+                ->icon($page::getNavigationIcon())
+                ->activeIcon($page::getActiveNavigationIcon())
+                ->activeWhen(fn (): bool => request()->routeIs($page::getNavigationItemActiveRoutePattern()))
+                ->sort(fn (): ?int => $page::getNavigationSort())
+                ->url(fn (): string => $page::getUrl());
+        }
+
+        if ($navigationItems !== []) {
+            $panel->navigationItems($navigationItems);
+        }
     }
 
     public function boot(Panel $panel): void {}

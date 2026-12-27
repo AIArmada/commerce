@@ -108,11 +108,12 @@ it('covers cart-related widgets and voucher suggestions', function (): void {
 
     expect($tableWidget->table(Table::make($livewire)))->toBeInstanceOf(Table::class);
 
-    $queryMethod = new ReflectionMethod(AppliedVouchersWidget::class, 'getAppliedVouchersQuery');
+    $queryMethod = new ReflectionMethod(AppliedVouchersWidget::class, 'getAppliedVouchers');
     $collection = $queryMethod->invoke($tableWidget);
 
     expect($collection)->toBeIterable()
-        ->and($collection->pluck('code')->all())->toContain('APPLIED');
+        ->and($collection->pluck('code')->all())->toContain('APPLIED')
+        ->and($collection->firstWhere('code', 'APPLIED')['discount'])->toBeString()->toContain('5.00');
 
     $quick = app(QuickApplyVoucherWidget::class);
     $quick->voucherCode = 'CODE';

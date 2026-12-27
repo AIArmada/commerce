@@ -175,6 +175,26 @@ it('offers enabled drivers dynamically while keeping historical disabled drivers
         ->assertCanSeeTableRecords([$reward]);
 });
 
+it('shows the missing driver error on the reward field without saving the program', function (): void {
+    $owner = User::factory()->create();
+    $this->setCurrentOwner($owner);
+    $slug = 'missing-driver-' . Str::lower(Str::random(10));
+
+    Livewire::actingAs($owner)
+        ->test(CreateReferralProgramPage::class)
+        ->fillForm([
+            'name' => 'Missing driver referral',
+            'slug' => $slug,
+            'qualifier_outcome' => 'first_registration',
+            'currency' => 'MYR',
+            'referrer_reward' => ['amount_minor' => '1250'],
+        ])
+        ->call('create')
+        ->assertHasFormErrors(['referrer_reward.driver']);
+
+    expect(OwnerContext::withOwner($owner, fn (): bool => ReferralProgram::query()->where('slug', $slug)->exists()))->toBeFalse();
+});
+
 it('rejects a disabled reward driver during program creation without persisting the program', function (): void {
     $owner = User::factory()->create();
     $this->setCurrentOwner($owner);

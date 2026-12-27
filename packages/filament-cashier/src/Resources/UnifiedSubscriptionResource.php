@@ -88,14 +88,11 @@ final class UnifiedSubscriptionResource extends Resource
     {
         return [
             'index' => Pages\ListSubscriptions::route('/'),
-            'view' => Pages\ViewSubscription::route('/{record}'),
             'create' => Pages\CreateSubscription::route('/create'),
+            'view' => Pages\ViewSubscription::route('/{record}'),
         ];
     }
 
-    /**
-     * Disable Eloquent binding - we use DTOs.
-     */
     public static function resolveRecordRouteBinding(int | string $key, ?Closure $modifyQuery = null): ?Model
     {
         return null;

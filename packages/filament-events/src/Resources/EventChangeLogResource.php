@@ -57,7 +57,7 @@ final class EventChangeLogResource extends Resource
                 Tables\Columns\TextColumn::make('event.title')->label('Event'),
                 Tables\Columns\TextColumn::make('change_type')->badge(),
                 Tables\Columns\TextColumn::make('change_category')->badge(),
-                Tables\Columns\TextColumn::make('impact_level')->badge()->color(fn (string $s) => match ($s) {
+                Tables\Columns\TextColumn::make('impact_level')->badge()->color(fn (string $state) => match ($state) {
                     'critical' => 'danger', 'high' => 'warning', 'medium' => 'info', default => 'gray',
                 }),
                 Tables\Columns\TextColumn::make('visibility')->badge(),
@@ -83,11 +83,11 @@ final class EventChangeLogResource extends Resource
                 TextEntry::make('old_value')
                     ->formatStateUsing(fn (mixed $state): string => JsonDisplay::format($state))
                     ->html()
-                    ->visible(fn ($s) => ! empty($s)),
+                    ->visible(fn ($state) => ! empty($state)),
                 TextEntry::make('new_value')
                     ->formatStateUsing(fn (mixed $state): string => JsonDisplay::format($state))
                     ->html()
-                    ->visible(fn ($s) => ! empty($s)),
+                    ->visible(fn ($state) => ! empty($state)),
                 TextEntry::make('reason'),
                 TextEntry::make('changed_at')->dateTime(),
             ])->columns(2),

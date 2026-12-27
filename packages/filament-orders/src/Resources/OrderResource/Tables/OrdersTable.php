@@ -47,10 +47,11 @@ class OrdersTable
                     })
                     ->icon(fn ($state) => $state?->icon() ?? 'heroicon-o-question-mark-circle'),
 
-                Tables\Columns\TextColumn::make('customer.name')
+                Tables\Columns\TextColumn::make('customer_name')
                     ->label('Customer')
-                    ->placeholder('Guest')
-                    ->searchable(),
+                    ->state(fn (Order $record): ?string => $record->customerDisplayName())
+                    ->searchable(query: fn (Builder $query, string $search): Builder => $query->whereCustomerNameMatches($search))
+                    ->placeholder('Guest'),
 
                 Tables\Columns\TextColumn::make('items_count')
                     ->label('Items')

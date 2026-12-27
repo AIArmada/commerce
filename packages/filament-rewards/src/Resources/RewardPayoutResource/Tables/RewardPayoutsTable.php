@@ -75,7 +75,16 @@ class RewardPayoutsTable
                     ->modalHeading('Independently approve payout')
                     ->modalDescription('The approver must differ from the recipient and the requester.')
                     ->schema([Textarea::make('reason')->label('Approval reason')->required()->maxLength(2000)->rows(3)])
-                    ->visible(fn (RewardPayoutRequest $record): bool => $record->status === RewardPayoutRequestStatus::Requested)
+                    ->visible(function (RewardPayoutRequest $record): bool {
+                        if ($record->status !== RewardPayoutRequestStatus::Requested) {
+                            return false;
+                        }
+
+                        $staff = RewardAdminPresenter::staffActor();
+
+                        return $staff !== null
+                            && (string) $staff->getAuthIdentifier() !== (string) $record->requested_by_id;
+                    })
                     ->action(function (RewardPayoutRequest $record, array $data, ApproveRewardPayoutAction $approve): void {
                         $staff = RewardAdminPresenter::staffActor();
                         abort_unless($staff !== null, 403);

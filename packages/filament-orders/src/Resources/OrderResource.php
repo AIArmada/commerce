@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace AIArmada\FilamentOrders\Resources;
 
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
+use AIArmada\FilamentOrders\FilamentOrdersPlugin;
+use AIArmada\FilamentOrders\Pages\OrderFulfillmentPage;
+use AIArmada\FilamentOrders\Pages\OrderTimelinePage;
 use AIArmada\FilamentOrders\Persistence\FilamentOrdersCache;
 use AIArmada\FilamentOrders\Resources\OrderResource\Pages;
 use AIArmada\FilamentOrders\Resources\OrderResource\RelationManagers;
@@ -133,9 +136,21 @@ final class OrderResource extends Resource
 
     public static function getPages(): array
     {
-        return [
+        $pages = [
             'index' => Pages\ListOrders::route('/'),
             'create' => Pages\CreateOrder::route('/create'),
+        ];
+
+        if (config('filament-orders.pages.timeline', true)) {
+            $pages['timeline'] = FilamentOrdersPlugin::optionalPage(OrderTimelinePage::route('/timeline'));
+        }
+
+        if (config('filament-orders.pages.fulfillment', true)) {
+            $pages['fulfillment'] = FilamentOrdersPlugin::optionalPage(OrderFulfillmentPage::route('/fulfillment'));
+        }
+
+        return [
+            ...$pages,
             'view' => Pages\ViewOrder::route('/{record}'),
             'edit' => Pages\EditOrder::route('/{record}/edit'),
         ];

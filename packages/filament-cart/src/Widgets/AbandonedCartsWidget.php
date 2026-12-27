@@ -15,9 +15,6 @@ use Filament\Tables\Table;
 use Filament\Widgets\TableWidget as BaseWidget;
 use Illuminate\Database\Eloquent\Builder;
 
-/**
- * Widget showing carts abandoned during checkout.
- */
 final class AbandonedCartsWidget extends BaseWidget
 {
     public static function canView(): bool
@@ -104,9 +101,7 @@ final class AbandonedCartsWidget extends BaseWidget
 
     private function getItemsCount(Cart $record): int
     {
-        $items = $record->items ?? [];
-
-        return count($items);
+        return (int) $record->items_count;
     }
 
     private function getCartValue(Cart $record): string

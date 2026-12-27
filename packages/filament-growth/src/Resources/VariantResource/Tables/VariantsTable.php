@@ -8,9 +8,11 @@ use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\FilamentGrowth\Actions\DeleteSelectedVariants;
 use AIArmada\FilamentGrowth\Authorization\ExperimentAccess;
+use AIArmada\FilamentGrowth\Resources\ExperimentResource;
 use AIArmada\Growth\Enums\VariantStatus;
 use AIArmada\Growth\Models\Experiment;
 use AIArmada\Growth\Models\Variant;
+use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\EditAction;
@@ -63,6 +65,16 @@ class VariantsTable
                 Tables\Filters\SelectFilter::make('status')
                     ->label('Status')
                     ->options(VariantStatus::class),
+            ])
+            ->emptyStateHeading(fn (): string => ExperimentAccess::can('create', Variant::class) ? 'No variants yet' : 'No writable experiment available')
+            ->emptyStateDescription(fn (): string => ExperimentAccess::can('create', Variant::class)
+                ? 'Create a variant to start splitting traffic for an experiment.'
+                : 'Variants belong to an experiment. Create or open a writable experiment first, then add variants to it.')
+            ->emptyStateActions([
+                Action::make('manageExperiments')
+                    ->label('Go to experiments')
+                    ->url(fn (): string => ExperimentResource::getUrl('index'))
+                    ->visible(fn (): bool => ! ExperimentAccess::can('create', Variant::class) && ExperimentResource::isAvailableInPanel()),
             ])
             ->actions([
                 EditAction::make()

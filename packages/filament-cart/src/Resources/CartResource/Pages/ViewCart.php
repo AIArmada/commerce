@@ -63,7 +63,7 @@ final class ViewCart extends ViewRecord
         }
 
         $actions[] = Actions\Action::make('clear_cart')
-            ->authorize(fn (): bool => $this->record instanceof Cart && CartResource::canEdit($this->record))
+            ->authorize(fn (): bool => $this->record instanceof Cart && CartResource::canClear($this->record))
             ->label('Clear Cart')
             ->icon(Heroicon::OutlinedXCircle)
             ->color('danger')

@@ -28,7 +28,7 @@ final class ReferralProgramFormData
             $state = $data[$side] ?? null;
 
             if ($state !== null && ! is_array($state)) {
-                throw ValidationException::withMessages([$side => 'The reward specification must be an array.']);
+                throw ValidationException::withMessages(['data.' . $side => 'The reward specification must be an array.']);
             }
 
             if ($state === null) {
@@ -40,12 +40,18 @@ final class ReferralProgramFormData
             $driverValue = $state['driver'] ?? null;
 
             if ($driverValue !== null && ! is_string($driverValue)) {
-                throw ValidationException::withMessages([$side . '.driver' => 'The reward driver must be a string.']);
+                throw ValidationException::withMessages(['data.' . $side . '.driver' => 'The reward driver must be a string.']);
             }
 
             $driver = is_string($driverValue) ? mb_trim($driverValue) : '';
 
             if ($driver === '') {
+                if (self::hasRewardDetails($state)) {
+                    throw ValidationException::withMessages([
+                        'data.' . $side . '.driver' => 'Select a reward driver to save these reward details.',
+                    ]);
+                }
+
                 $data[$side] = null;
 
                 continue;
@@ -92,12 +98,40 @@ final class ReferralProgramFormData
                 );
             } catch (InvalidArgumentException $exception) {
                 throw ValidationException::withMessages([
-                    $side . '.driver' => $exception->getMessage(),
+                    'data.' . $side . '.driver' => $exception->getMessage(),
                 ]);
             }
         }
 
         return $data;
+    }
+
+    /**
+     * @param  array<string, mixed>  $state
+     */
+    private static function hasRewardDetails(array $state): bool
+    {
+        foreach (['amount_minor', 'points', 'currency', 'family_key'] as $key) {
+            $value = $state[$key] ?? null;
+
+            if ($value !== null && $value !== '') {
+                return true;
+            }
+        }
+
+        $voucher = $state['voucher'] ?? null;
+
+        if (is_array($voucher)) {
+            foreach (['type', 'value'] as $key) {
+                $value = $voucher[$key] ?? null;
+
+                if ($value !== null && $value !== '') {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -149,7 +183,7 @@ final class ReferralProgramFormData
         }
 
         throw ValidationException::withMessages([
-            $attribute => 'The value must be a whole number.',
+            'data.' . $attribute => 'The value must be a whole number.',
         ]);
     }
 }

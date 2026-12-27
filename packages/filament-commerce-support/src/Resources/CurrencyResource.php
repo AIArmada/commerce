@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Features\ReferenceData\Models\Currency;
 use AIArmada\FilamentCommerceSupport\Resources\CurrencyResource\Pages\ListCurrencies;
 use AIArmada\FilamentCommerceSupport\Resources\CurrencyResource\Pages\ViewCurrency;
 use BackedEnum;
+use Filament\Actions\ViewAction;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Infolists\Components\IconEntry;
@@ -94,6 +95,9 @@ class CurrencyResource extends Resource
                     ->sortable(),
                 TextColumn::make('symbol')
                     ->sortable(),
+            ])
+            ->actions([
+                ViewAction::make(),
             ]);
     }
 

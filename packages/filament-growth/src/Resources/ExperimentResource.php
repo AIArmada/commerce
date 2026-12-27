@@ -74,6 +74,11 @@ final class ExperimentResource extends Resource
         return ExperimentsTable::configure($table);
     }
 
+    public static function isAvailableInPanel(): bool
+    {
+        return in_array(static::class, filament()->getResources(), true) && static::canAccess();
+    }
+
     public static function canCreate(): bool
     {
         return ExperimentAccess::can('create', Experiment::class);

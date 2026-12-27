@@ -119,6 +119,8 @@ final class MembershipsRelationManager extends RelationManager
                     ->placeholder('—'),
             ])
             ->modifyQueryUsing(fn (Builder $query): Builder => AffiliateReferenceProjection::apply($query)->with('tier'))
+            ->emptyStateHeading('No members yet')
+            ->emptyStateDescription('Add an affiliate to this program to get started.')
             ->headerActions([
                 CreateAction::make()
                     ->authorize(fn (): bool => FilamentGate::allows('update', $this->getOwnerRecord()))

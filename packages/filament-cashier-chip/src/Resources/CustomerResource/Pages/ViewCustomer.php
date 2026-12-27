@@ -160,7 +160,7 @@ final class ViewCustomer extends ViewRecord
 
     private function chipCustomerId(Model $record): ?string
     {
-        if (! is_callable([$record, 'chipId'])) {
+        if (! method_exists($record, 'chipId')) {
             return null;
         }
 

@@ -21,6 +21,11 @@ return [
         'disabled' => 'Dilumpuhkan',
         'archived' => 'Diarkib',
     ],
+    'catalog_status' => [
+        'active' => 'Aktif',
+        'hidden' => 'Tersembunyi',
+        'archived' => 'Diarkibkan',
+    ],
     'visibility' => [
         'catalog' => 'Katalog sahaja',
         'search' => 'Carian sahaja',

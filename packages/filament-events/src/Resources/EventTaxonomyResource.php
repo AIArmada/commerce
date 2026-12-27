@@ -11,6 +11,10 @@ use AIArmada\FilamentEvents\Resources\EventTaxonomyResource\Pages\ListEventTaxon
 use AIArmada\FilamentEvents\Resources\EventTaxonomyResource\Pages\ViewEventTaxonomy;
 use AIArmada\FilamentEvents\Resources\EventTaxonomyResource\RelationManagers\TermsRelationManager;
 use BackedEnum;
+use Filament\Actions\CreateAction;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\EditAction;
+use Filament\Actions\ViewAction;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -65,11 +69,18 @@ final class EventTaxonomyResource extends Resource
             ])
             ->filters([
                 Tables\Filters\Filter::make('is_active')
+                    ->label('Active only')
                     ->query(fn ($query) => $query->where('is_active', true))
-                    ->default(true)
                     ->toggle(),
             ])
-            ->defaultSort('name');
+            ->defaultSort('name')->headerActions([
+                CreateAction::make(),
+            ])
+            ->actions([
+                ViewAction::make(),
+                EditAction::make(),
+                DeleteAction::make(),
+            ]);
     }
 
     public static function infolist(Schema $schema): Schema

@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Features\ReferenceData\Models\Language;
 use AIArmada\FilamentCommerceSupport\Resources\LanguageResource\Pages\ListLanguages;
 use AIArmada\FilamentCommerceSupport\Resources\LanguageResource\Pages\ViewLanguage;
 use BackedEnum;
+use Filament\Actions\ViewAction;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\TextEntry;
@@ -100,6 +101,9 @@ class LanguageResource extends Resource
                 TextColumn::make('dir')
                     ->badge()
                     ->sortable(),
+            ])
+            ->actions([
+                ViewAction::make(),
             ]);
     }
 

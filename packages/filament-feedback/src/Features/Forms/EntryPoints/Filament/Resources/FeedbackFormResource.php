@@ -14,7 +14,11 @@ use AIArmada\Feedback\Features\Forms\Actions\PublishFeedbackFormAction;
 use AIArmada\Feedback\Features\Forms\Models\FeedbackForm;
 use AIArmada\Feedback\Features\Responses\Models\FeedbackResponse;
 use Filament\Actions\Action;
+use Filament\Infolists\Components\IconEntry;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -99,7 +103,9 @@ final class FeedbackFormResource extends Resource
                     })
                     ->authorize('publish')
                     ->visible(fn (FeedbackForm $record): bool => $record->status === FeedbackFormStatus::Draft)
-                    ->requiresConfirmation(),
+                    ->requiresConfirmation()
+                    ->modalHeading('Publish feedback form')
+                    ->modalDescription('Publish this form so respondents can start submitting responses.'),
                 Action::make('close')
                     ->label('Close')
                     ->icon('heroicon-o-x-circle')
@@ -109,7 +115,9 @@ final class FeedbackFormResource extends Resource
                     })
                     ->authorize('close')
                     ->visible(fn (FeedbackForm $record): bool => $record->status === FeedbackFormStatus::Published)
-                    ->requiresConfirmation(),
+                    ->requiresConfirmation()
+                    ->modalHeading('Close feedback form')
+                    ->modalDescription('Stop accepting new responses. Existing responses are kept.'),
                 Action::make('archive')
                     ->label('Archive')
                     ->icon('heroicon-o-archive-box')
@@ -119,8 +127,38 @@ final class FeedbackFormResource extends Resource
                     })
                     ->authorize('archive')
                     ->visible(fn (FeedbackForm $record): bool => $record->status !== FeedbackFormStatus::Archived)
-                    ->requiresConfirmation(),
+                    ->requiresConfirmation()
+                    ->modalHeading('Archive feedback form')
+                    ->modalDescription('Archive this form and remove it from active use.'),
             ]);
+    }
+
+    public static function infolist(Schema $schema): Schema
+    {
+        return $schema->components([
+            Section::make('Form Details')
+                ->schema([
+                    TextEntry::make('name'),
+                    TextEntry::make('slug'),
+                    TextEntry::make('purpose')
+                        ->badge()
+                        ->formatStateUsing(fn (FeedbackFormPurpose | string $state): string => $state instanceof FeedbackFormPurpose ? $state->label() : (FeedbackFormPurpose::tryFrom($state)?->label() ?? $state)),
+                    TextEntry::make('status')
+                        ->badge()
+                        ->formatStateUsing(fn (FeedbackFormStatus | string $state): string => $state instanceof FeedbackFormStatus ? $state->label() : $state),
+                    TextEntry::make('visibility')
+                        ->badge()
+                        ->formatStateUsing(fn (FeedbackFormVisibility | string $state): string => $state instanceof FeedbackFormVisibility ? $state->label() : $state),
+                    IconEntry::make('is_anonymous_allowed')->boolean(),
+                    IconEntry::make('is_login_required')->boolean(),
+                    IconEntry::make('is_one_response_per_respondent')->boolean(),
+                    TextEntry::make('opens_at')->dateTime(),
+                    TextEntry::make('closes_at')->dateTime(),
+                    TextEntry::make('published_at')->dateTime(),
+                    TextEntry::make('created_at')->dateTime(),
+                ])
+                ->columns(3),
+        ]);
     }
 
     public static function getPages(): array

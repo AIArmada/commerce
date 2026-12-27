@@ -125,7 +125,7 @@ class AttributeGroup extends Model implements Auditable
     /**
      * Get the attributes in this group.
      *
-     * @return BelongsToMany<Attribute, $this>
+     * @return BelongsToMany<Attribute, $this, CatalogPivot, 'pivot'>
      */
     public function groupAttributes(): BelongsToMany
     {
@@ -134,13 +134,13 @@ class AttributeGroup extends Model implements Auditable
             config('products.database.tables.attribute_attribute_group', 'attribute_attribute_group'),
             'attribute_group_id',
             'attribute_id'
-        )->withPivot('position')->orderByPivot('position')->withTimestamps();
+        )->using(CatalogPivot::class)->withPivot('position')->orderByPivot('position')->withTimestamps();
     }
 
     /**
      * Get the attribute sets that include this group.
      *
-     * @return BelongsToMany<AttributeSet, $this>
+     * @return BelongsToMany<AttributeSet, $this, CatalogPivot, 'pivot'>
      */
     public function attributeSets(): BelongsToMany
     {
@@ -149,7 +149,7 @@ class AttributeGroup extends Model implements Auditable
             config('products.database.tables.attribute_group_attribute_set', 'attribute_group_attribute_set'),
             'attribute_group_id',
             'attribute_set_id'
-        )->withPivot('position')->orderByPivot('position')->withTimestamps();
+        )->using(CatalogPivot::class)->withPivot('position')->orderByPivot('position')->withTimestamps();
     }
 
     /**

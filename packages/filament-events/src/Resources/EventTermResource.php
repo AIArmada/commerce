@@ -12,6 +12,10 @@ use AIArmada\FilamentEvents\Resources\EventTermResource\Pages\EditEventTerm;
 use AIArmada\FilamentEvents\Resources\EventTermResource\Pages\ListEventTerms;
 use AIArmada\FilamentEvents\Resources\EventTermResource\Pages\ViewEventTerm;
 use BackedEnum;
+use Filament\Actions\CreateAction;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\EditAction;
+use Filament\Actions\ViewAction;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -79,11 +83,18 @@ final class EventTermResource extends Resource
                     ->label('Taxonomy')
                     ->relationship('taxonomy', 'name'),
                 Tables\Filters\Filter::make('is_active')
+                    ->label('Active only')
                     ->query(fn ($query) => $query->where('is_active', true))
-                    ->default(true)
                     ->toggle(),
             ])
-            ->defaultSort('sort_order');
+            ->defaultSort('sort_order')->headerActions([
+                CreateAction::make(),
+            ])
+            ->actions([
+                ViewAction::make(),
+                EditAction::make(),
+                DeleteAction::make(),
+            ]);
     }
 
     public static function infolist(Schema $schema): Schema

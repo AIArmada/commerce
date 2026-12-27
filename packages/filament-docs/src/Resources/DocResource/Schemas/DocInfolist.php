@@ -11,6 +11,7 @@ use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 
 final class DocInfolist
@@ -111,7 +112,7 @@ final class DocInfolist
 
                                         TextEntry::make('line_total')
                                             ->label('Total')
-                                            ->getStateUsing(fn (array $state): int => (int) ($state['quantity'] ?? 1) * (int) ($state['unit_price_minor'] ?? 0))
+                                            ->getStateUsing(fn (Get $get): int => (int) ($get('quantity') ?? 1) * (int) ($get('unit_price_minor') ?? 0))
                                             ->formatStateUsing(fn (int | string $state, Doc $record): string => MoneyFormatter::formatMinor((int) $state, $record->currency)),
                                     ]),
 

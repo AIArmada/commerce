@@ -199,7 +199,7 @@ final class CustomerTable
 
     private static function chipCustomerId(Model $record): ?string
     {
-        if (! is_callable([$record, 'chipId'])) {
+        if (! method_exists($record, 'chipId')) {
             return null;
         }
 
@@ -210,7 +210,7 @@ final class CustomerTable
 
     private static function defaultPaymentMethod(Model $record): mixed
     {
-        if (! is_callable([$record, 'defaultPaymentMethod'])) {
+        if (! method_exists($record, 'defaultPaymentMethod')) {
             return null;
         }
 

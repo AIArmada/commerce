@@ -29,9 +29,11 @@ class ReferralProgramForm
                         ->maxLength(191),
                     Select::make('status')
                         ->options(self::programStatusOptions())
+                        ->default('draft')
                         ->required()
                         ->disabled(fn (string $operation): bool => $operation === 'edit')
-                        ->dehydrated(fn (string $operation): bool => $operation !== 'edit'),
+                        ->dehydrated(fn (string $operation): bool => $operation !== 'edit')
+                        ->helperText(fn (string $operation): ?string => $operation === 'edit' ? 'Use the row actions on the programs list to activate, pause, or archive this program.' : null),
                     self::qualifierOutcomeField(),
                     TextInput::make('invite_expiry_days')
                         ->numeric()

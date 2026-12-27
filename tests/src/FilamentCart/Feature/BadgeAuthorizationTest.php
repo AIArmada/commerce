@@ -15,6 +15,7 @@ use AIArmada\FilamentCart\Resources\ConditionResource;
 use AIArmada\FilamentCart\Widgets\CartStatsWidget;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Gate;
 
 uses(RefreshDatabase::class);
 
@@ -114,4 +115,22 @@ it('authorizes stats widget cache entries and keeps owner and global scopes sepa
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver(null));
 
     expect(fn () => $statsMethod->invoke(new CartStatsWidget))->toThrow(NoCurrentOwnerException::class);
+});
+
+it('requires update permission and a writable owner scope to clear a cart', function (): void {
+    $owner = User::factory()->create();
+    $this->actingAs($owner);
+    app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($owner));
+
+    $cart = OwnerContext::withOwner($owner, fn () => CartSnapshot::query()->create([
+        'identifier' => 'clear-authorization',
+        'instance' => 'default',
+    ]));
+
+    expect(CartResource::canClear($cart))->toBeTrue();
+
+    Gate::before(fn (User $user, string $ability): ?bool => $ability === 'update' ? false : null);
+
+    expect(CartResource::canView($cart))->toBeTrue()
+        ->and(CartResource::canClear($cart))->toBeFalse();
 });

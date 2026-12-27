@@ -254,7 +254,8 @@ it('resolves sorts with clamping and positional defaults', function (): void {
         ->and($method->invoke($page, null, 1, 2))->toBe(2)
         ->and($method->invoke($page, 'abc', 1, 2))->toBe(2)
         ->and($method->invoke($page, 99999, null, 0))->toBe(9999)
-        ->and($method->invoke($page, -3, null, 0))->toBe(0);
+        ->and($method->invoke($page, -3, null, 0))->toBe(-3)
+        ->and($method->invoke($page, -10000, null, 0))->toBe(-9999);
 });
 
 it('uses an empty key for the ungrouped section', function (): void {

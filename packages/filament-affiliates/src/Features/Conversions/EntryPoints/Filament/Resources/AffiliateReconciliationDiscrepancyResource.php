@@ -62,8 +62,13 @@ final class AffiliateReconciliationDiscrepancyResource extends Resource
     {
         return $table
             ->columns([
-                Tables\Columns\TextColumn::make('kind')->label('Kind')->badge(),
-                Tables\Columns\TextColumn::make('status')->badge(),
+                Tables\Columns\TextColumn::make('kind')
+                    ->label('Kind')
+                    ->badge()
+                    ->formatStateUsing(fn (?string $state): string => $state === null ? '—' : str($state)->replace('_', ' ')->title()->toString()),
+                Tables\Columns\TextColumn::make('status')
+                    ->badge()
+                    ->formatStateUsing(fn (?string $state): string => $state === null ? '—' : str($state)->replace('_', ' ')->title()->toString()),
                 Tables\Columns\TextColumn::make('external_reference')->label('Reference')->copyable()->placeholder('—'),
                 Tables\Columns\TextColumn::make('affiliate_id')->label('Affiliate')->copyable()->placeholder('—'),
                 Tables\Columns\TextColumn::make('conversion_id')->label('Conversion')->copyable()->placeholder('—'),
@@ -117,8 +122,13 @@ final class AffiliateReconciliationDiscrepancyResource extends Resource
         return $schema->components([
             Section::make('Discrepancy')->schema([
                 Grid::make(3)->schema([
-                    TextEntry::make('kind')->label('Kind')->badge(),
-                    TextEntry::make('status')->badge(),
+                    TextEntry::make('kind')
+                        ->label('Kind')
+                        ->badge()
+                        ->formatStateUsing(fn (?string $state): string => $state === null ? '—' : str($state)->replace('_', ' ')->title()->toString()),
+                    TextEntry::make('status')
+                        ->badge()
+                        ->formatStateUsing(fn (?string $state): string => $state === null ? '—' : str($state)->replace('_', ' ')->title()->toString()),
                     TextEntry::make('external_reference')->label('Reference')->copyable()->placeholder('—'),
                     TextEntry::make('affiliate_id')->label('Affiliate')->copyable()->placeholder('—'),
                     TextEntry::make('conversion_id')->label('Conversion')->copyable()->placeholder('—'),
