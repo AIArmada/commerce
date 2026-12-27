@@ -96,7 +96,7 @@ final class ContentPerformanceReportService implements ContentPerformanceReportR
     /**
      * @return Builder<SignalEvent>
      */
-    public function getTableQuery(?string $trackedPropertyId = null, ?string $from = null, ?string $until = null, ?string $signalSegmentId = null, ?string $savedReportId = null): Builder
+    public function getTableQuery(?string $trackedPropertyId = null, ?string $from = null, ?string $until = null, ?string $signalSegmentId = null, ?string $savedReportId = null, bool $export = false): Builder
     {
         $context = $this->resolveReportContext($trackedPropertyId, $from, $until, $signalSegmentId, $savedReportId);
         $dimension = $context['breakdown_dimension'];
@@ -122,7 +122,7 @@ final class ContentPerformanceReportService implements ContentPerformanceReportR
             ->groupBy('tracked_property_id')
             ->groupByRaw($this->groupByExpression($dimension));
 
-        if (ReportingPrivacy::appliesToAllBreakdowns()) {
+        if (ReportingPrivacy::appliesToAllBreakdowns() || ($export && ReportingPrivacy::appliesToExports())) {
             $result->havingRaw('COUNT(DISTINCT (' . ReportActor::COHORT_ACTOR_KEY . ')) >= ?', [ReportingPrivacy::minCohortSize()]);
         }
 
@@ -141,7 +141,7 @@ final class ContentPerformanceReportService implements ContentPerformanceReportR
             ->orderBy('id')
             ->limit(max(1, min(1000, $limit)))
             ->get()
-            ->map($this->mapRow(...))
+            ->map(fn (SignalEvent $row): array => $this->mapRow($row))
             ->all());
     }
 
@@ -152,20 +152,33 @@ final class ContentPerformanceReportService implements ContentPerformanceReportR
      */
     public function cursor(?string $trackedPropertyId = null, ?string $from = null, ?string $until = null, ?string $signalSegmentId = null, ?string $savedReportId = null): LazyCollection
     {
-        return $this->getTableQuery($trackedPropertyId, $from, $until, $signalSegmentId, $savedReportId)
+        $currencies = TrackedProperty::query()
+            ->pluck('currency', 'id')
+            ->mapWithKeys(static fn (mixed $currency, mixed $id): array => [(string) $id => SignalCurrency::code(is_string($currency) ? $currency : null)])
+            ->all();
+
+        return $this->getTableQuery($trackedPropertyId, $from, $until, $signalSegmentId, $savedReportId, export: true)
             ->orderByDesc('views')
             ->orderBy('id')
             ->cursor()
-            ->map($this->mapRow(...));
+            ->map(fn (SignalEvent $row): array => $this->mapRow($row, $currencies));
     }
 
-    /** @return array{tracked_property_id:string,content_path:string,views:int,conversions:int,revenue_minor:int,currency:string,visitors:int,converted_visitors:int,conversion_rate:float} */
-    private function mapRow(SignalEvent $row): array
+    /**
+     * @param  array<string, string>|null  $currencies
+     * @return array{tracked_property_id:string,content_path:string,views:int,conversions:int,revenue_minor:int,currency:string,visitors:int,converted_visitors:int,conversion_rate:float}
+     */
+    private function mapRow(SignalEvent $row, ?array $currencies = null): array
     {
         $views = (int) ($row->views ?? 0);
         $conversions = (int) ($row->conversions ?? 0);
 
-        $trackedProperty = $row->getRelationValue('trackedProperty');
+        if ($currencies !== null) {
+            $currency = $currencies[(string) $row->tracked_property_id] ?? null;
+        } else {
+            $trackedProperty = $row->getRelationValue('trackedProperty');
+            $currency = $trackedProperty instanceof TrackedProperty ? $trackedProperty->currency : null;
+        }
 
         return [
             'tracked_property_id' => (string) $row->tracked_property_id,
@@ -173,7 +186,7 @@ final class ContentPerformanceReportService implements ContentPerformanceReportR
             'views' => $views,
             'conversions' => $conversions,
             'revenue_minor' => (int) ($row->revenue_minor ?? 0),
-            'currency' => SignalCurrency::code($trackedProperty instanceof TrackedProperty ? $trackedProperty->currency : null),
+            'currency' => SignalCurrency::code($currency),
             'visitors' => (int) ($row->visitors ?? 0),
             'converted_visitors' => (int) ($row->converted_visitors ?? 0),
             'conversion_rate' => ReportActor::conversionRate((int) ($row->converted_visitors ?? 0), (int) ($row->visitors ?? 0)),

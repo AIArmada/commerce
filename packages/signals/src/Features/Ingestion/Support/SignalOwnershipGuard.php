@@ -8,8 +8,12 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Signals\Features\Ingestion\Api\ConsentBasis;
+use AIArmada\Signals\Features\Ingestion\Api\PageSnapshotStatus;
+use AIArmada\Signals\Features\Ingestion\Models\SignalConsent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
+use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
+use AIArmada\Signals\Features\Ingestion\Models\SignalPageSnapshot;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Support\SignalCurrency;
@@ -92,7 +96,8 @@ final class SignalOwnershipGuard
         }
 
         if (! self::ownerScopingEnabled()) {
-            self::findPropertyUnscopedOrFail((string) $identity->tracked_property_id);
+            $property = self::findPropertyUnscopedOrFail((string) $identity->tracked_property_id);
+            self::assertOwnerTupleMatchesProperty($identity, $property);
             self::assertConsentInvariant($identity);
 
             return;
@@ -102,6 +107,72 @@ final class SignalOwnershipGuard
 
         self::findPropertyOrFail((string) $identity->tracked_property_id, $owner);
         self::assertConsentInvariant($identity);
+    }
+
+    public static function assertPageSnapshotWrite(SignalPageSnapshot $snapshot): void
+    {
+        $allowMissingProperty = $snapshot->exists
+            && $snapshot->getOriginal('tracked_property_id') === $snapshot->getAttribute('tracked_property_id')
+            && $snapshot->status === PageSnapshotStatus::Deleting;
+
+        self::assertPropertyChildWrite($snapshot, 'save signal page snapshots', $allowMissingProperty);
+    }
+
+    public static function assertConsentWrite(SignalConsent $consent): void
+    {
+        self::assertPropertyChildWrite($consent, 'save signal consents');
+    }
+
+    public static function assertInboxWrite(SignalInbox $inbox): void
+    {
+        self::assertPropertyChildWrite($inbox, 'save signal inbox receipts');
+    }
+
+    private static function assertPropertyChildWrite(Model $model, string $operation, bool $allowMissingProperty = false): void
+    {
+        self::assertTrackedPropertyImmutable($model);
+
+        if ($allowMissingProperty) {
+            if ($model->isDirty('owner_type') || $model->isDirty('owner_id')) {
+                throw new AuthorizationException('Telemetry owner tuple must match the tracked property owner.');
+            }
+
+            $propertyId = (string) $model->getAttribute('tracked_property_id');
+
+            if (! Str::isUuid($propertyId)) {
+                throw new AuthorizationException('Invalid tracked_property_id: referenced property does not exist in the requested scope.');
+            }
+
+            $property = TrackedProperty::query()->withoutOwnerScope()->whereKey($propertyId)->first(['id', 'owner_type', 'owner_id']);
+
+            if (! $property instanceof TrackedProperty) {
+                return;
+            }
+
+            self::assertOwnerTupleMatchesProperty($model, $property);
+
+            return;
+        }
+
+        $property = self::assertReferences($model, $operation, []);
+        self::assertOwnerTupleMatchesProperty($model, $property);
+    }
+
+    private static function assertOwnerTupleMatchesProperty(Model $model, TrackedProperty $property): void
+    {
+        $ownerType = $model->getAttribute('owner_type');
+        $ownerId = $model->getAttribute('owner_id');
+
+        if ($ownerType === null && $ownerId === null) {
+            return;
+        }
+
+        $propertyOwnerId = $property->owner_id === null ? null : (string) $property->owner_id;
+        $modelOwnerId = $ownerId === null ? null : (string) $ownerId;
+
+        if ($ownerType !== $property->owner_type || $modelOwnerId !== $propertyOwnerId) {
+            throw new AuthorizationException('Telemetry owner tuple must match the tracked property owner.');
+        }
     }
 
     public static function normalizeEventCurrency(
@@ -271,7 +342,7 @@ final class SignalOwnershipGuard
             $query->whereExists((clone $reference)->selectRaw('1')->toBase());
         }
 
-        $property = $query->first(['id', 'currency']);
+        $property = $query->first(['id', 'currency', 'owner_type', 'owner_id']);
 
         if (! $property instanceof TrackedProperty) {
             if (! $propertyQuery->exists()) {

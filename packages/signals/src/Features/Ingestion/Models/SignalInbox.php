@@ -6,6 +6,7 @@ namespace AIArmada\Signals\Features\Ingestion\Models;
 
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
+use AIArmada\Signals\Features\Ingestion\Support\SignalOwnershipGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -46,5 +47,12 @@ final class SignalInbox extends Model
     public function getTable(): string
     {
         return config('signals.database.tables.inbox', config('signals.database.table_prefix', 'signal_') . 'inbox');
+    }
+
+    protected static function booted(): void
+    {
+        static::saving(function (SignalInbox $inbox): void {
+            SignalOwnershipGuard::assertInboxWrite($inbox);
+        });
     }
 }

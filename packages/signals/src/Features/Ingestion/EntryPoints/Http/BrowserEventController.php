@@ -8,6 +8,8 @@ use AIArmada\Signals\Features\Ingestion\Actions\IngestSignalEvent;
 use AIArmada\Signals\Features\Ingestion\Support\HttpRequestSessionMetadata;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 
 final readonly class BrowserEventController
 {
@@ -29,7 +31,12 @@ final readonly class BrowserEventController
         $trackedProperty = $this->requestValidator->resolveTrackedProperty($request, (string) $payload['write_key']);
         $this->requestValidator->assertHeatmapRequestOrigin($request, $trackedProperty, $payload);
         $payload = $this->sessionMetadata->applyToBrowserPayload($payload, $this->sessionMetadata->capture($request, (string) $trackedProperty->id));
-        $event = $this->action->handle($trackedProperty, $payload, trusted: false);
+
+        try {
+            $event = $this->action->handle($trackedProperty, $payload, trusted: false);
+        } catch (InvalidArgumentException $exception) {
+            throw ValidationException::withMessages(['payload' => $exception->getMessage()]);
+        }
 
         return response()->json([
             'status' => 'ok',

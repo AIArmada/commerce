@@ -62,12 +62,13 @@ return new class extends Migration
             $table->index(['tracked_property_id', 'started_at', 'id']);
             $table->index(['signal_identity_id', 'started_at']);
             $table->index(['utm_source', 'utm_campaign']);
-            $table->unique(['tracked_property_id', 'session_identifier']);
         });
 
         $grammar = DB::connection()->getQueryGrammar();
         $table = $grammar->wrapTable($tableName);
         DB::statement('ALTER TABLE ' . $table . ' ADD CONSTRAINT ' . $grammar->wrap('signal_sessions_consent_basis_check') . " CHECK ((consent_basis = 'consent' AND consent_id IS NOT NULL) OR (consent_basis IN ('anonymous', 'exempt', 'anonymized') AND consent_id IS NULL))");
+        DB::statement('CREATE UNIQUE INDEX ' . $grammar->wrap('signal_sessions_consent_identifier_unique') . ' ON ' . $table . ' (tracked_property_id, consent_id, session_identifier) WHERE consent_id IS NOT NULL AND session_identifier IS NOT NULL');
+        DB::statement('CREATE UNIQUE INDEX ' . $grammar->wrap('signal_sessions_anonymous_identifier_unique') . ' ON ' . $table . ' (tracked_property_id, session_identifier) WHERE consent_id IS NULL AND session_identifier IS NOT NULL');
         DB::statement('CREATE INDEX ' . $grammar->wrap('signal_sessions_geo_idx') . ' ON ' . $table . ' (tracked_property_id, geolocation_captured_at, id) WHERE geolocation_captured_at IS NOT NULL');
         DB::statement('CREATE INDEX ' . $grammar->wrap('signal_sessions_ip_prune_idx') . ' ON ' . $table . ' (tracked_property_id, started_at, id) WHERE ip_address IS NOT NULL');
         DB::statement('CREATE INDEX ' . $grammar->wrap('signal_sessions_exempt_geo_idx') . ' ON ' . $table . " (tracked_property_id, geolocation_captured_at, id) WHERE consent_basis = 'exempt' AND geolocation_captured_at IS NOT NULL");

@@ -9,6 +9,7 @@ use AIArmada\Signals\Features\Ingestion\Api\AnalyticsQuery;
 use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
 use AIArmada\Signals\Features\Reporting\Api\ReportConfiguration;
 use AIArmada\Signals\Features\Reporting\Api\ReportExportRequest;
+use AIArmada\Signals\Features\Reporting\Exceptions\ExportConcurrencyCapExceededException;
 use AIArmada\Signals\Features\Reporting\Models\SavedSignalReport;
 use AIArmada\Signals\Features\Reporting\Models\SignalReportExport;
 use AIArmada\Signals\Features\Reporting\Support\ReportNotificationDestination;
@@ -81,7 +82,7 @@ final readonly class RequestReportExport implements ReportExportRequest
 
             if (SignalReportExport::query()->forOwner()->where('requester_type', $type)->where('requester_id', $id)
                 ->where('expires_at', '>', $now)->count() >= 10) {
-                throw new InvalidArgumentException('The maximum number of unexpired exports has been reached.');
+                throw new ExportConcurrencyCapExceededException;
             }
 
             $record = new SignalReportExport([

@@ -8,6 +8,8 @@ use AIArmada\Signals\Features\Ingestion\Actions\CaptureSignalPageView;
 use AIArmada\Signals\Features\Ingestion\Support\HttpRequestSessionMetadata;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 
 final readonly class PageViewController
 {
@@ -63,7 +65,12 @@ final readonly class PageViewController
         );
         $trackedProperty = $this->requestValidator->resolveTrackedProperty($request, (string) $payload['write_key']);
         $payload = $this->sessionMetadata->applyToBrowserPayload($payload, $this->sessionMetadata->capture($request, (string) $trackedProperty->id));
-        $event = $this->action->handle($trackedProperty, $payload);
+
+        try {
+            $event = $this->action->handle($trackedProperty, $payload);
+        } catch (InvalidArgumentException $exception) {
+            throw ValidationException::withMessages(['payload' => $exception->getMessage()]);
+        }
 
         return response()->json([
             'status' => 'ok',

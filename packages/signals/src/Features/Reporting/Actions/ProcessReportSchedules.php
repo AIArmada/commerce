@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Signals\Authorization\SignalPermission;
 use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
 use AIArmada\Signals\Features\Reporting\Api\ReportScheduleClock;
+use AIArmada\Signals\Features\Reporting\Exceptions\ExportConcurrencyCapExceededException;
 use AIArmada\Signals\Features\Reporting\Models\SavedSignalReport;
 use AIArmada\Signals\Features\Reporting\Models\SignalReportSchedule;
 use AIArmada\Signals\Features\Reporting\Support\ReportRequester;
@@ -41,7 +42,7 @@ final readonly class ProcessReportSchedules
                 }
 
                 try {
-                    return $connection->transaction(function () use ($schedule, $now): string {
+                    return $connection->transaction(function () use ($schedule): string {
                         $requester = ReportRequester::resolve($schedule->requester_type, $schedule->requester_id);
 
                         if (! $requester instanceof Model || $requester->getMorphClass() !== $schedule->requester_type
@@ -56,11 +57,19 @@ final readonly class ProcessReportSchedules
                         $timezone = $this->telemetry->propertyTimezone($schedule->tracked_property_id);
                         $range = ReportScheduleClock::range($schedule->next_at, $timezone, $schedule->cadence);
                         $id = $this->exports->saved($report->id, $range['from'], $range['until'], $schedule->tracked_property_id, $report->signal_segment_id, $schedule->format, $requester, $schedule->notification_channel, $schedule->notification_destination);
-                        $next = ReportScheduleClock::next($now, $timezone, $schedule->cadence);
+                        $next = ReportScheduleClock::next($schedule->next_at, $timezone, $schedule->cadence);
                         $schedule->fill(['last_export_id' => $id, 'next_at' => $next, 'available_at' => $next, 'attempts' => 0, 'failure_code' => null])->save();
 
                         return 'scheduled';
                     });
+                } catch (ExportConcurrencyCapExceededException) {
+                    $attempts = $schedule->attempts + 1;
+                    $schedule->fill([
+                        'attempts' => $attempts, 'is_active' => $attempts < 3,
+                        'available_at' => $now->addMinutes(5 * $attempts), 'failure_code' => 'schedule_generation_failed',
+                    ])->save();
+
+                    return $attempts < 3 ? 'schedule_retry' : 'schedule_disabled';
                 } catch (InvalidArgumentException | ModelNotFoundException) {
                     $schedule->fill(['is_active' => false, 'failure_code' => 'scope_or_permission_unavailable'])->save();
 

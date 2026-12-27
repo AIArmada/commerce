@@ -150,10 +150,10 @@ final readonly class ReadIngestionHealth implements IngestionHealthRead
     }
 
     /**
-     * Table-wide row estimates (pg_class.reltuples) are only ever returned to
-     * callers whose scope already covers the whole table: owner scoping
-     * disabled, or an explicit-global owner context with no property scope.
-     * Owner-scoped callers always get a bounded count over their own rows.
+     * Table-wide row estimates (pg_class.reltuples) are only ever returned when
+     * owner scoping is disabled, because the estimate covers every owner's rows.
+     * Owner-scoped and explicit-global callers always get a bounded count over
+     * their own rows.
      *
      * @param  Builder<SignalEvent>  $events
      * @return array{count: int, is_capped: bool, is_approximate: bool}
@@ -184,11 +184,7 @@ final readonly class ReadIngestionHealth implements IngestionHealthRead
 
     private function canUseGlobalEstimate(): bool
     {
-        if (! OwnerScopeConfigFactory::forModelClass(SignalEvent::class)->enabled) {
-            return true;
-        }
-
-        return OwnerContext::isExplicitGlobal();
+        return ! OwnerScopeConfigFactory::forModelClass(SignalEvent::class)->enabled;
     }
 
     /**

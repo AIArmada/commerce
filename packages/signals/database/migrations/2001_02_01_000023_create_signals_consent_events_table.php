@@ -33,6 +33,7 @@ return new class extends Migration
 
             $table->index(['tracked_property_id', 'consent_id', 'occurred_at']);
             $table->index(['tracked_property_id', 'subject_hash', 'occurred_at']);
+            $table->index(['tracked_property_id', 'occurred_at', 'id']);
             $table->index(['occurred_at']);
         });
     }

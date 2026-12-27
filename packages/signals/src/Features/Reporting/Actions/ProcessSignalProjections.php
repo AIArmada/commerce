@@ -30,21 +30,27 @@ final readonly class ProcessSignalProjections
             ->where('work_kind', SignalProjectionWork::KIND_EVENT)
             ->when($shard !== null, static fn ($query) => $query->where('shard_id', $shard))
             ->select(['tracked_property_id', 'shard_id'])
-            ->distinct()
+            ->selectRaw('MIN(created_at) AS oldest_pending_at')
+            ->groupBy('tracked_property_id', 'shard_id')
+            ->orderBy('oldest_pending_at')
             ->orderBy('tracked_property_id')
             ->orderBy('shard_id')
             ->toBase()
             ->get();
 
-        foreach ($eventPairs as $pair) {
+        $pairCount = $eventPairs->count();
+
+        foreach ($eventPairs as $pairIndex => $pair) {
             if ($remaining <= 0 || ($deadlineNs !== null && hrtime(true) >= $deadlineNs)) {
                 break;
             }
 
             $propertyId = (string) $pair->tracked_property_id;
             $shardId = (int) $pair->shard_id;
+            $remainingPairs = max(1, $pairCount - $pairIndex);
+            $pairLimit = min($remaining, max(1, (int) ceil($remaining / $remainingPairs)));
 
-            $result = (new SignalProjectionWork)->getConnection()->transaction(function () use ($propertyId, $shardId, $remaining): array {
+            $result = (new SignalProjectionWork)->getConnection()->transaction(function () use ($propertyId, $shardId, $pairLimit): array {
                 $locked = $this->telemetry->tryLockProjectionShard($propertyId, $shardId);
 
                 if ($locked === null) {
@@ -57,7 +63,7 @@ final readonly class ProcessSignalProjections
                     ->where('shard_id', $shardId)
                     ->where('work_kind', SignalProjectionWork::KIND_EVENT)
                     ->orderBy('id')
-                    ->limit($remaining)
+                    ->limit($pairLimit)
                     ->lock('FOR UPDATE SKIP LOCKED')
                     ->get();
 
