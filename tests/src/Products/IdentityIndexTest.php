@@ -26,7 +26,8 @@ it('allows category slugs to repeat below different parents but not the same par
         'parent_id' => $secondParent->id,
     ]);
 
-    expect($firstChild->id)->not->toBe($secondChild->id);
+    expect($firstChild->id)->not->toBe($secondChild->id)
+        ->and($secondChild->slug)->toBe($firstChild->slug);
 
     $owner = OwnerContext::resolve();
 

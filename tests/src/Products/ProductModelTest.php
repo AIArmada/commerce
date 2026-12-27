@@ -10,6 +10,7 @@ use AIArmada\Products\Models\Category;
 use AIArmada\Products\Models\Collection;
 use AIArmada\Products\Models\Product;
 use Akaunting\Money\Money;
+use Illuminate\Support\Facades\DB;
 
 describe('Product Model', function (): void {
     describe('Product Creation', function (): void {
@@ -603,4 +604,18 @@ describe('Product Model', function (): void {
                 ->and($inventoryTrackedDigital->hasStock(1))->toBeFalse();
         });
     });
+});
+
+it('uses loaded variants without fetching their parent for each stock count', function (): void {
+    $product = Product::create(['name' => 'Stock', 'type' => ProductType::Configurable, 'price' => 1000, 'supports_variants' => true, 'tracks_inventory' => true]);
+    foreach (['ONE', 'TWO'] as $sku) {
+        $product->variants()->create(['sku' => $sku, 'name' => $sku, 'price' => 500]);
+    }
+    $product->load('variants');
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+    $quantity = $product->getStockQuantity();
+    DB::disableQueryLog();
+
+    expect($quantity)->toBe(0)->and(DB::getQueryLog())->toBeEmpty();
 });

@@ -40,7 +40,8 @@ final readonly class UpdateCompositeProduct
             $isComposite = $requestedType === ProductType::Composite;
             $requested = $data['status'] ?? $product->status;
             $status = $requested instanceof ProductStatus ? $requested : ProductStatus::tryFrom((string) $requested);
-            $publish = $isComposite && $status === ProductStatus::Active && $product->status !== ProductStatus::Active;
+            $publish = $isComposite && $status === ProductStatus::Active
+                && ($product->status !== ProductStatus::Active || ! $product->isCompositeProduct());
 
             if ($publish) {
                 $data['status'] = ProductStatus::Draft->value;

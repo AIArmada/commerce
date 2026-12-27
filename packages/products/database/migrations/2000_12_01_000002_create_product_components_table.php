@@ -36,11 +36,11 @@ return new class extends Migration
             $table->index('variant_id');
             $table->index(['product_id', 'parent_variant_id']);
             $table->index(['buyable_type', 'buyable_id']);
-            $table->unique(['product_id', 'parent_variant_id', 'buyable_type', 'buyable_id'], 'product_components_parent_buyable_unique');
-            $table->unique(
-                ['product_id', 'parent_variant_id', 'component_product_id', 'variant_id'],
-                'product_components_parent_component_variant_unique',
-            );
         });
+
+        $connection = Schema::getConnection();
+        $table = $connection->getQueryGrammar()->wrapTable($componentTableName);
+        $connection->statement("CREATE UNIQUE INDEX product_components_parent_buyable_unique ON {$table} (product_id, parent_variant_id, buyable_type, buyable_id) NULLS NOT DISTINCT WHERE buyable_id IS NOT NULL");
+        $connection->statement("CREATE UNIQUE INDEX product_components_parent_component_variant_unique ON {$table} (product_id, parent_variant_id, component_product_id, variant_id) NULLS NOT DISTINCT WHERE component_product_id IS NOT NULL");
     }
 };

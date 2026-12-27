@@ -361,9 +361,17 @@ class Variant extends Model implements Auditable, Buyable, HasMedia, Inventoryab
 
     public function getBuyableStock(): ?int
     {
-        return $this->product->isCompositeProduct()
-            ? $this->product->compositeAvailability(parentVariant: $this)->packages
-            : ($this->tracksInventory() ? $this->getStockQuantity() : null);
+        if ($this->product->isCompositeProduct()) {
+            return $this->product->compositeAvailability(parentVariant: $this)->packages;
+        }
+
+        if (! $this->tracksInventory()) {
+            return null;
+        }
+
+        return app()->bound(InventoryService::class)
+            ? app(InventoryService::class)->getTotalAvailable($this)
+            : (int) ($this->stock ?? 0);
     }
 
     public function getBuyableMinimumQuantity(): int
@@ -473,33 +481,19 @@ class Variant extends Model implements Auditable, Buyable, HasMedia, Inventoryab
 
     public function getStockQuantity(): int
     {
-        if (! $this->tracksInventory()) {
-            return 0;
-        }
-
-        if (app()->bound(InventoryService::class)) {
-            return app(InventoryService::class)->getTotalAvailable($this);
-        }
-
-        return (int) ($this->stock ?? 0);
+        return $this->getBuyableStock() ?? 0;
     }
 
     public function isInStock(): bool
     {
-        if (! $this->tracksInventory()) {
-            return true;
-        }
-
-        return $this->getStockQuantity() > 0;
+        return $this->hasStock(1);
     }
 
     public function hasStock(int $quantity): bool
     {
-        if (! $this->tracksInventory()) {
-            return true;
-        }
+        $available = $this->getBuyableStock();
 
-        return $this->getStockQuantity() >= $quantity;
+        return $available === null || $available >= $quantity;
     }
 
     public function tracksInventory(): bool
@@ -640,6 +634,10 @@ class Variant extends Model implements Auditable, Buyable, HasMedia, Inventoryab
 
         static::saving(function (Variant $variant): void {
             $product = $variant->product()->first();
+            if (! $product instanceof Product && ! $variant->exists && ! OwnerScopeConfigFactory::fromConfig('products.owner')->enabled) {
+                throw new InvalidArgumentException('Invalid product_id: product not found.');
+            }
+
             if (! $product instanceof Product || ! $product->isCompositeProduct()) {
                 return;
             }

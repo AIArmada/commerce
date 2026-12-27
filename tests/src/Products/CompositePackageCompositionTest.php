@@ -10,6 +10,7 @@ use AIArmada\Products\Actions\CreateCompositeProduct;
 use AIArmada\Products\Actions\DuplicateProduct;
 use AIArmada\Products\Actions\PublishCompositeProduct;
 use AIArmada\Products\Actions\ReplaceProductComponents;
+use AIArmada\Products\Actions\UpdateCompositeProduct;
 use AIArmada\Products\Actions\UpdateProductStatus;
 use AIArmada\Products\Contracts\CompositeCapacityResolverInterface;
 use AIArmada\Products\Data\CompositeCapacityRequest;
@@ -23,6 +24,8 @@ use AIArmada\Products\Models\Variant;
 use AIArmada\Products\Services\CompositePackageService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 function makeCompositeParent(array $attributes = []): Product
@@ -702,4 +705,49 @@ it('rejects malformed composite component identifiers before database lookup', f
         ->toThrow(InvalidCompositePackageException::class, 'Component product ID must be a UUID.')
         ->and(fn () => app(ReplaceProductComponents::class)->handle($parent, [['component_product_id' => $component->id, 'variant_id' => 'invalid']]))
         ->toThrow(InvalidCompositePackageException::class, 'Component variant ID must be a UUID.');
+});
+
+it('enforces unique component membership even without parent and child variants', function (): void {
+    $parent = makeCompositeParent();
+    $component = makeComponentProduct();
+    $row = ['product_id' => $parent->id, 'component_product_id' => $component->id, 'quantity' => 1];
+    ProductComponent::create($row);
+
+    expect(fn () => DB::transaction(fn () => ProductComponent::create($row)))
+        ->toThrow(UniqueConstraintViolationException::class)
+        ->and(ProductComponent::query()->where('product_id', $parent->id)->count())->toBe(1);
+});
+
+it('reports composite variant stock from its own component quantities', function (): void {
+    $resolver = new CompositePackageCompositionCapacityResolver;
+    app()->instance(CompositeCapacityResolverInterface::class, $resolver);
+    $parent = makeCompositeParent(['supports_variants' => true]);
+    $variant = makeComponentVariant($parent);
+    $component = makeComponentProduct();
+    app(ReplaceProductComponents::class)->handle($parent, [
+        ['component_product_id' => $component->id, 'quantity' => 2],
+    ], $variant);
+    app(PublishCompositeProduct::class)->handle($parent);
+    $variant->refresh();
+
+    expect($variant->isInStock())->toBeFalse()
+        ->and($variant->hasStock(1))->toBeFalse();
+    $resolver->stock[$component->getMorphClass() . ':' . $component->id] = 5;
+    expect($variant->getStockQuantity())->toBe(2)
+        ->and($variant->hasStock(2))->toBeTrue()
+        ->and($variant->hasStock(3))->toBeFalse();
+});
+
+it('converts an active simple product and publishes its complete graph atomically', function (): void {
+    $parent = makeComponentProduct();
+    $component = makeComponentProduct();
+    $updated = app(UpdateCompositeProduct::class)->execute($parent, [
+        'type' => ProductType::Composite,
+        'tracks_inventory' => false,
+        'price_mode' => CompositePriceMode::Fixed,
+    ], [['component_product_id' => $component->id, 'quantity' => 1]]);
+
+    expect($updated->status)->toBe(ProductStatus::Active)
+        ->and($updated->isCompositeProduct())->toBeTrue()
+        ->and($updated->components()->count())->toBe(1);
 });

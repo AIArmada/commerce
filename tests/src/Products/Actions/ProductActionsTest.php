@@ -9,6 +9,7 @@ use AIArmada\Products\Actions\CreateCompositeProduct;
 use AIArmada\Products\Actions\CreateProduct;
 use AIArmada\Products\Actions\EnsureProductBySlug;
 use AIArmada\Products\Actions\GenerateVariants;
+use AIArmada\Products\Actions\ImportCatalogProducts;
 use AIArmada\Products\Actions\ReplaceOptionValues;
 use AIArmada\Products\Actions\UpdateCatalogProducts;
 use AIArmada\Products\Actions\UpdateProduct;
@@ -26,6 +27,7 @@ use AIArmada\Products\Models\OptionValue;
 use AIArmada\Products\Models\Product;
 use AIArmada\Products\Models\Variant;
 use AIArmada\Products\Persistence\CustomAttributeValues;
+use AIArmada\Products\Queries\CatalogExport;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
@@ -428,3 +430,19 @@ it('rolls back option value replacement when a retained value cannot be saved', 
         ->and($option->values()->count())->toBe(1)
         ->and($value->fresh()->name)->toBe('Red');
 });
+
+it('uses the currency exponent for catalog imports exports and adjustments', function (string $currency, string $decimal, int $minor, int $unit): void {
+    OwnerContext::withOwner(null, static function () use ($currency, $decimal, $minor, $unit): void {
+        $import = app(ImportCatalogProducts::class);
+        $import->execute([['sku' => 'ISO', 'name' => 'ISO', 'price' => $decimal, 'currency' => $currency]], false, false, fn () => true);
+        $product = Product::query()->where('sku', 'ISO')->sole();
+        expect($product->price)->toBe($minor)
+            ->and(app(CatalogExport::class)->rows(['price'])->first())->toBe([$decimal]);
+
+        $import->execute([['sku' => 'ISO', 'cost' => $decimal]], true, false, fn () => true);
+        expect($product->refresh()->cost)->toBe($minor);
+
+        app(UpdateCatalogProducts::class)->adjustPrices([$product], 'increase_amount', '1');
+        expect($product->refresh()->price)->toBe($minor + $unit);
+    });
+})->with([['JPY', '1234', 1234, 1], ['KWD', '1.234', 1234, 1000]]);

@@ -20,8 +20,8 @@ return new class extends Migration
             $table->string('name');
             $table->unsignedInteger('position')->default(0);
 
-            $table->string('swatch_color', 7)->nullable();
-            $table->string('swatch_image')->nullable();
+            $table->string('swatch_color', 9)->nullable();
+            $table->string('swatch_image', 2048)->nullable();
 
             $table->jsonb('metadata')->nullable();
 

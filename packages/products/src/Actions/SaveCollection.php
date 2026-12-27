@@ -10,6 +10,7 @@ use AIArmada\Products\Models\Category;
 use AIArmada\Products\Models\Collection;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
@@ -79,7 +80,7 @@ final readonly class SaveCollection
 
             $value = $condition['value'] ?? null;
 
-            if (! is_string($value) || $value === '' || ! Category::query()->forOwner()->whereKey($value)->exists()) {
+            if (! Str::isUuid($value) || ! Category::query()->forOwner()->whereKey($value)->exists()) {
                 throw ValidationException::withMessages([
                     "conditions.{$index}.value" => 'Select a category in the current owner scope.',
                 ]);

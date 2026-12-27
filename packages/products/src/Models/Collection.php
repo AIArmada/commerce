@@ -21,6 +21,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\LazyCollection;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use OwenIt\Auditing\Contracts\Auditable;
 use Spatie\MediaLibrary\HasMedia;
@@ -196,6 +197,10 @@ class Collection extends Model implements Auditable, HasMedia
         return SlugOptions::create()
             ->generateSlugsFrom('name')
             ->saveSlugsTo('slug')
+            ->preventOverwrite()
+            ->extraScope(fn (Builder $query) => $query
+                ->where('owner_type', $this->owner_type)
+                ->where('owner_id', $this->owner_id))
             ->doNotGenerateSlugsOnUpdate();
     }
 
@@ -420,6 +425,10 @@ class Collection extends Model implements Auditable, HasMedia
             $operator = $condition['operator'] ?? '=';
             $value = $condition['value'] ?? null;
 
+            if ($field === 'category' && ! Str::isUuid($value)) {
+                throw new InvalidArgumentException('Invalid collection category identifier.');
+            }
+
             if (! $field || $value === null) {
                 continue;
             }
@@ -429,7 +438,7 @@ class Collection extends Model implements Auditable, HasMedia
                 'price_max' => $query->where('price', '<=', $value),
                 'type' => $query->where('type', $value),
                 'category' => $query->whereHas('categories', fn ($q) => $q->where('category_id', $value)),
-                'tag' => $query->whereHas('tags', fn ($q) => $q->where('name->en', $value)->orWhere('name', $value)),
+                'tag' => $query->whereHas('tags', fn ($q) => $q->where('name->' . app()->getLocale(), $value)),
                 'is_featured' => $query->where('is_featured', (bool) $value),
                 default => $this->applyDirectCondition($query, (string) $field, $operator, $value),
             };

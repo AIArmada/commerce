@@ -33,7 +33,7 @@ final readonly class UpdateCatalogProducts
 
         $this->mutate($records, static function (Product $product) use ($action, $value): void {
             $current = (int) $product->getAttribute('price');
-            $minor = MoneyNormalizer::fromDecimal($value);
+            $minor = MoneyNormalizer::fromDecimal($value, $product->getBuyableCurrency());
             if ($action === 'increase_amount' && $current > PHP_INT_MAX - $minor) {
                 throw ValidationException::withMessages(['value' => 'Price exceeds the supported integer range.']);
             }

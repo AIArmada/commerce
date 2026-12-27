@@ -17,6 +17,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
+use Spatie\Tags\Tag;
 
 describe('Collection Model', function (): void {
     beforeEach(function (): void {
@@ -494,4 +495,36 @@ describe('Collection Model', function (): void {
             expect($mediaCollections->pluck('name'))->toContain('hero', 'banner');
         });
     });
+});
+
+it('validates malformed category identifiers before saving automatic collections', function (): void {
+    expect(fn () => app(SaveCollection::class)->create([
+        'name' => 'Malformed category',
+        'type' => 'automatic',
+        'conditions' => [['field' => 'category', 'value' => 'invalid']],
+    ]))->toThrow(ValidationException::class);
+});
+
+it('rejects malformed stored category identifiers before querying the catalog', function (): void {
+    $collection = Collection::create([
+        'name' => 'Malformed category',
+        'type' => 'automatic',
+        'conditions' => [['field' => 'category', 'value' => 'invalid']],
+    ]);
+
+    expect(fn () => $collection->getMatchingProducts()->all())->toThrow(InvalidArgumentException::class);
+});
+
+it('matches translated tag names in the active locale', function (): void {
+    config(['tags.tag_model' => Tag::class]);
+    app()->setLocale('ms');
+    $product = Product::create(['name' => 'Tagged', 'price' => 1000, 'status' => ProductStatus::Active]);
+    $product->attachTag('merah');
+    $collection = Collection::create([
+        'name' => 'Red products',
+        'type' => 'automatic',
+        'conditions' => [['field' => 'tag', 'value' => 'merah']],
+    ]);
+
+    expect($collection->getMatchingProducts()->pluck('id')->all())->toBe([$product->id]);
 });
