@@ -15,7 +15,7 @@ final class RefundPayment
 {
     use AsAction;
 
-    public function handle(string $paymentId, ?int $amount = null, ?string $gateway = null): PaymentContract
+    public function handle(string $paymentId, ?int $amount = null, ?string $gateway = null, ?string $idempotencyKey = null): PaymentContract
     {
         ActionGuard::nonEmptyString($paymentId, 'payment ID');
 
@@ -29,10 +29,14 @@ final class RefundPayment
             throw new InvalidArgumentException(sprintf('Cashier refund amount must not exceed %d minor units.', $maximum));
         }
 
+        $idempotencyKey = is_string($idempotencyKey) && mb_trim($idempotencyKey) !== '' ? mb_trim($idempotencyKey) : null;
+
         $gatewayName = ActionGuard::gatewayName($gateway);
         $gateway = Cashier::gateway($gatewayName);
 
-        $payment = $gateway->refund($paymentId, $amount);
+        $payment = $idempotencyKey === null
+            ? $gateway->refund($paymentId, $amount)
+            : $gateway->refund($paymentId, $amount, $idempotencyKey);
 
         PaymentRefunded::dispatch($payment, $gatewayName);
 

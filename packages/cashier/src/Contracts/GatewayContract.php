@@ -120,8 +120,9 @@ interface GatewayContract
      * Refund a payment.
      *
      * @param  int|null  $amount  Amount to refund in cents (null for full refund)
+     * @param  string|null  $idempotencyKey  Optional provider idempotency key
      */
-    public function refund(string $paymentId, ?int $amount = null): mixed;
+    public function refund(string $paymentId, ?int $amount = null, ?string $idempotencyKey = null): mixed;
 
     /**
      * Get invoices for a billable entity.

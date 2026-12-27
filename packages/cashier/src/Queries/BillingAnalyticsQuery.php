@@ -12,6 +12,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
+use Laravel\Cashier\Cashier as StripeCashier;
 use Laravel\Cashier\Subscription;
 
 final class BillingAnalyticsQuery
@@ -132,7 +133,13 @@ final class BillingAnalyticsQuery
         }
 
         if ($gateway === 'stripe' && class_exists(Subscription::class)) {
-            return OwnerScopedQuery::apply(Subscription::query());
+            $model = StripeCashier::$subscriptionModel;
+
+            if (! class_exists($model)) {
+                return null;
+            }
+
+            return OwnerScopedQuery::apply($model::query());
         }
 
         if ($gateway === 'chip' && \class_exists(CashierChip::class)) {
@@ -146,10 +153,9 @@ final class BillingAnalyticsQuery
 
     private function monthlyAmount(UnifiedSubscription $subscription): int
     {
-        $attributes = $subscription->original->getAttributes();
-        $count = max(1, (int) ($attributes['billing_interval_count'] ?? 1));
+        $count = max(1, $subscription->billingIntervalCount);
 
-        return (int) round(match ($attributes['billing_interval'] ?? 'month') {
+        return (int) round(match ($subscription->billingInterval) {
             'year' => $subscription->amount / (12 * $count),
             'week' => $subscription->amount * 52 / (12 * $count),
             'day' => $subscription->amount * 365 / (12 * $count),

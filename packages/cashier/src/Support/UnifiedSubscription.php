@@ -31,6 +31,8 @@ final readonly class UnifiedSubscription
         public ?CarbonImmutable $nextBillingDate,
         public CarbonImmutable $createdAt,
         public Model $original,
+        public string $billingInterval = 'month',
+        public int $billingIntervalCount = 1,
     ) {}
 
     public static function fromStripe(Model $subscription): self
@@ -39,6 +41,7 @@ final readonly class UnifiedSubscription
         $trialEndsAt = $attributes['trial_ends_at'] ?? null;
         $endsAt = $attributes['ends_at'] ?? null;
         $createdAt = $attributes['created_at'] ?? CarbonImmutable::now();
+        $billing = self::getStripeBilling($subscription);
 
         return new self(
             id: (string) $subscription->getKey(),
@@ -46,7 +49,7 @@ final readonly class UnifiedSubscription
             userId: (string) ($attributes['user_id'] ?? ''),
             type: (string) ($attributes['type'] ?? 'default'),
             planId: (string) ($attributes['stripe_price'] ?? ($attributes['name'] ?? ($attributes['type'] ?? 'default'))),
-            amount: self::getStripeAmount($subscription),
+            amount: $billing['amount'],
             currency: self::normalizeCurrency((string) ($attributes['currency'] ?? config('cashier.gateways.stripe.currency', config('cashier.currency', 'MYR')))),
             quantity: (int) ($attributes['quantity'] ?? 1),
             status: self::normalizeStripeStatus($subscription),
@@ -55,6 +58,8 @@ final readonly class UnifiedSubscription
             nextBillingDate: self::calculateStripeNextBilling($subscription),
             createdAt: CarbonImmutable::parse($createdAt),
             original: $subscription,
+            billingInterval: $billing['interval'],
+            billingIntervalCount: $billing['interval_count'],
         );
     }
 
@@ -81,6 +86,8 @@ final readonly class UnifiedSubscription
             nextBillingDate: $nextBillingAt ? CarbonImmutable::parse($nextBillingAt) : null,
             createdAt: CarbonImmutable::parse($createdAt),
             original: $subscription,
+            billingInterval: is_string($attributes['billing_interval'] ?? null) && $attributes['billing_interval'] !== '' ? $attributes['billing_interval'] : 'month',
+            billingIntervalCount: max(1, (int) ($attributes['billing_interval_count'] ?? 1)),
         );
     }
 
@@ -190,37 +197,95 @@ final readonly class UnifiedSubscription
         return $currency !== '' ? $currency : 'MYR';
     }
 
-    private static function getStripeAmount(Model $subscription): int
+    /**
+     * @return array{amount: int, interval: string, interval_count: int}
+     */
+    private static function getStripeBilling(Model $subscription): array
+    {
+        $items = self::stripeItems($subscription);
+        $amount = 0;
+        $interval = 'month';
+        $intervalCount = 1;
+        $scheduleResolved = false;
+
+        foreach ($items as $item) {
+            if (! is_object($item)) {
+                continue;
+            }
+
+            $priceId = self::stripeItemValue($item, 'stripe_price');
+            $priceId = is_string($priceId) && mb_trim($priceId) !== '' ? mb_trim($priceId) : null;
+            $quantity = self::stripeItemValue($item, 'quantity');
+            $quantity = is_numeric($quantity) ? max(0, (int) $quantity) : 0;
+            $explicitUnitAmount = self::stripeItemValue($item, 'unit_amount');
+
+            if (is_numeric($explicitUnitAmount)) {
+                $amount += max(0, (int) $explicitUnitAmount) * $quantity;
+
+                continue;
+            }
+
+            $price = StripePriceCatalog::resolve($priceId);
+
+            if ($price !== null) {
+                $amount += $price['unit_amount'] * $quantity;
+
+                if (! $scheduleResolved) {
+                    $interval = $price['interval'];
+                    $intervalCount = $price['interval_count'];
+                    $scheduleResolved = true;
+                }
+            }
+        }
+
+        if (! $scheduleResolved) {
+            $subscriptionPrice = $subscription->getAttributes()['stripe_price'] ?? null;
+            $price = is_string($subscriptionPrice) ? StripePriceCatalog::resolve($subscriptionPrice) : null;
+
+            if ($price !== null) {
+                $interval = $price['interval'];
+                $intervalCount = $price['interval_count'];
+            }
+        }
+
+        return [
+            'amount' => $amount,
+            'interval' => $interval,
+            'interval_count' => $intervalCount,
+        ];
+    }
+
+    /**
+     * @return iterable<int, mixed>
+     */
+    private static function stripeItems(Model $subscription): iterable
     {
         if ($subscription->relationLoaded('items')) {
             $items = $subscription->getRelation('items');
 
-            if (! is_iterable($items)) {
-                return 0;
-            }
-
-            $total = 0;
-
-            foreach ($items as $item) {
-                if (is_object($item) && isset($item->stripe_price)) {
-                    $total += (int) (($item->quantity ?? 0) * ($item->unit_amount ?? 0));
-                }
-            }
-
-            return $total;
+            return is_iterable($items) ? $items : [];
         }
 
         if (! method_exists($subscription, 'items')) {
-            return 0;
+            return [];
         }
 
         $items = $subscription->items();
 
         if ($items instanceof Relation) {
-            return (int) $items->get()->sum(static fn (Model $item): int => (int) (($item->quantity ?? 0) * ($item->unit_amount ?? 0)));
+            return $items->get();
         }
 
-        return 0;
+        return [];
+    }
+
+    private static function stripeItemValue(object $item, string $attribute): mixed
+    {
+        if (method_exists($item, 'getAttribute')) {
+            return $item->getAttribute($attribute);
+        }
+
+        return $item->{$attribute} ?? null;
     }
 
     private static function getChipAmount(Model $subscription): int

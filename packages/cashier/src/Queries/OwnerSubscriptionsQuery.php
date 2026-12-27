@@ -12,6 +12,7 @@ use AIArmada\CashierChip\Billing\Cashier as CashierChip;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
+use Laravel\Cashier\Cashier as StripeCashier;
 use Laravel\Cashier\Subscription;
 use Throwable;
 
@@ -75,13 +76,21 @@ final class OwnerSubscriptionsQuery
     /** @return Collection<int, UnifiedSubscription> */
     private function stripe(int $scanLimit, ?Model $selfOnlyActor): Collection
     {
-        $model = new Subscription;
+        $subscriptionModel = StripeCashier::$subscriptionModel;
+
+        if (! class_exists($subscriptionModel) || ! class_exists(Subscription::class) || ! is_subclass_of($subscriptionModel, Model::class)) {
+            return collect();
+        }
+
+        /** @var class-string<Model> $subscriptionModel */
+        $model = new $subscriptionModel;
 
         if (! $model->getConnection()->getSchemaBuilder()->hasTable($model->getTable())) {
             return collect();
         }
 
         try {
+            /** @var Builder<Model> $query */
             $query = OwnerScopedQuery::apply($model->newQuery())
                 ->with('items')
                 ->orderByDesc('created_at')

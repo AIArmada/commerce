@@ -117,7 +117,7 @@ class TestableGateway extends AbstractGateway
         return Mockery::mock(CustomerContract::class);
     }
 
-    public function refund(string $paymentId, ?int $amount = null): mixed
+    public function refund(string $paymentId, ?int $amount = null, ?string $idempotencyKey = null): mixed
     {
         return ['refunded' => true];
     }

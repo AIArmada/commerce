@@ -12,6 +12,7 @@ use AIArmada\Cashier\Support\UnifiedSubscription;
 use AIArmada\CashierChip\Billing\Cashier as CashierChip;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
+use Laravel\Cashier\Cashier as StripeCashier;
 use Laravel\Cashier\Subscription;
 
 final class FindCustomerSubscription
@@ -25,7 +26,14 @@ final class FindCustomerSubscription
         ActionGuard::assertBillableInScope($user);
 
         if ($gateway === 'stripe' && class_exists(Subscription::class)) {
-            $model = new Subscription;
+            $modelClass = StripeCashier::$subscriptionModel;
+
+            if (! class_exists($modelClass) || ! is_subclass_of($modelClass, Model::class)) {
+                return null;
+            }
+
+            /** @var class-string<Model> $modelClass */
+            $model = new $modelClass;
 
             if (! $model->getConnection()->getSchemaBuilder()->hasTable($model->getTable())) {
                 return null;
