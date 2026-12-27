@@ -33,6 +33,7 @@ trait InteractsWithSavedSignalReportState
                     ->label('Saved Report')
                     ->options($options)
                     ->searchable()
+                    ->required()
                     ->preload(),
             ])
             ->fillForm(fn (): array => ['savedReportId' => $this->savedReportId])
@@ -46,6 +47,10 @@ trait InteractsWithSavedSignalReportState
     {
         $this->applySavedReportState(overwrite: true);
         $this->initializeDefaultDateRange();
+
+        if (method_exists($this, 'resetTable')) {
+            $this->resetTable();
+        }
     }
 
     private function applySavedReportState(bool $overwrite): void

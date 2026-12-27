@@ -10,6 +10,7 @@ use AIArmada\CommerceSupport\Support\NullOwnerResolver;
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\SignalGoalResource;
 use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\SignalGoalResource\Pages\CreateSignalGoal;
+use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Resources\SignalGoalResource\Pages\EditSignalGoal;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\ConversionFunnelReport;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\CustomDashboards;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\DataHealth;
@@ -387,6 +388,85 @@ it('builds an active funnel from the shortcut and opens it with its saved defini
     $report->is_active = true;
     config()->set('filament-signals.features.conversion_funnel', false);
     expect(ReportPage::urlForReport($report))->toBeNull();
+});
+
+it('requires a goal on goal funnel steps instead of failing on save', function (): void {
+    $owner = SignalsPanelUser::query()->firstOrFail();
+    app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($owner));
+    $this->actingAs($owner);
+    Filament::setCurrentPanel(Filament::getPanel('signals-test'));
+    Gate::define(SignalPermission::ReportView, static fn (): bool => true);
+    Gate::define('saved-signal-report.create', static fn (): bool => true);
+    Gate::define('saved-signal-report.viewAny', static fn (): bool => true);
+    $property = TrackedProperty::query()->create(['name' => 'Storefront', 'slug' => 'storefront']);
+
+    Livewire::withQueryParams(['type' => 'conversion_funnel', 'property' => $property->id])
+        ->test(CreateSavedSignalReport::class)
+        ->fillForm([
+            'name' => 'Broken funnel',
+            'slug' => 'broken-funnel',
+            'settings.funnel_steps' => [
+                ['label' => 'Start', 'step_type' => 'event', 'event_name' => 'page_view'],
+                ['label' => 'Finish', 'step_type' => 'goal'],
+            ],
+        ])
+        ->call('create')
+        ->assertHasFormErrors();
+
+    expect(SavedSignalReport::query()->forOwner()->where('slug', 'broken-funnel')->exists())->toBeFalse();
+});
+
+it('surfaces invalid goal conditions as form errors instead of failing on save', function (): void {
+    $owner = SignalsPanelUser::query()->firstOrFail();
+    app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($owner));
+    $this->actingAs($owner);
+    Filament::setCurrentPanel(Filament::getPanel('signals-test'));
+    Gate::define(SignalPermission::ReportView, static fn (): bool => true);
+    Gate::define('signal-goal.create', static fn (): bool => true);
+    Gate::define('signal-goal.viewAny', static fn (): bool => true);
+    $property = TrackedProperty::query()->create(['name' => 'Storefront', 'slug' => 'storefront']);
+
+    Livewire::withQueryParams(['property' => $property->id])
+        ->test(CreateSignalGoal::class)
+        ->fillForm([
+            'name' => 'Broken goal',
+            'slug' => 'broken-goal',
+            'event_name' => 'purchase.completed',
+            'conditions' => [
+                ['field' => 'not_a_field', 'operator' => 'equals', 'value' => 'x'],
+            ],
+        ])
+        ->call('create')
+        ->assertHasFormErrors();
+
+    expect(SignalGoal::query()->forOwner()->where('slug', 'broken-goal')->exists())->toBeFalse();
+});
+
+it('keeps the goal slug stable when the goal is renamed on edit', function (): void {
+    $owner = SignalsPanelUser::query()->firstOrFail();
+    app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($owner));
+    $this->actingAs($owner);
+    Filament::setCurrentPanel(Filament::getPanel('signals-test'));
+    Gate::define(SignalPermission::ReportView, static fn (): bool => true);
+    Gate::define('signal-goal.create', static fn (): bool => true);
+    Gate::define('signal-goal.update', static fn (): bool => true);
+    Gate::define('signal-goal.viewAny', static fn (): bool => true);
+    Gate::define('signal-goal.view', static fn (): bool => true);
+    $property = TrackedProperty::query()->create(['name' => 'Storefront', 'slug' => 'storefront']);
+
+    Livewire::withQueryParams(['property' => $property->id])
+        ->test(CreateSignalGoal::class)
+        ->fillForm(['name' => 'Purchase', 'slug' => 'purchase', 'event_name' => 'purchase.completed'])
+        ->call('create')->assertHasNoFormErrors();
+
+    $goal = SignalGoal::query()->forOwner()->where('slug', 'purchase')->sole();
+
+    Livewire::test(EditSignalGoal::class, ['record' => $goal->id])
+        ->fillForm(['name' => 'Purchase Renamed'])
+        ->call('save')->assertHasNoFormErrors();
+
+    expect($goal->refresh()->name)->toBe('Purchase Renamed')
+        ->and($goal->slug)->toBe('purchase');
 });
 
 it('opens every supported saved report in the matching workspace', function (): void {

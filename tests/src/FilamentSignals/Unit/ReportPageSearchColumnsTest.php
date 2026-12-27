@@ -39,13 +39,14 @@ it('uses configured labels and searchable report columns', function (): void {
         ->and($liveTable->getColumn('session.country_code'))->not->toBeNull();
 });
 
-it('searches journey breakdowns by the underlying session columns', function (): void {
+it('routes journey searches through the displayed breakdown value', function (): void {
     $page = app(JourneyReport::class);
     $table = $page->table(Table::make($page));
     $column = $table->getColumn('journey_breakdown_value');
 
     expect($column)->not()->toBeNull()
-        ->and($column?->getSearchColumns(new SignalEvent))->toBe(['entry_path', 'exit_path', 'country', 'device_type', 'browser', 'os', 'utm_source', 'utm_medium', 'utm_campaign']);
+        ->and($column?->isSearchable())->toBeTrue()
+        ->and($column?->getSearchColumns(new SignalEvent))->toBe(['journey_breakdown_value']);
 });
 
 it('allows only absolute HTTP and HTTPS report links', function (): void {

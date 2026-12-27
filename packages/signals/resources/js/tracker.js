@@ -693,8 +693,9 @@
 
   function shouldTrackOncePerSession(rule, marker) {
     var settings = rule.settings && typeof rule.settings === 'object' ? rule.settings : {};
+    var oncePerSession = settings.once_per_session === true || settings.once_per_session === 1 || settings.once_per_session === 'true' || settings.once_per_session === '1';
 
-    if (settings.once_per_session !== true) {
+    if (!oncePerSession) {
       return true;
     }
 

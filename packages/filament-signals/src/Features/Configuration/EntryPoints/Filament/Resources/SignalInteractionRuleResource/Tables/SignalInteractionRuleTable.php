@@ -85,7 +85,8 @@ final class SignalInteractionRuleTable
             ->paginated([10])
             ->filters([
                 TernaryFilter::make('is_active')
-                    ->label('Active'),
+                    ->label('Active')
+                    ->placeholder('All'),
                 SelectFilter::make('trigger_type')
                     ->label('Interaction type')
                     ->options([

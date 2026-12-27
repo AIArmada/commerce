@@ -6,6 +6,7 @@ namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages
 
 use AIArmada\CommerceSupport\Authorization\FilamentGate;
 use AIArmada\FilamentSignals\Features\Reporting\Support\DashboardScope;
+use AIArmada\FilamentSignals\Features\Reporting\Support\SignalsReportStateSanitizer;
 use AIArmada\FilamentSignals\Platform\SignalsNavigation;
 use AIArmada\Signals\Authorization\SignalPermission;
 use AIArmada\Signals\Features\Ingestion\Api\IngestionHealthRead;
@@ -30,6 +31,22 @@ final class DataHealth extends Page
 
     #[Url]
     public string $trackedPropertyId = '';
+
+    public function mount(): void
+    {
+        $this->sanitizeTrackedPropertyId();
+    }
+
+    public function updatedTrackedPropertyId(): void
+    {
+        $this->sanitizeTrackedPropertyId();
+    }
+
+    private function sanitizeTrackedPropertyId(): void
+    {
+        $this->trackedPropertyId = app(SignalsReportStateSanitizer::class)
+            ->sanitizeTrackedPropertyId($this->trackedPropertyId);
+    }
 
     public static function canAccess(): bool
     {

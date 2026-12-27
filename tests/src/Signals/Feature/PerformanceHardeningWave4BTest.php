@@ -536,7 +536,7 @@ it('memoizes report configuration reads within the request', function (): void {
         ->and(count($segmentQueries))->toBe(1);
 });
 
-it('serves a warm dashboard summary without database queries', function (): void {
+it('serves a warm dashboard telemetry summary while keeping alert counts current', function (): void {
     $property = w4bProperty('w4b-dashboard-warm');
     $connection = DB::connection();
     $transactions = new ReflectionProperty($connection, 'transactions');
@@ -548,11 +548,19 @@ it('serves a warm dashboard summary without database queries', function (): void
         $dashboard->summary($property->id);
         DB::enableQueryLog();
         DB::flushQueryLog();
-        $dashboard->summary($property->id);
-        $queries = DB::getQueryLog();
+        $summary = $dashboard->summary($property->id);
+        $queries = array_column(DB::getQueryLog(), 'query');
         DB::disableQueryLog();
 
-        expect($queries)->toBe([]);
+        $telemetryQueries = array_filter($queries, static fn (string $sql): bool => str_contains($sql, 'signal_daily_metrics'));
+        $alertQueries = array_values(array_filter(
+            $queries,
+            static fn (string $sql): bool => str_contains($sql, 'signal_alert_rules') && str_contains($sql, 'signal_alert_logs'),
+        ));
+
+        expect($telemetryQueries)->toBe([])
+            ->and($alertQueries)->toHaveCount(1)
+            ->and($summary)->toHaveKeys(['active_alert_rules', 'unread_alerts']);
     } finally {
         DB::disableQueryLog();
         $transactions->setValue($connection, $original);

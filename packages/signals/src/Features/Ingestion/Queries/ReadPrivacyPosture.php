@@ -41,6 +41,12 @@ final readonly class ReadPrivacyPosture implements PrivacyPostureRead
             $warnings[] = 'Cookie identifiers are active under anonymous analytics policy; consider ephemeral_hash or stateless.';
         }
 
+        if ((bool) config('signals.integrations.browser.enabled', false)
+            && $resolved->policyFor(SignalPurpose::Analytics) === PurposePolicy::Required
+            && ! (bool) config('signals.integrations.browser.consent.enabled', false)) {
+            $warnings[] = 'Browser integration is enabled, but analytics requires a live consent grant and the built-in consent preference route is disabled; anonymous visitors will not receive tracker markup until a grant is configured server-side or the analytics purpose policy is relaxed.';
+        }
+
         if ($ipMode === IpTreatmentMode::Raw) {
             $warnings[] = 'Raw IP tracking mode is enabled; IP addresses are stored without truncation or hashing.';
         }

@@ -28,7 +28,8 @@ final class PendingSignalAlertsWidget extends BaseWidget
 
     public static function canView(): bool
     {
-        return SignalAlertLogResource::canViewAny();
+        return (bool) config('filament-signals.features.alert_logs', true)
+            && SignalAlertLogResource::canViewAny();
     }
 
     public function table(Table $table): Table

@@ -49,7 +49,8 @@ final class TrackedPropertyTable
             ])
             ->defaultSort('created_at', 'desc')
             ->filters([
-                TernaryFilter::make('is_active'),
+                TernaryFilter::make('is_active')
+                    ->placeholder('All'),
             ])
             ->actions([
                 EditAction::make(),

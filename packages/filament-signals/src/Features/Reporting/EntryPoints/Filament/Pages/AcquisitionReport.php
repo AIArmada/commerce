@@ -8,6 +8,7 @@ use AIArmada\FilamentSignals\Platform\SignalsNavigation;
 use AIArmada\Signals\Features\Ingestion\Api\AcquisitionReportRead;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Reporting\Api\ReportConfiguration;
 use AIArmada\Signals\Support\SavedSignalReportDefinition;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -39,6 +40,52 @@ final class AcquisitionReport extends ReportPage implements HasTable
     protected static ?string $slug = 'signals/acquisition';
 
     protected string $view = 'filament-signals::pages.acquisition-report';
+
+    public function mount(): void
+    {
+        parent::mount();
+
+        $this->sanitizeAttributionModel();
+    }
+
+    public function updatedAttributionModel(): void
+    {
+        $this->sanitizeAttributionModel();
+        $this->refreshSignalsTable();
+    }
+
+    private function sanitizeAttributionModel(): void
+    {
+        if ($this->attributionModel !== '' && ! array_key_exists($this->attributionModel, SavedSignalReportDefinition::attributionModelOptions())) {
+            $this->attributionModel = '';
+        }
+    }
+
+    public function getSubheading(): string
+    {
+        return parent::getSubheading() . ' · ' . $this->attributionModelLabel();
+    }
+
+    public function attributionModelLabel(): string
+    {
+        $model = $this->attributionModel;
+
+        if ($model === '' && $this->savedReportId !== '') {
+            $savedReport = app(ReportConfiguration::class)->savedReport('acquisition', $this->savedReportId);
+            $model = SavedSignalReportDefinition::attributionModel($savedReport?->settings);
+        }
+
+        $options = SavedSignalReportDefinition::attributionModelOptions();
+
+        return ($options[$model !== '' ? $model : SavedSignalReportDefinition::ATTRIBUTION_MODEL_EVENT] ?? 'Event Touch') . ' attribution';
+    }
+
+    private function selectAttributionModel(string $model): void
+    {
+        abort_unless(static::canAccess(), 403);
+        $this->attributionModel = $model;
+        $this->refreshSignalsTable();
+    }
 
     public static function savedReportType(): string
     {
@@ -147,8 +194,10 @@ final class AcquisitionReport extends ReportPage implements HasTable
                         ? $query->whereDoesntHave('session', fn (Builder $q): Builder => $q->whereNotNull('identified_as_bot_at'))
                         : $query),
             ])
-            ->emptyStateHeading('No acquisition data recorded yet')
-            ->emptyStateDescription('Source, campaign, medium, and referrer data will appear here once traffic events are being collected.');
+            ->emptyStateHeading(fn (): string => filled($this->tableSearch) ? 'No acquisition rows match this search' : 'No acquisition data recorded yet')
+            ->emptyStateDescription(fn (): string => filled($this->tableSearch)
+                ? 'Try a different source, campaign, medium, or referrer value.'
+                : 'Source, campaign, medium, and referrer data will appear here once traffic events are being collected.');
     }
 
     private function formatCredit(mixed $state): string
@@ -164,31 +213,31 @@ final class AcquisitionReport extends ReportPage implements HasTable
                 Action::make('eventTouch')
                     ->label('Event Touch')
                     ->outlined()
-                    ->action(fn (): string => $this->attributionModel = SavedSignalReportDefinition::ATTRIBUTION_MODEL_EVENT),
+                    ->action(fn () => $this->selectAttributionModel(SavedSignalReportDefinition::ATTRIBUTION_MODEL_EVENT)),
                 Action::make('firstTouch')
                     ->label('First Touch')
                     ->outlined()
-                    ->action(fn (): string => $this->attributionModel = SavedSignalReportDefinition::ATTRIBUTION_MODEL_FIRST_TOUCH),
+                    ->action(fn () => $this->selectAttributionModel(SavedSignalReportDefinition::ATTRIBUTION_MODEL_FIRST_TOUCH)),
                 Action::make('lastTouch')
                     ->label('Last Touch')
                     ->outlined()
-                    ->action(fn (): string => $this->attributionModel = SavedSignalReportDefinition::ATTRIBUTION_MODEL_LAST_TOUCH),
+                    ->action(fn () => $this->selectAttributionModel(SavedSignalReportDefinition::ATTRIBUTION_MODEL_LAST_TOUCH)),
                 Action::make('lastNonDirect')
                     ->label('Last Non-Direct Touch')
                     ->outlined()
-                    ->action(fn (): string => $this->attributionModel = SavedSignalReportDefinition::ATTRIBUTION_MODEL_LAST_NON_DIRECT),
+                    ->action(fn () => $this->selectAttributionModel(SavedSignalReportDefinition::ATTRIBUTION_MODEL_LAST_NON_DIRECT)),
                 Action::make('linear')
                     ->label('Linear')
                     ->outlined()
-                    ->action(fn (): string => $this->attributionModel = SavedSignalReportDefinition::ATTRIBUTION_MODEL_LINEAR),
+                    ->action(fn () => $this->selectAttributionModel(SavedSignalReportDefinition::ATTRIBUTION_MODEL_LINEAR)),
                 Action::make('timeDecay')
                     ->label('Time Decay')
                     ->outlined()
-                    ->action(fn (): string => $this->attributionModel = SavedSignalReportDefinition::ATTRIBUTION_MODEL_TIME_DECAY),
+                    ->action(fn () => $this->selectAttributionModel(SavedSignalReportDefinition::ATTRIBUTION_MODEL_TIME_DECAY)),
                 Action::make('positionBased')
                     ->label('Position Based')
                     ->outlined()
-                    ->action(fn (): string => $this->attributionModel = SavedSignalReportDefinition::ATTRIBUTION_MODEL_POSITION),
+                    ->action(fn () => $this->selectAttributionModel(SavedSignalReportDefinition::ATTRIBUTION_MODEL_POSITION)),
             ])->label('Attribution')->button()->outlined(),
         ];
     }

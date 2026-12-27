@@ -6,11 +6,14 @@ namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Resou
 
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\ReportPage;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Resources\SavedSignalReportResource;
+use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Resources\SavedSignalReportResource\Schemas\SavedSignalReportForm;
 use AIArmada\FilamentSignals\Features\Reporting\Support\SavedSignalReportMutationGuard;
 use AIArmada\Signals\Features\Reporting\Api\SavedReportAdministration;
 use AIArmada\Signals\Features\Reporting\Models\SavedSignalReport;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 
 final class CreateSavedSignalReport extends CreateRecord
 {
@@ -23,7 +26,17 @@ final class CreateSavedSignalReport extends CreateRecord
 
     protected function handleRecordCreation(array $data): Model
     {
-        $id = app(SavedReportAdministration::class)->create($data);
+        try {
+            $id = app(SavedReportAdministration::class)->create($data);
+        } catch (InvalidArgumentException $exception) {
+            $field = str_contains(mb_strtolower($exception->getMessage()), 'filter')
+                ? 'filters'
+                : SavedSignalReportForm::settingsErrorKey($data['report_type'] ?? null);
+
+            throw ValidationException::withMessages([
+                'data.' . $field => $exception->getMessage(),
+            ]);
+        }
 
         return SavedSignalReport::query()->findOrFail($id);
     }

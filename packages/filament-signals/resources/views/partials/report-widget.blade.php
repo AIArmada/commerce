@@ -11,6 +11,16 @@
                 @php($dimensions = $row['dimensions'])
                 @php($metric = $dimensions['metric'])
                 @php($group = array_diff_key($dimensions, array_flip(['metric', 'tracked_property_id', 'event', 'optional', 'currency'])))
+                @if (isset($group['category'], $group['name']))
+                    @php($categoryLabel = match ($group['category']) {
+                        'device_type' => 'Device type',
+                        'browser' => 'Browser',
+                        'os' => 'Operating system',
+                        'device_brand' => 'Device brand',
+                        default => ucfirst(str_replace('_', ' ', (string) $group['category'])),
+                    })
+                    @php($group = ['category' => $categoryLabel . ': ' . $group['name']])
+                @endif
                 @if (isset($dimensions['tracked_property_id']) && $widget['property_id'] === null)
                     @php($group = ['property' => $this->propertyLabels[$dimensions['tracked_property_id']] ?? 'Unavailable property', ...$group])
                 @endif
@@ -25,8 +35,16 @@
                 @endif
                 @php($previousGroup = $group)
                 <div class="flex justify-between text-sm">
-                    <span>{{ ucfirst(str_replace('_', ' ', $metric)) }}</span>
-                    <strong class="tabular-nums">{{ $dimensions['currency'] ?? '' }} {{ $row['value'] === null ? '—' : $row['value'] . (str_contains($metric, 'rate') ? '%' : '') }}</strong>
+                    <span>{{ $metric === 'revenue_minor' ? $this->monetaryValueLabel() : ucfirst(str_replace('_', ' ', $metric)) }}</span>
+                    @if ($metric === 'revenue_minor')
+                        <strong class="tabular-nums">{{ $row['value'] === null ? '—' : $this->formatMoney((int) $row['value'], $dimensions['currency'] ?? null) }}</strong>
+                    @elseif ($metric === 'average_duration_seconds')
+                        <strong class="tabular-nums">{{ $row['value'] === null ? '—' : $this->formatAggregateNumber($row['value']) . 's' }}</strong>
+                    @elseif (str_contains($metric, 'rate'))
+                        <strong class="tabular-nums">{{ $row['value'] === null ? '—' : number_format((float) $row['value'], 2) . '%' }}</strong>
+                    @else
+                        <strong class="tabular-nums">{{ $dimensions['currency'] ?? '' }} {{ $row['value'] === null ? '—' : $this->formatAggregateNumber($row['value']) }}</strong>
+                    @endif
                 </div>
                 @if ($metric === 'rate_from_start' && $row['value'] !== null)
                     <progress aria-label="Rate from start at {{ $dimensions['stage'] }}" max="100" value="{{ $row['value'] }}"></progress>

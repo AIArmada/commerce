@@ -6,6 +6,7 @@ namespace AIArmada\FilamentSignals\Features\Alerts\EntryPoints\Filament\Resource
 
 use AIArmada\CommerceSupport\Support\OwnerUniqueRule;
 use AIArmada\FilamentSignals\Platform\SignalFormOptionLists;
+use AIArmada\FilamentSignals\Platform\SlugAutofill;
 use AIArmada\Signals\Features\Alerts\Models\SignalAlertRule;
 use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
 use Filament\Forms;
@@ -13,7 +14,6 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Unique;
 
 final class SignalAlertRuleForm
@@ -27,7 +27,9 @@ final class SignalAlertRuleForm
                         ->required()
                         ->maxLength(255)
                         ->live(onBlur: true)
-                        ->afterStateUpdated(fn (Set $set, ?string $state) => $set('slug', $state ? Str::slug($state) : '')),
+                        ->afterStateUpdated(function (Set $set, ?string $state, mixed $record = null): void {
+                            SlugAutofill::onCreate($set, $state, $record);
+                        }),
 
                     Forms\Components\TextInput::make('slug')
                         ->required()
@@ -90,6 +92,7 @@ final class SignalAlertRuleForm
                         ->maxValue(24)
                         ->default(6)
                         ->visible(fn (Get $get): bool => $get('event_filters.comparison_mode') !== 'threshold')
+                        ->required(fn (Get $get): bool => $get('event_filters.comparison_mode') !== 'threshold')
                         ->helperText('Each previous window has the same duration as the current window.'),
 
                     Forms\Components\Select::make('operator')
@@ -111,6 +114,10 @@ final class SignalAlertRuleForm
 
                     Forms\Components\TextInput::make('timeframe_minutes')
                         ->numeric()
+                        ->integer()
+                        ->minValue(1)
+                        ->maxValue(fn (Get $get): ?int => $get('event_filters.comparison_mode') === 'threshold' ? null : 1440)
+                        ->helperText(fn (Get $get): ?string => $get('event_filters.comparison_mode') === 'threshold' ? null : 'Comparison modes support a timeframe of at most 1440 minutes.')
                         ->default(60)
                         ->required(),
 
@@ -156,6 +163,7 @@ final class SignalAlertRuleForm
 
                     Forms\Components\Repeater::make('event_filters.properties')
                         ->label('Property conditions')
+                        ->defaultItems(0)
                         ->schema([
                             Forms\Components\TextInput::make('key')
                                 ->required()
@@ -191,6 +199,7 @@ final class SignalAlertRuleForm
                             'slack' => 'Slack',
                         ])
                         ->columns(4)
+                        ->columnSpanFull()
                         ->default(['database']),
 
                     Forms\Components\TagsInput::make('destination_keys')
@@ -199,6 +208,7 @@ final class SignalAlertRuleForm
 
                     Forms\Components\Repeater::make('inline_destinations')
                         ->label('Inline destinations')
+                        ->defaultItems(0)
                         ->schema([
                             Forms\Components\Select::make('channel')
                                 ->options([
@@ -217,6 +227,21 @@ final class SignalAlertRuleForm
                 ])
                 ->columns(2),
         ]);
+    }
+
+    public static function errorFieldFor(string $message): string
+    {
+        $message = mb_strtolower($message);
+
+        return match (true) {
+            str_contains($message, 'destination') => 'destination_keys',
+            str_contains($message, 'comparison mode') => 'event_filters.comparison_mode',
+            str_contains($message, 'baseline') || str_contains($message, 'z-score') => 'event_filters.baseline_windows',
+            str_contains($message, 'timeframe') || str_contains($message, 'comparison window') => 'timeframe_minutes',
+            str_contains($message, 'currency') || str_contains($message, 'revenue') => 'event_filters.currency',
+            str_contains($message, 'property') => 'tracked_property_id',
+            default => 'metric_key',
+        };
     }
 
     private static function isGlobalRevenueRule(Get $get): bool

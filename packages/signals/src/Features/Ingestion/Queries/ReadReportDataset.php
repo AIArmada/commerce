@@ -119,7 +119,8 @@ final readonly class ReadReportDataset implements ReportDatasetRead
                 break;
             case 'page_view':
                 $pages = app(PageViewReportService::class);
-                $table = $pages->getTableQuery($query->segmentId, $query->propertyId, CarbonImmutable::parse($query->from), CarbonImmutable::parse($query->until));
+                $table = $pages->getTableQuery($query->segmentId, $query->propertyId, CarbonImmutable::parse($query->from), CarbonImmutable::parse($query->until))
+                    ->whereDoesntHave('session', fn (Builder $sessions): Builder => $sessions->whereNotNull('identified_as_bot_at'));
                 yield from $this->groups($table->orderByDesc('views')->orderBy('page_path'), ['tracked_property_id', 'page_path'], ['views', 'visitors'], $limit, $export);
 
                 break;

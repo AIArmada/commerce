@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages;
 
+use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\FilamentSignals\Platform\SignalsNavigation;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use BackedEnum;
@@ -66,7 +67,11 @@ final class PageViewsReport extends ReportPage implements HasTable
                     ->toggleable(),
                 TextColumn::make('page_path')
                     ->label('Path')
-                    ->weight('medium'),
+                    ->weight('medium')
+                    ->searchable(query: fn (Builder $query, string $search): Builder => $query->whereRaw(
+                        "COALESCE(path, '/') ILIKE ? " . LikeSearch::escapeClause(),
+                        [LikeSearch::contains($search)],
+                    )),
                 TextColumn::make('page_url')
                     ->label('URL')
                     ->limit(60)
@@ -97,8 +102,10 @@ final class PageViewsReport extends ReportPage implements HasTable
                         ? $query->whereDoesntHave('session', fn (Builder $q): Builder => $q->whereNotNull('identified_as_bot_at'))
                         : $query),
             ])
-            ->emptyStateHeading('No page views recorded yet')
-            ->emptyStateDescription('Pageview data will appear here once the tracker starts sending events.');
+            ->emptyStateHeading(fn (): string => filled($this->tableSearch) ? 'No page views match this search' : 'No page views recorded yet')
+            ->emptyStateDescription(fn (): string => filled($this->tableSearch)
+                ? 'Try a different path or adjust the property, dates, or bot filter.'
+                : 'Pageview data will appear here once the tracker starts sending events.');
     }
 
     private function parseFilterDate(mixed $value): ?CarbonImmutable

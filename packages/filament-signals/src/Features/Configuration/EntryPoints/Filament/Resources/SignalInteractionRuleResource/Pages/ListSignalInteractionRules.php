@@ -20,7 +20,9 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
+use Illuminate\Auth\Access\AuthorizationException;
 use InvalidArgumentException;
+use RuntimeException;
 use Throwable;
 
 final class ListSignalInteractionRules extends ListRecords
@@ -101,6 +103,15 @@ final class ListSignalInteractionRules extends ListRecords
 
                     try {
                         $trackedPropertyId = $this->resolveTrackedPropertyId($meta['tracked_property_id'] ?? null);
+                    } catch (InvalidArgumentException | AuthorizationException | RuntimeException) {
+                        app(ScanPreviewStore::class)->forget();
+
+                        Notification::make()
+                            ->title('The selected website or app is no longer available')
+                            ->danger()
+                            ->send();
+
+                        return;
                     } catch (Throwable $exception) {
                         report($exception);
                         app(ScanPreviewStore::class)->forget();
@@ -249,6 +260,14 @@ final class ListSignalInteractionRules extends ListRecords
                                 maxCandidates: $maxCandidates,
                             );
                         }
+                    } catch (InvalidArgumentException | AuthorizationException | RuntimeException) {
+                        Notification::make()
+                            ->title('Unable to scan candidates')
+                            ->body('Please ensure the selected source is reachable and the scan inputs are valid.')
+                            ->danger()
+                            ->send();
+
+                        return;
                     } catch (Throwable $exception) {
                         report($exception);
 
@@ -401,6 +420,14 @@ final class ListSignalInteractionRules extends ListRecords
                             maxCandidates: max(1, (int) ($data['max_candidates'] ?? 25)),
                             sourcePaths: $scanner->defaultSourcePaths(),
                         );
+                    } catch (InvalidArgumentException | AuthorizationException | RuntimeException) {
+                        Notification::make()
+                            ->title('Unable to rescan route')
+                            ->body('Please verify route path and local source availability.')
+                            ->danger()
+                            ->send();
+
+                        return;
                     } catch (Throwable $exception) {
                         report($exception);
 

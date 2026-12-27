@@ -13,13 +13,21 @@ use AIArmada\Signals\Features\Ingestion\Api\SubjectExplorerRead;
 use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
 use AIArmada\Signals\Features\Reporting\Api\SegmentOptions;
 use Filament\Pages\Page;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 
 abstract class SubjectExplorerPage extends Page
 {
-    use InteractsWithSignalsDateRange;
+    use InteractsWithSignalsDateRange {
+        updatedTrackedPropertyId as protected sanitizeTrackedPropertyFilter;
+        updatedSignalSegmentId as protected sanitizeSegmentFilter;
+        updatedDateFrom as protected sanitizeDateFromFilter;
+        updatedDateTo as protected sanitizeDateToFilter;
+    }
 
     protected static ?string $navigationParentItem = SignalsNavigation::AUDIENCE;
 
@@ -60,6 +68,53 @@ abstract class SubjectExplorerPage extends Page
     public function mount(): void
     {
         $this->initializeDefaultDateRange();
+        $this->sanitizeVisitorId();
+    }
+
+    public function updatedTrackedPropertyId(): void
+    {
+        $this->sanitizeTrackedPropertyFilter();
+        $this->resetExplorerScope();
+    }
+
+    public function updatedSignalSegmentId(): void
+    {
+        $this->sanitizeSegmentFilter();
+        $this->resetExplorerScope();
+    }
+
+    public function updatedDateFrom(): void
+    {
+        $this->sanitizeDateFromFilter();
+        $this->resetExplorerScope();
+    }
+
+    public function updatedDateTo(): void
+    {
+        $this->sanitizeDateToFilter();
+        $this->resetExplorerScope();
+    }
+
+    public function updatedVisitorId(): void
+    {
+        $this->sanitizeVisitorId();
+        $this->resetExplorerScope();
+    }
+
+    private function sanitizeVisitorId(): void
+    {
+        if ($this->visitorId !== '' && ! Str::isUuid($this->visitorId)) {
+            $this->visitorId = '';
+        }
+    }
+
+    private function resetExplorerScope(): void
+    {
+        $this->listCursor = null;
+        $this->cursorScope = '';
+        $this->timelineCursor = null;
+        $this->selectedActor = '';
+        $this->selectedScope = '';
     }
 
     public static function canAccess(): bool
@@ -93,12 +148,20 @@ abstract class SubjectExplorerPage extends Page
             return ['rows' => [], 'next' => null];
         }
 
-        return app(SubjectExplorerRead::class)->page(
-            $this->scope(),
-            static::kind(),
-            static::kind() === 'session' && $this->visitorId !== '' ? $this->visitorId : null,
-            $this->cursorScope === $this->scopeKey() ? $this->listCursor : null,
-        );
+        $visitorId = static::kind() === 'session' && $this->visitorId !== '' && Str::isUuid($this->visitorId)
+            ? $this->visitorId
+            : null;
+
+        try {
+            return app(SubjectExplorerRead::class)->page(
+                $this->scope(),
+                static::kind(),
+                $visitorId,
+                $this->cursorScope === $this->scopeKey() ? $this->listCursor : null,
+            );
+        } catch (InvalidArgumentException | ModelNotFoundException | AuthorizationException) {
+            return ['rows' => [], 'next' => null];
+        }
     }
 
     /** @return array{rows: list<array<string, mixed>>, next: string|null} */
@@ -110,7 +173,11 @@ abstract class SubjectExplorerPage extends Page
             return ['rows' => [], 'next' => null];
         }
 
-        return app(SubjectExplorerRead::class)->timeline($this->scope(), static::kind(), $this->selectedActor, $this->timelineCursor);
+        try {
+            return app(SubjectExplorerRead::class)->timeline($this->scope(), static::kind(), $this->selectedActor, $this->timelineCursor);
+        } catch (InvalidArgumentException | ModelNotFoundException | AuthorizationException) {
+            return ['rows' => [], 'next' => null];
+        }
     }
 
     public function openTimeline(string $id): void
@@ -135,6 +202,7 @@ abstract class SubjectExplorerPage extends Page
     {
         abort_unless(static::canAccess(), 403);
         $this->listCursor = null;
+        $this->cursorScope = '';
     }
 
     public function nextTimeline(): void

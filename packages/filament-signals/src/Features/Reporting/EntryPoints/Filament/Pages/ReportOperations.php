@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages;
 
 use AIArmada\CommerceSupport\Authorization\FilamentGate;
+use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\Concerns\FormatsSignalsReportValues;
 use AIArmada\FilamentSignals\Features\Reporting\Support\ReportOperationsAccess;
 use AIArmada\FilamentSignals\Features\Reporting\Support\SignalsReportStateSanitizer;
 use AIArmada\FilamentSignals\Platform\SignalsNavigation;
@@ -29,6 +30,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class ReportOperations extends Page
 {
+    use FormatsSignalsReportValues;
+
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-arrow-down-tray';
 
     protected static ?string $navigationParentItem = SignalsNavigation::OPERATIONS;
@@ -100,14 +103,24 @@ final class ReportOperations extends Page
                 }),
             Action::make('scheduleReport')->label('Schedule saved report')
                 ->modalDescription('Each run uses the saved report settings and the previous complete day or week in the property’s time zone.')
+                ->modalSubmitActionLabel('Schedule report')
                 ->visible(fn (): bool => $this->canSchedule())
-                ->schema(fn (array $arguments): array => [
-                    $this->reportPicker($arguments['report'] ?? null),
-                    Select::make('cadence')->options(['daily' => 'Daily', 'weekly' => 'Weekly'])->default('daily')->required(),
-                    Select::make('format')->options(['csv' => 'CSV', 'json' => 'JSON'])->default('csv')->required(),
-                    Select::make('channel')->label('Optional notification channel')->options(fn (): array => $this->channelOptions()),
-                    TextInput::make('destination')->label('Named notification destination')->maxLength(64)->helperText('Use an authorized, configured destination key. Leave channel and destination empty for in-panel download only.'),
-                ])
+                ->schema(function (array $arguments): array {
+                    $schema = [
+                        $this->reportPicker($arguments['report'] ?? null),
+                        Select::make('cadence')->options(['daily' => 'Daily', 'weekly' => 'Weekly'])->default('daily')->required(),
+                        Select::make('format')->options(['csv' => 'CSV', 'json' => 'JSON'])->default('csv')->required(),
+                    ];
+
+                    $channels = $this->channelOptions();
+
+                    if ($channels !== []) {
+                        $schema[] = Select::make('channel')->label('Optional notification channel')->options($channels);
+                        $schema[] = TextInput::make('destination')->label('Named notification destination')->maxLength(64)->helperText('Use an authorized, configured destination key. Leave channel and destination empty for in-panel download only.');
+                    }
+
+                    return $schema;
+                })
                 ->action(function (array $data): void {
                     abort_unless($this->canSchedule(), 403);
                     $requester = ReportOperationsAccess::authorize(schedule: true);
@@ -158,10 +171,16 @@ final class ReportOperations extends Page
             return [];
         }
 
-        return array_filter(['email' => 'Email', 'slack' => 'Slack', 'webhook' => 'Webhook'], static function (string $channel) use ($requester): bool {
+        $configured = config('signals.reporting.notifications.destinations', []);
+        $configured = is_array($configured) ? $configured : [];
+
+        return array_filter(['email' => 'Email', 'slack' => 'Slack', 'webhook' => 'Webhook'], static function (string $channel) use ($requester, $configured): bool {
             $permission = SignalPermission::forChannel($channel);
 
-            return $permission !== null && FilamentGate::allowsFor($requester, $permission);
+            return $permission !== null
+                && FilamentGate::allowsFor($requester, $permission)
+                && is_array($configured[$channel] ?? null)
+                && $configured[$channel] !== [];
         }, ARRAY_FILTER_USE_KEY);
     }
 

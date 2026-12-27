@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages;
 
 use AIArmada\CommerceSupport\Authorization\FilamentGate;
+use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\Concerns\FormatsSignalsReportValues;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\Concerns\InteractsWithSignalsDateRange;
 use AIArmada\FilamentSignals\Platform\SignalsNavigation;
 use AIArmada\Signals\Authorization\SignalPermission;
@@ -19,15 +20,22 @@ use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Component;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Str;
+use InvalidArgumentException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Url;
 
 /** @property-read array<string, string> $propertyLabels */
 final class CustomDashboards extends Page
 {
+    use FormatsSignalsReportValues;
     use InteractsWithSignalsDateRange;
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedChartBar;
@@ -60,6 +68,29 @@ final class CustomDashboards extends Page
     public function mount(): void
     {
         $this->initializeDefaultDateRange();
+        $this->sanitizeDashboardId();
+    }
+
+    public function updatedDashboardId(): void
+    {
+        $this->sanitizeDashboardId();
+    }
+
+    private function sanitizeDashboardId(): void
+    {
+        if ($this->dashboardId === '') {
+            return;
+        }
+
+        try {
+            if (! Str::isUuid($this->dashboardId)) {
+                throw new InvalidArgumentException('Invalid dashboard identifier.');
+            }
+
+            app(DashboardLayoutRead::class)->layout($this->dashboardId);
+        } catch (InvalidArgumentException | ModelNotFoundException | AuthorizationException) {
+            $this->dashboardId = '';
+        }
     }
 
     public static function canAccess(): bool
@@ -95,8 +126,17 @@ final class CustomDashboards extends Page
                 ->fillForm(['dashboard_id' => $this->dashboardId])
                 ->action(function (array $data): void {
                     abort_unless(static::canAccess(), 403);
-                    app(DashboardLayoutRead::class)->layout((string) $data['dashboard_id']);
-                    $this->dashboardId = (string) $data['dashboard_id'];
+                    $dashboardId = (string) $data['dashboard_id'];
+
+                    try {
+                        app(DashboardLayoutRead::class)->layout($dashboardId);
+                    } catch (InvalidArgumentException | ModelNotFoundException | AuthorizationException) {
+                        Notification::make()->title('The selected dashboard is unavailable.')->danger()->send();
+
+                        return;
+                    }
+
+                    $this->dashboardId = $dashboardId;
                 }),
             Action::make('createDashboard')->label('Create dashboard')
                 ->visible(fn (): bool => $this->canManage())
@@ -105,13 +145,26 @@ final class CustomDashboards extends Page
             Action::make('editDashboard')->label('Edit layout')
                 ->visible(fn (): bool => $this->dashboardId !== '' && $this->canManage())
                 ->schema($this->layoutFields())
-                ->fillForm(fn (): array => $this->dashboardId === '' ? [] : app(DashboardLayoutRead::class)->layout($this->dashboardId))
+                ->fillForm(function (): array {
+                    try {
+                        return $this->dashboardId === '' ? [] : app(DashboardLayoutRead::class)->layout($this->dashboardId);
+                    } catch (InvalidArgumentException | ModelNotFoundException | AuthorizationException) {
+                        return [];
+                    }
+                })
                 ->action(fn (array $data) => $this->saveLayout($this->dashboardId, $data)),
             Action::make('deleteDashboard')->label('Delete dashboard')->color('danger')->requiresConfirmation()
                 ->visible(fn (): bool => $this->dashboardId !== '' && $this->canManage())
                 ->action(function (): void {
                     abort_unless($this->canManage(), 403);
-                    app(DashboardLayoutAdministration::class)->delete($this->dashboardId);
+
+                    try {
+                        app(DashboardLayoutAdministration::class)->delete($this->dashboardId);
+                        Notification::make()->title('Dashboard deleted.')->success()->send();
+                    } catch (InvalidArgumentException | ModelNotFoundException | AuthorizationException) {
+                        Notification::make()->title('The dashboard is already unavailable.')->danger()->send();
+                    }
+
                     $this->dashboardId = '';
                 }),
         ];
@@ -122,7 +175,15 @@ final class CustomDashboards extends Page
     {
         abort_unless(static::canAccess(), 403);
 
-        return $this->dashboardId === '' ? [] : app(DashboardLayoutRead::class)->render($this->dashboardId, $this->dateFrom, $this->dateTo, $this->trackedPropertyId ?: null, $this->signalSegmentId ?: null);
+        if ($this->dashboardId === '') {
+            return [];
+        }
+
+        try {
+            return app(DashboardLayoutRead::class)->render($this->dashboardId, $this->dateFrom, $this->dateTo, $this->trackedPropertyId ?: null, $this->signalSegmentId ?: null);
+        } catch (InvalidArgumentException | ModelNotFoundException | AuthorizationException) {
+            return [];
+        }
     }
 
     private function canManage(): bool
@@ -134,7 +195,12 @@ final class CustomDashboards extends Page
     private function saveLayout(?string $id, array $data): void
     {
         abort_unless($this->canManage(), 403);
-        $this->dashboardId = app(DashboardLayoutAdministration::class)->save($id, (string) $data['name'], array_values($data['widgets']));
+
+        try {
+            $this->dashboardId = app(DashboardLayoutAdministration::class)->save($id, (string) $data['name'], array_values($data['widgets']));
+        } catch (InvalidArgumentException | ModelNotFoundException | AuthorizationException $exception) {
+            Notification::make()->title('The dashboard could not be saved.')->body($exception->getMessage())->danger()->send();
+        }
     }
 
     /** @return list<Component> */
@@ -143,7 +209,16 @@ final class CustomDashboards extends Page
         return [
             TextInput::make('name')->required()->maxLength(100),
             Repeater::make('widgets')->minItems(1)->maxItems(12)->required()->schema([
-                Select::make('report_id')->label('Saved report')->helperText('Choose an active report. The dashboard sets its date range.')->options(app(ReportConfiguration::class)->savedReportOptions())->searchable()->required(),
+                Select::make('report_id')->label('Saved report')->helperText('Choose an active report. The dashboard sets its date range.')->options(function (Get $get): array {
+                    $options = app(ReportConfiguration::class)->savedReportOptions();
+                    $current = $get('report_id');
+
+                    if (is_string($current) && $current !== '' && ! array_key_exists($current, $options)) {
+                        $options[$current] = 'Unavailable or inactive saved report';
+                    }
+
+                    return $options;
+                })->searchable()->required(),
                 Select::make('width')->options(['1' => 'Half width', '2' => 'Full width'])->default('1')->required(),
                 Toggle::make('compare')->label('Compare previous period')->default(false),
             ])->columns(3)->reorderable(),

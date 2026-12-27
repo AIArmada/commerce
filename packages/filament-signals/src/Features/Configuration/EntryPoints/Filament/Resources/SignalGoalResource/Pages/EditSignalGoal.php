@@ -9,6 +9,8 @@ use AIArmada\FilamentSignals\Platform\TrackedPropertyMutationGuard;
 use AIArmada\Signals\Features\Reporting\Api\GoalAdministration;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 
 final class EditSignalGoal extends EditRecord
 {
@@ -16,7 +18,13 @@ final class EditSignalGoal extends EditRecord
 
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
-        app(GoalAdministration::class)->update((string) $record->getKey(), $data);
+        try {
+            app(GoalAdministration::class)->update((string) $record->getKey(), $data);
+        } catch (InvalidArgumentException $exception) {
+            throw ValidationException::withMessages([
+                'data.conditions' => $exception->getMessage(),
+            ]);
+        }
 
         return $record->refresh();
     }

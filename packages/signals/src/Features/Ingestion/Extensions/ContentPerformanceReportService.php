@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Signals\Features\Ingestion\Extensions;
 
-use AIArmada\CommerceSupport\Support\IdentifierExpression;
 use AIArmada\Signals\Contracts\ReportInterface;
 use AIArmada\Signals\Features\Ingestion\Api\ContentPerformanceReportRead;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
@@ -44,13 +43,12 @@ final class ContentPerformanceReportService implements ContentPerformanceReportR
     public function summary(?string $trackedPropertyId = null, ?string $from = null, ?string $until = null, ?string $signalSegmentId = null, ?string $savedReportId = null): array
     {
         $context = $this->resolveReportContext($trackedPropertyId, $from, $until, $signalSegmentId, $savedReportId);
-        $groupColumn = $this->groupByExpression($context['breakdown_dimension']);
         $base = $this->baseQuery($context['tracked_property_id'], $context['from'], $context['until'], $context['signal_segment_id'])->whereNotNull('path');
         $query = SignalReportRevenue::joinReportingCurrency(clone $base);
         $connection = $query->getModel()->getConnection();
         $rows = ReportStatementTimeout::run($connection, fn () => $query->toBase()
             ->select('tracked_property_id')
-            ->addSelect(new IdentifierExpression('COUNT(DISTINCT %s) + CASE WHEN BOOL_OR(%s IS NULL) THEN 1 ELSE 0 END as paths', [$groupColumn, $groupColumn]))
+            ->selectRaw('COUNT(DISTINCT path) as paths')
             ->selectRaw("SUM(CASE WHEN event_category = 'page_view' THEN 1 ELSE 0 END) as views")
             ->selectRaw("SUM(CASE WHEN event_category = 'conversion' THEN 1 ELSE 0 END) as conversions")
             ->addSelect(SignalReportRevenue::conditionalRevenueSum($query->getModel()->getTable()))

@@ -29,6 +29,10 @@ final class SignalAlertLogTable
                 Tables\Columns\TextColumn::make('title')
                     ->searchable()
                     ->sortable(),
+                Tables\Columns\TextColumn::make('message')
+                    ->limit(70)
+                    ->tooltip(fn (SignalAlertLog $record): ?string => $record->message)
+                    ->toggleable(),
                 Tables\Columns\TextColumn::make('severity')
                     ->badge()
                     ->color(fn (string $state): string => match ($state) {
@@ -57,7 +61,21 @@ final class SignalAlertLogTable
                     ->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('delivery_results')
                     ->label('Delivery')
-                    ->formatStateUsing(fn (mixed $state): string => is_array($state) ? implode(', ', array_keys($state)) : '')
+                    ->getStateUsing(static function (SignalAlertLog $record): string {
+                        $parts = [];
+
+                        foreach ($record->delivery_results ?? [] as $channel => $result) {
+                            $outcome = is_array($result) ? ($result['status'] ?? null) : $result;
+
+                            if (is_scalar($outcome) && (string) $outcome !== '') {
+                                $parts[] = $channel . ': ' . $outcome;
+                            } else {
+                                $parts[] = (string) $channel;
+                            }
+                        }
+
+                        return implode(', ', $parts);
+                    })
                     ->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\IconColumn::make('read_at')
                     ->label('Read')
@@ -76,6 +94,7 @@ final class SignalAlertLogTable
                     ]),
                 TernaryFilter::make('read_at')
                     ->label('Read')
+                    ->placeholder('All')
                     ->nullable(),
             ])
             ->actions([

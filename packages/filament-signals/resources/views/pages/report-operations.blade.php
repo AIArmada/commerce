@@ -15,7 +15,7 @@
                             <td data-label="Report" class="p-2"><div><strong class="block">{{ $export['report_name'] }}</strong><span class="block text-xs">{{ $export['date_from'] }} – {{ $export['date_to'] }}</span>{{ $properties[$export['tracked_property_id']] ?? 'Unavailable property' }}</div></td>
                             <td data-label="Format / status" class="p-2"><div>{{ strtoupper($export['format']) }} · {{ $export['status'] }} @if ($export['failure_code'])<span class="block text-xs text-danger-600">{{ $export['failure_code'] }}</span>@endif @if ($export['notification_status'])<span class="block text-xs text-gray-500">Notification: {{ $export['notification_status'] }}</span>@endif</div></td>
                             <td data-label="Rows" class="p-2 text-right tabular-nums">{{ $export['row_count'] ?? '—' }}</td>
-                            <td data-label="Expires" class="p-2 whitespace-nowrap">{{ $export['expires_at'] }}</td>
+                            <td data-label="Expires" class="p-2 whitespace-nowrap">{{ $this->formatAggregateTimestamp($export['expires_at']) ?? '—' }}</td>
                             <td data-label="Action" class="p-2 text-right">@if ($export['status'] === 'ready')<x-filament::button size="sm" wire:click="downloadExport('{{ $export['id'] }}')">Download</x-filament::button>@endif</td>
                         </tr>
                     @endforeach
@@ -40,7 +40,7 @@
                             <tr wire:key="schedule-{{ $schedule['id'] }}">
                                 <td data-label="Report" class="p-2"><div>{{ $reports[$schedule['saved_report_id']] ?? 'Unavailable report' }}<span class="block text-xs text-gray-500">{{ $properties[$schedule['tracked_property_id']] ?? 'Unavailable property' }}</span></div></td>
                                 <td data-label="Schedule" class="p-2">{{ ucfirst($schedule['cadence']) }} · {{ strtoupper($schedule['format']) }}</td>
-                                <td data-label="Next run" class="p-2 whitespace-nowrap">{{ $schedule['next_at'] }}</td>
+                                <td data-label="Next run" class="p-2 whitespace-nowrap">{{ $this->formatAggregateTimestamp($schedule['next_at']) ?? '—' }}</td>
                                 <td data-label="Delivery / state" class="p-2"><div>{{ $schedule['notification_channel'] ?? 'In-panel' }} · {{ $schedule['is_active'] ? 'Active' : 'Inactive' }} @if ($schedule['failure_code'])<span class="block text-xs text-danger-600">{{ $schedule['failure_code'] }}</span>@endif</div></td>
                                 <td data-label="Action" class="p-2 text-right"><x-filament::button size="sm" color="danger" wire:click="removeSchedule('{{ $schedule['id'] }}')" wire:confirm="Remove this recurring report?">Remove</x-filament::button></td>
                             </tr>

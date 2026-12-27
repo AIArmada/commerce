@@ -10,6 +10,8 @@ use AIArmada\Signals\Features\Reporting\Api\GoalAdministration;
 use AIArmada\Signals\Features\Reporting\Models\SignalGoal;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 
 final class CreateSignalGoal extends CreateRecord
 {
@@ -17,7 +19,13 @@ final class CreateSignalGoal extends CreateRecord
 
     protected function handleRecordCreation(array $data): Model
     {
-        $id = app(GoalAdministration::class)->create($data);
+        try {
+            $id = app(GoalAdministration::class)->create($data);
+        } catch (InvalidArgumentException $exception) {
+            throw ValidationException::withMessages([
+                'data.conditions' => $exception->getMessage(),
+            ]);
+        }
 
         return SignalGoal::query()->findOrFail($id);
     }
