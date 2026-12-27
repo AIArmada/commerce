@@ -334,7 +334,14 @@ class FulfillmentQueue extends Page implements HasTable
             return [];
         }
 
-        return app(FulfillmentHandler::class)->availableCarriers();
+        $handler = $this->resolveFulfillmentHandler();
+
+        return $handler instanceof FulfillmentHandler ? $handler->availableCarriers() : [];
+    }
+
+    private function resolveFulfillmentHandler(): mixed
+    {
+        return app(FulfillmentHandler::class);
     }
 
     private function hasPackageUnits(Order $order): bool
