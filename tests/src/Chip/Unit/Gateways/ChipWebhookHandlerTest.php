@@ -204,6 +204,40 @@ describe('ChipWebhookHandler parseWebhook status mapping', function (): void {
         expect($result->eventType)->toBe('payment.charged_back')
             ->and($result->status)->toBe(PaymentStatus::DISPUTED);
     });
+
+    it('reads amount and currency from payment-shaped webhook payloads', function (string $eventType, string $status): void {
+        $payload = [
+            'id' => 'payment-shaped-123',
+            'type' => 'payment',
+            'event_type' => $eventType,
+            'status' => $status,
+            'updated_on' => 1702819200,
+            'related_to' => [
+                'type' => 'purchase',
+                'id' => 'purchase-123',
+            ],
+            'payment' => [
+                'amount' => 2500,
+                'currency' => 'myr',
+            ],
+        ];
+
+        $webhookService = Mockery::mock(WebhookService::class);
+        $webhookService->shouldReceive('parsePayload')
+            ->once()
+            ->andReturn($payload);
+
+        $collectService = Mockery::mock(ChipCollectService::class);
+        $handler = new ChipWebhookHandler($webhookService, $collectService);
+        $result = $handler->parseWebhook(createWebhookRequest($payload));
+
+        expect($result->paymentId)->toBe('purchase-123')
+            ->and($result->amount)->toBe(2500)
+            ->and($result->currency)->toBe('MYR');
+    })->with([
+        ['payment.refunded', 'refunded'],
+        ['payment.charged_back', 'chargeback'],
+    ]);
 });
 
 describe('ChipWebhookHandler isPaymentEvent', function (): void {

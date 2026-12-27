@@ -61,15 +61,15 @@ return [
     ],
 
     'http' => [
-        'timeout' => env('CHIP_HTTP_TIMEOUT', 30),
+        'timeout' => (int) env('CHIP_HTTP_TIMEOUT', 30),
         'retry' => [
-            'attempts' => env('CHIP_HTTP_RETRY_ATTEMPTS', 3),
-            'delay' => env('CHIP_HTTP_RETRY_DELAY', 1000),
+            'attempts' => (int) env('CHIP_HTTP_RETRY_ATTEMPTS', 3),
+            'delay' => (int) env('CHIP_HTTP_RETRY_DELAY', 1000),
         ],
         'rate_limit' => [
             'enabled' => env('CHIP_RATE_LIMIT_ENABLED', true),
-            'max_attempts' => env('CHIP_RATE_LIMIT_MAX', 60),
-            'decay_seconds' => env('CHIP_RATE_LIMIT_DECAY', 60),
+            'max_attempts' => (int) env('CHIP_RATE_LIMIT_MAX', 60),
+            'decay_seconds' => (int) env('CHIP_RATE_LIMIT_DECAY', 60),
         ],
     ],
 

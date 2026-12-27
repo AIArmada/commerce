@@ -7,6 +7,7 @@ namespace AIArmada\Chip\Features\WebhookDelivery\EntryPoints\Commands;
 use AIArmada\Chip\Features\WebhookDelivery\Actions\WebhookRetryManager;
 use AIArmada\Chip\Features\WebhookDelivery\Support\WebhookOwnerBatchRunner;
 use Illuminate\Console\Command;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use Throwable;
@@ -23,9 +24,15 @@ final class RetryWebhooksCommand extends Command
     {
         $limit = max(1, (int) $this->option('limit'));
 
-        $totals = $batchRunner->run(function (?Model $_owner, ?int $remainingLimit = null) use ($retryManager): array {
-            return $this->processRetries($retryManager, $remainingLimit ?? (int) $this->option('limit'));
-        }, $limit);
+        $totals = $batchRunner->run(
+            function (?Model $_owner, ?int $remainingLimit = null) use ($retryManager): array {
+                return $this->processRetries($retryManager, $remainingLimit ?? (int) $this->option('limit'));
+            },
+            $limit,
+            function (Builder $query) use ($retryManager): void {
+                $retryManager->applyRetryableScope($query);
+            },
+        );
 
         $this->info("Retry complete: {$totals['succeeded']} succeeded, {$totals['failed']} failed.");
 

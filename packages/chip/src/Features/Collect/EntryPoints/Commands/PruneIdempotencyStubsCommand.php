@@ -61,25 +61,21 @@ final class PruneIdempotencyStubsCommand extends Command
             return self::SUCCESS;
         }
 
-        $owners = Purchase::query()
+        $query = Purchase::query()
             ->withoutOwnerScope()
+            ->whereNotNull('idempotency_scope_hash')
+            ->whereNull('metadata->chip_idempotency->response')
             ->select(['owner_type', 'owner_id'])
             ->distinct()
             ->orderBy('owner_type')
-            ->orderBy('owner_id')
-            ->get();
+            ->orderBy('owner_id');
 
-        if ($owners->isEmpty()) {
-            $count = OwnerContext::withOwner(null, fn (): int => $ledger->countExpiredReservations($limit));
-
-            $this->report($count);
-
-            return self::SUCCESS;
-        }
-
+        $hasOwners = false;
         $total = 0;
 
-        foreach ($owners as $row) {
+        foreach ($query->cursor() as $row) {
+            $hasOwners = true;
+
             if ($total >= $limit) {
                 break;
             }
@@ -88,6 +84,10 @@ final class PruneIdempotencyStubsCommand extends Command
             $owner = OwnerTupleParser::fromRow($row, OwnerTupleColumns::forModelClass(Purchase::class))->toOwnerModel();
 
             $total += OwnerContext::withOwner($owner, fn (): int => $ledger->countExpiredReservations($remaining));
+        }
+
+        if (! $hasOwners) {
+            $total = OwnerContext::withOwner(null, fn (): int => $ledger->countExpiredReservations($limit));
         }
 
         $this->report($total);

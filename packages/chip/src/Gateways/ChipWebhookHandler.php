@@ -64,8 +64,8 @@ final class ChipWebhookHandler implements WebhookHandlerInterface
             $eventType,
         );
         $paymentId = $this->resolvePurchaseIdFromWebhook($data) ?? (is_string($data['id'] ?? null) ? $data['id'] : '');
-        $amount = data_get($data, 'purchase.total');
-        $currency = data_get($data, 'purchase.currency');
+        $amount = data_get($data, 'purchase.total') ?? data_get($data, 'payment.amount');
+        $currency = data_get($data, 'purchase.currency') ?? data_get($data, 'payment.currency');
         $metadata = data_get($data, 'purchase.metadata');
         $eventId = $data['event_id'] ?? $data['id'] ?? null;
 

@@ -59,6 +59,25 @@ describe('ChipCollectClient Authentication', function (): void {
         });
     });
 
+    it('casts env-style timeout and retry config values when resolving the client', function (): void {
+        config()->set('chip.http.timeout', '45');
+        config()->set('chip.http.retry', [
+            'attempts' => '4',
+            'delay' => '250',
+        ]);
+
+        $client = app(ChipCollectClient::class);
+
+        $timeout = new ReflectionProperty($client, 'timeout');
+        $retryConfig = new ReflectionProperty($client, 'retryConfig');
+
+        expect($timeout->getValue($client))->toBe(45)
+            ->and($retryConfig->getValue($client))->toBe([
+                'attempts' => 4,
+                'delay' => 250,
+            ]);
+    });
+
 });
 
 describe('ChipCollectClient Request Methods', function (): void {
