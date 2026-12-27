@@ -9,6 +9,7 @@ use AIArmada\Addressing\Features\Geography\Models\State;
 use AIArmada\Addressing\Support\ModelResolver;
 use AIArmada\Addressing\Support\RequestCache;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Str;
 
 /**
  * Resolves an optional explicit relationship between canonical State rows and
@@ -195,7 +196,7 @@ final class AddressAreaStateBridge
             return $state;
         }
 
-        if (! is_string($state) || $state === '') {
+        if (! is_string($state) || $state === '' || ! Str::isUuid($state)) {
             return null;
         }
 
@@ -229,7 +230,7 @@ final class AddressAreaStateBridge
             return $area;
         }
 
-        if (! is_string($area) || $area === '') {
+        if (! is_string($area) || $area === '' || ! Str::isUuid($area)) {
             return null;
         }
 

@@ -9,12 +9,13 @@ use AIArmada\Addressing\Contracts\CountryAddressAreaMetadataProvider;
 use AIArmada\Addressing\Contracts\CountryAreaTypeLabelProvider;
 use AIArmada\Addressing\Contracts\CountryGeographyProvider;
 use AIArmada\Addressing\Contracts\CountryHierarchyProvider;
+use AIArmada\Addressing\Contracts\CountryPostalCodeNormalizer;
 use AIArmada\Addressing\Data\AddressHierarchyDefinition;
 use AIArmada\Addressing\Data\AddressLevelDefinition;
 use AIArmada\Addressing\Data\CountryStateSeedData;
 use AIArmada\Addressing\Support\CsvAddressAreaSource;
 
-class UnitedKingdomGeographyProvider implements CountryAddressAreaMetadataProvider, CountryAreaTypeLabelProvider, CountryGeographyProvider, CountryHierarchyProvider
+class UnitedKingdomGeographyProvider implements CountryAddressAreaMetadataProvider, CountryAreaTypeLabelProvider, CountryGeographyProvider, CountryHierarchyProvider, CountryPostalCodeNormalizer
 {
     public const string AREA_SOURCE = 'aiarmada_addressing_united_kingdom_v1';
 
@@ -28,6 +29,27 @@ class UnitedKingdomGeographyProvider implements CountryAddressAreaMetadataProvid
     public function countryCode(): string
     {
         return 'GB';
+    }
+
+    /** @return list<string> */
+    public function postalCodeLookupKeys(string $code): array
+    {
+        $code = mb_strtoupper(mb_trim($code));
+        $compact = (string) preg_replace('/\s+/', '', $code);
+        $keys = [$code];
+
+        if ($compact !== $code) {
+            $keys[] = $compact;
+        }
+
+        if (preg_match('/^([A-Z]{1,2}[0-9][A-Z0-9]?)([0-9][A-Z]{2})$/', $compact, $matches) === 1) {
+            $keys[] = $matches[1] . ' ' . $matches[2];
+            $keys[] = $matches[1];
+        } elseif (preg_match('/^([A-Z]{1,2}[0-9][A-Z0-9]?)$/', $compact, $matches) === 1) {
+            $keys[] = $matches[1];
+        }
+
+        return array_values(array_unique($keys));
     }
 
     public function stateSeedData(): CountryStateSeedData

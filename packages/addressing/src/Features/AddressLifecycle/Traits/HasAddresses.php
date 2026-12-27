@@ -114,7 +114,7 @@ trait HasAddresses
             return $addresses;
         }
 
-        $owner = OwnerContext::resolve();
+        $owner = OwnerContext::resolveConfigured($config);
 
         OwnerContext::assertResolvedOrExplicitGlobal(
             $owner,

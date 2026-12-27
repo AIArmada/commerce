@@ -10,7 +10,9 @@ use AIArmada\Addressing\Data\ImportPostalCodeFailureData;
 use AIArmada\Addressing\Data\ImportPostalCodesResultData;
 use AIArmada\Addressing\Features\Geography\Api\AreaReferenceReader;
 use AIArmada\Addressing\Features\PostalCodes\Models\AddressAreaPostalCode;
+use AIArmada\Addressing\Features\PostalCodes\Models\PostalCode;
 use AIArmada\Addressing\Support\ModelResolver;
+use Illuminate\Database\UniqueConstraintViolationException;
 
 final readonly class ImportPostalCodesAction implements PostalCodeImporter
 {
@@ -29,7 +31,7 @@ final readonly class ImportPostalCodesAction implements PostalCodeImporter
 
             foreach ($source->postalCodes() as $item) {
                 $countryCode = mb_strtoupper(mb_trim($item->countryCode));
-                $code = mb_trim($item->code);
+                $code = mb_strtoupper(mb_trim($item->code));
 
                 if ($item->source === '' || $item->sourceId === '') {
                     $failures[] = new ImportPostalCodeFailureData($item->sourceId, 'Missing required field: source or sourceId', $code ?: null);
@@ -72,10 +74,7 @@ final readonly class ImportPostalCodesAction implements PostalCodeImporter
                     'source_id' => $item->sourceId,
                 ]);
 
-                $postalCode = ModelResolver::postalCodeClass()::query()->updateOrCreate(
-                    ['country_code' => $countryCode, 'code' => $code],
-                    ['is_active' => true, 'metadata' => $metadata],
-                );
+                $postalCode = $this->upsertPostalCode($countryCode, $code, $metadata);
 
                 $existingCoverage = ModelResolver::areaPostalCodeClass()::query()
                     ->where('source', $item->source)
@@ -135,5 +134,39 @@ final readonly class ImportPostalCodesAction implements PostalCodeImporter
 
             return new ImportPostalCodesResultData($created, $updated, $skipped, $failures);
         });
+    }
+
+    /**
+     * @param  array<string, mixed>  $metadata
+     */
+    private function upsertPostalCode(string $countryCode, string $code, array $metadata): PostalCode
+    {
+        $postalCodeClass = ModelResolver::postalCodeClass();
+        $connection = (new $postalCodeClass)->getConnection();
+
+        try {
+            return $connection->transaction(static fn (): PostalCode => $postalCodeClass::query()->updateOrCreate(
+                ['country_code' => $countryCode, 'code' => $code],
+                ['is_active' => true, 'metadata' => $metadata],
+            ));
+        } catch (UniqueConstraintViolationException $exception) {
+            $postalCode = $postalCodeClass::query()
+                ->where('country_code', $countryCode)
+                ->where('code', $code)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $postalCode instanceof PostalCode) {
+                throw $exception;
+            }
+
+            $postalCode->fill(['is_active' => true, 'metadata' => $metadata]);
+
+            if (! $postalCode->save()) {
+                throw $exception;
+            }
+
+            return $postalCode;
+        }
     }
 }

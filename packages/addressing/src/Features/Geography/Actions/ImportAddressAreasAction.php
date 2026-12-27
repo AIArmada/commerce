@@ -291,6 +291,8 @@ final readonly class ImportAddressAreasAction implements AddressAreaImporter
             'nativeName' => [$areaData->nativeName, 255],
             'code' => [$areaData->code, 255],
             'parentSourceId' => [$areaData->parentSourceId, 255],
+            'hierarchyType' => [$areaData->hierarchyType, 50],
+            'relationshipType' => [$areaData->relationshipType, 50],
         ] as $field => [$value, $limit]) {
             if ($value !== null && mb_strlen($value) > $limit) {
                 return new ImportAddressAreaFailureData(
@@ -299,6 +301,30 @@ final readonly class ImportAddressAreasAction implements AddressAreaImporter
                     name: $areaData->name,
                 );
             }
+        }
+
+        if ($areaData->level !== null && ($areaData->level < 1 || $areaData->level > 32767)) {
+            return new ImportAddressAreaFailureData(
+                sourceId: $areaData->sourceId,
+                reason: 'Level must be an integer between 1 and 32767',
+                name: $areaData->name,
+            );
+        }
+
+        if ($areaData->latitude !== null && (! is_finite($areaData->latitude) || abs($areaData->latitude) > 90)) {
+            return new ImportAddressAreaFailureData(
+                sourceId: $areaData->sourceId,
+                reason: 'Latitude must be within -90 and 90',
+                name: $areaData->name,
+            );
+        }
+
+        if ($areaData->longitude !== null && (! is_finite($areaData->longitude) || abs($areaData->longitude) > 180)) {
+            return new ImportAddressAreaFailureData(
+                sourceId: $areaData->sourceId,
+                reason: 'Longitude must be within -180 and 180',
+                name: $areaData->name,
+            );
         }
 
         if ($areaData->hierarchyType !== null && mb_trim($areaData->hierarchyType) === '') {
@@ -705,6 +731,10 @@ final readonly class ImportAddressAreasAction implements AddressAreaImporter
         ?string $providerKey,
     ): void {
         $relSource = $providerKey ?? $areaData->source;
+
+        if ($providerKey !== null && $areaData->hierarchyType === null) {
+            return;
+        }
 
         if ($areaData->hierarchyType !== null && $parentId !== null) {
             $linkStates[$childId . "\0" . $relSource] = [

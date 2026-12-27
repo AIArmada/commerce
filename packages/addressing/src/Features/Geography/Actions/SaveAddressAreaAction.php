@@ -29,7 +29,9 @@ final readonly class SaveAddressAreaAction implements AddressAreaWriter
         }
 
         return (new $modelClass)->getConnection()->transaction(function () use ($modelClass, $recordId, $attributes): string {
-            $record = $recordId === null ? new $modelClass : $modelClass::query()->lockForUpdate()->findOrFail($recordId);
+            $record = $recordId === null ? new $modelClass : (Str::isUuid($recordId)
+                ? $modelClass::query()->lockForUpdate()->findOrFail($recordId)
+                : throw ValidationException::withMessages(['id' => __('The selected address area is invalid.')]));
 
             $countryId = $this->resolveCountryId($attributes, $record);
             $country = ModelResolver::countryClass()::query()->lockForUpdate()->findOrFail($countryId);
@@ -180,6 +182,12 @@ final readonly class SaveAddressAreaAction implements AddressAreaWriter
 
         $countryId = mb_trim($countryId);
 
+        if (! Str::isUuid($countryId)) {
+            throw ValidationException::withMessages([
+                'country_id' => __('The selected country is invalid.'),
+            ]);
+        }
+
         if ($record->exists && (string) $record->country_id !== $countryId) {
             throw ValidationException::withMessages([
                 'country_id' => __('The country of an existing address area cannot be changed.'),
@@ -207,7 +215,7 @@ final readonly class SaveAddressAreaAction implements AddressAreaWriter
             return null;
         }
 
-        if (! is_string($parentId) || mb_trim($parentId) === '') {
+        if (! is_string($parentId) || mb_trim($parentId) === '' || ! Str::isUuid(mb_trim($parentId))) {
             throw ValidationException::withMessages([
                 'parent_id' => __('The selected parent area is invalid.'),
             ]);

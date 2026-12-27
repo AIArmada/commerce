@@ -10,6 +10,7 @@ use AIArmada\Addressing\Features\AddressLifecycle\Api\AddressReferenceReader;
 use AIArmada\Addressing\Features\Geography\Api\GeographyReferenceMaintenance;
 use AIArmada\Addressing\Features\Geography\Support\AddressAreaStateBridge;
 use AIArmada\Addressing\Features\PostalCodes\Api\AreaCoverageMaintenance;
+use AIArmada\Addressing\Features\ResolutionGaps\Models\ResolutionGap;
 use AIArmada\Addressing\Support\ModelResolver;
 use DomainException;
 
@@ -49,6 +50,17 @@ final readonly class ClearGeographyReferencesAction implements GeographyReferenc
         (new $areaClass)->getConnection()->transaction(function () use ($areaClass, $areaId): void {
             $area = $areaClass::query()->whereKey($areaId)->lockForUpdate()->firstOrFail();
             $this->assertCanRemove('area', $areaId, spl_object_id($area->getConnection()));
+
+            $gapClass = ResolutionGap::configuredClass();
+            $gapClass::query()
+                ->withoutOwnerScope()
+                ->where('matched_area_id', $areaId)
+                ->update([
+                    'status' => $gapClass::query()->getConnection()->raw("CASE WHEN status = 'matched' THEN 'open' ELSE status END"),
+                    'matched_area_id' => null,
+                    'matched_by' => null,
+                    'matched_at' => null,
+                ]);
 
             $this->addresses->clearArea($areaId);
             $this->coverage->clearArea($areaId);

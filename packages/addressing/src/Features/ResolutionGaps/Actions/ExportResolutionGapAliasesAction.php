@@ -124,7 +124,7 @@ final readonly class ExportResolutionGapAliasesAction
             $normalized = (string) $gap->normalized;
             $alias = $manualAliases
                 ->get((string) $gap->matched_area_id, collect())
-                ->first(fn (array $candidate): bool => mb_strtolower($candidate['name']) === $normalized);
+                ->first(fn (array $candidate): bool => ReportResolutionGapAction::normalize((string) $candidate['name']) === $normalized);
 
             if ($alias === null) {
                 $skippedMissingAlias++;

@@ -5,11 +5,10 @@ declare(strict_types=1);
 namespace AIArmada\Addressing\Features\Geography\Actions;
 
 use AIArmada\Addressing\Contracts\AddressAreaSearch;
-use AIArmada\Addressing\Contracts\CountryGeographyProvider;
-use AIArmada\Addressing\Contracts\CountryPostalCodeNormalizer;
 use AIArmada\Addressing\Contracts\ResolutionGapReporter;
 use AIArmada\Addressing\Data\AddressAreaMatchData;
 use AIArmada\Addressing\Features\Geography\Models\AddressArea;
+use AIArmada\Addressing\Support\CountryPostalCodeNormalizerResolver;
 use AIArmada\Addressing\Support\ModelResolver;
 use AIArmada\CommerceSupport\Support\LikeSearch;
 use Illuminate\Contracts\Container\Container;
@@ -18,13 +17,10 @@ use Illuminate\Database\Eloquent\Collection;
 
 final class SearchAddressAreasAction implements AddressAreaSearch
 {
-    /** @var array<string, ?class-string> */
-    private array $postalCodeNormalizers = [];
-
-    /** @var array<array-key, mixed>|null */
-    private ?array $configuredProviders = null;
-
-    public function __construct(private readonly Container $container) {}
+    public function __construct(
+        private readonly Container $container,
+        private readonly CountryPostalCodeNormalizerResolver $postalNormalizers,
+    ) {}
 
     /**
      * @return list<AddressAreaMatchData>
@@ -139,7 +135,7 @@ final class SearchAddressAreasAction implements AddressAreaSearch
             return;
         }
 
-        if ($countryCode === null || mb_strlen(mb_trim($countryCode)) !== 2) {
+        if ($countryCode === null || preg_match('/^[A-Z]{2}$/D', $countryCode) !== 1) {
             return;
         }
 
@@ -166,51 +162,12 @@ final class SearchAddressAreasAction implements AddressAreaSearch
     /** @return list<string> */
     private function postalCodeLookupKeys(string $postalCode, ?string $countryCode): array
     {
-        $postalCode = mb_trim($postalCode);
+        $postalCode = mb_strtoupper(mb_trim($postalCode));
 
         if ($countryCode === null) {
             return [$postalCode];
         }
 
-        $countryCode = mb_strtoupper(mb_trim($countryCode));
-        $configured = config('addressing.geography.providers', []);
-
-        if ($this->configuredProviders !== $configured) {
-            $this->configuredProviders = is_array($configured) ? $configured : [];
-            $this->postalCodeNormalizers = [];
-        }
-
-        if (! array_key_exists($countryCode, $this->postalCodeNormalizers)) {
-            $this->postalCodeNormalizers[$countryCode] = $this->resolvePostalCodeNormalizer($countryCode);
-        }
-
-        $normalizer = $this->postalCodeNormalizers[$countryCode];
-
-        if ($normalizer === null) {
-            return [$postalCode];
-        }
-
-        return $this->container->make($normalizer)->postalCodeLookupKeys($postalCode);
-    }
-
-    /** @return ?class-string<CountryPostalCodeNormalizer> */
-    private function resolvePostalCodeNormalizer(string $countryCode): ?string
-    {
-        foreach (config('addressing.geography.providers', []) as $providerClass) {
-            if (! is_string($providerClass)) {
-                continue;
-            }
-
-            $provider = $this->container->make($providerClass);
-
-            if (! $provider instanceof CountryGeographyProvider
-                || mb_strtoupper(mb_trim($provider->countryCode())) !== $countryCode) {
-                continue;
-            }
-
-            return $provider instanceof CountryPostalCodeNormalizer ? $provider::class : null;
-        }
-
-        return null;
+        return $this->postalNormalizers->lookupKeys($countryCode, $postalCode);
     }
 }

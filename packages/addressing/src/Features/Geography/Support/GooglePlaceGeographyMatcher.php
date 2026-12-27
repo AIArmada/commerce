@@ -5,20 +5,17 @@ declare(strict_types=1);
 namespace AIArmada\Addressing\Features\Geography\Support;
 
 use AIArmada\Addressing\Data\GooglePlaceAddressComponents;
-use AIArmada\Addressing\Features\Geography\Api\AreaReferenceReader;
 use AIArmada\Addressing\Features\Geography\Models\AddressArea;
 use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
-use AIArmada\Addressing\Features\Geography\Models\City;
-use AIArmada\Addressing\Features\Geography\Models\State;
 use AIArmada\Addressing\Support\ModelResolver;
+use Illuminate\Contracts\Database\Query\Expression;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Grammar;
 use Illuminate\Support\Str;
 
 final class GooglePlaceGeographyMatcher
 {
-    public function __construct(private readonly AreaReferenceReader $references) {}
-
     public function resolveCountry(GooglePlaceAddressComponents $components): ?AddressCountry
     {
         $countryComponent = $components->component(['country']);
@@ -91,12 +88,11 @@ final class GooglePlaceGeographyMatcher
         }
 
         $normalized = $this->normalizeLocationName($name, $countryCode);
-
-        /** @var Collection<int, AddressArea> $matches */
-        $matches = $this->scopedAreaQuery($countryId, $parentId, $types, $levels)
-            ->get()
-            ->filter(fn (AddressArea $area): bool => $this->normalizeLocationName($area->name, $countryCode) === $normalized)
-            ->values();
+        $scopedQuery = $this->scopedAreaQuery($countryId, $parentId, $types, $levels);
+        $matches = (clone $scopedQuery)
+            ->whereRaw($this->raw($this->normalizedNameSql($scopedQuery, $countryCode) . ' = ?'), [$normalized])
+            ->limit(2)
+            ->get();
 
         if ($matches->count() === 1) {
             return $matches->first();
@@ -106,15 +102,13 @@ final class GooglePlaceGeographyMatcher
             return null;
         }
 
-        $areaIds = array_values($this->scopedAreaQuery($countryId, $parentId, $types, $levels)->get(['id'])->map(static fn (AddressArea $area): string => $area->id)->all());
-
-        if ($areaIds === []) {
-            return null;
-        }
-
-        $matched = collect($this->references->aliases($areaIds))
-            ->filter(fn (array $alias): bool => $this->normalizeLocationName($alias['name'], $countryCode) === $normalized)
-            ->map(static fn (array $alias): string => $alias['area_id'])
+        $aliasQuery = ModelResolver::areaNameClass()::query();
+        $matched = $aliasQuery
+            ->whereRaw($this->raw($this->normalizedNameSql($aliasQuery, $countryCode) . ' = ?'), [$normalized])
+            ->whereIn('address_area_id', (clone $scopedQuery)->select('id'))
+            ->distinct()
+            ->pluck('address_area_id')
+            ->map(static fn (mixed $id): string => (string) $id)
             ->unique()
             ->values();
 
@@ -122,7 +116,7 @@ final class GooglePlaceGeographyMatcher
             return null;
         }
 
-        $area = ModelResolver::areaClass()::query()->find($matched->first());
+        $area = (clone $scopedQuery)->whereKey($matched->first())->first();
 
         return $area instanceof AddressArea ? $area : null;
     }
@@ -143,24 +137,33 @@ final class GooglePlaceGeographyMatcher
             return null;
         }
 
-        $areas = $this->scopedAreaQuery(
+        $placeNeedle = $this->normalizeLocationName($placeName, $countryCode);
+
+        if ($placeNeedle === '') {
+            return null;
+        }
+
+        $placeNeedle = ' ' . $placeNeedle . ' ';
+        $scopedQuery = $this->scopedAreaQuery(
             $countryId,
             $parentId,
             $types,
             $levels !== [] ? $levels : null,
-        )->get();
-
-        if ($areas->isEmpty()) {
-            return null;
-        }
-
-        $areaIds = array_values($areas->map(static fn (AddressArea $area): string => (string) $area->getKey())->all());
-        $matchedIds = $areas
-            ->filter(fn (AddressArea $area): bool => $this->placeNameContainsAreaName($placeName, $area->name, $countryCode))
-            ->map(static fn (AddressArea $area): string => (string) $area->getKey())
-            ->merge(collect($this->references->aliases($areaIds))
-                ->filter(fn (array $alias): bool => $this->placeNameContainsAreaName($placeName, $alias['name'], $countryCode))
-                ->map(static fn (array $alias): string => $alias['area_id']))
+        );
+        $nameExpression = $this->normalizedNameSql(clone $scopedQuery, $countryCode);
+        $nameMatches = (clone $scopedQuery)
+            ->whereRaw($this->raw("{$nameExpression} <> '' AND STRPOS(?, ' ' || {$nameExpression} || ' ') > 0"), [$placeNeedle])
+            ->pluck('id');
+        $aliasQuery = ModelResolver::areaNameClass()::query();
+        $aliasExpression = $this->normalizedNameSql($aliasQuery, $countryCode);
+        $aliasMatches = $aliasQuery
+            ->whereRaw($this->raw("{$aliasExpression} <> '' AND STRPOS(?, ' ' || {$aliasExpression} || ' ') > 0"), [$placeNeedle])
+            ->whereIn('address_area_id', (clone $scopedQuery)->select('id'))
+            ->distinct()
+            ->pluck('address_area_id');
+        $matchedIds = collect($nameMatches->all())
+            ->merge($aliasMatches->all())
+            ->map(static fn (mixed $id): string => (string) $id)
             ->unique()
             ->values();
 
@@ -168,8 +171,7 @@ final class GooglePlaceGeographyMatcher
             return null;
         }
 
-        $matchedId = $matchedIds->first();
-        $area = $areas->first(static fn (AddressArea $area): bool => (string) $area->getKey() === $matchedId);
+        $area = (clone $scopedQuery)->whereKey($matchedIds->first())->first();
 
         return $area instanceof AddressArea ? $area : null;
     }
@@ -181,7 +183,7 @@ final class GooglePlaceGeographyMatcher
      */
     public function scopedAreaQuery(?string $countryId, ?string $parentId, ?array $types, ?array $levels): Builder
     {
-        $query = ModelResolver::areaClass()::query();
+        $query = ModelResolver::areaClass()::query()->where('is_active', true);
 
         if ($countryId !== null) {
             $query->where('country_id', $countryId);
@@ -216,16 +218,12 @@ final class GooglePlaceGeographyMatcher
             return null;
         }
 
-        /** @var Collection<int, State> $matches */
-        $matches = ModelResolver::stateClass()::query()
-            ->where('country_id', $countryId)
-            ->get()
-            ->filter(function (State $state) use ($stateName, $countryCode): bool {
-                $normalized = $this->normalizeLocationName($stateName, $countryCode);
-
-                return $this->normalizeLocationName($state->name, $countryCode) === $normalized;
-            })
-            ->values();
+        $normalized = $this->normalizeLocationName($stateName, $countryCode);
+        $query = ModelResolver::stateClass()::query()->where('country_id', $countryId);
+        $matches = $query
+            ->whereRaw($this->raw($this->normalizedNameSql($query, $countryCode) . ' = ?'), [$normalized])
+            ->limit(2)
+            ->get();
 
         $match = $matches->first();
 
@@ -238,6 +236,7 @@ final class GooglePlaceGeographyMatcher
             return null;
         }
 
+        $normalized = $this->normalizeLocationName($cityName, $countryCode);
         $query = ModelResolver::cityClass()::query();
 
         if ($stateId !== null) {
@@ -248,27 +247,44 @@ final class GooglePlaceGeographyMatcher
             return null;
         }
 
-        /** @var Collection<int, City> $matches */
         $matches = $query
-            ->get()
-            ->filter(fn (City $city): bool => $this->normalizeLocationName($city->name, $countryCode) === $this->normalizeLocationName($cityName, $countryCode))
-            ->values();
+            ->whereRaw($this->raw($this->normalizedNameSql($query, $countryCode) . ' = ?'), [$normalized])
+            ->limit(2)
+            ->get();
 
         $match = $matches->first();
 
         return $matches->count() === 1 && $match !== null ? (string) $match->getKey() : null;
     }
 
-    private function placeNameContainsAreaName(?string $placeName, ?string $areaName, ?string $countryCode): bool
+    private function raw(string $sql): Expression
     {
-        $normalizedPlaceName = $this->normalizeLocationName($placeName, $countryCode);
-        $normalizedAreaName = $this->normalizeLocationName($areaName, $countryCode);
+        return new class($sql) implements Expression
+        {
+            public function __construct(private readonly string $sql) {}
 
-        if ($normalizedPlaceName === '' || $normalizedAreaName === '') {
-            return false;
+            public function getValue(Grammar $grammar): string
+            {
+                return $this->sql;
+            }
+        };
+    }
+
+    private function normalizedNameSql(Builder $query, ?string $countryCode, string $column = 'name'): string
+    {
+        $qualified = $query->getModel()->getConnection()->getQueryGrammar()->wrap($query->getModel()->qualifyColumn($column));
+        $expression = "LOWER({$qualified})";
+        $prefixes = $countryCode !== null ? GooglePlaceComponentMapper::namePrefixesToStrip($countryCode) : [];
+
+        if ($prefixes !== []) {
+            $alternation = implode('|', array_map(static fn (string $prefix): string => preg_quote($prefix, '/'), $prefixes));
+            $expression = "REGEXP_REPLACE({$expression}, '^(?:{$alternation})\\y\\s*', '', 'g')";
         }
 
-        return str_contains(' ' . $normalizedPlaceName . ' ', ' ' . $normalizedAreaName . ' ');
+        $expression = "REGEXP_REPLACE({$expression}, '\\m(?:district|daerah)\\M', ' ', 'gi')";
+        $expression = "REGEXP_REPLACE({$expression}, '[^[:alnum:]]+', ' ', 'g')";
+
+        return "BTRIM(REGEXP_REPLACE({$expression}, '[[:space:]]+', ' ', 'g'))";
     }
 
     public function normalizeLocationName(?string $value, ?string $countryCode = null): string

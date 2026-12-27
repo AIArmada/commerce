@@ -250,8 +250,9 @@ Link resolution follows only the documented Google Maps, shortener
 (`maps.app.goo.gl`, `goo.gl`, `g.co`), and consent hosts. Every redirect,
 including the final target, must stay on an approved host; unsupported
 regional domains fail closed instead of being fetched. Server-side place
-search and place-details calls are skipped when `server_api_key` is missing,
-so the integration stays optional.
+search and place-details calls require both `enabled` and `server_api_key`
+(independently of `link_resolution_enabled`) and are skipped when either is
+missing, so the integration stays optional.
 
 ## OneMap Postcodes
 

@@ -104,7 +104,7 @@ final readonly class GoogleMapsRemoteLookup implements GoogleMapsLookup
         ?float $lng,
         ?string $countryCode,
     ): ?array {
-        if (GooglePlacesConfiguration::serverApiKey() === null) {
+        if (! GooglePlacesConfiguration::isServerLookupEnabled()) {
             return null;
         }
 
@@ -186,7 +186,7 @@ final readonly class GoogleMapsRemoteLookup implements GoogleMapsLookup
      */
     public function placeDetails(string $placeId): ?array
     {
-        if (GooglePlacesConfiguration::serverApiKey() === null) {
+        if (! GooglePlacesConfiguration::isServerLookupEnabled()) {
             return null;
         }
 

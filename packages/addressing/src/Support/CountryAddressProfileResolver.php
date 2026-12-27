@@ -23,6 +23,12 @@ final class CountryAddressProfileResolver
 {
     private const string CACHE_BUCKET = 'hierarchy-ancestors';
 
+    /** @var array<string, CountryAddressProfile>|null */
+    private ?array $providerMap = null;
+
+    /** @var array<array-key, mixed>|null */
+    private ?array $configuredProviders = null;
+
     public function __construct(
         private readonly Container $container,
         private readonly AddressCountryResolver $countryResolver,
@@ -42,7 +48,7 @@ final class CountryAddressProfileResolver
             self::CACHE_BUCKET,
             $country instanceof Model ? $country : new $countryClass,
             'profile:' . $scopeKey,
-            fn (): ?CountryAddressProfile => $this->resolveProfile($country),
+            fn (): CountryAddressProfile | false => $this->resolveProfile($country) ?? false,
         );
 
         return $profile instanceof CountryAddressProfile ? $profile : null;
@@ -58,7 +64,26 @@ final class CountryAddressProfileResolver
 
         $countryCode = mb_strtoupper((string) $resolvedCountry->iso2);
 
-        foreach (config('addressing.geography.providers', []) as $providerClass) {
+        return $this->providerMap()[$countryCode] ?? null;
+    }
+
+    /** @return array<string, CountryAddressProfile> */
+    private function providerMap(): array
+    {
+        $configured = config('addressing.geography.providers', []);
+
+        if (! is_array($configured)) {
+            throw new InvalidArgumentException('Addressing geography providers must be class strings.');
+        }
+
+        if ($this->providerMap !== null && $this->configuredProviders === $configured) {
+            return $this->providerMap;
+        }
+
+        /** @var array<string, CountryAddressProfile> $map */
+        $map = [];
+
+        foreach ($configured as $providerClass) {
             if (! is_string($providerClass)) {
                 throw new InvalidArgumentException('Addressing geography providers must be class strings.');
             }
@@ -69,12 +94,13 @@ final class CountryAddressProfileResolver
                 continue;
             }
 
-            if (mb_strtoupper(mb_trim($provider->countryCode())) === $countryCode) {
-                return $provider;
-            }
+            $map[mb_strtoupper(mb_trim($provider->countryCode()))] ??= $provider;
         }
 
-        return null;
+        $this->configuredProviders = $configured;
+        $this->providerMap = $map;
+
+        return $map;
     }
 
     /** @return list<AddressHierarchyDefinition> */

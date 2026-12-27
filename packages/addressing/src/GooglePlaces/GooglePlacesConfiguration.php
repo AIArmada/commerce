@@ -55,7 +55,7 @@ final class GooglePlacesConfiguration
 
     public static function isServerLookupEnabled(): bool
     {
-        return self::isLinkResolutionEnabled() && self::serverApiKey() !== null;
+        return self::isEnabled() && self::serverApiKey() !== null;
     }
 
     public static function userAgent(): string
