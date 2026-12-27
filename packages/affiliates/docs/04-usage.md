@@ -319,6 +319,8 @@ recorded basis equals revenue (and, for lines, rates are homogeneous); standalon
 per-line quantity refunds remain the authoritative path when corrected line evidence
 exists. Accepted schedules record policy provenance (`policy_version_id`,
 `rate_policy_frozen`, `rate_policy_captured_at`) when a policy snapshot priced them.
+Frozen rate policies price rules, volume tiers and promotions from the activation snapshot,
+so later live rule, tier or promotion edits do not change frozen outcomes.
 Repeat affiliate-conversion context also counts prior confirmed managed Network
 conversions when the Network integration supplies that history evidence.
 
@@ -713,7 +715,8 @@ $commission = $calculator->calculateBase($affiliate->commission_type, $affiliate
 ```
 
 Percentage math uses `affiliates.currency.percentage_scale` (default `100`, so 1000 basis points
-= 10%). Fixed commissions ignore the amount entirely and return `commission_rate` as minor units.
+= 10%) consistently across pricing, commission rules, schedules, promotions and volume tiers.
+Fixed commissions ignore the amount entirely and return `commission_rate` as minor units.
 Both paths run through `CommissionPricing::clamp()`.
 
 ### Commission Types

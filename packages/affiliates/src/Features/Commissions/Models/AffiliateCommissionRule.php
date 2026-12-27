@@ -6,6 +6,7 @@ namespace AIArmada\Affiliates\Features\Commissions\Models;
 
 use AIArmada\Affiliates\Enums\CommissionRuleType;
 use AIArmada\Affiliates\Enums\CommissionType;
+use AIArmada\Affiliates\Features\Commissions\Support\PercentageScale;
 use AIArmada\Affiliates\Models\Concerns\ScopesByProgramOwner;
 use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
 use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
@@ -153,7 +154,7 @@ class AffiliateCommissionRule extends Model implements Auditable
     public function calculateCommission(int $amountMinor): int
     {
         return match ($this->commission_type) {
-            CommissionType::Percentage => (int) round($amountMinor * $this->commission_value / 10000),
+            CommissionType::Percentage => PercentageScale::apply($this->commission_value, $amountMinor),
             CommissionType::Fixed => $this->commission_value,
         };
     }

@@ -81,6 +81,7 @@ function auditOrder(string $number, array $items, array $metadata = [], array $o
     $order = Order::factory()->paid()->create(array_merge([
         'order_number' => $number,
         'metadata' => $metadata,
+        'currency' => 'USD',
         'subtotal' => $subtotal,
         'discount_total' => 0,
         'shipping_total' => 0,

@@ -13,6 +13,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScope;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
+use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
@@ -101,32 +102,63 @@ final class MerchantAffiliateQuery implements MerchantIdentity
 
     public function findIdForEmail(string $email): ?string
     {
+        $normalized = mb_strtolower(mb_trim($email));
+
+        if ($normalized === '') {
+            return null;
+        }
+
         $query = Affiliate::query()
             ->withoutOwnerScope()
-            ->whereHas('contactMethods', function (Builder $query) use ($email): void {
+            ->whereHas('contactMethods', function (Builder $query) use ($normalized): void {
                 $query->withoutGlobalScope(OwnerScope::class)
                     ->where('type', 'email')
                     ->where('purpose', 'general')
                     ->where('is_verified', true)
-                    ->where(fn (Builder $q) => $q->where('value', $email)
-                        ->orWhere('normalized_value', $email));
+                    ->where(fn (Builder $q) => $q->where('normalized_value', $normalized)
+                        ->orWhereRaw('LOWER(TRIM(value)) = ?', [$normalized]));
             })
             ->whereState('status', Active::class);
+
+        $config = OwnerScopeConfigFactory::fromConfig('affiliates.owner');
+
+        if (! $config->enabled) {
+            return self::uniqueId(array_values((clone $query)->limit(2)->pluck('id')->all()));
+        }
 
         $owner = OwnerContext::resolve();
 
         if ($owner !== null) {
-            $owned = (clone $query)->where('owner_type', $owner->getMorphClass())
-                ->where('owner_id', $owner->getKey())->limit(2)->pluck('id');
+            $owned = array_values((clone $query)
+                ->where($config->ownerTypeColumn, $owner->getMorphClass())
+                ->where($config->ownerIdColumn, $owner->getKey())
+                ->limit(2)
+                ->pluck('id')
+                ->all());
 
-            if ($owned->isNotEmpty()) {
-                return $owned->count() === 1 ? (string) $owned->first() : null;
+            if ($owned !== []) {
+                return self::uniqueId($owned);
+            }
+
+            if (! $config->includeGlobal || OwnerScopeOverride::suppressIncludeGlobal()) {
+                return null;
             }
         }
 
-        $matches = $query->limit(2)->pluck('id');
+        return self::uniqueId(
+            array_values((clone $query)
+                ->whereNull($config->ownerTypeColumn)
+                ->whereNull($config->ownerIdColumn)
+                ->limit(2)
+                ->pluck('id')
+                ->all())
+        );
+    }
 
-        return $matches->count() === 1 ? (string) $matches->first() : null;
+    /** @param list<mixed> $ids */
+    private static function uniqueId(array $ids): ?string
+    {
+        return count($ids) === 1 ? (string) $ids[0] : null;
     }
 
     private static function toMerchantAffiliate(Affiliate $affiliate): MerchantAffiliate

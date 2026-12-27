@@ -11,12 +11,14 @@ use AIArmada\Affiliates\Exceptions\FinancialValuationUnavailable;
 use AIArmada\Affiliates\Features\Commissions\Api\PerformanceBonusCalculation;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionReportingReader;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionStatisticsReader;
+use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateBonusCandidate;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateBonusReader;
 use AIArmada\Affiliates\Support\BonusConfig;
 use AIArmada\Affiliates\Support\RevenueVolume;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use Brick\Math\BigDecimal;
@@ -272,19 +274,29 @@ final readonly class CalculatePerformanceBonuses implements PerformanceBonusCalc
         $prevTo = $from->subMonth()->endOfMonth();
         $bonuses = [];
 
-        $affiliates = app(AffiliateBonusReader::class)->candidates($includeGlobal);
+        $affiliates = [];
+
+        foreach (app(AffiliateBonusReader::class)->candidates($includeGlobal) as $affiliate) {
+            $affiliates[] = $affiliate;
+        }
+
+        if ($affiliates === []) {
+            return [];
+        }
 
         $floorCurrency = mb_strtoupper((string) ($config['min_previous_revenue_currency'] ?? config('affiliates.currency.default', 'MYR')));
+        $currentRevenues = $this->revenuesByAffiliate($affiliates, $from, $to, $includeGlobal);
+        $previousRevenues = $this->revenuesByAffiliate($affiliates, $prevFrom, $prevTo, $includeGlobal);
 
         foreach ($affiliates as $affiliate) {
             $currentRevenue = RevenueVolume::measurableIn(
-                $this->revenueByCurrency($affiliate, $from, $to, $includeGlobal),
+                $currentRevenues[$affiliate->id] ?? [],
                 $floorCurrency,
                 $to,
             );
 
             $previousRevenue = RevenueVolume::measurableIn(
-                $this->revenueByCurrency($affiliate, $prevFrom, $prevTo, $includeGlobal),
+                $previousRevenues[$affiliate->id] ?? [],
                 $floorCurrency,
                 $prevTo,
             );
@@ -320,26 +332,62 @@ final readonly class CalculatePerformanceBonuses implements PerformanceBonusCalc
         return $bonuses;
     }
 
-    /** @return array<string, int> */
-    private function revenueByCurrency(AffiliateBonusCandidate $affiliate, CarbonImmutable $from, CarbonImmutable $to, bool $includeGlobal): array
+    /**
+     * @param  list<AffiliateBonusCandidate>  $affiliates
+     * @return array<string, array<string, int>>
+     */
+    private function revenuesByAffiliate(array $affiliates, CarbonImmutable $from, CarbonImmutable $to, bool $includeGlobal): array
     {
-        $totals = [];
+        $connectionIdentity = app(MerchantIdentity::class)->ownerTable()->connectionIdentity;
+        $this->statistics->assertConnection($connectionIdentity);
+        $config = OwnerScopeConfigFactory::fromConfig('affiliates.owner');
+        $fallbacks = [];
+        $ids = [];
 
-        foreach ($this->statistics->totals(
-            $affiliate->id,
-            $affiliate->currency !== null && mb_trim($affiliate->currency) !== '' ? mb_strtoupper(mb_trim($affiliate->currency)) : RevenueVolume::default(),
-            app(MerchantIdentity::class)->ownerTable()->connectionIdentity,
-            $from,
-            $to,
-            [ConversionStatus::Approved->value],
-            $includeGlobal,
-            inclusiveUntil: true,
-            explicitGlobal: true,
-        ) as $row) {
-            $totals[$row->currency] = $row->revenueMinor;
+        foreach ($affiliates as $affiliate) {
+            $ids[] = $affiliate->id;
+            $fallbacks[$affiliate->id] = $affiliate->currency !== null && mb_trim($affiliate->currency) !== ''
+                ? mb_strtoupper(mb_trim($affiliate->currency))
+                : RevenueVolume::default();
         }
 
-        return $totals;
+        $ids = array_values(array_unique($ids));
+        $result = array_fill_keys($ids, []);
+
+        foreach (array_chunk($ids, 500) as $chunk) {
+            $query = AffiliateConversion::query();
+
+            if ($config->enabled) {
+                $owner = OwnerContext::resolveConfigured($config);
+                OwnerContext::assertResolvedOrExplicitGlobal($owner);
+                $query = OwnerQuery::applyToEloquentBuilder($query->withoutOwnerScope(), $owner, $includeGlobal);
+            } else {
+                $query->forOwner(includeGlobal: $includeGlobal);
+            }
+
+            $rows = $query
+                ->whereIn('affiliate_id', $chunk)
+                ->where('status', ConversionStatus::Approved->value)
+                ->where('occurred_at', '>=', $from)
+                ->where('occurred_at', '<=', $to)
+                ->toBase()
+                ->selectRaw('affiliate_id, commission_currency AS currency, COALESCE(SUM(value_minor), 0) AS revenue_minor')
+                ->groupBy('affiliate_id', 'commission_currency')
+                ->get();
+
+            foreach ($rows as $row) {
+                $id = (string) $row->affiliate_id;
+                $currency = mb_strtoupper(mb_trim((string) $row->currency));
+
+                if ($currency === '') {
+                    $currency = $fallbacks[$id] ?? RevenueVolume::default();
+                }
+
+                $result[$id][$currency] = RevenueVolume::addMinor($result[$id][$currency] ?? 0, $row->revenue_minor);
+            }
+        }
+
+        return $result;
     }
 
     /**

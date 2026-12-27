@@ -32,8 +32,14 @@ final readonly class ReadConversionBeneficiaries implements ConversionBeneficiar
     public function findByCode(string $code, int $connectionIdentity): ?ConversionBeneficiary
     {
         $this->access->assertConnection($connectionIdentity);
+        $normalized = mb_trim($code);
+
+        if ($normalized === '') {
+            return null;
+        }
+
         $matches = Affiliate::query()->forOwner(includeGlobal: ! OwnerScopeOverride::suppressIncludeGlobal())
-            ->where('code', $code)->limit(2)->get();
+            ->whereRaw('LOWER(code) = ?', [mb_strtolower($normalized)])->limit(2)->get();
 
         if ($matches->count() > 1) {
             throw new InvalidArgumentException('Conversion affiliate code is ambiguous in the current owner scope.');

@@ -50,6 +50,7 @@ function lineOrderWithItems(string $number, array $items, int $discountTotal = 0
 {
     $order = Order::factory()->paid()->create([
         'order_number' => $number,
+        'currency' => 'USD',
         'discount_total' => $discountTotal,
         'shipping_total' => $shippingTotal,
         'metadata' => [],

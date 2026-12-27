@@ -53,6 +53,7 @@ final readonly class ReadCommissionRatePolicy implements CommissionRatePolicyRea
                 'max_volume_minor' => $tier->max_volume_minor !== null ? (int) $tier->max_volume_minor : null,
                 'currency' => $tier->currencyCode(),
                 'commission_rate_basis_points' => (int) $tier->commission_rate_basis_points,
+                'period' => $tier->period !== '' ? $tier->period : 'monthly',
             ])
             ->values()
             ->all();
