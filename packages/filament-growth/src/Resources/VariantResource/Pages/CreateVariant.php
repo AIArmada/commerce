@@ -17,27 +17,54 @@ final class CreateVariant extends CreateRecord
 {
     protected static string $resource = VariantResource::class;
 
+    public function mountCanAuthorizeResourceAccess(): void
+    {
+        if ($this->redirectWithoutWritableExperiment()) {
+            return;
+        }
+
+        abort_unless(VariantResource::canAccess(), 403);
+    }
+
+    public function hydrateCanAuthorizeResourceAccess(): void
+    {
+        if ($this->redirectWithoutWritableExperiment()) {
+            return;
+        }
+
+        abort_unless(VariantResource::canAccess(), 403);
+    }
+
     protected function authorizeAccess(): void
     {
-        if (! ExperimentAccess::hasWritableExperiment()) {
-            $hasReadableExperiment = ExperimentAccess::hasReadableExperiment();
-
-            Notification::make()
-                ->title($hasReadableExperiment ? 'No writable experiment available' : 'Create an experiment first')
-                ->body($hasReadableExperiment
-                    ? 'You can only add variants to experiments you can edit.'
-                    : 'Variants belong to an experiment. Create an experiment, then add variants to it.')
-                ->warning()
-                ->send();
-
-            $this->redirect($hasReadableExperiment || ! ExperimentResource::canCreate()
-                ? ExperimentResource::getUrl('index')
-                : ExperimentResource::getUrl('create'));
-
+        if ($this->redirectWithoutWritableExperiment()) {
             return;
         }
 
         parent::authorizeAccess();
+    }
+
+    private function redirectWithoutWritableExperiment(): bool
+    {
+        if (ExperimentAccess::hasWritableExperiment()) {
+            return false;
+        }
+
+        $hasReadableExperiment = ExperimentAccess::hasReadableExperiment();
+
+        Notification::make()
+            ->title($hasReadableExperiment ? 'No writable experiment available' : 'Create an experiment first')
+            ->body($hasReadableExperiment
+                ? 'You can only add variants to experiments you can edit.'
+                : 'Variants belong to an experiment. Create an experiment, then add variants to it.')
+            ->warning()
+            ->send();
+
+        $this->redirect($hasReadableExperiment || ! ExperimentResource::canCreate()
+            ? ExperimentResource::getUrl('index')
+            : ExperimentResource::getUrl('create'));
+
+        return true;
     }
 
     protected function handleRecordCreation(array $data): Model
