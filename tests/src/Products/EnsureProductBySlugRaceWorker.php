@@ -74,7 +74,7 @@ $product = app(EnsureProductBySlug::class)->execute('concurrent-ensure-slug', [
     'price' => 1000,
 ]);
 
-echo json_encode([
+file_put_contents($directory . '/result-' . $slot . '.json', json_encode([
     'id' => (string) $product->getKey(),
     'slug' => $product->slug,
-], JSON_THROW_ON_ERROR);
+], JSON_THROW_ON_ERROR));
