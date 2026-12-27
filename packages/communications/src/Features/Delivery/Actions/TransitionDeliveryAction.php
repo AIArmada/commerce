@@ -23,10 +23,10 @@ use RuntimeException;
 final class TransitionDeliveryAction
 {
     private const ALLOWED_TRANSITIONS = [
-        'pending' => ['scheduled', 'queued', 'suppressed', 'unsubscribed', 'cancelled'],
-        'scheduled' => ['queued', 'unsubscribed', 'cancelled'],
-        'queued' => ['sending', 'unsubscribed', 'cancelled', 'expired'],
-        'sending' => ['accepted', 'sent', 'unsubscribed', 'failed', 'cancelled'],
+        'pending' => ['scheduled', 'queued', 'sending', 'sent', 'failed', 'suppressed', 'unsubscribed', 'cancelled'],
+        'scheduled' => ['queued', 'sending', 'sent', 'failed', 'unsubscribed', 'cancelled'],
+        'queued' => ['sending', 'sent', 'failed', 'unsubscribed', 'cancelled', 'expired'],
+        'sending' => ['accepted', 'sent', 'sending', 'unsubscribed', 'failed', 'cancelled'],
         'accepted' => ['sent', 'unsubscribed', 'failed'],
         'sent' => ['received', 'delivered', 'unsubscribed', 'bounced', 'complained', 'failed'],
         'received' => ['delivered', 'unsubscribed', 'bounced'],
@@ -37,7 +37,7 @@ final class TransitionDeliveryAction
         'bounced' => ['suppressed', 'unsubscribed'],
         'complained' => ['suppressed', 'unsubscribed'],
         'suppressed' => [],
-        'failed' => [],
+        'failed' => ['sending'],
         'cancelled' => [],
         'expired' => [],
         'unsubscribed' => [],

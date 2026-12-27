@@ -6,6 +6,7 @@ namespace AIArmada\Communications\Features\Delivery\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
+use AIArmada\Communications\Contracts\CommunicationStatusRecalculator;
 use AIArmada\Communications\Contracts\PayloadRedactor;
 use AIArmada\Communications\Data\ProviderEventData;
 use AIArmada\Communications\Enums\CommunicationEventSource;
@@ -24,6 +25,7 @@ final class ApplyProviderEventAction implements ProviderEventProcessor
     public function __construct(
         private readonly PayloadRedactor $redactor,
         private readonly TransitionDeliveryAction $transitions,
+        private readonly CommunicationStatusRecalculator $recalculator,
     ) {}
 
     public const EVENT_STATUS_MAP = [
@@ -109,7 +111,11 @@ final class ApplyProviderEventAction implements ProviderEventProcessor
                 throw new RuntimeException('Provider event processing was cancelled.');
             }
 
-            $this->transitions->applyProviderStatus($delivery, self::EVENT_STATUS_MAP[$eventType]);
+            $applied = $this->transitions->applyProviderStatus($delivery, self::EVENT_STATUS_MAP[$eventType]);
+
+            if ($applied) {
+                $this->recalculator->handle((string) $communication->id);
+            }
 
             return $delivery->fresh() ?? $delivery;
         });

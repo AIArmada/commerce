@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Communications\Features\Delivery\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
+use AIArmada\Communications\Contracts\CommunicationStatusRecalculator;
 use AIArmada\Communications\Enums\DeliveryStatus;
 use AIArmada\Communications\Features\Delivery\Models\CommunicationDelivery;
 use AIArmada\Communications\Models\Communication;
@@ -13,6 +14,8 @@ use RuntimeException;
 
 final class CancelCommunicationDeliveryAction
 {
+    public function __construct(private readonly CommunicationStatusRecalculator $recalculator) {}
+
     public function handle(string $deliveryId): CommunicationDelivery
     {
         $probe = CommunicationDelivery::query()->findOrFail($deliveryId);
@@ -47,6 +50,7 @@ final class CancelCommunicationDeliveryAction
             $delivery->status = DeliveryStatus::Cancelled;
             $delivery->cancelled_at = CarbonImmutable::now();
             $delivery->save();
+            $this->recalculator->handle((string) $communication->id);
 
             return $delivery;
         });

@@ -10,6 +10,7 @@ use AIArmada\Communications\Enums\NotificationPriority;
 use AIArmada\Communications\Enums\NotificationTrigger;
 use AIArmada\Communications\Features\Inbox\Models\NotificationInbox;
 use AIArmada\Communications\Models\Communication;
+use AIArmada\Communications\Support\EffectiveOwner;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
@@ -34,7 +35,10 @@ final class DispatchInboxNotificationAction
         ?CarbonInterface $scheduledAt = null,
     ): NotificationInbox {
         return DB::transaction(function () use ($recipient, $title, $body, $family, $priority, $trigger, $data, $scheduledAt): NotificationInbox {
-            $communication = Communication::query()->findOrFail($this->communicationCreator->create());
+            $effectiveOwner = EffectiveOwner::resolve(Communication::ownerScopeConfig());
+            $communication = Communication::query()
+                ->forOwner($effectiveOwner)
+                ->findOrFail($this->communicationCreator->create());
 
             return $this->inboxService->create(
                 recipient: $recipient,

@@ -14,6 +14,7 @@ use AIArmada\Communications\Enums\NotificationPriority;
 use AIArmada\Communications\Enums\NotificationTrigger;
 use AIArmada\Communications\Features\Inbox\Models\NotificationInbox;
 use AIArmada\Communications\Models\Communication;
+use AIArmada\Communications\Support\EffectiveOwner;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -275,12 +276,7 @@ final class ManageInboxEntries
                     $config = $modelClass::ownerScopeConfig();
 
                     if ($config->enabled) {
-                        $owner = OwnerContext::resolveConfigured($config);
-
-                        OwnerContext::assertResolvedOrExplicitGlobal(
-                            $owner,
-                            sprintf('%s requires an owner context or explicit global context.', $modelClass),
-                        );
+                        $owner = EffectiveOwner::resolve($config);
 
                         $query = OwnerQuery::applyToEloquentBuilder(
                             $query->withoutGlobalScope(OwnerScope::class),

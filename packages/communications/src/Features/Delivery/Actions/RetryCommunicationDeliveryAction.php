@@ -5,15 +5,18 @@ declare(strict_types=1);
 namespace AIArmada\Communications\Features\Delivery\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
+use AIArmada\Communications\Enums\DeliveryStatus;
 use AIArmada\Communications\Features\Delivery\Models\CommunicationAttempt;
 use AIArmada\Communications\Features\Delivery\Models\CommunicationDelivery;
+use AIArmada\Communications\Features\Delivery\Support\GuardedDeliverySend;
+use AIArmada\Communications\Features\Delivery\Support\NotificationDeliveryTransition;
 use AIArmada\Communications\Models\Communication;
 use RuntimeException;
 
 final class RetryCommunicationDeliveryAction
 {
     public function __construct(
-        private readonly StartDeliveryAttemptAction $startAttempt,
+        private readonly NotificationDeliveryTransition $transitions,
     ) {}
 
     /** @param array<array-key, mixed> $requestPayload */
@@ -50,7 +53,17 @@ final class RetryCommunicationDeliveryAction
                 );
             }
 
-            return $this->startAttempt->handle($deliveryId, $requestPayload);
+            $transitioned = $this->transitions->handle(
+                (string) $communication->id,
+                $deliveryId,
+                DeliveryStatus::Sending,
+            );
+
+            if ($transitioned->status !== DeliveryStatus::Sending) {
+                throw new RuntimeException("Cannot retry delivery {$deliveryId}: delivery cannot enter sending state.");
+            }
+
+            return GuardedDeliverySend::startExternalAttempt($deliveryId, $transitioned, $requestPayload);
         });
     }
 }

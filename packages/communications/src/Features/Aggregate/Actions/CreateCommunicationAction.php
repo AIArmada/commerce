@@ -19,6 +19,7 @@ use AIArmada\Communications\Events\CommunicationScheduled;
 use AIArmada\Communications\Features\Aggregate\Models\CommunicationBatch;
 use AIArmada\Communications\Features\Aggregate\Models\CommunicationThread;
 use AIArmada\Communications\Models\Communication;
+use AIArmada\Communications\Support\EffectiveOwner;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Connection;
@@ -40,33 +41,31 @@ final readonly class CreateCommunicationAction implements CommunicationCreator
 
         return $connection->transaction(function () use ($context, $queued, $connection): string {
             $config = Communication::ownerScopeConfig();
-            $owner = null;
-
-            if ($config->enabled) {
-                $owner = OwnerContext::resolveConfigured($config);
-                OwnerContext::assertResolvedOrExplicitGlobal(
-                    $owner,
-                    'Creating a communication requires an owner context or explicit global context.',
-                );
-            }
-
-            $expectedOwner = $config->enabled && $config->autoAssignOnCreate ? $owner : null;
+            $owner = EffectiveOwner::resolve(
+                $config,
+                'Creating a communication requires an owner context or explicit global context.',
+            );
+            $expectedOwner = $owner;
 
             $this->assertReference(CommunicationBatch::class, $context->batchId, $config->enabled, $expectedOwner);
             $this->assertReference(CommunicationThread::class, $context->threadId, $config->enabled, $expectedOwner);
             $this->assertReference(Communication::class, $context->parentId, $config->enabled, $expectedOwner);
+
+            $scheduledAt = $context->scheduledAt !== null ? CarbonImmutable::parse($context->scheduledAt) : null;
 
             $communication = new Communication;
             $communication->direction = CommunicationDirection::from($context->direction);
             $communication->category = CommunicationCategory::from($context->category);
             $communication->priority = CommunicationPriority::from($context->priority);
             $communication->purpose = $context->purpose;
-            $communication->status = $queued ? CommunicationStatus::Queued : CommunicationStatus::Draft;
+            $communication->status = $queued
+                ? CommunicationStatus::Queued
+                : ($scheduledAt !== null ? CommunicationStatus::Scheduled : CommunicationStatus::Draft);
             $communication->queued_at = $queued ? CarbonImmutable::now() : null;
             $communication->idempotency_key = $context->normalizedIdempotencyKey();
             $communication->locale = $context->locale;
             $communication->timezone = $context->timezone;
-            $communication->scheduled_at = $context->scheduledAt !== null ? CarbonImmutable::parse($context->scheduledAt) : null;
+            $communication->scheduled_at = $scheduledAt;
             $communication->expires_at = $context->expiresAt !== null ? CarbonImmutable::parse($context->expiresAt) : null;
             $communication->metadata = $this->redactor->redact($context->metadata);
             $communication->subject_type = $context->subjectType;

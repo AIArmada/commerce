@@ -7,6 +7,7 @@ namespace AIArmada\Communications\Drivers\Notifications;
 use AIArmada\Communications\Contracts\DestinationProtector;
 use AIArmada\Communications\Contracts\DestinationResolver;
 use AIArmada\Communications\Data\ResolvedDestinationData;
+use AIArmada\Communications\Support\NotifiableRouteResolver;
 
 final class NotifiableDestinationResolver implements DestinationResolver
 {
@@ -20,28 +21,7 @@ final class NotifiableDestinationResolver implements DestinationResolver
             return null;
         }
 
-        $destination = null;
-
-        if (method_exists($notifiable, 'routeNotificationFor')) {
-            $destination = $notifiable->routeNotificationFor($channel);
-        }
-
-        if ($destination === null || $destination === '') {
-            $driverMethod = 'routeNotificationFor' . ucfirst($channel);
-            if (method_exists($notifiable, $driverMethod)) {
-                $destination = $notifiable->{$driverMethod}();
-            }
-        }
-
-        if ($destination === null || $destination === '') {
-            return null;
-        }
-
-        if (! is_string($destination)) {
-            $destination = method_exists($notifiable, 'getRouteKey')
-                ? (string) $notifiable->getRouteKey()
-                : null;
-        }
+        $destination = NotifiableRouteResolver::resolve($notifiable, $channel);
 
         if ($destination === null) {
             return null;
