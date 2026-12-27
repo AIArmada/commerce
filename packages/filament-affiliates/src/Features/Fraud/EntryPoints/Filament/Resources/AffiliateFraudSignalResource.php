@@ -69,23 +69,16 @@ final class AffiliateFraudSignalResource extends Resource
                     ->formatStateUsing(fn (string $state) => str_replace('_', ' ', ucfirst($state))),
 
                 Tables\Columns\BadgeColumn::make('severity')
-                    ->colors([
-                        'gray' => FraudSeverity::Low->value,
-                        'warning' => FraudSeverity::Medium->value,
-                        'danger' => fn ($state) => in_array($state, [FraudSeverity::High->value, FraudSeverity::Critical->value]),
-                    ]),
+                    ->formatStateUsing(fn (FraudSeverity | string $state): string => $state instanceof FraudSeverity ? $state->label() : (FraudSeverity::tryFrom($state)?->label() ?? (string) $state))
+                    ->color(fn (FraudSeverity | string $state): string => $state instanceof FraudSeverity ? $state->color() : (FraudSeverity::tryFrom($state)?->color() ?? 'gray')),
 
                 Tables\Columns\TextColumn::make('risk_points')
                     ->label('Risk points')
                     ->sortable(),
 
                 Tables\Columns\BadgeColumn::make('status')
-                    ->colors([
-                        'warning' => FraudSignalStatus::Detected->value,
-                        'info' => FraudSignalStatus::Reviewed->value,
-                        'gray' => FraudSignalStatus::Dismissed->value,
-                        'danger' => FraudSignalStatus::Confirmed->value,
-                    ]),
+                    ->formatStateUsing(fn (FraudSignalStatus | string $state): string => $state instanceof FraudSignalStatus ? $state->label() : (FraudSignalStatus::tryFrom($state)?->label() ?? (string) $state))
+                    ->color(fn (FraudSignalStatus | string $state): string => $state instanceof FraudSignalStatus ? $state->color() : (FraudSignalStatus::tryFrom($state)?->color() ?? 'gray')),
 
                 Tables\Columns\TextColumn::make('description')
                     ->limit(40)

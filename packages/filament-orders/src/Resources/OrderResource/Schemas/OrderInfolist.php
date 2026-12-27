@@ -146,7 +146,7 @@ class OrderInfolist
                         ->weight('bold')
                         ->size('lg'),
                 ])
-                ->columns(5),
+                ->columns(3),
 
             Section::make('Notes')
                 ->schema([

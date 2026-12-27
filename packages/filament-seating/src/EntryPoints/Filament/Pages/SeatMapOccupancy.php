@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentSeating\EntryPoints\Filament\Pages;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerScopedIds;
+use AIArmada\FilamentSeating\Resources\SeatMapResource;
 use AIArmada\Seating\Features\Maps\Models\SeatMap as SeatMapModel;
 use BackedEnum;
 use Filament\Pages\Page;
@@ -42,6 +43,6 @@ class SeatMapOccupancy extends Page
 
     public static function canAccess(): bool
     {
-        return false;
+        return SeatMapResource::canAccess();
     }
 }

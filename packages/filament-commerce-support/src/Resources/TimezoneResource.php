@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Features\ReferenceData\Models\Timezone;
 use AIArmada\FilamentCommerceSupport\Resources\TimezoneResource\Pages\ListTimezones;
 use AIArmada\FilamentCommerceSupport\Resources\TimezoneResource\Pages\ViewTimezone;
 use BackedEnum;
+use Filament\Actions\ViewAction;
 use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Resource;
@@ -89,7 +90,10 @@ class TimezoneResource extends Resource
                     ->sortable(),
             ])
             ->defaultSort('name')
-            ->paginated([10, 25, 50, 100]);
+            ->paginated([10, 25, 50, 100])
+            ->actions([
+                ViewAction::make(),
+            ]);
     }
 
     public static function infolist(Schema $schema): Schema

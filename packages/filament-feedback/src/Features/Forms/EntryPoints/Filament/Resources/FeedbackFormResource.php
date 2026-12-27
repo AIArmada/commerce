@@ -103,7 +103,9 @@ final class FeedbackFormResource extends Resource
                     })
                     ->authorize('publish')
                     ->visible(fn (FeedbackForm $record): bool => $record->status === FeedbackFormStatus::Draft)
-                    ->requiresConfirmation(),
+                    ->requiresConfirmation()
+                    ->modalHeading('Publish feedback form')
+                    ->modalDescription('Publish this form so respondents can start submitting responses.'),
                 Action::make('close')
                     ->label('Close')
                     ->icon('heroicon-o-x-circle')
@@ -113,7 +115,9 @@ final class FeedbackFormResource extends Resource
                     })
                     ->authorize('close')
                     ->visible(fn (FeedbackForm $record): bool => $record->status === FeedbackFormStatus::Published)
-                    ->requiresConfirmation(),
+                    ->requiresConfirmation()
+                    ->modalHeading('Close feedback form')
+                    ->modalDescription('Stop accepting new responses. Existing responses are kept.'),
                 Action::make('archive')
                     ->label('Archive')
                     ->icon('heroicon-o-archive-box')
@@ -123,7 +127,9 @@ final class FeedbackFormResource extends Resource
                     })
                     ->authorize('archive')
                     ->visible(fn (FeedbackForm $record): bool => $record->status !== FeedbackFormStatus::Archived)
-                    ->requiresConfirmation(),
+                    ->requiresConfirmation()
+                    ->modalHeading('Archive feedback form')
+                    ->modalDescription('Archive this form and remove it from active use.'),
             ]);
     }
 

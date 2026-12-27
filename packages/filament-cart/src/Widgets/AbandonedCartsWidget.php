@@ -104,9 +104,7 @@ final class AbandonedCartsWidget extends BaseWidget
 
     private function getItemsCount(Cart $record): int
     {
-        $items = $record->items ?? [];
-
-        return count($items);
+        return (int) $record->items_count;
     }
 
     private function getCartValue(Cart $record): string
