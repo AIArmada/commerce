@@ -28,8 +28,11 @@ use AIArmada\AffiliateNetwork\Features\Postbacks\Models\CreatorPostbackDelivery;
 use AIArmada\AffiliateNetwork\Features\Postbacks\Models\CreatorPostbackEndpoint;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\PublicHttpUrlGuard;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Queue\Job as JobContract;
 use Illuminate\Queue\Jobs\SyncJob;
 use Illuminate\Support\Facades\Event;
@@ -99,6 +102,81 @@ describe('power feature: creator S2S postbacks', function (): void {
         expect($endpoint->events)->toBe(['conversion.recorded', 'conversion.reversed'])
             ->and($endpoint->signing_secret_encrypted)->not->toBe('shhh')
             ->and(decrypt($endpoint->signing_secret_encrypted))->toBe('shhh');
+    });
+
+    test('creator postbacks are only manageable by the affiliate owner', function (): void {
+        config(['affiliate-network.owner.enabled' => true, 'affiliates.owner.enabled' => true]);
+        $creator = User::factory()->create();
+        $other = User::factory()->create();
+        $affiliate = OwnerContext::withOwner($creator, fn () => postbackAffiliate());
+        $api = app(PostbacksApi::class);
+        $data = [
+            'url_template' => 'https://creator.example/pb?leg={leg_id}',
+            'http_method' => 'POST',
+            'events' => [PostbackEventType::ConversionRecorded->value],
+        ];
+        $endpoint = OwnerContext::withOwner($creator, fn () => app(ConfigureCreatorPostback::class)->execute($affiliate->id, $data));
+        $delivery = CreatorPostbackDelivery::factory()->forEndpoint($endpoint)->create(['leg_id' => fake()->uuid()]);
+
+        OwnerContext::withOwner($other, function () use ($api, $affiliate, $endpoint, $delivery, $data): void {
+            expect($api->endpointsFor($affiliate->id, null, PostbackEventType::ConversionRecorded))->toBe([])
+                ->and($api->deliveryStatus($delivery->id))->toBeNull()
+                ->and(fn () => $api->configure($affiliate->id, $data))->toThrow(AuthorizationException::class)
+                ->and(fn () => $api->update($endpoint->id, $affiliate->id, $data))->toThrow(AuthorizationException::class)
+                ->and(fn () => $api->retry($delivery->id))->toThrow(AuthorizationException::class)
+                ->and(fn () => $api->delete($endpoint->id))->toThrow(AuthorizationException::class)
+                ->and(fn () => $api->redriveStuckDeliveries())->toThrow(AuthorizationException::class);
+        });
+
+        OwnerContext::withOwner($creator, function () use ($api, $affiliate, $delivery): void {
+            expect($api->endpointsFor($affiliate->id, null, PostbackEventType::ConversionRecorded))->toHaveCount(1)
+                ->and($api->deliveryStatus($delivery->id))->not->toBeNull();
+        });
+    });
+
+    test('updating a template preserves disabled state and offer restrictions unless explicitly changed', function (): void {
+        $affiliate = postbackAffiliate();
+        $offer = postbackOffer();
+        $action = app(ConfigureCreatorPostback::class);
+        $data = [
+            'url_template' => 'https://creator.example/pb?leg={leg_id}',
+            'http_method' => 'POST',
+            'events' => [PostbackEventType::ConversionRecorded->value],
+        ];
+        $endpoint = $action->execute($affiliate->id, $data + ['offer_id' => $offer->id, 'is_active' => false]);
+        $data['url_template'] = 'https://creator.example/changed?leg={leg_id}';
+        $updated = $action->execute($affiliate->id, $data, $endpoint->id);
+        expect($updated->is_active)->toBeFalse()
+            ->and($updated->offer_id)->toBe($offer->id);
+
+        $updated = $action->execute($affiliate->id, $data + ['offer_id' => null, 'is_active' => true], $endpoint->id);
+        expect($updated->is_active)->toBeTrue()->and($updated->offer_id)->toBeNull();
+    });
+
+    test('oversized expanded URLs do not block other endpoints', function (): void {
+        Queue::fake();
+        $affiliate = postbackAffiliate();
+        $offer = postbackOffer();
+        foreach ([str_repeat('{leg_id}', 70), '{leg_id}'] as $tokens) {
+            app(ConfigureCreatorPostback::class)->execute($affiliate->id, [
+                'url_template' => 'https://creator.example/pb?leg=' . $tokens,
+                'http_method' => 'POST',
+                'events' => [PostbackEventType::ConversionRecorded->value],
+            ]);
+        }
+
+        $leg = app(PostConversionLeg::class)->execute(
+            offerId: $offer->id,
+            affiliateId: $affiliate->id,
+            revenueMinor: 10000,
+            currency: 'MYR',
+            externalReference: 'LONG-URL',
+            externalCommission: externalNetworkCommission($offer->id, 'LONG-URL', 1000, 'MYR'),
+        );
+
+        expect(app(EnqueueCreatorPostbacks::class)->execute($leg->toSnapshot(), PostbackEventType::ConversionRecorded))->toBe(1)
+            ->and(CreatorPostbackDelivery::query()->sole()->resolved_url)->toBe('https://creator.example/pb?leg=' . $leg->id);
+        Queue::assertPushedTimes(DeliverCreatorPostbackJob::class, 1);
     });
 
     test('enqueue resolves macros with rawurlencode and enqueues a delivery job', function (): void {
@@ -477,7 +555,7 @@ describe('creator postback queue recovery', function (): void {
     });
 
     test('manual retry revives a delivery whose attempts were exhausted', function (): void {
-        $endpoint = CreatorPostbackEndpoint::factory()->create(['is_active' => true]);
+        $endpoint = CreatorPostbackEndpoint::factory()->forAffiliateId(postbackAffiliate()->id)->create(['is_active' => true]);
         $delivery = CreatorPostbackDelivery::factory()->forEndpoint($endpoint)->create([
             'status' => PostbackDeliveryStatus::Failed,
             'attempts' => 3,
@@ -493,7 +571,7 @@ describe('creator postback queue recovery', function (): void {
     });
 
     test('manual retry does not reset or claim a delivery under an active lease', function (): void {
-        $endpoint = CreatorPostbackEndpoint::factory()->create(['is_active' => true]);
+        $endpoint = CreatorPostbackEndpoint::factory()->forAffiliateId(postbackAffiliate()->id)->create(['is_active' => true]);
         $token = (string) Str::uuid();
         $delivery = CreatorPostbackDelivery::factory()->forEndpoint($endpoint)->create([
             'status' => PostbackDeliveryStatus::Failed,

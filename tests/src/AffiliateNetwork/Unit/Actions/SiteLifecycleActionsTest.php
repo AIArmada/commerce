@@ -135,3 +135,31 @@ it('does not report a successful prepaid balance adjustment when the native upda
 
     expect(OwnerContext::withOwner($merchant, fn (): ?int => $site->fresh()->prepaid_balance_minor))->toBe(1500);
 });
+
+it('requires fresh verification after a suspended site changes domain', function (): void {
+    $site = AffiliateSite::factory()->verified()->create(['domain' => 'original.example', 'verification_method' => 'dns']);
+    $suspended = app(SuspendSite::class)->execute($site);
+    $updated = app(UpdateSite::class)->execute($suspended, ['name' => $site->name, 'domain' => 'replacement.example']);
+
+    expect($updated->status)->toBe(SiteStatus::Suspended)
+        ->and($updated->verified_at)->toBeNull()
+        ->and($updated->verification_method)->toBeNull()
+        ->and($updated->verification_token)->not->toBe($suspended->verification_token)
+        ->and(app(ReinstateSite::class)->execute($updated)->status)->toBe(SiteStatus::Pending);
+});
+
+it('keeps lifecycle attributes out of ordinary site updates', function (): void {
+    $site = AffiliateSite::factory()->create(['status' => SiteStatus::Pending, 'verified_at' => null, 'verification_method' => null]);
+    $updated = app(UpdateSite::class)->execute($site, [
+        'name' => 'Renamed',
+        'domain' => $site->domain,
+        'status' => SiteStatus::Verified,
+        'verified_at' => now(),
+        'verification_method' => 'dns',
+    ]);
+
+    expect($updated->name)->toBe('Renamed')
+        ->and($updated->status)->toBe(SiteStatus::Pending)
+        ->and($updated->verified_at)->toBeNull()
+        ->and($updated->verification_method)->toBeNull();
+});
