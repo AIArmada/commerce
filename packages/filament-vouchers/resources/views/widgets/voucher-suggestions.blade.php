@@ -57,13 +57,13 @@
                                         <span>{{ $suggestion['recommendation'] }}</span>
                                     </div>
 
-                                    @if($voucher->end_date)
+                                    @if($voucher->expires_at)
                                         <div class="flex items-center gap-1">
                                             <x-filament::icon
                                                 icon="heroicon-o-clock"
                                                 class="h-3.5 w-3.5"
                                             />
-                                            <span>Expires {{ $voucher->end_date->diffForHumans() }}</span>
+                                            <span>Expires {{ $voucher->expires_at->diffForHumans() }}</span>
                                         </div>
                                     @endif
                                 </div>

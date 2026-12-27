@@ -29,6 +29,7 @@ class ReferralProgramForm
                         ->maxLength(191),
                     Select::make('status')
                         ->options(self::programStatusOptions())
+                        ->default('draft')
                         ->required()
                         ->disabled(fn (string $operation): bool => $operation === 'edit')
                         ->dehydrated(fn (string $operation): bool => $operation !== 'edit'),

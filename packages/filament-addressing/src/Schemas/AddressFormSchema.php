@@ -46,7 +46,7 @@ class AddressFormSchema
             ->afterStateUpdated(function (callable $set) use ($prefix): void {
                 $set($prefix . 'state_id', null);
                 $set($prefix . 'city_id', null);
-                $set($prefix . 'area_assignments', []);
+                $set($prefix . 'area_assignments', array_fill_keys(self::assignmentRoles(), null));
             });
 
         $fields[] = TextInput::make($prefix . 'label')

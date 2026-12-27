@@ -38,13 +38,12 @@ final class AppliedVouchersWidget extends BaseWidget
     public function table(Table $table): Table
     {
         return $table
-            ->query(fn () => $this->getAppliedVouchersQuery())
+            ->records(fn (): Collection => $this->getAppliedVouchersQuery())
             ->columns([
                 TextColumn::make('code')
                     ->label('Voucher Code')
                     ->icon(Heroicon::OutlinedTicket)
                     ->copyable()
-                    ->searchable()
                     ->weight('bold'),
 
                 TextColumn::make('type')

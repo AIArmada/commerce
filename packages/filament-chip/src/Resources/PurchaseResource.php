@@ -49,9 +49,6 @@ final class PurchaseResource extends BaseChipResource
         return [
             'reference',
             'reference_generated',
-            'client->email',
-            'client->full_name',
-            'purchase->products.name',
         ];
     }
 

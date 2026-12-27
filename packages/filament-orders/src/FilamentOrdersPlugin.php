@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace AIArmada\FilamentOrders;
 
 use Filament\Contracts\Plugin;
+use Filament\Navigation\NavigationItem;
 use Filament\Panel;
+use UnitEnum;
 
 final class FilamentOrdersPlugin implements Plugin
 {
@@ -59,12 +61,28 @@ final class FilamentOrdersPlugin implements Plugin
             ->resources([
                 Resources\OrderResource::class,
             ])
-            ->pages($pages)
             ->widgets([
                 Widgets\OrderStatsWidget::class,
                 Widgets\RecentOrdersWidget::class,
                 Widgets\OrderStatusDistributionWidget::class,
             ]);
+
+        $navigationItems = [];
+
+        foreach ($pages as $page) {
+            $navigationItems[] = NavigationItem::make($page::getNavigationLabel())
+                ->key($page)
+                ->group(fn (): string | UnitEnum | null => $page::getNavigationGroup())
+                ->icon($page::getNavigationIcon())
+                ->activeIcon($page::getActiveNavigationIcon())
+                ->activeWhen(fn (): bool => request()->routeIs($page::getNavigationItemActiveRoutePattern()))
+                ->sort(fn (): ?int => $page::getNavigationSort())
+                ->url(fn (): string => $page::getUrl());
+        }
+
+        if ($navigationItems !== []) {
+            $panel->navigationItems($navigationItems);
+        }
     }
 
     public function boot(Panel $panel): void {}

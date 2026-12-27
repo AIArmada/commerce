@@ -14,6 +14,7 @@ use Filament\Tables\Filters\Filter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\JoinClause;
+use Illuminate\Support\Facades\DB;
 
 final class VoucherWalletsTable
 {
@@ -31,8 +32,8 @@ final class VoucherWalletsTable
                         static fn (JoinClause $join): JoinClause => $join->on('voucher_lookup.id', '=', $wallet->qualifyColumn('voucher_id')),
                     )
                     ->addSelect([
-                        'voucher_code' => 'voucher_lookup.code',
-                        'voucher_name' => 'voucher_lookup.name',
+                        DB::raw('voucher_lookup.code as voucher_code'),
+                        DB::raw('voucher_lookup.name as voucher_name'),
                     ]);
             })
             ->columns([

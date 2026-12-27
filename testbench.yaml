@@ -33,6 +33,7 @@ providers:
   - AIArmada\FilamentChip\FilamentChipServiceProvider
   - AIArmada\FilamentCustomers\FilamentCustomersServiceProvider
   - AIArmada\FilamentDocs\FilamentDocsServiceProvider
+  - AIArmada\FilamentFeedback\FilamentFeedbackServiceProvider
   - AIArmada\FilamentInventory\FilamentInventoryServiceProvider
   - AIArmada\FilamentJnt\FilamentJntServiceProvider
   - AIArmada\FilamentOrders\FilamentOrdersServiceProvider

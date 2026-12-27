@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentOrders\Resources\OrderResource\Tables;
 
+use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\FilamentOrders\Resources\OrderResource;
 use AIArmada\Orders\Contracts\OrderAdministration;
@@ -47,10 +48,20 @@ class OrdersTable
                     })
                     ->icon(fn ($state) => $state?->icon() ?? 'heroicon-o-question-mark-circle'),
 
-                Tables\Columns\TextColumn::make('customer.name')
+                Tables\Columns\TextColumn::make('customer.full_name')
                     ->label('Customer')
                     ->placeholder('Guest')
-                    ->searchable(),
+                    ->searchable(query: function (Builder $query, string $search): Builder {
+                        $pattern = LikeSearch::contains($search);
+
+                        return $query->whereHas('customer', function (Builder $customerQuery) use ($pattern): void {
+                            $customerQuery->where(function (Builder $nameQuery) use ($pattern): void {
+                                LikeSearch::whereLike($nameQuery, 'first_name', $pattern, 'or');
+                                LikeSearch::whereLike($nameQuery, 'last_name', $pattern, 'or');
+                                LikeSearch::whereLike($nameQuery, 'company', $pattern, 'or');
+                            });
+                        });
+                    }),
 
                 Tables\Columns\TextColumn::make('items_count')
                     ->label('Items')

@@ -36,6 +36,9 @@ final class MergeCustomersPage extends Page implements HasForms
 {
     use InteractsWithForms;
 
+    /** @var array<string, mixed>|null */
+    public ?array $data = [];
+
     public ?string $targetCustomerId = null;
 
     public ?string $sourceCustomerId = null;
@@ -71,6 +74,14 @@ final class MergeCustomersPage extends Page implements HasForms
         $user = Filament::auth()->user();
 
         return $user !== null && FilamentGate::allowsFor($user, 'viewAny', Customer::class);
+    }
+
+    public function mount(): void
+    {
+        $this->form->fill([
+            'targetCustomerId' => null,
+            'sourceCustomerId' => null,
+        ]);
     }
 
     public function form(Schema $form): Schema

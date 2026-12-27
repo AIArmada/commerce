@@ -66,7 +66,8 @@ final class CommunicationsServiceProvider extends PackageServiceProvider
                 ReplayWebhookEventsCommand::class,
             ])
             ->hasViews()
-            ->runsMigrations();
+            ->runsMigrations()
+            ->discoversMigrations();
     }
 
     public function registeringPackage(): void

@@ -51,6 +51,8 @@ final class OwnerCache
     /** @var array{__aiarmada_owner_cache_null__: true} */
     private const array NULL_SENTINEL = ['__aiarmada_owner_cache_null__' => true];
 
+    private const string NUMBER_SENTINEL = '__aiarmada_owner_cache_number__';
+
     /**
      * Build an owner-scoped cache key.
      *
@@ -284,12 +286,28 @@ final class OwnerCache
 
     private static function wrap(mixed $value): mixed
     {
-        return $value === null ? self::NULL_SENTINEL : $value;
+        if ($value === null) {
+            return self::NULL_SENTINEL;
+        }
+
+        if (is_int($value) || is_float($value)) {
+            return [self::NUMBER_SENTINEL => $value];
+        }
+
+        return $value;
     }
 
     private static function unwrap(mixed $value): mixed
     {
-        return $value === self::NULL_SENTINEL ? null : $value;
+        if ($value === self::NULL_SENTINEL) {
+            return null;
+        }
+
+        if (is_array($value) && count($value) === 1 && array_key_exists(self::NUMBER_SENTINEL, $value)) {
+            return $value[self::NUMBER_SENTINEL];
+        }
+
+        return $value;
     }
 
     private static function supportsLocks(mixed $repository): bool

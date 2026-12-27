@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentShipping\Pages;
 
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
+use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentOrders\Resources\OrderResource;
 use AIArmada\FilamentShipping\Support\OwnerScopedQuery;
@@ -26,6 +27,8 @@ use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Throwable;
 use UnitEnum;
@@ -142,12 +145,49 @@ class FulfillmentQueue extends Page implements HasTable
 
                 Tables\Columns\TextColumn::make('customer.full_name')
                     ->label('Customer')
-                    ->searchable()
+                    ->searchable(query: function (Builder $query, string $search): Builder {
+                        $pattern = LikeSearch::contains($search);
+
+                        return $query->whereHas('customer', function (Builder $customerQuery) use ($pattern): void {
+                            $customerQuery->where(function (Builder $nameQuery) use ($pattern): void {
+                                LikeSearch::whereLike($nameQuery, 'first_name', $pattern, 'or');
+                                LikeSearch::whereLike($nameQuery, 'last_name', $pattern, 'or');
+                                LikeSearch::whereLike($nameQuery, 'company', $pattern, 'or');
+                            });
+                        });
+                    })
                     ->placeholder('Guest')
                     ->description(function (Order $record): string {
-                        $email = $record->customer?->getAttribute('email');
+                        $customer = $record->customer;
 
-                        return is_string($email) && $email !== '' ? $email : 'Guest';
+                        if ($customer === null) {
+                            return 'Guest';
+                        }
+
+                        $email = $customer->getAttributes()['email'] ?? null;
+
+                        if (is_string($email) && $email !== '') {
+                            return $email;
+                        }
+
+                        $contactMethods = $customer->getRelationValue('contactMethods');
+
+                        if ($contactMethods instanceof Collection) {
+                            $contact = $contactMethods
+                                ->where('type', 'email')
+                                ->sortByDesc('is_primary')
+                                ->first();
+
+                            if ($contact instanceof Model) {
+                                $value = $contact->getAttribute('normalized_value') ?? $contact->getAttribute('value');
+
+                                if (is_string($value) && $value !== '') {
+                                    return $value;
+                                }
+                            }
+                        }
+
+                        return 'Guest';
                     }),
 
                 Tables\Columns\TextColumn::make('items_count')

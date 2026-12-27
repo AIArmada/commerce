@@ -42,6 +42,10 @@ final class OrderTimelineWidget extends Widget implements HasForms
     public function mount(Order $record): void
     {
         $this->record = $record;
+
+        $this->form->fill([
+            'visibility' => 'internal',
+        ]);
     }
 
     public function getTimelineEvents(): Collection
@@ -201,8 +205,9 @@ final class OrderTimelineWidget extends Widget implements HasForms
             return;
         }
 
-        $this->noteData = [];
-        $this->form->fill();
+        $this->form->fill([
+            'visibility' => 'internal',
+        ]);
 
         $this->dispatch('note-added');
 

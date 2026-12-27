@@ -9,6 +9,8 @@ use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\Orders\Models\Order;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Section;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 use Illuminate\Support\HtmlString;
 
 class OrderInfolist
@@ -52,12 +54,53 @@ class OrderInfolist
 
             Section::make('Customer')
                 ->schema([
-                    TextEntry::make('customer.name')
+                    TextEntry::make('customer_name')
                         ->label('Name')
+                        ->state(function (Order $record): ?string {
+                            $customer = $record->customer;
+
+                            if ($customer === null) {
+                                return null;
+                            }
+
+                            $name = method_exists($customer, 'getFullNameAttribute')
+                                ? $customer->getAttribute('full_name')
+                                : ($customer->getAttributes()['name'] ?? null);
+
+                            return is_string($name) && $name !== '' ? $name : null;
+                        })
                         ->placeholder('Guest'),
 
-                    TextEntry::make('customer.email')
+                    TextEntry::make('customer_email')
                         ->label('Email')
+                        ->state(function (Order $record): ?string {
+                            $customer = $record->customer;
+
+                            if ($customer === null) {
+                                return null;
+                            }
+
+                            $contactMethods = $customer->getRelationValue('contactMethods');
+
+                            if ($contactMethods instanceof Collection) {
+                                $contact = $contactMethods
+                                    ->where('type', 'email')
+                                    ->sortByDesc('is_primary')
+                                    ->first();
+
+                                if ($contact instanceof Model) {
+                                    $value = $contact->getAttribute('normalized_value') ?? $contact->getAttribute('value');
+
+                                    if (is_string($value) && $value !== '') {
+                                        return $value;
+                                    }
+                                }
+                            }
+
+                            $attributes = $customer->getAttributes();
+
+                            return is_string($attributes['email'] ?? null) ? $attributes['email'] : null;
+                        })
                         ->placeholder('-'),
                 ])
                 ->columns(2),

@@ -311,7 +311,7 @@ class ManageCommerceNavigation extends Page
                         TextInput::make('sort')
                             ->label(__('Sort Order'))
                             ->numeric()
-                            ->minValue(0)
+                            ->minValue(-9999)
                             ->maxValue(9999)
                             ->hidden(fn (Get $get): bool => $this->isUngroupedSection($get)),
 
@@ -352,7 +352,7 @@ class ManageCommerceNavigation extends Page
                                 TextInput::make('sort')
                                     ->label(__('Sort'))
                                     ->numeric()
-                                    ->minValue(0)
+                                    ->minValue(-9999)
                                     ->maxValue(9999),
 
                                 TextInput::make('parent_item')

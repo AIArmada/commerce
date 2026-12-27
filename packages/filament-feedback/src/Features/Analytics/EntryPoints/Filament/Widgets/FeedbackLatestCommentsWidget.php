@@ -11,14 +11,12 @@ use Filament\Widgets\Widget;
 
 final class FeedbackLatestCommentsWidget extends Widget
 {
+    /** @var view-string */
+    protected string $view = 'filament-feedback::widgets.feedback-latest-comments';
+
     public static function canView(): bool
     {
         return app(FeedbackFormResourceAccess::class)->canViewAny() && app(FeedbackResponseResourceAccess::class)->canViewAny();
-    }
-
-    public function getView(): string
-    {
-        return 'filament-feedback::widgets.feedback-latest-comments';
     }
 
     /** @return list<array{id: string, text_value: string}> */

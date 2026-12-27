@@ -46,6 +46,12 @@ final class ReferralProgramFormData
             $driver = is_string($driverValue) ? mb_trim($driverValue) : '';
 
             if ($driver === '') {
+                if (self::hasRewardDetails($state)) {
+                    throw ValidationException::withMessages([
+                        $side . '.driver' => 'Select a reward driver to save these reward details.',
+                    ]);
+                }
+
                 $data[$side] = null;
 
                 continue;
@@ -98,6 +104,34 @@ final class ReferralProgramFormData
         }
 
         return $data;
+    }
+
+    /**
+     * @param  array<string, mixed>  $state
+     */
+    private static function hasRewardDetails(array $state): bool
+    {
+        foreach (['amount_minor', 'points', 'currency', 'family_key'] as $key) {
+            $value = $state[$key] ?? null;
+
+            if ($value !== null && $value !== '') {
+                return true;
+            }
+        }
+
+        $voucher = $state['voucher'] ?? null;
+
+        if (is_array($voucher)) {
+            foreach (['type', 'value'] as $key) {
+                $value = $voucher[$key] ?? null;
+
+                if ($value !== null && $value !== '') {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /**

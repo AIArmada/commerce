@@ -35,6 +35,10 @@ abstract class BaseCashierChipResource extends Resource
 
     final public static function getNavigationBadge(): ?string
     {
+        if (! is_subclass_of(static::getModel(), Model::class)) {
+            return null;
+        }
+
         try {
             $count = OwnerCache::remember(
                 OwnerContext::resolve(),

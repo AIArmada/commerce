@@ -94,7 +94,9 @@ final class AffiliateSiteForm
                             ->rule('integer')
                             ->minValue(0)
                             ->maxValue(365)
-                            ->nullable(),
+                            ->default(0)
+                            ->nullable()
+                            ->dehydrateStateUsing(fn (mixed $state): int => $state === null || $state === '' ? 0 : (int) $state),
 
                         TextInput::make('prepaid_balance_minor')
                             ->label('Prepaid balance (minor)')

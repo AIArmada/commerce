@@ -71,8 +71,8 @@ final class CreateFeedbackForm extends CreateRecord
         );
     }
 
-    protected function afterCreate(): void
+    protected function getRedirectUrl(): string
     {
-        $this->redirect($this->getResource()::getUrl('edit', ['record' => $this->record]));
+        return $this->getResource()::getUrl('edit', ['record' => $this->getRecord()]);
     }
 }
