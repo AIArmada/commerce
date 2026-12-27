@@ -50,7 +50,11 @@ trait ManagesInstances
             $this->events,
             $name,
             $this->eventsEnabled,
-            $this->conditionResolver
+            $this->conditionResolver,
+            $this->conditionProviderRegistry,
+            $this->cartFactory,
+            $this->pipelineFactory,
+            $this->conditionTypeHandlerRegistry,
         );
     }
 
@@ -84,6 +88,10 @@ trait ManagesInstances
 
         $this->storage->forget($identifier, $instance);
 
+        if ($identifier === $this->getIdentifier() && $instance === $this->instance()) {
+            $this->invalidatePipelineCache();
+        }
+
         $ownerType = $this->storage->getOwnerType();
         $ownerId = $this->storage->getOwnerId();
 
@@ -112,6 +120,8 @@ trait ManagesInstances
         if (! $this->storage->forgetIfUnchanged($identifier, $instance, $revision)) {
             return;
         }
+
+        $this->invalidatePipelineCache();
 
         $this->dispatchEvent(new CartDestroyed(
             identifier: $identifier,

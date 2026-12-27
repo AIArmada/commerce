@@ -15,7 +15,6 @@ use AIArmada\Cart\Features\Snapshots\Models\CartSnapshotItem;
 use AIArmada\Cart\Models\CartItem as BaseCartItem;
 use AIArmada\Cart\Runtime\CartOwnerIdentity;
 use AIArmada\Cart\Storage\CartStorageSnapshot;
-use AIArmada\Cart\Support\CartMoney;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
@@ -77,7 +76,7 @@ class NormalizedCartSynchronizer
         $conditions = $cart->conditionsFromStorageSnapshot($storageSnapshot);
         $metadata = $storageSnapshot->metadata;
 
-        $currency = $this->resolveCurrency();
+        $currency = $cart->currency();
 
         $cartModel = CartSnapshot::query()->forOwner($owner, false)->lockForUpdate()->firstOrNew([
             'identifier' => $identifier,
@@ -106,7 +105,7 @@ class NormalizedCartSynchronizer
 
         $cartModel->subtotal = $subtotalWithoutConditions;
         $cartModel->total = $pipelineResult->total();
-        $cartModel->savings = max(0, $subtotalWithoutConditions - $cartModel->total);
+        $cartModel->savings = $pipelineResult->discountTotal();
         $cartModel->currency = $currency;
         $isNew = ! $cartModel->exists;
         $itemsDirty = $isNew || $cartModel->isDirty(['items', 'items_count', 'quantity']);
@@ -550,11 +549,6 @@ class NormalizedCartSynchronizer
         } catch (JsonException $exception) {
             throw new InvalidArgumentException('Snapshot data must be JSON serializable.', previous: $exception);
         }
-    }
-
-    private function resolveCurrency(): string
-    {
-        return CartMoney::currency();
     }
 
     private function resolveAssociatedModel(string | object | null $associatedModel): ?string

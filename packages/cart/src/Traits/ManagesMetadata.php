@@ -8,9 +8,20 @@ use AIArmada\Cart\Events\MetadataAdded;
 use AIArmada\Cart\Events\MetadataBatchAdded;
 use AIArmada\Cart\Events\MetadataCleared;
 use AIArmada\Cart\Events\MetadataRemoved;
+use AIArmada\Cart\Support\CartMoney;
 
 trait ManagesMetadata
 {
+    /**
+     * Resolve the authoritative cart currency from metadata with config fallback.
+     */
+    public function currency(): string
+    {
+        $currency = $this->getMetadata('currency');
+
+        return CartMoney::currency(is_string($currency) ? $currency : null);
+    }
+
     /**
      * Store metadata for the cart
      */

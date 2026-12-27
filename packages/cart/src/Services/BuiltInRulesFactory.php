@@ -522,7 +522,7 @@ final class BuiltInRulesFactory implements RulesFactoryInterface
     private function currencyIsRule(string $currency): array
     {
         return [
-            static fn (Cart $cart, ?CartItem $item = null): bool => CartMoney::currency() === CartMoney::currency($currency),
+            static fn (Cart $cart, ?CartItem $item = null): bool => $cart->currency() === CartMoney::currency($currency),
         ];
     }
 
@@ -600,6 +600,10 @@ final class BuiltInRulesFactory implements RulesFactoryInterface
             $endDate = CarbonImmutable::parse($end);
         } catch (Throwable $exception) {
             throw new InvalidArgumentException('Invalid date window context provided.', 0, $exception);
+        }
+
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', mb_trim($end)) === 1) {
+            $endDate = $endDate->endOfDay();
         }
 
         if ($endDate->lessThan($startDate)) {

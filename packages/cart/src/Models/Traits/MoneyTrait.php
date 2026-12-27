@@ -278,9 +278,11 @@ trait MoneyTrait
 
     private function moneyFromMinor(int $amount): Money
     {
+        $currency = $this->attributes->get('currency');
+
         return new Money(
             $amount,
-            new Currency(CartMoney::currency()),
+            new Currency(CartMoney::currency(is_string($currency) ? $currency : null)),
             false,
         );
     }

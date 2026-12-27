@@ -28,12 +28,7 @@ trait DispatchesEvents
      */
     protected function dispatchEvent(object $event): void
     {
-        $eventsEnabled = $this->eventsEnabled;
-        if (function_exists('app') && app()->bound('config')) {
-            $eventsEnabled = (bool) config('cart.events', $eventsEnabled);
-        }
-
-        if (! $eventsEnabled || $this->events === null) {
+        if (! $this->areEventsEnabled() || $this->events === null) {
             return;
         }
 
@@ -64,12 +59,7 @@ trait DispatchesEvents
      */
     protected function dispatchEventNow(object $event): void
     {
-        $eventsEnabled = $this->eventsEnabled;
-        if (function_exists('app') && app()->bound('config')) {
-            $eventsEnabled = (bool) config('cart.events', $eventsEnabled);
-        }
-
-        if (! $eventsEnabled || $this->events === null) {
+        if (! $this->areEventsEnabled() || $this->events === null) {
             return;
         }
 
@@ -81,6 +71,19 @@ trait DispatchesEvents
         }
 
         $dispatcher->dispatch($event);
+    }
+
+    private function areEventsEnabled(): bool
+    {
+        if (! $this->eventsEnabled) {
+            return false;
+        }
+
+        if (function_exists('app') && app()->bound('config')) {
+            return (bool) config('cart.events', true);
+        }
+
+        return true;
     }
 
     private function containerEventFake(string $abstract): ?EventFake

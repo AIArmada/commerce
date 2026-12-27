@@ -34,10 +34,12 @@ final class CartConditionAdded implements CartEventInterface
      *
      * @param  CartCondition  $condition  The condition that was added to the cart
      * @param  Cart  $cart  The cart instance the condition was added to
+     * @param  int|null  $baseValueMinor  The pre-mutation base amount in minor units
      */
     public function __construct(
         public readonly CartCondition $condition,
         public readonly Cart $cart,
+        public readonly ?int $baseValueMinor = null,
     ) {
         $this->initializeEventData();
     }
@@ -72,7 +74,9 @@ final class CartConditionAdded implements CartEventInterface
      */
     public function getConditionImpact(): float
     {
-        return $this->condition->getCalculatedValue($this->cart->getRawSubtotal());
+        $baseValue = $this->baseValueMinor ?? $this->cart->getRawSubtotal();
+
+        return $this->condition->getCalculatedValue($baseValue);
     }
 
     /**

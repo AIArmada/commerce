@@ -10,14 +10,13 @@ use Akaunting\Money\Money;
 /**
  * Checkout view of a cart item.
  *
- * Item-level conditions are already baked into the item price, so the
- * discount is reported as zero here and the tax percent is zeroed whenever
- * a tax condition is present: cart-level adjustments surface on the cart's
- * own discount and tax terms instead of being double-counted per line (a
- * gateway receiving the baked price plus a nonzero tax percent would apply
- * the tax a second time). An attribute-declared tax rate touches neither
- * the price nor the cart tax term, so it passes through for the gateway
- * to apply.
+ * Lines expose their pre-condition unit price and exact line discount so
+ * unit_price * quantity - discount reconciles with the line subtotal. When
+ * item conditions increase the line total, the unit price rounds up and the
+ * odd minor units surface as a discount so the equation still holds with
+ * non-negative money. A line with a tax condition reports a zero tax percent
+ * (its tax is already baked into the price); an attribute-declared tax rate
+ * passes through for the gateway to apply.
  */
 final readonly class CartCheckoutLineItem implements LineItemInterface
 {
@@ -35,7 +34,7 @@ final readonly class CartCheckoutLineItem implements LineItemInterface
 
     public function getLineItemPrice(): Money
     {
-        return $this->item->getLineItemPrice();
+        return $this->moneyFromMinor($this->unitPriceMinor());
     }
 
     public function getLineItemQuantity(): int
@@ -45,7 +44,9 @@ final readonly class CartCheckoutLineItem implements LineItemInterface
 
     public function getLineItemDiscount(): Money
     {
-        return new Money(0, $this->item->getLineItemPrice()->getCurrency(), false);
+        $discount = $this->unitPriceMinor() * $this->item->quantity - $this->item->getRawSubtotal();
+
+        return $this->moneyFromMinor(max(0, $discount));
     }
 
     public function getLineItemTaxPercent(): float
@@ -75,5 +76,22 @@ final readonly class CartCheckoutLineItem implements LineItemInterface
     public function getLineItemMetadata(): array
     {
         return $this->item->getLineItemMetadata();
+    }
+
+    private function unitPriceMinor(): int
+    {
+        $baseTotal = $this->item->getRawSubtotalWithoutConditions();
+        $lineTotal = $this->item->getRawSubtotal();
+
+        if ($lineTotal <= $baseTotal) {
+            return $this->item->getRawPriceWithoutConditions();
+        }
+
+        return intdiv($lineTotal + $this->item->quantity - 1, $this->item->quantity);
+    }
+
+    private function moneyFromMinor(int $amount): Money
+    {
+        return new Money($amount, $this->item->getLineItemPrice()->getCurrency(), false);
     }
 }

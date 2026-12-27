@@ -99,7 +99,7 @@ describe('Cart Events', function (): void {
         $conditionAddedEvents = array_filter($this->dispatchedEvents, fn ($event) => $event instanceof CartConditionAdded);
         $event = reset($conditionAddedEvents);
 
-        expect($event->getConditionImpact())->toBe(-2100.0);
+        expect($event->getConditionImpact())->toBe(-3000.0);
     });
 
     it('calculates lost savings for condition removed event', function (): void {
@@ -176,7 +176,7 @@ it('provides comprehensive data in condition added event', function (): void {
 
     expect($data['condition']['name'])->toBe('test_discount');
     expect($data['condition']['type'])->toBe('discount');
-    expect($data['impact'])->toBe(-1275.0);
+    expect($data['impact'])->toBe(-1500.0);
 });
 
 it('provides comprehensive data in condition removed event', function (): void {

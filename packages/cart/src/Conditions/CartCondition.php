@@ -222,6 +222,14 @@ final class CartCondition implements Arrayable, Jsonable, JsonSerializable
             return $this->getPercentageRate()->isDiscount();
         }
 
+        if ($operator === '*') {
+            return $this->parseMultiplier() < 1.0;
+        }
+
+        if ($operator === '/') {
+            return $this->parseMultiplier() > 1.0;
+        }
+
         return false;
     }
 
@@ -238,6 +246,16 @@ final class CartCondition implements Arrayable, Jsonable, JsonSerializable
 
         if ($operator === '%') {
             return $this->getPercentageRate()->isCharge();
+        }
+
+        if ($operator === '*') {
+            return $this->parseMultiplier() > 1.0;
+        }
+
+        if ($operator === '/') {
+            $divisor = $this->parseMultiplier();
+
+            return $divisor > 0.0 && $divisor < 1.0;
         }
 
         return false;

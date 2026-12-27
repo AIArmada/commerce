@@ -148,7 +148,7 @@ final class CartSnapshotCondition extends Model
      */
     public function isDiscount(): bool
     {
-        return $this->type === 'discount';
+        return (bool) $this->is_discount;
     }
 
     /**
@@ -164,7 +164,7 @@ final class CartSnapshotCondition extends Model
      */
     public function isFee(): bool
     {
-        return $this->type === 'fee';
+        return in_array($this->type, ['fee', 'surcharge'], true);
     }
 
     /**
@@ -316,7 +316,7 @@ final class CartSnapshotCondition extends Model
     #[Scope]
     protected function discounts(Builder $query): void
     {
-        $query->where('type', 'discount');
+        $query->where('is_discount', true);
     }
 
     /**
@@ -338,7 +338,7 @@ final class CartSnapshotCondition extends Model
     #[Scope]
     protected function fees(Builder $query): void
     {
-        $query->where('type', 'fee');
+        $query->whereIn('type', ['fee', 'surcharge']);
     }
 
     /**

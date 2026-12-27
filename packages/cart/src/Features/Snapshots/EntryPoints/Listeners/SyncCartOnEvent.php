@@ -52,6 +52,10 @@ final class SyncCartOnEvent
             return;
         }
 
+        if ($event instanceof CartConditionRemoved && ! $event->syncSnapshot) {
+            return;
+        }
+
         $this->syncManager->sync($event->cart);
     }
 }
