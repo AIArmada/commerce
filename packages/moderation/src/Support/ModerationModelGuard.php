@@ -9,7 +9,6 @@ use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScope;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -56,7 +55,7 @@ final readonly class ModerationModelGuard
 
     private function resolveModel(Model $model, string $id, bool $lockForUpdate = false): Model
     {
-        if (in_array(HasUuids::class, class_uses_recursive($model), true) && ! Str::isUuid($id)) {
+        if (! Str::isUuid($id) || $model->getKeyType() !== 'string') {
             throw (new ModelNotFoundException)->setModel($model::class, $id);
         }
 

@@ -86,7 +86,9 @@ timestamps when presenting current state.
 Only active organizations can be made public; publishing a suspended or
 archived organization throws. Restoring a public organization returns it to
 private so visibility is never re-published silently — publish it again
-explicitly once reviewed. Going private clears `published_at`, mirroring how
+explicitly once reviewed. Restoring an inactive public organization requires
+both `organization.changeStatus` authorization and the configured
+`OrganizationVisibilityTransitionAuthorizer` approval for `Private`. Going private clears `published_at`, mirroring how
 publishing clears `privatized_at`. Creation input is validated up front
 (name required within 255 characters, string slug and description), and
 lifecycle fields (`status`, `visibility`, timestamps, `created_by`) are not
@@ -94,7 +96,7 @@ mass-assignable: use the lifecycle actions, which write them explicitly.
 
 ### Member email resolution
 
-Member additions by email compare the trimmed, lowercased address against `LOWER(email)`. Ambiguous matches are rejected even if one matches the supplied casing exactly. Hosts should enforce case-insensitive email uniqueness and provide an index supporting this expression (for example, a PostgreSQL unique expression index on `LOWER(email)`). Configure the equivalent index for the host database; do not rely on an ordinary case-sensitive unique index.
+Member additions by email normalize the trimmed input to lowercase and query the indexed `email` column first. Only when that exact normalized value misses does the lookup fall back to `LOWER(email)`, with a two-row limit so ambiguous case variants are rejected across the fallback. An exact normalized match wins without running the case-insensitive fallback, so hosts should enforce case-insensitive email uniqueness and provide an index supporting `LOWER(email)` (for example, a PostgreSQL unique expression index on `LOWER(email)`) or normalize emails on write. Configure the equivalent index for the host database; do not rely on an ordinary case-sensitive unique index.
 
 ## Account deletion
 

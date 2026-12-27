@@ -6,7 +6,9 @@ namespace AIArmada\Moderation\Actions;
 
 use AIArmada\Moderation\Models\ModerationAction;
 use AIArmada\Moderation\Support\ModerationModelGuard;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -16,12 +18,18 @@ final readonly class ManageModerationActorLifecycleAction
 {
     public function __construct(private ModerationModelGuard $guard) {}
 
-    /** @return list<string> */
-    public function snapshotForActor(Model $actor): array
+    /** @param Closure(list<string>): void $consume */
+    public function snapshotForActor(Model $actor, Closure $consume, int $chunkSize = 500): void
     {
         $this->validateActor($actor);
 
-        return array_values($this->actorActions($actor)->orderBy('id')->pluck('id')->map(static fn (mixed $id): string => (string) $id)->all());
+        $chunkSize = max(1, $chunkSize);
+
+        $this->actorActions($actor)
+            ->select(['id'])
+            ->chunkById($chunkSize, static function (Collection $actions) use ($consume): void {
+                $consume(array_values($actions->map(static fn (ModerationAction $action): string => (string) $action->getKey())->all()));
+            });
     }
 
     public function detachActor(Model $actor): void
@@ -34,28 +42,50 @@ final readonly class ManageModerationActorLifecycleAction
         });
     }
 
-    /** @param list<string> $actionIds */
-    public function restoreActor(Model $actor, array $actionIds): void
+    /** @param iterable<string> $actionIds */
+    public function restoreActor(Model $actor, iterable $actionIds): void
     {
         $this->validateActor($actor);
-
-        foreach ($actionIds as $id) {
-            if (! Str::isUuid($id)) {
-                throw new InvalidArgumentException('Invalid moderation action identifier.');
-            }
-        }
 
         $actor->getConnection()->transaction(function () use ($actor, $actionIds): void {
             $this->guard->validateTarget($actor, lockForUpdate: true);
 
-            foreach (array_chunk(array_values(array_unique($actionIds)), 500) as $batch) {
-                ModerationAction::query()->forOwner()
-                    ->whereKey($batch)
-                    ->whereNull('actioned_by_type')
-                    ->whereNull('actioned_by_id')
-                    ->update(['actioned_by_type' => $actor->getMorphClass(), 'actioned_by_id' => $actor->getKey()]);
+            $batch = [];
+            $seen = [];
+
+            foreach ($actionIds as $id) {
+                if (! Str::isUuid($id)) {
+                    throw new InvalidArgumentException('Invalid moderation action identifier.');
+                }
+
+                if (isset($seen[$id])) {
+                    continue;
+                }
+
+                $seen[$id] = true;
+                $batch[] = $id;
+
+                if (count($batch) === 500) {
+                    $this->restoreBatch($actor, $batch);
+                    $batch = [];
+                    $seen = [];
+                }
+            }
+
+            if ($batch !== []) {
+                $this->restoreBatch($actor, $batch);
             }
         });
+    }
+
+    /** @param list<string> $batch */
+    private function restoreBatch(Model $actor, array $batch): void
+    {
+        ModerationAction::query()->forOwner()
+            ->whereKey($batch)
+            ->whereNull('actioned_by_type')
+            ->whereNull('actioned_by_id')
+            ->update(['actioned_by_type' => $actor->getMorphClass(), 'actioned_by_id' => $actor->getKey()]);
     }
 
     private function validateActor(Model $actor): void

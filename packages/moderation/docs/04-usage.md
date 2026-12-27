@@ -8,11 +8,13 @@ title: Usage
 
 ```php
 use AIArmada\Moderation\Traits\HasBlocks;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 
 final class Comment extends Model
 {
     use HasBlocks;
+    use HasUuids;
 }
 
 $comment->block(
@@ -22,6 +24,8 @@ $comment->block(
     blockedByType: $admin::class,
 );
 ```
+
+Moderation target and actor morph references are stored in PostgreSQL UUID columns. Every blockable model, actionable model, and actor model must use UUID primary keys (for example via `HasUuids`); non-UUID identifiers and non-string key types are rejected before querying.
 
 `block()` resolves the actor model safely when an ID and class name are provided. If neither actor field is passed, the block is still recorded. Partial, invalid, and nonexistent actor references are rejected. Morph-map aliases are resolved to their mapped model class before lookup.
 
@@ -48,11 +52,13 @@ With a non-empty list, any other actor type throws an `InvalidArgumentException`
 ```php
 use AIArmada\Moderation\Enums\ModerationActionType;
 use AIArmada\Moderation\Traits\HasModerationActions;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 
 final class Comment extends Model
 {
     use HasModerationActions;
+    use HasUuids;
 }
 
 $comment->recordModerationAction(
@@ -134,4 +140,4 @@ Pass the lifting actor to record the `lifted_by` audit columns. Re-activating a 
 
 ## Account lifecycle
 
-Use `ManageModerationActorLifecycleAction` to snapshot action identifiers, detach the actor, and restore still-unassigned actor links under the exact owner context. Detachment preserves the action, target, and audit history. `DeleteModerationActionsForActionableAction` deletes history only for the validated target in that owner context; an optional configured model subclass preserves host model events.
+Use `ManageModerationActorLifecycleAction::snapshotForActor()` to stream action identifiers in bounded chunks through a callback, `detachActor()` to detach the actor, and `restoreActor()` to restore still-unassigned actor links under the exact owner context. `restoreActor()` accepts any iterable of identifiers, including the streamed snapshot chunks. Detachment preserves the action, target, and audit history. `DeleteModerationActionsForActionableAction` deletes history only for the validated target in that owner context; an optional configured model subclass preserves host model events.

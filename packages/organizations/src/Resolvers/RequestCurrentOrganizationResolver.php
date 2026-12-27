@@ -8,6 +8,7 @@ use AIArmada\Organizations\Models\Organization;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 
 /**
  * Stateless request-based organization resolver for Octane-safe tenancy.
@@ -31,7 +32,13 @@ final readonly class RequestCurrentOrganizationResolver implements CurrentOrgani
             $organizationKey = $organizationKey->getKey();
         }
 
-        if (! is_string($organizationKey) || mb_trim($organizationKey) === '') {
+        if (! is_string($organizationKey)) {
+            return null;
+        }
+
+        $organizationKey = mb_trim($organizationKey);
+
+        if (! Str::isUuid($organizationKey)) {
             return null;
         }
 

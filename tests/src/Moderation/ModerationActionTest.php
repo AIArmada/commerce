@@ -97,7 +97,10 @@ test('filters moderation history by actionable identity', function (): void {
 
 test('preserves moderation history when the actor is detached and restored', function (): void {
     $lifecycle = app(ManageModerationActorLifecycleAction::class);
-    $ids = $lifecycle->snapshotForActor($this->moderator);
+    $ids = [];
+    $lifecycle->snapshotForActor($this->moderator, static function (array $batch) use (&$ids): void {
+        $ids = [...$ids, ...$batch];
+    });
 
     expect($ids)->toBe([$this->action->id]);
 
@@ -106,7 +109,9 @@ test('preserves moderation history when the actor is detached and restored', fun
     expect($this->action->fresh()->actioned_by_id)->toBeNull()
         ->and($this->action->fresh()->reason)->toBe('Inappropriate behavior');
 
-    $lifecycle->restoreActor($this->moderator, $ids);
+    $lifecycle->restoreActor($this->moderator, (static function () use ($ids): Generator {
+        yield from $ids;
+    })());
     $lifecycle->restoreActor($this->moderator, $ids);
 
     expect($this->action->fresh()->actioned_by_id)->toBe($this->moderator->id);
@@ -114,6 +119,38 @@ test('preserves moderation history when the actor is detached and restored', fun
     $lifecycle->restoreActor($this->actionable, $ids);
 
     expect($this->action->fresh()->actioned_by_id)->toBe($this->moderator->id);
+});
+
+test('streams actor lifecycle snapshots in bounded chunks', function (): void {
+    foreach (['Second warning', 'Third warning'] as $reason) {
+        ModerationAction::create([
+            'actionable_type' => $this->actionable->getMorphClass(),
+            'actionable_id' => $this->actionable->id,
+            'actioned_by_type' => $this->moderator->getMorphClass(),
+            'actioned_by_id' => $this->moderator->id,
+            'type' => ModerationActionType::Warn,
+            'reason' => $reason,
+            'metadata' => '{}',
+        ]);
+    }
+
+    $chunks = [];
+    app(ManageModerationActorLifecycleAction::class)->snapshotForActor($this->moderator, static function (array $ids) use (&$chunks): void {
+        $chunks[] = $ids;
+    }, 2);
+
+    $streamed = array_merge(...$chunks);
+
+    expect($chunks)->toHaveCount(2)
+        ->and($chunks[0])->toHaveCount(2)
+        ->and($chunks[1])->toHaveCount(1)
+        ->and($streamed)->toHaveCount(3)
+        ->and($streamed)->toBe(ModerationAction::query()
+        ->where('actioned_by_id', $this->moderator->id)
+        ->orderBy('id')
+        ->pluck('id')
+        ->map(static fn (mixed $id): string => (string) $id)
+        ->all());
 });
 
 test('deletes only moderation actions for the selected target', function (): void {

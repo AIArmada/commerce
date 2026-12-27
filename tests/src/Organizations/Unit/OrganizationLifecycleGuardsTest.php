@@ -21,11 +21,13 @@ use AIArmada\Organizations\Actions\SuspendOrganizationAction;
 use AIArmada\Organizations\Actions\TransferOrganizationOwnershipAction;
 use AIArmada\Organizations\Actions\UpdateOrganizationAction;
 use AIArmada\Organizations\Authorization\OrganizationAuthorization;
+use AIArmada\Organizations\Authorization\OrganizationVisibilityTransitionAuthorizer;
 use AIArmada\Organizations\Enums\OrganizationStatus;
 use AIArmada\Organizations\Enums\OrganizationVisibility;
 use AIArmada\Organizations\Extensions\OrganizationLifecycleHook;
 use AIArmada\Organizations\Models\Organization;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -93,6 +95,45 @@ it('restores a public organization back to private instead of re-publishing it',
         ->visibility->toBe(OrganizationVisibility::Private)
         ->published_at->toBeNull()
         ->privatized_at->not->toBeNull();
+});
+
+it('requires visibility authorization when restoring a public organization to private', function (): void {
+    $creator = User::factory()->create();
+    $organization = CreateOrganizationAction::make()->handle($creator, ['name' => 'Guarded Restore Circle']);
+
+    MakeOrganizationPublicAction::make()->handle($organization, $creator);
+    SuspendOrganizationAction::make()->handle($organization->fresh(), $creator);
+
+    $denying = new class implements OrganizationVisibilityTransitionAuthorizer
+    {
+        public ?OrganizationVisibility $requested = null;
+
+        public function authorize(Model $actor, Organization $organization, OrganizationVisibility $target): void
+        {
+            $this->requested = $target;
+
+            throw new AuthorizationException('Visibility transition denied.');
+        }
+    };
+    app()->instance(OrganizationVisibilityTransitionAuthorizer::class, $denying);
+
+    expect(fn () => RestoreOrganizationAction::make()->handle($organization->fresh(), $creator))
+        ->toThrow(AuthorizationException::class, 'Visibility transition denied.');
+
+    expect($denying->requested)->toBe(OrganizationVisibility::Private)
+        ->and($organization->fresh()->status)->toBe(OrganizationStatus::Suspended)
+        ->and($organization->fresh()->visibility)->toBe(OrganizationVisibility::Public);
+
+    $allowing = new class implements OrganizationVisibilityTransitionAuthorizer
+    {
+        public function authorize(Model $actor, Organization $organization, OrganizationVisibility $target): void {}
+    };
+    app()->instance(OrganizationVisibilityTransitionAuthorizer::class, $allowing);
+
+    RestoreOrganizationAction::make()->handle($organization->fresh(), $creator);
+
+    expect($organization->fresh()->status)->toBe(OrganizationStatus::Active)
+        ->and($organization->fresh()->visibility)->toBe(OrganizationVisibility::Private);
 });
 
 it('denies unknown abilities even for owners and admins', function (): void {
@@ -191,6 +232,64 @@ it('authorizes member email lookup before resolving the target', function (): vo
     $action->handle($organization, $creator, mb_strtoupper($target->email), MemberRole::Viewer);
 
     expect($organization->members()->whereKey($target->getKey())->exists())->toBeTrue();
+});
+
+it('looks up member emails through the indexed column before a case-insensitive fallback', function (): void {
+    $creator = User::factory()->create();
+    $exact = User::factory()->create(['email' => 'exact-indexed@example.test']);
+    $mixed = User::factory()->create(['email' => 'MixedCase-' . uniqid() . '@Example.TEST']);
+    $organization = CreateOrganizationAction::make()->handle($creator, ['name' => 'Indexed Email Lookup']);
+    $action = app(AddOrganizationMemberAction::class);
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+
+    try {
+        $action->handle($organization, $creator, mb_strtoupper($exact->email), MemberRole::Viewer);
+        $exactQueries = DB::getQueryLog();
+
+        DB::flushQueryLog();
+        $action->handle($organization, $creator, mb_strtolower($mixed->email), MemberRole::Viewer);
+        $fallbackQueries = DB::getQueryLog();
+    } finally {
+        DB::disableQueryLog();
+    }
+
+    $exactEmailQueries = collect($exactQueries)
+        ->pluck('query')
+        ->filter(static fn (string $query): bool => str_contains($query, 'email'))
+        ->values()
+        ->all();
+
+    expect($exactEmailQueries)->toHaveCount(1)
+        ->and($exactEmailQueries[0])->toContain('"email" = ?')
+        ->and($exactEmailQueries[0])->not->toContain('LOWER(email)');
+
+    $fallbackEmailQueries = collect($fallbackQueries)
+        ->pluck('query')
+        ->filter(static fn (string $query): bool => str_contains($query, 'email'))
+        ->values()
+        ->all();
+
+    expect($fallbackEmailQueries)->toHaveCount(2)
+        ->and($fallbackEmailQueries[0])->toContain('"email" = ?')
+        ->and($fallbackEmailQueries[1])->toContain('LOWER(email) = ?')
+        ->and($organization->members()->whereKey($exact->getKey())->exists())->toBeTrue()
+        ->and($organization->members()->whereKey($mixed->getKey())->exists())->toBeTrue();
+});
+
+it('rejects ambiguous member email fallback matches', function (): void {
+    $creator = User::factory()->create();
+    $upper = User::factory()->create(['email' => 'Ambiguous-User@Example.TEST']);
+    $shouting = User::factory()->create(['email' => 'AMBIGUOUS-USER@Example.TEST']);
+    $organization = CreateOrganizationAction::make()->handle($creator, ['name' => 'Ambiguous Email Lookup']);
+    $action = app(AddOrganizationMemberAction::class);
+
+    expect(fn () => $action->handle($organization, $creator, mb_strtolower($upper->email), MemberRole::Viewer))
+        ->toThrow(ValidationException::class, 'Multiple members match this email address.');
+
+    expect($organization->members()->whereKey($upper->getKey())->exists())->toBeFalse()
+        ->and($organization->members()->whereKey($shouting->getKey())->exists())->toBeFalse();
 });
 
 it('rejects membership mutations using an unrelated model with the same key', function (): void {
