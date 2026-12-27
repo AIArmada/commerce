@@ -15,6 +15,7 @@ use AIArmada\Orders\States\Refunded;
 use AIArmada\Orders\States\Returned;
 use AIArmada\Promotions\Models\Promotion;
 use AIArmada\Promotions\Runtime\PromotionServiceInterface;
+use AIArmada\Promotions\Support\PromotionStackCalculator;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
@@ -109,32 +110,13 @@ final class PromotionService implements PromotionServiceInterface
             ];
         }
 
-        $appliedPromotions = collect();
-        $totalDiscount = 0;
-        $remainingAmount = $subtotalInCents;
-        $hasAppliedNonStackable = false;
-
-        foreach ($applicablePromotions as $promotion) {
-            if ($hasAppliedNonStackable && ! $promotion->is_stackable) {
-                continue;
-            }
-
-            $discount = $promotion->calculateDiscount($remainingAmount);
-
-            if ($discount > 0) {
-                $totalDiscount += $discount;
-                $remainingAmount -= $discount;
-                $appliedPromotions->push($promotion);
-
-                if (! $promotion->is_stackable) {
-                    $hasAppliedNonStackable = true;
-                }
-            }
-        }
+        $result = PromotionStackCalculator::calculate($applicablePromotions, $subtotalInCents);
 
         return [
-            'discount' => min($totalDiscount, $subtotalInCents),
-            'applied' => $appliedPromotions,
+            'discount' => $result['discount'],
+            'applied' => $result['applied']
+                ->map(static fn (array $entry): Promotion => $entry['promotion'])
+                ->values(),
         ];
     }
 

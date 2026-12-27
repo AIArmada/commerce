@@ -6,6 +6,7 @@ use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Targeting\TargetingContext;
 use AIArmada\Orders\Models\Order;
+use AIArmada\Promotions\Enums\PromotionType;
 use AIArmada\Promotions\Models\Promotion;
 use AIArmada\Promotions\Services\PromotionService;
 use Carbon\CarbonImmutable;
@@ -160,4 +161,34 @@ it('does not silently ignore a rejected increment through the legacy model metho
 
     expect(fn () => $promotion->incrementUsage())
         ->toThrow(LogicException::class);
+});
+
+it('does not combine non-stackable promotions with stackable promotions', function (): void {
+    $exclusive = Promotion::factory()->automatic()->active()->create([
+        'name' => 'Exclusive 50',
+        'type' => PromotionType::Percentage,
+        'discount_value' => 50,
+        'priority' => 20,
+        'is_stackable' => false,
+        'min_purchase_amount' => null,
+        'min_quantity' => null,
+        'per_customer_limit' => null,
+    ]);
+    $stackable = Promotion::factory()->automatic()->active()->create([
+        'name' => 'Stackable 500',
+        'type' => PromotionType::Fixed,
+        'discount_value' => 500,
+        'priority' => 10,
+        'is_stackable' => true,
+        'min_purchase_amount' => null,
+        'min_quantity' => null,
+        'per_customer_limit' => null,
+    ]);
+
+    $result = app(PromotionService::class)->calculateDiscounts(new TargetingContext(null), 10000);
+
+    expect($result['discount'])->toBe(5000)
+        ->and($result['applied'])->toHaveCount(1)
+        ->and($result['applied']->first()->is($exclusive))->toBeTrue()
+        ->and($result['applied']->contains($stackable))->toBeFalse();
 });
