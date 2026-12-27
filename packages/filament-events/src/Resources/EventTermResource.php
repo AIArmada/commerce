@@ -83,8 +83,8 @@ final class EventTermResource extends Resource
                     ->label('Taxonomy')
                     ->relationship('taxonomy', 'name'),
                 Tables\Filters\Filter::make('is_active')
+                    ->label('Active only')
                     ->query(fn ($query) => $query->where('is_active', true))
-                    ->default(true)
                     ->toggle(),
             ])
             ->defaultSort('sort_order')->headerActions([

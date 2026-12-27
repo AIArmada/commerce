@@ -122,6 +122,8 @@ final class ProgramsRelationManager extends RelationManager
                     ->placeholder('—'),
             ])
             ->modifyQueryUsing(fn ($query) => $query->with(['program', 'tier']))
+            ->emptyStateHeading('No programs yet')
+            ->emptyStateDescription('Add this affiliate to an affiliate program to get started.')
             ->headerActions([
                 CreateAction::make()
                     ->authorize(fn (): bool => FilamentGate::allows('update', $this->getOwnerRecord()))

@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use AIArmada\FilamentContacting\Features\ContactMethods\EntryPoints\Filament\RelationManagers\ContactMethodsRelationManager;
+use AIArmada\FilamentContacting\Features\SocialProfiles\EntryPoints\Filament\RelationManagers\SocialProfilesRelationManager;
 use AIArmada\FilamentCustomers\Resources\CustomerResource;
 use AIArmada\FilamentCustomers\Resources\SegmentResource;
 use Filament\Actions\Action;
@@ -87,4 +89,9 @@ it('builds SegmentResource form/table schemas', function (): void {
 
     expect($table->getColumns())->not()->toBeEmpty();
     expect($table->getRecordActions())->not()->toBeEmpty();
+});
+
+it('exposes contacting contact methods and social profiles relation managers', function (): void {
+    expect(CustomerResource::getRelations())
+        ->toContain(ContactMethodsRelationManager::class, SocialProfilesRelationManager::class);
 });
