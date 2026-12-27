@@ -84,16 +84,23 @@ it('launches the renderer child with only the configured environment and no inhe
     mkdir($directory);
     $capturePath = $directory . '/env.txt';
     $scriptPath = $directory . '/fake-node';
+    $variables = [
+        'SIGNALS_SNAPSHOT_SENTINEL' => 'worker-secret-value',
+        'DB_PASSWORD' => 'worker-db-secret',
+    ];
+    $originalProcess = array_intersect_key(getenv(), $variables);
+    $originalEnv = array_intersect_key($_ENV, $variables);
+    $originalServer = array_intersect_key($_SERVER, $variables);
 
     try {
         file_put_contents($scriptPath, "#!/usr/bin/php\n<?php\nstream_get_contents(STDIN);\nforeach (getenv() as \$name => \$value) { fwrite(STDOUT, \$name . '=' . \$value . \"\\n\"); }\nfile_put_contents('" . $capturePath . "', json_encode(getenv()));\nexit(7);\n");
         chmod($scriptPath, 0755);
 
-        putenv('SIGNALS_SNAPSHOT_SENTINEL=worker-secret-value');
-        $_ENV['SIGNALS_SNAPSHOT_SENTINEL'] = 'worker-secret-value';
-        $_SERVER['SIGNALS_SNAPSHOT_SENTINEL'] = 'worker-secret-value';
-        $_ENV['DB_PASSWORD'] = 'worker-db-secret';
-        putenv('DB_PASSWORD=worker-db-secret');
+        foreach ($variables as $name => $value) {
+            putenv($name . '=' . $value);
+            $_ENV[$name] = $value;
+            $_SERVER[$name] = $value;
+        }
 
         config()->set('signals.integrations.browser.heatmaps.snapshots.node_binary', $scriptPath);
 
@@ -113,9 +120,13 @@ it('launches the renderer child with only the configured environment and no inhe
             ->and($environment['LANG'] ?? null)->toBe('C.UTF-8')
             ->and(array_values(array_diff($keys, ['PATH', 'HOME', 'NODE_PATH', 'PLAYWRIGHT_BROWSERS_PATH', 'LANG'])))->toBe([]);
     } finally {
-        putenv('SIGNALS_SNAPSHOT_SENTINEL');
-        putenv('DB_PASSWORD');
-        unset($_ENV['SIGNALS_SNAPSHOT_SENTINEL'], $_SERVER['SIGNALS_SNAPSHOT_SENTINEL'], $_ENV['DB_PASSWORD']);
+        foreach (array_keys($variables) as $name) {
+            putenv(isset($originalProcess[$name]) ? $name . '=' . $originalProcess[$name] : $name);
+            unset($_ENV[$name], $_SERVER[$name]);
+        }
+        $_ENV += $originalEnv;
+        $_SERVER += $originalServer;
+
         @unlink($scriptPath);
         @unlink($capturePath);
         @rmdir($directory);

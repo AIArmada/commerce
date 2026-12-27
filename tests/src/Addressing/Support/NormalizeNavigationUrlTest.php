@@ -31,11 +31,6 @@ it('accepts google maps place link', function (): void {
     expect($result)->toBe('https://www.google.com/maps/place/example');
 });
 
-it('accepts waze link', function (): void {
-    $result = $this->normalizer->normalize('https://waze.com/ul?ll=3.0738,101.5183&navigate=yes');
-    expect($result)->toBe('https://waze.com/ul?ll=3.0738,101.5183&navigate=yes');
-});
-
 it('rejects javascript scheme', function (): void {
     expect($this->normalizer->normalize('javascript:alert(1)'))->toBeNull();
 });

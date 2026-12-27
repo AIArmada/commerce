@@ -50,7 +50,6 @@ final readonly class NormalizeAddressDataAction implements AddressNormalizer
             components: $address->components,
             metadata: $address->metadata,
             googleMapsUrl: $address->googleMapsUrl,
-            wazeUrl: $address->wazeUrl,
             navigationLinks: $address->navigationLinks,
             googlePlaceId: $address->googlePlaceId,
             googleFeatureId: $address->googleFeatureId,

@@ -26,7 +26,6 @@ return new class extends Migration
             $table->decimal('latitude', 10, 7)->nullable();
             $table->decimal('longitude', 10, 7)->nullable();
             $table->text('google_maps_url')->nullable();
-            $table->text('waze_url')->nullable();
             $table->text('map_url')->nullable();
             $table->text('directions')->nullable();
             $table->string('status')->index();

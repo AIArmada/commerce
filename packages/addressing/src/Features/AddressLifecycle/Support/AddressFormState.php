@@ -77,7 +77,7 @@ final class AddressFormState
             $payload['area_assignments'] = AddressAssignments::normalize((array) ($normalized['area_assignments'] ?? $data['area_assignments'] ?? []));
         }
 
-        foreach (['line1', 'line2', 'postcode', 'state', 'city', 'waze_url'] as $field) {
+        foreach (['line1', 'line2', 'postcode', 'state', 'city'] as $field) {
             if (array_key_exists($field, $data)) {
                 $payload[$field] = $normalized[$field] ?? null;
             }

@@ -1133,11 +1133,12 @@ This allows JSON columns to be cast to/from `AddressData` objects.
 
 ## Navigation Links
 
-Navigation links let you store manual Google Maps and Waze URLs on addresses. Manual links always win over generated links. Stored URLs must be valid `http`/`https` URLs; anything else is discarded on write.
+Navigation links let you store manual Google Maps URLs on addresses. Manual links always win over generated links. Stored URLs must be valid `http`/`https` URLs; anything else is discarded on write.
 
-### Storing Links
+### Storing and Building Links
 
 ```php
+use AIArmada\Addressing\Contracts\AddressNavigationLinks;
 use AIArmada\Addressing\Data\AddressData;
 
 $address = AddressData::from([
@@ -1145,29 +1146,17 @@ $address = AddressData::from([
     'city' => 'Kuala Lumpur',
     'countryCode' => 'MY',
     'google_maps_url' => 'https://maps.app.goo.gl/example',
-    'waze_url' => 'https://waze.com/ul?ll=3.1712,101.6678&navigate=yes',
 ]);
-```
 
-### Building Navigation Links
-
-```php
-use AIArmada\Addressing\Contracts\AddressNavigationLinks;
-use AIArmada\Addressing\Data\AddressData;
-
-$links = app(AddressNavigationLinks::class)->build(AddressData::from($address->attributesToArray()));
+$links = app(AddressNavigationLinks::class)->build($address);
 
 echo $links['google_maps_url']; // manual link or generated fallback
 echo $links['google_maps_source']; // 'manual' | 'navigation_links' | 'generated_place_id' | 'generated_coordinates' | 'generated_formatted_address'
-echo $links['waze_url'];
-echo $links['waze_source'];
 ```
 
 ### Priority Rules
 
 **Google Maps:** manual → `navigation_links.google_maps.url` → Place ID → coordinates → formatted address → null
-
-**Waze:** manual → `navigation_links.waze.url` → coordinates → formatted address → null
 
 ### Snapshots
 

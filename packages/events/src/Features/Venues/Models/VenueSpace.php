@@ -35,7 +35,6 @@ use InvalidArgumentException;
  * @property float|null $latitude
  * @property float|null $longitude
  * @property string|null $google_maps_url
- * @property string|null $waze_url
  * @property string|null $map_url
  * @property string|null $directions
  * @property string $status

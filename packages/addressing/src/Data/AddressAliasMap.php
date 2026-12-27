@@ -34,8 +34,6 @@ final readonly class AddressAliasMap
         'googleMapUrl' => 'googleMapsUrl',
         'maps_url' => 'googleMapsUrl',
         'mapsUrl' => 'googleMapsUrl',
-        'waze_url' => 'wazeUrl',
-        'wazeUrl' => 'wazeUrl',
         'navigation_links' => 'navigationLinks',
         'navigationLinks' => 'navigationLinks',
         'external_links' => 'navigationLinks',

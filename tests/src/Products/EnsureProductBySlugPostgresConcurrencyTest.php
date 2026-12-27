@@ -65,10 +65,13 @@ it('provisions one product under concurrent PostgreSQL writes', function (): voi
 
             $results = [];
 
-            foreach ($workers as $worker) {
+            foreach ($workers as $slot => $worker) {
                 $worker->wait();
-                expect($worker->isSuccessful())->toBeTrue($worker->getOutput() . $worker->getErrorOutput());
-                $results[] = json_decode($worker->getOutput(), true, flags: JSON_THROW_ON_ERROR);
+                $diagnostics = $worker->getOutput() . $worker->getErrorOutput();
+                $resultPath = $directory . '/result-' . $slot . '.json';
+                expect($worker->isSuccessful())->toBeTrue($diagnostics);
+                expect(is_file($resultPath))->toBeTrue($diagnostics);
+                $results[] = json_decode(file_get_contents($resultPath), true, flags: JSON_THROW_ON_ERROR);
             }
         } finally {
             foreach ($workers as $worker) {
@@ -77,7 +80,7 @@ it('provisions one product under concurrent PostgreSQL writes', function (): voi
                 }
             }
 
-            foreach (glob($directory . '/ready-*') ?: [] as $file) {
+            foreach (glob($directory . '/*') ?: [] as $file) {
                 unlink($file);
             }
 

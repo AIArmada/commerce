@@ -27,6 +27,11 @@ beforeEach(function (): void {
     CarbonImmutable::setTestNow('2024-06-01 12:00:00');
 });
 
+afterEach(function (): void {
+    Model::reguard();
+    CarbonImmutable::setTestNow();
+});
+
 test('analyzeMonthly returns correct cohort data', function (): void {
     $jan1 = Affiliate::create([
         'code' => 'JAN1',

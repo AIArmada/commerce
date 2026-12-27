@@ -164,8 +164,6 @@ class VenueResource extends Resource
                             ->state(static fn (Venue $record): ?string => static::address($record)?->google_entity_id),
                         TextEntry::make('google_maps_url')
                             ->state(static fn (Venue $record): ?string => static::address($record)?->google_maps_url),
-                        TextEntry::make('waze_url')
-                            ->state(static fn (Venue $record): ?string => static::address($record)?->waze_url),
                     ])->columns(2),
                 Section::make('Contact')
                     ->schema([

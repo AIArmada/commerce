@@ -259,11 +259,9 @@ class AddressFormSchema
             $fields[] = TextInput::make($prefix . $identifier)->maxLength(255);
         }
 
-        foreach (['google_maps_url', 'waze_url'] as $navigationUrl) {
-            $fields[] = TextInput::make($prefix . $navigationUrl)
-                ->url()
-                ->maxLength(2048);
-        }
+        $fields[] = TextInput::make($prefix . 'google_maps_url')
+            ->url()
+            ->maxLength(2048);
 
         return $fields;
     }

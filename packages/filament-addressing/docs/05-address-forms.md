@@ -10,7 +10,7 @@ country address profiles in `aiarmada/addressing`:
 - `country_code` select (live; changing it resets state and area picks)
 - `label`, `line1`, `line2`, `line3`, free-text `city`, `postcode`
 - Optional canonical `city_id` lookup, narrowed to the selected country and state; free-text city remains independent
-- Latitude/longitude, Google place/feature/CID/entity identifiers, and optional Google Maps/Waze URLs
+- Latitude/longitude, Google place/feature/CID/entity identifiers, and optional Google Maps URL
 - `state_id` select with a per-country label, visible only when the country has states; it lists only the provider state-kind roots (4 nations for GB, 10 counties for LT) so every option resolves to an area parent, falling back to all states for provider-less countries
 - One `area_assignments.{role}` select per hierarchy role the selected country defines
 
