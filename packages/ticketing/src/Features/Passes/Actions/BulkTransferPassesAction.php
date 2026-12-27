@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Ticketing\Features\Passes\Actions;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Ticketing\Data\PassTransferData;
 use AIArmada\Ticketing\Exceptions\BulkTransferSizeExceededException;
 use AIArmada\Ticketing\Features\Passes\EntryPoints\Jobs\BulkSendTransferNotificationsJob;
@@ -38,7 +39,7 @@ final readonly class BulkTransferPassesAction
         array $holderAttributes = [],
         ?Model $authorizedBy = null,
     ): Collection {
-        $maxSize = config('ticketing.transfers.bulk_max_size', 100);
+        $maxSize = (int) config('ticketing.transfers.bulk_max_size', 100);
 
         if ($passIds === []) {
             throw new InvalidArgumentException('At least one pass ID is required for bulk transfer.');
@@ -74,7 +75,7 @@ final readonly class BulkTransferPassesAction
             foreach ($passes as $pass) {
                 $newHolderModel = $this->transfer->handle(
                     $pass,
-                    $this->holderForPass($newHolder),
+                    $this->holderForPass($newHolder, $pass),
                     $holderAttributes,
                     $reason,
                     $authorizedBy,
@@ -94,8 +95,12 @@ final readonly class BulkTransferPassesAction
                 );
             }
 
-            $ownerType = $passes->first()?->owner_type;
-            $ownerId = $passes->first()?->owner_id;
+            $firstPass = $passes->first();
+            $ownerConfig = $firstPass instanceof Pass
+                ? OwnerScopeConfigFactory::forModelClass($firstPass::class)
+                : Pass::ownerScopeConfig();
+            $ownerType = $firstPass?->getAttribute($ownerConfig->ownerTypeColumn);
+            $ownerId = $firstPass?->getAttribute($ownerConfig->ownerIdColumn);
 
             dispatch(new BulkSendTransferNotificationsJob(
                 transfers: $transfers,
@@ -112,9 +117,19 @@ final readonly class BulkTransferPassesAction
      * Each pass needs its own holder row: replicate a PassHolder template so
      * sequential transfers never re-point (steal) a single persisted row.
      */
-    private function holderForPass(PassHolder | Model | null $newHolder): PassHolder | Model | null
+    private function holderForPass(PassHolder | Model | null $newHolder, Pass $pass): PassHolder | Model | null
     {
         if (! $newHolder instanceof PassHolder) {
+            return $newHolder;
+        }
+
+        if ($newHolder->exists
+            && $newHolder->getAttribute('pass_id') !== null
+            && (string) $newHolder->getAttribute('pass_id') !== (string) $pass->getKey()) {
+            throw new InvalidArgumentException('The holder already belongs to a different pass.');
+        }
+
+        if ($newHolder->exists && (string) $newHolder->getAttribute('pass_id') === (string) $pass->getKey()) {
             return $newHolder;
         }
 
@@ -124,8 +139,12 @@ final readonly class BulkTransferPassesAction
     /** @param Collection<int, Pass> $passes */
     private function assertSingleOwner(Collection $passes): void
     {
+        $firstPass = $passes->first();
+        $ownerConfig = $firstPass instanceof Pass
+            ? OwnerScopeConfigFactory::forModelClass($firstPass::class)
+            : Pass::ownerScopeConfig();
         $ownerTuples = $passes
-            ->map(fn (Pass $pass): string => ($pass->owner_type ?? '') . '|' . ($pass->owner_id ?? ''))
+            ->map(fn (Pass $pass): string => ($pass->getAttribute($ownerConfig->ownerTypeColumn) ?? '') . '|' . ($pass->getAttribute($ownerConfig->ownerIdColumn) ?? ''))
             ->unique();
 
         if ($ownerTuples->count() > 1) {

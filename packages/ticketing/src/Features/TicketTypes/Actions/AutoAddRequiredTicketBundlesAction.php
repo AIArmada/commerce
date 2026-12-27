@@ -63,10 +63,24 @@ final readonly class AutoAddRequiredTicketBundlesAction
                 continue;
             }
 
-            $cart->updateBuyable($target, $requiredQuantity, $lineId, $attributes);
+            if ($existingItem->quantity !== $requiredQuantity || ! $this->hasBundleAttributes($existingItem, $attributes)) {
+                $cart->updateBuyable($target, $requiredQuantity, $lineId, $attributes);
+            }
         }
 
         $this->removeUnexpectedBundlesFor($cart, $ticketType, $expectedLineIds);
+    }
+
+    /** @param array<string, mixed> $attributes */
+    private function hasBundleAttributes(CartItem $item, array $attributes): bool
+    {
+        foreach ($attributes as $key => $value) {
+            if ($item->getAttribute($key) !== $value) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private function lineIdentifier(TicketType $ticketType, TicketTypeProduct $bundle, Buyable $target): string

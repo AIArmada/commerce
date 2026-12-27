@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\Ticketing\Features\Passes\Actions;
 
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
+use AIArmada\Ticketing\Contracts\PassDeliveryServiceInterface;
 use AIArmada\Ticketing\Contracts\PassIssuerInterface;
 use AIArmada\Ticketing\Data\PassIssuanceContext;
 use AIArmada\Ticketing\Features\Passes\Models\Pass;
@@ -20,7 +22,9 @@ final readonly class IssuePassesAction
     /** @return Collection<int, Pass> */
     public function handle(PassIssuanceContext $context): Collection
     {
-        return (new Pass)->getConnection()->transaction(function () use ($context): Collection {
+        $connection = (new Pass)->getConnection();
+
+        return $connection->transaction(function () use ($context, $connection): Collection {
             $ids = $this->issuer->issuePassesFor($context);
             $byId = Pass::query()->whereKey($ids)->where('ticket_type_id', $context->ticketTypeId)->get()->keyBy('id');
 
@@ -36,6 +40,14 @@ final readonly class IssuePassesAction
                 if ($holderAttributes !== []) {
                     $this->createHolder($pass, $holderAttributes);
                 }
+            }
+
+            $passIds = array_values(array_map(static fn (Pass $pass): string => (string) $pass->getKey(), $passes->all()));
+
+            if ($passIds !== []) {
+                $connection->afterCommit(static function () use ($passIds): void {
+                    app(PassDeliveryServiceInterface::class)->deliverMany($passIds);
+                });
             }
 
             return $passes;
@@ -87,8 +99,11 @@ final readonly class IssuePassesAction
             $holder->holder_id = $holderAttributes['holder_id'];
         }
 
-        $holder->owner_type = $pass->owner_type;
-        $holder->owner_id = $pass->owner_id === null ? null : (string) $pass->owner_id;
+        $passConfig = OwnerScopeConfigFactory::forModelClass($pass::class);
+        $holderConfig = OwnerScopeConfigFactory::forModelClass($holder::class);
+        $holder->setAttribute($holderConfig->ownerTypeColumn, $pass->getAttribute($passConfig->ownerTypeColumn));
+        $ownerId = $pass->getAttribute($passConfig->ownerIdColumn);
+        $holder->setAttribute($holderConfig->ownerIdColumn, $ownerId === null ? null : (string) $ownerId);
         $holder->is_current = true;
         $holder->save();
 

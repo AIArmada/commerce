@@ -7,6 +7,7 @@ namespace AIArmada\Ticketing\Support;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 final class HolderAttributesValidator
@@ -56,8 +57,8 @@ final class HolderAttributesValidator
      */
     public static function validateHolderModel(Model $model): void
     {
-        if (! $model->exists || $model->getKey() === null) {
-            throw new InvalidArgumentException('The holder model must be persisted before it can be linked.');
+        if (! $model->exists || ! is_string($model->getKey()) || ! Str::isUuid($model->getKey())) {
+            throw new InvalidArgumentException('The holder model must be persisted with a UUID key before it can be linked.');
         }
 
         self::assertTypeAllowed($model->getMorphClass(), $model::class);
@@ -75,8 +76,8 @@ final class HolderAttributesValidator
      */
     private static function validateHolderReference(mixed $holderType, mixed $holderId): void
     {
-        if (! is_string($holderType) || $holderType === '' || (! is_string($holderId) && ! is_int($holderId))) {
-            throw new InvalidArgumentException('Holder type must be a non-empty string and holder id a string or integer.');
+        if (! is_string($holderType) || $holderType === '' || ! is_string($holderId) || ! Str::isUuid($holderId)) {
+            throw new InvalidArgumentException('Holder type must be a non-empty string and holder id must be a UUID string.');
         }
 
         $relatedClass = Relation::getMorphedModel($holderType) ?? $holderType;

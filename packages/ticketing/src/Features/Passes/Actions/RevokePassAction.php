@@ -27,27 +27,32 @@ final readonly class RevokePassAction
             $locked = OwnerUiScope::apply(Pass::query(), includeGlobal: false)
                 ->whereKey($pass->getKey())->lockForUpdate()->firstOrFail();
 
-            if ($locked->status instanceof Revoked) {
-                return $locked;
-            }
-
-            $locked->revoked_at ??= CarbonImmutable::now();
-            $locked->status_reason = $reason;
-            $locked->requireState()->transitionTo(Revoked::class);
-
-            if ($locked->isDirty('status')) {
-                throw new RuntimeException('Pass state transition was cancelled.');
-            }
-
-            $this->reservations->releaseAllocations(
-                allocToType: $locked->getMorphClass(),
-                allocToId: (string) $locked->getKey(),
-            );
-
-            $payload = $this->mapPassData->handle($locked);
-            event(new PassRevoked($payload));
-
-            return $locked;
+            return $this->handleLocked($locked, $reason);
         });
+    }
+
+    public function handleLocked(Pass $locked, ?string $reason = null): Pass
+    {
+        if ($locked->status instanceof Revoked) {
+            return $locked;
+        }
+
+        $locked->revoked_at ??= CarbonImmutable::now();
+        $locked->status_reason = $reason;
+        $locked->requireState()->transitionTo(Revoked::class);
+
+        if ($locked->isDirty('status')) {
+            throw new RuntimeException('Pass state transition was cancelled.');
+        }
+
+        $this->reservations->releaseAllocations(
+            allocToType: $locked->getMorphClass(),
+            allocToId: (string) $locked->getKey(),
+        );
+
+        $payload = $this->mapPassData->handle($locked);
+        event(new PassRevoked($payload));
+
+        return $locked;
     }
 }

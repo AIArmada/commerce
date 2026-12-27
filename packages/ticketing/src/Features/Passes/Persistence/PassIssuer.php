@@ -91,9 +91,13 @@ final readonly class PassIssuer implements PassIssuerInterface
 
                     $this->insertPasses($passes);
 
+                    $ownerConfig = Pass::ownerScopeConfig();
+
                     foreach ($passes as $pass) {
                         $passData = $this->mapPassData->handle($pass);
-                        $pass->getConnection()->afterCommit(fn () => event(new PassIssued($passData, $context->issuedAt, $pass->owner_type, $pass->owner_id === null ? null : (string) $pass->owner_id)));
+                        $ownerType = $pass->getAttribute($ownerConfig->ownerTypeColumn);
+                        $ownerId = $pass->getAttribute($ownerConfig->ownerIdColumn);
+                        $pass->getConnection()->afterCommit(fn () => event(new PassIssued($passData, $context->issuedAt, $ownerType, $ownerId === null ? null : (string) $ownerId)));
                     }
 
                     return array_values(array_map(static fn (mixed $id): string => (string) $id, $passes->modelKeys()));
@@ -122,7 +126,16 @@ final readonly class PassIssuer implements PassIssuerInterface
             return;
         }
 
-        $keys = ['ticket_type_id', 'ticketable_type', 'ticketable_id', 'registration_type', 'registration_id', 'owner_type', 'owner_id'];
+        $ownerConfig = Pass::ownerScopeConfig();
+        $keys = [
+            'ticket_type_id',
+            'ticketable_type',
+            'ticketable_id',
+            'registration_type',
+            'registration_id',
+            $ownerConfig->ownerTypeColumn,
+            $ownerConfig->ownerIdColumn,
+        ];
 
         foreach ($passes as $pass) {
             foreach ($keys as $key) {

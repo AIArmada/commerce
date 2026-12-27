@@ -97,6 +97,17 @@ final readonly class AddTicketTypeToCartAction
             ));
         }
 
+        $issuanceMaxQuantity = (int) config('ticketing.issuance.max_quantity', 500);
+
+        if ($totalQuantity > $issuanceMaxQuantity) {
+            throw new InvalidArgumentException(sprintf(
+                'Maximum quantity for "%s" is %d (you have %d in cart).',
+                $ticketType->name,
+                $issuanceMaxQuantity,
+                $existingQuantity,
+            ));
+        }
+
         if ($ticketType->sales_starts_at !== null && CarbonImmutable::now()->isBefore($ticketType->sales_starts_at)) {
             throw new InvalidArgumentException(sprintf(
                 'Sales for "%s" have not started yet.',

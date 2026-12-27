@@ -10,35 +10,37 @@ final readonly class RevokePassesForOrderAction
 {
     private const array REVOCABLE_STATUSES = ['issued', 'activated', 'used', 'cancelled'];
 
+    private const int CHUNK_SIZE = 100;
+
     public function __construct(private RevokePassAction $revokePass) {}
 
     public function handle(string $orderId, ?string $reason = null): int
     {
         return (new Pass)->getConnection()->transaction(function () use ($orderId, $reason): int {
-            $passIds = Pass::query()
-                ->forOwner(includeGlobal: false)
-                ->where('metadata->order_id', $orderId)
-                ->whereIn('status', self::REVOCABLE_STATUSES)
-                ->orderBy('id')
-                ->pluck('id');
-
             $revoked = 0;
+            $lastId = null;
 
-            foreach ($passIds as $passId) {
-                $pass = Pass::query()
+            do {
+                $query = Pass::query()
                     ->forOwner(includeGlobal: false)
-                    ->whereKey($passId)
+                    ->where('metadata->order_id', $orderId)
                     ->whereIn('status', self::REVOCABLE_STATUSES)
-                    ->lockForUpdate()
-                    ->first();
+                    ->orderBy('id')
+                    ->limit(self::CHUNK_SIZE)
+                    ->lockForUpdate();
 
-                if (! $pass instanceof Pass) {
-                    continue;
+                if ($lastId !== null) {
+                    $query->where('id', '>', $lastId);
                 }
 
-                $this->revokePass->handle($pass, $reason ?? 'Order terminal');
-                $revoked++;
-            }
+                $passes = $query->get();
+
+                foreach ($passes as $pass) {
+                    $this->revokePass->handleLocked($pass, $reason ?? 'Order terminal');
+                    $revoked++;
+                    $lastId = (string) $pass->getKey();
+                }
+            } while ($passes->count() === self::CHUNK_SIZE);
 
             return $revoked;
         });

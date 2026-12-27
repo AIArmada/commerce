@@ -74,14 +74,30 @@ final readonly class IssuePassesForOrderAction
                 $holderAttributes = array_slice($holderAttributes, $issued);
             }
 
-            $context = new PassIssuanceContext(
-                ticketTypeId: $ticketType->id,
-                quantity: $quantity,
-                holderAttributes: $holderAttributes,
-                metadata: ['order_id' => $orderId, 'order_item_id' => $locked->getKey()],
-            );
+            $maxQuantity = (int) config('ticketing.issuance.max_quantity', 500);
+            $remaining = $quantity;
+            $offset = 0;
 
-            $this->issuePasses->handle($context);
+            while ($remaining > 0) {
+                $chunkQuantity = $maxQuantity > 0 ? min($remaining, $maxQuantity) : $remaining;
+                $chunkHolderAttributes = array_is_list($holderAttributes)
+                    ? array_slice($holderAttributes, $offset, $chunkQuantity)
+                    : $holderAttributes;
+
+                $this->issuePasses->handle(new PassIssuanceContext(
+                    ticketTypeId: $ticketType->id,
+                    quantity: $chunkQuantity,
+                    holderAttributes: $chunkHolderAttributes,
+                    metadata: ['order_id' => $orderId, 'order_item_id' => $locked->getKey()],
+                ));
+
+                $remaining -= $chunkQuantity;
+                $offset += $chunkQuantity;
+
+                if ($maxQuantity <= 0) {
+                    break;
+                }
+            }
         });
     }
 

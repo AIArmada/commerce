@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Ticketing\Features\Passes\Models;
 
+use AIArmada\CommerceSupport\Persistence\DeletesAtomically;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Seating\Features\Reservations\Models\SeatAllocation;
@@ -61,6 +62,7 @@ use LogicException;
  */
 class Pass extends Model
 {
+    use DeletesAtomically;
     use HasFactory;
     use HasOwner;
     use HasOwnerScopeConfig;
@@ -83,7 +85,7 @@ class Pass extends Model
             ]);
         });
 
-        static::deleting(function (self $pass): void {
+        static::deleted(function (self $pass): void {
             app(DeletePassDependents::class)->handle($pass);
         });
     }
