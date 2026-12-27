@@ -17,6 +17,8 @@ final class CreateVariant extends CreateRecord
 {
     protected static string $resource = VariantResource::class;
 
+    private bool $redirectedWithoutWritableExperiment = false;
+
     public function mountCanAuthorizeResourceAccess(): void
     {
         if ($this->redirectWithoutWritableExperiment()) {
@@ -46,9 +48,15 @@ final class CreateVariant extends CreateRecord
 
     private function redirectWithoutWritableExperiment(): bool
     {
+        if ($this->redirectedWithoutWritableExperiment) {
+            return true;
+        }
+
         if (ExperimentAccess::hasWritableExperiment()) {
             return false;
         }
+
+        $this->redirectedWithoutWritableExperiment = true;
 
         $hasReadableExperiment = ExperimentAccess::hasReadableExperiment();
 
