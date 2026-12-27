@@ -18,7 +18,8 @@
     "require": {
         "aiarmada/commerce-support": "self.version",
         "aiarmada/signals": "self.version",
-        "php": "^8.6"
+        "php": "^8.6",
+        "spatie/laravel-settings": "^3.10.3"
     },
     "autoload": {
         "files": [

@@ -118,12 +118,14 @@ it('performs quiet login without firing the authenticated event', function (): v
 
     Event::fake([Authenticated::class]);
 
+    $token = session()->token();
     $guard = new SessionGuard('web', app('auth')->createUserProvider('users'), app('session.store'));
     $guard->setDispatcher(app('events'));
     $guard->quietLogin($user);
 
     Event::assertNotDispatched(Authenticated::class);
-    expect($guard->user()?->is($user))->toBeTrue();
+    expect($guard->user()?->is($user))->toBeTrue()
+        ->and(session()->token())->toBe($token);
 });
 
 it('refuses self impersonation in the helper across int and string identifiers', function (): void {

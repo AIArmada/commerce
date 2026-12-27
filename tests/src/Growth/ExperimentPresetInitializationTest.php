@@ -127,6 +127,52 @@ it('removes stale preset settings when switching between supported module types'
     ]);
 });
 
+it('preserves caller-supplied settings for preset and ab_test modules', function (): void {
+    $owner = growthPresetInitializationOwner();
+
+    $trackedProperty = OwnerContext::withOwner($owner, fn (): TrackedProperty => TrackedProperty::query()->create([
+        'name' => 'Caller Settings Property ' . Str::random(6),
+        'slug' => 'caller-settings-property-' . Str::lower(Str::random(8)),
+        'write_key' => Str::random(40),
+        'type' => 'website',
+        'timezone' => 'UTC',
+        'currency' => 'MYR',
+        'is_active' => true,
+    ]));
+
+    $abTest = OwnerContext::withOwner($owner, fn (): Experiment => Experiment::factory()->create([
+        'tracked_property_id' => $trackedProperty->getKey(),
+        'module_type' => 'ab_test',
+        'settings' => ['cta_event_name' => 'custom_cta'],
+    ]));
+
+    $salesPage = OwnerContext::withOwner($owner, fn (): Experiment => Experiment::factory()->create([
+        'tracked_property_id' => $trackedProperty->getKey(),
+        'module_type' => 'sales_page_test',
+        'settings' => ['cta_event_name' => 'custom_cta', 'custom_key' => 'kept'],
+    ]));
+
+    expect($abTest->settings)->toBe(['cta_event_name' => 'custom_cta'])
+        ->and($salesPage->settings)->toBe([
+            'cta_event_name' => 'custom_cta',
+            'custom_key' => 'kept',
+            'entry_paths' => [],
+            'destination_urls' => [],
+        ]);
+
+    OwnerContext::withOwner($owner, function () use ($salesPage): void {
+        $salesPage->settings = ['cta_event_name' => 'updated', 'custom_key' => 'still_here'];
+        $salesPage->save();
+    });
+
+    expect($salesPage->fresh()->settings)->toEqual([
+        'cta_event_name' => 'updated',
+        'custom_key' => 'still_here',
+        'entry_paths' => [],
+        'destination_urls' => [],
+    ]);
+});
+
 it('clears stale settings when switching to a preset module without settings', function (): void {
     $owner = growthPresetInitializationOwner();
 

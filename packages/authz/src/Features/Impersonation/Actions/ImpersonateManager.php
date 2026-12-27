@@ -367,7 +367,6 @@ final class ImpersonateManager implements ImpersonationApi
     private function rotateSessionId(): void
     {
         session()->migrate(true);
-        session()->regenerateToken();
     }
 
     private function sanitizeBackToUrl(string $url): string

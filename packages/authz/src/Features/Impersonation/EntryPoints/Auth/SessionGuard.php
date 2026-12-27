@@ -22,7 +22,8 @@ class SessionGuard extends BaseSessionGuard
      */
     public function quietLogin(Authenticatable $user): void
     {
-        $this->updateSession($user->getAuthIdentifier());
+        $this->session->put($this->getName(), $user->getAuthIdentifier());
+        $this->session->migrate(true);
 
         $this->user = $user;
         $this->loggedOut = false;
