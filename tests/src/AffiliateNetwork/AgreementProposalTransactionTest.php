@@ -9,6 +9,7 @@ use AIArmada\AffiliateNetwork\Data\SettlementResponsibility;
 use AIArmada\AffiliateNetwork\Drivers\DenyCommercialAgreementAuthorizer;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\AcceptOfferAgreement;
+use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\InviteAffiliateToOffer;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\ProposeOfferAgreement;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\RejectOfferAgreement;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\RenewOfferAgreement;
@@ -539,4 +540,35 @@ it('rejects cross-owner renewals through renewal and direct proposal entries', f
 
     expect($renewed->renewed_from_id)->toBe((string) $source->getKey())
         ->and($renewed->status)->toBe(AgreementStatus::Proposed);
+});
+
+it('bounds actor references to varchar(255) across agreement and invitation actions', function (): void {
+    $offer = agreementOffer();
+    $affiliateId = (string) Str::uuid();
+    $max = 'admin:' . str_repeat('a', 249);
+    $tooLong = 'admin:' . str_repeat('a', 250);
+
+    expect(fn () => app(ProposeOfferAgreement::class)->execute($offer->id, $affiliateId, ['rate_base_bp' => 100], actorReference: $tooLong))
+        ->toThrow(ValidationException::class);
+
+    $agreement = app(ProposeOfferAgreement::class)->execute($offer->id, $affiliateId, ['rate_base_bp' => 100], actorReference: $max);
+
+    expect($agreement->proposed_by)->toBe($max)
+        ->and(fn () => app(AcceptOfferAgreement::class)->execute((string) $agreement->getKey(), $tooLong))
+        ->toThrow(ValidationException::class)
+        ->and(fn () => app(RejectOfferAgreement::class)->execute((string) $agreement->getKey(), $tooLong))
+        ->toThrow(ValidationException::class)
+        ->and(fn () => app(TerminateOfferAgreement::class)->execute((string) $agreement->getKey(), 'ended', $tooLong))
+        ->toThrow(ValidationException::class)
+        ->and(fn () => app(InviteAffiliateToOffer::class)->execute($offer->id, $affiliateId, $tooLong))
+        ->toThrow(ValidationException::class);
+
+    $invitation = app(InviteAffiliateToOffer::class)->execute($offer->id, $affiliateId, $max);
+
+    expect($invitation->invited_by)->toBe($max);
+
+    app(AcceptOfferAgreement::class)->execute((string) $agreement->getKey(), 'creator-actor');
+
+    expect(fn () => app(TerminateOfferAgreement::class)->execute((string) $agreement->getKey(), 'ended', $tooLong))
+        ->toThrow(ValidationException::class);
 });
