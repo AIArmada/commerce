@@ -20,6 +20,7 @@ use AIArmada\CommerceSupport\Support\BuyableLineData;
 use AIArmada\CommerceSupport\Support\CompositeComponents;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\PurchaseContext;
+use AIArmada\CommerceSupport\Traits\HasOwner;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 
@@ -738,13 +739,21 @@ trait ManagesBuyables
         }
 
         $attributes = $buyable->getAttributes();
+        $scoped = in_array(HasOwner::class, class_uses_recursive($buyable), true);
+        $config = $scoped ? OwnerScopeConfigFactory::forModelClass($buyable::class) : null;
+        $typeColumn = $config->ownerTypeColumn ?? 'owner_type';
+        $idColumn = $config->ownerIdColumn ?? 'owner_id';
 
-        if (! array_key_exists('owner_type', $attributes) || ! array_key_exists('owner_id', $attributes)) {
+        if (! $scoped && ! array_key_exists($typeColumn, $attributes) && ! array_key_exists($idColumn, $attributes)) {
             return;
         }
 
-        $ownerType = $buyable->getAttribute('owner_type');
-        $ownerId = $buyable->getAttribute('owner_id');
+        if (! array_key_exists($typeColumn, $attributes) || ! array_key_exists($idColumn, $attributes)) {
+            throw new InvalidCartItemException('Both buyable owner columns must be loaded.');
+        }
+
+        $ownerType = $buyable->getAttribute($typeColumn);
+        $ownerId = $buyable->getAttribute($idColumn);
         $cartOwnerType = $this->storage->getOwnerType();
         $cartOwnerId = $this->storage->getOwnerId();
 

@@ -300,3 +300,42 @@ it('throws exception when registering non-dynamic condition with factory key', f
     expect(fn () => $this->cart->registerDynamicCondition($staticCondition, null, 'min_order_discount'))
         ->toThrow(InvalidArgumentException::class, 'Only dynamic conditions (with rules) can be registered.');
 });
+
+it('recalculates cached discounts after each metadata mutation', function (): void {
+    $cart = $this->cart->withLazyPipeline();
+    $cart->add('a', 'A', 1000, 1);
+    $cart->registerDynamicCondition(new CartCondition('vip', 'discount', 'cart@cart_subtotal/aggregate', '-10%', rules: [fn (Cart $cart) => $cart->hasMetadata('vip')]));
+
+    expect((int) $cart->total()->getAmount())->toBe(1000);
+    $cart->setMetadata('vip', true);
+    expect((int) $cart->total()->getAmount())->toBe(900);
+    $cart->removeMetadata('vip');
+    expect((int) $cart->total()->getAmount())->toBe(1000);
+    $cart->setMetadataBatch(['vip' => true]);
+    expect((int) $cart->total()->getAmount())->toBe(900);
+    $cart->clearMetadata();
+    expect((int) $cart->total()->getAmount())->toBe(1000);
+});
+
+it('updates dependent discounts when a condition changes', function (): void {
+    $cart = $this->cart->withLazyPipeline();
+    $cart->add('a', 'A', 1000, 1);
+    $cart->registerDynamicCondition(new CartCondition('vip', 'discount', 'cart@cart_subtotal/aggregate', '-10%', rules: [fn (Cart $cart) => $cart->getConditions()->has('trigger')]));
+
+    expect($cart->getConditions()->has('vip'))->toBeFalse();
+    $cart->addCondition(new CartCondition('trigger', 'discount', 'cart@cart_subtotal/aggregate', '-1'));
+    expect($cart->getConditions()->has('vip'))->toBeTrue();
+    $cart->removeCondition('trigger');
+    expect($cart->getConditions()->has('vip'))->toBeFalse();
+});
+
+it('clears applied discounts from cached totals and storage', function (string $target): void {
+    $cart = $this->cart->withLazyPipeline();
+    $cart->add('a', 'A', 1000, 1);
+    $cart->registerDynamicCondition(new CartCondition('vip', 'discount', $target, '-10%', rules: [fn () => true]));
+
+    expect((int) $cart->total()->getAmount())->toBe(900);
+    $cart->clearDynamicConditions();
+    expect((int) $cart->total()->getAmount())->toBe(1000)
+        ->and((int) (new Cart($this->storage, 'test-identifier'))->total()->getAmount())->toBe(1000);
+})->with(['cart@cart_subtotal/aggregate', 'items@item_discount/per-item']);

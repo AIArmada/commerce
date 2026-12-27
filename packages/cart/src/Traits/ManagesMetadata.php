@@ -18,6 +18,7 @@ trait ManagesMetadata
     {
         $this->storage->putMetadata($this->getIdentifier(), $this->instance(), $key, $value);
 
+        $this->markDynamicConditionsDirty();
         $this->dispatchEvent(new MetadataAdded($key, $value, $this));
 
         return $this;
@@ -56,6 +57,7 @@ trait ManagesMetadata
     {
         $this->storage->putMetadata($this->getIdentifier(), $this->instance(), $key, null);
 
+        $this->markDynamicConditionsDirty();
         $this->dispatchEvent(new MetadataRemoved($key, $this));
 
         return $this;
@@ -74,6 +76,7 @@ trait ManagesMetadata
 
         $this->storage->putMetadataBatch($this->getIdentifier(), $this->instance(), $metadata);
 
+        $this->markDynamicConditionsDirty();
         $this->dispatchEvent(new MetadataBatchAdded($metadata, $this));
 
         return $this;
@@ -86,6 +89,7 @@ trait ManagesMetadata
     {
         $this->storage->clearMetadata($this->getIdentifier(), $this->instance());
 
+        $this->markDynamicConditionsDirty();
         $this->dispatchEvent(new MetadataCleared($this));
 
         return $this;

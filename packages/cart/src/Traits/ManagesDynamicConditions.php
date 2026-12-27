@@ -58,6 +58,8 @@ trait ManagesDynamicConditions
      */
     protected bool $dynamicConditionsDirty = false;
 
+    private bool $evaluatingDynamicConditions = false;
+
     /**
      * Set rules factory for dynamic condition persistence.
      *
@@ -203,6 +205,21 @@ trait ManagesDynamicConditions
      */
     public function evaluateDynamicConditions(): void
     {
+        if ($this->evaluatingDynamicConditions || $this->syncingConditionProviders) {
+            return;
+        }
+
+        $this->evaluatingDynamicConditions = true;
+
+        try {
+            $this->applyDynamicConditions();
+        } finally {
+            $this->evaluatingDynamicConditions = false;
+        }
+    }
+
+    private function applyDynamicConditions(): void
+    {
         $this->dynamicConditionsDirty = false;
 
         $this->initializeDynamicConditions();
@@ -337,8 +354,8 @@ trait ManagesDynamicConditions
      */
     public function clearDynamicConditions(): static
     {
-        if (isset($this->dynamicConditions)) {
-            $this->dynamicConditions = new CartConditionCollection;
+        foreach ($this->getDynamicConditions()->keys() as $name) {
+            $this->removeDynamicCondition((string) $name);
         }
 
         $this->storage->putMetadata(
@@ -644,7 +661,7 @@ trait ManagesDynamicConditions
             'order' => $condition->getOrder(),
             'rule_factory_key' => $ruleFactoryKey,
             'created_at' => time(),
-            'context' => $context,
+            'context' => $context['context'] ?? $context,
         ];
 
         $this->storage->mutateMetadata(

@@ -91,7 +91,7 @@ describe('dynamic condition lifecycle', function (): void {
             ->and($cart->getDynamicConditions()->has('shared-name'))->toBeFalse();
     });
 
-    it('persists metadata context across registrations and restores dynamic conditions', function (): void {
+    it('persists metadata context across registrations and restores dynamic conditions', function (array $metadata): void {
         $factory = new RecordingRulesFactory;
 
         $cart = new Cart($this->storage, $this->identifier, events: null);
@@ -109,7 +109,7 @@ describe('dynamic condition lifecycle', function (): void {
             ],
             rules: 'min-items',
             ruleFactoryKey: null,
-            metadata: ['min_items' => 2]
+            metadata: $metadata
         );
 
         $metadata = $cart->getDynamicConditionMetadata();
@@ -140,7 +140,7 @@ describe('dynamic condition lifecycle', function (): void {
         $restoredCart->add('sku-2', 'Sample B', 80, 1);
 
         expect($restoredCart->getConditions()->has('vip_discount'))->toBeTrue();
-    });
+    })->with([[['min_items' => 2]], [['context' => ['min_items' => 2]]]]);
 
     it('invokes the failure handler when rule execution throws an exception', function (): void {
         $factory = new RecordingRulesFactory;

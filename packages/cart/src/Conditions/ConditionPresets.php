@@ -242,7 +242,7 @@ final class ConditionPresets
             name: $name,
             type: 'tax_exemption',
             target: Target::cart()->phase(ConditionPhase::TAX)->applyAggregate()->build(),
-            value: '-100%',
+            value: 0,
             attributes: ['preset' => 'tax_exempt'],
             order: 250
         );

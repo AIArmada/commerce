@@ -11,7 +11,6 @@ use AIArmada\Cart\Exceptions\CartConflictException;
 use AIArmada\Cart\Models\CartItem;
 use AIArmada\Cart\Storage\CartRevision;
 use AIArmada\Cart\Storage\CartStorageSnapshot;
-use AIArmada\CommerceSupport\Contracts\OwnerScopeConfigurable;
 use AIArmada\CommerceSupport\Support\CanonicalJson;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
@@ -410,32 +409,15 @@ trait ManagesStorage
             return $query;
         }
 
-        $ownerTypeColumn = 'owner_type';
-        $ownerIdColumn = 'owner_id';
-
-        if (is_a($className, OwnerScopeConfigurable::class, true)) {
-            $scopeConfig = $className::ownerScopeConfig();
-
-            if (! $scopeConfig->enabled) {
-                return $query;
-            }
-
-            $ownerTypeColumn = $scopeConfig->ownerTypeColumn;
-            $ownerIdColumn = $scopeConfig->ownerIdColumn;
-        }
-
-        try {
-            $owner = OwnerContext::fromTypeAndId($this->storage->getOwnerType(), $this->storage->getOwnerId());
-        } catch (Exception) {
-            return $query;
-        }
+        $scopeConfig = OwnerScopeConfigFactory::forModelClass($prototype::class);
+        $owner = OwnerContext::fromTypeAndId($this->storage->getOwnerType(), $this->storage->getOwnerId());
 
         return OwnerQuery::applyToEloquentBuilder(
             $query->withoutGlobalScope(OwnerScope::class),
             $owner,
             OwnerScopeConfigFactory::fromConfig('cart.owner')->includeGlobal,
-            $ownerTypeColumn,
-            $ownerIdColumn,
+            $scopeConfig->ownerTypeColumn,
+            $scopeConfig->ownerIdColumn,
         );
     }
 }
