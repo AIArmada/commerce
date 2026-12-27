@@ -9,6 +9,8 @@ use AIArmada\Authz\Features\Authorization\Api\RoleRecord;
 use AIArmada\CommerceSupport\Authorization\PermissionKey;
 use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
+use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerContextTeamResolver;
 use AIArmada\Membership\Enums\MemberRole;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
@@ -70,15 +72,63 @@ final readonly class SyncMembershipRolesAction
     public function syncAll(bool $prune = false): int
     {
         $count = 0;
+        $roles = MemberRole::cases();
 
-        foreach (MemberRole::cases() as $role) {
-            $this->ensureExists($role, prune: $prune);
+        foreach ($roles as $role) {
+            $role->spatieRoleName();
+        }
+
+        $guard = (string) config('auth.defaults.guard', 'web');
+        $existingPermissions = $this->administration->permissionNames($guard);
+
+        foreach ($roles as $role) {
+            $this->ensureSyncedRole($role, $guard, $existingPermissions, $prune);
             $count++;
         }
 
         $this->registrar->forgetCachedPermissions();
 
         return $count;
+    }
+
+    /**
+     * @param  list<string>  $existingPermissions
+     */
+    private function ensureSyncedRole(MemberRole $role, string $guard, array $existingPermissions, bool $prune): void
+    {
+        $name = $role->spatieRoleName();
+        $permissionNames = $role->permissions();
+
+        if ($permissionNames === ['*']) {
+            $this->administration->ensureRole($name, $guard, null, $existingPermissions, $prune);
+
+            return;
+        }
+
+        $resolved = [];
+
+        foreach ($permissionNames as $action) {
+            $matches = array_values(array_filter(
+                $existingPermissions,
+                static function (string $permission) use ($action): bool {
+                    if (! PermissionKey::isValid($permission)) {
+                        return false;
+                    }
+
+                    $segments = explode(PermissionKey::SEPARATOR, $permission);
+
+                    return implode(PermissionKey::SEPARATOR, array_slice($segments, 1)) === $action;
+                },
+            ));
+
+            if ($matches === []) {
+                $matches = [PermissionKey::for('*', $action)];
+            }
+
+            $resolved = [...$resolved, ...$matches];
+        }
+
+        $this->administration->ensureRole($name, $guard, null, array_values(array_unique($resolved)), $prune);
     }
 
     public function assignToUser(Model $subject, Model $user, MemberRole $role): void
@@ -125,6 +175,20 @@ final readonly class SyncMembershipRolesAction
         $teamId = $this->subjectTeamId($subject, $createScope);
 
         if ($teamId === null && config('membership.features.team_scoped_roles', true)) {
+            return;
+        }
+
+        $teamResolver = config('permission.team_resolver');
+
+        if (is_string($teamResolver) && is_a($teamResolver, OwnerContextTeamResolver::class, true)) {
+            OwnerContext::withOwner($teamId === null ? null : $subject, function () use ($teamId, $callback): void {
+                if (getPermissionsTeamId() !== $teamId && (string) getPermissionsTeamId() !== (string) $teamId) {
+                    throw new LogicException('The authz team context does not match the membership subject.');
+                }
+
+                $callback($teamId);
+            });
+
             return;
         }
 

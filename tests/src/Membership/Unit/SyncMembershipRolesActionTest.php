@@ -6,7 +6,10 @@ use AIArmada\Authz\Features\Authorization\Api\RoleAdministrationApi;
 use AIArmada\Authz\Features\Authorization\Api\RoleRecord;
 use AIArmada\Authz\Features\Authorization\Models\AuthzScope;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
+use AIArmada\CommerceSupport\Support\NullOwnerResolver;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerContextTeamResolver;
 use AIArmada\Membership\Actions\SyncMembershipRolesAction;
 use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Membership\Tests\Fixtures\TestSubject;
@@ -242,6 +245,35 @@ it('does not create missing managed scopes or revoke unrelated roles', function 
         setPermissionsTeamId(null);
     }
 })->with([true, false]);
+
+it('assigns and revokes roles through the owner-context team resolver', function (): void {
+    config()->set('permission.team_resolver', OwnerContextTeamResolver::class);
+    app()->forgetInstance(PermissionRegistrar::class);
+    app()->forgetInstance(SyncMembershipRolesAction::class);
+    app()->instance(OwnerResolverInterface::class, new NullOwnerResolver);
+    request()->attributes->remove(OwnerContext::REQUEST_KEY);
+
+    $service = app(SyncMembershipRolesAction::class);
+    $service->assignToUser($this->subject, $this->user, MemberRole::Admin);
+
+    expect(OwnerContext::resolve())->toBeNull();
+
+    OwnerContext::withOwner($this->subject, function (): void {
+        expect(getPermissionsTeamId())->toBe((string) $this->subject->getKey());
+
+        $this->user->unsetRelation('roles');
+        expect($this->user->hasRole(MemberRole::Admin->spatieRoleName()))->toBeTrue();
+    });
+
+    $service->revokeFromUser($this->subject, $this->user, MemberRole::Admin);
+
+    OwnerContext::withOwner($this->subject, function (): void {
+        $this->user->unsetRelation('roles');
+        expect($this->user->hasRole(MemberRole::Admin->spatieRoleName()))->toBeFalse();
+    });
+
+    expect(OwnerContext::resolve())->toBeNull();
+});
 
 it('uses the persisted managed scope identity for membership role assignments and revocations', function (): void {
     config()->set('authz.scopes.enabled', true);

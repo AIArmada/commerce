@@ -289,6 +289,54 @@ it('does not grant authorization roles when a custom pivot vetoes membership wri
         ->and(Role::query()->where('name', MemberRole::Admin->spatieRoleName())->exists())->toBeFalse();
 });
 
+it('rejects ownership transfers when a custom pivot vetoes the demotion', function (): void {
+    $subject = VetoedDemotionMembershipPivotSubject::query()->create(['name' => 'Demotion Veto Subject']);
+    $target = User::query()->create([
+        'name' => 'Demotion Target',
+        'email' => 'demotion-target@example.com',
+        'password' => 'secret',
+    ]);
+
+    AddMemberAction::make()->bootstrapOwner($subject, $this->user);
+    AddMemberAction::make()->handle($subject, $target, MemberRole::Viewer);
+
+    expect(fn () => TransferOwnershipAction::make()->handle($subject, $this->user, $target))
+        ->toThrow(RuntimeException::class, 'Ownership transfer did not update both membership records.')
+        ->and($subject->members()->wherePivot('role', MemberRole::Owner->spatieRoleName())->sole()->is($this->user))->toBeTrue()
+        ->and($subject->members()->whereKey($target->getKey())->sole()->pivot->role)->toBe(MemberRole::Viewer->spatieRoleName())
+        ->and(Role::query()->where('name', MemberRole::Admin->spatieRoleName())->exists())->toBeFalse();
+});
+
+final class VetoedDemotionMembershipPivotSubject extends Model
+{
+    use HasUuids;
+
+    protected $table = 'test_subjects';
+
+    protected $fillable = ['name'];
+
+    public function membersTable(): string
+    {
+        return 'test_subject_members';
+    }
+
+    public function members(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, $this->membersTable(), 'test_subject_id', 'user_id')
+            ->using(VetoedDemotionMembershipPivot::class)
+            ->withPivot(['role', 'joined_at'])
+            ->withTimestamps();
+    }
+}
+
+final class VetoedDemotionMembershipPivot extends Pivot
+{
+    protected static function booted(): void
+    {
+        static::saving(static fn (self $pivot): bool => $pivot->getAttribute('role') !== MemberRole::Admin->spatieRoleName());
+    }
+}
+
 final class VetoedMembershipPivotSubject extends Model
 {
     use HasUuids;

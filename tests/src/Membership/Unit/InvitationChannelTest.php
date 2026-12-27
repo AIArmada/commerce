@@ -7,6 +7,11 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Membership\Actions\AcceptInvitationAction;
 use AIArmada\Membership\Actions\InviteMemberAction;
 use AIArmada\Membership\Actions\RevokeInvitationAction;
+use AIArmada\Membership\Contracts\InvitationChannel;
+use AIArmada\Membership\Contracts\InvitationRecipientVerifier;
+use AIArmada\Membership\Data\InvitationActorData;
+use AIArmada\Membership\Data\InvitationDeliveryData;
+use AIArmada\Membership\Data\InvitationRecipientData;
 use AIArmada\Membership\Enums\InvitationStatus;
 use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Membership\Events\MembershipInvitationSent;
@@ -278,6 +283,18 @@ it('resolves a channel and verifier registered through configuration', function 
         ->and($manager->options())->toHaveKey(FakeInvitationChannel::CHANNEL);
 });
 
+it('prefers configured email overrides over built-in defaults', function (): void {
+    config()->set('membership.invitations.channels.email', OverrideEmailInvitationChannel::class);
+    config()->set('membership.invitations.verifiers.email', OverrideEmailInvitationVerifier::class);
+
+    $manager = app(InvitationChannelManager::class);
+
+    expect($manager->channel('email'))->toBeInstanceOf(OverrideEmailInvitationChannel::class)
+        ->and($manager->verifier('email'))->toBeInstanceOf(OverrideEmailInvitationVerifier::class)
+        ->and($manager->options()['email'])->toBe('Override Email')
+        ->and($manager->verifyRecipient('email', 'override@example.com', new InvitationActorData('actor')))->toBeTrue();
+});
+
 it('does not deliver an invitation rolled back by the host', function (): void {
     DB::beginTransaction();
 
@@ -344,3 +361,36 @@ it('recovers a committed invitation after a failed delivery by revoking and reis
         ->and(MembershipInvitation::query()->where('status', InvitationStatus::Pending)->count())->toBe(1);
     Event::assertDispatchedTimes(MembershipInvitationSent::class, 1);
 });
+
+final class OverrideEmailInvitationChannel implements InvitationChannel
+{
+    public function channel(): string
+    {
+        return 'email';
+    }
+
+    public function label(): string
+    {
+        return 'Override Email';
+    }
+
+    public function normalize(string $identifier): string
+    {
+        return mb_strtolower(mb_trim($identifier));
+    }
+
+    public function deliver(InvitationDeliveryData $delivery): void {}
+}
+
+final class OverrideEmailInvitationVerifier implements InvitationRecipientVerifier
+{
+    public function channel(): string
+    {
+        return 'email';
+    }
+
+    public function verify(InvitationRecipientData $recipient, InvitationActorData $actor): bool
+    {
+        return $recipient->identifier === 'override@example.com';
+    }
+}

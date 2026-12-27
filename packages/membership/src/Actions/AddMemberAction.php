@@ -182,9 +182,11 @@ final class AddMemberAction
                 }
             }
 
-            $relation->syncWithoutDetaching([
-                $user->getKey() => $pivotData,
-            ]);
+            if ($existingMember === null) {
+                $relation->attach($user->getKey(), $pivotData);
+            } else {
+                $relation->updateExistingPivot($user->getKey(), $pivotData);
+            }
 
             if ($relation->getPivotClass() !== Pivot::class
                 && $relation->newPivotQuery()->where($relation->getRelatedPivotKeyName(), $user->getKey())->value('role') !== $pivotData['role']) {
