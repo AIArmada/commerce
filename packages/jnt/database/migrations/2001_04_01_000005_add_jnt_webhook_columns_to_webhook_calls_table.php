@@ -10,28 +10,79 @@ return new class extends Migration
 {
     public function up(): void
     {
-        if (! config('jnt.webhooks.enabled', true)) {
-            return;
-        }
-
         if (! Schema::hasTable('webhook_calls')) {
-            return;
+            throw new RuntimeException('The webhook_calls table must exist before running the J&T webhook migration.');
         }
 
-        Schema::table('webhook_calls', function (Blueprint $table): void {
-            $table->foreignUuid('order_id')->nullable()->index();
+        $hasOrderId = Schema::hasColumn('webhook_calls', 'order_id');
+        $hasTrackingNumber = Schema::hasColumn('webhook_calls', 'tracking_number');
+        $hasOrderReference = Schema::hasColumn('webhook_calls', 'order_reference');
+        $hasDigest = Schema::hasColumn('webhook_calls', 'digest');
+        $hasProcessingStatus = Schema::hasColumn('webhook_calls', 'processing_status');
+        $hasProcessingError = Schema::hasColumn('webhook_calls', 'processing_error');
 
-            $table->string('tracking_number', 30)->nullable()->index();
+        $hasOrderIdIndex = Schema::hasIndex('webhook_calls', ['order_id']);
+        $hasTrackingNumberIndex = Schema::hasIndex('webhook_calls', ['tracking_number']);
+        $hasOrderReferenceIndex = Schema::hasIndex('webhook_calls', ['order_reference']);
+        $hasProcessingStatusIndex = Schema::hasIndex('webhook_calls', ['processing_status']);
+        $hasPendingIndex = Schema::hasIndex('webhook_calls', ['processing_status', 'created_at']);
 
-            $table->string('order_reference', 50)->nullable()->index();
+        Schema::table('webhook_calls', function (Blueprint $table) use (
+            $hasOrderId,
+            $hasTrackingNumber,
+            $hasOrderReference,
+            $hasDigest,
+            $hasProcessingStatus,
+            $hasProcessingError,
+            $hasOrderIdIndex,
+            $hasTrackingNumberIndex,
+            $hasOrderReferenceIndex,
+            $hasProcessingStatusIndex,
+            $hasPendingIndex,
+        ): void {
+            if (! $hasOrderId) {
+                $table->foreignUuid('order_id')->nullable();
+            }
 
-            $table->string('digest', 255)->nullable();
+            if (! $hasTrackingNumber) {
+                $table->string('tracking_number', 30)->nullable();
+            }
 
-            $table->string('processing_status', 32)->default('pending')->index();
+            if (! $hasOrderReference) {
+                $table->string('order_reference', 50)->nullable();
+            }
 
-            $table->text('processing_error')->nullable();
+            if (! $hasDigest) {
+                $table->string('digest', 255)->nullable();
+            }
 
-            $table->index(['processing_status', 'created_at'], 'jnt_webhook_calls_pending_idx');
+            if (! $hasProcessingStatus) {
+                $table->string('processing_status', 32)->default('pending');
+            }
+
+            if (! $hasProcessingError) {
+                $table->text('processing_error')->nullable();
+            }
+
+            if (! $hasOrderIdIndex) {
+                $table->index('order_id');
+            }
+
+            if (! $hasTrackingNumberIndex) {
+                $table->index('tracking_number');
+            }
+
+            if (! $hasOrderReferenceIndex) {
+                $table->index('order_reference');
+            }
+
+            if (! $hasProcessingStatusIndex) {
+                $table->index('processing_status');
+            }
+
+            if (! $hasPendingIndex) {
+                $table->index(['processing_status', 'created_at'], 'jnt_webhook_calls_pending_idx');
+            }
         });
     }
 };

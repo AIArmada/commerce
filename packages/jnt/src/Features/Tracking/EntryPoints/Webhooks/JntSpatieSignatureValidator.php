@@ -24,9 +24,9 @@ final class JntSpatieSignatureValidator extends CommerceSignatureValidator
         }
 
         if (! config('jnt.webhooks.verify_signature', true)) {
-            if (app()->environment('production')) {
+            if (! app()->environment('local', 'testing')) {
                 Log::channel(config('jnt.logging.channel', 'stack'))
-                    ->error('J&T webhook signature verification cannot be disabled in production');
+                    ->error('J&T webhook signature verification cannot be disabled outside local or testing environments');
 
                 return false;
             }

@@ -6,6 +6,7 @@ namespace AIArmada\Jnt\Features\Orders\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
+use AIArmada\Jnt\Events\JntOrderStatusChanged;
 use AIArmada\Jnt\Features\Orders\Api\UpdateTrackingSnapshot;
 use AIArmada\Jnt\Features\Orders\Models\JntOrder;
 use AIArmada\Jnt\Features\Tracking\Api\ReadLatestTrackingScan;
@@ -28,6 +29,7 @@ final readonly class WriteTrackingSnapshot implements UpdateTrackingSnapshot
 
             $order = JntOrder::query()->lockForUpdate()->findOrFail($orderId);
             $latestStoredScan = app(ReadLatestTrackingScan::class)->forOrder($orderId, $order->owner_type, $order->owner_id);
+            $previousStatusCode = $order->last_status_code;
 
             if ($scanTime === null || ($latestStoredScan !== null && $scanTime < $latestStoredScan) || $order->isCancelled()) {
                 $attributes = array_intersect_key($attributes, ['last_tracked_at' => true]);
@@ -36,6 +38,20 @@ final readonly class WriteTrackingSnapshot implements UpdateTrackingSnapshot
             $order->fill($attributes);
             if (! $order->save()) {
                 throw new RuntimeException('J&T tracking snapshot persistence was cancelled.');
+            }
+
+            if ($previousStatusCode !== $order->last_status_code) {
+                $statusChanged = new JntOrderStatusChanged(
+                    (string) $order->getKey(),
+                    $order->order_id,
+                    $order->tracking_number,
+                    $order->owner_type,
+                    $order->owner_id,
+                    $order->getNormalizedStatus(),
+                    $previousStatusCode,
+                );
+
+                $order->getConnection()->afterCommit(static fn () => event($statusChanged));
             }
         });
     }

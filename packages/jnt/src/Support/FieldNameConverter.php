@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace AIArmada\Jnt\Support;
 
+use AIArmada\Jnt\Data\AddressData;
+use AIArmada\Jnt\Data\ItemData;
+use AIArmada\Jnt\Data\PackageInfoData;
 use AIArmada\Jnt\Data\TypeTransformer;
 use InvalidArgumentException;
 
@@ -57,23 +60,39 @@ class FieldNameConverter
             unset($converted['trackingNumber']);
         }
 
-        if (isset($data['sender']) && is_array($data['sender'])) {
-            $converted['sender'] = self::convertAddress($data['sender']);
+        if (isset($data['sender'])) {
+            if ($data['sender'] instanceof AddressData) {
+                $converted['sender'] = $data['sender']->toApiArray();
+            } elseif (is_array($data['sender'])) {
+                $converted['sender'] = self::convertAddress($data['sender']);
+            }
         }
 
-        if (isset($data['receiver']) && is_array($data['receiver'])) {
-            $converted['receiver'] = self::convertAddress($data['receiver']);
+        if (isset($data['receiver'])) {
+            if ($data['receiver'] instanceof AddressData) {
+                $converted['receiver'] = $data['receiver']->toApiArray();
+            } elseif (is_array($data['receiver'])) {
+                $converted['receiver'] = self::convertAddress($data['receiver']);
+            }
         }
 
         if (isset($data['items']) && is_array($data['items'])) {
             $converted['items'] = array_map(
-                fn ($item): mixed => is_array($item) ? self::convertItem($item) : $item,
+                static fn (mixed $item): mixed => match (true) {
+                    $item instanceof ItemData => $item->toApiArray(),
+                    is_array($item) => self::convertItem($item),
+                    default => $item,
+                },
                 $data['items']
             );
         }
 
-        if (isset($data['packageInfo']) && is_array($data['packageInfo'])) {
-            $converted['packageInfo'] = self::convertPackageInfo($data['packageInfo']);
+        if (isset($data['packageInfo'])) {
+            if ($data['packageInfo'] instanceof PackageInfoData) {
+                $converted['packageInfo'] = $data['packageInfo']->toApiArray();
+            } elseif (is_array($data['packageInfo'])) {
+                $converted['packageInfo'] = self::convertPackageInfo($data['packageInfo']);
+            }
         }
 
         return $converted;

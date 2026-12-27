@@ -9,7 +9,6 @@ use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Jnt\Data\TrackingData;
 use AIArmada\Jnt\Data\TrackingStatus;
-use AIArmada\Jnt\Events\JntOrderStatusChanged;
 use AIArmada\Jnt\Features\Orders\Api\UpdateTrackingSnapshot;
 use AIArmada\Jnt\Features\Orders\Models\JntOrder;
 use AIArmada\Jnt\Features\Tracking\Api\ReadTrackingStatus;
@@ -71,7 +70,6 @@ class SyncOrderTracking
                 $this->insertMissingSyncEvents($order, $trackingNumber, $trackingData);
 
                 $currentStatus = $this->trackingStatus->getCurrentStatus($trackingData);
-                $previousStatusCode = $order->last_status_code;
                 $latestDetail = $trackingData->getLatestDetail();
 
                 if ($latestDetail !== null) {
@@ -119,20 +117,6 @@ class SyncOrderTracking
                     $latestDetail === null ? null : $this->trackingStatus->parseDetailScanTime($latestDetail),
                 );
                 $order->refresh();
-
-                if ($previousStatusCode !== $order->last_status_code) {
-                    $statusChanged = new JntOrderStatusChanged(
-                        (string) $order->getKey(),
-                        $order->order_id,
-                        $order->tracking_number,
-                        $order->owner_type,
-                        $order->owner_id,
-                        $order->getNormalizedStatus(),
-                        $previousStatusCode,
-                    );
-
-                    DB::afterCommit(static fn () => event($statusChanged));
-                }
 
                 return $order->fresh() ?? $order;
             });
