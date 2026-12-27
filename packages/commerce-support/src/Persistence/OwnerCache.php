@@ -51,7 +51,7 @@ final class OwnerCache
     /** @var array{__aiarmada_owner_cache_null__: true} */
     private const array NULL_SENTINEL = ['__aiarmada_owner_cache_null__' => true];
 
-    private const string NUMBER_SENTINEL = '__aiarmada_owner_cache_number__';
+    private const string VALUE_SENTINEL = '__aiarmada_owner_cache_number__';
 
     /**
      * Build an owner-scoped cache key.
@@ -94,7 +94,7 @@ final class OwnerCache
         return self::unwrap(
             self::repositoryForOwnerKey($ownerKey)->get(
                 self::keyForOwnerKey($ownerKey, $logicalKey),
-                $default
+                fn (): mixed => self::wrap(value($default)),
             )
         );
     }
@@ -290,8 +290,8 @@ final class OwnerCache
             return self::NULL_SENTINEL;
         }
 
-        if (is_int($value) || is_float($value)) {
-            return [self::NUMBER_SENTINEL => $value];
+        if (is_int($value) || is_float($value) || $value === self::NULL_SENTINEL || self::isWrappedValue($value)) {
+            return [self::VALUE_SENTINEL => $value];
         }
 
         return $value;
@@ -303,11 +303,16 @@ final class OwnerCache
             return null;
         }
 
-        if (is_array($value) && count($value) === 1 && array_key_exists(self::NUMBER_SENTINEL, $value)) {
-            return $value[self::NUMBER_SENTINEL];
+        if (self::isWrappedValue($value)) {
+            return $value[self::VALUE_SENTINEL];
         }
 
         return $value;
+    }
+
+    private static function isWrappedValue(mixed $value): bool
+    {
+        return is_array($value) && count($value) === 1 && array_key_exists(self::VALUE_SENTINEL, $value);
     }
 
     private static function supportsLocks(mixed $repository): bool

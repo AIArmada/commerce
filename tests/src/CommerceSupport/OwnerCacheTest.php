@@ -20,6 +20,21 @@ describe('OwnerCache', function (): void {
         Cache::flush();
     });
 
+    it('round trips numbers and literal cache marker arrays without changing their types', function (mixed $value): void {
+        expect(OwnerCache::get(null, 'round-trip', $value))->toBe($value);
+
+        OwnerCache::put(null, 'round-trip', $value, 60);
+
+        expect(OwnerCache::get(null, 'round-trip'))->toBe($value)
+            ->and(OwnerCache::remember(null, 'round-trip', 60, fn () => 'miss'))->toBe($value);
+    })->with([
+        [0],
+        [12.5],
+        ['0012'],
+        [['__aiarmada_owner_cache_number__' => 42]],
+        [['__aiarmada_owner_cache_null__' => true]],
+    ]);
+
     it('builds owner-scoped cache keys', function (): void {
         $owner = new class implements OwnerScopeIdentifiable
         {
