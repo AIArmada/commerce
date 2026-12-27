@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\CashierChip\Features\Subscriptions\Actions;
 
+use AIArmada\CashierChip\Data\BillingCycle;
 use AIArmada\CashierChip\Enums\SubscriptionStatus;
 use AIArmada\CashierChip\Features\Subscriptions\Models\Subscription;
 use Carbon\CarbonImmutable;
@@ -20,8 +21,16 @@ final readonly class UpdateSubscriptionLifecycle
             return $subscription;
         }
 
-        $subscription->trial_ends_at = null;
-        $subscription->save();
+        $attributes = [
+            'trial_ends_at' => null,
+            'next_billing_at' => CarbonImmutable::now(),
+        ];
+
+        if ($subscription->chip_status === SubscriptionStatus::Trialing) {
+            $attributes['chip_status'] = SubscriptionStatus::Active;
+        }
+
+        $subscription->forceFill($attributes)->save();
 
         return $subscription;
     }
@@ -32,8 +41,15 @@ final readonly class UpdateSubscriptionLifecycle
             throw new InvalidArgumentException("Extending a subscription's trial requires a date in the future.");
         }
 
-        $subscription->trial_ends_at = CarbonImmutable::instance($date);
-        $subscription->save();
+        $trialEndsAt = CarbonImmutable::instance($date);
+
+        $subscription->forceFill([
+            'trial_ends_at' => $trialEndsAt,
+            'next_billing_at' => (new BillingCycle(
+                $subscription->billing_interval ?? 'month',
+                max(1, (int) ($subscription->billing_interval_count ?? 1)),
+            ))->advance($trialEndsAt),
+        ])->save();
 
         return $subscription;
     }
@@ -131,6 +147,19 @@ final readonly class UpdateSubscriptionLifecycle
     {
         if ($subscription->ended()) {
             return SubscriptionStatus::Canceled;
+        }
+
+        if ($subscription->paused() || $subscription->paused_at !== null) {
+            return SubscriptionStatus::Paused;
+        }
+
+        if (in_array($subscription->chip_status, [
+            SubscriptionStatus::PastDue,
+            SubscriptionStatus::Unpaid,
+            SubscriptionStatus::Incomplete,
+            SubscriptionStatus::IncompleteExpired,
+        ], true)) {
+            return $subscription->chip_status;
         }
 
         if ($subscription->onTrial()) {

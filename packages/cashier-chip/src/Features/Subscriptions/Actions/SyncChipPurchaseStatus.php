@@ -6,11 +6,14 @@ namespace AIArmada\CashierChip\Features\Subscriptions\Actions;
 
 use AIArmada\CashierChip\Billing\BillableModel;
 use AIArmada\CashierChip\Billing\Cashier;
+use AIArmada\CashierChip\Billing\Coupon;
+use AIArmada\CashierChip\Billing\VoucherIntegration;
 use AIArmada\CashierChip\Data\BillingCycle;
 use AIArmada\CashierChip\Enums\SubscriptionStatus;
 use AIArmada\CashierChip\Events\PaymentFailed;
 use AIArmada\CashierChip\Events\PaymentSucceeded;
 use AIArmada\CashierChip\Events\SettledPeriodPurchaseConflict;
+use AIArmada\CashierChip\Features\Subscriptions\Models\ProcessedPurchase;
 use AIArmada\CashierChip\Features\Subscriptions\Models\RenewalAttempt;
 use AIArmada\CashierChip\Features\Subscriptions\Models\Subscription;
 use AIArmada\CashierChip\Support\PaymentMethodMetadata;
@@ -18,13 +21,17 @@ use AIArmada\Chip\Data\PurchaseData;
 use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
+use Akaunting\Money\Currency;
+use Akaunting\Money\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Lorisleiva\Actions\Concerns\AsAction;
+use Throwable;
 
 final class SyncChipPurchaseStatus
 {
@@ -36,18 +43,29 @@ final class SyncChipPurchaseStatus
      */
     public function handle(Model $billable, PurchaseData $purchaseData, array $purchase): void
     {
-        if ($this->alreadyProcessed($purchaseData->id)) {
+        try {
+            DB::transaction(function () use ($billable, $purchaseData, $purchase): void {
+                if ($this->alreadyProcessed($purchaseData->id)) {
+                    return;
+                }
+
+                if ($recurringToken = $purchaseData->recurring_token) {
+                    $this->saveRecurringToken($billable, $recurringToken, $purchase);
+                }
+
+                if ($subscriptionType = $this->getSubscriptionType($purchase)) {
+                    $this->syncSubscriptionPayment($billable, $subscriptionType, $purchaseData, $purchase);
+                }
+
+                $this->recordCouponUsage($billable, $purchaseData);
+                $this->recordProcessedPurchaseMarker($billable, $purchaseData, 'payment_succeeded');
+
+                DB::afterCommit(static function () use ($billable, $purchaseData): void {
+                    PaymentSucceeded::dispatch($billable, Arr::except($purchaseData->toArray(), ['recurring_token']));
+                });
+            }, attempts: 3);
+        } catch (UniqueConstraintViolationException) {
             return;
-        }
-
-        PaymentSucceeded::dispatch($billable, Arr::except($purchaseData->toArray(), ['recurring_token']));
-
-        if ($recurringToken = $purchaseData->recurring_token) {
-            $this->saveRecurringToken($billable, $recurringToken, $purchase);
-        }
-
-        if ($subscriptionType = $this->getSubscriptionType($purchase)) {
-            $this->syncSubscriptionPayment($billable, $subscriptionType, $purchaseData);
         }
     }
 
@@ -57,26 +75,34 @@ final class SyncChipPurchaseStatus
      */
     public function syncFailed(Model $billable, PurchaseData $purchaseData, array $purchase): void
     {
-        if ($this->alreadyProcessed($purchaseData->id)) {
-            return;
-        }
+        try {
+            DB::transaction(function () use ($billable, $purchaseData, $purchase): void {
+                if ($this->alreadyProcessed($purchaseData->id)) {
+                    return;
+                }
 
-        PaymentFailed::dispatch($billable, Arr::except($purchaseData->toArray(), ['recurring_token']));
+                if ($subscriptionType = $this->getSubscriptionType($purchase)) {
+                    $subscription = $this->findSubscriptionForWebhook($billable, $subscriptionType, $purchaseData);
 
-        if ($subscriptionType = $this->getSubscriptionType($purchase)) {
-            $subscription = $this->findSubscriptionForWebhook($billable, $subscriptionType);
+                    if ($subscription instanceof Subscription) {
+                        $locked = Subscription::query()->forOwner(includeGlobal: false)->whereKey($subscription->getKey())->lockForUpdate()->first();
 
-            if ($subscription instanceof Subscription) {
-                DB::transaction(function () use ($subscription, $purchaseData): void {
-                    $locked = Subscription::query()->forOwner(includeGlobal: false)->whereKey($subscription->getKey())->lockForUpdate()->first();
-
-                    if (! $locked instanceof Subscription || $locked->canceled() || in_array($locked->chip_status, [SubscriptionStatus::Canceled, SubscriptionStatus::Paused, SubscriptionStatus::IncompleteExpired, SubscriptionStatus::Unpaid], true) || $this->alreadyProcessed($purchaseData->id)) {
-                        return;
+                        if ($locked instanceof Subscription
+                            && ! $locked->canceled()
+                            && ! in_array($locked->chip_status, [SubscriptionStatus::Canceled, SubscriptionStatus::Paused, SubscriptionStatus::IncompleteExpired, SubscriptionStatus::Unpaid], true)) {
+                            $locked->forceFill(['chip_status' => SubscriptionStatus::PastDue])->save();
+                        }
                     }
+                }
 
-                    $locked->forceFill(['chip_status' => SubscriptionStatus::PastDue])->save();
+                $this->recordProcessedPurchaseMarker($billable, $purchaseData, 'payment_failed');
+
+                DB::afterCommit(static function () use ($billable, $purchaseData): void {
+                    PaymentFailed::dispatch($billable, Arr::except($purchaseData->toArray(), ['recurring_token']));
                 });
-            }
+            }, attempts: 3);
+        } catch (UniqueConstraintViolationException) {
+            return;
         }
     }
 
@@ -121,10 +147,12 @@ final class SyncChipPurchaseStatus
 
     /**
      * @param  Model&BillableModel  $billable
+     * @param  array<string, mixed>  $purchase
      */
-    private function syncSubscriptionPayment(Model $billable, string $subscriptionType, PurchaseData $purchaseData): void
+    private function syncSubscriptionPayment(Model $billable, string $subscriptionType, PurchaseData $purchaseData, array $purchase): void
     {
-        $subscription = $this->findSubscriptionForWebhook($billable, $subscriptionType);
+        $subscription = $this->findSubscriptionForWebhook($billable, $subscriptionType, $purchaseData)
+            ?? $this->provisionFromPurchaseMetadata($billable, $subscriptionType, $purchaseData);
 
         if (! $subscription instanceof Subscription) {
             return;
@@ -191,13 +219,12 @@ final class SyncChipPurchaseStatus
                     ];
                 }
 
-                $locked->forceFill([
-                    'chip_status' => $locked->chip_status === SubscriptionStatus::Paused ? SubscriptionStatus::Paused : SubscriptionStatus::Active,
-                    'next_billing_at' => (new BillingCycle(
-                        $locked->billing_interval ?? 'month',
-                        (int) $locked->billing_interval_count,
-                    ))->advance($locked->next_billing_at instanceof CarbonImmutable ? $locked->next_billing_at : CarbonImmutable::now()),
-                ])->save();
+                $isCheckoutSettlement = $locked->chip_status === SubscriptionStatus::Incomplete;
+                $advanceBilling = ! ($isCheckoutSettlement
+                    && $locked->trial_ends_at instanceof CarbonImmutable
+                    && $locked->trial_ends_at->isFuture());
+
+                app(RenewalSettlement::class)->settle($locked, $purchaseId, $advanceBilling);
 
                 $this->completeMatchingAttempt($expectedAttempt, $purchaseId, $actualAmount);
                 $this->recordProcessedPurchase($locked, $purchaseId, $lockedPeriodKey, $actualAmount);
@@ -247,10 +274,24 @@ final class SyncChipPurchaseStatus
         });
     }
 
-    private function findSubscriptionForWebhook(Model $billable, string $subscriptionType): ?Subscription
+    private function findSubscriptionForWebhook(Model $billable, string $subscriptionType, PurchaseData $purchaseData): ?Subscription
     {
         if (OwnerScopeConfigFactory::fromConfig('cashier-chip.owner')->enabled && OwnerContext::resolve() === null) {
             return null;
+        }
+
+        $metadata = $purchaseData->getMetadata() ?? [];
+        $subscriptionId = $metadata['subscription_id'] ?? null;
+
+        if (is_string($subscriptionId) && Str::isUuid($subscriptionId)) {
+            $subscription = Subscription::query()->forOwner(includeGlobal: false)->whereKey($subscriptionId)->first();
+
+            if ($subscription instanceof Subscription
+                && $subscription->billable_type === $billable->getMorphClass()
+                && (string) $subscription->billable_id === (string) $billable->getKey()
+                && $subscription->type === $subscriptionType) {
+                return $subscription;
+            }
         }
 
         return Subscription::query()->forOwner(includeGlobal: false)
@@ -261,8 +302,167 @@ final class SyncChipPurchaseStatus
             ->first();
     }
 
+    private function provisionFromPurchaseMetadata(Model $billable, string $subscriptionType, PurchaseData $purchaseData): ?Subscription
+    {
+        $metadata = $purchaseData->getMetadata() ?? [];
+        $rawItems = $metadata['items'] ?? null;
+
+        if (is_string($rawItems)) {
+            try {
+                $rawItems = json_decode($rawItems, true, flags: JSON_THROW_ON_ERROR);
+            } catch (Throwable) {
+                return null;
+            }
+        }
+
+        if (! is_array($rawItems) || $rawItems === []) {
+            return null;
+        }
+
+        $items = [];
+
+        foreach ($rawItems as $key => $item) {
+            if (! is_array($item)) {
+                continue;
+            }
+
+            $price = $item['price'] ?? (is_string($key) ? $key : null);
+
+            if (! is_string($price) || mb_trim($price) === '') {
+                continue;
+            }
+
+            $items[$price] = [...$item, 'price' => $price];
+        }
+
+        if ($items === []) {
+            return null;
+        }
+
+        $interval = is_string($metadata['billing_interval'] ?? null) && $metadata['billing_interval'] !== ''
+            ? $metadata['billing_interval']
+            : 'month';
+        $intervalCount = max(1, (int) ($metadata['billing_interval_count'] ?? 1));
+
+        try {
+            $cycle = new BillingCycle($interval, $intervalCount);
+        } catch (Throwable) {
+            $cycle = new BillingCycle;
+        }
+
+        $trialEndsAt = null;
+        $trialRaw = $metadata['trial_ends_at'] ?? null;
+
+        if (is_string($trialRaw) && mb_trim($trialRaw) !== '') {
+            try {
+                $parsed = CarbonImmutable::parse($trialRaw);
+
+                if ($parsed->isFuture()) {
+                    $trialEndsAt = $parsed;
+                }
+            } catch (Throwable) {
+            }
+        }
+
+        $couponId = is_string($metadata['coupon_id'] ?? null) && $metadata['coupon_id'] !== ''
+            ? $metadata['coupon_id']
+            : null;
+        $couponDiscount = max(0, (int) ($metadata['coupon_discount'] ?? 0));
+        $couponDuration = $this->couponDuration($couponId);
+
+        return app(ProvisionCheckoutSubscription::class)->handle(
+            billable: $billable,
+            type: $subscriptionType,
+            items: $items,
+            cycle: $cycle,
+            trialEndsAt: $trialEndsAt,
+            couponId: $couponId,
+            couponDiscount: $couponDiscount,
+            couponDuration: $couponDuration,
+            chipId: $purchaseData->id,
+        );
+    }
+
+    private function couponDuration(?string $couponId): ?string
+    {
+        if ($couponId === null || $couponId === '') {
+            return null;
+        }
+
+        try {
+            $voucher = VoucherIntegration::service()->find($couponId);
+
+            return $voucher !== null ? (new Coupon($voucher))->duration() : 'once';
+        } catch (Throwable) {
+            return 'once';
+        }
+    }
+
+    /** @param Model&BillableModel $billable */
+    private function recordCouponUsage(Model $billable, PurchaseData $purchaseData): void
+    {
+        $metadata = $purchaseData->getMetadata() ?? [];
+        $couponId = $metadata['coupon_id'] ?? null;
+        $discount = $metadata['coupon_discount'] ?? null;
+
+        if (! is_string($couponId) || $couponId === '' || ! is_numeric($discount) || (int) $discount <= 0) {
+            return;
+        }
+
+        $currency = mb_strtoupper($purchaseData->getCurrency());
+
+        if ($currency === '') {
+            $currency = mb_strtoupper($billable->preferredCurrency());
+        }
+
+        VoucherIntegration::service()->recordUsage(
+            code: $couponId,
+            discountAmount: new Money((int) $discount, new Currency($currency), false),
+            channel: 'checkout',
+            metadata: ['purchase_id' => $purchaseData->id],
+            redeemedBy: $billable,
+        );
+    }
+
+    private function recordProcessedPurchaseMarker(Model $billable, PurchaseData $purchaseData, string $event): void
+    {
+        $billableId = (string) $billable->getKey();
+
+        if (! Str::isUuid($billableId)) {
+            return;
+        }
+
+        $record = new ProcessedPurchase;
+        $record->forceFill([
+            'billable_type' => $billable->getMorphClass(),
+            'billable_id' => $billableId,
+            'purchase_id' => $purchaseData->id,
+            'event' => $event,
+            'amount_minor' => $purchaseData->getAmountInCents(),
+            'processed_at' => CarbonImmutable::now(),
+        ]);
+
+        if (OwnerScopeConfigFactory::fromConfig('cashier-chip.owner')->enabled) {
+            $owner = OwnerContext::resolve();
+
+            if ($owner !== null) {
+                $record->assignOwner($owner);
+            }
+        }
+
+        $record->save();
+    }
+
     private function alreadyProcessed(string $purchaseId): bool
     {
+        if (ProcessedPurchase::query()
+            ->withoutOwnerScope()
+            ->where('purchase_id', $purchaseId)
+            ->whereIn('event', ['payment_succeeded', 'payment_failed'])
+            ->exists()) {
+            return true;
+        }
+
         if (OwnerScopeConfigFactory::fromConfig('cashier-chip.owner')->enabled && OwnerContext::resolve() === null) {
             return false;
         }

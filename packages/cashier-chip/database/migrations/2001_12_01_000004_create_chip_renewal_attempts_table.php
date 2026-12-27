@@ -11,6 +11,7 @@ return new class extends Migration
     public function up(): void
     {
         $tableName = config('cashier-chip.database.tables.renewal_attempts', 'cashier_chip_renewal_attempts');
+        $processedPurchasesTable = config('cashier-chip.database.tables.processed_purchases', 'cashier_chip_processed_purchases');
 
         Schema::create($tableName, function (Blueprint $table) use ($tableName): void {
             $table->uuid('id')->primary();
@@ -30,6 +31,20 @@ return new class extends Migration
             $table->index('purchase_id');
             $table->index('lease_expires_at');
             $table->unique(['subscription_id', 'period_key'], str_replace(['.', '-', ' '], '_', $tableName) . '_subscription_period_unique');
+        });
+
+        Schema::create($processedPurchasesTable, function (Blueprint $table) use ($processedPurchasesTable): void {
+            $table->uuid('id')->primary();
+            $table->nullableUuidMorphs('owner');
+            $table->uuidMorphs('billable');
+            $table->string('purchase_id');
+            $table->string('event');
+            $table->integer('amount_minor')->default(0);
+            $table->timestampTz('processed_at')->nullable();
+            $table->timestampsTz();
+
+            $table->unique(['purchase_id', 'event'], $processedPurchasesTable . '_purchase_event_unique');
+            $table->index(['billable_type', 'billable_id'], $processedPurchasesTable . '_billable_idx');
         });
     }
 };

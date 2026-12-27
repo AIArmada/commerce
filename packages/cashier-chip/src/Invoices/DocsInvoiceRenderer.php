@@ -31,7 +31,7 @@ class DocsInvoiceRenderer implements InvoiceRenderer
         $doc = new Doc([
             'doc_number' => $invoice->number ?? $invoice->id,
             'doc_type' => 'invoice',
-            'status' => 'paid',
+            'status' => $this->docStatus($invoice->status),
             'issue_date' => $this->date($invoice->date),
             'due_date' => $invoice->dueDate === null ? null : $this->date($invoice->dueDate),
             'subtotal_minor' => $invoice->totalMinor,
@@ -70,6 +70,19 @@ class DocsInvoiceRenderer implements InvoiceRenderer
     private function date(?DateTimeImmutable $date): CarbonInterface
     {
         return $date === null ? CarbonImmutable::now() : CarbonImmutable::instance($date);
+    }
+
+    private function docStatus(?string $status): string
+    {
+        return match (mb_strtolower(mb_trim((string) $status))) {
+            'paid', 'cleared', 'settled' => 'paid',
+            'created' => 'draft',
+            'sent', 'viewed' => 'sent',
+            'overdue' => 'overdue',
+            'cancelled', 'error', 'blocked', 'expired', 'released' => 'cancelled',
+            'refunded' => 'refunded',
+            default => 'pending',
+        };
     }
 
     /**

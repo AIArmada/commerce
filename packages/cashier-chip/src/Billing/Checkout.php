@@ -115,6 +115,8 @@ class Checkout implements Arrayable, Jsonable, JsonSerializable, Responsable
             );
         }
 
+        $guestCustomer = is_array($options['customer'] ?? null) ? $options['customer'] : null;
+
         if ($owner) {
             if (method_exists($owner, 'chipId') && $owner->chipId()) {
                 $builder->clientId($owner->chipId());
@@ -127,6 +129,18 @@ class Checkout implements Arrayable, Jsonable, JsonSerializable, Responsable
                     email: is_string($email) ? $email : '',
                     fullName: is_string($fullName) ? $fullName : null,
                     phone: is_string($phone) ? $phone : null,
+                );
+            }
+        } elseif ($guestCustomer !== null) {
+            $email = $guestCustomer['email'] ?? null;
+            $fullName = $guestCustomer['full_name'] ?? null;
+            $phone = $guestCustomer['phone'] ?? null;
+
+            if (is_string($email) && mb_trim($email) !== '') {
+                $builder->customer(
+                    email: mb_trim($email),
+                    fullName: is_string($fullName) && mb_trim($fullName) !== '' ? mb_trim($fullName) : null,
+                    phone: is_string($phone) && mb_trim($phone) !== '' ? mb_trim($phone) : null,
                 );
             }
         }

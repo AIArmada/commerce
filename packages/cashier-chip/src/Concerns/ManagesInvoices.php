@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace AIArmada\CashierChip\Concerns;
 
 use AIArmada\CashierChip\Billing\Cashier;
-use AIArmada\CashierChip\Billing\SubscriptionRecord;
+use AIArmada\CashierChip\Features\Subscriptions\Models\RenewalAttempt;
 use AIArmada\CashierChip\Invoice\Invoice;
 use AIArmada\CashierChip\Support\IdempotencyKey;
 use AIArmada\CashierChip\Support\RedirectUrlValidator;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use RuntimeException;
 use Throwable;
@@ -38,16 +39,49 @@ trait ManagesInvoices
 
         $this->loadMissing('subscriptions.items', 'subscriptions.billable');
 
-        $invoices = collect();
+        $subscriptionIds = $this->subscriptions
+            ->pluck('id')
+            ->filter(fn (mixed $id): bool => $id !== null && $id !== '')
+            ->map(fn (mixed $id): string => (string) $id)
+            ->values()
+            ->all();
 
-        foreach ($this->subscriptions as $subscription) {
-            if (! $subscription instanceof SubscriptionRecord) {
-                throw new RuntimeException('Configured subscription model must implement SubscriptionRecord.');
-            }
-
-            $subscriptionInvoices = $subscription->invoices($limit);
-            $invoices = $invoices->merge($subscriptionInvoices);
+        if ($subscriptionIds === [] || ($limit !== null && $limit <= 0)) {
+            return collect();
         }
+
+        $query = RenewalAttempt::query()
+            ->whereIn('subscription_id', $subscriptionIds)
+            ->whereNotNull('purchase_id')
+            ->orderByDesc('completed_at')
+            ->orderByDesc('created_at');
+
+        if ($limit !== null) {
+            $query->limit(max(1, $limit));
+        }
+
+        $seenPurchaseIds = [];
+
+        $invoices = $query->get()
+            ->map(function (RenewalAttempt $attempt) use (&$seenPurchaseIds): ?Invoice {
+                $purchaseId = $attempt->purchase_id;
+
+                if (! is_string($purchaseId) || $purchaseId === '' || isset($seenPurchaseIds[$purchaseId])) {
+                    return null;
+                }
+
+                $seenPurchaseIds[$purchaseId] = true;
+
+                try {
+                    $purchase = Cashier::chip()->getPurchase($purchaseId);
+                } catch (Throwable) {
+                    return null;
+                }
+
+                return new Invoice($this, $purchase);
+            })
+            ->filter(fn (?Invoice $invoice): bool => $invoice instanceof Invoice)
+            ->values();
 
         $sorted = $invoices->sortByDesc(
             fn (Invoice $invoice): int => $invoice->date()?->getTimestamp() ?? 0

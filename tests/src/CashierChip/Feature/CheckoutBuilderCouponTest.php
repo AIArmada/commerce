@@ -23,6 +23,11 @@ final class CheckoutBuilderCouponVoucherService extends VoucherService
             : null;
     }
 
+    public function getRemainingUses(string $code): int
+    {
+        return PHP_INT_MAX;
+    }
+
     public function recordUsage(
         string $code,
         Money $discountAmount,

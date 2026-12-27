@@ -4,7 +4,8 @@
   "owns": [
     "table:cashier_chip_renewal_attempts",
     "table:cashier_chip_subscriptions",
-    "table:cashier_chip_subscription_items"
+    "table:cashier_chip_subscription_items",
+    "table:cashier_chip_processed_purchases"
   ],
   "exports": [
     "FeatureServiceProvider.php",
