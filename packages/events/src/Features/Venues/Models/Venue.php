@@ -42,7 +42,6 @@ use Spatie\MediaLibrary\InteractsWithMedia;
  * @property float|null $longitude
  * @property string|null $google_place_id
  * @property string|null $google_maps_url
- * @property string|null $waze_url
  * @property string|null $map_url
  * @property string|null $directions
  * @property CarbonImmutable|null $geocoded_at

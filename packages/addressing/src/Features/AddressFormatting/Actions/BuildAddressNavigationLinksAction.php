@@ -13,8 +13,6 @@ final readonly class BuildAddressNavigationLinksAction implements AddressNavigat
      * @return array{
      *     google_maps_url: string|null,
      *     google_maps_source: string|null,
-     *     waze_url: string|null,
-     *     waze_source: string|null,
      *     links: array<string, mixed>
      * }
      */
@@ -25,8 +23,6 @@ final readonly class BuildAddressNavigationLinksAction implements AddressNavigat
         return [
             'google_maps_url' => $this->googleMapsUrl($data),
             'google_maps_source' => $this->googleMapsSource($data),
-            'waze_url' => $this->wazeUrl($data),
-            'waze_source' => $this->wazeSource($data),
             'links' => $data->navigationLinks,
         ];
     }
@@ -72,34 +68,6 @@ final readonly class BuildAddressNavigationLinksAction implements AddressNavigat
         return null;
     }
 
-    private function wazeUrl(AddressData $data): ?string
-    {
-        if ($data->wazeUrl !== null) {
-            return $data->wazeUrl;
-        }
-
-        $manual = data_get($data->navigationLinks, 'waze.url');
-
-        if (is_string($manual) && $manual !== '') {
-            return $manual;
-        }
-
-        if (($coordinateQuery = $this->coordinateQuery($data)) !== null) {
-            return 'https://waze.com/ul?' . http_build_query([
-                'll' => $coordinateQuery,
-                'navigate' => 'yes',
-            ]);
-        }
-
-        if ($data->formatted !== null) {
-            return 'https://waze.com/ul?' . http_build_query([
-                'q' => $data->formatted,
-            ]);
-        }
-
-        return null;
-    }
-
     private function coordinateQuery(AddressData $data): ?string
     {
         if ($data->latitude === null || $data->longitude === null
@@ -123,27 +91,6 @@ final readonly class BuildAddressNavigationLinksAction implements AddressNavigat
 
         if ($data->googlePlaceId !== null && ($this->coordinateQuery($data) ?? $data->formatted ?? $data->line1) !== null) {
             return 'generated_place_id';
-        }
-
-        if ($this->coordinateQuery($data) !== null) {
-            return 'generated_coordinates';
-        }
-
-        if ($data->formatted !== null) {
-            return 'generated_formatted_address';
-        }
-
-        return null;
-    }
-
-    private function wazeSource(AddressData $data): ?string
-    {
-        if ($data->wazeUrl !== null) {
-            return 'manual';
-        }
-
-        if (data_get($data->navigationLinks, 'waze.url') !== null) {
-            return 'navigation_links';
         }
 
         if ($this->coordinateQuery($data) !== null) {

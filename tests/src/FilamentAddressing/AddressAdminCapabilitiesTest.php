@@ -274,13 +274,11 @@ it('generates safe navigation links from live and saved address coordinates', fu
         'longitude' => 101.686,
         'country_code' => 'MY',
         'google_maps_url' => 'javascript:alert(1)',
-        'waze_url' => 'data:text/html,unsafe',
     ]));
 
     $links = app(AddressNavigationLinks::class)->build(AddressData::from($address->attributesToArray()));
 
-    expect($links['google_maps_url'])->toStartWith('https://www.google.com/maps/search/')
-        ->and($links['waze_url'])->toStartWith('https://waze.com/ul?');
+    expect($links['google_maps_url'])->toStartWith('https://www.google.com/maps/search/');
 
     $renderedAddress = OwnerContext::withOwner($owner, fn (): Address => Address::query()->create([
         'line1' => 'Generated Navigation Address',
@@ -288,7 +286,6 @@ it('generates safe navigation links from live and saved address coordinates', fu
         'longitude' => 101.686,
         'country_code' => 'MY',
         'google_maps_url' => null,
-        'waze_url' => null,
     ]));
     $renderedLinks = app(AddressNavigationLinks::class)->build(AddressData::from($renderedAddress->attributesToArray()));
 
@@ -296,8 +293,7 @@ it('generates safe navigation links from live and saved address coordinates', fu
         test()->get(AddressResource::getUrl('view', ['record' => $renderedAddress]))->assertOk();
 
         Livewire::test(ViewAddress::class, ['record' => $renderedAddress->getRouteKey()])
-            ->assertSeeHtml('href="' . e($renderedLinks['google_maps_url']) . '"')
-            ->assertSeeHtml('href="' . e($renderedLinks['waze_url']) . '"');
+            ->assertSeeHtml('href="' . e($renderedLinks['google_maps_url']) . '"');
     });
 
     $snapshot = OwnerContext::withOwner($owner, fn (): AddressSnapshot => AddressSnapshot::query()->create([
@@ -307,7 +303,6 @@ it('generates safe navigation links from live and saved address coordinates', fu
         'latitude' => 3.139,
         'longitude' => 101.686,
         'google_maps_url' => null,
-        'waze_url' => null,
     ]));
 
     $snapshotLinks = app(AddressNavigationLinks::class)->build(
@@ -318,8 +313,7 @@ it('generates safe navigation links from live and saved address coordinates', fu
 
     OwnerContext::withOwner($owner, function () use ($snapshot, $snapshotLinks): void {
         Livewire::test(ViewAddressSnapshot::class, ['record' => $snapshot->getRouteKey()])
-            ->assertSeeHtml('href="' . e($snapshotLinks['google_maps_url']) . '"')
-            ->assertSeeHtml('href="' . e($snapshotLinks['waze_url']) . '"');
+            ->assertSeeHtml('href="' . e($snapshotLinks['google_maps_url']) . '"');
     });
 
 });

@@ -49,7 +49,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $google_entity_id
  * @property array<array-key, mixed>|null $metadata
  * @property string|null $google_maps_url
- * @property string|null $waze_url
  * @property array<array-key, mixed>|null $navigation_links
  * @property-read Addressable|null $pivot
  */
@@ -90,7 +89,6 @@ class Address extends TransactionalDeletionModel
         'google_cid',
         'google_entity_id',
         'google_maps_url',
-        'waze_url',
         'navigation_links',
     ];
 
@@ -161,7 +159,6 @@ class Address extends TransactionalDeletionModel
         'google_feature_id',
         'google_cid',
         'google_entity_id',
-        'waze_url',
         'navigation_links',
     ];
 
@@ -182,8 +179,7 @@ class Address extends TransactionalDeletionModel
             'google_feature_id',
             'google_cid',
             'google_entity_id',
-            'google_maps_url',
-            'waze_url' => parent::setAttribute(
+            'google_maps_url' => parent::setAttribute(
                 $key,
                 is_string($value) ? mb_trim($value) : $value,
             ),

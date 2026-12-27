@@ -66,8 +66,6 @@ class AddressExporter extends Exporter
                 ->label('Google Entity ID'),
             ExportColumn::make('google_maps_url')
                 ->label('Google Maps URL'),
-            ExportColumn::make('waze_url')
-                ->label('Waze URL'),
         ];
     }
 

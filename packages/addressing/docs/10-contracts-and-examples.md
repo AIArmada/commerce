@@ -48,7 +48,6 @@ state_id / stateId -> stateId
 city_id / cityId -> cityId
 formatted_address / formattedAddress -> formatted
 google_maps_url, google_map_url, maps_url (+ camelCase) -> googleMapsUrl
-waze_url / wazeUrl -> wazeUrl
 navigation_links, external_links (+ camelCase) -> navigationLinks
 google_place_id / googlePlaceId / place_id / placeId -> googlePlaceId
 ```

@@ -103,13 +103,6 @@ final class AddressSnapshotResource extends Resource
                             ->url(fn (AddressSnapshot $record): ?string => app(AddressNavigationLinks::class)
                                 ->build(AddressData::from($record->attributesToArray()))['google_maps_url'])
                             ->openUrlInNewTab(),
-                        TextEntry::make('waze_url')
-                            ->label('Waze')
-                            ->state(fn (AddressSnapshot $record): ?string => app(AddressNavigationLinks::class)
-                                ->build(AddressData::from($record->attributesToArray()))['waze_url'])
-                            ->url(fn (AddressSnapshot $record): ?string => app(AddressNavigationLinks::class)
-                                ->build(AddressData::from($record->attributesToArray()))['waze_url'])
-                            ->openUrlInNewTab(),
                         TextEntry::make('google_place_id'),
                         TextEntry::make('google_feature_id'),
                         TextEntry::make('google_cid'),

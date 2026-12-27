@@ -63,7 +63,6 @@ final readonly class CreateAddressSnapshotAction implements AddressSnapshotWrite
                 'google_entity_id' => $data->googleEntityId,
                 'metadata' => $data->metadata !== [] ? $data->metadata : null,
                 'google_maps_url' => $data->googleMapsUrl,
-                'waze_url' => $data->wazeUrl,
                 'navigation_links' => $data->navigationLinks !== [] ? $data->navigationLinks : null,
             ]);
 

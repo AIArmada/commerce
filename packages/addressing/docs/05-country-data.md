@@ -1177,7 +1177,7 @@ primary had zero directory support) and lost its directory-only 96100
 secondary (unlocatable Petron snippet, zero addressed town usage).
 Siniawan (94000) and Sematan-town (94500) keep
 their shared links as notable historic/beach towns; Sibu Jaya keeps
-96010 (all.json plus addressed Waze/foodpanda usage against two
+96010 (all.json plus addressed foodpanda usage against two
 directory gaps).
 
 Removed 79 rows: longhouse and kampung pollings (Long Teru, Long

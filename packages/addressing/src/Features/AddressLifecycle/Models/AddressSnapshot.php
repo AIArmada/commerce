@@ -39,7 +39,6 @@ use LogicException;
  * @property string|null $google_entity_id
  * @property array<array-key, mixed>|null $metadata
  * @property string|null $google_maps_url
- * @property string|null $waze_url
  * @property array<array-key, mixed>|null $navigation_links
  */
 class AddressSnapshot extends Model
@@ -87,7 +86,6 @@ class AddressSnapshot extends Model
         'google_entity_id',
         'metadata',
         'google_maps_url',
-        'waze_url',
         'navigation_links',
     ];
 

@@ -38,7 +38,6 @@ return new class extends Migration
             $table->string('google_cid')->nullable()->index();
             $table->string('google_entity_id')->nullable()->index();
             $table->text('google_maps_url')->nullable();
-            $table->text('waze_url')->nullable();
             $table->jsonb('navigation_links')->nullable();
             $table->jsonb('metadata')->nullable();
             $table->timestamps();

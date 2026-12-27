@@ -282,7 +282,7 @@ Covered: addressing R1:#2, R1:#3, R1:#7, AUD:B2.
 
 Root cause: NormalizeNavigationUrl had zero call sites; javascript: URLs
 persisted verbatim.
-Change: AddressData::from() normalizes googleMapsUrl/wazeUrl and
+Change: AddressData::from() normalizes googleMapsUrl and
 navigationLinks.*.url (covers model saving + BuildAddressLinks read path).
 Files: Data/AddressData.php, docs/04-usage.md.
 Verification: Data suite + Events/VenueAddressAdoptionTest — PASS.

@@ -51,7 +51,6 @@ it('keeps physical and digital venue records address-optional while canonical wr
         'latitude' => 3.139,
         'longitude' => 101.6869,
         'google_maps_url' => 'https://maps.example/canonical',
-        'waze_url' => 'https://waze.example/canonical',
         'metadata' => ['directions' => 'Enter through the north gate.'],
     ]);
 
@@ -69,7 +68,6 @@ it('keeps physical and digital venue records address-optional while canonical wr
         ->and($physicalAddress?->latitude)->toBe(3.139)
         ->and($physicalAddress?->longitude)->toBe(101.6869)
         ->and($physicalAddress?->google_maps_url)->toBe('https://maps.example/canonical')
-        ->and($physicalAddress?->waze_url)->toBe('https://waze.example/canonical')
         ->and($physicalAddress?->metadata['directions'] ?? null)->toBe('Enter through the north gate.')
         ->and($digitalVenue->primaryAddress())->toBeNull()
         ->and($digitalVenue->addresses()->count())->toBe(0)

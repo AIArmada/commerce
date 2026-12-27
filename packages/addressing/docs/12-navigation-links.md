@@ -6,14 +6,13 @@ title: Navigation Links
 
 ## Purpose
 
-Navigation links allow storing manual Google Maps and Waze URLs on addresses, with automatic fallback to generated links when manual links are absent.
+Navigation links allow storing manual Google Maps URLs on addresses, with automatic fallback to generated links when manual links are absent.
 
 ## Fields
 
 | Column | Type | Description |
 |--------|------|-------------|
 | `google_maps_url` | text | Manually saved Google Maps URL |
-| `waze_url` | text | Manually saved Waze URL |
 | `navigation_links` | JSON | Additional navigation provider links (Apple Maps, Grab, etc.) |
 
 ## Manual vs Generated
@@ -24,22 +23,15 @@ Navigation links allow storing manual Google Maps and Waze URLs on addresses, wi
 
 ### Generation Sources
 
-For Google Maps:
 1. `google_maps_url` (manual)
 2. `navigation_links.google_maps.url`
 3. Place ID (when `google_place_id` is set) → `https://www.google.com/maps/search/?api=1&query={coord|formatted|line1}&query_place_id={place_id}`
 4. Latitude/longitude → `https://www.google.com/maps/search/?api=1&query={lat},{lng}`
 5. Formatted address → `https://www.google.com/maps/search/?api=1&query={address}`
 
-For Waze:
-1. `waze_url` (manual)
-2. `navigation_links.waze.url`
-3. Latitude/longitude → `https://waze.com/ul?ll={lat},{lng}&navigate=yes`
-4. Formatted address → `https://waze.com/ul?q={address}`
-
 ## API Key Requirements
 
-No API key is required to open Google Maps or Waze URLs. This feature does not perform any server-side URL fetching, expansion, or API calls.
+No API key is required to open Google Maps URLs. This feature does not perform any server-side URL fetching, expansion, or API calls.
 
 ## URL Normalization
 
@@ -55,12 +47,6 @@ All these input keys map to `googleMapsUrl`:
 
 ```
 google_maps_url, googleMapsUrl, google_map_url, googleMapUrl, maps_url, mapsUrl
-```
-
-All these input keys map to `wazeUrl`:
-
-```
-waze_url, wazeUrl
 ```
 
 All these input keys map to `navigationLinks`:
