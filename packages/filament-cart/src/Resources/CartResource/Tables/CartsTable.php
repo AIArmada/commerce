@@ -167,6 +167,7 @@ final class CartsTable
 
                 ActionGroup::make([
                     Action::make('clear_cart')
+                        ->authorize(fn (Cart $record): bool => CartResource::canClear($record))
                         ->label('Clear Cart')
                         ->icon(Heroicon::OutlinedTrash)
                         ->color('danger')
@@ -194,6 +195,7 @@ final class CartsTable
             ])
             ->toolbarActions([
                 BulkAction::make('clear_selected')
+                    ->authorizeIndividualRecords(fn (Cart $record): bool => CartResource::canClear($record))
                     ->label('Clear Selected Carts')
                     ->icon(Heroicon::OutlinedTrash)
                     ->color('danger')
