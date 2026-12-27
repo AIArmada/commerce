@@ -10,6 +10,7 @@
         "Actions/ApproveFeedbackTestimonialAction.php",
         "Actions/HideFeedbackTestimonialAction.php",
         "Actions/PublishFeedbackTestimonialAction.php",
+        "Actions/RecordTestimonialPermissionAction.php",
         "Actions/RejectFeedbackTestimonialAction.php"
     ]
 }

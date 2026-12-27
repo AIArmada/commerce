@@ -154,6 +154,11 @@ it('aggregates per-question NPS and CSAT over answer scores', function (): void 
     $npsResult = app(FeedbackAnalyticsQuery::class)->nps($form->id, 'recommendation');
     $csatResult = app(FeedbackAnalyticsQuery::class)->csat($form->id, 'satisfaction');
 
+    $analytics = app(FeedbackAnalyticsQuery::class);
+    expect($analytics->csat($form->id)->score)->toBe(0.0)
+        ->and($analytics->dashboard()['csat']->score)->toBe(0.0)
+        ->and($analytics->nps($form->id)->score)->toBe(100);
+
     expect($npsResult)->toBeInstanceOf(NpsResultData::class)
         ->and($csatResult)->toBeInstanceOf(CsatResultData::class)
         ->and($npsResult->promoterCount)->toBe(1)
@@ -683,7 +688,10 @@ it('averages per-question scores over answers on the trait', function (): void {
     ));
 
     expect($traitSubject->averageFeedbackScore('q2'))->toBe(0.0)
-        ->and($traitSubject->averageFeedbackScore('q1'))->toBe(10.0);
+        ->and($traitSubject->averageFeedbackScore('q1'))->toBe(10.0)
+        ->and($traitSubject->npsScore($form->id))->toBe(0)
+        ->and(app(FeedbackAnalyticsQuery::class)->nps($form->id)->score)->toBe(0)
+        ->and(app(FeedbackAnalyticsQuery::class)->csat($form->id)->score)->toBeNull();
 });
 
 it('includes reviewed subject feedback and excludes drafts, rejected and other subjects', function (): void {
@@ -691,6 +699,10 @@ it('includes reviewed subject feedback and excludes drafts, rejected and other s
     $traitSubject = RepairReceivesFeedbackUser::query()->whereKey($subject->id)->firstOrFail();
     $other = feedbackRegressionUser('Other metric subject');
     $form = regressionPublishedForm('Subject metrics');
+
+    $question = app(SaveFeedbackFormStructureAction::class)->saveQuestion($form->id, [
+        'key' => 'recommendation', 'type' => 'nps', 'label' => 'Recommend',
+    ]);
 
     expect($traitSubject->averageFeedbackScore())->toBeNull()
         ->and($traitSubject->npsScore($form->id))->toBeNull();
@@ -702,22 +714,24 @@ it('includes reviewed subject feedback and excludes drafts, rejected and other s
         ['rejected', 10],
         ['spam', 10],
     ] as [$status, $score]) {
-        FeedbackResponse::query()->create([
+        $response = FeedbackResponse::query()->create([
             'feedback_form_id' => $form->id,
             'subject_type' => $traitSubject->getMorphClass(),
             'subject_id' => $traitSubject->getKey(),
             'status' => $status,
             'score' => $score,
         ]);
+        $response->answers()->create(['feedback_question_id' => $question->id, 'score' => $score]);
     }
 
-    FeedbackResponse::query()->create([
+    $response = FeedbackResponse::query()->create([
         'feedback_form_id' => $form->id,
         'subject_type' => $traitSubject->getMorphClass(),
         'subject_id' => $other->getKey(),
         'status' => 'submitted',
         'score' => 10,
     ]);
+    $response->answers()->create(['feedback_question_id' => $question->id, 'score' => 10]);
 
     expect($traitSubject->averageFeedbackScore())->toBe(5.0)
         ->and($traitSubject->npsScore($form->id))->toBe(0);
