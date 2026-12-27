@@ -129,7 +129,7 @@ this flag.
 | `query_parameters` | URL parameters to check for affiliate codes |
 | `auto_register_middleware` | Auto-add middleware to `web` group |
 | `respect_dnt` | Honor Do Not Track browser headers |
-| `require_consent` | Require explicit consent before tracking |
+| `require_consent` | Require the configured consent cookie before tracking. Query and body parameters cannot grant consent. |
 | `consent_cookie` | Client-readable consent cookie; its value must explicitly be true (`1`, `true`, `on`, or `yes`) |
 
 ## Public Pages

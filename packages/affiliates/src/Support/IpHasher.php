@@ -12,6 +12,11 @@ namespace AIArmada\Affiliates\Support;
  */
 final class IpHasher
 {
+    public static function fingerprint(?string $ip, ?string $userAgent): string
+    {
+        return hash('sha256', $userAgent . '|' . $ip);
+    }
+
     public static function hash(?string $ip): ?string
     {
         if (! is_string($ip) || $ip === '') {

@@ -33,6 +33,7 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 use LogicException;
+use RuntimeException;
 
 final readonly class AttachAffiliateToCart implements CartAttribution
 {
@@ -390,7 +391,9 @@ final readonly class AttachAffiliateToCart implements CartAttribution
             'channel' => $context['channel'] ?? null,
             'origin' => $context['origin'] ?? null,
             'sharer_user_id' => $context['sharer_user_id'] ?? null,
-            'fingerprint' => $context['fingerprint'] ?? null,
+            'fingerprint' => config('affiliates.tracking.fingerprint.enabled', false) && (isset($context['ip_address']) || isset($context['user_agent']))
+                ? IpHasher::fingerprint($context['ip_address'] ?? null, $context['user_agent'] ?? null)
+                : ($context['fingerprint'] ?? null),
             'cookie_value' => $context['cookie_value'] ?? null,
             'voucher_code' => $context['voucher_code'] ?? null,
             'commission_override' => $context['commission_override'] ?? null,
@@ -420,6 +423,10 @@ final readonly class AttachAffiliateToCart implements CartAttribution
     ): void {
         $touchpoint = new AffiliateTouchpoint([
             'affiliate_attribution_id' => $attribution->getKey(),
+            'touchpoint_type' => 'cart',
+            'ip_address' => $payload['ip_address'],
+            'user_agent' => $payload['user_agent'],
+            'fingerprint' => config('affiliates.tracking.fingerprint.enabled', false) ? $payload['fingerprint'] : null,
             'affiliate_id' => $affiliate->reference->id,
             'affiliate_code' => $affiliate->code,
             'subject_type' => $payload['subject_type'] ?? $attribution->subject_type,
@@ -451,7 +458,9 @@ final readonly class AttachAffiliateToCart implements CartAttribution
             'owner_type' => $attribution->owner_type ?? $affiliate->reference->ownerType,
             'owner_id' => $attribution->owner_id ?? $affiliate->reference->ownerId,
         ]);
-        $touchpoint->save();
+        if (! $touchpoint->save()) {
+            throw new RuntimeException('Cart touchpoint persistence was vetoed.');
+        }
     }
 
     /**

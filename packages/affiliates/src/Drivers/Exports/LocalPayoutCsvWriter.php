@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\Affiliates\Drivers\Exports;
 
 use AIArmada\Affiliates\Contracts\PayoutCsvWriter;
-use League\Csv\Writer;
 use RuntimeException;
 use SplFileObject;
 
@@ -31,10 +30,22 @@ final readonly class LocalPayoutCsvWriter implements PayoutCsvWriter
             }
 
             $file = new SplFileObject($temporary, 'w');
-            $csv = Writer::createFromFileObject($file);
-            $csv->insertOne(['affiliate_code', 'reference', 'commission_minor', 'currency', 'status']);
-            $csv->insertAll($rows);
-            unset($csv, $file);
+            $header = ['affiliate_code', 'reference', 'commission_minor', 'currency', 'status'];
+            if ($file->fputcsv($header, escape: '') === false) {
+                throw new RuntimeException('Unable to write payout export header.');
+            }
+
+            foreach ($rows as $row) {
+                if ($file->fputcsv($row, escape: '') === false) {
+                    throw new RuntimeException('Unable to write payout export row.');
+                }
+            }
+
+            if (! $file->fflush()) {
+                throw new RuntimeException('Unable to flush payout export file.');
+            }
+
+            unset($file);
 
             if (! @rename($temporary, $path)) {
                 throw new RuntimeException('Unable to publish payout export file.');
