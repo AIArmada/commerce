@@ -12,6 +12,7 @@ use AIArmada\FilamentGrowth\Resources\VariantResource\Pages\CreateVariant;
 use AIArmada\Growth\Models\Experiment;
 use AIArmada\Growth\Models\Variant;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use Filament\Notifications\NotificationMailbox;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
 
@@ -69,6 +70,10 @@ it('redirects variant creation to experiment creation when no experiments exist'
 
     Livewire::test(CreateVariant::class)
         ->assertRedirect(ExperimentResource::getUrl('create'));
+
+    $mailbox = app(NotificationMailbox::class);
+    $mailbox->flush();
+    expect($mailbox->pull())->toHaveCount(1);
 });
 
 it('redirects non-writable experiment variant creation to the experiments list', function (): void {
@@ -104,6 +109,10 @@ it('redirects non-writable experiment variant creation to the experiments list',
 
     Livewire::test(CreateVariant::class)
         ->assertRedirect(ExperimentResource::getUrl('index'));
+
+    $mailbox = app(NotificationMailbox::class);
+    $mailbox->flush();
+    expect($mailbox->pull())->toHaveCount(1);
 });
 
 it('allows variant creation when a writable experiment exists', function (): void {
@@ -123,6 +132,18 @@ it('allows variant creation when a writable experiment exists', function (): voi
     filamentGrowthRedirectBindOwner($owner);
     $this->actingAs($actor);
 
-    Livewire::test(CreateVariant::class)
-        ->assertOk();
+    $page = Livewire::test(CreateVariant::class)
+        ->assertOk()
+        ->assertNoRedirect();
+
+    OwnerContext::withOwner($owner, fn () => Experiment::query()->delete());
+
+    $page->call('create')->assertForbidden();
+});
+
+it('denies variant creation when the experiments page is inaccessible', function (): void {
+    filamentGrowthRedirectBindOwner(filamentGrowthRedirectUser());
+    $this->actingAs(filamentGrowthRedirectUser());
+
+    Livewire::test(CreateVariant::class)->assertForbidden();
 });

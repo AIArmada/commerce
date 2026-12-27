@@ -74,7 +74,7 @@ class VariantsTable
                 Action::make('manageExperiments')
                     ->label('Go to experiments')
                     ->url(fn (): string => ExperimentResource::getUrl('index'))
-                    ->visible(fn (): bool => ! ExperimentAccess::can('create', Variant::class)),
+                    ->visible(fn (): bool => ! ExperimentAccess::can('create', Variant::class) && ExperimentResource::isAvailableInPanel()),
             ])
             ->actions([
                 EditAction::make()

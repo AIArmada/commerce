@@ -11,6 +11,7 @@ use AIArmada\Growth\Actions\SaveVariant;
 use AIArmada\Growth\Models\Variant;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
+use Filament\Support\Components\Attributes\Unexposed;
 use Illuminate\Database\Eloquent\Model;
 
 final class CreateVariant extends CreateRecord
@@ -19,42 +20,24 @@ final class CreateVariant extends CreateRecord
 
     private bool $redirectedWithoutWritableExperiment = false;
 
+    #[Unexposed]
     public function mountCanAuthorizeResourceAccess(): void
     {
-        if ($this->redirectWithoutWritableExperiment()) {
-            return;
+        if (! $this->redirectedWithoutWritableExperiment) {
+            parent::mountCanAuthorizeResourceAccess();
         }
-
-        abort_unless(VariantResource::canAccess(), 403);
     }
 
-    public function hydrateCanAuthorizeResourceAccess(): void
+    #[Unexposed]
+    public function mount(): void
     {
-        if ($this->redirectWithoutWritableExperiment()) {
-            return;
-        }
-
-        abort_unless(VariantResource::canAccess(), 403);
-    }
-
-    protected function authorizeAccess(): void
-    {
-        if ($this->redirectWithoutWritableExperiment()) {
-            return;
-        }
-
-        parent::authorizeAccess();
-    }
-
-    private function redirectWithoutWritableExperiment(): bool
-    {
-        if ($this->redirectedWithoutWritableExperiment) {
-            return true;
-        }
-
         if (ExperimentAccess::hasWritableExperiment()) {
-            return false;
+            parent::mount();
+
+            return;
         }
+
+        abort_unless(ExperimentResource::isAvailableInPanel(), 403);
 
         $this->redirectedWithoutWritableExperiment = true;
 
@@ -71,8 +54,6 @@ final class CreateVariant extends CreateRecord
         $this->redirect($hasReadableExperiment || ! ExperimentResource::canCreate()
             ? ExperimentResource::getUrl('index')
             : ExperimentResource::getUrl('create'));
-
-        return true;
     }
 
     protected function handleRecordCreation(array $data): Model
