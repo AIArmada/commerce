@@ -97,7 +97,7 @@ final class LinkAttributes
             'string',
             'min:3',
             'max:100',
-            'alpha_dash',
+            'alpha_dash:ascii',
             Rule::notIn(is_array($reserved) ? $reserved : []),
             $unique,
         ];

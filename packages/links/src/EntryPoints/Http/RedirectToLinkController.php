@@ -43,7 +43,9 @@ final class RedirectToLinkController
             abort(403, 'Invalid or expired signed URL.');
         }
 
-        $reason = app(ResolveLink::class)->blockedReasonFor($link);
+        $resolver = app(ResolveLink::class);
+        $ownerResolution = $resolver->resolveOwner($link);
+        $reason = $resolver->blockedReasonFor($link, $ownerResolution);
 
         if ($reason !== null) {
             return $this->blockedResponse($link, $reason);
@@ -52,7 +54,7 @@ final class RedirectToLinkController
         $click = null;
 
         try {
-            $click = app(RecordLinkClick::class)->handle($link);
+            $click = app(RecordLinkClick::class)->handle($link, ownerResolution: $ownerResolution);
         } catch (LinkUnavailableException $exception) {
             return $this->blockedResponse($link, $exception->reason);
         } catch (Throwable $exception) {

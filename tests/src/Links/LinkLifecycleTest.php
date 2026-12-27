@@ -7,10 +7,12 @@ use AIArmada\Links\Actions\DeactivateLink;
 use AIArmada\Links\Actions\ReactivateLink;
 use AIArmada\Links\Actions\RecordLinkClick;
 use AIArmada\Links\Events\LinkClickLimitReached;
+use AIArmada\Links\Events\LinkClickRecorded;
 use AIArmada\Links\Exceptions\LinkUnavailableException;
 use AIArmada\Links\Models\Link;
 use AIArmada\Links\Models\LinkClick;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 
 const LINKS_LIFECYCLE_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
@@ -128,6 +130,31 @@ test('rolls back clicks when their counters cannot be persisted', function (): v
         ->toThrow(RuntimeException::class, 'Link click counter persistence was cancelled.')
         ->and($link->fresh()->total_clicks)->toBe(0)
         ->and(LinkClick::query()->where('link_id', $link->id)->count())->toBe(0);
+});
+
+test('dispatches click recorded events after commit and increments uncapped links atomically', function (): void {
+    $link = CreateLink::run([
+        'name' => 'Uncapped click link',
+        'slug' => 'uncapped-click-link',
+        'destination_url' => 'https://merchant.example/uncapped',
+    ]);
+    $transactionLevels = [];
+    $baselineTransactionLevel = DB::transactionLevel();
+
+    Event::listen(LinkClickRecorded::class, static function () use (&$transactionLevels): void {
+        $transactionLevels[] = DB::transactionLevel();
+    });
+
+    RecordLinkClick::run($link, ['user_agent' => LINKS_LIFECYCLE_UA]);
+    RecordLinkClick::run($link, ['user_agent' => LINKS_LIFECYCLE_UA]);
+    $fresh = $link->fresh();
+
+    expect($transactionLevels)->toHaveCount(2)
+        ->and($transactionLevels[0])->toBe($baselineTransactionLevel)
+        ->and($fresh->total_clicks)->toBe(2)
+        ->and($fresh->human_clicks)->toBe(2)
+        ->and($fresh->first_clicked_at)->not->toBeNull()
+        ->and($fresh->last_clicked_at)->not->toBeNull();
 });
 
 test('bot-inclusive limits do not inflate the canonical human click total', function (): void {

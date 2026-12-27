@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\Links\Models\Link;
 use AIArmada\Links\Persistence\DeleteLockedLink;
+use Illuminate\Support\Str;
 
 final readonly class DeleteLinkForSubject
 {
@@ -24,6 +25,10 @@ final readonly class DeleteLinkForSubject
                     $owner,
                     'Deleting a tracked link requires an owner context or explicit global context.',
                 );
+            }
+
+            if (! Str::isUuid($linkId)) {
+                return true;
             }
 
             $link = Link::query()

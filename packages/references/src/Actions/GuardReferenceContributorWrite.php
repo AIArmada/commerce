@@ -97,7 +97,15 @@ final readonly class GuardReferenceContributorWrite
             throw new InvalidArgumentException('Contributor link identity is immutable.');
         }
 
-        $reference = new Reference;
+        $related = $contributor->reference()->getRelated();
+
+        if (! $related instanceof Reference) {
+            throw new InvalidArgumentException('Reference contributor relation must resolve a Reference model.');
+        }
+
+        $referenceClass = $related::class;
+        /** @var Reference $reference */
+        $reference = new $referenceClass;
         $reference->setConnection($contributor->getConnectionName());
         $reference->setAttribute($reference->getKeyName(), $contributor->reference_id);
 

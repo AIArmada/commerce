@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Links\Actions\CreateLink;
 use AIArmada\Links\Contracts\UserAgentParserInterface;
 use AIArmada\Links\EntryPoints\Http\RedirectToLinkController;
@@ -9,6 +11,7 @@ use AIArmada\Links\Events\LinkClicked;
 use AIArmada\Links\Models\Link;
 use AIArmada\Links\Models\LinkClick;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 
 const LINKS_CHROME_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
@@ -48,6 +51,31 @@ test('redirects and records a click with merged UTM values', function (): void {
     expect($link->last_clicked_at)->not->toBeNull();
 
     Event::assertDispatched(LinkClicked::class);
+});
+
+test('resolves the link owner once per redirect', function (): void {
+    config(['links.owner.enabled' => true]);
+    $owner = User::query()->create([
+        'name' => 'Redirect Owner',
+        'email' => 'redirect-owner-' . uniqid() . '@example.com',
+        'password' => 'secret',
+    ]);
+    $link = OwnerContext::withOwner($owner, fn () => CreateLink::run([
+        'name' => 'Owner lookup link',
+        'slug' => 'owner-lookup-link',
+        'destination_url' => 'https://merchant.example/owner-lookup',
+    ]));
+    $ownerLookups = 0;
+
+    DB::listen(static function ($query) use (&$ownerLookups): void {
+        if (str_contains($query->sql, 'from "users"') && str_contains($query->sql, 'where "users"."id"')) {
+            $ownerLookups++;
+        }
+    });
+
+    $this->get('/go/' . $link->slug)->assertRedirect('https://merchant.example/owner-lookup');
+
+    expect($ownerLookups)->toBe(1);
 });
 
 test('unknown slugs return 404', function (): void {
