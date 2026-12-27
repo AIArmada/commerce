@@ -72,8 +72,11 @@ it('redirects variant creation to experiment creation when no experiments exist'
 });
 
 it('redirects non-writable experiment variant creation to the experiments list', function (): void {
+    config()->set('growth.owner.include_global', true);
+
     $owner = filamentGrowthRedirectUser();
     $actor = filamentGrowthRedirectUser();
+    filamentGrowthRedirectTrackedProperty($owner);
 
     OwnerContext::withOwner(null, function (): void {
         $property = TrackedProperty::query()->create([
