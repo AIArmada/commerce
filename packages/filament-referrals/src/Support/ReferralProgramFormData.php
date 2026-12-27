@@ -28,7 +28,7 @@ final class ReferralProgramFormData
             $state = $data[$side] ?? null;
 
             if ($state !== null && ! is_array($state)) {
-                throw ValidationException::withMessages([$side => 'The reward specification must be an array.']);
+                throw ValidationException::withMessages(['data.' . $side => 'The reward specification must be an array.']);
             }
 
             if ($state === null) {
@@ -40,7 +40,7 @@ final class ReferralProgramFormData
             $driverValue = $state['driver'] ?? null;
 
             if ($driverValue !== null && ! is_string($driverValue)) {
-                throw ValidationException::withMessages([$side . '.driver' => 'The reward driver must be a string.']);
+                throw ValidationException::withMessages(['data.' . $side . '.driver' => 'The reward driver must be a string.']);
             }
 
             $driver = is_string($driverValue) ? mb_trim($driverValue) : '';
@@ -48,7 +48,7 @@ final class ReferralProgramFormData
             if ($driver === '') {
                 if (self::hasRewardDetails($state)) {
                     throw ValidationException::withMessages([
-                        $side . '.driver' => 'Select a reward driver to save these reward details.',
+                        'data.' . $side . '.driver' => 'Select a reward driver to save these reward details.',
                     ]);
                 }
 
@@ -98,7 +98,7 @@ final class ReferralProgramFormData
                 );
             } catch (InvalidArgumentException $exception) {
                 throw ValidationException::withMessages([
-                    $side . '.driver' => $exception->getMessage(),
+                    'data.' . $side . '.driver' => $exception->getMessage(),
                 ]);
             }
         }
@@ -183,7 +183,7 @@ final class ReferralProgramFormData
         }
 
         throw ValidationException::withMessages([
-            $attribute => 'The value must be a whole number.',
+            'data.' . $attribute => 'The value must be a whole number.',
         ]);
     }
 }

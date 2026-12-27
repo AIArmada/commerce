@@ -36,11 +36,11 @@ final class CreateAffiliateLink extends CreateRecord
             $created = app(TrackingLinkAdministration::class)->create((string) $data['affiliate_id'], $data['destination_url'], $data);
         } catch (AffiliateNotFoundException | ModelNotFoundException $exception) {
             throw ValidationException::withMessages([
-                'affiliate_id' => $exception->getMessage(),
+                'data.affiliate_id' => $exception->getMessage(),
             ]);
         } catch (AuthorizationException | InvalidArgumentException | ProgramEnrollmentDenied $exception) {
             throw ValidationException::withMessages([
-                'program_id' => $exception->getMessage(),
+                'data.program_id' => $exception->getMessage(),
             ]);
         }
 
