@@ -10,6 +10,12 @@ interface RegistrationsApi
 
     public function summarize(string $registrationId): ?RegistrationSummary;
 
+    /**
+     * @param  list<string>  $registrationIds
+     * @return list<RegistrationSummary>
+     */
+    public function summarizeMany(array $registrationIds): array;
+
     public function offlineAdmissionForOrder(string $eventId, string $orderId, string $orderType): ?RegistrationSummary;
 
     /**
@@ -48,6 +54,12 @@ interface RegistrationsApi
      * @return list<EventRegistrationOrderItemRef>
      */
     public function orderItemsForRegistration(string $registrationId): array;
+
+    /**
+     * @param  list<string>  $registrationIds
+     * @return array<string, list<EventRegistrationOrderItemRef>>
+     */
+    public function orderItemsForRegistrations(array $registrationIds): array;
 
     public function findOrderItem(string $registrationItemId): ?EventRegistrationOrderItemRef;
 

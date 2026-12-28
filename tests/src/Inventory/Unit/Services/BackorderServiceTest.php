@@ -324,7 +324,7 @@ it('batches backorder availability by item and excludes inactive locations', fun
     $item = InventoryItem::create(['name' => 'Batched Backorder Item']);
     $other = InventoryItem::create(['name' => 'Unstocked Backorder Item']);
     $active = InventoryLocation::factory()->create(['is_active' => true]);
-    $inactive = InventoryLocation::factory()->create(['is_active' => false]);
+    $inactive = InventoryLocation::factory()->create(['is_active' => true]);
 
     foreach ([[$active, 10], [$inactive, 100]] as [$location, $quantity]) {
         InventoryLevel::factory()->create([
@@ -345,6 +345,7 @@ it('batches backorder availability by item and excludes inactive locations', fun
     $expected[] = $service->create($item, 10)->id;
     $service->create($item, 11);
     $service->create($item, 1, $inactive->id);
+    $inactive->update(['is_active' => false]);
     $service->create($other, 1);
 
     DB::enableQueryLog();

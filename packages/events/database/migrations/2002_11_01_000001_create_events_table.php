@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -47,5 +48,22 @@ return new class extends Migration
             $table->index(['status', 'visibility'], 'events_public_listing_idx');
             $table->index('updated_at', 'events_updated_at_idx');
         });
+
+        DB::statement("SELECT pg_advisory_xact_lock(hashtext('commerce_events_pg_trgm_extension'))");
+        DB::statement('CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA public');
+
+        $grammar = DB::connection()->getQueryGrammar();
+        $tableName = (string) config('events.database.tables.events', 'events');
+        $wrappedTable = $grammar->wrapTable($tableName);
+
+        foreach (['title', 'summary', 'description'] as $column) {
+            $index = $grammar->wrap($tableName . '_' . $column . '_trgm_idx');
+            DB::statement(sprintf(
+                'CREATE INDEX %s ON %s USING GIN (%s public.gin_trgm_ops)',
+                $index,
+                $wrappedTable,
+                $grammar->wrap($column),
+            ));
+        }
     }
 };

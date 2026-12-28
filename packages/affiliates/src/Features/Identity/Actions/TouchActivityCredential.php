@@ -8,6 +8,7 @@ use AIArmada\Affiliates\Exceptions\SealedIdentityException;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Identity\Models\AffiliateCredential;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
 use LogicException;
@@ -20,18 +21,27 @@ final readonly class TouchActivityCredential
 
     public function handle(string $affiliateId, #[SensitiveParameter] string $verifier): bool
     {
-        $owner = OwnerContext::resolve();
-        OwnerContext::assertResolvedOrExplicitGlobal($owner);
+        $config = OwnerScopeConfigFactory::fromConfig('affiliates.owner');
+        $owner = null;
+
+        if ($config->enabled) {
+            $owner = OwnerContext::resolve();
+            OwnerContext::assertResolvedOrExplicitGlobal($owner);
+        }
+
         $connection = (new Affiliate)->getConnection();
         if ($connection !== (new AffiliateCredential)->getConnection()) {
             throw new LogicException('Credential activity requires a shared database connection.');
         }
 
-        return $connection->transaction(function () use ($affiliateId, $verifier, $owner): bool {
+        return $connection->transaction(function () use ($affiliateId, $verifier, $owner, $config): bool {
             $affiliate = Affiliate::query()->forOwner(includeGlobal: false)->whereKey($affiliateId)->lockForUpdate()->first();
-            if (! $affiliate instanceof Affiliate
-                || $affiliate->owner_type !== $owner?->getMorphClass()
-                || $affiliate->owner_id !== ($owner === null ? null : (string) $owner->getKey())) {
+            if (! $affiliate instanceof Affiliate) {
+                return false;
+            }
+
+            if ($config->enabled && ($affiliate->owner_type !== $owner?->getMorphClass()
+                || $affiliate->owner_id !== ($owner === null ? null : (string) $owner->getKey()))) {
                 return false;
             }
 

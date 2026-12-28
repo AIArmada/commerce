@@ -109,7 +109,7 @@ test('fingerprint repeat fraud is detected', function (): void {
 
     $fraudService = app(FraudApi::class);
 
-    $fingerprint = hash('sha256', 'Mozilla/5.0 Test|192.168.1.1');
+    $fingerprint = IpHasher::fingerprint('192.168.1.1', 'Mozilla/5.0 Test');
 
     for ($i = 1; $i <= 4; $i++) {
         AffiliateTouchpoint::create([

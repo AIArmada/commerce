@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -30,9 +31,15 @@ return new class extends Migration
             $table->jsonb('metadata')->nullable();
 
             $table->timestampsTz();
-
-            $table->unique(['owner_type', 'owner_id', 'slug'], 'affiliate_ranks_owner_slug_unique');
-            $table->unique(['owner_type', 'owner_id', 'level'], 'affiliate_ranks_owner_level_unique');
         });
+
+        DB::statement(sprintf(
+            'CREATE UNIQUE INDEX affiliate_ranks_owner_slug_unique ON %s (owner_type, owner_id, slug) NULLS NOT DISTINCT',
+            $tableName,
+        ));
+        DB::statement(sprintf(
+            'CREATE UNIQUE INDEX affiliate_ranks_owner_level_unique ON %s (owner_type, owner_id, level) NULLS NOT DISTINCT',
+            $tableName,
+        ));
     }
 };

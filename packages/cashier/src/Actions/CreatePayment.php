@@ -9,6 +9,7 @@ use AIArmada\Cashier\Contracts\GatewayContract;
 use AIArmada\Cashier\Contracts\PaymentContract;
 use AIArmada\Cashier\Events\PaymentFailed;
 use AIArmada\Cashier\Events\PaymentSucceeded;
+use AIArmada\Cashier\Exceptions\Payment\PaymentActionRequired;
 use AIArmada\Cashier\Exceptions\Payment\PaymentFailedException;
 use AIArmada\Cashier\Exceptions\PaymentOperationRateLimitedException;
 use AIArmada\Cashier\Facades\Cashier;
@@ -26,7 +27,7 @@ final class CreatePayment
      */
     public function handle(BillableContract $billable, int $amount, string $paymentMethod, ?string $gateway = null, array $options = []): PaymentContract
     {
-        ActionGuard::positiveAmount($amount);
+        ActionGuard::optionalBoundedAmount($amount, 'charge amount');
         ActionGuard::nonEmptyString($paymentMethod, 'payment method');
         ActionGuard::assertBillableInScope($billable);
 
@@ -46,9 +47,18 @@ final class CreatePayment
                     message: $payment->errorCode() ?? 'payment_failed',
                     details: ['payment_id' => $payment->id(), 'error_code' => $payment->errorCode() ?? 'payment_failed'],
                 );
+            } elseif ($payment->requiresAction()) {
+                throw PaymentActionRequired::create(
+                    $gatewayName,
+                    $payment->id(),
+                    null,
+                    $payment->redirectUrl(),
+                );
             }
 
             return $payment;
+        } catch (PaymentActionRequired $e) {
+            throw $e;
         } catch (PaymentFailedException $e) {
             throw $e;
         } catch (PaymentOperationRateLimitedException $e) {

@@ -23,8 +23,14 @@ final class FindCommissionRules implements CommissionRulePreview
      */
     public function matchingRules(array $context, CarbonImmutable $occurredAt): Collection
     {
-        return $this->activeForProgram($context['program_id'] ?? null, $occurredAt)
+        return $this->rulesForProgram($context['program_id'] ?? null, $occurredAt)
             ->filter(static fn (AffiliateCommissionRule $rule): bool => $rule->matches($context, $occurredAt));
+    }
+
+    /** @return Collection<int, AffiliateCommissionRule> */
+    public function rulesForProgram(mixed $programId, ?CarbonImmutable $occurredAt = null): Collection
+    {
+        return $this->activeForProgram($programId, $occurredAt);
     }
 
     public function previewCatalogRules(string $programId, array $contexts): array

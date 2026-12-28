@@ -18,6 +18,7 @@ use AIArmada\Checkout\Events\CheckoutCancelled;
 use AIArmada\Checkout\Events\CheckoutFailed;
 use AIArmada\Checkout\Events\CheckoutPaymentCompleted;
 use AIArmada\Checkout\Events\CheckoutStarted;
+use AIArmada\Checkout\Exceptions\CheckoutCompletionFailureException;
 use AIArmada\Checkout\Exceptions\CheckoutStepException;
 use AIArmada\Checkout\Exceptions\InvalidCheckoutStateException;
 use AIArmada\Checkout\Exceptions\PaymentAttemptExecutionException;
@@ -667,22 +668,31 @@ final class CheckoutService implements CheckoutServiceInterface
 
         $ourPaymentId = $session->payment_id;
 
-        $completion = DB::transaction(function () use ($session, $ourPaymentId): CheckoutResult {
-            $this->lockAndRefreshSession($session);
+        try {
+            $completion = DB::transaction(function () use ($session, $ourPaymentId): CheckoutResult {
+                $this->lockAndRefreshSession($session);
 
-            if (! $session->status->is(Processing::class)) {
-                return $this->quietInterruptionResult($session, $ourPaymentId);
-            }
+                if (! $session->status->is(Processing::class)) {
+                    return $this->quietInterruptionResult($session, $ourPaymentId);
+                }
 
-            return $this->continueFromStep($session, 'process_payment');
-        });
+                $pipelineResult = $this->stepExecutor->run($session, fromStep: 'process_payment');
 
-        if (isset($completion->errors['interrupted'])) {
-            return $completion;
-        }
+                if ($pipelineResult->requiresRedirect()) {
+                    return $pipelineResult;
+                }
 
-        if (! $completion->requiresRedirect() && ! $completion->success) {
-            return $this->handleCheckoutFailureResult($session, $completion);
+                if (! $pipelineResult->success) {
+                    throw new CheckoutCompletionFailureException($pipelineResult);
+                }
+
+                return $this->finalizer->finalize($session);
+            });
+        } catch (CheckoutCompletionFailureException $failure) {
+            $fresh = $session->newQueryWithoutScopes()->whereKey($session->getKey())->firstOrFail();
+            CheckoutSessionStore::syncFromLocked($session, $fresh);
+
+            return $this->handleCheckoutFailureResult($session, $failure->result);
         }
 
         return $completion;

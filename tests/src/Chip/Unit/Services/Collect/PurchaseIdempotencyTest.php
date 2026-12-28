@@ -226,6 +226,36 @@ it('promotes the reservation to the provider purchase identity when the response
         ->and(Purchase::query()->count())->toBe(1);
 });
 
+it('populates the full visible purchase row when promoting a reservation stub', function (): void {
+    $payload = idempotencyTestPayload();
+    $response = idempotencyTestResponse();
+    $response['purchase']['metadata'] = ['provider_note' => 'kept'];
+    $response['purchase']['notes'] = 'Promoted note';
+    $response['invoice_url'] = 'https://gate.example/invoice';
+    $response['checkout_url'] = 'https://gate.example/checkout';
+    $response['reference'] = 'REF-PROMOTED';
+    $response['transaction_data'] = ['payment_method' => 'fpx'];
+    $response['status_history'] = [['status' => 'created', 'timestamp' => 1704067200]];
+
+    $ledger = new PurchaseIdempotencyLedger;
+    $stub = $ledger->reserve('01920000-0000-7000-8000-000000000806', 'canonical-promote-full', canonicalTestFingerprint($payload), $payload);
+    $ledger->record($stub, PurchaseData::from($response));
+
+    $promoted = Purchase::query()->whereKey('01920000-0000-7000-8000-000000000807')->firstOrFail();
+
+    expect($promoted->total_minor)->toBe(1000)
+        ->and($promoted->purchase['total'])->toBe(1000)
+        ->and($promoted->client['email'])->toBe('buyer@example.com')
+        ->and($promoted->reference)->toBe('REF-PROMOTED')
+        ->and($promoted->invoice_url)->toBe('https://gate.example/invoice')
+        ->and($promoted->checkout_url)->toBe('https://gate.example/checkout')
+        ->and($promoted->payment_method)->toBe('fpx')
+        ->and($promoted->status_history)->toBe([['status' => 'created', 'timestamp' => 1704067200]])
+        ->and($promoted->getRawOriginal('created_on'))->toBe(1704067200)
+        ->and($promoted->metadata['provider_note'])->toBe('kept')
+        ->and($promoted->metadata['chip_idempotency']['response']['id'])->toBe('01920000-0000-7000-8000-000000000807');
+});
+
 it('adopts a webhook-first provider row instead of keeping a second purchase', function (): void {
     $payload = idempotencyTestPayload();
     $response = idempotencyTestResponse();

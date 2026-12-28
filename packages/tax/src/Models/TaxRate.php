@@ -96,54 +96,58 @@ class TaxRate extends TaxModel implements Auditable
         ];
     }
 
-    protected static function booted(): void
+    protected function guardSave(): void
     {
-        static::saving(function (self $rate): void {
-            if ($rate->effective_from !== null && $rate->effective_until !== null && $rate->effective_until <= $rate->effective_from) {
-                throw ValidationException::withMessages(['effective_until' => 'The end of a tax rate window must be after its start.']);
+        if ($this->effective_from !== null && $this->effective_until !== null && $this->effective_until <= $this->effective_from) {
+            throw ValidationException::withMessages(['effective_until' => 'The end of a tax rate window must be after its start.']);
+        }
+
+        if (! $this->exists || $this->isDirty('rate')) {
+            $raw = $this->getAttributes()['rate'] ?? null;
+
+            if (! is_numeric($raw) || ! is_finite((float) $raw) || (float) $raw < 0 || (float) $raw > 10000
+                || abs((float) $raw * 10 - round((float) $raw * 10)) > 0.00000001) {
+                throw new InvalidArgumentException('Tax rate must be between 0 and 10000 basis points with at most one decimal place.');
+            }
+        }
+
+        $config = OwnerScopeConfigFactory::forModelClass($this::class);
+
+        if (! $config->enabled) {
+            return;
+        }
+
+        $owner = OwnerContext::resolveConfigured($config);
+        $ownerType = $this->getAttribute($config->ownerTypeColumn);
+        $ownerId = $this->getAttribute($config->ownerIdColumn);
+
+        if ($owner === null) {
+            if ($ownerType !== null || $ownerId !== null) {
+                throw new AuthorizationException('Cannot write owned tax rates without an owner context.');
             }
 
-            if (! $rate->exists || $rate->isDirty('rate')) {
-                $raw = $rate->getAttributes()['rate'] ?? null;
+            OwnerContext::assertResolvedOrExplicitGlobal($owner);
+        } else {
+            if ($ownerType === null && $ownerId === null) {
+                if ($this->exists) {
+                    throw new AuthorizationException('Cannot mutate global tax rates without explicit global context.');
+                }
 
-                if (! is_numeric($raw) || ! is_finite((float) $raw) || (float) $raw < 0 || (float) $raw > 10000
-                    || abs((float) $raw * 10 - round((float) $raw * 10)) > 0.00000001) {
-                    throw new InvalidArgumentException('Tax rate must be between 0 and 10000 basis points with at most one decimal place.');
+                if ($config->autoAssignOnCreate) {
+                    $this->assignOwner($owner);
                 }
             }
 
-            $config = OwnerScopeConfigFactory::forModelClass($rate::class);
-
-            if (! $config->enabled) {
-                return;
+            if (! $this->belongsToOwner($owner)) {
+                throw new AuthorizationException('Cannot write tax rates outside the current owner scope.');
             }
-
-            $owner = OwnerContext::resolveConfigured($config);
-
-            if ($owner === null) {
-                if ($rate->getAttribute($config->ownerTypeColumn) !== null || $rate->getAttribute($config->ownerIdColumn) !== null) {
-                    throw new AuthorizationException('Cannot write owned tax rates without an owner context.');
-                }
-            } else {
-                if ($rate->getAttribute($config->ownerTypeColumn) === null && $rate->getAttribute($config->ownerIdColumn) === null) {
-                    if ($rate->exists) {
-                        throw new AuthorizationException('Cannot mutate global tax rates without explicit global context.');
-                    }
-
-                    if ($config->autoAssignOnCreate) {
-                        $rate->assignOwner($owner);
-                    }
-                }
-
-                if (! $rate->belongsToOwner($owner)) {
-                    throw new AuthorizationException('Cannot write tax rates outside the current owner scope.');
-                }
-            }
-        });
+        }
     }
 
     protected function lockTaxReferences(): void
     {
+        $this->guardSave();
+
         if ($this->exists && ! $this->isDirty('zone_id') && ! $this->isDirty('tax_class')) {
             return;
         }

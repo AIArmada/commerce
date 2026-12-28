@@ -10,9 +10,14 @@ use AIArmada\Events\Contracts\EventRegistrationScopeResolver;
 use AIArmada\Events\Contracts\EventTicketingDriver;
 use AIArmada\Events\Contracts\RegistrationServiceInterface;
 use AIArmada\Events\Data\EventRegistrationScopeData;
+use AIArmada\Events\Data\OpenDoorMode;
 use AIArmada\Events\Exceptions\EventCapacityExceededException;
+use AIArmada\Events\Exceptions\OpenDoorRegistrationBlockedException;
+use AIArmada\Events\Exceptions\UseRecordHeadcountActionException;
+use AIArmada\Events\Exceptions\UseRecordWalkInActionException;
 use AIArmada\Events\Features\Registrations\Api\RegistrationsApi;
 use AIArmada\Events\Platform\EventTicketScope;
+use AIArmada\Events\Platform\EventWriteGuard;
 use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -65,11 +70,18 @@ final class RecordAgentTicketSaleAction
 
         $scope = $this->scopeResolver->resolve($scopeRef['type'], $scopeRef['id']);
         $this->eligibility->ensureEligible($scope);
-        $scopeData = $scope->toRegistrationData();
+        EventWriteGuard::findOrFail($scope->eventId);
+        $this->assertNotOpenDoor($scope);
 
-        return DB::transaction(function () use ($agent, $customerData, $quantity, $scope, $scopeData, $scopeRef, $ticketType): array {
+        return DB::transaction(function () use ($agent, $customerData, $quantity, $scopeRef, $ticketType): array {
             $this->registrationsApi->lockScope($scopeRef['type'], $scopeRef['id']);
-            $this->enforceCapacity($quantity, $scope->capacity, $scope);
+
+            $scope = $this->scopeResolver->resolve($scopeRef['type'], $scopeRef['id']);
+            $this->eligibility->ensureEligible($scope);
+            EventWriteGuard::findOrFail($scope->eventId);
+            $this->assertNotOpenDoor($scope);
+            $this->enforceCapacity($quantity, $scope->capacity, $scope, $ticketType);
+            $scopeData = $scope->toRegistrationData();
 
             $ids = [];
 
@@ -140,9 +152,34 @@ final class RecordAgentTicketSaleAction
         ];
     }
 
-    private function enforceCapacity(int $quantity, ?int $capacity, EventRegistrationScopeData $scope): void
+    private function assertNotOpenDoor(EventRegistrationScopeData $scope): void
     {
-        if (! config('events.features.enforce_scope_capacity_on_paid_registrations', false)) {
+        if (! $scope->isOpenDoor()) {
+            return;
+        }
+
+        $mode = OpenDoorMode::tryFrom(
+            config('events.features.free_only.open_door_mode', 'block'),
+        ) ?? OpenDoorMode::Block;
+
+        match ($mode) {
+            OpenDoorMode::Block => throw new OpenDoorRegistrationBlockedException(
+                'Open door event: public registration is not available.',
+            ),
+            OpenDoorMode::WalkIn => throw new UseRecordWalkInActionException(
+                'Use RecordWalkInAction for open-door events.',
+            ),
+            OpenDoorMode::Headcount => throw new UseRecordHeadcountActionException(
+                'Use RecordHeadcountLogAction for open-door events.',
+            ),
+        };
+    }
+
+    private function enforceCapacity(int $quantity, ?int $capacity, EventRegistrationScopeData $scope, TicketType $ticketType): void
+    {
+        $enforcesFreeCapacity = $scope->isFreeOnly() || $ticketType->effectivePricingMode()->isFreeOnly();
+
+        if (! $enforcesFreeCapacity && ! config('events.features.enforce_scope_capacity_on_paid_registrations', false)) {
             return;
         }
 

@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Attendance\Actions;
 
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Contracts\EventCheckInService;
+use AIArmada\Events\Data\AttendanceRecord;
+use AIArmada\Events\Events\EventAttendanceCheckedIn;
+use AIArmada\Events\Events\RegistrationCheckedIn;
 use AIArmada\Events\Features\Attendance\Api\ParticipantAttendanceData;
 use AIArmada\Events\Features\Attendance\Api\ParticipantAttendanceStatus;
 use AIArmada\Events\Features\Attendance\Api\ParticipantCheckInResult;
@@ -15,6 +19,10 @@ use AIArmada\Events\Platform\EventWriteGuard;
 use AIArmada\Events\Platform\LifecyclePolicy;
 use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\Ticketing\Features\Passes\Models\Pass;
+use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
+use DateTimeInterface;
+use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use LogicException;
 
@@ -42,7 +50,7 @@ final readonly class RecordParticipantCheckInAction
             }
         }
 
-        return $connection->transaction(function () use ($data, $participantClass, $registrationClass, $attendanceClass): ParticipantCheckInResult {
+        return $connection->transaction(function () use ($connection, $data, $participantClass, $registrationClass, $attendanceClass): ParticipantCheckInResult {
             EventWriteGuard::findOrFail($data->eventId, lockForUpdate: true);
             $occurrenceId = $data->occurrenceId;
 
@@ -102,7 +110,7 @@ final readonly class RecordParticipantCheckInAction
                 throw new LogicException('The configured attendance model must extend EventAttendance.');
             }
 
-            if ($occurrenceId === null || $existing?->attendance_type === ParticipantAttendanceStatus::DidNotAttend->value) {
+            if ($occurrenceId === null) {
                 if ($existing !== null
                     && $existing->attendance_type !== ParticipantAttendanceStatus::DidNotAttend->value
                     && ($existing->attendance_type === ParticipantAttendanceStatus::Attended->value || $existing->checked_in_at !== null)
@@ -115,11 +123,25 @@ final readonly class RecordParticipantCheckInAction
                     participantId: $data->participantId,
                     actorId: $data->actorId,
                     actorType: $data->actorType,
-                    occurrenceId: $occurrenceId,
+                    occurrenceId: null,
                     sessionId: $data->sessionId,
                     note: $existing->notes ?? $data->note,
                     source: $data->source,
                 ), ParticipantAttendanceStatus::Attended);
+
+                $owner = OwnerContext::resolve();
+                $attendance = $attendanceClass::query()->findOrFail($result->attendanceId);
+                $record = $this->record($attendance);
+
+                $connection->afterCommit(static function () use ($owner, $record): void {
+                    OwnerContext::withOwner($owner, static function () use ($record): void {
+                        event(new EventAttendanceCheckedIn($record));
+
+                        if ($record->registrationId !== null) {
+                            event(new RegistrationCheckedIn($record));
+                        }
+                    });
+                });
 
                 return new ParticipantCheckInResult($result->attendanceId, $registrationId, true);
             }
@@ -141,5 +163,45 @@ final readonly class RecordParticipantCheckInAction
 
             return new ParticipantCheckInResult($result->attendance->id, $registrationId, $result->created);
         });
+    }
+
+    private function record(Model $attendance): AttendanceRecord
+    {
+        return new AttendanceRecord(
+            id: (string) $attendance->getKey(),
+            eventId: (string) $attendance->getAttribute('event_id'),
+            occurrenceId: $this->nullableString($attendance->getAttribute('event_occurrence_id')),
+            sessionId: $this->nullableString($attendance->getAttribute('event_session_id')),
+            registrationId: $this->nullableString($attendance->getAttribute('event_registration_id')),
+            participantId: $this->nullableString($attendance->getAttribute('event_registration_participant_id')),
+            attendanceType: (string) ($attendance->getAttribute('attendance_type') ?? 'registered'),
+            checkInSource: $this->nullableString($attendance->getAttribute('check_in_source')),
+            checkedInAt: $this->toImmutable($attendance->getAttribute('checked_in_at')),
+            checkedOutAt: $this->toImmutable($attendance->getAttribute('checked_out_at')),
+            cancelledAt: $this->toImmutable($attendance->getAttribute('cancelled_at')),
+            verifiedByUserId: $this->nullableString($attendance->getAttribute('verified_by_user_id')),
+        );
+    }
+
+    private function nullableString(mixed $value): ?string
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        return (string) $value;
+    }
+
+    private function toImmutable(mixed $value): ?CarbonImmutable
+    {
+        if ($value instanceof CarbonImmutable) {
+            return $value;
+        }
+
+        if ($value instanceof CarbonInterface || $value instanceof DateTimeInterface) {
+            return CarbonImmutable::instance($value);
+        }
+
+        return null;
     }
 }

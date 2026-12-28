@@ -19,6 +19,7 @@ use AIArmada\Affiliates\Features\Payouts\States\PendingPayout;
 use AIArmada\Affiliates\Features\Payouts\States\ProcessingPayout;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Str;
 use LogicException;
 
 final readonly class ReconcilePayout implements PayoutReconciliation
@@ -33,6 +34,10 @@ final readonly class ReconcilePayout implements PayoutReconciliation
     /** @param array<string, mixed> $externalData */
     public function reconcile(string $payoutId, string $externalStatus, array $externalData = []): bool
     {
+        if (! Str::isUuid($payoutId)) {
+            return false;
+        }
+
         $statusClass = $this->mapExternalStatus($externalStatus);
 
         if ($statusClass === null) {
@@ -151,7 +156,12 @@ final readonly class ReconcilePayout implements PayoutReconciliation
                         $newStatus->equals(CompletedPayout::class) => 'completed',
                         $newStatus->equals(FailedPayout::class) => 'failed',
                         $newStatus->equals(CancelledPayout::class) => 'cancelled',
-                        default => 'submitted',
+                        default => $reference !== null
+                            || $operation->provider_reference !== null
+                            || $operation->provider_route_reference !== null
+                            || in_array($operation->status, ['submitting', 'submitted', 'unknown'], true)
+                                ? 'submitted'
+                                : $operation->status,
                     },
                     'provider_reference' => $reference,
                     'last_error_code' => $newStatus->equals(FailedPayout::class) ? 'PROVIDER_RECONCILED_FAILURE' : null,

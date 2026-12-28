@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Jnt\Data;
 
+use AIArmada\Jnt\Contracts\StatusMappingStrategyInterface;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
 use Throwable;
@@ -222,11 +223,29 @@ final readonly class TrackingDetailData
 
     public function isDelivered(): bool
     {
-        return in_array($this->scanType, ['SIGN', 'SIGN_STATION'], true);
+        return $this->resolveStatus() === TrackingStatus::Delivered
+            || in_array(mb_strtoupper($this->scanType), ['SIGN', 'SIGN_STATION'], true);
     }
 
     public function isInTransit(): bool
     {
-        return in_array($this->scanType, ['TMS_SIGN', 'ARRIVE', 'DEPARTURE', 'LOAD'], true);
+        return in_array($this->resolveStatus(), [
+            TrackingStatus::PickedUp,
+            TrackingStatus::InTransit,
+            TrackingStatus::AtHub,
+            TrackingStatus::OutForDelivery,
+        ], true) || in_array(mb_strtoupper($this->scanType), ['TMS_SIGN', 'ARRIVE', 'DEPARTURE', 'LOAD', 'TRANSFER', 'ARRIVAL'], true);
+    }
+
+    private function resolveStatus(): TrackingStatus
+    {
+        $description = $this->description !== ''
+            ? $this->description
+            : ($this->scanTypeName !== '' ? $this->scanTypeName : $this->scanType);
+
+        return app(StatusMappingStrategyInterface::class)->resolve(
+            scanTypeCode: $this->scanTypeCode !== '' ? $this->scanTypeCode : null,
+            statusDescription: $description !== '' ? $description : null,
+        );
     }
 }

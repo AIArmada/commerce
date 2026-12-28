@@ -30,12 +30,14 @@ use AIArmada\Checkout\Runtime\PaymentGatewayResolverInterface;
 use AIArmada\Checkout\Runtime\PaymentProcessorInterface;
 use AIArmada\Checkout\Services\CheckoutService;
 use AIArmada\Checkout\Services\CheckoutStepRegistry;
+use AIArmada\Checkout\Services\PaymentAttemptManager;
 use AIArmada\Checkout\Services\PaymentGatewayResolver;
 use AIArmada\Checkout\Services\StepExecutor;
 use AIArmada\Checkout\States\AwaitingPayment;
 use AIArmada\Checkout\States\PaymentFailed as PaymentFailedState;
 use AIArmada\Checkout\States\PaymentProcessing;
 use AIArmada\Checkout\States\Pending;
+use AIArmada\Checkout\States\Processing;
 use AIArmada\Checkout\Steps\ProcessPaymentStep;
 use AIArmada\Checkout\Support\CheckoutCallbackStatePolicy;
 use AIArmada\Checkout\Support\ChipPaymentStatusMapper;
@@ -794,6 +796,81 @@ describe('uncertain attempt outcomes', function (): void {
 
         Event::assertNotDispatched(CheckoutFailed::class);
         Event::assertNotDispatched(CheckoutStepFailed::class);
+    });
+});
+
+describe('recovery failure handling', function (): void {
+    it('finalizes a retry failure that happens before a new claim', function (): void {
+        config()->set('checkout.payment.retry_limit', 3);
+        Event::fake([CheckoutFailed::class, CheckoutStepFailed::class]);
+
+        $tracker = chk08Tracker();
+        $processor = chk08Processor(fn (): PaymentResult => PaymentResult::failed('Declined by the gateway'), $tracker);
+        $service = chk08Service(chk08Resolver($processor), $tracker);
+        $session = chk08Session('chk08-retry-preclaim-failure');
+
+        $service->processCheckout($session);
+        $failed = $session->fresh();
+
+        expect($failed->status)->toBeInstanceOf(PaymentFailedState::class);
+
+        $resolverWithoutGateway = new PaymentGatewayResolver(defaultGateway: 'chip');
+        $retryService = chk08Service($resolverWithoutGateway, $tracker);
+        $result = $retryService->retryPayment(chk08KeepPrepStepsValid($failed->fresh()));
+        $fresh = $session->fresh();
+
+        expect($result->success)->toBeFalse()
+            ->and($result->errors)->toHaveKey('payment_gateway')
+            ->and($result->errors)->not->toHaveKey('interrupted')
+            ->and($fresh->status)->toBeInstanceOf(PaymentFailedState::class)
+            ->and(data_get($fresh->payment_data, 'payment_failure_operation.status'))->toBe('completed')
+            ->and($tracker->creates)->toBe(1);
+
+        Event::assertDispatchedTimes(CheckoutFailed::class, 2);
+    });
+
+    it('returns reconciliation when the frozen gateway is unavailable during recovery', function (): void {
+        config()->set('checkout.payment.retry_limit', 3);
+        Event::fake([CheckoutFailed::class, CheckoutStepFailed::class]);
+
+        $tracker = chk08Tracker();
+        $processor = chk08Processor(fn (): PaymentResult => PaymentResult::uncertain('Gateway timed out'), $tracker);
+        $service = chk08Service(chk08Resolver($processor), $tracker);
+        $session = chk08Session('chk08-reconcile-gateway-unavailable');
+
+        $service->processCheckout($session);
+
+        expect($session->fresh()->status)->toBeInstanceOf(PaymentProcessing::class);
+        expect($session->fresh()->payment_attempts)->toBe(1);
+
+        $resolverWithoutGateway = new PaymentGatewayResolver(defaultGateway: 'chip');
+        $retryService = chk08Service($resolverWithoutGateway, $tracker);
+        $result = $retryService->retryPayment(chk08KeepPrepStepsValid($session->fresh()));
+        $fresh = $session->fresh();
+
+        expect($result->success)->toBeFalse()
+            ->and($result->metadata['reconciliation'] ?? null)->toBeTrue()
+            ->and($fresh->status)->toBeInstanceOf(Processing::class)
+            ->and(data_get($fresh->payment_data, 'payment_attempt_outcome.uncertain'))->toBeTrue()
+            ->and($fresh->payment_attempts)->toBe(1)
+            ->and($fresh->getCompensationLog())->toBe([])
+            ->and($tracker->creates)->toBe(1);
+
+        Event::assertNotDispatched(CheckoutFailed::class);
+    });
+
+    it('does not mark an uncertain null-payment attempt as skipped compensation', function (): void {
+        $processor = chk08Processor(fn (): PaymentResult => PaymentResult::failed('unused'), chk08Tracker());
+        $manager = app(PaymentAttemptManager::class);
+        $session = chk08Session('chk08-uncertain-null-payment');
+        $manager->claim($session, 'chip');
+
+        $result = (new ProcessPaymentStep(chk08Resolver($processor)))->compensate($session->fresh());
+
+        expect($result->isObserved())->toBeTrue()
+            ->and($result->isCompensated())->toBeFalse()
+            ->and($result->data['operation'] ?? null)->toBe('reconciliation')
+            ->and($result->data['payment_claim'] ?? null)->toBe('reconciliation');
     });
 });
 

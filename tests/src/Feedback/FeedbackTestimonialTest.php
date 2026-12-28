@@ -13,6 +13,8 @@ use AIArmada\Feedback\Events\FeedbackTestimonialPublished;
 use AIArmada\Feedback\Events\FeedbackTestimonialRejected;
 use AIArmada\Feedback\Features\Forms\Actions\CreateFeedbackFormAction;
 use AIArmada\Feedback\Features\Forms\Actions\SaveFeedbackFormStructureAction;
+use AIArmada\Feedback\Features\Responses\Actions\MarkFeedbackResponseAsSpamAction;
+use AIArmada\Feedback\Features\Responses\Actions\RejectFeedbackResponseAction;
 use AIArmada\Feedback\Features\Responses\Models\FeedbackResponse;
 use AIArmada\Feedback\Features\Testimonials\Actions\ApproveFeedbackTestimonialAction;
 use AIArmada\Feedback\Features\Testimonials\Actions\HideFeedbackTestimonialAction;
@@ -68,6 +70,62 @@ it('blocks testimonial lifecycle writes from another owner', function (): void {
         ->toThrow(AuthorizationException::class)
         ->and(fn () => app(RecordTestimonialPermissionAction::class)->execute($testimonial))
         ->toThrow(AuthorizationException::class);
+});
+
+it('rejects linked testimonials when the source response is rejected or marked spam', function (): void {
+    $form = app(CreateFeedbackFormAction::class)->execute(new CreateFeedbackFormData(
+        name: 'Moderated Testimonial Source',
+        purpose: 'testimonial_collection',
+        status: 'published',
+        visibility: 'public',
+    ));
+    $rejectedSource = FeedbackResponse::query()->create([
+        'feedback_form_id' => $form->id,
+        'status' => FeedbackResponseStatus::Submitted,
+        'is_anonymous' => true,
+    ]);
+    $spamSource = FeedbackResponse::query()->create([
+        'feedback_form_id' => $form->id,
+        'status' => FeedbackResponseStatus::Submitted,
+        'is_anonymous' => true,
+    ]);
+    $rejectedTestimonial = FeedbackTestimonial::query()->create([
+        'feedback_response_id' => $rejectedSource->id,
+        'quote' => 'Rejected source quote',
+        'status' => 'pending',
+    ]);
+    $spamTestimonial = FeedbackTestimonial::query()->create([
+        'feedback_response_id' => $spamSource->id,
+        'quote' => 'Spam source quote',
+        'status' => 'pending',
+    ]);
+
+    app(RejectFeedbackResponseAction::class)->execute($rejectedSource);
+    app(MarkFeedbackResponseAsSpamAction::class)->execute($spamSource);
+
+    expect($rejectedTestimonial->fresh()->status)->toBe(FeedbackTestimonialStatus::Rejected)
+        ->and($spamTestimonial->fresh()->status)->toBe(FeedbackTestimonialStatus::Rejected);
+});
+
+it('excludes published testimonials whose source response was rejected', function (): void {
+    $response = FeedbackResponse::query()->create([
+        'feedback_form_id' => app(CreateFeedbackFormAction::class)->execute(new CreateFeedbackFormData(
+            name: 'Rejected Publication Source',
+            status: 'published',
+            visibility: 'public',
+        ))->id,
+        'status' => FeedbackResponseStatus::Rejected,
+        'is_anonymous' => true,
+    ]);
+    $testimonial = FeedbackTestimonial::query()->create([
+        'feedback_response_id' => $response->id,
+        'quote' => 'Should not be published',
+        'status' => 'published',
+        'published_at' => CarbonImmutable::now(),
+        'permission_given_at' => CarbonImmutable::now(),
+    ]);
+
+    expect(FeedbackTestimonial::published()->whereKey($testimonial->id)->exists())->toBeFalse();
 });
 
 it('extracts only completed responses and never duplicates a testimonial', function (FeedbackResponseStatus $status): void {

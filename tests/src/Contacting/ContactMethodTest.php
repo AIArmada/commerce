@@ -180,4 +180,40 @@ test('NormalizeContactMethodAction dispatches to channel-specific normalizers', 
 
     expect($result['normalized_value'])->toBe('+60123456789')
         ->and($result['display_value'])->not->toBeNull();
+
+    $invalid = $action->normalize('phone', 'n/a', 'MY');
+
+    expect($invalid['normalized_value'])->toBeNull()
+        ->and($invalid['display_value'])->toBe('n/a');
+});
+
+test('ContactMethod updates skip the parent lookup when the parent is unchanged', function (): void {
+    $customer = Customer::create([
+        'first_name' => 'Query',
+        'last_name' => 'Guard',
+        'email' => 'query-guard-' . uniqid() . '@example.com',
+        'status' => 'active',
+    ]);
+
+    $method = $customer->addContactMethod(new ContactMethodData(
+        type: 'email',
+        purpose: 'general',
+        value: 'query-guard-' . uniqid() . '@example.com',
+    ));
+
+    $connection = (new ContactMethod)->getConnection();
+    $connection->flushQueryLog();
+    $connection->enableQueryLog();
+
+    try {
+        $method->label = 'Renamed';
+        $method->save();
+        $queries = array_column($connection->getQueryLog(), 'query');
+    } finally {
+        $connection->disableQueryLog();
+        $connection->flushQueryLog();
+    }
+
+    expect(collect($queries)->filter(static fn (string $sql): bool => str_contains($sql, 'from "customers"'))->all())
+        ->toBeEmpty();
 });

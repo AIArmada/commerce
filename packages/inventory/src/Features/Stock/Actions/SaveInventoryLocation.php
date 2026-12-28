@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace AIArmada\Inventory\Features\Stock\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Inventory\Enums\TemperatureZone;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 
 final readonly class SaveInventoryLocation
 {
@@ -47,7 +49,9 @@ final readonly class SaveInventoryLocation
     {
         return DB::transaction(function () use ($attributes): InventoryLocation {
             $query = $this->ownedQuery();
-            $this->assertParent($query, $attributes);
+            $parent = $this->assertParent($query, $attributes);
+            $zone = $attributes['temperature_zone'] ?? null;
+            $this->assertTemperatureCompatible($parent, is_string($zone) ? $zone : null);
 
             $location = new InventoryLocation($this->editable($attributes));
 
@@ -71,10 +75,21 @@ final readonly class SaveInventoryLocation
 
             if (array_key_exists('parent_id', $attributes)) {
                 (clone $query)->orderBy('id')->lockForUpdate()->pluck('id');
-                $this->assertParent($query, $attributes);
             }
 
-            $locked = $query->whereKey($location->getKey())->lockForUpdate()->firstOrFail();
+            $locked = (clone $query)->whereKey($location->getKey())->lockForUpdate()->firstOrFail();
+            $parentId = array_key_exists('parent_id', $attributes) ? $attributes['parent_id'] : $locked->parent_id;
+            $parent = null;
+
+            if ($parentId !== null) {
+                $parent = (clone $query)->whereKey($parentId)->lockForUpdate()->firstOrFail();
+            }
+
+            $zone = array_key_exists('temperature_zone', $attributes)
+                ? $attributes['temperature_zone']
+                : $locked->temperature_zone;
+            $this->assertTemperatureCompatible($parent, is_string($zone) ? $zone : null);
+
             $locked->update($this->editable($attributes));
 
             return $locked;
@@ -109,11 +124,40 @@ final readonly class SaveInventoryLocation
     /** @param Builder<InventoryLocation> $query
      * @param  array<string, mixed>  $attributes
      */
-    private function assertParent(Builder $query, array $attributes): void
+    private function assertParent(Builder $query, array $attributes): ?InventoryLocation
     {
-        if (isset($attributes['parent_id'])) {
-            (clone $query)->whereKey($attributes['parent_id'])->lockForUpdate()->firstOrFail();
+        if (! isset($attributes['parent_id'])) {
+            return null;
         }
+
+        return (clone $query)->whereKey($attributes['parent_id'])->lockForUpdate()->firstOrFail();
+    }
+
+    private function assertTemperatureCompatible(?InventoryLocation $parent, ?string $temperatureZone): void
+    {
+        if ($parent === null) {
+            return;
+        }
+
+        $required = $temperatureZone === null
+            ? TemperatureZone::Ambient
+            : TemperatureZone::tryFrom($temperatureZone);
+
+        if (! $required instanceof TemperatureZone) {
+            throw new InvalidArgumentException('Invalid temperature zone.');
+        }
+
+        if ($parent->canStoreTemperatureZone($required)) {
+            return;
+        }
+
+        $parentZone = $parent->getTemperatureZoneEnum() ?? TemperatureZone::Ambient;
+
+        throw new InvalidArgumentException(sprintf(
+            'Temperature zone mismatch: %s cannot be placed within %s',
+            $required->label(),
+            $parentZone->label(),
+        ));
     }
 
     /** @param array<string, mixed> $attributes

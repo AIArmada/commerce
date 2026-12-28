@@ -84,6 +84,76 @@ it('calculates known NPS, CSAT, distribution, and completion values', function (
         ->and($analytics->completionRate($csatForm->id))->toBe(75.0);
 });
 
+it('excludes rejected, spam, and draft responses from summary averages', function (): void {
+    $form = app(CreateFeedbackFormAction::class)->execute(new CreateFeedbackFormData(
+        name: 'Summary Statuses',
+        status: 'published',
+        visibility: 'public',
+    ));
+
+    FeedbackResponse::query()->create([
+        'feedback_form_id' => $form->id,
+        'status' => 'submitted',
+        'score' => 4,
+        'max_score' => 5,
+        'is_anonymous' => true,
+    ]);
+    FeedbackResponse::query()->create([
+        'feedback_form_id' => $form->id,
+        'status' => 'rejected',
+        'score' => 1,
+        'max_score' => 10,
+        'is_anonymous' => true,
+    ]);
+    FeedbackResponse::query()->create([
+        'feedback_form_id' => $form->id,
+        'status' => 'spam',
+        'score' => 2,
+        'max_score' => 20,
+        'is_anonymous' => true,
+    ]);
+    FeedbackResponse::query()->create([
+        'feedback_form_id' => $form->id,
+        'status' => 'draft',
+        'score' => 100,
+        'max_score' => 100,
+        'is_anonymous' => true,
+    ]);
+
+    $summary = app(FeedbackAnalyticsQuery::class)->calculateLive($form->id);
+
+    expect($summary->completedResponses)->toBe(1)
+        ->and($summary->averageScore)->toBe(4.0)
+        ->and($summary->maxScore)->toBe(5.0)
+        ->and($summary->rejected)->toBe(1)
+        ->and($summary->spam)->toBe(1);
+});
+
+it('bounds the dashboard response trend to the last thirty days', function (): void {
+    $form = app(CreateFeedbackFormAction::class)->execute(new CreateFeedbackFormData(
+        name: 'Trend Window',
+        status: 'published',
+        visibility: 'public',
+    ));
+
+    FeedbackResponse::query()->create([
+        'feedback_form_id' => $form->id,
+        'status' => 'submitted',
+        'submitted_at' => now(),
+        'is_anonymous' => true,
+    ]);
+    FeedbackResponse::query()->create([
+        'feedback_form_id' => $form->id,
+        'status' => 'submitted',
+        'submitted_at' => now()->subDays(60),
+        'is_anonymous' => true,
+    ]);
+
+    $dashboard = app(FeedbackAnalyticsQuery::class)->dashboard();
+
+    expect(array_sum($dashboard['response_trend']))->toBe(1);
+});
+
 it('keys the dashboard cache by owner', function (): void {
     $otherOwner = User::query()->create([
         'name' => 'Dashboard Cache Owner',

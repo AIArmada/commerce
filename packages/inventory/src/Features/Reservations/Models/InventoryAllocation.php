@@ -75,6 +75,7 @@ final class InventoryAllocation extends Model implements Auditable
         'batch_id',
         'reservation_group_id',
         'cart_id',
+        'cart_reference',
         'quantity',
         'expires_at',
     ];

@@ -10,4 +10,10 @@ interface ReorderStock
     public function candidates(?string $locationId = null): iterable;
 
     public function locked(string $levelId): ReorderStockLevel;
+
+    /**
+     * @param  list<string>  $levelIds
+     * @return list<ReorderStockLevel>
+     */
+    public function lockedMany(array $levelIds): array;
 }

@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
+use InvalidArgumentException;
 
 /**
  * @property string $id
@@ -77,19 +78,23 @@ final class StoredPaymentMethod extends Model
      * @param  Builder<static>  $query
      * @return Builder<static>
      */
-    final public function scopeForOwner(Builder $query, ?Model $owner = null, ?bool $includeGlobal = null): Builder
+    final public function scopeForOwner(Builder $query, Model | string | null $owner = OwnerContext::CURRENT, ?bool $includeGlobal = null): Builder
     {
         if (! OwnerScopeConfigFactory::fromConfig('cashier-chip.owner')->enabled) {
             return $query;
         }
 
-        $owner ??= OwnerContext::resolve();
-        $includeGlobal ??= OwnerScopeConfigFactory::fromConfig('cashier-chip.owner')->includeGlobal;
+        if ($owner === OwnerContext::CURRENT) {
+            $owner = OwnerContext::resolve();
+            OwnerContext::assertResolvedOrExplicitGlobal(
+                $owner,
+                sprintf('%s requires an owner context or explicit global context.', self::class),
+            );
+        } elseif (is_string($owner)) {
+            throw new InvalidArgumentException('Owner must be an Eloquent model, null, or omitted.');
+        }
 
-        OwnerContext::assertResolvedOrExplicitGlobal(
-            $owner,
-            sprintf('%s requires an owner context or explicit global context.', self::class),
-        );
+        $includeGlobal ??= OwnerScopeConfigFactory::fromConfig('cashier-chip.owner')->includeGlobal;
 
         return $this->scopeForOwnerUsingTrait($query, $owner, $includeGlobal);
     }

@@ -129,15 +129,8 @@ class CustomerGroup extends Model implements Auditable
         return $this->admins()->whereKey($customer->id)->exists();
     }
 
-    /**
-     * Get the remaining spending limit for this group.
-     */
-    public function getRemainingSpendingLimit(): ?int
+    public function spendingLimit(): ?int
     {
-        if ($this->spending_limit === null) {
-            return null;
-        }
-
         return $this->spending_limit;
     }
 

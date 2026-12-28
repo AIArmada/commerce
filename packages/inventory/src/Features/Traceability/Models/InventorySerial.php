@@ -341,6 +341,12 @@ final class InventorySerial extends Model implements Auditable
 
     protected static function booted(): void
     {
+        static::updating(function (InventorySerial $serial): void {
+            if ($serial->isDirty(['inventoryable_type', 'inventoryable_id'])) {
+                throw new InvalidArgumentException('Inventory serial identity cannot be changed.');
+            }
+        });
+
         static::saving(function (InventorySerial $serial): void {
             if (! InventoryOwnerScope::isEnabled()) {
                 return;

@@ -230,7 +230,7 @@ final class MigrateGuestCartToUserAction
 
                 $mergedItems = $this->mergeItems($guestItems, $userItems, $mergeStrategy);
                 $mergedConditions = $this->mergeConditions($guestSnapshot->conditions, $userSnapshot->conditions ?? []);
-                $mergedMetadata = array_merge($guestSnapshot->metadata, $userSnapshot->metadata ?? []);
+                $mergedMetadata = $this->mergeMetadata($guestSnapshot->metadata, $userSnapshot->metadata ?? []);
 
                 $targetStorage->commitMergeTransfer(
                     $guestStorage,
@@ -320,6 +320,27 @@ final class MigrateGuestCartToUserAction
         }
 
         return $mergedConditions;
+    }
+
+    /**
+     * @param  array<string, mixed>  $guestMetadata
+     * @param  array<string, mixed>  $userMetadata
+     * @return array<string, mixed>
+     */
+    private function mergeMetadata(array $guestMetadata, array $userMetadata): array
+    {
+        $merged = array_merge($guestMetadata, $userMetadata);
+        $guestDynamic = $guestMetadata['dynamic_conditions'] ?? null;
+        $userDynamic = $userMetadata['dynamic_conditions'] ?? null;
+
+        if (is_array($guestDynamic) || is_array($userDynamic)) {
+            $merged['dynamic_conditions'] = array_merge(
+                is_array($guestDynamic) ? $guestDynamic : [],
+                is_array($userDynamic) ? $userDynamic : [],
+            );
+        }
+
+        return $merged;
     }
 
     /**

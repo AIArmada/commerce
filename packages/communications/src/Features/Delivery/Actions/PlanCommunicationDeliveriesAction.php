@@ -13,6 +13,7 @@ use AIArmada\Communications\Events\DeliveryPlanned;
 use AIArmada\Communications\Features\Aggregate\Api\DeliveryReferenceValidator;
 use AIArmada\Communications\Features\Delivery\Models\CommunicationDelivery;
 use AIArmada\Communications\Models\Communication;
+use AIArmada\Communications\Support\EffectiveOwner;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Event;
@@ -29,8 +30,11 @@ final class PlanCommunicationDeliveriesAction
      */
     public function handle(string $communicationId, array $planned): Collection
     {
-        if (Communication::ownerScopeConfig()->enabled) {
-            OwnerWriteGuard::findOrFailForOwner(Communication::class, $communicationId);
+        $config = Communication::ownerScopeConfig();
+        $effectiveOwner = EffectiveOwner::resolve($config);
+
+        if ($config->enabled) {
+            OwnerWriteGuard::findOrFailForOwner(Communication::class, $communicationId, owner: $effectiveOwner);
         }
 
         $maxDeliveries = max(1, (int) config('communications.planning.max_deliveries', 500));
@@ -73,8 +77,9 @@ final class PlanCommunicationDeliveriesAction
 
         $connection = (new Communication)->getConnection();
 
-        $deliveries = $connection->transaction(function () use ($communicationId, $rows): Collection {
+        $deliveries = $connection->transaction(function () use ($communicationId, $rows, $effectiveOwner): Collection {
             $communication = Communication::query()
+                ->forOwner($effectiveOwner)
                 ->whereKey($communicationId)
                 ->lockForUpdate()
                 ->firstOrFail();

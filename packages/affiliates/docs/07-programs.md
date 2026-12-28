@@ -263,6 +263,12 @@ $templates->applyToAffiliate($templateId, $affiliate->id);
 $templates->applyToProgram($templateId, $programId);
 ```
 
+Template create and update validate the template fields and the `rules` schema
+(`commission_rules`, `volume_tiers`, `mlm_overrides`). Applying a template to a
+program syncs its volume tiers (using the base rate plus each tier's `bonus_rate`)
+and persists `mlm_overrides` in the program metadata. Templates containing volume
+tiers or MLM overrides cannot be applied to an individual affiliate.
+
 ## Volume Tiers
 
 Independent of a specific offer, programs can have volume-based commission
@@ -294,6 +300,9 @@ $volumeTiers->create([
     'commission_rate_basis_points' => 100, // +1% bonus
 ]);
 ```
+
+Attainment is measured over the occurrence-aligned window for each tier's
+`period` (`weekly`, `monthly`, `quarterly`, `yearly`, or `lifetime`).
 
 ## Commission Rules
 

@@ -33,6 +33,7 @@ final readonly class AllocateCartInventory implements CartStockAllocation
         return DB::transaction(function () use ($cart, $ttlMinutes): array {
             $results = [];
             $cartIdentifier = CartReservationIdentity::fromCart($cart);
+            $cartReference = CartReservationIdentity::referenceFromCart($cart);
             $demand = InventoryDemandResolver::forCart($cart->getItems());
 
             $this->allocationService->releaseAllForCart($cartIdentifier);
@@ -42,7 +43,8 @@ final readonly class AllocateCartInventory implements CartStockAllocation
                     $entry['model'],
                     $entry['quantity'],
                     $cartIdentifier,
-                    $ttlMinutes
+                    $ttlMinutes,
+                    cartReference: $cartReference,
                 );
 
                 foreach (array_keys($entry['sources']) as $itemId) {

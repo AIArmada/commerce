@@ -9,6 +9,8 @@ use AIArmada\Affiliates\Features\Payouts\Api\PayoutAdministration;
 use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayout;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Str;
 
 final readonly class AdministerPayout implements PayoutAdministration
 {
@@ -35,6 +37,10 @@ final readonly class AdministerPayout implements PayoutAdministration
 
     private function findPayout(string $payoutId): AffiliatePayout
     {
+        if (! Str::isUuid($payoutId)) {
+            throw (new ModelNotFoundException)->setModel(AffiliatePayout::class, [$payoutId]);
+        }
+
         return OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled
             ? OwnerWriteGuard::findOrFailForOwner(AffiliatePayout::class, $payoutId)
             : AffiliatePayout::query()->findOrFail($payoutId);

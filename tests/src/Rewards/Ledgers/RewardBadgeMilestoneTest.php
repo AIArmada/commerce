@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Rewards\Data\RewardBeneficiaryRole;
 use AIArmada\Rewards\Data\RewardComponent;
+use AIArmada\Rewards\Data\RewardVerificationLevel;
 use AIArmada\Rewards\Enums\RewardAwardStatus;
 use AIArmada\Rewards\Enums\RewardBadgeStatus;
 use AIArmada\Rewards\Enums\RewardMilestoneStatus;
@@ -16,6 +17,7 @@ use AIArmada\Rewards\Features\Entitlements\Actions\TransitionRewardAwardAction;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardBadgeGrant;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardMilestoneContribution;
+use AIArmada\Rewards\Features\Entitlements\Queries\RewardEvaluationCandidates;
 use AIArmada\Rewards\Features\Points\Models\RewardPointLot;
 use AIArmada\Rewards\Tests\Ledgers\Support\FakeRewardSourceFactReader;
 use AIArmada\Rewards\Tests\Ledgers\Support\RewardLedgerFixtures;
@@ -313,4 +315,183 @@ it('refuses badge grants scoped to an unknown program', function (): void {
         'staff',
         'scope-check',
     ))->toThrow(InvalidArgumentException::class, 'Unknown reward program.');
+});
+
+it('applies program eligibility categories first-only and holds to milestone qualification', function (): void {
+    $milestone = ['key' => 'gated', 'target_count' => 2, 'window_days' => 30, 'reward' => ['type' => 'points', 'points' => 25, 'unit' => 'pts']];
+    $at = CarbonImmutable::parse('2026-06-15T00:00:00Z');
+    $milestoneCount = static fn (array $candidates, string $programId): int => array_sum(array_map(
+        static fn (array $candidate): int => count($candidate['milestones']),
+        array_values(array_filter($candidates, static fn (array $candidate): bool => $candidate['program']->id === $programId)),
+    ));
+
+    [$categoryProgram, , , $categoryMember] = RewardLedgerFixtures::seedActiveEnrolled('mile-gate-cat', RewardProgramMode::Points, [
+        'milestones' => [$milestone],
+        'eligibility' => ['categories' => ['family-night']],
+    ]);
+    $categoryReader = new FakeRewardSourceFactReader;
+    $categoryFact = RewardLedgerFixtures::fact('src-mile-gate-cat-1', $categoryMember);
+    $categoryReader->seed($categoryFact);
+
+    expect($milestoneCount(RewardEvaluationCandidates::for($categoryFact, $at), (string) $categoryProgram->getKey()))->toBe(0)
+        ->and(fn () => (new RecordRewardMilestoneContributionAction($categoryReader))->handle(
+            'user',
+            $categoryMember,
+            $categoryProgram->family_key,
+            'gated',
+            2,
+            30,
+            RewardComponent::Points,
+            ['points' => 25, 'unit' => 'pts'],
+            'src-mile-gate-cat-1',
+            'user',
+            $categoryMember,
+            RewardBeneficiaryRole::Recipient,
+            'attendance',
+            CarbonImmutable::parse('2026-06-12T00:00:00Z'),
+            (string) $categoryProgram->getKey(),
+        ))->toThrow(InvalidArgumentException::class, 'category');
+
+    [$firstProgram, , , $firstMember] = RewardLedgerFixtures::seedActiveEnrolled('mile-gate-first', RewardProgramMode::Points, [
+        'milestones' => [$milestone],
+        'eligibility' => ['first_only' => true],
+    ]);
+    $firstReader = new FakeRewardSourceFactReader;
+    $firstFact = RewardLedgerFixtures::fact('src-mile-gate-first-1', $firstMember, '2026-06-12T00:00:00Z', 'attendance', ['isFirstTime' => false]);
+    $firstReader->seed($firstFact);
+
+    expect($milestoneCount(RewardEvaluationCandidates::for($firstFact, $at), (string) $firstProgram->getKey()))->toBe(0)
+        ->and(fn () => (new RecordRewardMilestoneContributionAction($firstReader))->handle(
+            'user',
+            $firstMember,
+            $firstProgram->family_key,
+            'gated',
+            2,
+            30,
+            RewardComponent::Points,
+            ['points' => 25, 'unit' => 'pts'],
+            'src-mile-gate-first-1',
+            'user',
+            $firstMember,
+            RewardBeneficiaryRole::Recipient,
+            'attendance',
+            CarbonImmutable::parse('2026-06-12T00:00:00Z'),
+            (string) $firstProgram->getKey(),
+        ))->toThrow(InvalidArgumentException::class, 'recurring');
+
+    [$holdProgram, , , $holdMember] = RewardLedgerFixtures::seedActiveEnrolled('mile-gate-hold', RewardProgramMode::Points, [
+        'milestones' => [$milestone],
+        'holds' => ['manual_review_outcomes' => ['attendance']],
+    ]);
+    $holdReader = new FakeRewardSourceFactReader;
+    $holdFact = RewardLedgerFixtures::fact('src-mile-gate-hold-1', $holdMember);
+    $holdReader->seed($holdFact);
+
+    expect($milestoneCount(RewardEvaluationCandidates::for($holdFact, $at), (string) $holdProgram->getKey()))->toBe(0)
+        ->and(fn () => (new RecordRewardMilestoneContributionAction($holdReader))->handle(
+            'user',
+            $holdMember,
+            $holdProgram->family_key,
+            'gated',
+            2,
+            30,
+            RewardComponent::Points,
+            ['points' => 25, 'unit' => 'pts'],
+            'src-mile-gate-hold-1',
+            'user',
+            $holdMember,
+            RewardBeneficiaryRole::Recipient,
+            'attendance',
+            CarbonImmutable::parse('2026-06-12T00:00:00Z'),
+            (string) $holdProgram->getKey(),
+        ))->toThrow(InvalidArgumentException::class, 'policy hold');
+
+    [$ambiguousProgram, , , $ambiguousMember] = RewardLedgerFixtures::seedActiveEnrolled('mile-gate-ambig', RewardProgramMode::Points, [
+        'milestones' => [$milestone],
+    ]);
+    $ambiguousReader = new FakeRewardSourceFactReader;
+    $ambiguousFact = RewardLedgerFixtures::fact('src-mile-gate-ambig-1', $ambiguousMember, '2026-06-12T00:00:00Z', 'attendance', ['isAmbiguousDevice' => true]);
+    $ambiguousReader->seed($ambiguousFact);
+
+    expect($milestoneCount(RewardEvaluationCandidates::for($ambiguousFact, $at), (string) $ambiguousProgram->getKey()))->toBe(0)
+        ->and(fn () => (new RecordRewardMilestoneContributionAction($ambiguousReader))->handle(
+            'user',
+            $ambiguousMember,
+            $ambiguousProgram->family_key,
+            'gated',
+            2,
+            30,
+            RewardComponent::Points,
+            ['points' => 25, 'unit' => 'pts'],
+            'src-mile-gate-ambig-1',
+            'user',
+            $ambiguousMember,
+            RewardBeneficiaryRole::Recipient,
+            'attendance',
+            CarbonImmutable::parse('2026-06-12T00:00:00Z'),
+            (string) $ambiguousProgram->getKey(),
+        ))->toThrow(InvalidArgumentException::class, 'policy hold');
+});
+
+it('uses the frozen milestone verification minimum and first-only gate at fulfillment', function (): void {
+    $milestone = [
+        'key' => 'strict-mile',
+        'target_count' => 1,
+        'window_days' => 30,
+        'min_verification' => 'staff_verified',
+        'first_only' => true,
+        'reward' => ['type' => 'points', 'points' => 25, 'unit' => 'pts'],
+    ];
+    $source = 'src-mile-recheck-1';
+
+    [$program, , , $memberId] = RewardLedgerFixtures::seedActiveEnrolled('mile-recheck', RewardProgramMode::Points, [
+        'milestones' => [$milestone],
+        'eligibility' => ['min_verification' => 'accepted', 'first_only' => false],
+    ]);
+
+    $reader = new FakeRewardSourceFactReader;
+    $reader->seed(RewardLedgerFixtures::fact($source, $memberId, '2026-06-12T00:00:00Z', 'attendance', [
+        'verification' => RewardVerificationLevel::StaffVerified,
+        'isFirstTime' => true,
+    ]));
+
+    $result = (new RecordRewardMilestoneContributionAction($reader))->handle(
+        'user',
+        $memberId,
+        $program->family_key,
+        'strict-mile',
+        1,
+        30,
+        RewardComponent::Points,
+        ['points' => 25, 'unit' => 'pts'],
+        $source,
+        'user',
+        $memberId,
+        RewardBeneficiaryRole::Recipient,
+        'attendance',
+        CarbonImmutable::parse('2026-06-12T00:00:00Z'),
+        (string) $program->getKey(),
+    );
+
+    expect($result['achieved'])->toBeTrue();
+
+    $award = RewardAward::query()->whereKey($result['cycle']->award_id)->firstOrFail();
+    $staff = RewardLedgerFixtures::staffId();
+    $transition = new TransitionRewardAwardAction(null, $reader);
+
+    $reader->seed(RewardLedgerFixtures::fact($source, $memberId, '2026-06-12T00:00:00Z', 'attendance', [
+        'verification' => RewardVerificationLevel::Accepted,
+        'isFirstTime' => true,
+    ]));
+
+    expect(fn () => $transition->handle($award, RewardAwardStatus::Fulfilled, 'user', $staff, 'staff', 'fulfill', null, null, CarbonImmutable::parse('2026-06-15T00:00:00Z')))
+        ->toThrow(InvalidArgumentException::class, 'verification_insufficient');
+
+    $reader->seed(RewardLedgerFixtures::fact($source, $memberId, '2026-06-12T00:00:00Z', 'attendance', [
+        'verification' => RewardVerificationLevel::StaffVerified,
+        'isFirstTime' => false,
+    ]));
+
+    expect(fn () => $transition->handle($award, RewardAwardStatus::Fulfilled, 'user', $staff, 'staff', 'fulfill', null, null, CarbonImmutable::parse('2026-06-15T00:00:00Z')))
+        ->toThrow(InvalidArgumentException::class, 'first-time');
 });

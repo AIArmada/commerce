@@ -10,9 +10,9 @@ use AIArmada\Affiliates\Features\Commissions\Api\ProgramCommissionAdministration
 use AIArmada\Affiliates\Features\Commissions\Models\AffiliateCommissionPromotion;
 use AIArmada\Affiliates\Features\Commissions\Models\AffiliateCommissionRule;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateAccessGuard;
+use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramReferenceReader;
-use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Database\Eloquent\ModelNotFoundException;
+use AIArmada\Affiliates\Support\PercentageScale;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -20,6 +20,10 @@ use RuntimeException;
 
 final readonly class AdministerProgramCommissions implements ProgramCommissionAdministration
 {
+    private const int MAX_AFFILIATE_IDS = 500;
+
+    private const int AFFILIATE_LOCK_CHUNK = 500;
+
     public function __construct(private ProgramReferenceReader $programs) {}
 
     public function createRule(string $programId, array $data): string
@@ -128,8 +132,8 @@ final readonly class AdministerProgramCommissions implements ProgramCommissionAd
 
         $attributes['conditions'] ??= [];
 
-        if ($attributes['commission_type'] === CommissionType::Percentage->value && (int) $attributes['commission_value'] > 10000) {
-            throw ValidationException::withMessages(['commission_value' => 'Percentage commission must not exceed 10000 basis points.']);
+        if ($attributes['commission_type'] === CommissionType::Percentage->value && (int) $attributes['commission_value'] > PercentageScale::maxRate()) {
+            throw ValidationException::withMessages(['commission_value' => sprintf('Percentage commission must not exceed %d basis points.', PercentageScale::maxRate())]);
         }
 
         return $attributes;
@@ -150,19 +154,26 @@ final readonly class AdministerProgramCommissions implements ProgramCommissionAd
             'starts_at' => ['required', 'date'],
             'ends_at' => ['required', 'date', 'after_or_equal:starts_at'],
             'max_uses' => ['nullable', 'integer', 'min:0'],
-            'affiliate_ids' => ['nullable', 'array'],
+            'affiliate_ids' => ['nullable', 'array', 'max:' . self::MAX_AFFILIATE_IDS],
             'affiliate_ids.*' => ['required', 'uuid'],
         ])->validate();
 
         $ids = array_values(array_unique($attributes['affiliate_ids'] ?? []));
         sort($ids, SORT_STRING);
         $connectionIdentity = spl_object_id((new AffiliateCommissionPromotion)->getConnection());
-        $guard = app(AffiliateAccessGuard::class);
+        app(AffiliateAccessGuard::class)->assertConnection($connectionIdentity);
 
-        foreach ($ids as $id) {
-            try {
-                $guard->lockForWrite($id, $connectionIdentity);
-            } catch (AuthorizationException | ModelNotFoundException) {
+        foreach (array_chunk($ids, self::AFFILIATE_LOCK_CHUNK) as $chunk) {
+            $locked = Affiliate::query()
+                ->forOwner(includeGlobal: false)
+                ->whereIn('id', $chunk)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->pluck('id')
+                ->map(static fn (mixed $id): string => (string) $id)
+                ->all();
+
+            if (count($locked) !== count($chunk) || array_diff($chunk, $locked) !== []) {
                 throw ValidationException::withMessages(['affiliate_ids' => 'One or more affiliates are not accessible in the current owner scope.']);
             }
         }

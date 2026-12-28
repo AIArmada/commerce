@@ -13,6 +13,7 @@ use AIArmada\Addressing\Features\Geography\Support\AddressAreaStateBridge;
 use AIArmada\Addressing\Support\CountryAddressProfileResolver;
 use AIArmada\Addressing\Support\ModelResolver;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 final readonly class ValidateAreaAssignmentsAction implements AreaAssignmentValidator
@@ -49,7 +50,15 @@ final readonly class ValidateAreaAssignmentsAction implements AreaAssignmentVali
             }
 
             if ($areaId !== null && mb_trim($areaId) !== '') {
-                $selectedAssignments[$role] = mb_trim($areaId);
+                $areaId = mb_trim($areaId);
+
+                if (! Str::isUuid($areaId)) {
+                    throw ValidationException::withMessages([
+                        'address_areas' => 'The selected address area identifier is invalid.',
+                    ]);
+                }
+
+                $selectedAssignments[$role] = $areaId;
             }
         }
         if ($selectedAssignments === []) {
@@ -95,7 +104,6 @@ final readonly class ValidateAreaAssignmentsAction implements AreaAssignmentVali
 
         $this->validateHierarchy($selectedAssignments, $stateId ?? $persistedStateId, $areas, $countryCode);
 
-        /** @var array<string, string> $selectedAssignments */
         return $selectedAssignments;
     }
 
@@ -165,9 +173,17 @@ final readonly class ValidateAreaAssignmentsAction implements AreaAssignmentVali
     private function retainUsableAreas(?string $countryCode, array $assignments): array
     {
         $countryCode = mb_strtoupper(mb_trim((string) $countryCode));
+        $areaIds = array_values(array_filter(
+            array_values($assignments),
+            static fn (string $areaId): bool => Str::isUuid($areaId),
+        ));
+
+        if ($areaIds === []) {
+            return [];
+        }
 
         $usable = ModelResolver::areaClass()::query()
-            ->whereIn('id', array_values($assignments))
+            ->whereIn('id', array_values(array_unique($areaIds)))
             ->where('country_code', $countryCode)
             ->where('is_active', true)
             ->pluck('id')

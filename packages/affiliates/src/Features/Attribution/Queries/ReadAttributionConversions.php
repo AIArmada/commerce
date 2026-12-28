@@ -11,13 +11,14 @@ use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Str;
 use LogicException;
 
 final readonly class ReadAttributionConversions implements AttributionConversionReader
 {
-    public function active(?string $attributionId, ?string $cartIdentifier, string $cartInstance, int $connectionIdentity): ?AttributionConversionRecord
+    public function active(?string $attributionId, ?string $cartIdentifier, string $cartInstance, int $connectionIdentity, ?CarbonImmutable $asOf = null): ?AttributionConversionRecord
     {
         $this->assertConnection($connectionIdentity);
 
@@ -25,7 +26,15 @@ final readonly class ReadAttributionConversions implements AttributionConversion
             return null;
         }
 
-        $query = AffiliateAttribution::query()->active()->forOwner(includeGlobal: true);
+        $query = AffiliateAttribution::query()->forOwner(includeGlobal: true);
+
+        if ($asOf === null) {
+            $query->active();
+        } else {
+            $query->where(static function (Builder $builder) use ($asOf): void {
+                $builder->whereNull('expires_at')->orWhere('expires_at', '>', $asOf);
+            });
+        }
 
         if ($attributionId !== null) {
             $query->whereKey($attributionId);

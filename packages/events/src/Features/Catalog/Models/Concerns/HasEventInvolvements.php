@@ -14,6 +14,6 @@ trait HasEventInvolvements
      */
     public function involvements(): MorphMany
     {
-        return $this->morphMany(EventInvolvement::class, 'involvable');
+        return $this->morphMany(EventInvolvement::class, 'involveable');
     }
 }

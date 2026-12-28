@@ -128,7 +128,9 @@ final class ContactSnapshot extends Model
     protected static function booted(): void
     {
         static::saving(function (ContactSnapshot $snapshot): void {
-            $snapshot->guardSnapshotableOwner();
+            if (! $snapshot->exists || $snapshot->isDirty(['snapshotable_type', 'snapshotable_id'])) {
+                $snapshot->guardSnapshotableOwner();
+            }
         });
 
         static::updating(function (): void {

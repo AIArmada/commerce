@@ -36,8 +36,11 @@ class WebhookRouter
         if ($handlerClass !== null) {
             /** @var WebhookHandler $handler */
             $handler = app($handlerClass);
+            $result = $handler->handle($payload);
 
-            return $handler->handle($payload);
+            if (! $result->isSkipped() || $payload->localPurchaseId !== null) {
+                return $result;
+            }
         }
 
         if (WebhookEventType::fromString($event) === null) {

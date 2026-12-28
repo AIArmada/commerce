@@ -102,6 +102,115 @@ describe('SegmentationService', function (): void {
     });
 
     describe('evaluateCustomer', function (): void {
+        it('automatically updates automatic segment membership when a customer is saved', function (): void {
+            $segment = Segment::create([
+                'name' => 'Automatic Membership ' . uniqid(),
+                'slug' => 'automatic-membership-' . uniqid(),
+                'is_automatic' => true,
+                'conditions' => [
+                    ['field' => 'accepts_marketing', 'operator' => '=', 'value' => true],
+                ],
+            ]);
+
+            $customer = createSegmentationServiceTestCustomer([
+                'first_name' => 'Automatic',
+                'last_name' => 'Member',
+                'email' => 'automatic-member-' . uniqid() . '@example.com',
+                'status' => CustomerStatus::Active,
+                'accepts_marketing' => true,
+            ]);
+
+            expect($customer->fresh()->segments()->whereKey($segment->getKey())->exists())->toBeTrue();
+
+            $customer->forceFill(['accepts_marketing' => false])->save();
+
+            expect($customer->fresh()->segments()->whereKey($segment->getKey())->exists())->toBeFalse();
+        });
+
+        it('does not auto-assign segments when auto_assign is disabled', function (): void {
+            config()->set('customers.features.segments.auto_assign', false);
+
+            $segment = Segment::create([
+                'name' => 'Disabled Auto Membership ' . uniqid(),
+                'slug' => 'disabled-auto-membership-' . uniqid(),
+                'is_automatic' => true,
+                'conditions' => [
+                    ['field' => 'accepts_marketing', 'operator' => '=', 'value' => true],
+                ],
+            ]);
+
+            $customer = createSegmentationServiceTestCustomer([
+                'first_name' => 'Manual',
+                'last_name' => 'Member',
+                'email' => 'manual-member-' . uniqid() . '@example.com',
+                'status' => CustomerStatus::Active,
+                'accepts_marketing' => true,
+            ]);
+
+            expect($customer->fresh()->segments()->whereKey($segment->getKey())->exists())->toBeFalse();
+        });
+
+        it('honors segment condition operators in query and in-memory paths', function (): void {
+            $service = new SegmentationService(
+                new AssignCustomerToSegment,
+                new RemoveCustomerFromSegment,
+                new RebuildAllSegments,
+            );
+
+            $older = createSegmentationServiceTestCustomer([
+                'first_name' => 'Older',
+                'last_name' => 'Customer',
+                'email' => 'older-operator-' . uniqid() . '@example.com',
+                'status' => CustomerStatus::Active,
+                'accepts_marketing' => true,
+                'created_at' => now()->subDays(10),
+            ]);
+            $newer = createSegmentationServiceTestCustomer([
+                'first_name' => 'Newer',
+                'last_name' => 'Customer',
+                'email' => 'newer-operator-' . uniqid() . '@example.com',
+                'status' => CustomerStatus::Active,
+                'accepts_marketing' => true,
+                'created_at' => now()->subDays(3),
+            ]);
+
+            $recent = Segment::create([
+                'name' => 'Recent ' . uniqid(),
+                'slug' => 'recent-' . uniqid(),
+                'is_automatic' => true,
+                'conditions' => [
+                    ['field' => 'created_days_ago', 'operator' => '<=', 'value' => 7],
+                ],
+            ]);
+            $olderThan = Segment::create([
+                'name' => 'Older ' . uniqid(),
+                'slug' => 'older-' . uniqid(),
+                'is_automatic' => true,
+                'conditions' => [
+                    ['field' => 'created_days_ago', 'operator' => '>=', 'value' => 7],
+                ],
+            ]);
+            $notActive = Segment::create([
+                'name' => 'Not Active ' . uniqid(),
+                'slug' => 'not-active-' . uniqid(),
+                'is_automatic' => true,
+                'conditions' => [
+                    ['field' => 'status', 'operator' => '!=', 'value' => 'active'],
+                ],
+            ]);
+
+            expect($service->customerMatchesSegment($newer, $recent))->toBeTrue()
+                ->and($service->customerMatchesSegment($older, $recent))->toBeFalse()
+                ->and($recent->matchingCustomersQuery()->pluck('id')->all())->toContain($newer->id)
+                ->and($recent->matchingCustomersQuery()->pluck('id')->all())->not->toContain($older->id)
+                ->and($service->customerMatchesSegment($older, $olderThan))->toBeTrue()
+                ->and($service->customerMatchesSegment($newer, $olderThan))->toBeFalse()
+                ->and($olderThan->matchingCustomersQuery()->pluck('id')->all())->toContain($older->id)
+                ->and($olderThan->matchingCustomersQuery()->pluck('id')->all())->not->toContain($newer->id)
+                ->and($service->customerMatchesSegment($newer, $notActive))->toBeFalse()
+                ->and($notActive->matchingCustomersQuery()->pluck('id')->all())->not->toContain($newer->id);
+        });
+
         it('evaluates customer for all automatic segments', function (): void {
             Event::fake([CustomerSegmentChanged::class]);
 

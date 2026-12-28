@@ -11,7 +11,6 @@ use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
 use AIArmada\Events\Features\Registrations\Models\EventRegistration;
 use AIArmada\Events\Features\Registrations\States\RegistrationStatus\Pending;
-use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Event as EventFacade;
 
 it('creates individual registration', function (): void {
@@ -92,7 +91,7 @@ it('persists answers supplied for each participant', function (): void {
         ->and($answer?->event_registration_participant_id)->not->toBeNull();
 });
 
-it('rolls back the registration when a child record fails', function (): void {
+it('rejects malformed answers before persisting a registration', function (): void {
     $event = Event::factory()->create();
 
     expect(fn () => app(RegistrationServiceInterface::class)->register([
@@ -102,7 +101,7 @@ it('rolls back the registration when a child record fails', function (): void {
         'source' => 'website',
         'total_participants' => 1,
         'answers' => [[]],
-    ]))->toThrow(QueryException::class);
+    ]))->toThrow(InvalidArgumentException::class, 'field_key');
 
     expect(EventRegistration::query()->where('event_id', $event->id)->exists())->toBeFalse();
 });

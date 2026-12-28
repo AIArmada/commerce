@@ -80,20 +80,24 @@ final class ExemptableEntityQuery
 
         $config = OwnerScopeConfigFactory::forModelClass($class);
 
-        if (! $config->enabled) {
-            return $query;
+        if ($config->enabled) {
+            $owner = OwnerContext::resolveConfigured($config);
+            OwnerContext::assertResolvedOrExplicitGlobal($owner);
+
+            $query = OwnerQuery::applyToEloquentBuilder(
+                $query->withoutGlobalScope(OwnerScope::class),
+                $owner,
+                false,
+                $config->ownerTypeColumn,
+                $config->ownerIdColumn,
+            );
         }
 
-        $owner = OwnerContext::resolveConfigured($config);
-        OwnerContext::assertResolvedOrExplicitGlobal($owner);
+        if (method_exists($class, 'contactMethods')) {
+            $query->with('contactMethods');
+        }
 
-        return OwnerQuery::applyToEloquentBuilder(
-            $query->withoutGlobalScope(OwnerScope::class),
-            $owner,
-            false,
-            $config->ownerTypeColumn,
-            $config->ownerIdColumn,
-        );
+        return $query;
     }
 
     /**
@@ -121,6 +125,10 @@ final class ExemptableEntityQuery
 
         foreach (array_keys(self::classes()) as $class) {
             $constraints[$class] = static fn (Builder $query): Builder => self::scope($query);
+
+            if (method_exists($class, 'contactMethods')) {
+                $relation->morphWith([$class => ['contactMethods']]);
+            }
         }
 
         $relation->constrain($constraints);
@@ -134,7 +142,17 @@ final class ExemptableEntityQuery
                 : (string) ($entity->getAttributes()['full_name'] ?? $entity->getAttributes()['name'] ?? '');
             $email = null;
 
-            if (method_exists($entity, 'contactMethods')) {
+            if ($entity->relationLoaded('contactMethods')) {
+                $email = $entity->getRelation('contactMethods')
+                    ->filter(static fn (Model $method): bool => $method->getAttribute('type') === 'email'
+                        && $method->getAttribute('normalized_value') !== null)
+                    ->sortBy([
+                        ['is_primary', 'desc'],
+                        ['sort_order', 'asc'],
+                    ])
+                    ->first()
+                    ?->getAttribute('normalized_value');
+            } elseif (method_exists($entity, 'contactMethods')) {
                 $email = $entity->contactMethods()
                     ->where('type', 'email')
                     ->whereNotNull('normalized_value')

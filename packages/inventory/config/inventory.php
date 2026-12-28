@@ -21,6 +21,8 @@ $tables = [
     'reorder_suggestions' => $tablePrefix . 'reorder_suggestions',
     'reservations' => $tablePrefix . 'reservations',
     'operations' => $tablePrefix . 'operations',
+    'capacity_pools' => $tablePrefix . 'capacity_pools',
+    'capacity_holds' => $tablePrefix . 'capacity_holds',
 ];
 
 return [

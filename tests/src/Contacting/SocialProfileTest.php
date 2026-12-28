@@ -114,6 +114,38 @@ test('SocialProfile preserves explicitly supplied handle and URL values on later
         ->url->toBe('https://example.com/operator-profile?view=custom');
 });
 
+test('SocialProfile rebuilds the URL when handle or platform changes', function (): void {
+    $customer = Customer::create([
+        'first_name' => 'Rebuild',
+        'last_name' => 'Profile',
+        'email' => 'rebuild-profile-' . uniqid() . '@example.com',
+        'status' => 'active',
+    ]);
+
+    $profile = SocialProfile::query()->create([
+        'socialable_type' => $customer->getMorphClass(),
+        'socialable_id' => $customer->getKey(),
+        'platform' => 'instagram',
+        'purpose' => 'general',
+        'handle' => 'alice',
+    ]);
+
+    expect($profile->fresh()?->url)->toBe('https://www.instagram.com/alice')
+        ->and($profile->fresh()?->normalized_url)->toBe('https://www.instagram.com/alice');
+
+    $profile->handle = 'bob';
+    $profile->save();
+
+    expect($profile->fresh()?->url)->toBe('https://www.instagram.com/bob')
+        ->and($profile->fresh()?->normalized_url)->toBe('https://www.instagram.com/bob');
+
+    $profile->platform = 'facebook';
+    $profile->save();
+
+    expect($profile->fresh()?->url)->toBe('https://www.facebook.com/bob')
+        ->and($profile->fresh()?->normalized_url)->toBe('https://www.facebook.com/bob');
+});
+
 test('SocialProfile uses public defaults and filters invalid primary profiles', function (): void {
     $customer = Customer::create([
         'first_name' => 'Visibility',

@@ -72,6 +72,48 @@ it('stores actual sequential discounts for stacked promotions', function (): voi
         ]);
 });
 
+it('does not combine non-stackable promotions with stackable promotions', function (): void {
+    $session = new CheckoutSession;
+    $session->id = 'session-promotions-exclusive';
+    $session->subtotal = 10000;
+    $session->grand_total = 10000;
+    $session->currency = 'MYR';
+    $session->billing_data = [];
+    $session->cart_snapshot = ['items' => []];
+
+    $stackable = Promotion::query()->create([
+        'name' => 'Stackable 500',
+        'type' => PromotionType::Fixed,
+        'discount_value' => 500,
+        'priority' => 20,
+        'is_stackable' => true,
+        'is_active' => true,
+    ]);
+    $exclusive = Promotion::query()->create([
+        'name' => 'Exclusive 50',
+        'type' => PromotionType::Percentage,
+        'discount_value' => 50,
+        'priority' => 10,
+        'is_stackable' => false,
+        'is_active' => true,
+    ]);
+
+    foreach ([
+        [[$stackable, $exclusive], 500, $stackable->id],
+        [[$exclusive, $stackable], 5000, $exclusive->id],
+    ] as [$promotions, $expectedDiscount, $expectedPromotionId]) {
+        $service = mock(PromotionServiceInterface::class);
+        $service->shouldReceive('getApplicablePromotions')->once()->andReturn(collect($promotions));
+        app()->instance(PromotionServiceInterface::class, $service);
+
+        $result = (new PromotionsAdapter)->applyEligiblePromotions($session);
+
+        expect($result['discount'])->toBe($expectedDiscount)
+            ->and($result['applied'])->toHaveCount(1)
+            ->and($result['applied'][0]['promotion_id'])->toBe($expectedPromotionId);
+    }
+});
+
 it('does not resolve a code promotion when the code belongs to a valid voucher', function (): void {
     $session = new CheckoutSession;
     $session->id = 'session-promotions-voucher-code';

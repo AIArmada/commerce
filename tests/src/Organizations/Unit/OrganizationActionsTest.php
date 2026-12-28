@@ -14,6 +14,7 @@ use AIArmada\Organizations\Actions\MakeOrganizationPrivateAction;
 use AIArmada\Organizations\Actions\MakeOrganizationPublicAction;
 use AIArmada\Organizations\Actions\RestoreOrganizationAction;
 use AIArmada\Organizations\Actions\TransferOrganizationOwnershipAction;
+use AIArmada\Organizations\Actions\UpdateOrganizationAction;
 use AIArmada\Organizations\Enums\OrganizationStatus;
 use AIArmada\Organizations\Enums\OrganizationVisibility;
 use AIArmada\Organizations\Http\Middleware\CurrentOrganizationMiddleware;
@@ -23,6 +24,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 uses(OrganizationsTestCase::class);
 
@@ -220,4 +222,33 @@ it('propagates non-slug unique constraint violations without retrying organizati
     expect($caught)->toBeInstanceOf(UniqueConstraintViolationException::class)
         ->and($caught?->index)->toBe($existing->getTable() . '_pkey')
         ->and($attempts)->toBe(1);
+});
+
+it('reports a concurrent slug update collision as a validation failure', function (): void {
+    $creator = User::factory()->create();
+    $organization = CreateOrganizationAction::make()->handle($creator, ['name' => 'Race Update Circle']);
+    $competitor = CreateOrganizationAction::make()->handle($creator, ['name' => 'Competing Update Circle']);
+    $event = 'eloquent.updating: ' . Organization::class;
+    $dispatcher = Organization::getEventDispatcher();
+    $injected = false;
+
+    Organization::updating(function (Organization $record) use (&$injected, $competitor, $organization): void {
+        if ($injected || ! $record->is($organization)) {
+            return;
+        }
+
+        $injected = true;
+        DB::table($record->getTable())->where('id', $competitor->getKey())->update(['slug' => $record->slug]);
+    });
+
+    try {
+        expect(fn () => app(UpdateOrganizationAction::class)->handle($organization, $creator, ['slug' => 'Contested Slug']))
+            ->toThrow(ValidationException::class, 'The organization slug has already been taken.');
+    } finally {
+        $dispatcher?->forget($event);
+    }
+
+    expect($injected)->toBeTrue()
+        ->and($organization->fresh()->slug)->toBe('race-update-circle')
+        ->and($competitor->fresh()->slug)->toBe('competing-update-circle');
 });

@@ -6,6 +6,7 @@ namespace AIArmada\Communications\Features\Delivery\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Communications\Contracts\CommunicationAuditRecorder;
+use AIArmada\Communications\Contracts\CommunicationStatusRecalculator;
 use AIArmada\Communications\Features\Delivery\Api\WebhookReplay;
 use AIArmada\Communications\Features\Delivery\Models\CommunicationDelivery;
 use AIArmada\Communications\Features\Delivery\Models\CommunicationEvent;
@@ -19,6 +20,7 @@ final readonly class ReplayWebhookEvent implements WebhookReplay
 {
     public function __construct(
         private CommunicationAuditRecorder $auditRecorder,
+        private CommunicationStatusRecalculator $recalculator,
     ) {}
 
     public function count(bool $force, ?string $provider, ?string $communicationId, ?string $deliveryId): int
@@ -126,7 +128,9 @@ final readonly class ReplayWebhookEvent implements WebhookReplay
                 }
 
                 $target = ApplyProviderEventAction::EVENT_STATUS_MAP[$event->event];
-                app(TransitionDeliveryAction::class)->applyProviderStatus($delivery, $target);
+                if (app(TransitionDeliveryAction::class)->applyProviderStatus($delivery, $target)) {
+                    $this->recalculator->handle((string) $communication->id);
+                }
 
                 $this->auditRecorder->recordWebhookReplay(
                     communicationId: $delivery->communication_id,

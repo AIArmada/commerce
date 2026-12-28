@@ -40,6 +40,12 @@ final readonly class ReleaseInventoryOnCartClear
         if ($cartId !== null) {
             $this->allocationService->releaseAllForCart($cartId);
         }
+
+        $cartReference = $this->getCartReference($event);
+
+        if ($cartReference !== null) {
+            $this->allocationService->releaseAllForCartReference($cartReference);
+        }
     }
 
     /**
@@ -67,7 +73,47 @@ final readonly class ReleaseInventoryOnCartClear
             }
 
             if (method_exists($cart, 'getIdentifier') && method_exists($cart, 'instance')) {
-                return sprintf('%s_%s', $cart->getIdentifier(), $cart->instance());
+                $identifier = $cart->getIdentifier();
+                $instance = $cart->instance();
+
+                if (is_string($identifier) && $identifier !== '') {
+                    return CartReservationIdentity::referenceFor(
+                        $identifier,
+                        is_string($instance) && $instance !== '' ? $instance : 'default',
+                    );
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private function getCartReference(object $event): ?string
+    {
+        $identifier = $event->identifier ?? null;
+        $instance = $event->instance ?? null;
+
+        if (is_string($identifier) && $identifier !== '') {
+            $instanceName = is_string($instance) && $instance !== '' ? $instance : 'default';
+
+            return CartReservationIdentity::referenceFor($identifier, $instanceName);
+        }
+
+        $cart = $event->cart ?? null;
+
+        if ($cart instanceof Cart) {
+            return CartReservationIdentity::referenceFromCart($cart);
+        }
+
+        if (is_object($cart) && method_exists($cart, 'getIdentifier') && method_exists($cart, 'instance')) {
+            $identifier = $cart->getIdentifier();
+            $instance = $cart->instance();
+
+            if (is_string($identifier) && $identifier !== '') {
+                return CartReservationIdentity::referenceFor(
+                    $identifier,
+                    is_string($instance) && $instance !== '' ? $instance : 'default',
+                );
             }
         }
 

@@ -12,6 +12,7 @@ use AIArmada\Addressing\Support\RequestCache;
 use AIArmada\Addressing\Support\SchemaTableCache;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 final readonly class NormalizeAddressDataAction implements AddressNormalizer
@@ -58,6 +59,7 @@ final readonly class NormalizeAddressDataAction implements AddressNormalizer
             countryId: $countryId,
             stateId: $stateId,
             cityId: $this->modelKey($city) ?? $address->cityId,
+            areaAssignments: $address->areaAssignments,
         );
     }
 
@@ -208,6 +210,14 @@ final readonly class NormalizeAddressDataAction implements AddressNormalizer
             throw new InvalidArgumentException(sprintf(
                 'The address %s reference cannot be resolved because its table is unavailable.',
                 $field,
+            ));
+        }
+
+        if (! Str::isUuid($id)) {
+            throw new InvalidArgumentException(sprintf(
+                'The address %s reference [%s] could not be found.',
+                $field,
+                $id,
             ));
         }
 

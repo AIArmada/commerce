@@ -23,6 +23,11 @@ use AIArmada\Chip\Services\ChipCollectService;
 use AIArmada\Chip\Services\ChipSendService;
 use AIArmada\Chip\Services\WebhookEventDispatcher;
 use AIArmada\Chip\Services\WebhookService;
+use AIArmada\Chip\Webhooks\Handlers\PaymentFailedHandler;
+use AIArmada\Chip\Webhooks\Handlers\PurchaseCancelledHandler;
+use AIArmada\Chip\Webhooks\Handlers\PurchasePaidHandler;
+use AIArmada\Chip\Webhooks\Handlers\PurchaseRefundedHandler;
+use AIArmada\Chip\Webhooks\WebhookRouter;
 use AIArmada\CommerceSupport\Contracts\Payment\PaymentGatewayInterface;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Contracts\Cache\Repository as CacheRepository;
@@ -220,6 +225,13 @@ final class ChipServiceProvider extends PackageServiceProvider
     protected function registerSupport(): void
     {
         $this->app->singleton(WebhookOwnerBatchRunner::class);
+        $this->app->singleton(WebhookRouter::class, static function (): WebhookRouter {
+            return (new WebhookRouter)
+                ->registerHandler('purchase.paid', PurchasePaidHandler::class)
+                ->registerHandler('purchase.cancelled', PurchaseCancelledHandler::class)
+                ->registerHandler('purchase.payment_failure', PaymentFailedHandler::class)
+                ->registerHandler('payment.refunded', PurchaseRefundedHandler::class);
+        });
     }
 
     protected function registerClients(): void
@@ -248,11 +260,8 @@ final class ChipServiceProvider extends PackageServiceProvider
                 $apiKey,
                 $brandId,
                 (string) $baseUrl,
-                config('chip.http.timeout', 30),
-                config('chip.http.retry', [
-                    'attempts' => 3,
-                    'delay' => 1000,
-                ])
+                (int) config('chip.http.timeout', 30),
+                $this->resolveHttpRetryConfig(),
             );
         });
 
@@ -267,11 +276,8 @@ final class ChipServiceProvider extends PackageServiceProvider
                 apiSecret: $apiSecret,
                 environment: $environment,
                 baseUrl: $this->resolveSendBaseUrl($environment),
-                timeout: config('chip.http.timeout', 30),
-                retryConfig: config('chip.http.retry', [
-                    'attempts' => 3,
-                    'delay' => 1000,
-                ])
+                timeout: (int) config('chip.http.timeout', 30),
+                retryConfig: $this->resolveHttpRetryConfig(),
             );
         });
 
@@ -291,6 +297,20 @@ final class ChipServiceProvider extends PackageServiceProvider
         }
 
         return (string) $baseUrls[$environment];
+    }
+
+    /**
+     * @return array{attempts: int, delay: int}
+     */
+    private function resolveHttpRetryConfig(): array
+    {
+        $retry = config('chip.http.retry', []);
+        $retry = is_array($retry) ? $retry : [];
+
+        return [
+            'attempts' => max(1, (int) ($retry['attempts'] ?? 3)),
+            'delay' => max(0, (int) ($retry['delay'] ?? 1000)),
+        ];
     }
 
     protected function registerGateway(): void

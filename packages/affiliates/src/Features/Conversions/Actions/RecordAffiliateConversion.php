@@ -53,6 +53,7 @@ use Illuminate\Support\Str;
 use Illuminate\Support\Stringable;
 use InvalidArgumentException;
 use LogicException;
+use RuntimeException;
 
 final readonly class RecordAffiliateConversion implements CartConversionRecording
 {
@@ -173,8 +174,12 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
         $frozen = $frozenAttributionId !== null && $cart !== null
             ? $this->attributions->frozen($frozenAttributionId, spl_object_id($connection))
             : null;
+        $explicitNamespace = is_string($explicit) && $frozen === null
+            ? $this->explicitIdempotencyNamespace($cart, $payload, spl_object_id($connection))
+            : null;
         $identity = match (true) {
             $frozen !== null && is_string($explicit) => ['frozen-explicit', $frozen->affiliateId, mb_trim($explicit)],
+            is_string($explicit) && $explicitNamespace !== null => ['explicit', $explicitNamespace, mb_trim($explicit)],
             is_string($explicit) => ['explicit', mb_trim($explicit)],
             $nativeOrderId !== null => ['native-order', $nativeOrderId, $this->normalizeConversionType($payload['conversion_type'] ?? null), $this->normalizeEventType($payload['event_type'] ?? null)],
             is_string($externalReference) && mb_trim($externalReference) !== '' => ['reference', $externalReference, $this->normalizeConversionType($payload['conversion_type'] ?? null), $this->normalizeEventType($payload['event_type'] ?? null)],
@@ -287,7 +292,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
                 return null;
             }
         } else {
-            $attribution = $this->resolveAttribution($cart, $payload);
+            $attribution = $this->resolveAttribution($cart, $payload, $occurredAt);
         }
 
         $affiliate = $this->resolveAffiliate($payload, $attribution);
@@ -996,7 +1001,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
     private function persistConversionLines(AffiliateConversion $conversion, array $lineCalculation, array $portionLineCommissions, array $portionLineBasis): void
     {
         foreach ($lineCalculation['lines'] as $line) {
-            (new AffiliateConversionLine)->forceFill([
+            $lineModel = (new AffiliateConversionLine)->forceFill([
                 'conversion_id' => (string) $conversion->getKey(),
                 'order_line_key' => (string) $line['key'],
                 'sku' => $line['sku'],
@@ -1014,7 +1019,11 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
                 'exclusion_reason' => $line['exclusion_reason'],
                 'net_revenue_minor' => $line['net_revenue_minor'],
                 'margin_minor' => $line['margin_minor'],
-            ])->save();
+            ]);
+
+            if (! $lineModel->save()) {
+                throw new RuntimeException('Affiliate conversion line persistence was cancelled.');
+            }
         }
     }
 
@@ -1336,7 +1345,7 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
     }
 
     /** @param array<string, mixed> $payload */
-    private function resolveAttribution(?Cart $cart, array $payload): ?AttributionConversionRecord
+    private function resolveAttribution(?Cart $cart, array $payload, ?CarbonImmutable $occurredAt = null): ?AttributionConversionRecord
     {
         $attributionId = $payload['affiliate_attribution_id'] ?? null;
 
@@ -1355,7 +1364,58 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
             $cartIdentifier,
             $cart?->instance() ?? 'default',
             spl_object_id((new AffiliateConversion)->getConnection()),
+            $occurredAt,
         );
+    }
+
+    /** @param array<string, mixed> $payload */
+    private function explicitIdempotencyNamespace(?Cart $cart, array $payload, int $connectionIdentity): string
+    {
+        $affiliateId = $payload['affiliate_id'] ?? null;
+
+        if (is_string($affiliateId) && mb_trim($affiliateId) !== '') {
+            return 'id:' . mb_trim($affiliateId);
+        }
+
+        $affiliateCode = $payload['affiliate_code'] ?? null;
+
+        if (is_string($affiliateCode) && mb_trim($affiliateCode) !== '') {
+            return 'code:' . mb_trim($affiliateCode);
+        }
+
+        $attributionId = $payload['affiliate_attribution_id'] ?? null;
+
+        if (is_string($attributionId) && Str::isUuid($attributionId)) {
+            $record = $this->attributions->forConversion($attributionId, $connectionIdentity);
+
+            if ($record !== null) {
+                return 'affiliate:' . $record->affiliateId;
+            }
+
+            return 'attribution:' . $attributionId;
+        }
+
+        $cartIdentifier = $cart?->getIdentifier();
+
+        if ($cartIdentifier !== null && $cartIdentifier !== '') {
+            $attribution = $this->attributions->active(
+                null,
+                $cartIdentifier,
+                $cart->instance(),
+                $connectionIdentity,
+                $this->resolveOccurredAt($payload),
+            );
+
+            if ($attribution !== null) {
+                return 'affiliate:' . $attribution->affiliateId;
+            }
+        }
+
+        $customerId = $payload['customer_id'] ?? null;
+
+        return is_string($customerId) && mb_trim($customerId) !== ''
+            ? 'customer:' . mb_trim($customerId)
+            : 'unresolved';
     }
 
     /** @param array<string, mixed> $payload */

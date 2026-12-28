@@ -22,12 +22,12 @@ use RuntimeException;
 
 final readonly class ProgramReferenceQuery implements ProgramReferenceReader
 {
-    public function commissionTerms(string $id, int $connectionIdentity, ?CarbonImmutable $at = null): ProgramCommissionTerms
+    public function commissionTerms(string $id, int $connectionIdentity, ?CarbonImmutable $at = null, bool $lock = true): ProgramCommissionTerms
     {
         $connection = (new AffiliateProgram)->getConnection();
         $this->assertSharedConnection($connectionIdentity);
 
-        if ($connection->transactionLevel() < 1) {
+        if ($lock && $connection->transactionLevel() < 1) {
             throw new LogicException('Commission terms require an active database transaction.');
         }
 
@@ -35,7 +35,9 @@ final readonly class ProgramReferenceQuery implements ProgramReferenceReader
             throw (new ModelNotFoundException)->setModel(AffiliateProgram::class, [$id]);
         }
 
-        $program = AffiliateProgram::query()->sharedLock()->findOrFail($id);
+        $program = AffiliateProgram::query()
+            ->when($lock, static fn ($query) => $query->sharedLock())
+            ->findOrFail($id);
 
         return $this->projectTerms($program, $at ?? CarbonImmutable::now());
     }

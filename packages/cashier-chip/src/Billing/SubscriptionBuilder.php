@@ -9,6 +9,7 @@ use AIArmada\CashierChip\Concerns\HandlesPaymentFailures;
 use AIArmada\CashierChip\Concerns\InteractsWithPaymentBehavior;
 use AIArmada\CashierChip\Concerns\Prorates;
 use AIArmada\CashierChip\Data\BillingCycle;
+use AIArmada\CashierChip\Features\Subscriptions\Actions\ProvisionCheckoutSubscription;
 use AIArmada\CashierChip\Features\Subscriptions\Api\CreateSubscription;
 use AIArmada\CashierChip\Features\Subscriptions\Api\SubscriptionDraft;
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
@@ -20,6 +21,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Traits\Conditionable;
 use InvalidArgumentException;
+use Throwable;
 
 class SubscriptionBuilder
 {
@@ -340,6 +342,18 @@ class SubscriptionBuilder
         $amount = $this->calculateTotalAmount();
 
         $couponId = $this->couponId ?? $this->promotionCodeId;
+        $couponDiscount = 0;
+        $couponDuration = null;
+
+        if ($couponId !== null && $couponId !== '') {
+            $this->validateCouponForCheckout($couponId);
+            $coupon = $this->retrieveCoupon($couponId);
+
+            if ($coupon !== null) {
+                $couponDiscount = $coupon->calculateDiscount($amount);
+                $couponDuration = $coupon->duration();
+            }
+        }
 
         if (isset($sessionOptions['products'])) {
             throw new InvalidArgumentException('Subscription checkout products must be defined by subscription prices.');
@@ -348,8 +362,25 @@ class SubscriptionBuilder
         $sessionMetadata = is_array($sessionOptions['metadata'] ?? null) ? $sessionOptions['metadata'] : [];
         unset($sessionOptions['metadata'], $sessionOptions['recurring'], $sessionOptions['products']);
 
+        $trialEndsAt = ! $this->skipTrial && $this->trialExpires !== null
+            ? CarbonImmutable::instance($this->trialExpires)
+            : null;
+
+        $cycle = new BillingCycle($this->billingInterval, $this->billingIntervalCount);
+        $subscription = app(ProvisionCheckoutSubscription::class)->handle(
+            billable: $this->owner,
+            type: $this->type,
+            items: $this->items,
+            cycle: $cycle,
+            trialEndsAt: $trialEndsAt,
+            couponId: $couponId,
+            couponDiscount: $couponDiscount,
+            couponDuration: $couponDuration,
+        );
+
         $metadata = array_merge($this->metadata, $sessionMetadata, [
             'subscription_type' => $this->type,
+            'subscription_id' => (string) $subscription->getKey(),
             'billing_interval' => $this->billingInterval,
             'billing_interval_count' => $this->billingIntervalCount,
             'items' => json_encode($this->items),
@@ -357,8 +388,8 @@ class SubscriptionBuilder
 
         unset($metadata['trial_ends_at'], $metadata['coupon_id'], $metadata['coupon_discount']);
 
-        if (! $this->skipTrial && $this->trialExpires) {
-            $metadata['trial_ends_at'] = $this->trialExpires->toIso8601String();
+        if ($trialEndsAt !== null) {
+            $metadata['trial_ends_at'] = $trialEndsAt->toIso8601String();
         }
 
         if ($couponId) {
@@ -381,12 +412,22 @@ class SubscriptionBuilder
             $checkout->allowPromotionCodes();
         }
 
-        return $checkout->create(
-            $amount,
-            array_merge([
-                'reference' => "Subscription: {$this->type}",
-            ], $sessionOptions)
-        );
+        try {
+            $created = $checkout->create(
+                $amount,
+                array_merge([
+                    'reference' => "Subscription: {$this->type}",
+                ], $sessionOptions)
+            );
+        } catch (Throwable $exception) {
+            $subscription->delete();
+
+            throw $exception;
+        }
+
+        $subscription->forceFill(['chip_id' => $created->id()])->save();
+
+        return $created;
     }
 
     /** @return array<array-key, array<string, mixed>> */

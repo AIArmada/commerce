@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Vouchers\Features\Lifecycle\Actions;
 
 use AIArmada\CommerceSupport\Data\RecordReference;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Vouchers\Data\VoucherUsageData;
 use AIArmada\Vouchers\Events\VoucherUsageRecorded;
 use AIArmada\Vouchers\Exceptions\InvalidVoucherException;
@@ -183,10 +184,18 @@ final class RecordVoucherUsage implements VoucherUsageRecorder
             if ($lockedVoucher->usage_limit !== null) {
                 $newUsageCount = $currentUses + 1;
                 if ($newUsageCount >= $lockedVoucher->usage_limit) {
-                    $lockedVoucher->status->transitionTo(Depleted::class);
+                    $transition = static function () use ($lockedVoucher): void {
+                        $lockedVoucher->status->transitionTo(Depleted::class);
 
-                    if ($lockedVoucher->getRawOriginal('status') !== Depleted::getMorphClass()) {
-                        throw new RuntimeException('Voucher status transition was cancelled.');
+                        if ($lockedVoucher->getRawOriginal('status') !== Depleted::getMorphClass()) {
+                            throw new RuntimeException('Voucher status transition was cancelled.');
+                        }
+                    };
+
+                    if (VoucherModel::ownerScopeConfig()->enabled && $lockedVoucher->isGlobal()) {
+                        OwnerContext::withOwner(null, $transition);
+                    } else {
+                        $transition();
                     }
                 }
             }

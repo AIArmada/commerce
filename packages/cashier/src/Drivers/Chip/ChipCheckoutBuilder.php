@@ -93,6 +93,30 @@ class ChipCheckoutBuilder implements DynamicCheckoutBuilderContract
         return $this;
     }
 
+    public function discount(int $discountInCents): static
+    {
+        $remaining = max(0, $discountInCents);
+
+        foreach ($this->products as $index => $product) {
+            if ($remaining === 0) {
+                break;
+            }
+
+            $lineGross = max(0, (int) $product['price'] * max(1, (int) $product['quantity']));
+            $currentDiscount = max(0, (int) ($product['discount'] ?? 0));
+            $applied = min($remaining, max(0, $lineGross - $currentDiscount));
+
+            if ($applied === 0) {
+                continue;
+            }
+
+            $this->products[$index]['discount'] = $currentDiscount + $applied;
+            $remaining -= $applied;
+        }
+
+        return $this;
+    }
+
     /**
      * Add multiple prices/products to the checkout.
      *

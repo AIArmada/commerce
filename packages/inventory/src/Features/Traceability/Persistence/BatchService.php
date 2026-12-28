@@ -86,7 +86,8 @@ final readonly class BatchService
         ?string $lotNumber = null,
         ?int $unitCostMinor = null,
         ?string $supplierId = null,
-        ?string $purchaseOrderNumber = null
+        ?string $purchaseOrderNumber = null,
+        ?string $currency = null
     ): InventoryBatch {
         $batchNumber = mb_trim($batchNumber);
 
@@ -116,7 +117,8 @@ final readonly class BatchService
             $lotNumber,
             $unitCostMinor,
             $supplierId,
-            $purchaseOrderNumber
+            $purchaseOrderNumber,
+            $currency
         ): InventoryBatch {
             $this->assertOwnedLocation($locationId);
 
@@ -134,6 +136,7 @@ final readonly class BatchService
                 'expires_at' => $expiresAt,
                 'status' => BatchStatus::Active->value,
                 'unit_cost_minor' => $unitCostMinor,
+                'currency' => $currency ?? (string) config('inventory.defaults.currency', 'MYR'),
                 'supplier_id' => $supplierId,
                 'purchase_order_number' => $purchaseOrderNumber,
             ]);
@@ -322,6 +325,7 @@ final readonly class BatchService
                 'unit_cost_minor' => $batch->unit_cost_minor,
                 'currency' => $batch->currency,
                 'supplier_id' => $batch->supplier_id,
+                'purchase_order_number' => $batch->purchase_order_number,
                 'metadata' => [
                     'split_from' => $batch->batch_number,
                     'split_at' => CarbonImmutable::now()->toIso8601String(),
@@ -373,6 +377,10 @@ final readonly class BatchService
                 throw new InvalidArgumentException('All batches must be for the same item and location');
             }
 
+            if ($batches->pluck('currency')->unique()->count() > 1) {
+                throw new InvalidArgumentException('All batches must use the same currency to merge');
+            }
+
             foreach ($batches as $batch) {
                 if ($batch->quantity_reserved > 0 || $batch->hasTraceabilityReferences()) {
                     throw new InvalidArgumentException('Cannot merge batches with reservations or existing traceability references');
@@ -386,18 +394,41 @@ final readonly class BatchService
             $firstBatch = $batches->firstOrFail();
             $totalQuantity = $batches->sum('quantity_on_hand');
             $earliestExpiry = $batches->whereNotNull('expires_at')->min('expires_at');
+            $earliestManufactured = $batches->whereNotNull('manufactured_at')->min('manufactured_at');
+            $totalCostedQuantity = 0;
+            $totalCostedValue = 0;
+
+            foreach ($batches as $batch) {
+                if ($batch->unit_cost_minor === null) {
+                    continue;
+                }
+
+                $batchQuantity = (int) $batch->quantity_on_hand;
+                $totalCostedQuantity += $batchQuantity;
+                $totalCostedValue += $batchQuantity * (int) $batch->unit_cost_minor;
+            }
+
+            $unitCostMinor = $totalCostedQuantity > 0
+                ? (int) round($totalCostedValue / $totalCostedQuantity)
+                : null;
 
             $mergedBatch = new InventoryBatch([
                 'inventoryable_type' => $firstBatch->inventoryable_type,
                 'inventoryable_id' => $firstBatch->inventoryable_id,
                 'batch_number' => $newBatchNumber,
+                'lot_number' => $batches->pluck('lot_number')->unique()->count() === 1 ? $firstBatch->lot_number : null,
                 'location_id' => $firstBatch->location_id,
                 'quantity_received' => $totalQuantity,
                 'quantity_on_hand' => $totalQuantity,
                 'quantity_reserved' => 0,
+                'manufactured_at' => $earliestManufactured,
                 'received_at' => CarbonImmutable::now(),
                 'expires_at' => $earliestExpiry,
                 'status' => BatchStatus::Active->value,
+                'unit_cost_minor' => $unitCostMinor,
+                'currency' => $firstBatch->currency,
+                'supplier_id' => $batches->pluck('supplier_id')->unique()->count() === 1 ? $firstBatch->supplier_id : null,
+                'purchase_order_number' => $batches->pluck('purchase_order_number')->unique()->count() === 1 ? $firstBatch->purchase_order_number : null,
                 'metadata' => [
                     'merged_from' => $batches->pluck('batch_number')->toArray(),
                     'merged_at' => CarbonImmutable::now()->toIso8601String(),
@@ -409,6 +440,13 @@ final readonly class BatchService
             }
 
             foreach ($batches as $batch) {
+                if (! $batch->update([
+                    'quantity_on_hand' => 0,
+                    'quantity_received' => 0,
+                ])) {
+                    throw new RuntimeException('Batch merge quantity update was cancelled.');
+                }
+
                 if (! $batch->delete()) {
                     throw new InvalidArgumentException('Cannot remove a referenced source batch');
                 }

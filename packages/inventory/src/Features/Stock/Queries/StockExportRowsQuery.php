@@ -10,6 +10,7 @@ use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\Features\Stock\Models\InventoryMovement;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use InvalidArgumentException;
 
 final readonly class StockExportRowsQuery implements StockExportRows
@@ -74,8 +75,7 @@ final readonly class StockExportRowsQuery implements StockExportRows
     {
         $query = InventoryMovement::query()
             ->with(['fromLocation:id,name', 'toLocation:id,name'])
-            ->whereBetween('occurred_at', [$startDate, $endDate])
-            ->orderBy('occurred_at', 'desc');
+            ->whereBetween('occurred_at', [$startDate, $endDate]);
 
         if (InventoryOwnerScope::isEnabled()) {
             InventoryOwnerScope::applyToMovementQuery($query);
@@ -96,27 +96,62 @@ final readonly class StockExportRowsQuery implements StockExportRows
                 }
             }
 
-            $query->where(function ($q) use ($locationId): void {
+            $query->where(function (Builder $q) use ($locationId): void {
                 $q->where('from_location_id', $locationId)
                     ->orWhere('to_location_id', $locationId);
             });
         }
 
-        foreach ($query->orderBy('id')->lazy(500) as $movement) {
-            yield [
-                $movement->id,
-                $movement->type,
-                $movement->inventoryable_type,
-                $movement->inventoryable_id,
-                $movement->fromLocation->name ?? '-',
-                $movement->toLocation->name ?? '-',
-                $movement->quantity,
-                $movement->reason,
-                $movement->reference,
-                $movement->note,
-                $movement->occurred_at->format('Y-m-d H:i:s'),
-                $movement->created_at->format('Y-m-d H:i:s'),
-            ];
+        $lastOccurredAt = null;
+        $lastId = null;
+
+        while (true) {
+            $page = (clone $query);
+
+            if ($lastId !== null) {
+                $page->where(function (Builder $q) use ($lastOccurredAt, $lastId): void {
+                    $q->where('occurred_at', '<', $lastOccurredAt)
+                        ->orWhere(function (Builder $tie) use ($lastOccurredAt, $lastId): void {
+                            $tie->where('occurred_at', '=', $lastOccurredAt)
+                                ->where('id', '>', $lastId);
+                        });
+                });
+            }
+
+            $batch = $page->orderBy('occurred_at', 'desc')
+                ->orderBy('id')
+                ->limit(500)
+                ->get();
+
+            foreach ($batch as $movement) {
+                yield [
+                    $movement->id,
+                    $movement->type,
+                    $movement->inventoryable_type,
+                    $movement->inventoryable_id,
+                    $movement->fromLocation->name ?? '-',
+                    $movement->toLocation->name ?? '-',
+                    $movement->quantity,
+                    $movement->reason,
+                    $movement->reference,
+                    $movement->note,
+                    $movement->occurred_at->format('Y-m-d H:i:s'),
+                    $movement->created_at->format('Y-m-d H:i:s'),
+                ];
+            }
+
+            if ($batch->count() < 500) {
+                return;
+            }
+
+            $last = $batch->last();
+
+            if (! $last instanceof InventoryMovement) {
+                return;
+            }
+
+            $lastOccurredAt = $last->occurred_at;
+            $lastId = $last->id;
         }
     }
 }

@@ -14,7 +14,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -78,8 +77,9 @@ final readonly class DefaultEventApprovalWorkflow implements EventApprovalWorkfl
             throw new InvalidArgumentException('A valid approval request ID is required.');
         }
 
-        DB::transaction(function () use ($requestId, $actor, $operation): void {
-            $requestClass = ModelResolver::approvalRequestClass();
+        $requestClass = ModelResolver::approvalRequestClass();
+
+        (new $requestClass)->getConnection()->transaction(function () use ($requestId, $actor, $operation, $requestClass): void {
             $request = $requestClass::query()->whereKey($requestId)->lockForUpdate()->firstOrFail();
 
             if (! $request instanceof EventApprovalRequest || $request->status !== 'pending') {

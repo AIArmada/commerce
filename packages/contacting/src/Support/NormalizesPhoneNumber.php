@@ -46,24 +46,24 @@ final class NormalizesPhoneNumber
         ];
     }
 
-    private function normalizePhoneNumber(string $phone, ?string $countryCode): string
+    private function normalizePhoneNumber(string $phone, ?string $countryCode): ?string
     {
         $phone = preg_replace('/[^\d+]/u', '', $phone) ?? $phone;
 
         if ($phone === '') {
-            return '';
+            return null;
         }
 
         if (str_starts_with($phone, '+')) {
             $digits = preg_replace('/\D+/u', '', mb_substr($phone, 1)) ?? mb_substr($phone, 1);
 
-            return $digits === '' ? '' : '+' . $digits;
+            return $digits === '' ? null : '+' . $digits;
         }
 
         $digits = preg_replace('/\D+/u', '', $phone) ?? $phone;
 
         if ($digits === '') {
-            return '';
+            return null;
         }
 
         $callingCode = $this->countryCallingCode($countryCode);
@@ -75,7 +75,7 @@ final class NormalizesPhoneNumber
         $nationalNumber = mb_ltrim($digits, '0');
 
         if ($nationalNumber === '') {
-            return '';
+            return null;
         }
 
         if (str_starts_with($nationalNumber, $callingCode)) {

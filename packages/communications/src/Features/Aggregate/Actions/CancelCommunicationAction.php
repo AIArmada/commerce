@@ -35,10 +35,21 @@ final class CancelCommunicationAction implements CommunicationCancellation
         }
 
         if ($communication->status === CommunicationStatus::Cancelled) {
+            if ($communication->cancelled_at !== null) {
+                return;
+            }
+
+            $communication->cancelled_at = CarbonImmutable::now();
+
+            if (! $communication->save()) {
+                throw new RuntimeException('Communication cancellation restoration was cancelled.');
+            }
+
             return;
         }
 
         $communication->status = CommunicationStatus::Cancelled;
+        $communication->cancelled_at ??= CarbonImmutable::now();
 
         if (! $communication->save()) {
             throw new RuntimeException('Communication cancellation restoration was cancelled.');
@@ -56,7 +67,7 @@ final class CancelCommunicationAction implements CommunicationCancellation
                 OwnerWriteGuard::findOrFailForOwner(Communication::class, $communicationId);
             }
 
-            if ($communication->cancelled_at !== null) {
+            if ($communication->cancelled_at !== null || $communication->status === CommunicationStatus::Cancelled) {
                 return [$communication, false];
             }
 

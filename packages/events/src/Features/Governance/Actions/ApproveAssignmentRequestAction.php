@@ -9,7 +9,6 @@ use AIArmada\Events\Features\Governance\Models\EventManagementAssignment;
 use AIArmada\Events\Features\Governance\Models\EventManagementAssignmentRequest;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 final class ApproveAssignmentRequestAction
@@ -17,6 +16,7 @@ final class ApproveAssignmentRequestAction
     public function __construct(
         private readonly string $defaultRole = 'manager',
         private readonly ?SyncManagementAssignmentToAuthzAction $sync = null,
+        private readonly ?AuthorizeAssignmentRequestReviewAction $authorization = null,
     ) {}
 
     public function handle(
@@ -25,7 +25,7 @@ final class ApproveAssignmentRequestAction
         ?string $role = null,
         ?string $reviewerNote = null,
     ): EventManagementAssignment {
-        return DB::transaction(function () use ($request, $reviewer, $role, $reviewerNote): EventManagementAssignment {
+        return (new EventManagementAssignmentRequest)->getConnection()->transaction(function () use ($request, $reviewer, $role, $reviewerNote): EventManagementAssignment {
             $locked = EventManagementAssignmentRequest::query()
                 ->whereKey($request->getKey())
                 ->lockForUpdate()
@@ -45,6 +45,8 @@ final class ApproveAssignmentRequestAction
             if (! $manageable instanceof Model || ! $requestor instanceof Model) {
                 throw new RuntimeException('The assignment request must resolve both manageable and requestor models before approval.');
             }
+
+            ($this->authorization ?? app(AuthorizeAssignmentRequestReviewAction::class))->handle($locked, $reviewer);
 
             $assignment = new EventManagementAssignment;
             $assignment->manageable_type = $manageable->getMorphClass();

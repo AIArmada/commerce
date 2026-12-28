@@ -10,6 +10,7 @@ use AIArmada\Addressing\Features\PostalCodes\Models\PostalCode;
 use AIArmada\Addressing\Support\ModelResolver;
 use DomainException;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use LogicException;
 
@@ -147,7 +148,7 @@ final readonly class SavePostalCodeAction implements PostalCodeWriter
             $areaId = $item['area_id'] ?? null;
             $relationshipType = $item['relationship_type'] ?? 'served_by';
 
-            if (! is_string($areaId) || mb_trim($areaId) === '' || ! is_string($relationshipType)
+            if (! is_string($areaId) || mb_trim($areaId) === '' || ! Str::isUuid(mb_trim($areaId)) || ! is_string($relationshipType)
                 || mb_trim($relationshipType) === '' || mb_strlen(mb_trim($relationshipType)) > 50) {
                 throw ValidationException::withMessages([
                     'manual_coverage' => 'Each manual coverage item requires a valid area and relationship type.',

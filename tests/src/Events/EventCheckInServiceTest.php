@@ -375,6 +375,7 @@ it('records checkout and cancellation once and preserves the original audit data
         'event_id' => $event->id,
         'event_occurrence_id' => $occurrence->id,
         'attendance_type' => 'walk_in',
+        'notes' => 'Original attendance note',
     ]);
     $model = EventAttendance::query()->findOrFail($attendance->id);
 
@@ -393,8 +394,9 @@ it('records checkout and cancellation once and preserves the original audit data
 
     expect($cancelledAt)->not->toBeNull()
         ->and($model->refresh()->cancelled_at?->equalTo($cancelledAt))->toBeTrue()
-        ->and($model->notes)->toBe('Original cancellation')
+        ->and($model->notes)->toBe('Original attendance note')
         ->and($model->logs()->where('action', 'cancelled_check_in')->count())->toBe(1)
+        ->and($model->logs()->where('action', 'cancelled_check_in')->sole()->notes)->toBe('Original cancellation')
         ->and($model->logs()->where('action', 'cancelled_check_in')->sole()->performed_by_id)->toBe($actor->getKey());
 });
 

@@ -129,7 +129,7 @@ $ticketType->bundleProducts()->create([
 ]);
 ```
 
-> **Note**: Bundle products require `aiarmada/products` and `aiarmada/cart` to be installed.
+> **Note**: Bundle products require `aiarmada/products` and `aiarmada/cart` to be installed. Required bundle lines stay synchronized with the parent ticket line whenever cart items are added, updated, or removed, including when a bundle line is manually removed or changed.
 
 ## Issuing Passes
 
@@ -339,7 +339,7 @@ order events are after-commit notifications; replaying the same event is safe,
 but applications that need guaranteed delivery after a process crash must replay
 the terminal transition themselves.
 
-To send passes via email, implement `PassDeliveryServiceInterface`. Holder contact data
+The bound `PassDeliveryServiceInterface` is invoked with the issued pass IDs after the issuance transaction commits; order fulfillment chunks large quantities to the configured issuance limit and delivers each committed chunk. To send passes via email, implement `PassDeliveryServiceInterface`. Holder contact data
 lives on the pass's current `PassHolder` row, not on the pass itself:
 
 ```php

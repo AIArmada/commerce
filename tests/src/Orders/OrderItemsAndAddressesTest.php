@@ -124,7 +124,7 @@ describe('OrderItem Model', function (): void {
             $order = Order::create([
                 'order_number' => 'ORD-ITEM6-' . uniqid(),
                 'status' => Created::class,
-                'currency' => 'MYR',
+                'currency' => 'USD',
                 'subtotal' => 5000,
                 'grand_total' => 5000,
             ]);
@@ -144,7 +144,7 @@ describe('OrderItem Model', function (): void {
             $order = Order::create([
                 'order_number' => 'ORD-ITEM7-' . uniqid(),
                 'status' => Created::class,
-                'currency' => 'MYR',
+                'currency' => 'XYZ',
                 'subtotal' => 5000,
                 'grand_total' => 5000,
             ]);
@@ -164,7 +164,7 @@ describe('OrderItem Model', function (): void {
             $order = Order::create([
                 'order_number' => 'ORD-ITEM8-' . uniqid(),
                 'status' => Created::class,
-                'currency' => 'MYR',
+                'currency' => 'EUR',
                 'subtotal' => 5000,
                 'grand_total' => 5000,
             ]);
@@ -184,7 +184,7 @@ describe('OrderItem Model', function (): void {
             $order = Order::create([
                 'order_number' => 'ORD-ITEM9-' . uniqid(),
                 'status' => Created::class,
-                'currency' => 'MYR',
+                'currency' => 'GBP',
                 'subtotal' => 5000,
                 'grand_total' => 5000,
             ]);

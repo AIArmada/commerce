@@ -286,7 +286,10 @@ final class Experiment extends Model implements Auditable
         });
 
         static::saving(function (Experiment $experiment): void {
-            static::applySupportedPresetSettings($experiment);
+            static::applySupportedPresetSettings(
+                $experiment,
+                reset: $experiment->exists && $experiment->isDirty('module_type'),
+            );
 
             $trackedPropertyId = $experiment->getAttribute('tracked_property_id');
 
@@ -401,7 +404,7 @@ final class Experiment extends Model implements Auditable
     /**
      * @param  array{settings?: array<string, mixed>}|null  $preset
      */
-    private static function applyPresetSettings(Experiment $experiment, ?array $preset): void
+    private static function applyPresetSettings(Experiment $experiment, ?array $preset, bool $reset = false): void
     {
         if (! is_array($preset)) {
             return;
@@ -410,13 +413,15 @@ final class Experiment extends Model implements Auditable
         $presetSettings = is_array($preset['settings'] ?? null) ? $preset['settings'] : [];
 
         if ($presetSettings === []) {
-            $experiment->settings = null;
+            if ($reset) {
+                $experiment->settings = null;
+            }
 
             return;
         }
 
         $existingSettings = is_array($experiment->settings) ? $experiment->settings : [];
-        $normalizedSettings = [];
+        $normalizedSettings = $reset ? [] : $existingSettings;
 
         foreach ($presetSettings as $key => $defaultValue) {
             $existingValue = $existingSettings[$key] ?? null;
@@ -435,7 +440,7 @@ final class Experiment extends Model implements Auditable
         $experiment->settings = $normalizedSettings;
     }
 
-    private static function applySupportedPresetSettings(Experiment $experiment): void
+    private static function applySupportedPresetSettings(Experiment $experiment, bool $reset = false): void
     {
         if (! config('growth.features.preset_modules.enabled', true)) {
             return;
@@ -450,7 +455,7 @@ final class Experiment extends Model implements Auditable
         /** @var array{settings?: array<string, mixed>} $preset */
         $preset = app(ResolveExperimentPreset::class)->handle($supportedModuleType->value);
 
-        static::applyPresetSettings($experiment, $preset);
+        static::applyPresetSettings($experiment, $preset, $reset);
     }
 
     private static function trackedPropertyExists(Experiment $experiment): bool

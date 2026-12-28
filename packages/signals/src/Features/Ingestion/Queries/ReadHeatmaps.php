@@ -161,6 +161,10 @@ final readonly class ReadHeatmaps implements HeatmapRead
         $elements = $this->elements($mapBase, $complementBase, $query, $cohortKey, $minimum, $snapshot, $summary['observations'], $elementTotal);
 
         if ($query->type === HeatmapType::Element && $elements === [] && $backgroundStatus === HeatmapResultStatus::Ready) {
+            if ($elementTotal > 0) {
+                return $this->result($query, HeatmapResultStatus::Ready, $minimum, $sampling, $snapshot, $partialCoverage, $imageWidth, $imageHeight, $binSize, $bins, $elements, $elementTotal);
+            }
+
             $elementKeys = $snapshot instanceof PageSnapshotDescriptor
                 ? array_map(static fn (int | string $key): string => (string) $key, array_keys($snapshot->elementBounds))
                 : [];

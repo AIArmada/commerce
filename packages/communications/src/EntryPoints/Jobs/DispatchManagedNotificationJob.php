@@ -7,6 +7,7 @@ namespace AIArmada\Communications\EntryPoints\Jobs;
 use AIArmada\CommerceSupport\Contracts\OwnerScopedJob;
 use AIArmada\CommerceSupport\Data\OwnerJobContext;
 use AIArmada\CommerceSupport\Traits\OwnerContextJob;
+use Carbon\CarbonImmutable;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -32,6 +33,7 @@ final class DispatchManagedNotificationJob implements OwnerScopedJob, ShouldQueu
         public readonly ?string $ownerType = null,
         public readonly string | int | null $ownerId = null,
         public readonly bool $ownerIsGlobal = false,
+        public readonly ?string $scheduledAt = null,
     ) {}
 
     public function ownerContext(): OwnerJobContext
@@ -45,6 +47,16 @@ final class DispatchManagedNotificationJob implements OwnerScopedJob, ShouldQueu
 
     protected function performJob(): void
     {
+        if ($this->scheduledAt !== null) {
+            $scheduledAt = CarbonImmutable::parse($this->scheduledAt);
+
+            if ($scheduledAt->isFuture()) {
+                $this->release($scheduledAt);
+
+                return;
+            }
+        }
+
         NotificationFacade::sendNow(
             $this->notifiable,
             $this->notification,

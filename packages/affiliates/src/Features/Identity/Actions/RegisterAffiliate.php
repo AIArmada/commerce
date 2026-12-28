@@ -11,6 +11,8 @@ use AIArmada\Affiliates\Features\Identity\Queries\AffiliateLookupQuery;
 use AIArmada\Affiliates\Features\Upline\Api\UplineApi;
 use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
+use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
@@ -66,7 +68,9 @@ final readonly class RegisterAffiliate implements RegistrationApi
                 }
 
                 if ($sponsor !== null) {
-                    $sponsor = Affiliate::query()->forOwner()->whereKey($sponsor->getKey())->lockForUpdate()->first();
+                    $ownerConfig = OwnerScopeConfigFactory::fromConfig('affiliates.owner');
+                    $includeGlobal = $ownerConfig->includeGlobal && ! OwnerScopeOverride::suppressIncludeGlobal();
+                    $sponsor = Affiliate::query()->forOwner(includeGlobal: $includeGlobal)->whereKey($sponsor->getKey())->lockForUpdate()->first();
 
                     if ($sponsor === null || ! $sponsor->canBeAttributed() || ! $sponsor->isCommercialPurpose()) {
                         if ($referralCode !== null && mb_trim($referralCode) !== '') {
@@ -82,7 +86,9 @@ final readonly class RegisterAffiliate implements RegistrationApi
                 }
 
                 $affiliate = $this->create->handle($data, $ownerModel, $actorModel);
-                if ($sponsor !== null) {
+                if ($sponsor !== null
+                    && $sponsor->owner_type === $affiliate->owner_type
+                    && (string) $sponsor->owner_id === (string) $affiliate->owner_id) {
                     $this->upline->add((string) $affiliate->getKey(), (string) $sponsor->getKey());
                 }
 

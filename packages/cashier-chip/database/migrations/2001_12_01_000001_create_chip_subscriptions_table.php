@@ -15,11 +15,20 @@ return new class extends Migration
         $tables = $databaseConfig['tables'] ?? [];
 
         $subscriptionsTable = $tables['subscriptions'] ?? $tablePrefix . 'subscriptions';
+        $morphKeyType = (string) config('commerce-support.database.morph_key_type', 'uuid');
 
-        Schema::create($subscriptionsTable, function (Blueprint $table) use ($subscriptionsTable): void {
+        Schema::create($subscriptionsTable, function (Blueprint $table) use ($subscriptionsTable, $morphKeyType): void {
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
-            $table->uuidMorphs('billable');
+
+            if ($morphKeyType === 'ulid') {
+                $table->ulidMorphs('billable');
+            } elseif ($morphKeyType === 'uuid') {
+                $table->uuidMorphs('billable');
+            } else {
+                $table->numericMorphs('billable');
+            }
+
             $table->string('type');
             $table->string('chip_id')->unique();
             $table->string('chip_status');

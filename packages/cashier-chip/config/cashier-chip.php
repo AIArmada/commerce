@@ -13,6 +13,7 @@ return [
                 'subscription_items' => $prefix . 'subscription_items',
                 'payment_methods' => $prefix . 'payment_methods',
                 'renewal_attempts' => $prefix . 'renewal_attempts',
+                'processed_purchases' => $prefix . 'processed_purchases',
             ];
         })(),
     ],

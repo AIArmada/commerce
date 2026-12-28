@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Platform;
 
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 
@@ -20,8 +21,10 @@ final class EventOwnerResolver
             return null;
         }
 
-        $ownerType = $event->getAttribute('owner_type');
-        $ownerId = $event->getAttribute('owner_id');
+        $config = OwnerScopeConfigFactory::forModelClass($event::class);
+
+        $ownerType = $event->getAttribute($config->ownerTypeColumn);
+        $ownerId = $event->getAttribute($config->ownerIdColumn);
 
         if (! is_string($ownerType) || $ownerType === '' || $ownerId === null || $ownerId === '') {
             return null;

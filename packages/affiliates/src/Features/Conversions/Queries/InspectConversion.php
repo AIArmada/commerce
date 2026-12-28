@@ -7,6 +7,7 @@ namespace AIArmada\Affiliates\Features\Conversions\Queries;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionInspection;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionInspectionReader;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Support\Str;
 use LogicException;
 
@@ -14,8 +15,10 @@ final readonly class InspectConversion implements ConversionInspectionReader
 {
     public function find(string $conversionId): ?ConversionInspection
     {
+        $includeGlobal = OwnerScopeConfigFactory::fromConfig('affiliates.owner')->includeGlobal;
+
         return Str::isUuid($conversionId)
-            ? $this->project(AffiliateConversion::query()->forOwner(includeGlobal: true)->find($conversionId))
+            ? $this->project(AffiliateConversion::query()->forOwner(includeGlobal: $includeGlobal)->find($conversionId))
             : null;
     }
 
@@ -34,8 +37,10 @@ final readonly class InspectConversion implements ConversionInspectionReader
             throw new LogicException('Conversion inspection lock requires an active transaction.');
         }
 
+        $includeGlobal = OwnerScopeConfigFactory::fromConfig('affiliates.owner')->includeGlobal;
+
         return Str::isUuid($conversionId)
-            ? $this->project(AffiliateConversion::query()->forOwner(includeGlobal: true)->lockForUpdate()->find($conversionId))
+            ? $this->project(AffiliateConversion::query()->forOwner(includeGlobal: $includeGlobal)->lockForUpdate()->find($conversionId))
             : null;
     }
 

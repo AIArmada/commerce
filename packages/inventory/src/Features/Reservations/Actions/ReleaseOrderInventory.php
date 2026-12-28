@@ -130,11 +130,25 @@ final class ReleaseOrderInventory
         }
 
         try {
-            return DB::transaction(fn (): InventoryOperation => InventoryOperation::create([
-                'order_id' => $order->id,
-                'kind' => $kind,
-                'status' => InventoryOperation::STATUS_PENDING,
-            ]));
+            return DB::transaction(function () use ($order, $kind): InventoryOperation {
+                $owner = InventoryOwnerScope::isEnabled() ? OwnerContext::resolve() : null;
+                $operation = new InventoryOperation([
+                    'order_id' => $order->id,
+                    'kind' => $kind,
+                    'status' => InventoryOperation::STATUS_PENDING,
+                ]);
+
+                if ($owner !== null) {
+                    $operation->owner_type = $owner->getMorphClass();
+                    $operation->owner_id = $owner->getKey();
+                }
+
+                if (! $operation->save()) {
+                    throw new RuntimeException('Inventory operation creation was cancelled.');
+                }
+
+                return $operation;
+            });
         } catch (UniqueConstraintViolationException) {
             return InventoryOwnerScope::forMutation(InventoryOperation::query())
                 ->where('order_id', $order->id)

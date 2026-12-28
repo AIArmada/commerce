@@ -40,7 +40,13 @@ return [
         ],
         'security' => [
             'require_https' => true,
-            'allowed_hosts' => array_filter(explode(',', (string) env('LINKS_ALLOWED_HOSTS', ''))),
+            'allowed_hosts' => array_values(array_filter(
+                array_map(
+                    static fn (string $host): string => mb_strtolower(mb_trim($host)),
+                    explode(',', (string) env('LINKS_ALLOWED_HOSTS', '')),
+                ),
+                static fn (string $host): bool => $host !== '',
+            )),
             'reserved_slugs' => [
                 'admin',
                 'api',

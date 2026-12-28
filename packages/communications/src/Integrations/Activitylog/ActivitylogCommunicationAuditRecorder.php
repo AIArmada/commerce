@@ -4,9 +4,13 @@ declare(strict_types=1);
 
 namespace AIArmada\Communications\Integrations\Activitylog;
 
+use AIArmada\CommerceSupport\Data\RecordReference;
+use AIArmada\CommerceSupport\Support\EloquentRecordReference;
 use AIArmada\Communications\Contracts\CommunicationAuditRecorder;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Model;
 use Spatie\Activitylog\ActivitylogServiceProvider;
+use Throwable;
 
 final class ActivitylogCommunicationAuditRecorder implements CommunicationAuditRecorder
 {
@@ -34,18 +38,11 @@ final class ActivitylogCommunicationAuditRecorder implements CommunicationAuditR
         ?string $reason = null,
         array $metadata = [],
     ): void {
-        if (! class_exists(ActivitylogServiceProvider::class)) {
-            return;
-        }
-
-        activity($this->logName)
-            ->withProperties($this->buildContext('manual_retry', [
-                'communication_id' => $communicationId,
-                'reason' => $reason,
-                'metadata' => $metadata,
-            ]))
-            ->event(self::ACTION_MAP['manual_retry'])
-            ->log('Communication manually retried');
+        $this->writeLog('manual_retry', 'Communication manually retried', [
+            'communication_id' => $communicationId,
+            'reason' => $reason,
+            'metadata' => $metadata,
+        ], $actorType, $actorId);
     }
 
     /** @param array<string, mixed> $metadata */
@@ -56,18 +53,11 @@ final class ActivitylogCommunicationAuditRecorder implements CommunicationAuditR
         ?string $reason = null,
         array $metadata = [],
     ): void {
-        if (! class_exists(ActivitylogServiceProvider::class)) {
-            return;
-        }
-
-        activity($this->logName)
-            ->withProperties($this->buildContext('cancel', [
-                'communication_id' => $communicationId,
-                'reason' => $reason,
-                'metadata' => $metadata,
-            ]))
-            ->event(self::ACTION_MAP['cancel'])
-            ->log('Communication cancelled');
+        $this->writeLog('cancel', 'Communication cancelled', [
+            'communication_id' => $communicationId,
+            'reason' => $reason,
+            'metadata' => $metadata,
+        ], $actorType, $actorId);
     }
 
     /** @param array<string, mixed> $metadata */
@@ -78,18 +68,11 @@ final class ActivitylogCommunicationAuditRecorder implements CommunicationAuditR
         ?string $reason = null,
         array $metadata = [],
     ): void {
-        if (! class_exists(ActivitylogServiceProvider::class)) {
-            return;
-        }
-
-        activity($this->logName)
-            ->withProperties($this->buildContext('suppression_create', [
-                'suppression_id' => $suppressionId,
-                'reason' => $reason,
-                'metadata' => $metadata,
-            ]))
-            ->event(self::ACTION_MAP['suppression_create'])
-            ->log('Suppression created');
+        $this->writeLog('suppression_create', 'Suppression created', [
+            'suppression_id' => $suppressionId,
+            'reason' => $reason,
+            'metadata' => $metadata,
+        ], $actorType, $actorId);
     }
 
     /** @param array<string, mixed> $metadata */
@@ -100,18 +83,11 @@ final class ActivitylogCommunicationAuditRecorder implements CommunicationAuditR
         ?string $reason = null,
         array $metadata = [],
     ): void {
-        if (! class_exists(ActivitylogServiceProvider::class)) {
-            return;
-        }
-
-        activity($this->logName)
-            ->withProperties($this->buildContext('suppression_lift', [
-                'suppression_id' => $suppressionId,
-                'reason' => $reason,
-                'metadata' => $metadata,
-            ]))
-            ->event(self::ACTION_MAP['suppression_lift'])
-            ->log('Suppression lifted');
+        $this->writeLog('suppression_lift', 'Suppression lifted', [
+            'suppression_id' => $suppressionId,
+            'reason' => $reason,
+            'metadata' => $metadata,
+        ], $actorType, $actorId);
     }
 
     /** @param array<string, mixed> $metadata */
@@ -122,18 +98,11 @@ final class ActivitylogCommunicationAuditRecorder implements CommunicationAuditR
         ?string $reason = null,
         array $metadata = [],
     ): void {
-        if (! class_exists(ActivitylogServiceProvider::class)) {
-            return;
-        }
-
-        activity($this->logName)
-            ->withProperties($this->buildContext('payload_redact', [
-                'communication_id' => $communicationId,
-                'reason' => $reason,
-                'metadata' => $metadata,
-            ]))
-            ->event(self::ACTION_MAP['payload_redact'])
-            ->log('Communication payload redacted');
+        $this->writeLog('payload_redact', 'Communication payload redacted', [
+            'communication_id' => $communicationId,
+            'reason' => $reason,
+            'metadata' => $metadata,
+        ], $actorType, $actorId);
     }
 
     /** @param array<string, mixed> $metadata */
@@ -144,29 +113,62 @@ final class ActivitylogCommunicationAuditRecorder implements CommunicationAuditR
         ?string $reason = null,
         array $metadata = [],
     ): void {
+        $this->writeLog('webhook_replay', 'Webhook replayed', [
+            'communication_id' => $communicationId,
+            'reason' => $reason,
+            'metadata' => $metadata,
+        ], $actorType, $actorId);
+    }
+
+    /** @param array<string, mixed> $extra */
+    private function writeLog(
+        string $action,
+        string $description,
+        array $extra,
+        ?string $actorType,
+        ?string $actorId,
+    ): void {
         if (! class_exists(ActivitylogServiceProvider::class)) {
             return;
         }
 
-        activity($this->logName)
-            ->withProperties($this->buildContext('webhook_replay', [
-                'communication_id' => $communicationId,
-                'reason' => $reason,
-                'metadata' => $metadata,
-            ]))
-            ->event(self::ACTION_MAP['webhook_replay'])
-            ->log('Webhook replayed');
+        $logger = activity($this->logName)
+            ->withProperties($this->buildContext($action, $actorType, $actorId, $extra))
+            ->event(self::ACTION_MAP[$action]);
+
+        $actor = $this->resolveActor($actorType, $actorId);
+
+        if ($actor instanceof Model) {
+            $logger->causedBy($actor);
+        }
+
+        $logger->log($description);
     }
 
     /**
      * @param  array<string, mixed>  $extra
      * @return array<string, mixed>
      */
-    private function buildContext(string $action, array $extra = []): array
+    private function buildContext(string $action, ?string $actorType, ?string $actorId, array $extra = []): array
     {
         return array_merge([
             'action' => $action,
+            'actor_type' => $actorType,
+            'actor_id' => $actorId,
             'timestamp' => CarbonImmutable::now()->toIso8601String(),
         ], $extra);
+    }
+
+    private function resolveActor(?string $actorType, ?string $actorId): ?Model
+    {
+        if ($actorType === null || $actorType === '' || $actorId === null || $actorId === '') {
+            return null;
+        }
+
+        try {
+            return EloquentRecordReference::resolve(new RecordReference($actorType, $actorId));
+        } catch (Throwable) {
+            return null;
+        }
     }
 }

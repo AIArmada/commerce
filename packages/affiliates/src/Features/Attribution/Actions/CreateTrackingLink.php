@@ -17,9 +17,11 @@ use AIArmada\Links\LinksServiceProvider;
 use AIArmada\Links\Models\Link;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use LogicException;
 use RuntimeException;
@@ -131,8 +133,16 @@ final readonly class CreateTrackingLink
 
             $affiliateLink->forceFill(['participation_grant_id' => $grantId]);
 
-            if (! $affiliateLink->save()) {
-                throw new RuntimeException('Affiliate tracking link creation was vetoed.');
+            try {
+                if (! $affiliateLink->save()) {
+                    throw new RuntimeException('Affiliate tracking link creation was vetoed.');
+                }
+            } catch (UniqueConstraintViolationException $exception) {
+                if ($affiliateLink->custom_slug === null) {
+                    throw $exception;
+                }
+
+                throw ValidationException::withMessages(['custom_slug' => 'The custom slug has already been taken.']);
             }
 
             $tracked = CreatePublicLink::run(

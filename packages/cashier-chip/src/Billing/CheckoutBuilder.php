@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace AIArmada\CashierChip\Billing;
 
 use AIArmada\CashierChip\Concerns\AllowsCoupons;
+use AIArmada\CashierChip\Exceptions\InvalidCoupon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Traits\Conditionable;
+use InvalidArgumentException;
 
 /**
  * Fluent builder for creating CHIP checkout sessions.
@@ -33,6 +35,9 @@ class CheckoutBuilder
     protected array $products = [];
 
     protected ?string $currency = null;
+
+    /** @var array{email: string, full_name: string|null, phone: string|null}|null */
+    protected ?array $customerDetails = null;
 
     /**
      * Create a new checkout builder instance.
@@ -168,6 +173,23 @@ class CheckoutBuilder
         return $this;
     }
 
+    public function customer(string $email, ?string $fullName = null, ?string $phone = null): static
+    {
+        $email = mb_trim($email);
+
+        if ($email === '') {
+            throw new InvalidArgumentException('A guest customer email address is required.');
+        }
+
+        $this->customerDetails = [
+            'email' => $email,
+            'full_name' => $fullName === null ? null : mb_trim($fullName),
+            'phone' => $phone === null ? null : mb_trim($phone),
+        ];
+
+        return $this;
+    }
+
     /**
      * Create the checkout session.
      *
@@ -180,12 +202,37 @@ class CheckoutBuilder
         $products = $this->products;
         $metadata = $this->metadata;
 
+        $configuredCurrency = $options['currency'] ?? $this->currency ?? config('cashier-chip.currency', 'MYR');
+        $checkoutCurrency = mb_strtoupper(mb_trim(is_string($configuredCurrency) ? $configuredCurrency : ''));
+
+        if ($checkoutCurrency === '' && is_string($this->currency)) {
+            $checkoutCurrency = mb_strtoupper(mb_trim($this->currency));
+        }
+
+        if ($checkoutCurrency === '') {
+            $checkoutCurrency = mb_strtoupper(mb_trim((string) config('cashier-chip.currency', 'MYR')));
+        }
+
+        if ($checkoutCurrency === '') {
+            $checkoutCurrency = 'MYR';
+        }
+
         if ($couponId) {
             $this->validateCouponForCheckout($couponId);
 
             $coupon = $this->retrieveCoupon($couponId);
 
             if ($coupon) {
+                $couponCurrency = mb_strtoupper(mb_trim($coupon->currency()));
+
+                if ($couponCurrency !== '' && $couponCurrency !== $checkoutCurrency) {
+                    throw InvalidCoupon::currencyMismatch($couponId, $checkoutCurrency, $couponCurrency);
+                }
+
+                if (VoucherIntegration::service()->getRemainingUses($couponId) <= 0) {
+                    throw InvalidCoupon::usageLimitReached($couponId);
+                }
+
                 $discount = $coupon->calculateDiscount($amount);
                 $metadata['coupon_id'] = $couponId;
                 $metadata['coupon_discount'] = $discount;
@@ -210,9 +257,11 @@ class CheckoutBuilder
             'metadata' => $metadata,
             'products' => $products ?: null,
             'currency' => $this->currency,
+            'customer' => $this->customerDetails,
             'allow_promotion_codes' => $this->allowPromotionCodes,
         ], $options);
 
+        $options['currency'] = $checkoutCurrency;
         $options = array_filter($options, fn ($value) => ! is_null($value));
 
         return Checkout::create($this->owner, $amount, $options);

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Seating\Enums\SeatStatus;
 use AIArmada\Seating\Features\Maps\Models\Seat;
 use AIArmada\Seating\Features\Maps\Models\SeatMap;
 use AIArmada\Seating\Features\Maps\Models\SeatSection;
@@ -76,4 +77,19 @@ it('renders the authorized layout with a single query per level', function (): v
     expect($layout['seats'])->toHaveCount(6)
         ->and($layout['bounds'])->toBe(['rows' => 3, 'cols' => 6])
         ->and($queries)->toHaveCount(3);
+});
+
+it('defaults status when creating a seat without an explicit status', function (): void {
+    $map = SeatMap::factory()->create();
+    $section = SeatSection::factory()->create(['seat_map_id' => $map->id]);
+
+    $seat = Seat::query()->create([
+        'seat_section_id' => $section->id,
+        'row_label' => 'A',
+        'seat_label' => '1',
+        'row_number' => 1,
+        'column_number' => 1,
+    ]);
+
+    expect($seat->fresh()->status)->toBe(SeatStatus::Available);
 });

@@ -14,6 +14,7 @@ use AIArmada\Communications\Enums\RecipientRole;
 use AIArmada\Communications\Features\Aggregate\Models\CommunicationContent;
 use AIArmada\Communications\Features\Aggregate\Models\CommunicationRecipient;
 use AIArmada\Communications\Models\Communication;
+use AIArmada\Communications\Support\EffectiveOwner;
 use Carbon\CarbonImmutable;
 
 final readonly class CaptureRecipientContent implements NotificationContentCapture
@@ -29,17 +30,25 @@ final readonly class CaptureRecipientContent implements NotificationContentCaptu
         $model = new Communication;
 
         return $model->getConnection()->transaction(function () use ($model, $communicationId, $notifiable): string {
-            if (Communication::ownerScopeConfig()->enabled) {
-                OwnerWriteGuard::findOrFailForOwner(Communication::class, $communicationId);
+            $config = Communication::ownerScopeConfig();
+            $effectiveOwner = EffectiveOwner::resolve($config);
+
+            if ($config->enabled) {
+                OwnerWriteGuard::findOrFailForOwner(Communication::class, $communicationId, owner: $effectiveOwner);
             }
 
-            $communication = $model->newQuery()->whereKey($communicationId)->lockForUpdate()->firstOrFail();
+            $communication = $model->newQuery()
+                ->forOwner($effectiveOwner)
+                ->whereKey($communicationId)
+                ->lockForUpdate()
+                ->firstOrFail();
             $type = is_object($notifiable)
                 ? (method_exists($notifiable, 'getMorphClass') ? $notifiable->getMorphClass() : $notifiable::class)
                 : null;
             $id = is_object($notifiable) && method_exists($notifiable, 'getKey') ? (string) $notifiable->getKey() : null;
 
             $recipient = CommunicationRecipient::query()
+                ->forOwner($effectiveOwner)
                 ->where('communication_id', $communication->id)
                 ->where('recipient_type', $type)
                 ->where('recipient_id', $id)

@@ -21,6 +21,7 @@ use AIArmada\Rewards\Features\Benefits\Models\RewardBenefitGrant;
 use AIArmada\Rewards\Features\Benefits\Models\RewardBenefitItem;
 use AIArmada\Rewards\Features\Enrollment\Actions\LeaveRewardProgramAction;
 use AIArmada\Rewards\Features\Enrollment\Actions\ReacceptRewardTermsAction;
+use AIArmada\Rewards\Features\Enrollment\Api\RewardEnrollmentConsentApi;
 use AIArmada\Rewards\Features\Enrollment\Models\RewardEnrollmentAcceptance;
 use AIArmada\Rewards\Features\Entitlements\Actions\AppendRewardAdjustmentAction;
 use AIArmada\Rewards\Features\Entitlements\Actions\EvaluateRewardEntitlementAction;
@@ -984,4 +985,66 @@ it('isolates point balances and debit capacity for tenants using one global prog
     });
 
     expect(OwnerContext::withOwner($other, static fn (): int => RewardPointLedger::balancesFor('user', $recipient, $family, 'pts', $at)->available))->toBe(100);
+});
+
+it('refuses foreign enrollment consent queries', function (): void {
+    $ownerA = User::factory()->create();
+    $ownerB = User::factory()->create();
+
+    [$program, $version, $enrollment, $memberId] = OwnerContext::withOwner(
+        $ownerA,
+        static fn (): array => RewardLedgerFixtures::seedActiveEnrolled('consent-scope'),
+    );
+    $programId = (string) $program->getKey();
+    $enrollmentId = (string) $enrollment->getKey();
+    $memberHash = (string) $version->material_terms_hash;
+    $decision = CarbonImmutable::parse('2026-06-15T00:00:00Z');
+    $consent = app(RewardEnrollmentConsentApi::class);
+
+    OwnerContext::withOwner($ownerA, static function () use ($consent, $programId, $enrollmentId, $memberId, $memberHash, $decision): void {
+        expect($consent->requireConsent($programId, 'user', $memberId, $memberHash, $decision)->enrollmentId)->toBe($enrollmentId)
+            ->and($consent->findConsent($programId, 'user', $memberId, $memberHash, $decision))->not->toBeNull()
+            ->and($consent->previewConsent($programId, 'user', $memberId, $memberHash, $decision))->not->toBeNull()
+            ->and($consent->coveringJoinedAt($enrollmentId, $decision))->not->toBeNull();
+    });
+
+    OwnerContext::withOwner($ownerB, static function () use ($consent, $programId, $enrollmentId, $memberId, $memberHash, $decision): void {
+        expect(fn () => $consent->requireConsent($programId, 'user', $memberId, $memberHash, $decision))->toThrow(AuthorizationException::class)
+            ->and(fn () => $consent->findConsent($programId, 'user', $memberId, $memberHash, $decision))->toThrow(AuthorizationException::class)
+            ->and(fn () => $consent->requireMilestoneConsent($programId, 'user', $memberId, $memberHash, $decision))->toThrow(AuthorizationException::class)
+            ->and(fn () => $consent->previewConsent($programId, 'user', $memberId, $memberHash, $decision))->toThrow(AuthorizationException::class)
+            ->and(fn () => $consent->coveringJoinedAt($enrollmentId, $decision))->toThrow(AuthorizationException::class);
+    });
+});
+
+it('resolves each owner once and batches due lots per bucket during expiry sweep', function (): void {
+    $ownerA = User::factory()->create();
+    $ownerB = User::factory()->create();
+    $at = CarbonImmutable::parse('2026-06-21T00:00:00Z');
+    $expiry = $at->addDay();
+    $recipient = (string) Str::uuid();
+
+    foreach ([$ownerA, $ownerB] as $index => $owner) {
+        OwnerContext::withOwner($owner, static function () use ($index, $recipient, $at, $expiry): void {
+            $program = RewardProgram::factory()->create(['family_key' => 'expiry-batch-' . $index]);
+            CreditRewardPointsAction::run('user', $recipient, $program->family_key, 'pts', 10, $at, $expiry, null, (string) $program->getKey(), 'credit:expiry-batch-1-' . $index, 'system', null, 'seed', $at);
+            CreditRewardPointsAction::run('user', $recipient, $program->family_key, 'pts', 20, $at, $expiry, null, (string) $program->getKey(), 'credit:expiry-batch-2-' . $index, 'system', null, 'seed', $at);
+        });
+    }
+
+    app()->instance(OwnerResolverInterface::class, new NullOwnerResolver);
+    request()->attributes->remove(OwnerContext::REQUEST_KEY);
+
+    $ownerQueries = 0;
+    DB::listen(static function ($query) use (&$ownerQueries): void {
+        if (str_contains($query->sql, 'from "users"')) {
+            $ownerQueries++;
+        }
+    });
+
+    $result = app(ExpireDueRewardPointLotsAction::class)->handle($expiry);
+
+    expect($result)->toBe(['movements' => 4, 'scopes' => 2])
+        ->and($ownerQueries)->toBe(2)
+        ->and(RewardPointLot::query()->whereNotNull('expired_at')->count())->toBe(4);
 });

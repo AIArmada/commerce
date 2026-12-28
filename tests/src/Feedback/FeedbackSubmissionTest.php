@@ -92,6 +92,36 @@ it('submits and scores answers inside the current owner scope', function (): voi
         ->and($answer->feedback_question_id)->toBe($question->id);
 });
 
+it('returns the existing response when retrying an invitation submission', function (): void {
+    $respondent = User::query()->create([
+        'name' => 'Invitation Retry Respondent',
+        'email' => 'invitation-retry-' . uniqid() . '@example.com',
+        'password' => 'secret',
+    ]);
+    $form = publishedFeedbackForm('Invitation Retry Form', isOneResponsePerRespondent: true);
+    $invitation = FeedbackInvitation::query()->create([
+        'feedback_form_id' => $form->id,
+        'token_hash' => hash('sha256', 'invitation-retry-' . uniqid()),
+        'status' => FeedbackInvitationStatus::Pending,
+        'recipient_type' => $respondent->getMorphClass(),
+        'recipient_id' => $respondent->getKey(),
+    ]);
+    $data = new SubmitFeedbackResponseData(
+        formId: $form->id,
+        answers: [],
+        respondentType: $respondent->getMorphClass(),
+        respondentId: (string) $respondent->getKey(),
+        invitationId: $invitation->id,
+    );
+
+    $first = app(SubmitFeedbackResponseAction::class)->execute($data);
+    $second = app(SubmitFeedbackResponseAction::class)->execute($data);
+
+    expect($second->is($first))->toBeTrue()
+        ->and($invitation->fresh()->status)->toBe(FeedbackInvitationStatus::Submitted)
+        ->and(FeedbackResponse::query()->where('feedback_form_id', $form->id)->count())->toBe(1);
+});
+
 it('reuses one submitted response per respondent', function (): void {
     $respondent = User::query()->create([
         'name' => 'Feedback Respondent',

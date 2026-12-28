@@ -4,17 +4,20 @@ declare(strict_types=1);
 
 namespace AIArmada\Rewards\Features\Points\Actions;
 
+use AIArmada\Rewards\Enums\RewardPointLotStatus;
 use AIArmada\Rewards\Enums\RewardPointMovementKind;
 use AIArmada\Rewards\Features\Points\Models\RewardPointLot;
 use AIArmada\Rewards\Features\Points\Models\RewardPointMovement;
 use AIArmada\Rewards\Features\Points\Persistence\RewardPointBucketLock;
 use AIArmada\Rewards\Features\Points\Persistence\RewardPointLotScope;
+use AIArmada\Rewards\Features\Points\Queries\RewardPointLedger;
 use AIArmada\Rewards\Persistence\RewardUniqueViolation;
 use AIArmada\Rewards\Support\RewardOperationKeys;
 use AIArmada\Rewards\Support\RewardPointInput;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
@@ -189,9 +192,30 @@ final readonly class ReleaseRewardPointsAction
                 'award_id' => $reserve->award_id,
                 'actor_type' => $actorType,
                 'actor_id' => $actorId,
-                'reason' => ($expired ? 'release-after-expiry:' : 'release:') . $reason,
+                'reason' => RewardOperationKeys::bounded(($expired ? 'release-after-expiry:' : 'release:') . $reason),
                 'occurred_at' => $occurred,
             ]);
+        }
+
+        $expiredLots = $lots->filter(
+            static fn (RewardPointLot $lot): bool => $lot->expired_at !== null
+                && $lot->status === RewardPointLotStatus::Open
+        );
+
+        if ($expiredLots->isNotEmpty()) {
+            $allMovements = RewardPointMovement::query()
+                ->whereIn('lot_id', $expiredLots->keys()->all())
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->groupBy('lot_id');
+
+            foreach ($expiredLots as $lot) {
+                RewardPointLedger::settleExpiredLot(
+                    $lot,
+                    $allMovements->get((string) $lot->getKey(), new Collection),
+                );
+            }
         }
 
         return $created;

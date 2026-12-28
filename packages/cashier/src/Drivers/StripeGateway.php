@@ -22,9 +22,11 @@ use AIArmada\Cashier\Drivers\Stripe\StripePaymentMethod;
 use AIArmada\Cashier\Drivers\Stripe\StripeSubscription;
 use AIArmada\Cashier\Drivers\Stripe\StripeSubscriptionBuilder;
 use AIArmada\Cashier\Exceptions\GatewayRetrievalException;
+use AIArmada\Cashier\Exceptions\Payment\PaymentActionRequired;
 use AIArmada\Cashier\Exceptions\Webhook\WebhookVerificationException;
 use AIArmada\Cashier\Support\ActionGuard;
 use AIArmada\Cashier\Support\BillingOwnerScope;
+use AIArmada\Cashier\Support\OwnerScopedQuery;
 use AIArmada\Cashier\Support\PaymentOperationLimiter;
 use AIArmada\Cashier\Support\VerifiedWebhookHandler;
 use AIArmada\Cashier\Support\WebhookHeaders;
@@ -37,6 +39,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
 use Laravel\Cashier\Cashier;
+use Laravel\Cashier\Exceptions\IncompletePayment as LaravelIncompletePayment;
 use Laravel\Cashier\Http\Controllers\WebhookController;
 use Laravel\Cashier\Invoice as CashierInvoice;
 use Laravel\Cashier\Payment;
@@ -137,6 +140,7 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
     public function charge(BillableContract $billable, int $amount, #[SensitiveParameter] ?string $paymentMethod = null, array $options = []): PaymentContract
     {
         ActionGuard::assertBillableInScope($billable);
+        ActionGuard::optionalBoundedAmount($amount, 'charge amount');
 
         $idempotencyKey = $options['idempotency_key'] ?? null;
         $idempotencyKey = is_string($idempotencyKey) && mb_trim($idempotencyKey) !== ''
@@ -212,7 +216,23 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
                         $this->client()->paymentIntents->create($params, $requestOptions)
                     );
 
-                    $payment->validate();
+                    try {
+                        $payment->validate();
+                    } catch (LaravelIncompletePayment $exception) {
+                        if (! $payment->requiresAction()) {
+                            throw $exception;
+                        }
+
+                        $paymentIntent = $payment->asStripePaymentIntent();
+                        $actionUrl = Arr::get($paymentIntent->toArray(), 'next_action.redirect_to_url.url');
+
+                        throw PaymentActionRequired::create(
+                            'stripe',
+                            (string) $paymentIntent->id,
+                            $payment->clientSecret(),
+                            is_string($actionUrl) && $actionUrl !== '' ? $actionUrl : null,
+                        );
+                    }
 
                     return $payment;
                 }
@@ -238,10 +258,11 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
      *
      * @param  int|null  $amount  Amount to refund in cents (null for full refund)
      */
-    public function refund(string $paymentId, ?int $amount = null): mixed
+    public function refund(string $paymentId, ?int $amount = null, ?string $idempotencyKey = null): mixed
     {
         ActionGuard::nonEmptyString($paymentId, 'payment ID');
         $paymentId = mb_trim($paymentId);
+        $idempotencyKey = is_string($idempotencyKey) && mb_trim($idempotencyKey) !== '' ? mb_trim($idempotencyKey) : null;
 
         if ($amount !== null && $amount <= 0) {
             throw new InvalidArgumentException('Refund amount must be a positive integer in minor units.');
@@ -274,7 +295,7 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
             $this->name(),
             'refund',
             'payment:' . $paymentId,
-            function () use ($paymentId, $amount, $ownerMode): StripePayment {
+            function () use ($paymentId, $amount, $ownerMode, $idempotencyKey): StripePayment {
                 if ($ownerMode) {
                     $payment = $this->client()->paymentIntents->retrieve($paymentId);
 
@@ -289,7 +310,9 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
                     $parameters['amount'] = $amount;
                 }
 
-                $this->client()->refunds->create($parameters);
+                $requestOptions = $idempotencyKey !== null ? ['idempotency_key' => $idempotencyKey] : [];
+
+                $this->client()->refunds->create($parameters, $requestOptions);
 
                 $payment = $this->client()->paymentIntents->retrieve($paymentId);
 
@@ -337,22 +360,32 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
 
     public function retrieveSubscription(string $subscriptionId): ?SubscriptionContract
     {
+        $subscriptionId = mb_trim($subscriptionId);
+
+        if ($subscriptionId === '') {
+            return null;
+        }
+
         try {
-            $subscription = $this->client()->subscriptions->retrieve($subscriptionId);
+            $subscriptionModel = Cashier::$subscriptionModel;
 
-            if (! $this->stripeCustomerBelongsToCurrentOwner($subscription->customer ?? null)) {
-                $this->logCrossOwnerBlocked('subscription', $subscriptionId);
-
+            if (! class_exists($subscriptionModel) || ! is_subclass_of($subscriptionModel, Model::class)) {
                 return null;
             }
 
-            return new StripeSubscription($subscription);
-        } catch (InvalidRequestException $e) {
-            if ($e->getHttpStatus() === 404) {
+            /** @var class-string<Model> $subscriptionModel */
+            $model = new $subscriptionModel;
+
+            if (! $model->getConnection()->getSchemaBuilder()->hasTable($model->getTable())) {
                 return null;
             }
 
-            throw GatewayRetrievalException::create('stripe', 'subscription', $subscriptionId, $e);
+            $subscription = OwnerScopedQuery::apply($model->newQuery())
+                ->with('items')
+                ->where('stripe_id', $subscriptionId)
+                ->first();
+
+            return $subscription === null ? null : new StripeSubscription($subscription);
         } catch (Throwable $e) {
             throw GatewayRetrievalException::create('stripe', 'subscription', $subscriptionId, $e);
         }

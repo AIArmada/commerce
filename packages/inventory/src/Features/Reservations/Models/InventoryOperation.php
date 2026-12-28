@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
+use AIArmada\Inventory\Support\InventoryOwnerWriteGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -79,7 +80,11 @@ final class InventoryOperation extends Model
                 if ($autoAssign && ! $operation->exists) {
                     $operation->owner_type = $owner->getMorphClass();
                     $operation->owner_id = $owner->getKey();
+
+                    return;
                 }
+
+                InventoryOwnerWriteGuard::assertOwnerResolved($operation, 'Inventory operation');
 
                 return;
             }

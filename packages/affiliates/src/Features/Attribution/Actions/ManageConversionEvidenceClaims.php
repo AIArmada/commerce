@@ -19,6 +19,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use RuntimeException;
@@ -91,21 +92,21 @@ final class ManageConversionEvidenceClaims implements ConversionEvidenceClaims
     {
         $actor = $this->actor($scopeReference, 'list_own', null);
 
-        return $this->page($this->claims($this->owner(), $scopeReference)->where('claimant_reference', $actor), $scopeReference, $afterId, $limit);
+        return $this->page($scopeReference, $this->claims($this->owner(), $scopeReference)->where('claimant_reference', $actor), $afterId, $limit);
     }
 
     public function listForScope(string $scopeReference, ?string $afterId = null, int $limit = 50): array
     {
         $this->actor($scopeReference, 'list_scope', null);
 
-        return $this->page($this->claims($this->owner(), $scopeReference), $scopeReference, $afterId, $limit);
+        return $this->page($scopeReference, $this->claims($this->owner(), $scopeReference), $afterId, $limit);
     }
 
     /**
      * @param  Builder<ConversionEvidenceClaim>  $query
      * @return list<ConversionEvidenceClaimRecord>
      */
-    private function page(Builder $query, string $scope, ?string $afterId, int $limit): array
+    private function page(string $scopeReference, Builder $query, ?string $afterId, int $limit): array
     {
         if ($limit < 1 || $limit > 100 || ($afterId !== null && ! Str::isUuid($afterId))) {
             throw new InvalidArgumentException('Invalid claim page.');
@@ -115,13 +116,36 @@ final class ManageConversionEvidenceClaims implements ConversionEvidenceClaims
             $query->where('id', '>', $afterId);
         }
 
-        $records = [];
-        foreach ($query->orderBy('id')->limit($limit)->get() as $claim) {
-            $this->actor($scope, 'read', $claim->claimant_reference);
-            $records[] = $this->record($claim, $this->latest($claim));
+        $claims = $query->orderBy('id')->limit($limit)->get();
+        $first = $claims->first();
+
+        if (! $first instanceof ConversionEvidenceClaim) {
+            return [];
         }
 
-        return $records;
+        foreach ($claims as $claim) {
+            $this->actor($scopeReference, 'read', $claim->claimant_reference);
+        }
+
+        $latestEvents = ConversionEvidenceClaimEvent::query()
+            ->whereIn('claim_id', $claims->modelKeys())
+            ->where('owner_type', $first->owner_type)
+            ->where('owner_id', $first->owner_id)
+            ->selectRaw('DISTINCT ON (claim_id) *')
+            ->orderBy('claim_id')
+            ->orderByDesc('version')
+            ->get()
+            ->keyBy('claim_id');
+
+        return array_values($claims->map(function (ConversionEvidenceClaim $claim) use ($latestEvents): ConversionEvidenceClaimRecord {
+            $event = $latestEvents->get((string) $claim->id);
+
+            if (! $event instanceof ConversionEvidenceClaimEvent) {
+                throw (new ModelNotFoundException)->setModel(ConversionEvidenceClaimEvent::class, [$claim->id]);
+            }
+
+            return $this->record($claim, $event);
+        })->all());
     }
 
     public function history(string $scopeReference, string $claimId): array
@@ -418,8 +442,13 @@ final class ManageConversionEvidenceClaims implements ConversionEvidenceClaims
     private function find(string $scope, string $id): ConversionEvidenceClaim
     {
         $this->reference($scope);
+        $owner = $this->owner();
 
-        return $this->claims($this->owner(), $scope)->whereKey($id)->firstOrFail();
+        if (! Str::isUuid($id)) {
+            throw (new ModelNotFoundException)->setModel(ConversionEvidenceClaim::class, [$id]);
+        }
+
+        return $this->claims($owner, $scope)->whereKey($id)->firstOrFail();
     }
 
     private function owner(): ?Model

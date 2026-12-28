@@ -124,7 +124,9 @@ final class AddressingReferenceRecords
                     $this->assertReference($row->country_id, $row->resolved_country_id, 'city country');
                     $this->assertOptionalReference($row->state_id, $row->resolved_state_id, 'city state');
                     $country = (string) $row->country_code;
-                    $state = $row->state_code === null ? ($row->state_name === null ? null : ['name' => (string) $row->state_name]) : ['code' => (string) $row->state_code];
+                    $state = $row->state_code === null || mb_trim((string) $row->state_code) === ''
+                        ? ($row->state_name === null ? null : ['name' => (string) $row->state_name])
+                        : ['code' => (string) $row->state_code];
                     yield ['key' => ['country' => $country, 'state' => $state, 'name' => (string) $row->name], 'data' => [
                         'country' => $country,
                         'state' => $state,

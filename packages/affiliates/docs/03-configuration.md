@@ -263,6 +263,18 @@ consumers that deliberately settle approved rewards. When false, purpose-tagged
 affiliates cannot create or complete those payouts. A mixed payout containing
 any commercial conversion remains subject to the commercial-purpose gate.
 
+## Security
+
+```php
+'security' => [
+    'ip_hash_key' => env('AFFILIATES_IP_HASH_KEY'),
+],
+```
+
+| Key | Description |
+|-----|-------------|
+| `ip_hash_key` | Secret used for keyed HMAC hashing of stored IP addresses and fraud fingerprints; falls back to `app.key` when unset |
+
 ## Tracking Settings
 
 ```php

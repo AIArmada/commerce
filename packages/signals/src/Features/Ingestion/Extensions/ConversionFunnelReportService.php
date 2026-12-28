@@ -14,6 +14,7 @@ use AIArmada\Signals\Features\Ingestion\Queries\UnorderedFunnelStages;
 use AIArmada\Signals\Features\Reporting\Api\GoalDefinition;
 use AIArmada\Signals\Features\Reporting\Api\ReportConfiguration;
 use AIArmada\Signals\Features\Reporting\Api\SavedReportSnapshot;
+use AIArmada\Signals\Support\ReportingPrivacy;
 use AIArmada\Signals\Support\ReportStatementTimeout;
 use AIArmada\Signals\Support\SavedSignalReportDefinition;
 use AIArmada\Signals\Support\SignalCurrency;
@@ -144,6 +145,8 @@ final class ConversionFunnelReportService implements ConversionFunnelReportRead,
         $progress = $this->calculateStageProgress($trackedPropertyId, $from, $until, $signalSegmentId, $steps, $savedReport);
         $dimension = SavedSignalReportDefinition::funnelBreakdown($savedReport?->settings);
         $propertyCurrency = filled($trackedPropertyId) ? SignalReportRevenue::propertyCurrency($trackedPropertyId) : null;
+        $suppressCohorts = ReportingPrivacy::appliesToAllBreakdowns();
+        $minimumCohort = ReportingPrivacy::minCohortSize();
 
         $entryCount = null;
         $previousCount = null;
@@ -164,6 +167,11 @@ final class ConversionFunnelReportService implements ConversionFunnelReportRead,
                 $groupMatched = $group['matched_count'] ?? 0;
                 $previousGroup = $index === 0 ? $entry['count'] : ($progress[$index - 1]['breakdown'][$key]['count'] ?? 0);
                 $nextGroup = $progress[$index + 1]['breakdown'][$key]['count'] ?? 0;
+
+                if ($suppressCohorts && (($groupCount > 0 && $groupCount < $minimumCohort) || ($groupMatched > 0 && $groupMatched < $minimumCohort))) {
+                    continue;
+                }
+
                 $groupRevenue = $group['revenue'] ?? [];
                 ksort($groupRevenue);
 

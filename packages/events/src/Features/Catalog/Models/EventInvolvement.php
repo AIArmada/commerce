@@ -182,7 +182,9 @@ class EventInvolvement extends Model
      */
     public function scopeHeadliner(Builder $query): Builder
     {
-        return $query->where('is_primary', true)->orWhere('prominence', '>=', 100);
+        return $query->where(static function (Builder $nested): void {
+            $nested->where('is_primary', true)->orWhere('prominence', '>=', 100);
+        });
     }
 
     protected static function newFactory(): EventInvolvementFactory

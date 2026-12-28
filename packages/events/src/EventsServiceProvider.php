@@ -35,6 +35,7 @@ use AIArmada\Events\Drivers\SeatingDriver;
 use AIArmada\Events\Drivers\TicketingDriver;
 use AIArmada\Events\Features\Search\Actions\IndexEventSearchTargetAction;
 use AIArmada\Events\Platform\DefaultEventSearchRelationProvider;
+use AIArmada\Events\Platform\DefaultEventTimeExpressionResolver;
 use AIArmada\Events\Platform\EventSubmissionOwnerScope;
 use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\Events\Platform\Queries\OwnerScopedEventAdministrationStats;
@@ -91,7 +92,18 @@ final class EventsServiceProvider extends PackageServiceProvider
         $this->bindInterfaceWhenConfigured(EventReferenceResolver::class, 'events.references.resolver');
         $this->bindInterfaceWhenConfigured(EventClassificationResolver::class, 'events.classifications.resolver');
         $this->bindInterfaceWhenConfigured(EventTranslationProvider::class, 'events.translations.provider');
+        $this->bindTimeExpressionResolver();
+    }
+
+    private function bindTimeExpressionResolver(): void
+    {
         $this->bindInterfaceWhenConfigured(ResolvesEventTimeExpression::class, 'events.time_expressions.resolver');
+
+        if ($this->app->bound(ResolvesEventTimeExpression::class)) {
+            return;
+        }
+
+        $this->app->bind(ResolvesEventTimeExpression::class, DefaultEventTimeExpressionResolver::class);
     }
 
     private function registerDrivers(): void

@@ -38,13 +38,14 @@ final class ClaimScheduledPayout
         $affiliate = app(AffiliateProfileReader::class)->find(
             $affiliateId,
             $connectionIdentity,
-            includeGlobal: ! OwnerScopeOverride::suppressIncludeGlobal() && OwnerScopeConfigFactory::fromConfig('affiliates.owner')->includeGlobal,
+            includeGlobal: false,
         );
-        $currency = mb_strtoupper($currency ?? $affiliate->currency ?? (string) config('affiliates.currency.default', 'MYR'));
 
         if ($affiliate === null || ! $affiliate->commercial || ! $affiliate->canReceivePayout) {
             return false;
         }
+
+        $currency = mb_strtoupper($currency ?? $affiliate->currency ?? (string) config('affiliates.currency.default', 'MYR'));
 
         $balance = $this->balances->find($affiliateId, $currency, $payerReference);
 

@@ -8,6 +8,7 @@ use AIArmada\Cashier\Contracts\GatewayContract;
 use Akaunting\Money\Currency;
 use Akaunting\Money\Money;
 use Closure;
+use Illuminate\Database\Eloquent\Model;
 
 /**
  * Main Cashier class for multi-gateway payment management.
@@ -75,11 +76,17 @@ class Cashier
 
     /**
      * Set the customer model class.
+     *
+     * @param  class-string<Model>  $model
      */
     public static function useCustomerModel(string $model): void
     {
         static::$customerModel = $model;
         config(['cashier.models.billable' => $model]);
+
+        if (class_exists(\Laravel\Cashier\Cashier::class)) {
+            \Laravel\Cashier\Cashier::useCustomerModel($model);
+        }
     }
 
     /**
@@ -143,7 +150,12 @@ class Cashier
             return;
         }
 
-        static::useCustomerModel(self::$octaneDefaults['customerModel']);
+        $customerModel = self::$octaneDefaults['customerModel'];
+
+        if (is_subclass_of($customerModel, Model::class)) {
+            static::useCustomerModel($customerModel);
+        }
+
         static::deactivatePastDue(self::$octaneDefaults['deactivatePastDue']);
         static::deactivateIncomplete(self::$octaneDefaults['deactivateIncomplete']);
         static::formatCurrencyUsing(self::$octaneDefaults['formatCurrencyUsing']);

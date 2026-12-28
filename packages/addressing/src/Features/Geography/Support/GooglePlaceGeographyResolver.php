@@ -60,7 +60,7 @@ final readonly class GooglePlaceGeographyResolver implements PlaceGeographyResol
         $stateId = $this->matcher->resolveStateId($stateName, $countryId, $areaTreeRoot, $countryCode);
         $areaTreeRootId = AddressAreaStateBridge::areaIdForState($stateId, 'administrative');
         $areaTreeRoot = $areaTreeRootId !== null
-            ? ModelResolver::areaClass()::query()->find($areaTreeRootId)
+            ? ModelResolver::areaClass()::query()->where('is_active', true)->find($areaTreeRootId)
             : $areaTreeRoot;
 
         if (! $areaTreeRoot instanceof AddressArea) {
@@ -493,6 +493,7 @@ final readonly class GooglePlaceGeographyResolver implements PlaceGeographyResol
         $candidateIds = $this->postalAreas->candidateAreaIds($countryCode, $code, $countryId);
         $candidates = ModelResolver::areaClass()::query()
             ->whereIn('id', $candidateIds)
+            ->where('is_active', true)
             ->get();
 
         foreach ($hierarchy->levels as $level) {

@@ -13,6 +13,7 @@ use AIArmada\Affiliates\Features\Conversions\Api\ConversionTrafficBreakdown;
 use AIArmada\Affiliates\Features\Conversions\Api\VoucherConversionRecord;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
+use AIArmada\Affiliates\Features\Conversions\States\PaidConversion;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateReportingReader;
 use AIArmada\Affiliates\States\Active;
 use AIArmada\CommerceSupport\Support\IdentifierExpression;
@@ -91,11 +92,17 @@ final readonly class ReadConversionReporting implements ConversionReportingReade
                 "{$affiliatesTable}.name as affiliate_name",
                 "{$conversionsTable}.commission_currency as currency",
                 new IdentifierExpression('SUM(COALESCE(%s, 0)) as revenue_minor', ["{$conversionsTable}.value_minor"]),
-                new IdentifierExpression('COUNT(CASE WHEN %s IS NULL THEN %s END) as conversions', ["{$conversionsTable}.parent_conversion_id", "{$conversionsTable}.id"]),
+                new IdentifierExpression('COUNT(CASE WHEN %s IS NULL AND COALESCE(%s, \'\') <> \'upline\' AND COALESCE(%s, \'\') NOT IN (\'reward_award\', \'performance_bonus\') AND %s IS NULL THEN %s END) as conversions', [
+                    "{$conversionsTable}.parent_conversion_id",
+                    "{$conversionsTable}.channel",
+                    "{$conversionsTable}.conversion_type",
+                    "{$conversionsTable}.performance_bonus_key",
+                    "{$conversionsTable}.id",
+                ]),
                 $connection->raw('0 AS commission_minor'),
             ])
             ->whereBetween("{$conversionsTable}.occurred_at", [$start, $end])
-            ->where("{$conversionsTable}.status", ApprovedConversion::value())
+            ->whereIn("{$conversionsTable}.status", [ApprovedConversion::value(), PaidConversion::value()])
             ->where("{$affiliatesTable}.status", Active::$name)
             ->whereNull("{$affiliatesTable}.paused_at")
             ->whereNull("{$affiliatesTable}.deactivated_at")
@@ -258,7 +265,7 @@ final readonly class ReadConversionReporting implements ConversionReportingReade
     /** @return literal-string */
     private function moneyExpression(): string
     {
-        return 'commission_currency AS currency, COUNT(CASE WHEN parent_conversion_id IS NULL THEN 1 END) AS conversions, COALESCE(SUM(value_minor), 0) AS revenue_minor, COALESCE(SUM(commission_minor), 0) AS commission_minor';
+        return 'commission_currency AS currency, COUNT(CASE WHEN parent_conversion_id IS NULL AND COALESCE(channel, \'\') <> \'upline\' AND COALESCE(conversion_type, \'\') NOT IN (\'reward_award\', \'performance_bonus\') AND performance_bonus_key IS NULL THEN 1 END) AS conversions, COALESCE(SUM(value_minor), 0) AS revenue_minor, COALESCE(SUM(commission_minor), 0) AS commission_minor';
     }
 
     /**

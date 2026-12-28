@@ -12,6 +12,19 @@ use Illuminate\Support\Str;
 
 final readonly class SeedAddressCitiesAction implements CityDatasetSeeder
 {
+    private const array PUERTO_RICO_RETIRED_STATE_CODES = [
+        'AR' => '013',
+        'BY' => '021',
+        'CG' => '025',
+        'CL' => '031',
+        'GN' => '061',
+        'MG' => '097',
+        'PO' => '113',
+        'SJ' => '127',
+        'TB' => '137',
+        'TA' => '139',
+    ];
+
     /**
      * @param  array<int, mixed>|null  $cities
      * @param  (callable(string, int, int, string=): void)|null  $progress
@@ -63,7 +76,14 @@ final readonly class SeedAddressCitiesAction implements CityDatasetSeeder
                 ->whereIn('country_id', array_values(array_unique($chunkCountryIds)))
                 ->whereIn('name', array_column($chunk, 'name'))
                 ->get(['id', 'country_id', 'state_id', 'name', 'country_code', 'state_code', 'latitude', 'longitude'])
-                ->keyBy(fn ($city): string => $city->country_id . '|' . ($city->state_id ?? '') . '|' . $city->name);
+                ->keyBy(function ($city) use ($stateIds): string {
+                    $stateCode = $this->canonicalStateCode($city->country_code, $city->state_code);
+                    $stateId = $stateCode !== null
+                        ? ($stateIds[$city->country_id . '|' . $stateCode] ?? $city->state_id)
+                        : $city->state_id;
+
+                    return $city->country_id . '|' . ($stateId ?? '') . '|' . $city->name;
+                });
 
             $inserts = [];
 
@@ -82,7 +102,7 @@ final readonly class SeedAddressCitiesAction implements CityDatasetSeeder
                     continue;
                 }
 
-                $stateCode = $row['state_code'] ?? null;
+                $stateCode = $this->canonicalStateCode($row['country_code'] ?? null, $row['state_code'] ?? null);
                 // upstream city/state datasets drift (518 cities reference
                 // codes absent from states.json) — keep the code string, null the link.
                 $stateId = $stateCode !== null
@@ -146,5 +166,16 @@ final readonly class SeedAddressCitiesAction implements CityDatasetSeeder
         }
 
         return compact('created', 'updated', 'skipped');
+    }
+
+    private function canonicalStateCode(?string $countryCode, ?string $stateCode): ?string
+    {
+        if ($stateCode === null) {
+            return null;
+        }
+
+        return mb_strtoupper((string) $countryCode) === 'PR'
+            ? (self::PUERTO_RICO_RETIRED_STATE_CODES[mb_strtoupper($stateCode)] ?? $stateCode)
+            : $stateCode;
     }
 }

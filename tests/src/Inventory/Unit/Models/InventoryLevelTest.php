@@ -288,10 +288,25 @@ describe('InventoryLevel', function (): void {
     });
 
     it('scope needs reorder', function (): void {
-        InventoryLevel::factory()->create(['alert_status' => AlertStatus::LowStock->value]);
-        InventoryLevel::factory()->create(['alert_status' => AlertStatus::SafetyBreached->value]);
-        InventoryLevel::factory()->create(['alert_status' => AlertStatus::OutOfStock->value]);
-        InventoryLevel::factory()->create(['alert_status' => AlertStatus::None->value]);
+        InventoryLevel::factory()->create([
+            'quantity_on_hand' => 5,
+            'quantity_reserved' => 0,
+            'reorder_point' => 10,
+        ]);
+        InventoryLevel::factory()->create([
+            'quantity_on_hand' => 5,
+            'quantity_reserved' => 0,
+            'safety_stock' => 10,
+        ]);
+        InventoryLevel::factory()->create([
+            'quantity_on_hand' => 0,
+            'quantity_reserved' => 0,
+        ]);
+        InventoryLevel::factory()->create([
+            'quantity_on_hand' => 50,
+            'quantity_reserved' => 0,
+            'reorder_point' => 10,
+        ]);
 
         $needsReorder = InventoryLevel::needsReorder()->get();
 

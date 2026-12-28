@@ -355,6 +355,8 @@ final readonly class ProcessSignalInbox
                 }
 
                 $claimedIds = array_map(static fn (mixed $id): string => (string) $id, $rows->modelKeys());
+                $firstClaimed = $rows->first();
+                $candidate = $firstClaimed instanceof SignalInbox ? clone $firstClaimed : null;
                 $claimedSet = array_flip($claimedIds);
 
                 if ($rows->count() < $limit) {
@@ -614,7 +616,6 @@ final readonly class ProcessSignalInbox
                 continue;
             }
 
-            $candidate ??= clone $row;
             $valueTuples[] = '(CAST(? AS uuid), CAST(? AS text), CAST(? AS uuid), CAST(? AS text), CAST(? AS timestamptz), CAST(? AS int), CAST(? AS timestamptz), CAST(? AS boolean))';
             $bindings[] = $row->id;
             $bindings[] = $outcome['status'];

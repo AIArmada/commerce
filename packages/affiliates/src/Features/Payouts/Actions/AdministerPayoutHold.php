@@ -24,7 +24,7 @@ final readonly class AdministerPayoutHold implements PayoutHoldAdministration
         ], [
             'reason' => ['required', 'string', 'max:255'],
             'notes' => ['nullable', 'string'],
-            'placed_by' => ['nullable', 'string', 'max:255'],
+            'placed_by' => ['nullable', 'uuid', 'max:255'],
         ])->validate();
 
         return $this->connection()->transaction(function () use ($affiliateId, $validated, $expiresAt): string {

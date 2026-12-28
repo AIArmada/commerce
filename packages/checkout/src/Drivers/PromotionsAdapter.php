@@ -12,6 +12,7 @@ use AIArmada\Checkout\Support\PromotionTargetingCart;
 use AIArmada\CommerceSupport\Targeting\TargetingContext;
 use AIArmada\Promotions\Models\Promotion;
 use AIArmada\Promotions\Runtime\PromotionServiceInterface;
+use AIArmada\Promotions\Support\PromotionStackCalculator;
 use Illuminate\Support\Collection;
 
 final class PromotionsAdapter implements DiscountProvider
@@ -75,43 +76,7 @@ final class PromotionsAdapter implements DiscountProvider
      */
     private function calculateDiscounts(Collection $promotions, int $subtotal): array
     {
-        if ($promotions->isEmpty()) {
-            return [
-                'discount' => 0,
-                'applied' => collect(),
-            ];
-        }
-
-        $appliedPromotions = collect();
-        $totalDiscount = 0;
-        $remainingAmount = $subtotal;
-        $hasAppliedNonStackable = false;
-
-        foreach ($promotions as $promotion) {
-            if ($hasAppliedNonStackable && ! $promotion->is_stackable) {
-                continue;
-            }
-
-            $discount = $promotion->calculateDiscount($remainingAmount);
-
-            if ($discount > 0) {
-                $totalDiscount += $discount;
-                $remainingAmount -= $discount;
-                $appliedPromotions->push([
-                    'promotion' => $promotion,
-                    'discount' => $discount,
-                ]);
-
-                if (! $promotion->is_stackable) {
-                    $hasAppliedNonStackable = true;
-                }
-            }
-        }
-
-        return [
-            'discount' => min($totalDiscount, $subtotal),
-            'applied' => $appliedPromotions,
-        ];
+        return PromotionStackCalculator::calculate($promotions, $subtotal);
     }
 
     /**

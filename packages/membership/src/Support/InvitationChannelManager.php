@@ -43,7 +43,7 @@ final class InvitationChannelManager
 
     public function channel(string $name): InvitationChannel
     {
-        $channel = $this->channels[$name] ?? $this->resolveChannel($name);
+        $channel = $this->resolveChannel($name) ?? $this->channels[$name] ?? null;
 
         if (! $channel instanceof InvitationChannel) {
             throw new InvalidArgumentException(sprintf('The invitation channel [%s] is not registered.', $name));
@@ -54,12 +54,12 @@ final class InvitationChannelManager
 
     public function hasChannel(string $name): bool
     {
-        return isset($this->channels[$name]) || $this->resolveChannel($name) instanceof InvitationChannel;
+        return $this->resolveChannel($name) instanceof InvitationChannel || isset($this->channels[$name]);
     }
 
     public function verifier(string $name): ?InvitationRecipientVerifier
     {
-        return $this->verifiers[$name] ?? $this->resolveVerifier($name);
+        return $this->resolveVerifier($name) ?? $this->verifiers[$name] ?? null;
     }
 
     /**
@@ -77,7 +77,7 @@ final class InvitationChannelManager
         $options = [];
 
         foreach (array_unique($names) as $name) {
-            $channel = $this->channels[$name] ?? $this->resolveChannel((string) $name);
+            $channel = $this->resolveChannel((string) $name) ?? $this->channels[$name] ?? null;
 
             if ($channel instanceof InvitationChannel) {
                 $options[$name] = $channel->label();

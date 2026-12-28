@@ -12,11 +12,14 @@ use AIArmada\Vouchers\Concerns\NormalizesVoucherCodes;
 use AIArmada\Vouchers\Conditions\VoucherCondition;
 use AIArmada\Vouchers\Data\VoucherData;
 use AIArmada\Vouchers\Data\VoucherType;
+use AIArmada\Vouchers\Data\VoucherValidationResult;
 use AIArmada\Vouchers\Features\CartIntegration\Api\VoucherValidation;
 use AIArmada\Vouchers\Stacking\Contracts\StackingPolicyInterface;
 use AIArmada\Vouchers\Stacking\StackingContext;
 use AIArmada\Vouchers\Support\VoucherCartMetadata;
 use AIArmada\Vouchers\Support\VoucherDiscountBase;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Auth;
 
 /**
  * Provides voucher-based cart conditions.
@@ -24,13 +27,18 @@ use AIArmada\Vouchers\Support\VoucherDiscountBase;
  * This class bridges the Voucher package with the Cart package,
  * converting applied vouchers into CartCondition objects.
  */
-final readonly class VoucherConditionProvider implements ConditionProviderInterface
+final class VoucherConditionProvider implements ConditionProviderInterface
 {
     use NormalizesVoucherCodes;
 
     private const string CONDITION_TYPE = 'voucher';
 
     private const int PRIORITY = 100;
+
+    private string $validationSignature = '';
+
+    /** @var array<string, VoucherValidationResult> */
+    private array $validationCache = [];
 
     public function __construct(
         private VoucherValidation $validator
@@ -60,7 +68,7 @@ final readonly class VoucherConditionProvider implements ConditionProviderInterf
                 continue;
             }
 
-            $validationResult = $this->validator->validate($code, $cart);
+            $validationResult = $this->validateCode($code, $cart);
             $snapshot = $validationResult->getDetail('voucher');
 
             if (! $validationResult->isValid || ! is_array($snapshot)
@@ -117,10 +125,45 @@ final readonly class VoucherConditionProvider implements ConditionProviderInterf
             return false;
         }
 
-        $validationResult = $this->validator->validate($code, $cart);
+        $validationResult = $this->validateCode($this->normalizeCode($code), $cart);
 
         return $validationResult->matchesVoucher($voucherId)
             && $validationResult->matchesTerms($condition->getAttribute('voucher_data'));
+    }
+
+    private function validateCode(string $code, Cart $cart): VoucherValidationResult
+    {
+        $code = $this->normalizeCode($code);
+
+        if (! $cart->isSyncingConditionProviders()) {
+            return $this->validator->validate($code, $cart);
+        }
+
+        $signature = $this->validationSignature($cart);
+
+        if ($signature !== $this->validationSignature) {
+            $this->validationSignature = $signature;
+            $this->validationCache = [];
+        }
+
+        return $this->validationCache[$code] ??= $this->validator->validate($code, $cart);
+    }
+
+    private function validationSignature(Cart $cart): string
+    {
+        $user = Auth::user();
+
+        return implode('|', [
+            (string) spl_object_id($cart),
+            (string) $cart->getConditionProviderSyncGeneration(),
+            $cart->getIdentifier(),
+            $cart->instance(),
+            (string) $cart->getVersion(),
+            (string) $cart->getUpdatedAt(),
+            $cart->getCheckoutCurrency(),
+            (string) $cart->getRawSubtotalWithoutConditions(),
+            $user instanceof Model ? $user->getMorphClass() . ':' . $user->getKey() : 'guest',
+        ]);
     }
 
     /** @return list<string> */

@@ -11,6 +11,7 @@ use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
 use AIArmada\Events\Features\Catalog\Support\ScheduleLifecycle;
 use AIArmada\Events\Platform\EventContentNormalizer;
+use AIArmada\Events\Platform\EventScopeWriteLock;
 use AIArmada\Events\Platform\EventWriteGuard;
 use AIArmada\Events\Platform\ModelResolver;
 use Carbon\CarbonImmutable;
@@ -21,6 +22,7 @@ final class CreateEventSessionAction
 {
     public function __construct(
         private readonly EventContentNormalizer $contentNormalizer,
+        private readonly EventScopeWriteLock $scopeLock,
     ) {}
 
     /**
@@ -32,17 +34,21 @@ final class CreateEventSessionAction
             ? throw new InvalidArgumentException('Session title is required.')
             : $this->contentNormalizer->normalizeTitle((string) $attributes['title']);
 
+        ScheduleLifecycle::assertTimezone($attributes['timezone'] ?? null);
+
+        $timezone = blank($attributes['timezone'] ?? null)
+            ? (blank($occurrence->timezone ?? null) ? 'UTC' : (string) $occurrence->timezone)
+            : (string) $attributes['timezone'];
+
         $startsAt = blank($attributes['starts_at'] ?? null)
             ? CarbonImmutable::now()
-            : ScheduleLifecycle::parseTime($attributes['starts_at'], 'starts_at');
+            : ScheduleLifecycle::parseTime($attributes['starts_at'], 'starts_at', $timezone);
 
-        $endsAt = $this->resolveEndsAt($attributes, $startsAt);
+        $endsAt = $this->resolveEndsAt($attributes, $startsAt, $timezone);
 
         if ($endsAt instanceof CarbonImmutable && $endsAt->lessThanOrEqualTo($startsAt)) {
             throw new InvalidArgumentException('Session end time must be after the start time.');
         }
-
-        ScheduleLifecycle::assertTimezone($attributes['timezone'] ?? null);
 
         $status = blank($attributes['status'] ?? null)
             ? EventSession::SCHEDULED
@@ -56,15 +62,16 @@ final class CreateEventSessionAction
 
         $slugBase = ScheduleLifecycle::normalizeSlug($attributes['slug'] ?? null, $title);
 
-        return DB::transaction(function () use ($occurrence, $attributes, $title, $startsAt, $endsAt, $slugBase, $status, $lifecycleTimestamps): EventSession {
+        return DB::transaction(function () use ($occurrence, $attributes, $title, $startsAt, $endsAt, $slugBase, $status, $lifecycleTimestamps, $timezone): EventSession {
+            $resolved = $this->scopeLock->handle($occurrence);
+
             /** @var EventOccurrence $occurrence */
             $occurrence = $occurrence->newQuery()
                 ->withoutGlobalScope(EventWriteGuard::OWNER_SCOPE)
-                ->whereKey($occurrence->getKey())
-                ->lockForUpdate()
+                ->whereKey($resolved['occurrence_id'])
                 ->firstOrFail();
 
-            $event = $this->resolveEventForWrite((string) $occurrence->getAttribute('event_id'));
+            $event = $this->resolveEventForWrite($resolved['event_id'], lockForUpdate: false);
 
             $slug = $this->uniqueSlugInEvent((string) $event->getKey(), $slugBase);
 
@@ -88,9 +95,7 @@ final class CreateEventSessionAction
                 ),
                 'starts_at' => $startsAt,
                 'ends_at' => $endsAt,
-                'timezone' => blank($attributes['timezone'] ?? null)
-                    ? (blank($occurrence->timezone ?? null) ? 'UTC' : $occurrence->timezone)
-                    : (string) $attributes['timezone'],
+                'timezone' => $timezone,
                 'status' => $status,
                 'visibility' => $this->resolveVisibility($occurrence, $event, $attributes),
                 'delivery_mode' => blank($attributes['delivery_mode'] ?? null)
@@ -120,7 +125,7 @@ final class CreateEventSessionAction
     /**
      * @param  array<string, mixed>  $attributes
      */
-    private function resolveEndsAt(array $attributes, CarbonImmutable $startsAt): ?CarbonImmutable
+    private function resolveEndsAt(array $attributes, CarbonImmutable $startsAt, string $timezone): ?CarbonImmutable
     {
         if (! array_key_exists('ends_at', $attributes) || $attributes['ends_at'] === '') {
             return $startsAt->addHour();
@@ -130,7 +135,7 @@ final class CreateEventSessionAction
             return null;
         }
 
-        return ScheduleLifecycle::parseTime($attributes['ends_at'], 'ends_at');
+        return ScheduleLifecycle::parseTime($attributes['ends_at'], 'ends_at', $timezone);
     }
 
     private function uniqueSlugInEvent(string $eventId, string $slug): string
@@ -168,9 +173,9 @@ final class CreateEventSessionAction
         return $candidate;
     }
 
-    private function resolveEventForWrite(int | string $eventId): Event
+    private function resolveEventForWrite(int | string $eventId, bool $lockForUpdate = true): Event
     {
-        $resolved = EventWriteGuard::findOrFail($eventId, lockForUpdate: true);
+        $resolved = EventWriteGuard::findOrFail($eventId, lockForUpdate: $lockForUpdate);
 
         if (! $resolved instanceof Event) {
             throw new InvalidArgumentException('The configured events model must extend the Catalog Event model.');

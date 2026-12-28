@@ -55,6 +55,8 @@ final readonly class SignalAlertDispatcher
                 'context' => $context,
                 'channels_notified' => ['database'],
                 'delivery_results' => ['database' => ['status' => 'created']],
+                'owner_type' => $rule->owner_type,
+                'owner_id' => $rule->owner_id,
             ]);
 
             if (! $log->exists) {
@@ -78,8 +80,8 @@ final readonly class SignalAlertDispatcher
                             'status' => 'pending',
                             'max_attempts' => max(1, (int) config('signals.features.alerts.delivery.max_attempts', 5)),
                             'available_at' => CarbonImmutable::now(),
-                            'owner_type' => $log->owner_type,
-                            'owner_id' => $log->owner_id,
+                            'owner_type' => $rule->owner_type,
+                            'owner_id' => $rule->owner_id,
                         ],
                     );
                     if (! $delivery->exists) {

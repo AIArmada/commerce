@@ -78,6 +78,7 @@ function thirdAuditOrder(string $number, array $metadata, ?string $customerId = 
     $order = Order::factory()->paid()->create([
         'order_number' => $number,
         'metadata' => $metadata,
+        'currency' => 'USD',
         'subtotal' => 10000,
         'discount_total' => 0,
         'shipping_total' => 0,

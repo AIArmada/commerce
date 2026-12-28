@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Affiliates\Features\Commissions\Models;
 
 use AIArmada\Affiliates\Models\Concerns\ScopesByProgramOwner;
+use AIArmada\Affiliates\Support\PercentageScale;
 use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
 use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -83,7 +84,7 @@ class AffiliateVolumeTier extends Model implements Auditable
 
     public function getCommissionRatePercentage(): float
     {
-        return $this->commission_rate_basis_points / 100;
+        return $this->commission_rate_basis_points / PercentageScale::percentScale();
     }
 
     protected function getActivityLogName(): string

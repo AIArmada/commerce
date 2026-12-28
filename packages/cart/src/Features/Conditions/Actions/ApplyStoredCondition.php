@@ -7,6 +7,7 @@ namespace AIArmada\Cart\Features\Conditions\Actions;
 use AIArmada\Cart\Cart;
 use AIArmada\Cart\Conditions\CartCondition;
 use AIArmada\Cart\Conditions\ConditionTarget;
+use AIArmada\Cart\Conditions\Enums\ConditionScope;
 use AIArmada\Cart\Contracts\RulesFactoryInterface;
 use AIArmada\Cart\Exceptions\InvalidCartConditionException;
 use AIArmada\Cart\Features\Conditions\Models\Condition;
@@ -253,7 +254,7 @@ final class ApplyStoredCondition
             throw new Exception('Condition is not active.');
         }
 
-        if ($forItems && ! str_starts_with((string) $condition->target, 'items@')) {
+        if ($forItems && ConditionTarget::from((string) $condition->target)->scope !== ConditionScope::ITEMS) {
             throw new Exception('Condition is not an item-level condition.');
         }
 

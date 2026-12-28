@@ -25,6 +25,7 @@ use AIArmada\Tax\States\TaxExemptionState\RejectedState;
 use AIArmada\Tax\States\TaxExemptionState\TaxExemptionState;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use DateTimeInterface;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -33,7 +34,10 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 use OwenIt\Auditing\Contracts\Auditable;
 use Spatie\Activitylog\Support\LogOptions;
 use Spatie\ModelStates\HasStates;
@@ -106,85 +110,101 @@ class TaxExemption extends TaxModel implements Auditable
         ];
     }
 
-    protected static function booted(): void
+    protected function guardSave(): void
     {
-        static::saving(function (self $exemption): void {
-            if ($exemption->starts_at !== null && $exemption->expires_at !== null && $exemption->expires_at->lessThanOrEqualTo($exemption->starts_at)) {
-                throw ValidationException::withMessages([
-                    'expires_at' => 'The exemption expiry must be after its start date.',
-                ]);
+        if ($this->starts_at !== null && $this->expires_at !== null && $this->expires_at->lessThanOrEqualTo($this->starts_at)) {
+            throw ValidationException::withMessages([
+                'expires_at' => 'The exemption expiry must be after its start date.',
+            ]);
+        }
+
+        if ($this->exemptable_id !== null) {
+            $this->exemptable_id = (string) $this->exemptable_id;
+        }
+
+        $exemptableClass = null;
+
+        if (is_string($this->exemptable_type) && mb_trim($this->exemptable_type) !== '') {
+            $exemptableClass = Relation::getMorphedModel($this->exemptable_type) ?? $this->exemptable_type;
+
+            if (is_a($exemptableClass, Model::class, true)) {
+                $this->exemptable_type = (string) Relation::getMorphAlias($exemptableClass);
             }
+        }
 
-            if ($exemption->exemptable_id !== null) {
-                $exemption->exemptable_id = (string) $exemption->exemptable_id;
-            }
+        $config = OwnerScopeConfigFactory::forModelClass($this::class);
+        $owner = null;
 
-            $exemptableClass = null;
-
-            if (is_string($exemption->exemptable_type) && mb_trim($exemption->exemptable_type) !== '') {
-                $exemptableClass = Relation::getMorphedModel($exemption->exemptable_type) ?? $exemption->exemptable_type;
-
-                if (is_a($exemptableClass, Model::class, true)) {
-                    $exemption->exemptable_type = (string) Relation::getMorphAlias($exemptableClass);
-                }
-            }
-
-            $config = OwnerScopeConfigFactory::forModelClass($exemption::class);
-
-            if (! $config->enabled) {
-                return;
-            }
-
+        if ($config->enabled) {
             $owner = OwnerContext::resolveConfigured($config);
 
             if ($owner === null) {
-                if ($exemption->getAttribute($config->ownerTypeColumn) !== null || $exemption->getAttribute($config->ownerIdColumn) !== null) {
+                if ($this->getAttribute($config->ownerTypeColumn) !== null || $this->getAttribute($config->ownerIdColumn) !== null) {
                     throw new AuthorizationException('Cannot write owned tax exemptions without an owner context.');
                 }
 
                 OwnerContext::assertResolvedOrExplicitGlobal($owner);
-            } elseif ($exemption->getAttribute($config->ownerTypeColumn) === null && $exemption->getAttribute($config->ownerIdColumn) === null) {
-                if ($exemption->exists) {
+            } elseif ($this->getAttribute($config->ownerTypeColumn) === null && $this->getAttribute($config->ownerIdColumn) === null) {
+                if ($this->exists) {
                     throw new AuthorizationException('Cannot mutate global tax exemptions without explicit global context.');
                 }
 
                 if ($config->autoAssignOnCreate) {
-                    $exemption->assignOwner($owner);
+                    $this->assignOwner($owner);
                 }
             }
 
-            if ($owner !== null && ! $exemption->belongsToOwner($owner)) {
+            if ($owner !== null && ! $this->belongsToOwner($owner)) {
                 throw new AuthorizationException('Cannot write tax exemptions outside the current owner scope.');
             }
+        }
 
-            if (
-                $exemption->exemptable_id !== null
-                && is_string($exemption->exemptable_type)
-                && $exemption->exemptable_type !== ''
-                && (
-                    $exemption->isDirty('exemptable_type')
-                    || $exemption->isDirty('exemptable_id')
-                    || ! $exemption->exists
-                )
-                && $exemptableClass !== null
-                && is_a($exemptableClass, Model::class, true)
-            ) {
-                $ownerScoped = in_array(HasOwner::class, class_uses_recursive($exemptableClass), true)
-                    && (! method_exists($exemptableClass, 'ownerScopeConfig') || $exemptableClass::ownerScopeConfig()->enabled);
-
-                if ($ownerScoped) {
-                    OwnerWriteGuard::findOrFailForOwner(
-                        modelClass: $exemptableClass,
-                        id: $exemption->exemptable_id,
-                        owner: $owner,
-                        includeGlobal: $config->includeGlobal,
-                        message: 'Exemptable entity is not accessible in the current owner scope.',
-                    );
-                } elseif (! $exemptableClass::query()->whereKey($exemption->exemptable_id)->exists()) {
-                    throw new AuthorizationException('The exemptable entity does not exist.');
-                }
+        if (
+            $this->exemptable_id !== null
+            && is_string($this->exemptable_type)
+            && $this->exemptable_type !== ''
+            && (
+                $this->isDirty('exemptable_type')
+                || $this->isDirty('exemptable_id')
+                || ! $this->exists
+            )
+        ) {
+            if ($exemptableClass === null) {
+                throw new InvalidArgumentException('Exemptable type must resolve to an Eloquent model.');
             }
-        });
+
+            if (! is_a($exemptableClass, Model::class, true)) {
+                if (class_exists($exemptableClass) || ! str_contains($exemptableClass, '\\')) {
+                    throw new InvalidArgumentException('Exemptable type must resolve to an Eloquent model.');
+                }
+
+                return;
+            }
+
+            if (! $config->enabled && ! Schema::hasTable((new $exemptableClass)->getTable())) {
+                return;
+            }
+
+            if (in_array(HasUuids::class, class_uses_recursive($exemptableClass), true)
+                && ! Str::isUuid($this->exemptable_id)) {
+                throw new AuthorizationException('The exemptable entity does not exist.');
+            }
+
+            $ownerScoped = in_array(HasOwner::class, class_uses_recursive($exemptableClass), true)
+                && (! method_exists($exemptableClass, 'ownerScopeConfig') || $exemptableClass::ownerScopeConfig()->enabled);
+
+            if ($ownerScoped && $config->enabled) {
+                OwnerWriteGuard::findOrFailForOwner(
+                    modelClass: $exemptableClass,
+                    id: $this->exemptable_id,
+                    owner: $owner,
+                    includeGlobal: $config->includeGlobal,
+                    message: 'Exemptable entity is not accessible in the current owner scope.',
+                );
+            } elseif (! $exemptableClass::query()->whereKey($this->exemptable_id)->exists()) {
+                throw new AuthorizationException('The exemptable entity does not exist.');
+            }
+        }
     }
 
     protected function locksPersistedRowOnSave(): bool
@@ -194,6 +214,8 @@ class TaxExemption extends TaxModel implements Auditable
 
     protected function lockTaxReferences(): void
     {
+        $this->guardSave();
+
         if ($this->exists && ! $this->isDirty('tax_zone_id')) {
             return;
         }
@@ -248,9 +270,9 @@ class TaxExemption extends TaxModel implements Auditable
      * @param  Builder<static>  $query
      * @return Builder<static>
      */
-    public function scopeActive(Builder $query): Builder
+    public function scopeActive(Builder $query, ?DateTimeInterface $at = null): Builder
     {
-        $now = CarbonImmutable::now();
+        $now = $at === null ? CarbonImmutable::now() : CarbonImmutable::instance($at)->utc();
 
         return $query->where('status', ApprovedState::$name)
             ->where(function ($q) use ($now): void {
@@ -321,13 +343,13 @@ class TaxExemption extends TaxModel implements Auditable
         });
     }
 
-    public function isActive(): bool
+    public function isActive(?DateTimeInterface $at = null): bool
     {
         if (! $this->status instanceof ApprovedState) {
             return false;
         }
 
-        $now = CarbonImmutable::now();
+        $now = $at === null ? CarbonImmutable::now() : CarbonImmutable::instance($at)->utc();
 
         if ($this->starts_at && $this->starts_at > $now) {
             return false;
@@ -340,9 +362,11 @@ class TaxExemption extends TaxModel implements Auditable
         return true;
     }
 
-    public function isExpired(): bool
+    public function isExpired(?DateTimeInterface $at = null): bool
     {
-        return $this->expires_at !== null && $this->expires_at < CarbonImmutable::now();
+        $now = $at === null ? CarbonImmutable::now() : CarbonImmutable::instance($at)->utc();
+
+        return $this->expires_at !== null && $this->expires_at < $now;
     }
 
     public function isPending(): bool

@@ -77,7 +77,7 @@ class NormalizedCartSynchronizer
         $conditions = $cart->conditionsFromStorageSnapshot($storageSnapshot);
         $metadata = $storageSnapshot->metadata;
 
-        $currency = $this->resolveCurrency();
+        $currency = CartMoney::currency(is_string($metadata['currency'] ?? null) ? $metadata['currency'] : null);
 
         $cartModel = CartSnapshot::query()->forOwner($owner, false)->lockForUpdate()->firstOrNew([
             'identifier' => $identifier,
@@ -106,7 +106,7 @@ class NormalizedCartSynchronizer
 
         $cartModel->subtotal = $subtotalWithoutConditions;
         $cartModel->total = $pipelineResult->total();
-        $cartModel->savings = max(0, $subtotalWithoutConditions - $cartModel->total);
+        $cartModel->savings = $pipelineResult->discountTotal();
         $cartModel->currency = $currency;
         $isNew = ! $cartModel->exists;
         $itemsDirty = $isNew || $cartModel->isDirty(['items', 'items_count', 'quantity']);
@@ -550,11 +550,6 @@ class NormalizedCartSynchronizer
         } catch (JsonException $exception) {
             throw new InvalidArgumentException('Snapshot data must be JSON serializable.', previous: $exception);
         }
-    }
-
-    private function resolveCurrency(): string
-    {
-        return CartMoney::currency();
     }
 
     private function resolveAssociatedModel(string | object | null $associatedModel): ?string

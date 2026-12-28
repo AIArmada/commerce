@@ -31,7 +31,7 @@ title: Overview
 
 ## Key features
 
-- Polymorphic moderation targets and actor references
+- Polymorphic moderation targets and actor references (UUID-keyed models only)
 - UUID primary keys for all stored records
 - Enum-backed status and reason columns
 - Immutable timestamp casts for expiry and lift times

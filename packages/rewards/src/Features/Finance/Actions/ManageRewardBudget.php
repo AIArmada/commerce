@@ -46,6 +46,25 @@ final readonly class ManageRewardBudget implements RewardBudgetApi
 
         DB::transaction(static function () use ($programId, $currency, $awardId, $amount, $recoveryKey, $actorType, $actorId, $actorRole, $decided): void {
             RewardBudgetLedger::lockFunding($programId, $currency);
+            $movementKey = "recover:{$recoveryKey}";
+            $existing = RewardBudgetMovement::query()
+                ->where('movement_key', $movementKey)
+                ->lockForUpdate()
+                ->first();
+
+            if ($existing instanceof RewardBudgetMovement) {
+                if ($existing->kind !== RewardBudgetMovementKind::Recover
+                    || (string) $existing->program_id !== $programId
+                    || mb_strtoupper((string) $existing->currency) !== $currency
+                    || (string) ($existing->award_id ?? '') !== $awardId
+                    || (int) $existing->amount_minor !== $amount
+                ) {
+                    throw new InvalidArgumentException('Budget movement key is already bound to different terms; supply a fresh key.');
+                }
+
+                return;
+            }
+
             RewardBudgetLedger::assertNonNegativeLegs(RewardBudgetLedger::lockedBalances($programId, $currency));
 
             $spent = (int) RewardBudgetMovement::query()
@@ -71,7 +90,7 @@ final readonly class ManageRewardBudget implements RewardBudgetApi
                 throw new InvalidArgumentException('Recovery exceeds the award\'s outstanding confirmed spend; refusing to mint budget.');
             }
 
-            RewardBudgetLedger::append(RewardBudgetMovementKind::Recover, "recover:{$recoveryKey}", $programId, $currency, $amount, $awardId, $actorType, $actorId, $actorRole, $decided);
+            RewardBudgetLedger::append(RewardBudgetMovementKind::Recover, $movementKey, $programId, $currency, $amount, $awardId, $actorType, $actorId, $actorRole, $decided);
             RewardBudgetLedger::assertNonNegativeLegs(RewardBudgetLedger::lockedBalances($programId, $currency));
         });
     }

@@ -91,10 +91,12 @@ final class TaxReferenceLock
         $config = OwnerScopeConfigFactory::forModelClass(TaxClass::class);
         $query = self::queryFor(new TaxClass, $connection)->withoutOwnerScope();
 
-        if ($ownerType === null && $ownerId === null) {
-            $query->whereNull($config->ownerTypeColumn)->whereNull($config->ownerIdColumn);
-        } else {
-            $query->where($config->ownerTypeColumn, $ownerType)->where($config->ownerIdColumn, $ownerId);
+        if ($config->enabled) {
+            if ($ownerType === null && $ownerId === null) {
+                $query->whereNull($config->ownerTypeColumn)->whereNull($config->ownerIdColumn);
+            } else {
+                $query->where($config->ownerTypeColumn, $ownerType)->where($config->ownerIdColumn, $ownerId);
+            }
         }
 
         return $query

@@ -109,7 +109,7 @@ describe('SyncChipPurchaseStatus', function (): void {
 
             public function getKey(): mixed
             {
-                return '1';
+                return '01920000-0000-7000-8000-000000000001';
             }
 
             public function hasChipId(): bool
@@ -216,7 +216,7 @@ describe('SyncChipPurchaseStatus', function (): void {
 
             public function getKey(): mixed
             {
-                return '2';
+                return '01920000-0000-7000-8000-000000000002';
             }
 
             public function hasChipId(): bool

@@ -147,7 +147,7 @@ class EventSession extends Model implements HasMedia, InheritsOwnerScope
     protected static function booted(): void
     {
         static::deleting(function (EventSession $session): void {
-            app(DeleteCatalogScopeDependents::class)->deleteForScope('session', (string) $session->getKey(), $session->getMorphClass());
+            app(DeleteCatalogScopeDependents::class)->deleteForScope('session', (string) $session->getKey(), $session->getMorphClass(), (string) $session->getAttribute('event_id'));
         });
     }
 

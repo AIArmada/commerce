@@ -78,6 +78,16 @@ class InvalidCoupon extends CashierChipException
     }
 
     /**
+     * Create a new exception when a coupon currency does not match the checkout currency.
+     */
+    public static function currencyMismatch(string $couponId, string $expectedCurrency, string $actualCurrency): self
+    {
+        return new self(
+            "The coupon [{$couponId}] is denominated in [{$actualCurrency}] and cannot be used for a [{$expectedCurrency}] checkout."
+        );
+    }
+
+    /**
      * Create a new exception when a coupon cannot be used by the user.
      */
     public static function perUserLimitReached(string $couponId): self

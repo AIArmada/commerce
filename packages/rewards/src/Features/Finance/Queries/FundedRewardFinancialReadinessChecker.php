@@ -16,6 +16,7 @@ use AIArmada\Rewards\Features\Finance\Models\RewardBudgetMovement;
 use AIArmada\Rewards\Features\Finance\Models\RewardPayee;
 use AIArmada\Rewards\Features\Finance\Models\RewardPayoutRequest;
 use AIArmada\Rewards\Features\Finance\Persistence\RewardBudgetLedger;
+use AIArmada\Rewards\Support\RewardPayoutTerms;
 use InvalidArgumentException;
 
 /**
@@ -87,12 +88,8 @@ final class FundedRewardFinancialReadinessChecker implements RewardFinancialRead
             }
         }
 
-        if ($minor > $balances['available'] + $ownReserved) {
-            $blockers[] = 'insufficient-confirmed-funding';
-        } else {
-            $notes[] = 'Confirmed funding covers the award value.';
-        }
-
+        $required = $minor;
+        $payeeBlocker = null;
         $payee = RewardPayee::query()
             ->where('recipient_type', (string) $award->recipientType)
             ->where('recipient_id', (string) $award->recipientId)
@@ -101,9 +98,25 @@ final class FundedRewardFinancialReadinessChecker implements RewardFinancialRead
             ->first();
 
         if (! $payee instanceof RewardPayee) {
-            $blockers[] = 'payee-unverified';
+            $payeeBlocker = 'payee-unverified';
         } elseif (! $this->catalog->isSupported((string) $payee->method)) {
-            $blockers[] = 'payee-processor-unsupported';
+            $payeeBlocker = 'payee-processor-unsupported';
+        } else {
+            try {
+                $required = RewardPayoutTerms::grossForNet($this->catalog, (string) $payee->method, $minor, $currency)['gross_minor'];
+            } catch (InvalidArgumentException) {
+                $payeeBlocker = 'payout-fee-unavailable';
+            }
+        }
+
+        if ($required > $balances['available'] + $ownReserved) {
+            $blockers[] = 'insufficient-confirmed-funding';
+        } else {
+            $notes[] = 'Confirmed funding covers the award value plus program-paid fees.';
+        }
+
+        if ($payeeBlocker !== null) {
+            $blockers[] = $payeeBlocker;
         } else {
             $notes[] = 'Verified payee with a supported processor.';
         }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Cart\Traits;
 
 use AIArmada\Cart\Cart;
+use AIArmada\Cart\Collections\CartCollection;
 use AIArmada\Cart\Collections\CartConditionCollection;
 use AIArmada\Cart\Conditions\CartCondition;
 use AIArmada\Cart\Conditions\ConditionFilter;
@@ -14,6 +15,8 @@ use AIArmada\Cart\Conditions\Enums\ConditionApplication;
 use AIArmada\Cart\Conditions\Enums\ConditionFilterOperator;
 use AIArmada\Cart\Conditions\Enums\ConditionScope;
 use AIArmada\Cart\Contracts\RulesFactoryInterface;
+use AIArmada\Cart\Events\ItemConditionAdded;
+use AIArmada\Cart\Events\ItemConditionRemoved;
 use AIArmada\Cart\Exceptions\InvalidCartConditionException;
 use AIArmada\Cart\Models\CartItem;
 use Closure;
@@ -758,6 +761,7 @@ trait ManagesDynamicConditions
     {
         $target = $condition->getTargetDefinition();
         $eligibleIds = [];
+        $removeExpected = [];
 
         foreach ($this->getItemsFromStorage() as $item) {
             try {
@@ -772,8 +776,12 @@ trait ManagesDynamicConditions
             }
 
             if ($this->matchesDynamicCondition($condition, $item->conditions->getCondition($condition->getName()))) {
-                $this->removeItemCondition($item->id, $condition->getName());
+                $removeExpected[$item->id][$condition->getName()] = $condition->getAttribute('condition_id');
             }
+        }
+
+        if ($removeExpected !== []) {
+            $this->removeItemConditions($removeExpected);
         }
 
         $applied = $this->getConditionsFromStorage()->getCondition($condition->getName());
@@ -802,9 +810,15 @@ trait ManagesDynamicConditions
      */
     private function evaluateItemScopedDynamicCondition(CartCondition $condition): void
     {
-        if ($this->matchesDynamicCondition($condition, $this->getConditionsFromStorage()->getCondition($condition->getName()))) {
-            $this->removeCondition($condition->getName());
+        $conditionName = $condition->getName();
+        $appliedCond = $this->getConditionsFromStorage()->getCondition($conditionName);
+
+        if ($this->matchesDynamicCondition($condition, $appliedCond)) {
+            $this->removeCondition($conditionName);
         }
+
+        $addedIds = [];
+        $removeExpected = [];
 
         foreach ($this->getItemsFromStorage() as $item) {
             try {
@@ -814,25 +828,89 @@ trait ManagesDynamicConditions
                     'scope' => ConditionScope::ITEMS->value,
                     'item_id' => $item->id,
                 ]);
-                if ($this->matchesDynamicCondition($condition, $item->conditions->getCondition($condition->getName()))) {
-                    $this->removeItemCondition($item->id, $condition->getName());
+                if ($this->matchesDynamicCondition($condition, $item->conditions->getCondition($conditionName))) {
+                    $removeExpected[$item->id][$conditionName] = $condition->getAttribute('condition_id');
                 }
 
                 continue;
             }
 
             if ($shouldApply) {
-                if (! $item->conditions->has($condition->getName())) {
-                    $staticCondition = $condition->withoutRules();
-                    $this->addItemCondition($item->id, $staticCondition);
+                if (! $item->conditions->has($conditionName)) {
+                    $addedIds[] = $item->id;
                 }
 
                 continue;
             }
 
-            if ($this->matchesDynamicCondition($condition, $item->conditions->getCondition($condition->getName()))) {
-                $this->removeItemCondition($item->id, $condition->getName());
+            if ($this->matchesDynamicCondition($condition, $item->conditions->getCondition($conditionName))) {
+                $removeExpected[$item->id][$conditionName] = $condition->getAttribute('condition_id');
             }
+        }
+
+        $this->applyDynamicItemChanges($addedIds, $removeExpected, $condition->withoutRules());
+    }
+
+    /**
+     * @param  list<string>  $addedIds
+     * @param  array<string, array<string, string|null>>  $removeExpected
+     */
+    private function applyDynamicItemChanges(array $addedIds, array $removeExpected, CartCondition $condition): void
+    {
+        if ($addedIds === [] && $removeExpected === []) {
+            return;
+        }
+
+        $addedSet = array_fill_keys($addedIds, true);
+        $removed = [];
+        $added = [];
+
+        $mutated = $this->mutateItems(function (CartCollection $items) use ($addedSet, $removeExpected, $condition, &$removed, &$added): ?CartCollection {
+            $changed = false;
+            $conditionName = $condition->getName();
+
+            foreach ($items as $item) {
+                $updated = $item;
+                $expected = $removeExpected[$item->id] ?? [];
+
+                foreach ($item->conditions as $itemCondition) {
+                    $name = $itemCondition->getName();
+
+                    if (array_key_exists($name, $expected)
+                        && $expected[$name] === $itemCondition->getAttribute('condition_id')) {
+                        $removed[] = [$item->id, $itemCondition];
+                        $updated = $updated->removeCondition($name);
+                        $changed = true;
+                    }
+                }
+
+                if (isset($addedSet[$item->id]) && ! $updated->conditions->has($conditionName)) {
+                    $baseValue = $updated->getRawSubtotal();
+                    $updated = $updated->addCondition($condition);
+                    $added[] = [$item->id, $baseValue];
+                    $changed = true;
+                }
+
+                if ($updated !== $item) {
+                    $items->put($item->id, $updated);
+                }
+            }
+
+            return $changed ? $items : null;
+        }, evaluateDynamicConditions: false);
+
+        if ($mutated === null) {
+            return;
+        }
+
+        $this->conditionStorageChanged();
+
+        foreach ($removed as $index => [$itemId, $itemCondition]) {
+            $this->dispatchEvent(new ItemConditionRemoved($itemCondition, $this, $itemId, syncSnapshot: $index === 0 && $added === []));
+        }
+
+        foreach ($added as [$itemId, $baseValue]) {
+            $this->dispatchEvent(new ItemConditionAdded($condition, $this, $itemId, $baseValue));
         }
     }
 

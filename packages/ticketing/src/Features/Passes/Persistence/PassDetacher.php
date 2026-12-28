@@ -28,6 +28,8 @@ final readonly class PassDetacher
                 }
             }
 
+            $passConfig = Pass::ownerScopeConfig();
+
             $passes = Pass::query()
                 ->withoutOwnerScope()
                 ->where('ticket_type_id', $ticketTypeId)
@@ -36,8 +38,8 @@ final readonly class PassDetacher
                 ->get();
 
             foreach ($passes as $pass) {
-                $passType = $pass->getAttribute('owner_type');
-                $passId = $pass->getAttribute('owner_id');
+                $passType = $pass->getAttribute($passConfig->ownerTypeColumn);
+                $passId = $pass->getAttribute($passConfig->ownerIdColumn);
 
                 if (($passType === null) !== ($passId === null)
                     || $passType !== $ownerType
@@ -50,7 +52,7 @@ final readonly class PassDetacher
                 ->withoutOwnerScope()
                 ->where('ticket_type_id', $ticketTypeId);
 
-            $this->scopeToOwner($query, $ownerType, $ownerId)->update(['ticket_type_id' => null]);
+            $this->scopeToOwner($query, $passConfig->ownerTypeColumn, $passConfig->ownerIdColumn, $ownerType, $ownerId)->update(['ticket_type_id' => null]);
         });
     }
 
@@ -58,12 +60,12 @@ final readonly class PassDetacher
      * @param  Builder<Pass>  $query
      * @return Builder<Pass>
      */
-    private function scopeToOwner(Builder $query, ?string $ownerType, string | int | null $ownerId): Builder
+    private function scopeToOwner(Builder $query, string $ownerTypeColumn, string $ownerIdColumn, ?string $ownerType, string | int | null $ownerId): Builder
     {
         if ($ownerType === null && $ownerId === null) {
-            return $query->whereNull('owner_type')->whereNull('owner_id');
+            return $query->whereNull($ownerTypeColumn)->whereNull($ownerIdColumn);
         }
 
-        return $query->where('owner_type', $ownerType)->where('owner_id', $ownerId);
+        return $query->where($ownerTypeColumn, $ownerType)->where($ownerIdColumn, $ownerId);
     }
 }

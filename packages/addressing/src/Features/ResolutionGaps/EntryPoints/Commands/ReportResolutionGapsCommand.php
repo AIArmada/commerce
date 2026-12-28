@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace AIArmada\Addressing\Features\ResolutionGaps\EntryPoints\Commands;
 
-use AIArmada\Addressing\Features\ResolutionGaps\Actions\ExportResolutionGapAliasesAction;
+use AIArmada\Addressing\Contracts\CountryGeographyProvider;
+use AIArmada\Addressing\Features\Geography\Api\AreaReferenceReader;
+use AIArmada\Addressing\Features\ResolutionGaps\Actions\ReportResolutionGapAction;
 use AIArmada\Addressing\Features\ResolutionGaps\Models\ResolutionGap;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
-use InvalidArgumentException;
+use Throwable;
 
 class ReportResolutionGapsCommand extends Command
 {
@@ -22,7 +24,7 @@ class ReportResolutionGapsCommand extends Command
 
     protected $description = 'Report address resolution gaps ordered by hits';
 
-    public function handle(ExportResolutionGapAliasesAction $export): int
+    public function handle(AreaReferenceReader $references): int
     {
         $days = (int) $this->option('days');
 
@@ -55,7 +57,7 @@ class ReportResolutionGapsCommand extends Command
 
         $limit = max(1, (int) $this->option('limit'));
 
-        return OwnerContext::withOwner(null, function () use ($export, $country, $reason, $status, $days, $limit): int {
+        return OwnerContext::withOwner(null, function () use ($references, $country, $reason, $status, $days, $limit): int {
             $gaps = ResolutionGap::configuredClass()::query()
                 ->withoutOwnerScope()
                 ->when($country !== null, fn ($query) => $query->where('country_code', $country))
@@ -86,14 +88,14 @@ class ReportResolutionGapsCommand extends Command
 
             $this->line(sprintf(
                 'Matched but not yet in providers: %d',
-                $this->promotionBacklog($export, $country),
+                $this->promotionBacklog($references, $country),
             ));
 
             return self::SUCCESS;
         });
     }
 
-    private function promotionBacklog(ExportResolutionGapAliasesAction $export, ?string $country): int
+    private function promotionBacklog(AreaReferenceReader $references, ?string $country): int
     {
         $countries = $country !== null
             ? [$country]
@@ -106,15 +108,63 @@ class ReportResolutionGapsCommand extends Command
                 ->all();
 
         $backlog = 0;
+        $gapClass = ResolutionGap::configuredClass();
 
         foreach ($countries as $countryCode) {
-            try {
-                $backlog += $export->execute($countryCode, allOwners: true)->candidateCount();
-            } catch (InvalidArgumentException) {
+            if (! $this->countryHasProvider($countryCode)) {
                 continue;
             }
+
+            $pairs = [];
+            $gapClass::query()
+                ->withoutOwnerScope()
+                ->where('country_code', $countryCode)
+                ->where('status', 'matched')
+                ->whereNotNull('matched_area_id')
+                ->whereNotNull('normalized')
+                ->select(['id', 'matched_area_id', 'normalized'])
+                ->chunkById(500, function ($gaps) use ($references, &$pairs): void {
+                    $areaIds = array_values($gaps->pluck('matched_area_id')->map(static fn (mixed $id): string => (string) $id)->unique()->all());
+                    $aliases = collect($references->aliases($areaIds, 'manual'))->groupBy('area_id');
+
+                    foreach ($gaps as $gap) {
+                        $areaId = (string) $gap->matched_area_id;
+                        $normalized = (string) $gap->normalized;
+
+                        $matches = $aliases->get($areaId, collect())
+                            ->contains(static fn (array $alias): bool => ReportResolutionGapAction::normalize((string) $alias['name']) === $normalized);
+
+                        if ($matches) {
+                            $pairs[$areaId . "\0" . $normalized] = true;
+                        }
+                    }
+                });
+
+            $backlog += count($pairs);
         }
 
         return $backlog;
+    }
+
+    private function countryHasProvider(string $countryCode): bool
+    {
+        foreach (config('addressing.geography.providers', []) as $providerClass) {
+            if (! is_string($providerClass)) {
+                continue;
+            }
+
+            try {
+                $provider = app($providerClass);
+            } catch (Throwable) {
+                continue;
+            }
+
+            if ($provider instanceof CountryGeographyProvider
+                && mb_strtoupper(mb_trim($provider->countryCode())) === $countryCode) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

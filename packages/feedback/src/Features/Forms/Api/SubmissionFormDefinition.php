@@ -10,6 +10,7 @@ final readonly class SubmissionFormDefinition
     public function __construct(
         public string $id,
         public string $status,
+        public string $visibility,
         public ?string $opensAt,
         public ?string $closesAt,
         public bool $isAnonymousAllowed,

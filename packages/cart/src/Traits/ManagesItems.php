@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Cart\Traits;
 
 use AIArmada\Cart\Collections\CartCollection;
+use AIArmada\Cart\Conditions\CartCondition;
 use AIArmada\Cart\Enums\EmptyCartBehavior;
 use AIArmada\Cart\Events\CartCreated;
 use AIArmada\Cart\Events\ItemAdded;
@@ -16,6 +17,8 @@ use AIArmada\Cart\Models\CartItem;
 use AIArmada\Cart\Storage\CartRevision;
 use AIArmada\Cart\Support\CartLimits;
 use AIArmada\Cart\Support\CartMoney;
+use Illuminate\Support\Collection;
+use Traversable;
 
 trait ManagesItems
 {
@@ -532,9 +535,31 @@ trait ManagesItems
             price: $data['price'],
             quantity: $data['quantity'],
             attributes: $data['attributes'] ?? [],
-            conditions: $data['conditions'] ?? [],
+            conditions: $this->normalizeItemConditions($data['conditions'] ?? null),
             associatedModel: $data['associated_model'] ?? null
         );
+    }
+
+    /** @return array<array-key, CartCondition>|Collection<array-key, CartCondition> */
+    private function normalizeItemConditions(mixed $conditions): array | Collection
+    {
+        if ($conditions === null) {
+            return [];
+        }
+
+        if ($conditions instanceof CartCondition) {
+            return [$conditions->getName() => $conditions];
+        }
+
+        if (is_array($conditions) || $conditions instanceof Collection) {
+            return $conditions;
+        }
+
+        if ($conditions instanceof Traversable) {
+            return iterator_to_array($conditions);
+        }
+
+        throw new InvalidCartItemException('Cart item conditions must be a CartCondition, array, or collection.');
     }
 
     /**

@@ -9,8 +9,10 @@ use AIArmada\Affiliates\Enums\RegistrationApprovalMode;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Identity\Queries\GenerateAffiliateCode;
 use AIArmada\Affiliates\States\Active;
+use AIArmada\Affiliates\Support\PercentageScale;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
+use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Contacting\Data\ContactMethodData;
 use Carbon\CarbonImmutable;
@@ -157,8 +159,8 @@ final readonly class CreateAffiliate
 
         $rate = (int) $rate;
 
-        if ($type === CommissionType::Percentage && $rate > 10000) {
-            throw new InvalidArgumentException('Affiliate percentage commission rate must not exceed 10000 basis points.');
+        if ($type === CommissionType::Percentage && $rate > PercentageScale::maxRate()) {
+            throw new InvalidArgumentException(sprintf('Affiliate percentage commission rate must not exceed %d basis points.', PercentageScale::maxRate()));
         }
 
         return $rate;
@@ -183,11 +185,16 @@ final readonly class CreateAffiliate
             OwnerWriteGuard::findOrFailForOwner(
                 Affiliate::class,
                 $parentId,
+                includeGlobal: OwnerScopeConfigFactory::fromConfig('affiliates.owner')->includeGlobal,
                 message: 'Parent affiliate is not accessible in the current owner scope.',
             );
         }
 
-        $parent = Affiliate::query()->forOwner()->whereKey($parentId)->lockForUpdate()->first();
+        $parent = Affiliate::query()
+            ->forOwner(includeGlobal: OwnerScopeConfigFactory::fromConfig('affiliates.owner')->includeGlobal && ! OwnerScopeOverride::suppressIncludeGlobal())
+            ->whereKey($parentId)
+            ->lockForUpdate()
+            ->first();
 
         if (! $parent instanceof Affiliate) {
             throw new InvalidArgumentException('Parent affiliate does not exist.');

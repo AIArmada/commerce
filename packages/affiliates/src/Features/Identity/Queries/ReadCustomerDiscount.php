@@ -7,6 +7,7 @@ namespace AIArmada\Affiliates\Features\Identity\Queries;
 use AIArmada\Affiliates\Features\Identity\Api\CustomerDiscount;
 use AIArmada\Affiliates\Features\Identity\Api\CustomerDiscountReader;
 use AIArmada\Affiliates\Features\Upline\Api\RankDirectory;
+use AIArmada\Affiliates\Support\PercentageScale;
 
 final readonly class ReadCustomerDiscount implements CustomerDiscountReader
 {
@@ -33,7 +34,7 @@ final readonly class ReadCustomerDiscount implements CustomerDiscountReader
         $value = filter_var($discount['value'] ?? null, FILTER_VALIDATE_INT);
         $type = $discount['type'] ?? 'percentage';
 
-        if (! in_array($type, ['percentage', 'fixed'], true) || $value === false || $value <= 0 || ($type === 'percentage' && $value > 10000)) {
+        if (! in_array($type, ['percentage', 'fixed'], true) || $value === false || $value <= 0 || ($type === 'percentage' && $value > PercentageScale::maxRate())) {
             return null;
         }
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Registrations\Actions;
 
+use AIArmada\Events\Contracts\EventPassIssuanceService;
 use AIArmada\Events\Contracts\EventRegistrationEligibility;
 use AIArmada\Events\Contracts\EventRegistrationScopeResolver;
 use AIArmada\Events\Contracts\RegistrationServiceInterface;
@@ -23,6 +24,7 @@ final class PromoteWaitlistedRegistrationsAction
         private readonly EventRegistrationEligibility $eligibility,
         private readonly LockEventRegistrationScopeAction $lockScope,
         private readonly RegistrationCapacityQuery $capacity,
+        private readonly EventPassIssuanceService $passes,
     ) {}
 
     public function handle(string $registrationId): void
@@ -123,6 +125,10 @@ final class PromoteWaitlistedRegistrationsAction
         }
 
         $this->registrationService->approve($registrationId);
+
+        if ($scope->shouldIssuePasses) {
+            $this->passes->issueForRegistration($registrationId);
+        }
 
         return true;
     }

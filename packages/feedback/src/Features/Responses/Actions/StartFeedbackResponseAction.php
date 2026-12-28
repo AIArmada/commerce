@@ -75,7 +75,7 @@ final class StartFeedbackResponseAction
         ): FeedbackResponse {
             $form = $this->forms->requireOwned($formId, includeQuestions: false);
 
-            $this->submissionGuard->assertFormAcceptingSubmissions($form, $isAnonymous, $respondentType, $respondentId);
+            $this->submissionGuard->assertFormAcceptingSubmissions($form, $isAnonymous, $respondentType, $respondentId, $invitationId);
             $respondent = $this->referenceGuard->resolveRespondent($respondentType, $respondentId);
             $respondentType = $respondent?->getMorphClass();
             $respondentId = $respondent === null ? null : (string) $respondent->getKey();

@@ -25,7 +25,7 @@ return new class extends Migration
             $table->string('role_code')->nullable()->index();
             $table->string('status')->nullable()->index();
             $table->string('visibility')->nullable()->index();
-            $table->string('prominence')->nullable()->index();
+            $table->integer('prominence')->default(0)->index();
             $table->boolean('is_featured')->default(false)->index();
             $table->boolean('is_primary')->default(false)->index();
             $table->timestampTz('starts_at')->nullable();

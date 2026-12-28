@@ -66,11 +66,13 @@ final class ValuationService
         CostingMethod $method,
         ?string $locationId = null
     ): array {
+        $this->assertSupportedMethod($method);
+
         return match ($method) {
             CostingMethod::Fifo => $this->fifoCostingMethod->calculateValuation($model, $locationId),
             CostingMethod::WeightedAverage => $this->weightedAverageCostingMethod->calculateValuation($model, $locationId),
             CostingMethod::Standard => $this->standardCostingMethod->calculateValuation($model, $locationId),
-            default => $this->fifoCostingMethod->calculateValuation($model, $locationId),
+            default => throw new InvalidArgumentException('Unsupported costing method. Supported methods: fifo, weighted_average, standard.'),
         };
     }
 
@@ -116,48 +118,63 @@ final class ValuationService
         ?string $locationId = null,
         ?CarbonImmutable $snapshotDate = null
     ): InventoryValuationSnapshot {
-        $snapshotDate = $snapshotDate ?? today();
+        $this->assertSupportedMethod($method);
+        $snapshotDate = $snapshotDate ?? CarbonImmutable::today();
 
         if ($locationId !== null && ! app(LocationVisibility::class)->isWritable($locationId)) {
             throw new InvalidArgumentException('Invalid location for current owner');
         }
 
-        $valuation = $this->summarize($method, $locationId, true);
-        $previousQuery = InventoryOwnerScope::forMutation(InventoryValuationSnapshot::query())
-            ->usingMethod($method)
-            ->where('currency', (string) config('inventory.defaults.currency', 'MYR'))
-            ->where('location_id', $locationId)
-            ->whereDate('snapshot_date', '<=', $snapshotDate)
-            ->latestBySnapshotDate()
-            ->orderByDesc('id');
-        $previousSnapshot = $previousQuery->first();
-        $variance = $previousSnapshot !== null
-            ? $valuation['total_value'] - $previousSnapshot->total_value_minor
-            : null;
+        return DB::transaction(function () use ($method, $locationId, $snapshotDate): InventoryValuationSnapshot {
+            $currency = (string) config('inventory.defaults.currency', 'MYR');
+            $valuation = $this->summarize($method, $locationId, true);
+            $previousSnapshot = InventoryOwnerScope::forMutation(InventoryValuationSnapshot::query())
+                ->usingMethod($method)
+                ->where('currency', $currency)
+                ->where('location_id', $locationId)
+                ->whereDate('snapshot_date', '<', $snapshotDate)
+                ->latestBySnapshotDate()
+                ->orderByDesc('created_at')
+                ->orderByDesc('id')
+                ->first();
+            $variance = $previousSnapshot !== null
+                ? $valuation['total_value'] - $previousSnapshot->total_value_minor
+                : null;
 
-        $owner = InventoryOwnerScope::resolveOwner();
+            $existing = InventoryOwnerScope::forMutation(InventoryValuationSnapshot::query())
+                ->usingMethod($method)
+                ->where('currency', $currency)
+                ->where('location_id', $locationId)
+                ->whereDate('snapshot_date', $snapshotDate)
+                ->lockForUpdate()
+                ->first();
 
-        $snapshot = new InventoryValuationSnapshot;
-        $saved = $snapshot->forceFill([
-            'owner_type' => $owner?->getMorphClass(),
-            'owner_id' => $owner?->getKey(),
-            'location_id' => $locationId,
-            'costing_method' => $method,
-            'snapshot_date' => $snapshotDate,
-            'total_quantity' => $valuation['total_quantity'],
-            'total_value_minor' => $valuation['total_value'],
-            'average_unit_cost_minor' => CostArithmetic::average($valuation['total_value'], $valuation['total_quantity']),
-            'currency' => config('inventory.defaults.currency', 'MYR'),
-            'sku_count' => $valuation['sku_count'],
-            'variance_from_previous_minor' => $variance,
-            'breakdown' => $valuation['breakdown'],
-        ])->save();
+            $owner = InventoryOwnerScope::resolveOwner();
+            $snapshot = $existing ?? new InventoryValuationSnapshot;
+            $attributes = [
+                'location_id' => $locationId,
+                'costing_method' => $method,
+                'snapshot_date' => $snapshotDate,
+                'total_quantity' => $valuation['total_quantity'],
+                'total_value_minor' => $valuation['total_value'],
+                'average_unit_cost_minor' => CostArithmetic::average($valuation['total_value'], $valuation['total_quantity']),
+                'currency' => $currency,
+                'sku_count' => $valuation['sku_count'],
+                'variance_from_previous_minor' => $variance,
+                'breakdown' => $valuation['breakdown'],
+            ];
 
-        if (! $saved) {
-            throw new RuntimeException('Inventory valuation snapshot creation was cancelled.');
-        }
+            if (! $snapshot->exists) {
+                $attributes['owner_type'] = $owner?->getMorphClass();
+                $attributes['owner_id'] = $owner?->getKey();
+            }
 
-        return $snapshot;
+            if (! $snapshot->forceFill($attributes)->save()) {
+                throw new RuntimeException('Inventory valuation snapshot creation was cancelled.');
+            }
+
+            return $snapshot;
+        }, 3);
     }
 
     /**
@@ -165,6 +182,8 @@ final class ValuationService
      */
     public function getLatestSnapshot(CostingMethod $method, ?string $locationId = null): ?InventoryValuationSnapshot
     {
+        $this->assertSupportedMethod($method);
+
         $query = InventoryValuationSnapshot::query()
             ->usingMethod($method)
             ->where('currency', (string) config('inventory.defaults.currency', 'MYR'))
@@ -196,6 +215,8 @@ final class ValuationService
         CarbonImmutable $to,
         ?string $locationId = null
     ): Collection {
+        $this->assertSupportedMethod($method);
+
         $query = InventoryValuationSnapshot::query()
             ->usingMethod($method)
             ->where('currency', (string) config('inventory.defaults.currency', 'MYR'))
@@ -295,6 +316,7 @@ final class ValuationService
      */
     private function summarize(CostingMethod $method, ?string $locationId = null, bool $exactOwner = false): array
     {
+        $this->assertSupportedMethod($method);
         $currency = (string) config('inventory.defaults.currency', 'MYR');
 
         if ($method === CostingMethod::Standard) {
@@ -358,6 +380,13 @@ final class ValuationService
     {
         if (! app(LocationVisibility::class)->isVisible($locationId)) {
             throw new InvalidArgumentException('Invalid location for current owner');
+        }
+    }
+
+    private function assertSupportedMethod(CostingMethod $method): void
+    {
+        if (! in_array($method, [CostingMethod::Fifo, CostingMethod::WeightedAverage, CostingMethod::Standard], true)) {
+            throw new InvalidArgumentException('Unsupported costing method. Supported methods: fifo, weighted_average, standard.');
         }
     }
 }

@@ -5,12 +5,16 @@ declare(strict_types=1);
 namespace AIArmada\Inventory\Features\Stock\Persistence;
 
 use AIArmada\Inventory\Enums\MovementType;
+use AIArmada\Inventory\Features\Stock\Actions\CheckLowInventory;
+use AIArmada\Inventory\Features\Stock\Events\InventoryAdjusted;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLevel;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\Features\Stock\Models\InventoryMovement;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Facades\Event;
 use InvalidArgumentException;
 use RuntimeException;
 
@@ -58,10 +62,29 @@ final readonly class InventoryLevelStore
             : $level->update($settings);
 
         if ($saved && $old !== $level->quantity_on_hand) {
-            $this->recordAdjustment($level, $old, $level->quantity_on_hand);
+            $movement = $this->recordAdjustment($level, $old, $level->quantity_on_hand);
+            $inventoryable = $this->resolveInventoryable($level);
+
+            if ($inventoryable instanceof Model) {
+                Event::dispatch(new InventoryAdjusted($inventoryable, $level, $movement, $old, $level->quantity_on_hand));
+                app(CheckLowInventory::class)->handle($inventoryable, $level);
+            }
         }
 
         return $saved;
+    }
+
+    private function resolveInventoryable(InventoryLevel $level): ?Model
+    {
+        $class = Relation::getMorphedModel($level->inventoryable_type) ?? $level->inventoryable_type;
+
+        if (! class_exists($class) || ! is_a($class, Model::class, true)) {
+            return null;
+        }
+
+        $model = $class::query()->find($level->inventoryable_id);
+
+        return $model instanceof Model ? $model : null;
     }
 
     public function delete(InventoryLevel $level): bool
@@ -69,7 +92,7 @@ final readonly class InventoryLevelStore
         return InventoryLevelWriteGuard::run($level, 'delete', fn (): bool => $level->delete() === true);
     }
 
-    private function recordAdjustment(InventoryLevel $level, int $old, int $new): void
+    private function recordAdjustment(InventoryLevel $level, int $old, int $new): InventoryMovement
     {
         $difference = $new - $old;
 
@@ -90,5 +113,7 @@ final readonly class InventoryLevelStore
         if (! $movement->exists) {
             throw new RuntimeException('Inventory movement creation was cancelled.');
         }
+
+        return $movement;
     }
 }

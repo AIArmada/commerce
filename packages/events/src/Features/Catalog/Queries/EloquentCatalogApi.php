@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Catalog\Queries;
 
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\Events\Features\Catalog\Actions\CreateEventFromSubmissionAction;
 use AIArmada\Events\Features\Catalog\Api\CatalogApi;
@@ -127,8 +128,9 @@ final class EloquentCatalogApi implements CatalogApi
             return null;
         }
 
-        $ownerType = $event->getAttribute('owner_type');
-        $ownerId = $event->getAttribute('owner_id');
+        $ownerConfig = OwnerScopeConfigFactory::forModelClass($event::class);
+        $ownerType = $event->getAttribute($ownerConfig->ownerTypeColumn);
+        $ownerId = $event->getAttribute($ownerConfig->ownerIdColumn);
 
         if (! is_string($ownerType) || $ownerType === '' || $ownerId === null || $ownerId === '') {
             return null;

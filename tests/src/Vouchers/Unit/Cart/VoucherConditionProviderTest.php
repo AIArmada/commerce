@@ -379,6 +379,29 @@ describe('VoucherConditionProvider validate', function (): void {
         expect($result)->toBeTrue();
     });
 
+    it('validates each voucher code once per cart condition sync pass', function (): void {
+        config()->set('vouchers.stacking.rules', []);
+        $registry = new ConditionProviderRegistry;
+        $registry->register($this->provider);
+        $cart = new Cart(
+            storage: new InMemoryStorage,
+            identifier: 'provider-sync-' . uniqid(),
+            conditionProviderRegistry: $registry,
+        );
+        $cart->setMetadata('voucher_codes', ['SAVE10']);
+        $cart->add('sync-item', 'Sync item', 10000, 1);
+        $voucher = createVoucherData(code: 'SAVE10');
+
+        $this->validator->shouldReceive('validate')
+            ->with('SAVE10', $cart)
+            ->once()
+            ->andReturn(createValidValidationResult($voucher));
+
+        $cart->syncConditionProviders();
+
+        expect($cart->getStoredConditions()->get('voucher_SAVE10'))->not->toBeNull();
+    });
+
     it('returns false for invalid voucher condition', function (): void {
         $cart = createCartForVoucherConditionTest(['voucher_codes' => ['EXPIRED']]);
         $condition = new CartCondition(

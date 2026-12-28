@@ -129,6 +129,20 @@ final class StripeWebhookHandler implements ValidatesWebhookConfiguration, Webho
      */
     private function mapStatus(string $eventType, array $object): PaymentStatus
     {
+        if ($eventType === 'charge.refunded') {
+            return $this->mapChargeRefundedStatus($object);
+        }
+
+        $terminalEventStatus = match ($eventType) {
+            'payment_intent.payment_failed', 'checkout.session.async_payment_failed', 'charge.failed' => PaymentStatus::FAILED,
+            'payment_intent.canceled', 'checkout.session.expired' => PaymentStatus::CANCELLED,
+            default => null,
+        };
+
+        if ($terminalEventStatus !== null) {
+            return $terminalEventStatus;
+        }
+
         $rawStatus = $object['payment_status'] ?? $object['status'] ?? null;
         $normalized = is_string($rawStatus) ? mb_strtolower(mb_trim($rawStatus)) : '';
 
@@ -146,9 +160,33 @@ final class StripeWebhookHandler implements ValidatesWebhookConfiguration, Webho
                 'payment_intent.succeeded', 'checkout.session.completed', 'charge.succeeded' => PaymentStatus::PAID,
                 'payment_intent.payment_failed', 'charge.failed' => PaymentStatus::FAILED,
                 'payment_intent.canceled', 'checkout.session.expired' => PaymentStatus::CANCELLED,
-                'charge.refunded' => PaymentStatus::REFUNDED,
                 default => PaymentStatus::PROCESSING,
             },
         };
+    }
+
+    /**
+     * @param  array<string, mixed>  $object
+     */
+    private function mapChargeRefundedStatus(array $object): PaymentStatus
+    {
+        $refunded = $object['refunded'] ?? null;
+
+        if ($refunded === true) {
+            return PaymentStatus::REFUNDED;
+        }
+
+        $amount = $object['amount'] ?? null;
+        $amountRefunded = $object['amount_refunded'] ?? null;
+
+        if (is_numeric($amount) && is_numeric($amountRefunded) && (int) $amount > 0 && (int) $amountRefunded >= (int) $amount) {
+            return PaymentStatus::REFUNDED;
+        }
+
+        if ($refunded === false || is_numeric($amountRefunded)) {
+            return PaymentStatus::PARTIALLY_REFUNDED;
+        }
+
+        return PaymentStatus::REFUNDED;
     }
 }

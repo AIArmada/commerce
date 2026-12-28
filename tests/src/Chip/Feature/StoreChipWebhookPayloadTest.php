@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Chip\Data\EnrichedWebhookPayload;
 use AIArmada\Chip\Exceptions\ChipValidationException;
 use AIArmada\Chip\Features\Collect\Actions\MarkPurchaseAsPaid;
 use AIArmada\Chip\Features\Collect\Actions\StoreChipWebhookPayload;
@@ -10,6 +11,8 @@ use AIArmada\Chip\Features\Collect\Models\Payment;
 use AIArmada\Chip\Features\Collect\Models\Purchase;
 use AIArmada\Chip\Features\WebhookDelivery\Models\Webhook;
 use AIArmada\Chip\Services\ChipCollectService;
+use AIArmada\Chip\Testing\WebhookFactory;
+use AIArmada\Chip\Webhooks\WebhookRouter;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -159,4 +162,32 @@ it('stores webhook client attachments without exposing them in serialization', f
     } finally {
         Model::preventSilentlyDiscardingAttributes($strict);
     }
+});
+
+it('persists payment failure_reason through the webhook router', function (): void {
+    $payload = WebhookFactory::purchasePaymentFailure([
+        'id' => '01920000-0000-7000-8000-000000009901',
+        'brand_id' => '01920000-0000-7000-8000-000000009902',
+        'transaction_data' => [
+            'attempts' => [[
+                'type' => 'execute',
+                'successful' => false,
+                'error' => [
+                    'code' => 'validation_cvc_invalid',
+                    'message' => '`cvc` is invalid',
+                ],
+            ]],
+        ],
+    ]);
+
+    $result = app(WebhookRouter::class)->route(
+        'purchase.payment_failure',
+        EnrichedWebhookPayload::fromPayload('purchase.payment_failure', $payload),
+    );
+
+    $purchase = Purchase::query()->findOrFail($payload['id']);
+
+    expect($result->isHandled())->toBeTrue()
+        ->and($purchase->status)->toBe('error')
+        ->and($purchase->failure_reason)->toBe('`cvc` is invalid');
 });

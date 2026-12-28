@@ -29,8 +29,13 @@ final class DefaultEventChangeNoticeWorkflow implements EventChangeNoticeWorkflo
                 $locked = EventChangeLog::query()->whereKey($changeLogId)->lockForUpdate()->firstOrFail();
 
                 $metadata = is_array($locked->metadata) ? $locked->metadata : [];
+                $attributes = ['metadata' => array_replace_recursive($metadata, $options)];
 
-                $locked->update(['metadata' => array_replace_recursive($metadata, $options)]);
+                if (array_key_exists('reason', $options) && (is_string($options['reason']) || $options['reason'] === null)) {
+                    $attributes['reason'] = $options['reason'];
+                }
+
+                $locked->update($attributes);
 
                 $locked->loadMissing('eventUpdate');
 

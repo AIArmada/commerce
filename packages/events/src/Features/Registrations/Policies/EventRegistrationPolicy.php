@@ -16,7 +16,7 @@ final class EventRegistrationPolicy
 
     public function viewAny(mixed $user): bool
     {
-        return true;
+        return $user instanceof Model && $this->canCreateForOwner($user);
     }
 
     public function view(mixed $user, EventRegistration $registration): bool

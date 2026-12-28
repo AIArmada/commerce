@@ -251,21 +251,39 @@ trait ManagesStorage
      */
     public function content(): array
     {
+        $this->syncConditionProviders();
+        $this->evaluateDynamicConditionsIfDirty();
+
+        $snapshot = $this->storageSnapshot();
+
+        if ($snapshot === null) {
+            $items = new CartCollection;
+            $conditions = new CartConditionCollection;
+            $subtotal = 0;
+            $total = 0;
+        } else {
+            $items = $this->itemsFromStorageSnapshot($snapshot);
+            $conditions = $this->conditionsFromStorageSnapshot($snapshot);
+            $pipelineResult = $this->evaluateConditionPipeline(conditions: $conditions, items: $items);
+            $subtotal = $pipelineResult->subtotal();
+            $total = $pipelineResult->total();
+        }
+
         return [
-            'id' => $this->getId(),
+            'id' => $snapshot?->id,
             'identifier' => $this->getIdentifier(),
             'instance' => $this->instanceName,
-            'version' => $this->getVersion(),
-            'metadata' => $this->storage->getAllMetadata($this->getIdentifier(), $this->instance()),
-            'items' => $this->getItems()->toArray(),
-            'conditions' => $this->getConditions()->toArray(),
-            'subtotal' => $this->getRawSubtotal(),
-            'total' => $this->getRawTotal(),
-            'quantity' => $this->getTotalQuantity(),
-            'count' => $this->countItems(),
-            'is_empty' => $this->isEmpty(),
-            'created_at' => $this->storage->getCreatedAt($this->getIdentifier(), $this->instance()),
-            'updated_at' => $this->storage->getUpdatedAt($this->getIdentifier(), $this->instance()),
+            'version' => $snapshot?->version,
+            'metadata' => $snapshot->metadata ?? [],
+            'items' => $items->toArray(),
+            'conditions' => $conditions->toArray(),
+            'subtotal' => $subtotal,
+            'total' => $total,
+            'quantity' => (int) $items->sum('quantity'),
+            'count' => $items->count(),
+            'is_empty' => $items->isEmpty(),
+            'created_at' => $snapshot?->createdAt,
+            'updated_at' => $snapshot?->updatedAt,
         ];
     }
 

@@ -24,8 +24,12 @@ final readonly class StockKpiMetricsQuery implements StockKpiMetrics
         $query = $this->movements($start, $end)
             ->where('type', MovementType::Shipment->value);
 
-        if ($type !== null && $id !== null) {
-            $query->where('inventoryable_type', $type)->where('inventoryable_id', $id);
+        if ($type !== null) {
+            $query->where('inventoryable_type', $type);
+        }
+
+        if ($id !== null) {
+            $query->where('inventoryable_id', $id);
         }
 
         $counts = $query->toBase()
@@ -45,8 +49,12 @@ final readonly class StockKpiMetricsQuery implements StockKpiMetrics
     {
         $query = InventoryOwnerScope::applyToLocationQuery(InventoryLevel::query());
 
-        if ($type !== null && $id !== null) {
-            $query->where('inventoryable_type', $type)->where('inventoryable_id', $id);
+        if ($type !== null) {
+            $query->where('inventoryable_type', $type);
+        }
+
+        if ($id !== null) {
+            $query->where('inventoryable_id', $id);
         }
 
         return (int) $query->sum('quantity_on_hand');

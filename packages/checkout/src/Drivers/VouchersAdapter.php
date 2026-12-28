@@ -193,8 +193,9 @@ final class VouchersAdapter implements DiscountProvider
      * Redeem vouchers after successful checkout.
      *
      * @param  array<string>  $codes
+     * @param  array<string, int>  $discountAmounts
      */
-    public function redeemVouchers(array $codes, string $orderId): void
+    public function redeemVouchers(array $codes, string $orderId, array $discountAmounts = [], ?string $currency = null): void
     {
         if (! \interface_exists(VoucherServiceInterface::class)) {
             return;
@@ -203,7 +204,14 @@ final class VouchersAdapter implements DiscountProvider
         $voucherService = app(VoucherServiceInterface::class);
 
         foreach ($codes as $code) {
-            $voucherService->redeem($code, $orderId);
+            $amount = $discountAmounts[$code] ?? $discountAmounts[mb_strtoupper($code)] ?? null;
+
+            $voucherService->redeem(
+                code: $code,
+                orderId: $orderId,
+                discountAmount: is_int($amount) ? $amount : null,
+                currency: $currency,
+            );
         }
     }
 

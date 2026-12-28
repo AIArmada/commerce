@@ -7,7 +7,6 @@ namespace AIArmada\Rewards\Features\Benefits\Actions;
 use AIArmada\Rewards\Contracts\RewardBenefitCouponFulfillment;
 use AIArmada\Rewards\Enums\RewardBenefitGrantStatus;
 use AIArmada\Rewards\Enums\RewardBenefitStockKind;
-use AIArmada\Rewards\Exceptions\RewardCouponRevocationRejected;
 use AIArmada\Rewards\Features\Benefits\Models\RewardBenefitGrant;
 use AIArmada\Rewards\Features\Benefits\Models\RewardBenefitItem;
 use AIArmada\Rewards\Features\Benefits\Persistence\RewardBenefitGuard;
@@ -15,6 +14,7 @@ use AIArmada\Rewards\Features\Benefits\Persistence\RewardBenefitStockLedger;
 use AIArmada\Rewards\Features\Benefits\Queries\RewardCouponMapper;
 use AIArmada\Rewards\Features\Points\Api\RewardPointsApi;
 use AIArmada\Rewards\Support\RewardLedgerEntries;
+use AIArmada\Rewards\Support\RewardOperationKeys;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
@@ -98,7 +98,7 @@ final readonly class RevokeRewardBenefitGrantAction
 
         try {
             app(RewardBenefitCouponFulfillment::class)->assertRevocable(RewardCouponMapper::grant($pre));
-        } catch (RewardCouponRevocationRejected $exception) {
+        } catch (InvalidArgumentException $exception) {
             $this->releaseRejectedClaim($grantId, $exception, $decided);
 
             throw $exception;
@@ -128,7 +128,7 @@ final readonly class RevokeRewardBenefitGrantAction
 
         try {
             app(RewardBenefitCouponFulfillment::class)->revoke(RewardCouponMapper::grant($prepared));
-        } catch (RewardCouponRevocationRejected $exception) {
+        } catch (InvalidArgumentException $exception) {
             $this->releaseRejectedClaim($grantId, $exception, $decided);
 
             throw $exception;
@@ -154,7 +154,7 @@ final readonly class RevokeRewardBenefitGrantAction
 
     private function releaseRejectedClaim(
         string $grantId,
-        RewardCouponRevocationRejected $exception,
+        InvalidArgumentException $exception,
         CarbonImmutable $decided,
     ): void {
         DB::transaction(function () use ($grantId, $exception, $decided): void {
@@ -214,7 +214,7 @@ final readonly class RevokeRewardBenefitGrantAction
     ): void {
         RewardBenefitStockLedger::append(
             RewardBenefitStockKind::Restock,
-            "stock-restock:{$grant->grant_key}",
+            RewardOperationKeys::bounded("stock-restock:{$grant->grant_key}"),
             (string) $item->getKey(),
             (int) $grant->quantity,
             (string) $grant->getKey(),
@@ -245,15 +245,15 @@ final readonly class RevokeRewardBenefitGrantAction
         string $actorType,
         ?string $actorId,
     ): void {
-        $captureKey = "capture:{$grant->reservation_key}";
+        $captureKey = RewardOperationKeys::bounded("capture:{$grant->reservation_key}");
 
         app(RewardPointsApi::class)->refundCapture(
             (string) $grant->reservation_key,
             (string) $grant->recipient_type,
             (string) $grant->recipient_id,
             $captureKey,
-            "refund:{$captureKey}:revoke",
-            "benefit-revoke:{$reason}",
+            RewardOperationKeys::bounded("refund:{$captureKey}:revoke"),
+            RewardOperationKeys::bounded("benefit-revoke:{$reason}"),
             $decided,
             $actorType,
             $actorId,

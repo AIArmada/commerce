@@ -122,9 +122,11 @@ final class CartConditionCollection extends Collection
     /**
      * Filter conditions by value
      */
-    public function byValue(string | float $value): static
+    public function byValue(string | int | float $value): static
     {
-        return $this->filter(fn (CartCondition $condition) => $condition->getValue() === $value);
+        $normalized = is_float($value) ? CartMoney::minorFromDecimal((string) $value) : $value;
+
+        return $this->filter(fn (CartCondition $condition) => $condition->getValue() === $normalized);
     }
 
     /**
@@ -206,7 +208,7 @@ final class CartConditionCollection extends Collection
             'percentages' => $this->percentages()->count(),
             'total_discount_amount' => $baseValueCents > 0 ? $this->getTotalDiscount($baseValueCents) : 0,
             'total_charges_amount' => $baseValueCents > 0 ? $this->getTotalCharges($baseValueCents) : 0,
-            'net_adjustment' => $baseValueCents > 0 ? (int) $this->applyAll($baseValueCents)->getValue() - $baseValueCents : 0,
+            'net_adjustment' => $baseValueCents > 0 ? (int) $this->applyAll($baseValueCents)->getAmount() - $baseValueCents : 0,
         ];
     }
 

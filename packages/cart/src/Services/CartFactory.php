@@ -59,6 +59,7 @@ final class CartFactory
             conditionResolver: $this->conditionResolver,
             conditionProviderRegistry: $this->conditionProviderRegistry,
             conditionTypeHandlerRegistry: $this->conditionTypeHandlerRegistry,
+            cartFactory: $this,
             pipelineFactory: $this->pipelineFactory,
         );
     }
@@ -74,6 +75,7 @@ final class CartFactory
             conditionResolver: $this->conditionResolver,
             conditionProviderRegistry: $this->conditionProviderRegistry,
             conditionTypeHandlerRegistry: $this->conditionTypeHandlerRegistry,
+            cartFactory: $this,
             pipelineFactory: $this->pipelineFactory,
         );
     }
@@ -89,6 +91,7 @@ final class CartFactory
             conditionResolver: $this->conditionResolver,
             conditionProviderRegistry: $this->conditionProviderRegistry,
             conditionTypeHandlerRegistry: $this->conditionTypeHandlerRegistry,
+            cartFactory: $this,
             pipelineFactory: $this->pipelineFactory,
         );
     }

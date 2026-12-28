@@ -11,6 +11,7 @@ use AIArmada\Feedback\Enums\FeedbackResponseStatus;
 use AIArmada\Feedback\Features\Responses\Api\ReadsResponseMetrics;
 use AIArmada\Feedback\Features\Responses\Models\FeedbackAnswer;
 use AIArmada\Feedback\Features\Responses\Models\FeedbackResponse;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 
 final class ReadResponseMetricsQuery implements ReadsResponseMetrics
@@ -70,12 +71,12 @@ final class ReadResponseMetricsQuery implements ReadsResponseMetrics
             ->selectRaw(
                 'COUNT(*) as total, ' .
                 'COUNT(CASE WHEN status IN (?, ?) THEN 1 END) as completed, ' .
-                'AVG(score) as avg_score, ' .
-                'MAX(max_score) as max_score, ' .
+                'AVG(CASE WHEN status IN (?, ?) THEN score END) as avg_score, ' .
+                'MAX(CASE WHEN status IN (?, ?) THEN max_score END) as max_score, ' .
                 'COUNT(CASE WHEN status = ? THEN 1 END) as pending, ' .
                 'COUNT(CASE WHEN status = ? THEN 1 END) as rejected, ' .
                 'COUNT(CASE WHEN status = ? THEN 1 END) as spam',
-                [$submitted, $reviewed, $submitted, $rejected, $spam],
+                [$submitted, $reviewed, $submitted, $reviewed, $submitted, $reviewed, $submitted, $rejected, $spam],
             )
             ->first();
 
@@ -125,6 +126,7 @@ final class ReadResponseMetricsQuery implements ReadsResponseMetrics
             'response_trend' => (clone $completed)
                 ->selectRaw($date . ' as date, COUNT(*) as count')
                 ->whereNotNull('submitted_at')
+                ->where('submitted_at', '>=', CarbonImmutable::now()->subDays(30)->startOfDay())
                 ->groupBy('date')
                 ->orderByDesc('date')
                 ->limit(30)

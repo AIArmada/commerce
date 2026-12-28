@@ -57,6 +57,11 @@ final class RepairFakeVoucherService extends VoucherService
         return $this->vouchersByCode[$code] ?? null;
     }
 
+    public function getRemainingUses(string $code): int
+    {
+        return PHP_INT_MAX;
+    }
+
     /** @param array<string, mixed>|null $metadata */
     public function recordUsage(
         string $code,

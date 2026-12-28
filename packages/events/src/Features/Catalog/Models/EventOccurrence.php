@@ -152,7 +152,7 @@ class EventOccurrence extends Model implements HasMedia, InheritsOwnerScope
     {
         static::deleting(function (EventOccurrence $occurrence): void {
             app(GuardEventOccurrenceDeletionAction::class)->handle($occurrence);
-            app(DeleteCatalogScopeDependents::class)->deleteForScope('occurrence', (string) $occurrence->getKey(), $occurrence->getMorphClass());
+            app(DeleteCatalogScopeDependents::class)->deleteForScope('occurrence', (string) $occurrence->getKey(), $occurrence->getMorphClass(), (string) $occurrence->getAttribute('event_id'));
         });
     }
 

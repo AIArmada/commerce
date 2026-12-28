@@ -13,8 +13,12 @@ use AIArmada\Jnt\Data\AddressData;
 use AIArmada\Jnt\Data\ItemData;
 use AIArmada\Jnt\Data\OrderData;
 use AIArmada\Jnt\Data\PackageInfoData;
+use AIArmada\Jnt\Data\PrintWaybillData;
 use AIArmada\Jnt\Data\TrackingData;
 use AIArmada\Jnt\Enums\CancellationReason;
+use AIArmada\Jnt\Events\OrderCancelledEvent;
+use AIArmada\Jnt\Events\OrderCreatedEvent;
+use AIArmada\Jnt\Events\WaybillPrintedEvent;
 use AIArmada\Jnt\Exceptions\JntApiException;
 use AIArmada\Jnt\Exceptions\JntConfigurationException;
 use AIArmada\Jnt\Exceptions\JntValidationException;
@@ -100,10 +104,14 @@ class JntExpressService
         $response = $this->getClient()->post('/api/order/addOrder', $orderData);
 
         try {
-            return OrderData::fromApiArray($this->responseData($response, '/api/order/addOrder'));
+            $order = OrderData::fromApiArray($this->responseData($response, '/api/order/addOrder'));
         } catch (InvalidArgumentException $e) {
             throw JntApiException::invalidApiResponse('/api/order/addOrder', $e->getMessage());
         }
+
+        OrderCreatedEvent::dispatch($order);
+
+        return $order;
     }
 
     /**
@@ -166,7 +174,16 @@ class JntExpressService
 
         $response = $this->getClient()->post('/api/order/cancelOrder', $payload);
 
-        return $this->responseData($response, '/api/order/cancelOrder');
+        $data = $this->responseData($response, '/api/order/cancelOrder');
+
+        OrderCancelledEvent::dispatch(
+            $orderId,
+            $reason instanceof CancellationReason ? $reason : (CancellationReason::fromString($reason) ?? CancellationReason::OTHER),
+            $data,
+            $trackingNumber,
+        );
+
+        return $data;
     }
 
     /**
@@ -190,7 +207,29 @@ class JntExpressService
 
         $response = $this->getClient()->post('/api/order/printOrder', $payload);
 
-        return $this->responseData($response, '/api/order/printOrder');
+        $data = $this->responseData($response, '/api/order/printOrder');
+
+        $eventData = $data;
+
+        if (! isset($eventData['txlogisticId']) && ! isset($eventData['orderId'])) {
+            $eventData['orderId'] = $orderId;
+        }
+
+        if (! isset($eventData['billCode']) && ! isset($eventData['trackingNumber']) && $trackingNumber !== null) {
+            $eventData['trackingNumber'] = $trackingNumber;
+        }
+
+        if (! isset($eventData['templateName']) && $templateName !== null) {
+            $eventData['templateName'] = $templateName;
+        }
+
+        try {
+            WaybillPrintedEvent::dispatch(PrintWaybillData::fromApiArray($eventData));
+        } catch (InvalidArgumentException) {
+            return $data;
+        }
+
+        return $data;
     }
 
     public function trackParcel(?string $orderId = null, ?string $trackingNumber = null): TrackingData
@@ -377,6 +416,25 @@ class JntExpressService
         foreach ($ordersData as $orderData) {
             try {
                 $apiOrderData = FieldNameConverter::convert($orderData);
+
+                if (! isset($apiOrderData['customerCode']) || $apiOrderData['customerCode'] === '') {
+                    $apiOrderData['customerCode'] = $this->getCustomerCode();
+                }
+
+                if (! isset($apiOrderData['password']) || $apiOrderData['password'] === '') {
+                    $apiOrderData['password'] = $this->getPassword();
+                }
+
+                $apiOrderData += [
+                    'actionType' => 'add',
+                    'serviceType' => '1',
+                    'payType' => 'PP_PM',
+                    'expressType' => 'EZ',
+                ];
+
+                if (! isset($apiOrderData['txlogisticId']) || $apiOrderData['txlogisticId'] === '') {
+                    $apiOrderData['txlogisticId'] = 'TXN-' . (string) Str::ulid();
+                }
 
                 $order = $this->createOrderFromArray($apiOrderData);
                 $successful[] = $order;

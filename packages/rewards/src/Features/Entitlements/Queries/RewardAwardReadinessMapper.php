@@ -13,13 +13,13 @@ final readonly class RewardAwardReadinessMapper
     {
         return new RewardAwardSnapshot(
             id: (string) $award->getKey(),
-            programId: $award->program_id,
-            recipientType: $award->recipient_type,
-            recipientId: $award->recipient_id,
+            programId: (string) $award->program_id,
+            recipientType: (string) $award->recipient_type,
+            recipientId: (string) $award->recipient_id,
             component: $award->component->value,
             amountSnapshot: $award->amount_snapshot,
-            obligationEpoch: $award->obligation_epoch,
-            obligatedMinor: $award->obligated_minor,
+            obligationEpoch: (int) ($award->obligation_epoch ?? 0),
+            obligatedMinor: (int) ($award->obligated_minor ?? 0),
         );
     }
 }

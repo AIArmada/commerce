@@ -91,7 +91,7 @@ final class LiveActivityReportService implements LiveActivityReportRead, ReportI
         $since = $asOf->subMinutes($window);
 
         $base = $this->segmentReportFilter->applyToEventQuery(
-            SignalEvent::query()->forOwner(),
+            SignalEvent::query(),
             $signalSegmentId,
             $trackedPropertyId,
         );
@@ -358,7 +358,7 @@ final class LiveActivityReportService implements LiveActivityReportRead, ReportI
      */
     private function baseQuery(?string $trackedPropertyId, ?string $from, ?string $until, ?string $signalSegmentId): Builder
     {
-        $query = $this->segmentReportFilter->applyToEventQuery(SignalEvent::query()->forOwner(), $signalSegmentId, $trackedPropertyId);
+        $query = $this->segmentReportFilter->applyToEventQuery(SignalEvent::query(), $signalSegmentId, $trackedPropertyId);
         ReportDateRange::forPropertyId($query, 'occurred_at', $from, $until, $trackedPropertyId);
 
         return $query;

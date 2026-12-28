@@ -70,6 +70,10 @@ Two layers:
 2. `SyncChipPurchaseStatus` additionally short-circuits on a `purchase_id` already recorded as a
    `completed` or `mismatch` `RenewalAttempt`, so a re-delivered purchase cannot double-apply a subscription
    state change or duplicate the reconciliation hook.
+3. Coupon usage recording is isolated from payment settlement. If voucher redemption fails after the
+   provider has taken payment, the subscription or renewal settlement and processed-purchase marker
+   still commit, and a warning is logged with the purchase and coupon identifiers for host
+   reconciliation.
 
 ## Handled Events
 
@@ -79,7 +83,7 @@ Cashier CHIP registers three listeners on CHIP's events
 | CHIP event type | CHIP event class | Cashier CHIP listener | Description |
 |-----------------|------------------|-----------------------|-------------|
 | `purchase.paid` | `AIArmada\Chip\Events\PurchasePaid` | `HandlePurchasePaid` | Payment completed; saves recurring token, syncs subscription |
-| `purchase.payment_failure` | `AIArmada\Chip\Events\PurchasePaymentFailure` | `HandlePurchasePaymentFailure` | Payment failed; moves subscription to Past Due |
+| `purchase.payment_failure` | `AIArmada\Chip\Events\PurchasePaymentFailure` | `HandlePurchasePaymentFailure` | Payment failed; moves an active subscription to Past Due (incomplete checkouts stay Incomplete) |
 | `purchase.preauthorized` | `AIArmada\Chip\Events\PurchasePreauthorized` | `HandlePurchasePreauthorized` | Setup purchase; saves recurring token |
 
 The full set of CHIP event types is `AIArmada\Chip\Enums\WebhookEventType` (for example
@@ -183,7 +187,7 @@ All monetary amounts are integers in the smallest currency unit (for MYR, this i
         ],
         "metadata": {
             "billable_type": "App\\Models\\User",
-            "billable_id": "uuid",
+            "billable_id": "billable-key",
             "subscription_type": "default"
         }
     },
@@ -195,7 +199,9 @@ All monetary amounts are integers in the smallest currency unit (for MYR, this i
 ```
 
 `subscription_type` inside `purchase.metadata` is what links an inbound payment back to a local
-subscription.
+subscription. Scheduled renewal purchases include `subscription_type`, `subscription_id`,
+`renewal_attempt_id`, and `renewal_period`; if `subscription_type` is absent, the webhook resolves
+the type from `subscription_id` within the current owner scope.
 
 ## Accessing Webhook Data
 

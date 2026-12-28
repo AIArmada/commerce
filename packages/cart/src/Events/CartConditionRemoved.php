@@ -35,11 +35,13 @@ final class CartConditionRemoved implements CartEventInterface
      * @param  CartCondition  $condition  The condition that was removed from the cart
      * @param  Cart  $cart  The cart instance the condition was removed from
      * @param  string|null  $reason  Optional reason for removal ('expired', 'user_action', 'system', etc.)
+     * @param  bool  $syncSnapshot  Whether this event refreshes the cart snapshot for the mutation
      */
     public function __construct(
         public readonly CartCondition $condition,
         public readonly Cart $cart,
-        public readonly ?string $reason = null
+        public readonly ?string $reason = null,
+        public readonly bool $syncSnapshot = true,
     ) {
         $this->initializeEventData();
     }

@@ -36,7 +36,17 @@ final readonly class LocalPayoutCsvWriter implements PayoutCsvWriter
             }
 
             foreach ($rows as $row) {
-                if ($file->fputcsv($row, escape: '') === false) {
+                $sanitized = array_map(static function (mixed $value): string {
+                    $cell = (string) $value;
+
+                    if ($cell !== '' && in_array($cell[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+                        return "'" . $cell;
+                    }
+
+                    return $cell;
+                }, $row);
+
+                if ($file->fputcsv($sanitized, escape: '') === false) {
                     throw new RuntimeException('Unable to write payout export row.');
                 }
             }

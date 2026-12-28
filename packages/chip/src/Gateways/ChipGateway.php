@@ -104,6 +104,10 @@ final class ChipGateway implements PaymentGatewayInterface
                 $builder->metadata($metadata);
             }
 
+            if (isset($options['idempotency_key']) && is_string($options['idempotency_key']) && mb_trim($options['idempotency_key']) !== '') {
+                $builder->idempotencyKey($options['idempotency_key']);
+            }
+
             $purchase = $builder->create();
 
             return new ChipPaymentIntent($purchase);
@@ -150,17 +154,10 @@ final class ChipGateway implements PaymentGatewayInterface
 
     public function refundPayment(string $paymentId, ?Money $amount = null): PaymentIntentInterface
     {
+        $amountInCents = $amount !== null ? (int) $amount->getAmount() : null;
+
         try {
-            $amountInCents = $amount !== null ? (int) $amount->getAmount() : null;
             $refund = $this->service->refundPurchase($paymentId, $amountInCents);
-
-            if ($refund instanceof PaymentData) {
-                $purchaseId = $refund->getRelatedPurchaseId() ?? $paymentId;
-
-                return new ChipPaymentIntent($this->service->getPurchase($purchaseId));
-            }
-
-            return new ChipPaymentIntent($refund);
         } catch (Throwable $e) {
             throw PaymentGatewayException::refundFailed(
                 gatewayName: $this->getName(),
@@ -168,6 +165,29 @@ final class ChipGateway implements PaymentGatewayInterface
                 message: $e->getMessage(),
                 context: ['amount' => $amount?->getAmount()],
                 previous: $e
+            );
+        }
+
+        if (! $refund instanceof PaymentData) {
+            return new ChipPaymentIntent($refund);
+        }
+
+        $purchaseId = $refund->getRelatedPurchaseId() ?? $paymentId;
+
+        try {
+            return new ChipPaymentIntent($this->service->getPurchase($purchaseId));
+        } catch (Throwable $e) {
+            throw new PaymentGatewayException(
+                message: "Refund for payment {$paymentId} succeeded but retrieving purchase {$purchaseId} failed: {$e->getMessage()}",
+                gatewayName: $this->getName(),
+                errorCode: 'refund_retrieval_failed',
+                context: [
+                    'payment_id' => $paymentId,
+                    'purchase_id' => $purchaseId,
+                    'refund_payment_id' => $refund->getPaymentId(),
+                    'amount' => $amount?->getAmount(),
+                ],
+                previous: $e,
             );
         }
     }

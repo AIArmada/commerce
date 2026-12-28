@@ -11,10 +11,12 @@ use InvalidArgumentException;
 
 final class FinalizeOccurredEventOrdersAction
 {
+    private const int CHUNK_SIZE = 200;
+
     public function __construct(
         private readonly CatalogApi $catalog,
         private readonly RegistrationsApi $registrations,
-        private readonly FulfillEventOrderAction $fulfillOrder,
+        private readonly FulfillEventOrderItemAction $fulfillItem,
     ) {}
 
     public function handle(string $scopeType, string $scopeId): void
@@ -27,8 +29,30 @@ final class FinalizeOccurredEventOrdersAction
 
         EventWriteGuard::findOrFail($scope->eventId);
 
-        foreach ($this->registrations->registrationIdsWithOrderLink($scopeType, $scopeId) as $registrationId) {
-            $this->fulfillOrder->handle($registrationId);
+        $registrationIds = $this->registrations->registrationIdsWithOrderLink($scopeType, $scopeId);
+
+        foreach (array_chunk($registrationIds, self::CHUNK_SIZE) as $chunk) {
+            $summaries = [];
+
+            foreach ($this->registrations->summarizeMany($chunk) as $summary) {
+                $summaries[$summary->id] = $summary;
+            }
+
+            $itemsByRegistration = $this->registrations->orderItemsForRegistrations($chunk);
+
+            foreach ($chunk as $registrationId) {
+                $summary = $summaries[$registrationId] ?? null;
+
+                if ($summary === null) {
+                    continue;
+                }
+
+                EventWriteGuard::findOrFail($summary->eventId);
+
+                foreach ($itemsByRegistration[$registrationId] ?? [] as $item) {
+                    $this->fulfillItem->handle($item->id);
+                }
+            }
         }
     }
 }

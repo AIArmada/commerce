@@ -57,7 +57,7 @@ class Seat extends Model
     protected $keyType = 'string';
 
     protected $attributes = [
-        'status' => SeatStatus::Available,
+        'status' => SeatStatus::Available->value,
     ];
 
     protected $fillable = [

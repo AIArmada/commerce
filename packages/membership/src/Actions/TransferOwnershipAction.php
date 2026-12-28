@@ -12,6 +12,7 @@ use AIArmada\Membership\Support\LockedMembershipSubject;
 use AIArmada\Membership\Support\MembershipSubjectGuard;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Pivot;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
@@ -68,6 +69,17 @@ final readonly class TransferOwnershipAction
             if ($relation->updateExistingPivot($owner->getKey(), ['role' => MemberRole::Admin->spatieRoleName()]) !== 1
                 || $relation->updateExistingPivot($target->getKey(), ['role' => MemberRole::Owner->spatieRoleName()]) !== 1) {
                 throw new RuntimeException('Ownership transfer did not update both membership records.');
+            }
+
+            if ($relation->getPivotClass() !== Pivot::class) {
+                $persistedRoles = $relation->newPivotQuery()
+                    ->whereIn($relation->getRelatedPivotKeyName(), [$owner->getKey(), $target->getKey()])
+                    ->pluck('role', $relation->getRelatedPivotKeyName());
+
+                if ((string) ($persistedRoles[(string) $owner->getKey()] ?? '') !== MemberRole::Admin->spatieRoleName()
+                    || (string) ($persistedRoles[(string) $target->getKey()] ?? '') !== MemberRole::Owner->spatieRoleName()) {
+                    throw new RuntimeException('Ownership transfer did not update both membership records.');
+                }
             }
 
             $this->roleSync->revokeFromUser($subject, $owner, MemberRole::Owner);

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use AIArmada\Cart\Cart;
 use AIArmada\Cart\Conditions\CartCondition;
+use AIArmada\Cart\Models\CartCheckoutLineItem;
+use AIArmada\Cart\Models\CartItem;
 use AIArmada\Cart\Testing\InMemoryStorage;
 use AIArmada\CommerceSupport\Contracts\Payment\CheckoutableInterface;
 use AIArmada\CommerceSupport\Contracts\Payment\LineItemInterface;
@@ -108,6 +110,7 @@ it('includes attribute-declared line taxes in the tax and total terms', function
     expect($discount)->toBe(0);
     expect($tax)->toBe(160);
     expect($total)->toBe(4660);
+    expect((int) $this->cart->getCheckoutAttributeTax()->getAmount())->toBe(160);
     expect($total)->toBe($subtotal - $discount + $tax);
 });
 
@@ -143,7 +146,7 @@ it('adds attribute tax on top of condition surcharges without double counting', 
     expect($total)->toBe($subtotal - $discount + $tax);
 });
 
-it('reports conditioned line prices with zero line discounts', function (): void {
+it('reports conditioned line prices with exact line discounts', function (): void {
     $discount = new CartCondition(
         name: 'half-off',
         type: 'discount',
@@ -155,19 +158,44 @@ it('reports conditioned line prices with zero line discounts', function (): void
 
     $lines = iterator_to_array($this->cart->getCheckoutLineItems(), false);
 
-    expect($lines)->toHaveCount(3);
+    expect($lines)->toHaveCount(3)
+        ->and((int) $lines[0]->getLineItemDiscount()->getAmount())->toBe(0)
+        ->and((int) $lines[1]->getLineItemDiscount()->getAmount())->toBe(0)
+        ->and((int) $lines[2]->getLineItemDiscount()->getAmount())->toBe(1000)
+        ->and((int) $lines[2]->getLineItemPrice()->getAmount())->toBe(1000)
+        ->and((int) $lines[2]->getLineItemSubtotal()->getAmount())->toBe(1000);
 
-    foreach ($lines as $line) {
-        expect((int) $line->getLineItemDiscount()->getAmount())->toBe(0);
-    }
+    expect((int) $lines[2]->getLineItemPrice()->getAmount() * $lines[2]->getLineItemQuantity() - (int) $lines[2]->getLineItemDiscount()->getAmount())
+        ->toBe((int) $lines[2]->getLineItemSubtotal()->getAmount());
 
-    expect((int) $lines[2]->getLineItemPrice()->getAmount())->toBe(500);
-    expect((int) $this->cart->getCheckoutSubtotal()->getAmount())->toBe(3500);
+    expect((int) $this->cart->getCheckoutSubtotal()->getAmount())->toBe(4500);
 
     $subtotal = (int) $this->cart->getCheckoutSubtotal()->getAmount();
     $discount = (int) $this->cart->getCheckoutDiscount()->getAmount();
     $tax = (int) $this->cart->getCheckoutTax()->getAmount();
     $total = (int) $this->cart->getCheckoutTotal()->getAmount();
 
-    expect($total)->toBe($subtotal - $discount + $tax);
+    expect($total)->toBe(3500)
+        ->and($total)->toBe($subtotal - $discount + $tax);
+});
+
+it('reconciles indivisible multi-quantity item discounts on checkout lines', function (): void {
+    $condition = new CartCondition(
+        name: 'half-off',
+        type: 'discount',
+        target: 'items@item_discount/per-item',
+        value: '-50%',
+    );
+    $item = new CartItem(
+        id: 'odd',
+        name: 'Odd Priced',
+        price: 1001,
+        quantity: 2,
+        conditions: [$condition],
+    );
+    $line = new CartCheckoutLineItem($item);
+
+    expect((int) $line->getLineItemPrice()->getAmount() * $line->getLineItemQuantity() - (int) $line->getLineItemDiscount()->getAmount())
+        ->toBe((int) $line->getLineItemSubtotal()->getAmount())
+        ->and((int) $line->getLineItemSubtotal()->getAmount())->toBe(1001);
 });

@@ -36,6 +36,7 @@ final readonly class ExpireRewardPointsAction
     use AsAction;
 
     /**
+     * @param  list<string>|null  $lotIds
      * @return list<RewardPointMovement>
      */
     public function handle(
@@ -48,6 +49,7 @@ final readonly class ExpireRewardPointsAction
         string $actorType = 'system',
         ?string $actorId = null,
         ?string $lotId = null,
+        ?array $lotIds = null,
     ): array {
         RewardPointInput::assertRecipient($recipientType, $recipientId);
         RewardPointInput::assertFamily($familyKey);
@@ -73,6 +75,7 @@ final readonly class ExpireRewardPointsAction
                     $actorType,
                     $actorId,
                     $lotId,
+                    $lotIds,
                 ));
             } catch (QueryException $exception) {
                 // Deadlock victims and lost expiry-key racers retry; the
@@ -86,6 +89,7 @@ final readonly class ExpireRewardPointsAction
     }
 
     /**
+     * @param  list<string>|null  $lotIds
      * @return list<RewardPointMovement>
      */
     private function attempt(
@@ -98,6 +102,7 @@ final readonly class ExpireRewardPointsAction
         string $actorType,
         ?string $actorId,
         ?string $lotId,
+        ?array $lotIds,
     ): array {
         RewardPointBucketLock::lock($recipientType, $recipientId, $familyKey, $unit);
 
@@ -107,6 +112,7 @@ final readonly class ExpireRewardPointsAction
             ->where('family_key', $familyKey)
             ->where('unit', $unit)
             ->when($lotId !== null, static fn ($query) => $query->whereKey($lotId))
+            ->when($lotIds !== null, static fn ($query) => $query->whereIn('id', $lotIds))
             ->where('status', RewardPointLotStatus::Open)
             ->whereNull('expired_at')
             ->whereNotNull('expires_at')

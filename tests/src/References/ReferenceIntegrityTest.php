@@ -32,6 +32,51 @@ function makeReferenceOwner(string $email): User
     ]);
 }
 
+test('caps generated slugs after transliteration', function (): void {
+    $reference = Reference::create([
+        'type' => ReferenceType::Book,
+        'status' => ReferenceStatus::Draft,
+        'title' => str_repeat('ß', 200),
+    ]);
+
+    expect(mb_strlen($reference->slug))->toBeLessThanOrEqual(200)
+        ->and($reference->fresh()->slug)->toBe($reference->slug);
+});
+
+test('validates publisher slug verified_by and timestamps', function (array $attributes): void {
+    expect(fn (): Reference => Reference::create(array_merge([
+        'type' => ReferenceType::Book,
+        'status' => ReferenceStatus::Draft,
+        'title' => 'Validated Reference',
+    ], $attributes)))->toThrow(ValidationException::class);
+})->with([
+    'publisher too long' => [['publisher' => str_repeat('x', 300)]],
+    'slug too long' => [['slug' => str_repeat('x', 300)]],
+    'slug not string' => [['slug' => ['bad']]],
+    'slug blank' => [['slug' => '   ']],
+    'verified_by invalid' => [['verified_by' => 'not-a-uuid']],
+    'published_at invalid' => [['published_at' => 'not-a-date']],
+]);
+
+test('auto-generated slugs are unique per owner', function (): void {
+    $ownerA = makeReferenceOwner('ref-autoslug-a@example.test');
+    $ownerB = makeReferenceOwner('ref-autoslug-b@example.test');
+
+    $referenceA = OwnerContext::withOwner($ownerA, fn (): Reference => Reference::create([
+        'type' => ReferenceType::Book,
+        'status' => ReferenceStatus::Draft,
+        'title' => 'Owner Scoped Title',
+    ]));
+    $referenceB = OwnerContext::withOwner($ownerB, fn (): Reference => Reference::create([
+        'type' => ReferenceType::Book,
+        'status' => ReferenceStatus::Draft,
+        'title' => 'Owner Scoped Title',
+    ]));
+
+    expect($referenceA->slug)->toBe('owner-scoped-title')
+        ->and($referenceB->slug)->toBe('owner-scoped-title');
+});
+
 test('slugs are unique per owner rather than globally', function (): void {
     $ownerA = makeReferenceOwner('ref-slug-a@example.test');
     $ownerB = makeReferenceOwner('ref-slug-b@example.test');

@@ -33,20 +33,12 @@ final readonly class AddOrganizationMemberAction
                 throw new AuthorizationException('Use the ownership transfer workflow to assign an owner.');
             }
 
-            $query = $organization->members()->getRelated()->newQuery();
             $resolved = null;
 
             if (is_string($member)) {
-                $email = mb_strtolower(mb_trim($member));
-                $matches = $query->whereRaw('LOWER(email) = ?', [$email])->limit(2)->get();
-
-                if ($matches->count() > 1) {
-                    throw ValidationException::withMessages(['email' => 'Multiple members match this email address.']);
-                }
-
-                $resolved = $matches->first();
+                $resolved = $this->resolveByEmail($organization, mb_strtolower(mb_trim($member)));
             } else {
-                $resolved = $query->whereKey($member->getKey())->first();
+                $resolved = $organization->members()->getRelated()->newQuery()->whereKey($member->getKey())->first();
             }
 
             if ($member instanceof Model && (! $member->exists || $resolved === null || ! $resolved->is($member) || ! is_a($member, $resolved::class))) {
@@ -59,5 +51,32 @@ final readonly class AddOrganizationMemberAction
 
             $this->action->handle($locked, $resolved, $role);
         });
+    }
+
+    private function resolveByEmail(Organization $organization, string $email): ?Model
+    {
+        $related = $organization->members()->getRelated();
+
+        $matches = $related->newQuery()->where('email', $email)->limit(2)->get();
+
+        if ($matches->count() > 1) {
+            throw ValidationException::withMessages(['email' => 'Multiple members match this email address.']);
+        }
+
+        $resolved = $matches->first();
+
+        if ($resolved instanceof Model) {
+            return $resolved;
+        }
+
+        $matches = $related->newQuery()->whereRaw('LOWER(email) = ?', [$email])->limit(2)->get();
+
+        if ($matches->count() > 1) {
+            throw ValidationException::withMessages(['email' => 'Multiple members match this email address.']);
+        }
+
+        $resolved = $matches->first();
+
+        return $resolved instanceof Model ? $resolved : null;
     }
 }

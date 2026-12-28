@@ -191,19 +191,23 @@ class Subscription extends Model implements SubscriptionRecord
      * @param  Builder<static>  $query
      * @return Builder<static>
      */
-    final public function scopeForOwner(Builder $query, ?Model $owner = null, ?bool $includeGlobal = null): Builder
+    final public function scopeForOwner(Builder $query, Model | string | null $owner = OwnerContext::CURRENT, ?bool $includeGlobal = null): Builder
     {
         if (! OwnerScopeConfigFactory::fromConfig('cashier-chip.owner')->enabled) {
             return $query;
         }
 
-        $owner ??= $this->resolveOwner();
-        $includeGlobal ??= OwnerScopeConfigFactory::fromConfig('cashier-chip.owner')->includeGlobal;
+        if ($owner === OwnerContext::CURRENT) {
+            $owner = $this->resolveOwner();
+            OwnerContext::assertResolvedOrExplicitGlobal(
+                $owner,
+                sprintf('%s requires an owner context or explicit global context.', self::class),
+            );
+        } elseif (is_string($owner)) {
+            throw new InvalidArgumentException('Owner must be an Eloquent model, null, or omitted.');
+        }
 
-        OwnerContext::assertResolvedOrExplicitGlobal(
-            $owner,
-            sprintf('%s requires an owner context or explicit global context.', self::class),
-        );
+        $includeGlobal ??= OwnerScopeConfigFactory::fromConfig('cashier-chip.owner')->includeGlobal;
 
         return $this->scopeForOwnerUsingTrait($query, $owner, $includeGlobal);
     }
@@ -882,7 +886,7 @@ class Subscription extends Model implements SubscriptionRecord
 
     public function latestInvoice(): ?Invoice
     {
-        return $this->invoices()->first();
+        return $this->invoices(1)->first();
     }
 
     /**

@@ -171,6 +171,8 @@ final readonly class UpdateAddressAttachmentAction implements AddressAttachmentW
                 'label' => $label,
             ]);
 
+            AddressOwnerGuard::assignConfiguredOwner($pivot);
+
             if (! $pivot->save()) {
                 throw new RuntimeException('The address attachment could not be created.');
             }

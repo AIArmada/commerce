@@ -10,6 +10,8 @@ use AIArmada\Affiliates\Features\Tax\Actions\MarkTaxDocumentSent;
 use AIArmada\Affiliates\Features\Tax\Api\TaxDocumentApi;
 use AIArmada\Affiliates\Features\Tax\Api\TaxDocumentRecord;
 use AIArmada\Affiliates\Features\Tax\Models\AffiliateTaxDocument;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Str;
 use LogicException;
 
 final readonly class TaxDocumentGateway implements TaxDocumentApi
@@ -61,6 +63,10 @@ final readonly class TaxDocumentGateway implements TaxDocumentApi
 
     public function regenerate(string $documentId): TaxDocumentRecord
     {
+        if (! Str::isUuid($documentId)) {
+            throw (new ModelNotFoundException)->setModel(AffiliateTaxDocument::class, [$documentId]);
+        }
+
         $document = AffiliateTaxDocument::query()->findOrFail($documentId);
 
         return $this->generate->execute($document->affiliate_id, $document->tax_year, $documentId)

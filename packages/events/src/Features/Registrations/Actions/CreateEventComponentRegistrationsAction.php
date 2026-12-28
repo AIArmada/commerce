@@ -84,6 +84,18 @@ final class CreateEventComponentRegistrationsAction
             $metadata = $this->metadata($options, $parentRegistration);
             $participants = $this->participantPayloads($parentRegistration);
             $existingChildren = $this->existingChildrenByTicketType($parentRegistration);
+            $parentItems = $parentRegistration->items->all();
+            $parentItem = null;
+
+            foreach ($parentItems as $candidate) {
+                if ($candidate->external_order_item_id !== null) {
+                    $parentItem = $candidate;
+
+                    break;
+                }
+            }
+
+            $parentItem ??= $parentItems[0] ?? null;
 
             $childIds = [];
 
@@ -128,6 +140,8 @@ final class CreateEventComponentRegistrationsAction
                         'total_amount' => 0,
                         'payment_status' => $paymentStatus,
                         'metadata' => $metadata,
+                        'external_order_id' => $parentRegistration->external_order_id,
+                        'external_order_type' => $parentRegistration->external_order_type,
                         'parent_registration_id' => $parentRegistration->getKey(),
                         'is_bundle_root' => false,
                         'items' => [[
@@ -137,6 +151,8 @@ final class CreateEventComponentRegistrationsAction
                             'total_price' => 0,
                             'currency' => $componentTicketType->currency,
                             'status' => $status,
+                            'external_order_item_id' => $parentItem?->external_order_item_id,
+                            'external_order_item_type' => $parentItem?->external_order_item_type,
                         ]],
                         'participants' => $participants,
                     ]));

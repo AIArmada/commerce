@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Chip\Features\Collect\Persistence\PurchaseIdempotencyLedger;
 use AIArmada\Chip\Features\WebhookDelivery\Actions\CleanWebhooks;
 use AIArmada\Chip\Features\WebhookDelivery\Actions\WebhookRetryManager;
 use AIArmada\Chip\Features\WebhookDelivery\EntryPoints\Commands\CleanWebhooksCommand;
@@ -13,7 +14,9 @@ use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Support\Facades\DB;
 use Spatie\WebhookClient\Models\WebhookCall;
 
 describe('CleanWebhooksCommand', function (): void {
@@ -332,4 +335,110 @@ it('discovers owners with only duplicate webhook rows for retention', function (
 
     expect($deleted['succeeded'])->toBe(1)
         ->and($row->fresh())->toBeNull();
+});
+
+it('discovers only owners with rows matching the batch filter and honors the limit', function (): void {
+    config()->set('chip.owner.enabled', true);
+    app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver(null));
+
+    $ineligibleOwner = User::query()->create(['name' => 'Ineligible Owner', 'email' => 'ineligible-owner@example.com', 'password' => 'secret']);
+    $eligibleOwner = User::query()->create(['name' => 'Eligible Owner', 'email' => 'eligible-owner@example.com', 'password' => 'secret']);
+
+    OwnerContext::withOwner($ineligibleOwner, function (): void {
+        Webhook::forceCreate([
+            'title' => 'Processed webhook',
+            'event_type' => 'purchase.paid',
+            'events' => ['purchase.paid'],
+            'payload' => [],
+            'status' => 'processed',
+            'created_on' => time(),
+            'updated_on' => time(),
+            'callback' => 'https://example.test/webhook',
+        ]);
+    });
+
+    OwnerContext::withOwner($eligibleOwner, function (): void {
+        Webhook::forceCreate([
+            'title' => 'Failed webhook',
+            'event_type' => 'purchase.paid',
+            'events' => ['purchase.paid'],
+            'payload' => [],
+            'status' => 'failed',
+            'created_on' => time(),
+            'updated_on' => time(),
+            'callback' => 'https://example.test/webhook',
+        ]);
+    });
+
+    $seenOwners = [];
+    $totals = app(WebhookOwnerBatchRunner::class)->run(
+        function ($tenant) use (&$seenOwners): array {
+            $seenOwners[] = (string) $tenant?->getKey();
+
+            return ['processed' => 1, 'succeeded' => 1, 'failed' => 0];
+        },
+        1,
+        function (Builder $query): void {
+            $query->where('status', 'failed');
+        },
+    );
+
+    expect($seenOwners)->toBe([(string) $eligibleOwner->getKey()])
+        ->and($totals['processed'])->toBe(1);
+});
+
+it('skips owners that only have non-stub purchases during prune discovery', function (): void {
+    config()->set('chip.owner.enabled', true);
+    app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver(null));
+
+    $stubOwner = User::query()->create(['name' => 'Stub Owner', 'email' => 'stub-owner@example.com', 'password' => 'secret']);
+    $noiseOwner = User::query()->create(['name' => 'Noise Owner', 'email' => 'noise-owner@example.com', 'password' => 'secret']);
+
+    DB::table('chip_purchases')->insert([
+        'id' => '01920000-0000-7000-8000-000000009301',
+        'type' => 'purchase',
+        'brand_id' => '01920000-0000-7000-8000-000000009302',
+        'created_on' => time(),
+        'updated_on' => time(),
+        'client' => json_encode([]),
+        'purchase' => json_encode(['total' => 1000, 'currency' => 'MYR']),
+        'issuer_details' => json_encode([]),
+        'transaction_data' => json_encode([]),
+        'status_history' => json_encode([]),
+        'status' => 'paid',
+        'refund_availability' => 'all',
+        'refundable_amount' => 1000,
+        'send_receipt' => false,
+        'is_test' => true,
+        'is_recurring_token' => false,
+        'skip_capture' => false,
+        'force_recurring' => false,
+        'marked_as_paid' => false,
+        'platform' => 'api',
+        'product' => 'purchases',
+        'owner_type' => $noiseOwner->getMorphClass(),
+        'owner_id' => null,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    OwnerContext::withOwner($stubOwner, function (): void {
+        $ledger = new PurchaseIdempotencyLedger;
+        $stub = $ledger->reserve(
+            '01920000-0000-7000-8000-000000009310',
+            'owner-filter-prune',
+            hash('sha256', 'owner-filter'),
+            [
+                'client' => ['email' => 'buyer@example.com'],
+                'purchase' => ['currency' => 'MYR'],
+            ],
+        );
+        $metadata = $stub->metadata;
+        $metadata['chip_idempotency']['reserved_at'] = time() - 90000;
+        $stub->forceFill(['metadata' => $metadata])->save();
+    });
+
+    $this->artisan('chip:prune-idempotency-stubs', ['--dry-run' => true, '--limit' => 5])
+        ->expectsOutput('Found 1 expired idempotency stub(s).')
+        ->assertSuccessful();
 });

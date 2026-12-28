@@ -7,10 +7,8 @@ namespace AIArmada\CashierChip\Features\Subscriptions\Actions;
 use AIArmada\CashierChip\Actions\ChargeChipCustomer;
 use AIArmada\CashierChip\Billing\BillableModel;
 use AIArmada\CashierChip\Billing\Cashier;
-use AIArmada\CashierChip\Data\BillingCycle;
 use AIArmada\CashierChip\Enums\SubscriptionStatus;
 use AIArmada\CashierChip\Events\SubscriptionRenewalFailed;
-use AIArmada\CashierChip\Events\SubscriptionRenewed;
 use AIArmada\CashierChip\Features\Subscriptions\Models\RenewalAttempt;
 use AIArmada\CashierChip\Features\Subscriptions\Models\Subscription;
 use AIArmada\CashierChip\Payment\Payment;
@@ -30,7 +28,10 @@ use Throwable;
 
 final readonly class RenewSubscriptions
 {
-    public function __construct(private ClaimRenewalAttempt $claimRenewalAttempt) {}
+    public function __construct(
+        private ClaimRenewalAttempt $claimRenewalAttempt,
+        private RenewalSettlement $renewalSettlement,
+    ) {}
 
     /** @return array{renewed:int,failed:int,unknown:int,skipped:int} */
     public function handle(bool $dryRun, int $graceHours, ?Closure $onDryRun = null): array
@@ -159,6 +160,7 @@ final readonly class RenewSubscriptions
                         'reference' => "Renewal {$attempt->id}",
                         'idempotency_key' => "renewal-{$attempt->id}",
                         'metadata' => [
+                            'subscription_type' => $subscription->type,
                             'subscription_id' => $subscription->id,
                             'renewal_attempt_id' => $attempt->id,
                             'renewal_period' => $attempt->period_key,
@@ -356,20 +358,7 @@ final readonly class RenewSubscriptions
                 return false;
             }
 
-            $nextBillingAt = $lockedSubscription->next_billing_at instanceof CarbonImmutable
-                ? (new BillingCycle(
-                    $lockedSubscription->billing_interval ?? 'month',
-                    (int) $lockedSubscription->billing_interval_count,
-                ))->advance($lockedSubscription->next_billing_at)
-                : null;
-            $lockedSubscription->forceFill([
-                'chip_status' => in_array($lockedSubscription->chip_status, [SubscriptionStatus::Paused, SubscriptionStatus::Canceled], true) || $lockedSubscription->ended()
-                    ? $lockedSubscription->chip_status
-                    : SubscriptionStatus::Active,
-                'next_billing_at' => $nextBillingAt,
-                'renewed_at' => CarbonImmutable::now(),
-                'past_due_at' => null,
-            ])->save();
+            $this->renewalSettlement->settle($lockedSubscription, $payment?->id());
             $lockedAttempt->forceFill([
                 'status' => 'completed',
                 'purchase_id' => $payment?->id(),
@@ -380,10 +369,6 @@ final readonly class RenewSubscriptions
 
             return true;
         }, attempts: 3);
-
-        if ($changed) {
-            SubscriptionRenewed::dispatch(new RecordReference($subscription->getMorphClass(), (string) $subscription->getKey()), $payment?->id());
-        }
     }
 
     private function recordUnknown(RenewalAttempt $attempt, ?string $purchaseId, string $code): void

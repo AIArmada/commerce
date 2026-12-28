@@ -140,7 +140,8 @@ test('subject cascade deletion is owner-safe across tenant, global, and absent c
         ->and(LinkClick::query()->withoutOwnerScope()->where('link_id', $link->getKey())->exists())->toBeTrue();
 
     OwnerContext::withOwner($ownerA, function () use ($delete, $link, $subjectId): void {
-        expect($delete->handle((string) Str::uuid(), 'offer-link', $subjectId))->toBeTrue()
+        expect($delete->handle('not-a-uuid', 'offer-link', $subjectId))->toBeTrue()
+            ->and($delete->handle((string) Str::uuid(), 'offer-link', $subjectId))->toBeTrue()
             ->and($delete->handle((string) $link->getKey(), 'offer-link', (string) Str::uuid()))->toBeFalse()
             ->and($delete->handle((string) $link->getKey(), 'offer-link', $subjectId))->toBeTrue();
     });

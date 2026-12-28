@@ -155,8 +155,16 @@ it('submits manual payouts, confirms with spend and persists replay-safe confirm
         ->and($confirmed->confirmed_by)->toBe($confirmer);
 
     $replayed = ConfirmRewardPayoutAction::run($request, $transfer, 'user', $confirmer, 'staff');
+    $reordered = ConfirmRewardPayoutAction::run(
+        $request,
+        ['transferred_at' => '2026-06-17T00:00:00Z', 'bank_reference' => 'bank-audit-1'],
+        'user',
+        $confirmer,
+        'staff',
+    );
 
-    expect($replayed->status)->toBe(RewardPayoutRequestStatus::Confirmed);
+    expect($replayed->status)->toBe(RewardPayoutRequestStatus::Confirmed)
+        ->and($reordered->status)->toBe(RewardPayoutRequestStatus::Confirmed);
 
     expect(fn () => ConfirmRewardPayoutAction::run(
         $request,
@@ -561,4 +569,93 @@ it('rolls back payee replacement and rejects cancelled lifecycle writes', functi
         RewardPayee::flushEventListeners();
         RewardPayee::clearBootedModels();
     }
+});
+
+it('clears all prior external payout identities when requeueing a failed attempt', function (): void {
+    [$program, $award, $memberId, $staff] = payoutHarness('pay-requeue-refs');
+    $payee = RewardPayee::query()->where('recipient_id', $memberId)->where('status', 'verified')->firstOrFail();
+
+    app()->bind(RewardPayoutExecutor::class, fn (): RewardPayoutExecutor => new ScriptedPayoutExecutor([
+        new RewardPayoutExecution(status: 'failed', externalPayoutId: 'op-fail', externalReferenceId: 'ref-fail', externalProvider: 'rail-one', externalReference: 'FAIL-REF', failureCode: 'DECLINED'),
+    ]));
+
+    $request = RequestRewardPayoutAction::run((string) $award->getKey(), $payee, 'manual', 'program', 'user', $staff, 'staff');
+    ApproveRewardPayoutAction::run($request, 'user', (string) Str::uuid(), 'staff', 'ok');
+    $failed = SubmitRewardPayoutAction::run($request, 'user', $staff, 'staff');
+
+    expect($failed->status)->toBe(RewardPayoutRequestStatus::Failed)
+        ->and($failed->external_reference_id)->toBe('ref-fail')
+        ->and($failed->external_provider)->toBe('rail-one');
+
+    $requeued = RequestRewardPayoutAction::run((string) $award->getKey(), $payee, 'manual', 'program', 'user', $staff, 'staff');
+
+    expect($requeued->attempt)->toBe(2)
+        ->and($requeued->external_payout_id)->toBeNull()
+        ->and($requeued->external_reference_id)->toBeNull()
+        ->and($requeued->external_provider)->toBeNull()
+        ->and($requeued->evidence['prior_payouts'][0]['id'] ?? null)->toBe('op-fail')
+        ->and($requeued->evidence['prior_payouts'][0]['reference_id'] ?? null)->toBe('ref-fail')
+        ->and($requeued->evidence['prior_payouts'][0]['provider'] ?? null)->toBe('rail-one');
+
+    ApproveRewardPayoutAction::run($requeued, 'user', (string) Str::uuid(), 'staff', 'retry');
+    app()->bind(RewardPayoutExecutor::class, fn (): RewardPayoutExecutor => new ScriptedPayoutExecutor([
+        new RewardPayoutExecution(status: 'pending', externalPayoutId: 'op-second', externalReferenceId: 'ref-second', externalProvider: 'rail-two', externalReference: 'SECOND-REF'),
+    ]));
+
+    $submitted = SubmitRewardPayoutAction::run($requeued, 'user', $staff, 'staff');
+
+    expect($submitted->status)->toBe(RewardPayoutRequestStatus::Submitted)
+        ->and($submitted->external_payout_id)->toBe('op-second')
+        ->and($submitted->external_reference_id)->toBe('ref-second')
+        ->and($submitted->external_provider)->toBe('rail-two');
+});
+
+it('refuses recipient-owned payout reconciliation', function (): void {
+    [$program, $award, $memberId, $staff] = payoutHarness('pay-own-reconcile');
+    $request = RequestRewardPayoutAction::run(
+        (string) $award->getKey(),
+        RewardPayee::query()->where('recipient_id', $memberId)->where('status', 'verified')->firstOrFail(),
+        'manual',
+        'program',
+        'user',
+        $staff,
+        'staff',
+    );
+    ApproveRewardPayoutAction::run($request, 'user', (string) Str::uuid(), 'staff', 'ok');
+    $submitted = SubmitRewardPayoutAction::run($request, 'user', $staff, 'staff');
+
+    expect(fn () => ReconcileRewardPayoutAction::run($submitted, 'user', $memberId, 'staff'))
+        ->toThrow(InvalidArgumentException::class, 'Recipient-owned payout reconciliation is prohibited.')
+        ->and($submitted->refresh()->status)->toBe(RewardPayoutRequestStatus::Submitted);
+});
+
+it('returns an auto-confirmed payout on matching confirmation retry', function (): void {
+    [$program, $award, $memberId, $staff] = payoutHarness('pay-auto-confirm');
+
+    app()->bind(RewardPayoutExecutor::class, fn (): RewardPayoutExecutor => new ScriptedPayoutExecutor([
+        new RewardPayoutExecution(status: 'completed', externalPayoutId: 'op-auto', externalProvider: 'scripted', externalReference: 'AUTO-REF'),
+    ]));
+
+    $request = RequestRewardPayoutAction::run(
+        (string) $award->getKey(),
+        RewardPayee::query()->where('recipient_id', $memberId)->where('status', 'verified')->firstOrFail(),
+        'manual',
+        'program',
+        'user',
+        $staff,
+        'staff',
+    );
+    ApproveRewardPayoutAction::run($request, 'user', (string) Str::uuid(), 'staff', 'ok');
+    $confirmed = SubmitRewardPayoutAction::run($request, 'user', $staff, 'staff');
+
+    expect($confirmed->status)->toBe(RewardPayoutRequestStatus::Confirmed)
+        ->and($confirmed->evidence['confirmation'] ?? null)->toBeNull();
+
+    $confirmer = (string) Str::uuid();
+    $replay = ConfirmRewardPayoutAction::run($confirmed, ['bank_reference' => 'AUTO-REF'], 'user', $confirmer, 'staff');
+
+    expect($replay->status)->toBe(RewardPayoutRequestStatus::Confirmed);
+
+    expect(fn () => ConfirmRewardPayoutAction::run($confirmed, ['bank_reference' => 'OTHER-REF'], 'user', $confirmer, 'staff'))
+        ->toThrow(InvalidArgumentException::class, 'does not match the recorded provider reference');
 });

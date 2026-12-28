@@ -35,11 +35,11 @@ final readonly class ReadCustomerAssignments implements CustomerAssignmentReader
                     $query->orWhere('program_id', $requestedProgramId);
                 }
             })
+            ->usableAt($when)
             ->orderByDesc('assigned_at')
             ->orderBy('id')
             ->get()
-            ->filter(fn (AffiliateCustomerAssignment $candidate): bool => $candidate->isUsableAt($when)
-                && $candidate->hasValidConsentAt($when)
+            ->filter(fn (AffiliateCustomerAssignment $candidate): bool => $candidate->hasValidConsentAt($when)
                 && $this->authorityValid($candidate, $when, $requestedProgramId))
             ->values();
 

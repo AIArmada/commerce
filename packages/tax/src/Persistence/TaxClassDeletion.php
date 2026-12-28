@@ -9,6 +9,7 @@ use AIArmada\Tax\Models\TaxClass;
 use AIArmada\Tax\Queries\TaxOwnerScope;
 use AIArmada\Tax\Queries\TaxReferenceLock;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Str;
 use RuntimeException;
 use WeakMap;
 
@@ -22,7 +23,18 @@ final class TaxClassDeletion
      */
     public static function execute(array $ids): void
     {
-        $ids = array_values(array_unique(array_map(static fn (int | string $id): string => (string) $id, $ids)));
+        $normalized = [];
+
+        foreach ($ids as $id) {
+            if (! is_string($id) || ! Str::isUuid($id)) {
+                throw new AuthorizationException('Tax record is not accessible in the current owner scope.');
+            }
+
+            $id = mb_strtolower($id);
+            $normalized[$id] = $id;
+        }
+
+        $ids = array_values($normalized);
 
         if ($ids === []) {
             return;

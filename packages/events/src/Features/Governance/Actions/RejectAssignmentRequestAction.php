@@ -8,17 +8,20 @@ use AIArmada\Events\Data\AssignmentRequestStatus;
 use AIArmada\Events\Features\Governance\Models\EventManagementAssignmentRequest;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 final class RejectAssignmentRequestAction
 {
+    public function __construct(
+        private readonly ?AuthorizeAssignmentRequestReviewAction $authorization = null,
+    ) {}
+
     public function handle(
         EventManagementAssignmentRequest $request,
         Model $reviewer,
         string $reviewerNote,
     ): void {
-        DB::transaction(function () use ($request, $reviewer, $reviewerNote): void {
+        (new EventManagementAssignmentRequest)->getConnection()->transaction(function () use ($request, $reviewer, $reviewerNote): void {
             $locked = EventManagementAssignmentRequest::query()
                 ->whereKey($request->getKey())
                 ->lockForUpdate()
@@ -31,6 +34,8 @@ final class RejectAssignmentRequestAction
             if ($locked->status !== AssignmentRequestStatus::Pending) {
                 throw new RuntimeException('Only pending requests can be rejected.');
             }
+
+            ($this->authorization ?? app(AuthorizeAssignmentRequestReviewAction::class))->handle($locked, $reviewer);
 
             $locked->status = AssignmentRequestStatus::Rejected;
             $locked->reviewer_type = $reviewer->getMorphClass();

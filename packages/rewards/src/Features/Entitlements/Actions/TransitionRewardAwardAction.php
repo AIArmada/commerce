@@ -41,6 +41,7 @@ use AIArmada\Rewards\Features\Entitlements\Queries\RewardAwardReadinessMapper;
 use AIArmada\Rewards\Features\Finance\Api\RewardBudgetApi;
 use AIArmada\Rewards\Features\Finance\Api\RewardPayoutQueryApi;
 use AIArmada\Rewards\Features\Points\Api\RewardPointsApi;
+use AIArmada\Rewards\Features\Programs\Api\RewardPolicySnapshot;
 use AIArmada\Rewards\Features\Programs\Api\RewardProgramLockApi;
 use AIArmada\Rewards\Persistence\RewardUniqueViolation;
 use AIArmada\Rewards\Queries\RewardModerationPolicyQuery;
@@ -317,7 +318,17 @@ final readonly class TransitionRewardAwardAction
             $this->reverseConsumedPoints($locked, $actorType, $actorId, $actorRole, $reason, $decided);
         }
 
-        if ($toEnum === RewardAwardStatus::Rejected) {
+        if (in_array($toEnum, [RewardAwardStatus::Reversed, RewardAwardStatus::Corrected], true)
+            && $locked->component === RewardComponent::Badge
+        ) {
+            $this->revokeFulfilledBadge($locked, $actorType, $actorId, $actorRole, $reason, $decided);
+        }
+
+        if (in_array($toEnum, [
+            RewardAwardStatus::Rejected,
+            RewardAwardStatus::Reversed,
+            RewardAwardStatus::Corrected,
+        ], true)) {
             $this->releaseRejectedCashObligation($locked, $actorType, $actorId, $actorRole, $decided);
         }
 
@@ -521,10 +532,13 @@ final readonly class TransitionRewardAwardAction
             throw new InvalidArgumentException('Refused: milestone award carries no frozen policy version; fulfillment requires qualified evidence.');
         }
 
-        $eligibility = $version->rules['eligibility'] ?? null;
-        $minimum = is_array($eligibility)
-            ? RewardVerificationLevel::tryFrom((string) ($eligibility['min_verification'] ?? ''))
+        $milestone = $this->frozenMilestoneDefinition($version, $award);
+        $eligibility = is_array($version->rules['eligibility'] ?? null) ? $version->rules['eligibility'] : [];
+        $minimumSource = $milestone['min_verification'] ?? ($eligibility['min_verification'] ?? null);
+        $minimum = is_string($minimumSource)
+            ? RewardVerificationLevel::tryFrom($minimumSource)
             : null;
+        $firstOnly = ($milestone['first_only'] ?? false) === true;
 
         $checked = [];
 
@@ -584,6 +598,10 @@ final readonly class TransitionRewardAwardAction
 
             if ($fact->outcome !== (string) $contribution->outcome) {
                 throw new InvalidArgumentException("Refused: contributor [{$key}] outcome changed; the milestone cannot fulfill until its correction is processed.");
+            }
+
+            if ($firstOnly && ! $fact->isFirstTime) {
+                throw new InvalidArgumentException("Refused: contributor [{$key}] is recurring and the frozen milestone accepts first-time facts only; the milestone cannot fulfill until its correction is processed.");
             }
 
             if ($minimum instanceof RewardVerificationLevel
@@ -928,11 +946,12 @@ final readonly class TransitionRewardAwardAction
     }
 
     /**
-     * Rejection retires the held cash obligation: the award is no longer
-     * a debt, so its reserve returns under the same authority (same key
-     * the request path retires), and idempotent replay makes a second
-     * release — or a release after a payout request already retired it —
-     * a silent no-op instead of a double credit.
+     * Terminal rejection/reversal/correction retires the held cash
+     * obligation: the award is no longer a debt, so its reserve returns
+     * under the same authority (same key the request path retires), and
+     * idempotent replay makes a second release — or a release after a
+     * payout request already retired it — a silent no-op instead of a
+     * double credit.
      */
     private function releaseRejectedCashObligation(
         RewardAward $award,
@@ -1021,13 +1040,32 @@ final readonly class TransitionRewardAwardAction
 
     public static function isMilestoneAward(RewardAward $award): bool
     {
-        if (str_starts_with((string) $award->source_business_key, 'milestone:')) {
-            return true;
-        }
-
         $policy = $award->getAttribute('policy_snapshot');
 
-        return is_array($policy) && array_key_exists('milestone_key', $policy);
+        return is_array($policy)
+            && is_string($policy['milestone_key'] ?? null)
+            && $policy['milestone_key'] !== '';
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function frozenMilestoneDefinition(RewardPolicySnapshot $version, RewardAward $award): array
+    {
+        $policy = $award->getAttribute('policy_snapshot');
+        $milestoneKey = is_array($policy) ? ($policy['milestone_key'] ?? null) : null;
+
+        if (! is_string($milestoneKey) || $milestoneKey === '') {
+            throw new InvalidArgumentException('Refused: milestone award carries no frozen milestone definition; fulfillment requires qualified evidence.');
+        }
+
+        foreach (is_array($version->rules['milestones'] ?? null) ? $version->rules['milestones'] : [] as $milestone) {
+            if (is_array($milestone) && ($milestone['key'] ?? null) === $milestoneKey) {
+                return $milestone;
+            }
+        }
+
+        throw new InvalidArgumentException('Refused: milestone award carries no frozen milestone definition; fulfillment requires qualified evidence.');
     }
 
     /**
@@ -1423,6 +1461,33 @@ final readonly class TransitionRewardAwardAction
             $reason,
             $decided,
             $this->reservationResolver,
+        );
+    }
+
+    private function revokeFulfilledBadge(
+        RewardAward $award,
+        string $actorType,
+        ?string $actorId,
+        string $actorRole,
+        string $reason,
+        CarbonImmutable $decided,
+    ): void {
+        $badgeKey = $award->amount_snapshot['badge_key'] ?? null;
+
+        if (! is_string($badgeKey) || $badgeKey === '') {
+            return;
+        }
+
+        RevokeRewardBadgeAction::run(
+            (string) $award->recipient_type,
+            (string) $award->recipient_id,
+            (string) $award->family_key,
+            $badgeKey,
+            $actorType,
+            $actorId,
+            $actorRole,
+            $reason,
+            $decided,
         );
     }
 

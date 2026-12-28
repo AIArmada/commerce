@@ -370,6 +370,10 @@ final class SavedSignalReportDefinition
                 throw new InvalidArgumentException("Invalid funnel condition at index {$index}: invalid numeric comparison value.");
             }
 
+            if (! SignalCondition::numericDirectConditionValueIsValid($field, $operator, $value)) {
+                throw new InvalidArgumentException("Invalid funnel condition at index {$index}: invalid numeric direct field value.");
+            }
+
             if ($operator === 'in' && array_values(array_filter(array_map('trim', explode(',', $value)), static fn (string $item): bool => $item !== '')) === []) {
                 throw new InvalidArgumentException("Invalid funnel condition at index {$index}: in-list conditions require at least one value.");
             }
@@ -502,7 +506,7 @@ final class SavedSignalReportDefinition
         }
 
         $minutes = is_int($value) || is_string($value)
-            ? filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]])
+            ? filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 525600]])
             : false;
 
         if ($minutes === false) {
@@ -525,7 +529,7 @@ final class SavedSignalReportDefinition
         }
 
         $minutes = is_int($value) || is_string($value)
-            ? filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]])
+            ? filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 525600]])
             : false;
 
         if ($minutes === false) {

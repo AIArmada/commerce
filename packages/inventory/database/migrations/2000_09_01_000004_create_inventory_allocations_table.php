@@ -17,6 +17,7 @@ return new class extends Migration
             $table->foreignUuid('level_id');
             $table->foreignUuid('batch_id')->nullable();
             $table->string('cart_id');
+            $table->string('cart_reference')->nullable();
             $table->integer('quantity');
             $table->foreignUuid('reservation_group_id')->nullable();
             $table->timestampTz('expires_at');
@@ -24,6 +25,7 @@ return new class extends Migration
             $table->timestampsTz();
 
             $table->index('cart_id');
+            $table->index('cart_reference');
             $table->index('expires_at');
             $table->index('location_id');
             $table->index('level_id');

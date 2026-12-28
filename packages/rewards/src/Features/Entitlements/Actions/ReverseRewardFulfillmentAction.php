@@ -32,9 +32,11 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * Benefit grants must be terminal (revoked/expired/consumed) before
  * reversal: reserved/issued grants refuse so the operator cancels,
  * revokes-unused, or confirms use first. Consumed grants open a dispute
- * recovery per grant and then reverse. Points/recognition/badge awards
- * delegate straight to the award transition (point settlement already
- * handles clawback, expiry evidence, and consumed-value disputes).
+ * recovery per grant and then reverse. An approved cash award whose
+ * payout is already confirmed is reversible as paid value already
+ * moved. Points/recognition/badge awards delegate straight to the award
+ * transition (point settlement handles clawback, expiry evidence, and
+ * consumed-value disputes; badge grants are revoked).
  *
  * @return array{award: RewardAward, recovery_ids: list<string>}
  */
@@ -84,9 +86,7 @@ final readonly class ReverseRewardFulfillmentAction
                 throw new InvalidArgumentException('Unknown reward award.');
             }
 
-            if ($locked->status !== RewardAwardStatus::Fulfilled) {
-                throw new InvalidArgumentException('Fulfillment reversal requires a fulfilled award.');
-            }
+            $this->assertReversible($locked);
 
             $recoveryIds = [];
 
@@ -114,6 +114,26 @@ final readonly class ReverseRewardFulfillmentAction
 
             return ['award' => $reversed, 'recovery_ids' => $recoveryIds];
         });
+    }
+
+    private function assertReversible(RewardAward $award): void
+    {
+        if ($award->status === RewardAwardStatus::Fulfilled) {
+            return;
+        }
+
+        if ($award->status === RewardAwardStatus::Approved && $award->component === RewardComponent::Cash) {
+            $request = app(RewardPayoutQueryApi::class)->forAward((string) $award->getKey());
+
+            if ($request !== null
+                && $request->status === RewardPayoutRequestStatus::Confirmed->value
+                && $request->hasConfirmation
+            ) {
+                return;
+            }
+        }
+
+        throw new InvalidArgumentException('Fulfillment reversal requires a fulfilled award.');
     }
 
     /**

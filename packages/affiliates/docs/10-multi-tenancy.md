@@ -197,6 +197,9 @@ Global records are rows with `owner_type` / `owner_id` both null. They are
 global-*only*, not "visible to everyone": ordinary owner-scoped queries skip
 them entirely, and a tenant sees them only when it opts in with
 `includeGlobal: true` (or `affiliates.owner.include_global`, default `false`).
+Registration and creation resolve sponsor/parent affiliates with the same
+`include_global` policy; merchant email recognition never falls back to another
+tenant's affiliate.
 
 ```php
 // Create global program available to all tenants

@@ -7,6 +7,7 @@ namespace AIArmada\Signals\Features\Ingestion\Models;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Signals\Features\Ingestion\Api\SignalPurpose;
+use AIArmada\Signals\Features\Ingestion\Support\SignalOwnershipGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -177,5 +178,12 @@ final class SignalConsent extends Model
         $purposes = $this->getAttribute('purposes');
 
         return is_array($purposes) ? array_values(array_filter($purposes, 'is_string')) : [];
+    }
+
+    protected static function booted(): void
+    {
+        static::saving(function (SignalConsent $consent): void {
+            SignalOwnershipGuard::assertConsentWrite($consent);
+        });
     }
 }

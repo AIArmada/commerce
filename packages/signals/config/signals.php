@@ -261,6 +261,14 @@ return [
                 'webhook' => [],
                 'slack' => [],
             ],
+            'delivery' => [
+                'queue' => 'default',
+                'max_attempts' => 5,
+                'backoff_seconds' => [10, 30, 120, 300],
+                'lease_seconds' => 120,
+                'connect_timeout_seconds' => 3,
+                'timeout_seconds' => 10,
+            ],
         ],
     ],
 
@@ -300,6 +308,9 @@ return [
     'reporting' => [
         'requester_provider' => env('SIGNALS_REPORT_REQUESTER_PROVIDER'),
         'notifications' => ['destinations' => ['email' => [], 'slack' => [], 'webhook' => []]],
+        'exports' => [
+            'max_writer_lifetime_seconds' => 3600,
+        ],
         'statement_timeout_ms' => 15000,
         'custom_dimensions' => [],
         'privacy' => [
@@ -592,6 +603,7 @@ return [
                 'same_site' => 'lax',
             ],
             'tracked_property' => [
+                'id' => null,
                 'auto_create' => true,
                 'slug' => 'website',
                 'name' => 'Website',
@@ -613,6 +625,7 @@ return [
             'cleared_event_name' => 'cart.cleared',
             'event_category' => 'cart',
             'tracked_property' => [
+                'id' => null,
                 'auto_create' => true,
                 'slug' => 'commerce-cart',
                 'name' => 'Commerce Cart',
@@ -630,6 +643,7 @@ return [
             'high_value_detected_event_name' => 'cart.high_value.detected',
             'event_category' => 'cart',
             'tracked_property' => [
+                'id' => null,
                 'auto_create' => true,
                 'slug' => 'commerce-cart',
                 'name' => 'Commerce Cart',
@@ -690,6 +704,7 @@ return [
             'clicked_event_name' => 'link.clicked',
             'event_category' => 'engagement',
             'tracked_property' => [
+                'id' => null,
                 'auto_create' => true,
                 'slug' => 'commerce-links',
                 'name' => 'Commerce Links',

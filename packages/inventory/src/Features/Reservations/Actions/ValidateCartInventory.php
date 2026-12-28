@@ -6,6 +6,8 @@ namespace AIArmada\Inventory\Features\Reservations\Actions;
 
 use AIArmada\Cart\Cart;
 use AIArmada\Cart\Events\ItemAdded;
+use AIArmada\Cart\Exceptions\CartConflictException;
+use AIArmada\Cart\Models\CartItem;
 use AIArmada\Inventory\Exceptions\InsufficientInventoryException;
 use AIArmada\Inventory\Features\Reservations\Persistence\InventoryAllocationService;
 use AIArmada\Inventory\Features\Reservations\Queries\CartReservationIdentity;
@@ -23,6 +25,8 @@ use Illuminate\Support\Facades\DB;
  */
 final readonly class ValidateCartInventory
 {
+    private const string SNAPSHOT_METADATA_KEY = 'inventory.item_snapshots';
+
     public function __construct(
         private InventoryAllocationService $allocationService,
     ) {}
@@ -36,6 +40,7 @@ final readonly class ValidateCartInventory
         $item = $event->item;
         $cart = $event->cart;
         $cartId = CartReservationIdentity::fromCart($cart);
+        $cartReference = CartReservationIdentity::referenceFromCart($cart);
 
         $items = [];
 
@@ -54,14 +59,16 @@ final readonly class ValidateCartInventory
         $deficits = $this->deficits($demand, $cartId);
 
         if ($deficits === []) {
-            $this->allocateIfConfigured($demand, $cartId);
+            $this->allocateIfConfigured($demand, $cartId, $cartReference);
             $this->markAllocated($cart, $demand);
+            $this->rememberItemSnapshot($cart, $item);
 
             return;
         }
 
         if (! (bool) config('inventory.cart.allow_backorder', false)) {
             $deficit = $deficits[0];
+            $this->restoreItem($cart, $item);
 
             throw new InsufficientInventoryException(
                 sprintf(
@@ -76,10 +83,137 @@ final readonly class ValidateCartInventory
             );
         }
 
-        $this->assertBackorderLimit($deficits);
+        try {
+            $this->assertBackorderLimit($deficits);
+        } catch (InsufficientInventoryException $exception) {
+            $this->restoreItem($cart, $item);
+
+            throw $exception;
+        }
+
         $this->markBackorder($cart, $deficits);
 
-        $this->allocateIfConfigured($demand, $cartId, allowPartial: true);
+        $this->allocateIfConfigured($demand, $cartId, $cartReference, allowPartial: true);
+        $this->rememberItemSnapshot($cart, $item);
+    }
+
+    public function rememberSnapshot(Cart $cart, CartItem $item): void
+    {
+        if (! config('inventory.cart.validate_on_add', false)) {
+            return;
+        }
+
+        $this->rememberItemSnapshot($cart, $item);
+    }
+
+    public function forgetSnapshot(Cart $cart, CartItem $item): void
+    {
+        if (! config('inventory.cart.validate_on_add', false)) {
+            return;
+        }
+
+        $cart->storage()->mutateMetadata(
+            $cart->getIdentifier(),
+            $cart->instance(),
+            self::SNAPSHOT_METADATA_KEY,
+            static function (mixed $current) use ($item): ?array {
+                $snapshots = is_array($current) ? $current : [];
+                unset($snapshots[(string) $item->id]);
+
+                return $snapshots === [] ? null : $snapshots;
+            }
+        );
+    }
+
+    public function clearSnapshots(Cart $cart): void
+    {
+        if (! config('inventory.cart.validate_on_add', false)) {
+            return;
+        }
+
+        $cart->storage()->mutateMetadata(
+            $cart->getIdentifier(),
+            $cart->instance(),
+            self::SNAPSHOT_METADATA_KEY,
+            static fn (): mixed => null
+        );
+    }
+
+    /** @return array<string, mixed>|null */
+    private function previousItemSnapshot(Cart $cart, CartItem $item): ?array
+    {
+        $snapshots = $cart->getMetadata(self::SNAPSHOT_METADATA_KEY);
+
+        if (! is_array($snapshots)) {
+            return null;
+        }
+
+        $snapshot = $snapshots[(string) $item->id] ?? null;
+
+        return is_array($snapshot) ? $snapshot : null;
+    }
+
+    private function rememberItemSnapshot(Cart $cart, CartItem $item): void
+    {
+        $snapshot = $item->toArray();
+
+        $cart->storage()->mutateMetadata(
+            $cart->getIdentifier(),
+            $cart->instance(),
+            self::SNAPSHOT_METADATA_KEY,
+            static function (mixed $current) use ($item, $snapshot): array {
+                $snapshots = is_array($current) ? $current : [];
+                $snapshots[(string) $item->id] = $snapshot;
+
+                return $snapshots;
+            }
+        );
+    }
+
+    private function restoreItem(Cart $cart, CartItem $item): void
+    {
+        $snapshot = $this->previousItemSnapshot($cart, $item);
+
+        if ($snapshot === null) {
+            $cart->remove((string) $item->id);
+
+            return;
+        }
+
+        for ($attempt = 0; $attempt < 3; $attempt++) {
+            $current = $cart->storageSnapshot();
+
+            if ($current === null) {
+                return;
+            }
+
+            $items = [];
+
+            foreach ($current->items as $rawItem) {
+                if (! is_array($rawItem) || ! isset($rawItem['id'])) {
+                    continue;
+                }
+
+                $items[(string) $rawItem['id']] = $rawItem;
+            }
+
+            $items[(string) $item->id] = $snapshot;
+
+            try {
+                $cart->storage()->putItems(
+                    $cart->getIdentifier(),
+                    $cart->instance(),
+                    $items,
+                    $current->revision()
+                );
+
+                return;
+            } catch (CartConflictException $exception) {
+                if ($attempt === 2) {
+                    throw $exception;
+                }
+            }
+        }
     }
 
     /**
@@ -150,7 +284,7 @@ final readonly class ValidateCartInventory
      *     sources: array<string, array{name: string, quantity: int}>
      * }>  $demand
      */
-    private function allocateIfConfigured(array $demand, string $cartId, bool $allowPartial = false): void
+    private function allocateIfConfigured(array $demand, string $cartId, string $cartReference, bool $allowPartial = false): void
     {
         if (! (bool) config('inventory.cart.auto_allocate_on_add', false)) {
             return;
@@ -158,7 +292,7 @@ final readonly class ValidateCartInventory
 
         $ttl = (int) config('inventory.allocation_ttl_minutes', 30);
 
-        DB::transaction(function () use ($demand, $cartId, $ttl, $allowPartial): void {
+        DB::transaction(function () use ($demand, $cartId, $cartReference, $ttl, $allowPartial): void {
             foreach ($demand as $entry) {
                 $quantity = $allowPartial
                     ? min($entry['quantity'], $this->allocationService->effectiveAvailable($entry['model'], $cartId))
@@ -172,7 +306,8 @@ final readonly class ValidateCartInventory
                     $entry['model'],
                     $quantity,
                     $cartId,
-                    $ttl
+                    $ttl,
+                    cartReference: $cartReference,
                 );
             }
         });

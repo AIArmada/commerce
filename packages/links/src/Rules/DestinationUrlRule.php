@@ -51,7 +51,12 @@ final class DestinationUrlRule implements ValidationRule
         if (is_array($allowedHosts) && $allowedHosts !== []) {
             $host = mb_strtolower((string) ($parts['host'] ?? ''));
 
-            if (! in_array($host, array_map(mb_strtolower(...), $allowedHosts), true)) {
+            $normalizedAllowedHosts = array_map(
+                static fn (mixed $allowedHost): string => mb_strtolower(mb_trim((string) $allowedHost)),
+                $allowedHosts,
+            );
+
+            if (! in_array($host, $normalizedAllowedHosts, true)) {
                 $fail('The :attribute host is not allowed.');
             }
         }

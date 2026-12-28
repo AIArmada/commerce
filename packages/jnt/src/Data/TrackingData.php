@@ -106,6 +106,6 @@ final readonly class TrackingData
     {
         $latest = $this->getLatestDetail();
 
-        return $latest !== null && in_array($latest->scanType, ['SIGN', 'SIGN_STATION'], true);
+        return $latest !== null && $latest->isDelivered();
     }
 }

@@ -75,6 +75,7 @@ class TaxCalculator implements TaxCalculatorInterface
         }
 
         $additive = app(ResolveAdditiveTaxZones::class)->execute($zone, $zoneId, $context, $memo, $addressPriority);
+        $context['calculated_at'] ??= $memo->effectiveAt();
 
         if ($zone === null) {
             $exemption = $this->checkExemption($context, $memo);
@@ -89,7 +90,6 @@ class TaxCalculator implements TaxCalculatorInterface
         }
 
         $candidates = [$zone, ...$additive];
-        $context['calculated_at'] ??= $memo->effectiveAt();
         $jurisdictions = array_map(static fn (TaxZone $candidate): TaxJurisdictionData => new TaxJurisdictionData(
             $candidate->id,
             $candidate->code,
@@ -178,7 +178,17 @@ class TaxCalculator implements TaxCalculatorInterface
 
         if ($rates->isEmpty()) {
             if ($exemption !== null && $exemptCount === $selectedCount) {
-                return $this->createExemptResult($exemption, $zone, $context);
+                $exemptZone = null;
+
+                foreach ($candidates as $candidate) {
+                    if (isset($selectedIds[$candidate->id])) {
+                        $exemptZone = $candidate;
+
+                        break;
+                    }
+                }
+
+                return $this->createExemptResult($exemption, $exemptZone ?? $zone, $context);
             }
 
             return $this->createZeroResult($zone->id, $context, $zone);
@@ -358,7 +368,7 @@ class TaxCalculator implements TaxCalculatorInterface
 
         if ($exemptable instanceof Model) {
             if (($exemptableId !== null && (string) $exemptableId !== (string) $exemptable->getKey())
-                || ($exemptableType !== null && $exemptableType !== $exemptable->getMorphClass())) {
+                || ($exemptableType !== null && ! $this->exemptableTypeMatches($exemptableType, $exemptable))) {
                 throw new InvalidArgumentException('Tax exemption identity does not match the supplied model.');
             }
 
@@ -383,11 +393,16 @@ class TaxCalculator implements TaxCalculatorInterface
         }
 
         $zoneId = $context['zone_id'] ?? null;
+        $at = $context['calculated_at'] ?? null;
+
+        if ($at !== null && ! $at instanceof DateTimeInterface) {
+            throw new InvalidArgumentException('Tax calculation time must implement DateTimeInterface.');
+        }
 
         $resolve = static fn (): ?TaxExemption => TaxOwnerScope::apply(TaxExemption::query(), $context)
             ->where('exemptable_id', $exemptableId)
             ->where('exemptable_type', $exemptableType)
-            ->active()
+            ->active($at)
             ->forZone(is_string($zoneId) ? $zoneId : null)
             ->first();
 
@@ -395,10 +410,21 @@ class TaxCalculator implements TaxCalculatorInterface
             return $resolve();
         }
 
+        $instant = $at instanceof DateTimeInterface ? $at->format('U.u') : 'none';
+
         return $memo->exemption(
-            $this->memoOwnerKey($context, TaxExemption::class) . '|' . (TaxOwnerScope::includesGlobal(TaxExemption::class) ? 'with-global' : 'owned') . '|' . $exemptableType . '|' . (string) $exemptableId . '|' . (is_string($zoneId) ? $zoneId : 'all'),
+            $this->memoOwnerKey($context, TaxExemption::class) . '|' . (TaxOwnerScope::includesGlobal(TaxExemption::class) ? 'with-global' : 'owned') . '|' . $exemptableType . '|' . (string) $exemptableId . '|' . (is_string($zoneId) ? $zoneId : 'all') . '|' . $instant,
             $resolve,
         );
+    }
+
+    private function exemptableTypeMatches(string $type, Model $model): bool
+    {
+        $resolved = Relation::getMorphedModel($type) ?? $type;
+
+        return $type === $model->getMorphClass()
+            || $resolved === $model::class
+            || $resolved === $model->getMorphClass();
     }
 
     /**

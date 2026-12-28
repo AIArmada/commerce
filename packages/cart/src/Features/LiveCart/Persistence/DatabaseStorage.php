@@ -439,33 +439,38 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
             return $this->has($oldIdentifier, $instance);
         }
 
-        return $this->database->transaction(function () use ($oldIdentifier, $newIdentifier, $instance) {
-            $source = $this->applyLockForUpdate(
-                $this->baseQuery($oldIdentifier, $instance)
-            )->first(['id', 'version']);
+        try {
+            return $this->database->transaction(function () use ($oldIdentifier, $newIdentifier, $instance) {
+                $source = $this->baseQuery($oldIdentifier, $instance)
+                    ->lockForUpdate()
+                    ->first(['id', 'version']);
 
-            if ($source === null) {
-                return false;
-            }
+                if ($source === null) {
+                    return false;
+                }
 
-            $targetExists = $this->applyLockForUpdate(
-                $this->baseQuery($newIdentifier, $instance)
-            )->exists();
+                $targetExists = $this->baseQuery($newIdentifier, $instance)
+                    ->lockForUpdate()
+                    ->exists();
 
-            if ($targetExists) {
-                return false;
-            }
+                if ($targetExists) {
+                    return false;
+                }
 
-            $updated = $this->baseQuery($oldIdentifier, $instance)
-                ->where('id', $source->id)
-                ->update([
-                    'identifier' => $newIdentifier,
-                    'version' => $source->version + 1,
-                    'updated_at' => CarbonImmutable::now(),
-                ]);
+                $updated = $this->baseQuery($oldIdentifier, $instance)
+                    ->where('id', $source->id)
+                    ->where('version', $source->version)
+                    ->update([
+                        'identifier' => $newIdentifier,
+                        'version' => (int) $source->version + 1,
+                        'updated_at' => CarbonImmutable::now(),
+                    ]);
 
-            return $updated > 0;
-        });
+                return $updated > 0;
+            });
+        } catch (UniqueConstraintViolationException) {
+            return false;
+        }
     }
 
     /**
@@ -677,11 +682,24 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
      */
     public function isExpired(string $identifier, string $instance): bool
     {
-        $expiresAt = $this->getExpiresAt($identifier, $instance);
+        /** @var stdClass|null $row */
+        $row = $this->baseQuery($identifier, $instance)->first(['expires_at', 'expired_at']);
 
-        if ($expiresAt === null) {
+        if ($row === null) {
             return false;
         }
+
+        if ($row->expired_at !== null) {
+            return true;
+        }
+
+        if ($row->expires_at === null) {
+            return false;
+        }
+
+        $expiresAt = $row->expires_at instanceof DateTimeInterface
+            ? CarbonImmutable::instance($row->expires_at)
+            : CarbonImmutable::parse((string) $row->expires_at);
 
         return CarbonImmutable::now()->isAfter($expiresAt);
     }

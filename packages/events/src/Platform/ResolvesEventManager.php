@@ -13,25 +13,21 @@ trait ResolvesEventManager
 {
     private function canManageEvent(mixed $user, string $ability, ?Model $event): bool
     {
-        if (! $event instanceof Model) {
+        if (! $user instanceof Model || ! $event instanceof Model) {
             return false;
-        }
-
-        if (! $this->eventOwnerScopeEnabled()) {
-            return true;
         }
 
         $owner = $event->getRelationValue('owner');
 
         if (! $owner instanceof Model) {
-            return false;
+            return ! $this->eventOwnerScopeEnabled();
         }
 
         if ($owner instanceof CanManageEventsFor) {
             return $owner->canManageEventsFor($user, $ability, $event);
         }
 
-        return $user instanceof Model && $this->sameModel($user, $owner);
+        return $this->sameModel($user, $owner);
     }
 
     /**
@@ -39,19 +35,15 @@ trait ResolvesEventManager
      */
     private function canManageOwnerTarget(mixed $user, string $ability, ?Model $target, ?string $modelClass = null): bool
     {
-        if (! $target instanceof Model) {
+        if (! $user instanceof Model || ! $target instanceof Model) {
             return false;
-        }
-
-        if (! $this->eventOwnerScopeEnabled($modelClass)) {
-            return true;
         }
 
         if ($target instanceof CanManageEventsFor) {
             return $target->canManageEventsFor($user, $ability);
         }
 
-        return $user instanceof Model && $this->sameModel($user, $target);
+        return $this->sameModel($user, $target);
     }
 
     /**
@@ -59,6 +51,10 @@ trait ResolvesEventManager
      */
     private function canCreateForOwner(mixed $user, ?string $modelClass = null): bool
     {
+        if (! $user instanceof Model) {
+            return false;
+        }
+
         if (! $this->eventOwnerScopeEnabled($modelClass)) {
             return true;
         }
@@ -73,7 +69,7 @@ trait ResolvesEventManager
             return $owner->canManageEventsFor($user, 'create');
         }
 
-        return $user instanceof Model && $this->sameModel($user, $owner);
+        return $this->sameModel($user, $owner);
     }
 
     /**

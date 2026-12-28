@@ -83,7 +83,6 @@ class TieredVoucherCondition extends CompoundVoucherCondition
     {
         $tiers = $this->getTiers();
         $baseValue = $this->getCalculationBaseValue($cart);
-        $applyHighestOnly = (bool) $this->getConfig('apply_highest_only', true);
 
         usort($tiers, fn (array $a, array $b): int => ($b['min_value'] ?? 0) <=> ($a['min_value'] ?? 0));
 

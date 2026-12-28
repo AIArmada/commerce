@@ -81,67 +81,74 @@ final readonly class StoreChipWebhookPayload implements PurchaseMirror
             }
         }
 
-        $purchase->forceFill(
-            [
-                'id' => $payload['id'],
-                'metadata' => $this->mergeLedgerMetadata($purchase, $payload),
+        $incomingStatus = PurchaseStatus::tryFrom((string) ($payload['status'] ?? ''));
+        $failureReason = $this->resolveFailureReason($payload, $incomingStatus);
 
-                'type' => $payload['type'],
-                'created_on' => $payload['created_on'],
-                'updated_on' => $payload['updated_on'],
+        $attributes = [
+            'id' => $payload['id'],
+            'metadata' => $this->mergeLedgerMetadata($purchase, $payload),
 
-                'client' => $payload['client'] ?? [],
-                'purchase' => $payload['purchase'] ?? [],
-                'payment' => $payload['payment'] ?? null,
-                'issuer_details' => $payload['issuer_details'] ?? [],
-                'transaction_data' => $payload['transaction_data'] ?? [],
-                'status_history' => $payload['status_history'] ?? [],
-                'currency_conversion' => $payload['currency_conversion'] ?? null,
-                'payment_method_whitelist' => $payload['payment_method_whitelist'] ?? null,
+            'type' => $payload['type'],
+            'created_on' => $payload['created_on'],
+            'updated_on' => $payload['updated_on'],
 
-                'brand_id' => $payload['brand_id'],
-                'company_id' => $payload['company_id'] ?? null,
-                'user_id' => $payload['user_id'] ?? null,
-                'billing_template_id' => $payload['billing_template_id'] ?? null,
-                'client_id' => $payload['client_id'] ?? null,
+            'client' => $payload['client'] ?? [],
+            'purchase' => $payload['purchase'] ?? [],
+            'payment' => $payload['payment'] ?? null,
+            'issuer_details' => $payload['issuer_details'] ?? [],
+            'transaction_data' => $payload['transaction_data'] ?? [],
+            'status_history' => $payload['status_history'] ?? [],
+            'currency_conversion' => $payload['currency_conversion'] ?? null,
+            'payment_method_whitelist' => $payload['payment_method_whitelist'] ?? null,
 
-                'status' => is_string($payload['status'] ?? null) ? $payload['status'] : $purchase->getAttribute('status'),
-                'total_minor' => $this->resolveTotalMinor($payload, $purchase),
-                'payment_method' => $this->resolvePaymentMethod($payload, $purchase),
-                'viewed_on' => $payload['viewed_on'] ?? null,
+            'brand_id' => $payload['brand_id'],
+            'company_id' => $payload['company_id'] ?? null,
+            'user_id' => $payload['user_id'] ?? null,
+            'billing_template_id' => $payload['billing_template_id'] ?? null,
+            'client_id' => $payload['client_id'] ?? null,
 
-                'send_receipt' => $payload['send_receipt'] ?? false,
-                'is_test' => $payload['is_test'] ?? false,
-                'is_recurring_token' => $payload['is_recurring_token'] ?? false,
-                'recurring_token' => $payload['recurring_token'] ?? null,
-                'skip_capture' => $payload['skip_capture'] ?? false,
-                'force_recurring' => $payload['force_recurring'] ?? false,
-                'marked_as_paid' => $payload['marked_as_paid'] ?? false,
+            'status' => is_string($payload['status'] ?? null) ? $payload['status'] : $purchase->getAttribute('status'),
+            'total_minor' => $this->resolveTotalMinor($payload, $purchase),
+            'payment_method' => $this->resolvePaymentMethod($payload, $purchase),
+            'viewed_on' => $payload['viewed_on'] ?? null,
 
-                'reference' => $payload['reference'] ?? null,
-                'reference_generated' => $payload['reference_generated'] ?? null,
-                'notes' => $payload['purchase']['notes'] ?? null,
-                'issued' => $payload['issued'] ?? null,
-                'due' => $payload['due'] ?? null,
-                'order_id' => $payload['order_id'] ?? null,
+            'send_receipt' => $payload['send_receipt'] ?? false,
+            'is_test' => $payload['is_test'] ?? false,
+            'is_recurring_token' => $payload['is_recurring_token'] ?? false,
+            'recurring_token' => $payload['recurring_token'] ?? null,
+            'skip_capture' => $payload['skip_capture'] ?? false,
+            'force_recurring' => $payload['force_recurring'] ?? false,
+            'marked_as_paid' => $payload['marked_as_paid'] ?? false,
 
-                'refund_availability' => $payload['refund_availability'] ?? 'all',
-                'refundable_amount' => $payload['refundable_amount'] ?? 0,
+            'reference' => $payload['reference'] ?? null,
+            'reference_generated' => $payload['reference_generated'] ?? null,
+            'notes' => $payload['purchase']['notes'] ?? null,
+            'issued' => $payload['issued'] ?? null,
+            'due' => $payload['due'] ?? null,
+            'order_id' => $payload['order_id'] ?? null,
 
-                'success_redirect' => $payload['success_redirect'] ?? null,
-                'failure_redirect' => $payload['failure_redirect'] ?? null,
-                'cancel_redirect' => $payload['cancel_redirect'] ?? null,
-                'success_callback' => $payload['success_callback'] ?? null,
-                'invoice_url' => $payload['invoice_url'] ?? null,
-                'checkout_url' => $payload['checkout_url'] ?? null,
-                'direct_post_url' => $payload['direct_post_url'] ?? null,
+            'refund_availability' => $payload['refund_availability'] ?? 'all',
+            'refundable_amount' => $payload['refundable_amount'] ?? 0,
 
-                'creator_agent' => $payload['creator_agent'] ?? null,
-                'platform' => $payload['platform'] ?? null,
-                'product' => $payload['product'] ?? null,
-                'created_from_ip' => $payload['created_from_ip'] ?? null,
-            ]
-        );
+            'success_redirect' => $payload['success_redirect'] ?? null,
+            'failure_redirect' => $payload['failure_redirect'] ?? null,
+            'cancel_redirect' => $payload['cancel_redirect'] ?? null,
+            'success_callback' => $payload['success_callback'] ?? null,
+            'invoice_url' => $payload['invoice_url'] ?? null,
+            'checkout_url' => $payload['checkout_url'] ?? null,
+            'direct_post_url' => $payload['direct_post_url'] ?? null,
+
+            'creator_agent' => $payload['creator_agent'] ?? null,
+            'platform' => $payload['platform'] ?? null,
+            'product' => $payload['product'] ?? null,
+            'created_from_ip' => $payload['created_from_ip'] ?? null,
+        ];
+
+        if ($failureReason !== null) {
+            $attributes['failure_reason'] = $failureReason;
+        }
+
+        $purchase->forceFill($attributes);
         if ($owner !== null && ! $purchase->hasOwner()) {
             $purchase->assignOwner($owner);
         }
@@ -334,6 +341,48 @@ final readonly class StoreChipWebhookPayload implements PurchaseMirror
         }
 
         return (int) ($purchase->getAttribute('total_minor') ?? 0);
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function resolveFailureReason(array $payload, ?PurchaseStatus $status): ?string
+    {
+        if (($payload['event_type'] ?? null) !== 'purchase.payment_failure'
+            && ! in_array($status, [PurchaseStatus::ERROR, PurchaseStatus::BLOCKED], true)) {
+            return null;
+        }
+
+        $attempts = data_get($payload, 'transaction_data.attempts');
+
+        if (is_array($attempts)) {
+            foreach ($attempts as $attempt) {
+                if (! is_array($attempt) || ! is_array($attempt['error'] ?? null)) {
+                    continue;
+                }
+
+                $error = $attempt['error'];
+                $message = $error['message'] ?? null;
+
+                if (is_string($message) && $message !== '') {
+                    return $message;
+                }
+
+                $code = $error['code'] ?? null;
+
+                if (is_string($code) && $code !== '') {
+                    return $code;
+                }
+            }
+        }
+
+        $errorCode = $payload['error_code'] ?? null;
+
+        if (is_string($errorCode) && $errorCode !== '') {
+            return $errorCode;
+        }
+
+        return 'Unknown payment failure';
     }
 
     /**

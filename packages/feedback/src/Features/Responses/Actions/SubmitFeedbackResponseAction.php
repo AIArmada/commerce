@@ -62,20 +62,22 @@ final class SubmitFeedbackResponseAction
                 $data->isAnonymous,
                 $data->respondentType,
                 $data->respondentId,
+                $data->invitationId,
             );
             $this->assertSubmittedQuestionsBelongToForm($form, $data);
 
             $respondent = $this->referenceGuard->resolveRespondent($data->respondentType, $data->respondentId);
             $respondentType = $respondent?->getMorphClass();
             $respondentId = $respondent === null ? null : (string) $respondent->getKey();
-            if ($data->invitationId !== null) {
-                $this->invitationLifecycle->assertUsable($data->invitationId, $form->id, $respondentType, $respondentId);
-            }
 
             $existingResponse = $this->findExistingSubmittedResponse($form, $respondentType, $respondentId);
 
             if ($existingResponse !== null) {
                 return $existingResponse;
+            }
+
+            if ($data->invitationId !== null) {
+                $this->invitationLifecycle->assertUsable($data->invitationId, $form->id, $respondentType, $respondentId);
             }
 
             try {

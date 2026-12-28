@@ -23,6 +23,7 @@ use AIArmada\CommerceSupport\Support\OwnerBatchRunner;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Carbon\CarbonImmutable;
+use Closure;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -343,40 +344,108 @@ final readonly class ReconcileAffiliateConversions implements ConversionReconcil
             ->whereNull('parent_conversion_id')
             ->whereNotNull('mature_at')
             ->where('mature_at', '<=', $now)
-            ->get();
+            ->select([
+                'id',
+                'external_reference',
+                'affiliate_id',
+                'value_minor',
+                'commission_minor',
+                'commission_currency',
+                'occurred_at',
+                'affiliate_program_id',
+                'owner_type',
+                'owner_id',
+                'event_type',
+                'conversion_type',
+                'channel',
+                'origin',
+                'source_scope',
+                'source_ref',
+                'accepted_external_leg_id',
+                'mature_at',
+            ]);
 
-        foreach ($overdue as $conversion) {
-            $owner = OwnerContext::fromTypeAndId($conversion->owner_type, $conversion->owner_id);
+        foreach ($overdue->lazyById(200, 'id')->chunk(200) as $chunk) {
+            $byOwner = $chunk->groupBy(static fn (AffiliateConversion $conversion): string => ($conversion->owner_type ?? 'global') . '|' . (string) ($conversion->owner_id ?? 'global'));
 
-            $created += OwnerContext::withOwner($owner, function () use ($conversion): int {
-                $expected = [
-                    'external_reference' => $conversion->external_reference,
-                    'affiliate_id' => (string) $conversion->affiliate_id,
-                    'value_minor' => (int) $conversion->value_minor,
-                    'commission_minor' => (int) $conversion->commission_minor,
-                    'currency' => (string) $conversion->commission_currency,
-                    'refunded_value_minor' => null,
-                    'refunded_commission_minor' => null,
-                    'occurred_at' => $conversion->occurred_at?->utc()->toIso8601String(),
-                    'program_id' => $conversion->affiliate_program_id,
-                    'owner_type' => $conversion->owner_type,
-                    'owner_id' => $conversion->owner_id === null ? null : (string) $conversion->owner_id,
-                    'event_type' => $conversion->event_type,
-                    'conversion_type' => $conversion->conversion_type,
-                    'channel' => $conversion->channel,
-                    'origin' => $conversion->origin,
-                    'source_scope' => $conversion->source_scope,
-                    'source_ref' => $conversion->source_ref,
-                    'accepted_external_leg_id' => $conversion->accepted_external_leg_id,
-                    'scope_reference' => null,
-                    'claimant_reference' => null,
-                ];
+            foreach ($byOwner as $ownerGroup) {
+                $first = $ownerGroup->first();
 
-                return (int) $this->recordDiscrepancy('overdue_processing', $expected, [
-                    'mature_at' => $conversion->mature_at?->toIso8601String(),
-                    'conversion_id' => (string) $conversion->getKey(),
-                ], $conversion);
-            });
+                if (! $first instanceof AffiliateConversion) {
+                    continue;
+                }
+
+                $owner = OwnerContext::fromTypeAndId($first->owner_type, $first->owner_id);
+
+                $created += OwnerContext::withOwner($owner, function () use ($ownerGroup): int {
+                    $candidates = [];
+
+                    foreach ($ownerGroup as $conversion) {
+                        $expected = [
+                            'external_reference' => $conversion->external_reference,
+                            'affiliate_id' => (string) $conversion->affiliate_id,
+                            'value_minor' => (int) $conversion->value_minor,
+                            'commission_minor' => (int) $conversion->commission_minor,
+                            'currency' => (string) $conversion->commission_currency,
+                            'refunded_value_minor' => null,
+                            'refunded_commission_minor' => null,
+                            'occurred_at' => $conversion->occurred_at?->utc()->toIso8601String(),
+                            'program_id' => $conversion->affiliate_program_id,
+                            'owner_type' => $conversion->owner_type,
+                            'owner_id' => $conversion->owner_id === null ? null : (string) $conversion->owner_id,
+                            'event_type' => $conversion->event_type,
+                            'conversion_type' => $conversion->conversion_type,
+                            'channel' => $conversion->channel,
+                            'origin' => $conversion->origin,
+                            'source_scope' => $conversion->source_scope,
+                            'source_ref' => $conversion->source_ref,
+                            'accepted_external_leg_id' => $conversion->accepted_external_leg_id,
+                            'scope_reference' => null,
+                            'claimant_reference' => null,
+                        ];
+                        $actual = [
+                            'mature_at' => $conversion->mature_at?->toIso8601String(),
+                            'conversion_id' => (string) $conversion->getKey(),
+                        ];
+                        $hash = $this->discrepancyEvidenceHash('overdue_processing', $expected, $actual, $conversion);
+                        $candidates[] = ['expected' => $expected, 'actual' => $actual, 'conversion' => $conversion, 'hash' => $hash];
+                    }
+
+                    $hashes = array_values(array_unique(array_column($candidates, 'hash')));
+                    $existing = AffiliateReconciliationDiscrepancy::query()
+                        ->withoutOwnerScope()
+                        ->whereIn('evidence_hash', $hashes)
+                        ->selectRaw("evidence_hash, COUNT(*) AS total_count, SUM(CASE WHEN status = 'open' THEN 1 ELSE 0 END) AS open_count")
+                        ->groupBy('evidence_hash')
+                        ->get()
+                        ->keyBy('evidence_hash');
+                    $made = 0;
+
+                    foreach ($candidates as $candidate) {
+                        $state = $existing->get($candidate['hash']);
+
+                        if ((int) ($state->open_count ?? 0) > 0) {
+                            continue;
+                        }
+
+                        $sequence = (int) ($state->total_count ?? 0) + 1;
+
+                        if ($this->recordDiscrepancy(
+                            'overdue_processing',
+                            $candidate['expected'],
+                            $candidate['actual'],
+                            $candidate['conversion'],
+                            $candidate['hash'],
+                            $sequence,
+                            true,
+                        )) {
+                            $made++;
+                        }
+                    }
+
+                    return $made;
+                });
+            }
         }
 
         return $created;
@@ -386,7 +455,7 @@ final readonly class ReconcileAffiliateConversions implements ConversionReconcil
      * @param  array<string, mixed>  $expected
      * @param  array<string, mixed>|null  $actual
      */
-    private function recordDiscrepancy(string $kind, array $expected, ?array $actual, ?AffiliateConversion $conversion): bool
+    private function discrepancyEvidenceHash(string $kind, array $expected, ?array $actual, ?AffiliateConversion $conversion): string
     {
         $ownerType = $conversion !== null ? $conversion->owner_type : ($expected['owner_type'] ?? null);
         $ownerId = $conversion !== null && $conversion->owner_id !== null
@@ -397,7 +466,7 @@ final readonly class ReconcileAffiliateConversions implements ConversionReconcil
             $ownerId = $expected['owner_id'];
         }
 
-        $evidenceHash = hash('sha256', $this->canonicalJson([
+        return hash('sha256', $this->canonicalJson([
             'kind' => $kind,
             'owner_type' => $ownerType ?? 'global',
             'owner_id' => $ownerId ?? 'global',
@@ -405,6 +474,35 @@ final readonly class ReconcileAffiliateConversions implements ConversionReconcil
             'expected' => $expected,
             'actual' => $actual,
         ]));
+    }
+
+    /**
+     * @param  array<string, mixed>  $expected
+     * @param  array<string, mixed>|null  $actual
+     */
+    private function recordDiscrepancy(string $kind, array $expected, ?array $actual, ?AffiliateConversion $conversion, ?string $evidenceHash = null, ?int $sequence = null, bool $skipOpenLookup = false): bool
+    {
+        $ownerType = $conversion !== null ? $conversion->owner_type : ($expected['owner_type'] ?? null);
+        $ownerId = $conversion !== null && $conversion->owner_id !== null
+            ? (string) $conversion->owner_id
+            : ($expected['owner_id'] ?? null);
+
+        if ($conversion !== null && $conversion->owner_id === null && ($expected['owner_id'] ?? null) !== null) {
+            $ownerId = $expected['owner_id'];
+        }
+
+        $evidenceHash ??= $this->discrepancyEvidenceHash($kind, $expected, $actual, $conversion);
+
+        if ($skipOpenLookup) {
+            for ($attempt = 0; $attempt < 3; $attempt++) {
+                $currentSequence = ($sequence ?? 1) + $attempt;
+                if ($this->persistDiscrepancy($kind, $expected, $actual, $conversion, $evidenceHash, $ownerType, $ownerId, $currentSequence)) {
+                    return true;
+                }
+            }
+
+            return false;
+        }
 
         for ($attempt = 0; $attempt < 3; $attempt++) {
             $existingOpen = AffiliateReconciliationDiscrepancy::query()
@@ -417,40 +515,53 @@ final readonly class ReconcileAffiliateConversions implements ConversionReconcil
                 return false;
             }
 
-            $sequence = AffiliateReconciliationDiscrepancy::query()
+            $currentSequence = AffiliateReconciliationDiscrepancy::query()
                 ->withoutOwnerScope()
                 ->where('evidence_hash', $evidenceHash)
                 ->count() + 1;
-            $idempotencyKey = hash('sha256', implode('|', ['reconciliation-discrepancy', $evidenceHash, (string) $sequence]));
 
-            $discrepancy = new AffiliateReconciliationDiscrepancy;
-            $discrepancy->forceFill([
-                'kind' => $kind,
-                'status' => 'open',
-                'conversion_id' => $conversion === null ? null : (string) $conversion->getKey(),
-                'affiliate_id' => isset($expected['affiliate_id']) && is_string($expected['affiliate_id']) ? $expected['affiliate_id'] : ($conversion?->affiliate_id),
-                'external_reference' => isset($expected['external_reference']) && is_string($expected['external_reference']) ? $expected['external_reference'] : null,
-                'idempotency_key' => $idempotencyKey,
-                'evidence_hash' => $evidenceHash,
-                'expected' => $expected,
-                'actual' => $actual,
-                'owner_type' => $ownerType,
-                'owner_id' => $ownerId,
-            ]);
-
-            try {
-                $discrepancy->getConnection()->transaction(function () use ($discrepancy): void {
-                    if (! $discrepancy->save()) {
-                        throw new LogicException('Reconciliation discrepancy creation was cancelled.');
-                    }
-                }, attempts: 1);
-
+            if ($this->persistDiscrepancy($kind, $expected, $actual, $conversion, $evidenceHash, $ownerType, $ownerId, $currentSequence)) {
                 return true;
-            } catch (UniqueConstraintViolationException) {
             }
         }
 
         return false;
+    }
+
+    /**
+     * @param  array<string, mixed>  $expected
+     * @param  array<string, mixed>|null  $actual
+     */
+    private function persistDiscrepancy(string $kind, array $expected, ?array $actual, ?AffiliateConversion $conversion, string $evidenceHash, ?string $ownerType, string | int | null $ownerId, int $sequence): bool
+    {
+        $idempotencyKey = hash('sha256', implode('|', ['reconciliation-discrepancy', $evidenceHash, (string) $sequence]));
+
+        $discrepancy = new AffiliateReconciliationDiscrepancy;
+        $discrepancy->forceFill([
+            'kind' => $kind,
+            'status' => 'open',
+            'conversion_id' => $conversion === null ? null : (string) $conversion->getKey(),
+            'affiliate_id' => isset($expected['affiliate_id']) && is_string($expected['affiliate_id']) ? $expected['affiliate_id'] : ($conversion?->affiliate_id),
+            'external_reference' => isset($expected['external_reference']) && is_string($expected['external_reference']) ? $expected['external_reference'] : null,
+            'idempotency_key' => $idempotencyKey,
+            'evidence_hash' => $evidenceHash,
+            'expected' => $expected,
+            'actual' => $actual,
+            'owner_type' => $ownerType,
+            'owner_id' => $ownerId,
+        ]);
+
+        try {
+            $discrepancy->getConnection()->transaction(function () use ($discrepancy): void {
+                if (! $discrepancy->save()) {
+                    throw new LogicException('Reconciliation discrepancy creation was cancelled.');
+                }
+            }, attempts: 1);
+
+            return true;
+        } catch (UniqueConstraintViolationException) {
+            return false;
+        }
     }
 
     /** @return array<string, mixed>|null */
@@ -458,9 +569,20 @@ final readonly class ReconcileAffiliateConversions implements ConversionReconcil
     {
         $stored = is_array($discrepancy->expected) ? $discrepancy->expected : [];
         $identity = $this->expectedIdentity($stored);
+        $reference = $identity['external_reference'];
         $matches = [];
+        $rows = null;
 
-        foreach ($this->source->expectedSales() as $row) {
+        if ($reference !== null && method_exists($this->source, 'expectedSalesForReferences')) {
+            $loader = Closure::fromCallable([$this->source, 'expectedSalesForReferences']);
+            $loaded = $loader([$reference]);
+
+            if (is_iterable($loaded)) {
+                $rows = $loaded;
+            }
+        }
+
+        foreach ($rows ?? $this->source->expectedSales() as $row) {
             $normalized = $this->normalizeRow($row);
 
             if ($this->expectedIdentity($normalized) === $identity) {
@@ -783,7 +905,28 @@ final readonly class ReconcileAffiliateConversions implements ConversionReconcil
     {
         $conversionId = $discrepancy->conversion_id;
 
-        if ($conversionId === null || ! $this->maturity->mature($conversionId)) {
+        if ($conversionId === null) {
+            throw new LogicException('Overdue conversion discrepancy has no conversion identity.');
+        }
+
+        $conversion = AffiliateConversion::query()->forOwner()->whereKey($conversionId)->first();
+
+        if ($conversion === null) {
+            throw new LogicException('Overdue conversion could not be resolved.');
+        }
+
+        if ($conversion->status->equals(ApprovedConversion::class)
+            || $conversion->status->equals(PaidConversion::class)
+            || $conversion->status->equals(ReversedConversion::class)
+            || $conversion->status->equals(RejectedConversion::class)) {
+            return [
+                'action' => 'already_settled',
+                'conversion_id' => $conversionId,
+                'status' => $conversion->status->getValue(),
+            ];
+        }
+
+        if (! $this->maturity->mature($conversionId)) {
             throw new LogicException('Overdue conversion could not be matured; resolve its hold or qualification first.');
         }
 

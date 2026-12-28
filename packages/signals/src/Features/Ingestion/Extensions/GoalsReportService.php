@@ -12,6 +12,7 @@ use AIArmada\Signals\Features\Ingestion\Queries\ReportDateRange;
 use AIArmada\Signals\Features\Ingestion\Queries\SignalEventConditionQueryService;
 use AIArmada\Signals\Features\Ingestion\Queries\SignalSegmentReportFilter;
 use AIArmada\Signals\Features\Reporting\Api\ReportConfiguration;
+use AIArmada\Signals\Support\ReportingPrivacy;
 use AIArmada\Signals\Support\SignalReportRevenue;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -116,12 +117,18 @@ final class GoalsReportService implements GoalsReportRead, ReportInterface
 
         $eligible = array_sum($eligibleByProperty);
         $rows = [];
+        $suppressCohorts = ReportingPrivacy::appliesToAllBreakdowns();
+        $minimumCohort = ReportingPrivacy::minCohortSize();
 
         foreach ($goals as $goal) {
             $effectivePropertyId = $trackedPropertyId ?? $goal->trackedPropertyId;
             $goalEligible = $effectivePropertyId === null ? $eligible : ($eligibleByProperty[$effectivePropertyId] ?? 0);
             $metrics = collect($byGoal[$goal->id] ?? []);
             $converted = (int) $metrics->sum('converted_visitors');
+
+            if ($suppressCohorts && $converted < $minimumCohort) {
+                continue;
+            }
 
             $rows[] = [
                 'id' => $goal->id,

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Chip\Actions\DispatchChipWebhookAction;
 use AIArmada\Chip\EntryPoints\Http\Controllers\WebhookController;
 use AIArmada\Chip\EntryPoints\Http\Middleware\VerifyWebhookSignature;
 use AIArmada\Chip\EntryPoints\Listeners\StoreWebhookData;
@@ -12,6 +13,7 @@ use AIArmada\Chip\Features\WebhookDelivery\Models\Webhook;
 use AIArmada\Chip\Testing\WebhookFactory;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
@@ -234,4 +236,52 @@ it('persists a mismatched queued CHIP owner as an unattributed failure', functio
         ->and($failed?->getAttribute('owner_id'))->toBeNull()
         ->and($failed?->exception['message'])->toBe('Owner metadata does not match the trusted brand owner.')
         ->and($failed?->getAttribute('last_error'))->toBe('Owner metadata does not match the trusted brand owner.');
+});
+
+it('resolves dispatch owner from the brand map when ambient owner context is missing', function (): void {
+    config()->set('chip.owner.enabled', true);
+    $owner = User::query()->create(['name' => 'Dispatch Brand Owner', 'email' => 'dispatch-brand-owner@example.com', 'password' => 'secret']);
+    config()->set('chip.owner.webhook_brand_id_map', [
+        '01920000-0000-7000-8000-000000003208' => [
+            'owner_type' => $owner->getMorphClass(),
+            'owner_id' => (string) $owner->getKey(),
+        ],
+    ]);
+    app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver(null));
+
+    $seenOwnerId = null;
+    Event::listen(WebhookReceived::class, function () use (&$seenOwnerId): void {
+        $seenOwnerId = OwnerContext::resolve()?->getKey();
+    });
+
+    $payload = WebhookFactory::purchasePendingRefund([
+        'brand_id' => '01920000-0000-7000-8000-000000003208',
+    ]);
+
+    $result = app(DispatchChipWebhookAction::class)->execute('purchase.pending_refund', $payload);
+
+    expect($result->isHandled())->toBeTrue()
+        ->and($seenOwnerId)->toBe($owner->getKey());
+});
+
+it('resolves dispatch owner from embedded owner tuple when no brand mapping exists', function (): void {
+    config()->set('chip.owner.enabled', true);
+    config()->set('chip.owner.webhook_brand_id_map', []);
+    $owner = User::query()->create(['name' => 'Dispatch Tuple Owner', 'email' => 'dispatch-tuple-owner@example.com', 'password' => 'secret']);
+    app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver(null));
+
+    $seenOwnerId = null;
+    Event::listen(WebhookReceived::class, function () use (&$seenOwnerId): void {
+        $seenOwnerId = OwnerContext::resolve()?->getKey();
+    });
+
+    $payload = WebhookFactory::purchasePendingRefund([
+        '__owner_type' => $owner->getMorphClass(),
+        '__owner_id' => (string) $owner->getKey(),
+    ]);
+
+    $result = app(DispatchChipWebhookAction::class)->execute('purchase.pending_refund', $payload);
+
+    expect($result->isHandled())->toBeTrue()
+        ->and($seenOwnerId)->toBe($owner->getKey());
 });

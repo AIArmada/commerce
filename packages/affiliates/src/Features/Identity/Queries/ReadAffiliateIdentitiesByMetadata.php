@@ -9,6 +9,7 @@ use AIArmada\Affiliates\Features\Identity\Api\AffiliateReportingIdentity;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Identity\Models\AffiliateClaim;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScope;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
@@ -74,15 +75,29 @@ final readonly class ReadAffiliateIdentitiesByMetadata implements AffiliateMetad
         return $this->globalSelection($selections)
             ->whereKey($ids)
             ->select(['id', 'code', 'name', 'owner_type', 'owner_id'])
+            ->with(['contactMethods' => static function ($query): void {
+                $query->withoutGlobalScope(OwnerScope::class)
+                    ->where('type', 'email')
+                    ->where('purpose', 'general')
+                    ->where('is_verified', true)
+                    ->orderByDesc('is_primary')
+                    ->orderBy('sort_order');
+            }])
             ->get()
-            ->mapWithKeys(static fn (Affiliate $affiliate): array => [
-                $affiliate->id => new AffiliateReportingIdentity(
-                    $affiliate->lifecycleReference(),
-                    $affiliate->code,
-                    $affiliate->name,
-                    $affiliate->contact_email,
-                ),
-            ])
+            ->mapWithKeys(static function (Affiliate $affiliate): array {
+                $contact = $affiliate->contactMethods->first();
+                $email = $contact?->getAttribute('normalized_value') ?? $contact?->getAttribute('value');
+                $email = is_string($email) ? mb_trim($email) : null;
+
+                return [
+                    $affiliate->id => new AffiliateReportingIdentity(
+                        $affiliate->lifecycleReference(),
+                        $affiliate->code,
+                        $affiliate->name,
+                        $email === '' ? null : $email,
+                    ),
+                ];
+            })
             ->all();
     }
 

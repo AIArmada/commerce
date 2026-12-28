@@ -9,6 +9,7 @@ use AIArmada\Affiliates\Features\Programs\Api\MembershipRecord;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramMembershipReader;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 use LogicException;
@@ -17,7 +18,10 @@ final readonly class ProgramMembershipQuery implements ProgramMembershipReader
 {
     public function programExists(string $programId): bool
     {
-        return Str::isUuid($programId) && AffiliateProgram::query()->whereKey($programId)->exists();
+        return Str::isUuid($programId) && AffiliateProgram::query()
+            ->forOwner(includeGlobal: OwnerScopeConfigFactory::fromConfig('affiliates.owner')->includeGlobal)
+            ->whereKey($programId)
+            ->exists();
     }
 
     public function find(string $affiliateId, string $programId): ?MembershipRecord
@@ -29,7 +33,9 @@ final readonly class ProgramMembershipQuery implements ProgramMembershipReader
         $membership = AffiliateProgramMembership::query()
             ->where('affiliate_id', $affiliateId)
             ->where('program_id', $programId)
-            ->whereIn('program_id', AffiliateProgram::query()->select('id'))
+            ->whereIn('program_id', AffiliateProgram::query()
+                ->forOwner(includeGlobal: OwnerScopeConfigFactory::fromConfig('affiliates.owner')->includeGlobal)
+                ->select('id'))
             ->first();
 
         return $membership === null ? null : $this->project($membership);
@@ -44,7 +50,9 @@ final readonly class ProgramMembershipQuery implements ProgramMembershipReader
         $membership = AffiliateProgramMembership::query()
             ->where('affiliate_id', $affiliateId)
             ->where('program_id', $programId)
-            ->whereIn('program_id', AffiliateProgram::query()->select('id'))
+            ->whereIn('program_id', AffiliateProgram::query()
+                ->forOwner(includeGlobal: OwnerScopeConfigFactory::fromConfig('affiliates.owner')->includeGlobal)
+                ->select('id'))
             ->first();
 
         if ($membership === null
@@ -73,7 +81,9 @@ final readonly class ProgramMembershipQuery implements ProgramMembershipReader
         $membership = AffiliateProgramMembership::query()
             ->where('affiliate_id', $affiliateId)
             ->where('program_id', $programId)
-            ->whereIn('program_id', AffiliateProgram::query()->select('id'))
+            ->whereIn('program_id', AffiliateProgram::query()
+                ->forOwner(includeGlobal: OwnerScopeConfigFactory::fromConfig('affiliates.owner')->includeGlobal)
+                ->select('id'))
             ->sharedLock()
             ->first();
 
@@ -88,7 +98,9 @@ final readonly class ProgramMembershipQuery implements ProgramMembershipReader
 
         return array_values(AffiliateProgramMembership::query()
             ->where('affiliate_id', $affiliateId)
-            ->whereIn('program_id', AffiliateProgram::query()->select('id'))
+            ->whereIn('program_id', AffiliateProgram::query()
+                ->forOwner(includeGlobal: OwnerScopeConfigFactory::fromConfig('affiliates.owner')->includeGlobal)
+                ->select('id'))
             ->orderBy('program_id')
             ->pluck('program_id')
             ->map(fn (mixed $id): string => (string) $id)

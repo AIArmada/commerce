@@ -14,6 +14,7 @@ use AIArmada\Communications\Enums\DeliveryStatus;
 use AIArmada\Communications\Exceptions\DuplicateCommunicationException;
 use AIArmada\Communications\Features\Delivery\Models\CommunicationDelivery;
 use AIArmada\Communications\Models\Communication;
+use AIArmada\Communications\Support\EffectiveOwner;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -75,11 +76,15 @@ final class DispatchManagedNotificationAction
             ? $notifiable->getMorphClass()
             : $notifiable::class;
 
+        $effectiveOwner = EffectiveOwner::resolve(Communication::ownerScopeConfig());
+        $scheduledAt = $context->scheduledAt !== null ? CarbonImmutable::parse($context->scheduledAt) : null;
+        $scheduledForFuture = $scheduledAt !== null && $scheduledAt->greaterThan(CarbonImmutable::now());
+
         $model = new Communication;
-        [$communication, $deliveryIdsByChannel, $created] = $model->getConnection()->transaction(function () use ($model, $notifiable, $notifiableType, $notification, $context, $idempotencyKey): array {
+        [$communication, $deliveryIdsByChannel, $created] = $model->getConnection()->transaction(function () use ($model, $notifiable, $notifiableType, $notification, $context, $idempotencyKey, $effectiveOwner, $scheduledAt, $scheduledForFuture): array {
             if ($idempotencyKey !== null) {
                 $existing = Communication::query()
-                    ->forOwner()
+                    ->forOwner($effectiveOwner)
                     ->where('idempotency_key', $idempotencyKey)
                     ->lockForUpdate()
                     ->first();
@@ -90,14 +95,14 @@ final class DispatchManagedNotificationAction
             }
 
             try {
-                $communicationId = $this->creator->handle($context, queued: true);
+                $communicationId = $this->creator->handle($context, queued: ! $scheduledForFuture);
             } catch (UniqueConstraintViolationException $exception) {
                 if ($idempotencyKey === null) {
                     throw $exception;
                 }
 
                 $existing = Communication::query()
-                    ->forOwner()
+                    ->forOwner($effectiveOwner)
                     ->where('idempotency_key', $idempotencyKey)
                     ->lockForUpdate()
                     ->first();
@@ -109,7 +114,7 @@ final class DispatchManagedNotificationAction
                 throw $exception;
             }
 
-            $communication = $model->newQuery()->findOrFail($communicationId);
+            $communication = $model->newQuery()->forOwner($effectiveOwner)->findOrFail($communicationId);
             $this->contentCapture->recipient($communicationId, $notifiable);
 
             $channels = method_exists($notification, 'via')
@@ -162,10 +167,16 @@ final class DispatchManagedNotificationAction
                     $delivery->destination_ciphertext = $destination->ciphertext;
                     $delivery->destination_hash = $destination->hash;
                     $delivery->destination_hint = $destination->hint;
-                    $delivery->status = DeliveryStatus::Queued;
+                    $delivery->status = $scheduledForFuture ? DeliveryStatus::Scheduled : DeliveryStatus::Queued;
                     $delivery->attempt_count = 0;
                     $delivery->max_attempts = (int) config('communications.defaults.max_attempts', 3);
-                    $delivery->queued_at = CarbonImmutable::now();
+
+                    if ($scheduledForFuture) {
+                        $delivery->scheduled_at = $scheduledAt;
+                    } else {
+                        $delivery->queued_at = CarbonImmutable::now();
+                    }
+
                     if (! $delivery->save()) {
                         throw new RuntimeException('Managed notification delivery persistence was cancelled.');
                     }
@@ -187,14 +198,19 @@ final class DispatchManagedNotificationAction
         });
 
         if ($created && $deliveryIdsByChannel !== []) {
-            DispatchManagedNotificationJob::dispatch(
+            $pendingDispatch = DispatchManagedNotificationJob::dispatch(
                 notifiable: $notifiable,
                 notification: $notification,
                 channels: array_keys($deliveryIdsByChannel),
                 ownerType: $communication->owner_type,
                 ownerId: $communication->owner_id,
                 ownerIsGlobal: $communication->owner_type === null && $communication->owner_id === null,
+                scheduledAt: $scheduledForFuture ? $scheduledAt->toIso8601String() : null,
             )->afterCommit();
+
+            if ($scheduledForFuture) {
+                $pendingDispatch->delay($scheduledAt);
+            }
         }
 
         return ['communication' => $communication, 'created' => $created];

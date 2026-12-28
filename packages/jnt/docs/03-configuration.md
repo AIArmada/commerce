@@ -176,8 +176,8 @@ In production, always enable signature verification. To temporarily disable for 
 JNT_WEBHOOKS_VERIFY_SIGNATURE=false
 ```
 
-Disabling verification is refused in production: signatures fail closed with an
-error log entry.
+Disabling verification is accepted only in `local` and `testing`: signatures fail
+closed with an error log entry in every other environment.
 
 ## Integrations
 

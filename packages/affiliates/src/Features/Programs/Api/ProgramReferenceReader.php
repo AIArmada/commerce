@@ -12,7 +12,7 @@ interface ProgramReferenceReader
 
     public function existsForOwner(string $id, ?string $ownerType, string | int | null $ownerId, int $connectionIdentity, bool $includeGlobal = false): bool;
 
-    public function commissionTerms(string $id, int $connectionIdentity, ?CarbonImmutable $at = null): ProgramCommissionTerms;
+    public function commissionTerms(string $id, int $connectionIdentity, ?CarbonImmutable $at = null, bool $lock = true): ProgramCommissionTerms;
 
     public function assertReadable(string $id): void;
 

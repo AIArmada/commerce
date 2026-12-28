@@ -32,17 +32,24 @@ final readonly class DeleteTicketTypeDependents
 
         $connection->transaction(function () use ($ticketType): void {
             OwnerScopeOverride::withoutIncludeGlobal(function () use ($ticketType): void {
+                $ownerConfig = TicketType::ownerScopeConfig();
+
                 $persisted = OwnerUiScope::apply(TicketType::query(), includeGlobal: false)
                     ->whereKey($ticketType->getKey())->lockForUpdate()->firstOrFail();
 
-                if ($persisted->owner_type !== $ticketType->owner_type
-                    || (string) $persisted->owner_id !== (string) $ticketType->owner_id) {
+                $persistedOwnerType = $persisted->getAttribute($ownerConfig->ownerTypeColumn);
+                $persistedOwnerId = $persisted->getAttribute($ownerConfig->ownerIdColumn);
+                $expectedOwnerType = $ticketType->getAttribute($ownerConfig->ownerTypeColumn);
+                $expectedOwnerId = $ticketType->getAttribute($ownerConfig->ownerIdColumn);
+
+                if ($persistedOwnerType !== $expectedOwnerType
+                    || (string) $persistedOwnerId !== (string) $expectedOwnerId) {
                     throw new AuthorizationException('The ticket type owner does not match the persisted record.');
                 }
 
                 $key = (string) $persisted->getKey();
 
-                $this->passes->detachPassesFromTicketType($key, $persisted->owner_type, $persisted->owner_id);
+                $this->passes->detachPassesFromTicketType($key, $persistedOwnerType, $persistedOwnerId);
 
                 TicketTypeComponent::query()
                     ->where(fn (Builder $query): Builder => $query->where('parent_ticket_type_id', $key)

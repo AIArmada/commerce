@@ -295,6 +295,6 @@ test('each accepted visit records current fraud evidence without raw IPs', funct
         expect($visit->touchpoint_type)->toBe('visit')
             ->and($visit->ip_address)->toBe(IpHasher::hash('192.0.2.11'))
             ->and($visit->user_agent)->toBe('Test browser')
-            ->and($visit->fingerprint)->toBe(hash('sha256', 'Test browser|192.0.2.11'));
+            ->and($visit->fingerprint)->toBe(hash_hmac('sha256', 'Test browser|192.0.2.11', (string) (config('affiliates.security.ip_hash_key') ?? config('app.key'))));
     }
 });

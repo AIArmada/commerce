@@ -53,6 +53,31 @@ final class SignalCondition
         return in_array($field, self::NUMERIC_DIRECT_FIELDS, true) || self::isPropertyField($field);
     }
 
+    public static function numericDirectConditionValueIsValid(string $field, string $operator, string $value): bool
+    {
+        if (! in_array($field, self::NUMERIC_DIRECT_FIELDS, true)) {
+            return true;
+        }
+
+        if (in_array($operator, ['contains', 'starts_with', 'ends_with'], true)) {
+            return false;
+        }
+
+        $values = $operator === 'in' ? self::inValues($value) : [mb_trim($value)];
+
+        if ($values === []) {
+            return false;
+        }
+
+        foreach ($values as $item) {
+            if (! self::numericComparisonValueIsValid($field, $item)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     public static function numericComparisonValueIsValid(string $field, string $value): bool
     {
         $value = mb_trim($value);

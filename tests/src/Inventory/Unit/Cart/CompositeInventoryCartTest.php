@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 use AIArmada\Cart\Cart;
 use AIArmada\Cart\Contracts\CartValidationResult;
+use AIArmada\Cart\Exceptions\CartConflictException;
 use AIArmada\Cart\Runtime\CartManagerInterface;
+use AIArmada\Cart\Storage\CartRevision;
 use AIArmada\Cart\Testing\InMemoryStorage;
 use AIArmada\Commerce\Tests\Inventory\Fixtures\InventoryItem;
 use AIArmada\CommerceSupport\Contracts\Buyable;
@@ -431,6 +433,115 @@ describe('composite add and checkout reservation listeners', function (): void {
         ))->toThrow(InsufficientInventoryException::class);
 
         expect(InventoryAllocation::query()->count())->toBe(0);
+    });
+
+    it('does not persist an oversold line when validate_on_add rejects it', function (): void {
+        config()->set('inventory.cart.validate_on_add', true);
+        config()->set('inventory.cart.auto_allocate_on_add', false);
+        config()->set('inventory.cart.allow_backorder', false);
+
+        $item = InventoryItem::create(['name' => 'Oversold Item']);
+        $this->inventoryService->receive($item, $this->location->id, 1);
+
+        $cart = new Cart(new InMemoryStorage, 'standalone-add-short-cart', app('events'));
+
+        expect(fn () => $cart->add(
+            id: 'oversold-item',
+            name: 'Oversold Item',
+            price: 500,
+            quantity: 2,
+            associatedModel: $item,
+        ))->toThrow(InsufficientInventoryException::class);
+
+        expect($cart->has('oversold-item'))->toBeFalse()
+            ->and($cart->getItems())->toBeEmpty();
+    });
+
+    it('restores an existing line quantity when a failed add exceeds inventory', function (): void {
+        config()->set('inventory.cart.validate_on_add', true);
+        config()->set('inventory.cart.auto_allocate_on_add', false);
+        config()->set('inventory.cart.allow_backorder', false);
+
+        $item = InventoryItem::create(['name' => 'Partially Stocked Item']);
+        $this->inventoryService->receive($item, $this->location->id, 4);
+
+        $cart = new Cart(new InMemoryStorage, 'standalone-add-restore-cart', app('events'));
+        $cart->add(
+            id: 'partial-item',
+            name: 'Partially Stocked Item',
+            price: 500,
+            quantity: 2,
+            associatedModel: $item,
+        );
+
+        expect(fn () => $cart->add(
+            id: 'partial-item',
+            name: 'Partially Stocked Item',
+            price: 500,
+            quantity: 3,
+            associatedModel: $item,
+        ))->toThrow(InsufficientInventoryException::class);
+
+        expect($cart->getItems()->get('partial-item')?->quantity)->toBe(2);
+    });
+
+    it('surfaces the conflict instead of removing an existing line when restore retries are exhausted', function (): void {
+        config()->set('inventory.cart.validate_on_add', true);
+        config()->set('inventory.cart.auto_allocate_on_add', false);
+        config()->set('inventory.cart.allow_backorder', false);
+
+        $item = InventoryItem::create(['name' => 'Conflicted Item']);
+        $this->inventoryService->receive($item, $this->location->id, 4);
+
+        $storage = new class extends InMemoryStorage
+        {
+            public int $restorationAttempts = 0;
+
+            public bool $rejectRestoration = false;
+
+            public function putItems(
+                string $identifier,
+                string $instance,
+                array $items,
+                CartRevision $expectedRevision,
+                ?array $metadata = null,
+            ): CartRevision {
+                if ($this->rejectRestoration) {
+                    foreach ($items as $storedItem) {
+                        if (is_array($storedItem)
+                            && ($storedItem['id'] ?? null) === 'partial-item'
+                            && (int) ($storedItem['quantity'] ?? 0) < 5) {
+                            $this->restorationAttempts++;
+
+                            throw new CartConflictException('Simulated concurrent cart write', $expectedRevision->version ?? 0, $expectedRevision->version ?? 0);
+                        }
+                    }
+                }
+
+                return parent::putItems($identifier, $instance, $items, $expectedRevision, $metadata);
+            }
+        };
+
+        $cart = new Cart($storage, 'standalone-restore-conflict-cart', app('events'));
+        $cart->add(
+            id: 'partial-item',
+            name: 'Conflicted Item',
+            price: 500,
+            quantity: 2,
+            associatedModel: $item,
+        );
+        $storage->rejectRestoration = true;
+
+        expect(fn () => $cart->add(
+            id: 'partial-item',
+            name: 'Conflicted Item',
+            price: 500,
+            quantity: 3,
+            associatedModel: $item,
+        ))->toThrow(CartConflictException::class, 'Simulated concurrent cart write');
+
+        expect($storage->restorationAttempts)->toBe(3)
+            ->and($cart->getItems()->get('partial-item')?->quantity)->toBe(5);
     });
 
     it('auto-allocates the merged component demand without allocating the parent', function (): void {

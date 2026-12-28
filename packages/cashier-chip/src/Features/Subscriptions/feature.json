@@ -4,11 +4,14 @@
   "owns": [
     "table:cashier_chip_renewal_attempts",
     "table:cashier_chip_subscriptions",
-    "table:cashier_chip_subscription_items"
+    "table:cashier_chip_subscription_items",
+    "table:cashier_chip_processed_purchases"
   ],
   "exports": [
     "FeatureServiceProvider.php",
     "Models/Subscription.php",
-    "Models/SubscriptionItem.php"
+    "Models/SubscriptionItem.php",
+    "Models/RenewalAttempt.php",
+    "Actions/ProvisionCheckoutSubscription.php"
   ]
 }

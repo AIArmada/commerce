@@ -15,6 +15,7 @@ use AIArmada\Affiliates\Features\Payouts\Api\PayoutReconciliationQueries;
 use AIArmada\Affiliates\Features\Payouts\Api\SettlementPayoutRow;
 use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayout;
 use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayoutOperation;
+use AIArmada\Affiliates\Features\Payouts\States\CancelledPayout;
 use AIArmada\Affiliates\Features\Payouts\States\CompletedPayout;
 use AIArmada\Affiliates\Features\Payouts\States\FailedPayout;
 use AIArmada\Affiliates\Features\Payouts\States\PendingPayout;
@@ -31,7 +32,6 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Query\JoinClause;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use LogicException;
 
@@ -104,11 +104,8 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
 
         $period = $this->valuationPeriod($endDate);
         $query->where($table . '.created_at', '<=', $period->observedUntil->format('Y-m-d H:i:s.uP'));
-
-        $payouts = $query->get();
         $rows = [];
-
-        foreach ($payouts as $payout) {
+        $report = $this->summarizePayouts($query, $startDate, $endDate, $period, function (AffiliatePayout $payout) use (&$rows): void {
             $rows[] = new SettlementPayoutRow(
                 reference: $payout->reference,
                 payeeCode: (string) ($payout->getAttribute('settlement_payee_code') ?? $payout->payee_id),
@@ -118,9 +115,9 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
                 conversionCount: $payout->conversion_count,
                 createdAt: $payout->created_at?->format('Y-m-d H:i:s'),
             );
-        }
+        });
 
-        return ['rows' => $rows, 'report' => $this->summarizePayouts($payouts, $startDate, $endDate, $period)];
+        return ['rows' => $rows, 'report' => $report];
     }
 
     /** @return array<string, mixed> */
@@ -137,7 +134,7 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
 
         $query->orderBy('currency')->orderBy('reference')->orderBy('id');
 
-        return $this->summarizePayouts($query->get(), $startDate, $endDate, $period);
+        return $this->summarizePayouts($query, $startDate, $endDate, $period);
     }
 
     public function summarizePayoutIds(array $payoutIds, ?string $startDate = null, ?string $endDate = null, bool $includeGlobal = false): array
@@ -158,49 +155,78 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
             $query->where('created_at', '>=', $startDate);
         }
 
-        $payouts = $query->orderBy('currency')->orderBy('reference')->orderBy('id')->get();
+        $report = $this->summarizePayouts($query->orderBy('currency')->orderBy('reference')->orderBy('id'), $startDate, $endDate, $period);
 
-        if ($payouts->count() !== count($ids)) {
+        if ($report['summary']['total_payouts'] !== count($ids)) {
             throw new AuthorizationException('One or more payouts are not accessible.');
         }
 
-        return $this->summarizePayouts($payouts, $startDate, $endDate, $period);
+        return $report;
     }
 
     /**
-     * Settlement summary over an explicit payout set: per-currency legs
-     * plus one labeled converted total with rate provenance.
-     *
-     * @param  Collection<int, AffiliatePayout>  $payouts
+     * @param  Builder<AffiliatePayout>  $query
+     * @param  (callable(AffiliatePayout): void)|null  $onPayout
      * @return array<string, mixed>
      */
-    private function summarizePayouts(Collection $payouts, ?string $startDate, ?string $endDate, ReportingValuationPeriod $period): array
+    private function summarizePayouts(Builder $query, ?string $startDate, ?string $endDate, ReportingValuationPeriod $period, ?callable $onPayout = null): array
     {
-        $byStatus = $payouts->groupBy(fn (AffiliatePayout $item): string => $item->status->getValue())->map->count();
-        $completed = $payouts->filter(fn (AffiliatePayout $item): bool => $item->status->equals(CompletedPayout::class));
-        $failed = $payouts->filter(fn (AffiliatePayout $item): bool => $item->status->equals(FailedPayout::class));
-        $byCurrency = $payouts
-            ->groupBy(fn (AffiliatePayout $item): string => mb_strtoupper((string) $item->currency))
-            ->map(fn (Collection $group): array => [
-                'count' => $group->count(),
-                'total_minor' => MoneyNormalizer::sumMinor($group->pluck('total_minor')),
-            ])
-            ->all();
-
-        $summary = $this->summarizeAmounts($payouts, $completed, $failed, $period->valuationDate);
-
+        $byStatus = [];
+        $byCurrency = [];
+        $totalsByCurrency = [];
+        $completedByCurrency = [];
+        $failedByCurrency = [];
+        $pendingByCurrency = [];
         $payoutOwners = [];
+        $payoutFacts = [];
+        $count = 0;
 
-        foreach ($payouts as $payout) {
-            $payoutOwners[$payout->id] = ['owner_type' => $payout->owner_type, 'owner_id' => $payout->owner_id];
+        foreach ($query->cursor() as $payout) {
+            $status = $payout->status->getValue();
+            $currency = mb_strtoupper((string) $payout->currency);
+            $totalMinor = (int) $payout->total_minor;
+            $id = (string) $payout->getKey();
+            $released = $payout->status->equals(FailedPayout::class) || $payout->status->equals(CancelledPayout::class);
+
+            $byStatus[$status] = ($byStatus[$status] ?? 0) + 1;
+            $byCurrency[$currency] ??= ['count' => 0, 'total_minor' => 0];
+            $byCurrency[$currency]['count']++;
+            $byCurrency[$currency]['total_minor'] = MoneyNormalizer::addMinor($byCurrency[$currency]['total_minor'], $totalMinor);
+            $totalsByCurrency[$currency] = MoneyNormalizer::addMinor($totalsByCurrency[$currency] ?? 0, $totalMinor);
+
+            if ($payout->status->equals(CompletedPayout::class)) {
+                $completedByCurrency[$currency] = MoneyNormalizer::addMinor($completedByCurrency[$currency] ?? 0, $totalMinor);
+            }
+
+            if ($payout->status->equals(FailedPayout::class)) {
+                $failedByCurrency[$currency] = MoneyNormalizer::addMinor($failedByCurrency[$currency] ?? 0, $totalMinor);
+            }
+
+            if ($payout->status->equals(PendingPayout::class) || $payout->status->equals(ProcessingPayout::class)) {
+                $pendingByCurrency[$currency] = MoneyNormalizer::addMinor($pendingByCurrency[$currency] ?? 0, $totalMinor);
+            }
+
+            $payoutOwners[$id] = ['owner_type' => $payout->owner_type, 'owner_id' => $payout->owner_id];
+            $payoutFacts[$id] = [
+                'id' => $id,
+                'total_minor' => $totalMinor,
+                'currency' => $currency,
+                'released' => $released,
+            ];
+            $count++;
+
+            if ($onPayout !== null) {
+                $onPayout($payout);
+            }
         }
 
+        $summary = $this->summarizeAmounts($totalsByCurrency, $completedByCurrency, $failedByCurrency, $pendingByCurrency, $period->valuationDate);
         $conversionTotals = $this->conversions->reportTotals($payoutOwners, spl_object_id((new AffiliatePayout)->getConnection()));
 
         return [
             'period' => ['start' => $startDate, 'end' => $endDate, 'observed_until' => $period->observedUntil->format('Y-m-d\TH:i:s.uP')],
             'summary' => [
-                'total_payouts' => $payouts->count(),
+                'total_payouts' => $count,
                 'total_amount_minor' => $summary['total'],
                 'completed_amount_minor' => $summary['completed'],
                 'failed_amount_minor' => $summary['failed'],
@@ -209,10 +235,10 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
                 'converted' => $summary['converted'],
                 'conversion' => $summary['conversion'],
             ],
-            'by_status' => $byStatus->all(),
+            'by_status' => $byStatus,
             'by_currency' => $byCurrency,
-            'discrepancies' => $this->findDiscrepancies($payouts, $conversionTotals),
-            'currency_mismatches' => $this->findCurrencyMismatches($payouts, $conversionTotals),
+            'discrepancies' => $this->findDiscrepancies($payoutFacts, $conversionTotals),
+            'currency_mismatches' => $this->findCurrencyMismatches($payoutFacts, $conversionTotals),
         ];
     }
 
@@ -228,56 +254,43 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
     }
 
     /**
-     * Fold payout amounts without blending currencies: single-currency sets
-     * pass raw sums through, mixed sets convert to the package default, and
-     * legs without a rate null the whole total instead of guessing.
-     *
-     * @param  Collection<int, AffiliatePayout>  $payouts
-     * @param  Collection<int, AffiliatePayout>  $completed
-     * @param  Collection<int, AffiliatePayout>  $failed
-     * @return array{total: int|null, completed: int|null, failed: int|null, pending: int|null, currency: string, converted: bool}
-     */
-    /**
+     * @param  array<string, int>  $totalsByCurrency
+     * @param  array<string, int>  $completedByCurrency
+     * @param  array<string, int>  $failedByCurrency
+     * @param  array<string, int>  $pendingByCurrency
      * @return array{total: int|null, completed: int|null, failed: int|null, pending: int|null, currency: string, converted: bool, conversion: array{currency: string, as_of: string|null, source: string|null, rate_dates: array<string, string|null>|null}|null}
      */
-    private function summarizeAmounts(Collection $payouts, Collection $completed, Collection $failed, ?DateTimeInterface $asOf = null): array
+    private function summarizeAmounts(array $totalsByCurrency, array $completedByCurrency, array $failedByCurrency, array $pendingByCurrency, ?DateTimeInterface $asOf = null): array
     {
         $default = mb_strtoupper((string) config('affiliates.currency.default', 'MYR'));
-        $currencies = $payouts
-            ->map(fn (AffiliatePayout $payout): string => mb_strtoupper((string) $payout->currency))
-            ->unique()
-            ->values();
+        $currencies = array_keys($totalsByCurrency);
 
-        if ($currencies->count() <= 1) {
-            $total = MoneyNormalizer::sumMinor($payouts->pluck('total_minor'));
-            $completedAmount = MoneyNormalizer::sumMinor($completed->pluck('total_minor'));
-            $failedAmount = MoneyNormalizer::sumMinor($failed->pluck('total_minor'));
-
+        if (count($currencies) <= 1) {
             return [
-                'total' => $total,
-                'completed' => $completedAmount,
-                'failed' => $failedAmount,
-                'pending' => MoneyNormalizer::subtractMinor($total, $completedAmount, $failedAmount),
-                'currency' => $currencies->first() ?? $default,
+                'total' => $this->sumMinorMap($totalsByCurrency),
+                'completed' => $this->sumMinorMap($completedByCurrency),
+                'failed' => $this->sumMinorMap($failedByCurrency),
+                'pending' => $this->sumMinorMap($pendingByCurrency),
+                'currency' => $currencies[0] ?? $default,
                 'converted' => false,
                 'conversion' => null,
             ];
         }
 
         $converter = $this->converter->forReport();
-        $amounts = $this->amountsByCurrency($payouts);
-        $totalResult = $converter->totalMinorResult($amounts, $default, $asOf);
+        $totalResult = $converter->totalMinorResult($totalsByCurrency, $default, $asOf);
         $total = $totalResult['amount_minor'];
-        $completedAmount = $converter->totalMinor($this->amountsByCurrency($completed), $default, $asOf);
-        $failedAmount = $converter->totalMinor($this->amountsByCurrency($failed), $default, $asOf);
-        if ($total === null || $completedAmount === null || $failedAmount === null) {
+        $completedAmount = $converter->totalMinor($completedByCurrency, $default, $asOf);
+        $failedAmount = $converter->totalMinor($failedByCurrency, $default, $asOf);
+        $pendingAmount = $converter->totalMinor($pendingByCurrency, $default, $asOf);
+
+        if ($total === null || $completedAmount === null || $failedAmount === null || $pendingAmount === null) {
             $total = null;
             $completedAmount = null;
             $failedAmount = null;
-            $pending = null;
+            $pendingAmount = null;
             $converted = false;
         } else {
-            $pending = MoneyNormalizer::subtractMinor($total, $completedAmount, $failedAmount);
             $converted = true;
         }
 
@@ -285,28 +298,23 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
             'total' => $total,
             'completed' => $completedAmount,
             'failed' => $failedAmount,
-            'pending' => $pending,
+            'pending' => $pendingAmount,
             'currency' => $default,
             'converted' => $converted,
             'conversion' => $converted ? $totalResult['conversion'] : null,
         ];
     }
 
-    /**
-     * @param  Collection<int, AffiliatePayout>  $payouts
-     * @return array<string, int>
-     */
-    private function amountsByCurrency(Collection $payouts): array
+    /** @param array<string, int> $amounts */
+    private function sumMinorMap(array $amounts): int
     {
-        $byCurrency = [];
+        $sum = 0;
 
-        foreach ($payouts as $payout) {
-            $currency = mb_strtoupper((string) $payout->currency);
-
-            $byCurrency[$currency] = MoneyNormalizer::addMinor($byCurrency[$currency] ?? 0, $payout->total_minor);
+        foreach ($amounts as $amount) {
+            $sum = MoneyNormalizer::addMinor($sum, $amount);
         }
 
-        return $byCurrency;
+        return $sum;
     }
 
     /** @return array<string, array<string, int|string|bool>> */
@@ -401,20 +409,26 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
     }
 
     /**
+     * @param  array<string, array{id: string, total_minor: int, currency: string, released: bool}>  $payouts
      * @param  array<string, array{total_minor: int, currencies: list<string>, count: int}>  $conversionTotals
      * @return list<array<string, string>>
      */
-    private function findCurrencyMismatches(Collection $payouts, array $conversionTotals): array
+    private function findCurrencyMismatches(array $payouts, array $conversionTotals): array
     {
         $mismatches = [];
 
         foreach ($payouts as $payout) {
-            $expected = mb_strtoupper((string) $payout->currency);
-            $actual = $conversionTotals[$payout->id]['currencies'] ?? [];
+            if ($payout['released']) {
+                continue;
+            }
+
+            $id = $payout['id'];
+            $expected = $payout['currency'];
+            $actual = $conversionTotals[$id]['currencies'] ?? [];
 
             if ($actual !== [$expected]) {
                 $mismatches[] = [
-                    'payout_id' => (string) $payout->id,
+                    'payout_id' => $id,
                     'payout_currency' => $expected,
                     'conversion_currencies' => implode(',', $actual),
                 ];
@@ -425,22 +439,38 @@ final readonly class PayoutReconciliationQuery implements PayoutReconciliationQu
     }
 
     /**
+     * @param  array<string, array{id: string, total_minor: int, currency: string, released: bool}>  $payouts
      * @param  array<string, array{total_minor: int, currencies: list<string>, count: int}>  $conversionTotals
      * @return list<array<string, int|string>>
      */
-    private function findDiscrepancies(Collection $payouts, array $conversionTotals): array
+    private function findDiscrepancies(array $payouts, array $conversionTotals): array
     {
         $discrepancies = [];
 
         foreach ($payouts as $payout) {
-            $linkedAmount = $conversionTotals[$payout->id]['total_minor'] ?? 0;
+            $id = $payout['id'];
+            $linked = $conversionTotals[$id] ?? ['total_minor' => 0, 'count' => 0];
+            $linkedAmount = (int) $linked['total_minor'];
 
-            if ($linkedAmount !== $payout->total_minor) {
+            if ($payout['released']) {
+                if ((int) $linked['count'] !== 0) {
+                    $discrepancies[] = [
+                        'payout_id' => $id,
+                        'payout_amount_minor' => 0,
+                        'linked_commissions_minor' => $linkedAmount,
+                        'difference_minor' => -$linkedAmount,
+                    ];
+                }
+
+                continue;
+            }
+
+            if ($linkedAmount !== $payout['total_minor']) {
                 $discrepancies[] = [
-                    'payout_id' => (string) $payout->id,
-                    'payout_amount_minor' => $payout->total_minor,
+                    'payout_id' => $id,
+                    'payout_amount_minor' => $payout['total_minor'],
                     'linked_commissions_minor' => $linkedAmount,
-                    'difference_minor' => $payout->total_minor - $linkedAmount,
+                    'difference_minor' => $payout['total_minor'] - $linkedAmount,
                 ];
             }
         }

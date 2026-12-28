@@ -42,6 +42,10 @@ final readonly class SaveAddressAction implements AddressWriter
 
             $address->fill($data);
 
+            if ($recordId === null) {
+                AddressOwnerGuard::assignConfiguredOwner($address);
+            }
+
             if (! $address->save()) {
                 throw new LogicException('The address could not be saved.');
             }

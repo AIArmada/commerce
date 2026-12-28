@@ -39,11 +39,11 @@ keywords:
 ## Decide fast
 - Use when: Subscriptions billed through CHIP.
 - Skip when: Stripe billing — see cashier; one-off CHIP collect — see chip.
-- Owner/security: Owner-scoped (Subscription, SubscriptionItem, StoredPaymentMethod, RenewalAttempt).
+- Owner/security: Owner-scoped (Subscription, SubscriptionItem, StoredPaymentMethod, RenewalAttempt, ProcessedPurchase).
 
 ## Key surfaces
 - Actions/Services: `Actions/CancelChipSubscription`, `Actions/ChargeChipCustomer`, `Actions/ClaimRenewalAttempt`, `Features/Subscriptions/Actions/CreateChipSubscription`, `Actions/RefundChipPayment`, `Actions/SyncChipPurchaseStatus`
-- Config `cashier-chip.php`: `database`, `table_prefix`, `tables`, `subscriptions`, `subscription_items`, `payment_methods`, `renewal_attempts`, `currency`, `currency_locale`
+- Config `cashier-chip.php`: `database`, `table_prefix`, `tables`, `subscriptions`, `subscription_items`, `payment_methods`, `renewal_attempts`, `processed_purchases`, `currency`, `currency_locale`
 
 ## Docs map
 - Start: `01-overview` → `03-configuration` → `04-usage` → `99-troubleshooting`

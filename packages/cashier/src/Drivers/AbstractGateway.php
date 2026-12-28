@@ -200,8 +200,9 @@ abstract class AbstractGateway implements GatewayContract
      * Refund a payment.
      *
      * @param  int|null  $amount  Amount to refund in cents (null for full refund)
+     * @param  string|null  $idempotencyKey  Optional provider idempotency key
      */
-    abstract public function refund(string $paymentId, ?int $amount = null): mixed;
+    abstract public function refund(string $paymentId, ?int $amount = null, ?string $idempotencyKey = null): mixed;
 
     /**
      * Get the underlying gateway client.

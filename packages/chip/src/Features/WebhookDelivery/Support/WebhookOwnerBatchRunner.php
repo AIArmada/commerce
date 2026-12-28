@@ -9,15 +9,18 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleColumns;
 use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleParser;
+use Closure;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 final class WebhookOwnerBatchRunner
 {
     /**
      * @param  callable(?Model, ?int=): array{processed: int, succeeded: int, failed: int}  $callback
+     * @param  (Closure(Builder<Webhook>): mixed)|null  $constrainQuery
      * @return array{processed: int, succeeded: int, failed: int}
      */
-    public function run(callable $callback, int $limit = 0): array
+    public function run(callable $callback, int $limit = 0, ?Closure $constrainQuery = null): array
     {
         if (! OwnerScopeConfigFactory::fromConfig('chip.owner')->enabled) {
             return $callback(null);
@@ -29,18 +32,17 @@ final class WebhookOwnerBatchRunner
             return $callback($owner);
         }
 
-        $owners = Webhook::query()
+        $query = Webhook::query()
             ->withoutGlobalScope('chip_webhook_calls')
             ->where('name', Webhook::WEBHOOK_NAME)
             ->withoutOwnerScope()
             ->select(['owner_type', 'owner_id'])
             ->distinct()
             ->orderBy('owner_type')
-            ->orderBy('owner_id')
-            ->get();
+            ->orderBy('owner_id');
 
-        if ($owners->isEmpty()) {
-            return OwnerContext::withOwner(null, fn (): array => $callback(null));
+        if ($constrainQuery !== null) {
+            $constrainQuery($query);
         }
 
         $totals = [
@@ -48,8 +50,11 @@ final class WebhookOwnerBatchRunner
             'succeeded' => 0,
             'failed' => 0,
         ];
+        $hasOwners = false;
 
-        foreach ($owners as $row) {
+        foreach ($query->cursor() as $row) {
+            $hasOwners = true;
+
             if ($limit > 0 && $totals['processed'] >= $limit) {
                 break;
             }
@@ -62,6 +67,10 @@ final class WebhookOwnerBatchRunner
             $totals['processed'] += $result['processed'];
             $totals['succeeded'] += $result['succeeded'];
             $totals['failed'] += $result['failed'];
+        }
+
+        if (! $hasOwners) {
+            return OwnerContext::withOwner(null, fn (): array => $callback(null));
         }
 
         return $totals;

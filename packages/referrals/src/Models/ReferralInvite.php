@@ -63,6 +63,7 @@ class ReferralInvite extends Model
     ];
 
     protected $hidden = [
+        'invitee_hash',
         'invitee_contact_encrypted',
         'token_hash',
     ];

@@ -90,11 +90,7 @@ final class StockThresholdService
     {
         $query = InventoryOwnerScope::applyToLocationQuery(
             InventoryLevel::query()
-                ->whereIn('alert_status', [
-                    AlertStatus::LowStock->value,
-                    AlertStatus::SafetyBreached->value,
-                    AlertStatus::OutOfStock->value,
-                ])
+                ->needsReorder()
                 ->with('location')
         );
 
@@ -106,7 +102,7 @@ final class StockThresholdService
         $targetStock = $level->max_stock
             ?? ($level->reorder_point ?? (int) config('inventory.default_reorder_point', 10)) * 2;
 
-        $currentStock = $level->quantity_on_hand;
+        $currentStock = $level->available;
 
         return max(0, $targetStock - $currentStock);
     }

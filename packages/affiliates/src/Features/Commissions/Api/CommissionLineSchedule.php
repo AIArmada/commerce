@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Affiliates\Features\Commissions\Api;
 
 use AIArmada\Affiliates\Enums\CommissionType;
+use AIArmada\Affiliates\Support\PercentageScale;
 use Brick\Math\BigInteger;
 use Brick\Math\RoundingMode;
 use InvalidArgumentException;
@@ -352,7 +353,7 @@ final readonly class CommissionLineSchedule
 
     private static function percentage(int $value, BigInteger $amount): BigInteger
     {
-        return $amount->multipliedBy($value)->dividedBy(10000, RoundingMode::HalfUp);
+        return PercentageScale::applyBigInteger($value, $amount);
     }
 
     /**

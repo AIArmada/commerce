@@ -24,6 +24,39 @@ final class SegmentConditionValue
         };
     }
 
+    /**
+     * Resolve and validate the comparison operator for a segment condition.
+     *
+     * @param  array<string, mixed>  $condition
+     */
+    public static function operator(string $field, array $condition): ?string
+    {
+        $allowed = match ($field) {
+            'accepts_marketing' => ['='],
+            'status' => ['=', '!='],
+            'created_days_ago' => ['>=', '<=', '>', '<'],
+            default => [],
+        };
+
+        if ($allowed === []) {
+            return null;
+        }
+
+        $operator = $condition['operator'] ?? null;
+
+        if ($operator === null || $operator === '') {
+            return $field === 'created_days_ago' ? '>=' : '=';
+        }
+
+        if (! is_string($operator)) {
+            return null;
+        }
+
+        $operator = mb_trim($operator);
+
+        return in_array($operator, $allowed, true) ? $operator : null;
+    }
+
     private static function boolean(mixed $value): ?bool
     {
         if (is_bool($value)) {

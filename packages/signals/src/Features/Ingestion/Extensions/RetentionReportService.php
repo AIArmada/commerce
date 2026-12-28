@@ -104,7 +104,9 @@ final class RetentionReportService implements ReportInterface, RetentionReportRe
      */
     private function cohorts(array $context, bool $export = false): array
     {
-        [$from, $until] = $this->resolveBounds($context['from'], $context['until']);
+        [$from, $until] = $this->resolveBounds($context['from'], $context['until'], $context['tracked_property_id']);
+        $fromUtc = filled($from) ? CarbonImmutable::parse($from, 'UTC')->subHours(14)->utc()->toIso8601String() : null;
+        $untilUtc = filled($until) ? CarbonImmutable::parse($until, 'UTC')->addDay()->addHours(14)->utc()->toIso8601String() : null;
         $now = CarbonImmutable::now('UTC')->toIso8601String();
         $mode = $context['retention_mode'];
         $identities = $this->segmentReportFilter->applyToIdentityQuery(SignalIdentity::query(), $context['signal_segment_id'], $context['tracked_property_id'])
@@ -113,8 +115,8 @@ final class RetentionReportService implements ReportInterface, RetentionReportRe
                 filled($context['tracked_property_id']),
                 fn (Builder $query): Builder => $query->where('tracked_property_id', $context['tracked_property_id']),
             )
-            ->when(filled($from), fn (Builder $query): Builder => $query->where('first_seen_at', '>=', CarbonImmutable::parse($from)->subHours(14)->toIso8601String()))
-            ->when(filled($until), fn (Builder $query): Builder => $query->where('first_seen_at', '<', CarbonImmutable::parse($until)->addDay()->addHours(14)->toIso8601String()))
+            ->when($fromUtc !== null, fn (Builder $query): Builder => $query->where('first_seen_at', '>=', $fromUtc))
+            ->when($untilUtc !== null, fn (Builder $query): Builder => $query->where('first_seen_at', '<', $untilUtc))
             ->select(['id', 'tracked_property_id', 'owner_type', 'owner_id', 'consent_id', 'first_seen_at']);
         $connection = $identities->getModel()->getConnection();
         $properties = TrackedProperty::query()->select(['id', 'timezone', 'owner_type', 'owner_id'])->toBase();
@@ -163,8 +165,8 @@ final class RetentionReportService implements ReportInterface, RetentionReportRe
                 fn (Builder $query): Builder => $query->where('event_name', $context['return_event_name']),
             )
             ->when(
-                filled($from),
-                fn (Builder $query): Builder => $query->where('occurred_at', '>=', CarbonImmutable::parse($from)->subHours(14)->toIso8601String()),
+                $fromUtc !== null,
+                fn (Builder $query): Builder => $query->where('occurred_at', '>=', $fromUtc),
             )
             ->select(['id', 'signal_identity_id', 'tracked_property_id', 'owner_type', 'owner_id', 'occurred_at', 'event_name'])
             ->toBase();
@@ -266,20 +268,31 @@ final class RetentionReportService implements ReportInterface, RetentionReportRe
     }
 
     /** @return array{string|null, string|null} */
-    private function resolveBounds(?string $from, ?string $until): array
+    private function resolveBounds(?string $from, ?string $until, ?string $trackedPropertyId = null): array
     {
         if (filled($from) || filled($until)) {
             return [
-                filled($from) ? CarbonImmutable::parse($from)->toDateString() : null,
-                filled($until) ? CarbonImmutable::parse($until)->toDateString() : null,
+                filled($from) ? CarbonImmutable::parse($from, 'UTC')->toDateString() : null,
+                filled($until) ? CarbonImmutable::parse($until, 'UTC')->toDateString() : null,
             ];
         }
 
+        $timezone = 'UTC';
+
+        if (filled($trackedPropertyId)) {
+            $configured = TrackedProperty::query()->forOwner()->whereKey($trackedPropertyId)->value('timezone');
+
+            if (is_string($configured) && $configured !== '') {
+                $timezone = $configured;
+            }
+        }
+
         $windowDays = max(1, (int) config('signals.reporting.retention.default_window_days', 90));
+        $today = CarbonImmutable::now($timezone);
 
         return [
-            CarbonImmutable::now()->subDays($windowDays)->toDateString(),
-            CarbonImmutable::now()->toDateString(),
+            $today->subDays($windowDays)->toDateString(),
+            $today->toDateString(),
         ];
     }
 }

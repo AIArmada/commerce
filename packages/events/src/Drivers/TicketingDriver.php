@@ -207,14 +207,25 @@ final class TicketingDriver implements EventTicketingDriver
             ->orderBy('created_at')
             ->get();
 
+        $shippedByLocation = [];
+
         foreach ($shipments as $shipment) {
-            if ($remaining === 0 || $shipment->from_location_id === null) {
+            if ($shipment->from_location_id === null) {
                 continue;
             }
 
             $locationId = (string) $shipment->from_location_id;
+            $shippedByLocation[$locationId] = ($shippedByLocation[$locationId] ?? 0) + (int) $shipment->quantity;
+        }
+
+        foreach ($shippedByLocation as $locationId => $shipped) {
+            if ($remaining === 0) {
+                break;
+            }
+
+            $locationId = (string) $locationId;
             $alreadyRestored = (int) ($restoredByLocation[$locationId] ?? 0);
-            $restorable = min($remaining, max(0, (int) $shipment->quantity - $alreadyRestored));
+            $restorable = min($remaining, max(0, $shipped - $alreadyRestored));
 
             if ($restorable < 1) {
                 continue;
@@ -228,7 +239,6 @@ final class TicketingDriver implements EventTicketingDriver
                 note: $note,
             );
 
-            $restoredByLocation[$locationId] = $alreadyRestored + $restorable;
             $remaining -= $restorable;
         }
 

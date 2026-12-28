@@ -364,7 +364,7 @@ final readonly class DebitRewardPointsAction
                 'award_id' => $reserve->award_id,
                 'actor_type' => $actorType,
                 'actor_id' => $actorId,
-                'reason' => 'capture:' . $reason,
+                'reason' => RewardOperationKeys::bounded('capture:' . $reason),
                 'occurred_at' => $occurred,
             ]);
         }
@@ -448,20 +448,27 @@ final readonly class DebitRewardPointsAction
                 continue;
             }
 
+            $fresh = RewardPointMovement::query()->where('lot_id', $lotId)->orderBy('id')->lockForUpdate()->get();
+            $residual = RewardPointLedger::unreservedResidual($lot, $fresh);
+
+            if ($residual !== 0 || RewardPointLedger::activeReserved($lot, $fresh) !== 0) {
+                continue;
+            }
+
+            if ($lot->expired_at !== null) {
+                $lot->forceFill(['status' => RewardPointLotStatus::Expired])->save();
+
+                continue;
+            }
+
             if (RewardPointLedger::isExpired($lot, $occurred)) {
                 continue;
             }
 
-            $fresh = RewardPointMovement::query()->where('lot_id', $lotId)->orderBy('id')->lockForUpdate()->get();
-
-            $residual = RewardPointLedger::unreservedResidual($lot, $fresh);
-
-            if ($residual === 0 && RewardPointLedger::activeReserved($lot, $fresh) === 0) {
-                $lot->forceFill([
-                    'status' => RewardPointLotStatus::Depleted,
-                    'depleted_at' => $occurred,
-                ])->save();
-            }
+            $lot->forceFill([
+                'status' => RewardPointLotStatus::Depleted,
+                'depleted_at' => $occurred,
+            ])->save();
         }
     }
 }

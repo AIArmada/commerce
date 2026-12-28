@@ -6,6 +6,7 @@ namespace AIArmada\Events\Features\Venues\Actions;
 
 use AIArmada\Events\Features\Venues\Models\EventFacility;
 use AIArmada\Events\Features\Venues\Models\EventLocation;
+use AIArmada\Events\Features\Venues\Models\FacilityType;
 use AIArmada\Events\Platform\EventWriteGuard;
 use AIArmada\Events\Platform\ModelResolver;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -32,6 +33,13 @@ final class GuardEventFacilityLocationReferenceAction
         }
 
         EventWriteGuard::findOrFail($eventId, lockForUpdate: true);
+
+        $facilityTypeId = $facility->getAttribute('facility_type_id');
+
+        if (! is_string($facilityTypeId) || $facilityTypeId === '' || ! Str::isUuid($facilityTypeId)
+            || ! FacilityType::query()->whereKey($facilityTypeId)->exists()) {
+            throw ValidationException::withMessages(['facility_type_id' => 'The selected facility type is unavailable.']);
+        }
 
         if ($facility->exists) {
             $id = $facility->getRawOriginal($facility->getKeyName());

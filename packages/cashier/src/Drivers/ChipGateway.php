@@ -200,6 +200,7 @@ class ChipGateway extends AbstractGateway
     public function charge(BillableContract $billable, int $amount, #[SensitiveParameter] ?string $paymentMethod = null, array $options = []): PaymentContract
     {
         ActionGuard::assertBillableInScope($billable);
+        ActionGuard::optionalBoundedAmount($amount, 'charge amount');
         NativeMethodOrigin::assertNotProvidedByAny($billable, 'charge', ['stripe']);
 
         $payment = PaymentOperationLimiter::run(
@@ -217,14 +218,15 @@ class ChipGateway extends AbstractGateway
      *
      * @param  int|null  $amount  Amount to refund in cents (null for full refund)
      */
-    public function refund(string $paymentId, ?int $amount = null): mixed
+    public function refund(string $paymentId, ?int $amount = null, ?string $idempotencyKey = null): mixed
     {
         ActionGuard::optionalBoundedAmount($amount, 'refund amount');
+        $idempotencyKey = is_string($idempotencyKey) && mb_trim($idempotencyKey) !== '' ? mb_trim($idempotencyKey) : null;
 
         $purchase = $this->runPurchaseOperation(
             'refund',
             $paymentId,
-            fn (?PurchaseData $purchase): mixed => $this->client()->refundPurchase($paymentId, $amount),
+            fn (?PurchaseData $purchase): mixed => $this->client()->refundPurchase($paymentId, $amount, $idempotencyKey),
             fetchPurchase: $this->cashierOwnerScopingEnabled(),
         );
 
@@ -780,14 +782,31 @@ class ChipGateway extends AbstractGateway
      */
     private function safeReturnUrl(string $returnUrl): string
     {
-        if (str_starts_with($returnUrl, '/') && ! str_starts_with($returnUrl, '//')) {
+        $hasUnsafeCharacters = preg_match('/[\x00-\x1F\x7F\\\\]/', $returnUrl) === 1;
+
+        if (! $hasUnsafeCharacters && str_starts_with($returnUrl, '/') && ! str_starts_with($returnUrl, '//')) {
             return $returnUrl;
         }
 
-        $host = parse_url($returnUrl, PHP_URL_HOST);
+        if ($hasUnsafeCharacters) {
+            return url('/');
+        }
+
+        $parts = parse_url($returnUrl);
         $appHost = parse_url((string) config('app.url', ''), PHP_URL_HOST);
 
-        if (is_string($host) && $host !== '' && $host === $appHost) {
+        if (! is_array($parts)
+            || ! in_array(mb_strtolower((string) ($parts['scheme'] ?? '')), ['http', 'https'], true)
+            || isset($parts['user'])
+            || isset($parts['pass'])
+            || ! is_string($appHost)
+            || $appHost === '') {
+            return url('/');
+        }
+
+        $host = $parts['host'] ?? null;
+
+        if (is_string($host) && mb_strtolower($host) === mb_strtolower($appHost)) {
             return $returnUrl;
         }
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Rewards\Features\Finance\Actions;
 
+use AIArmada\CommerceSupport\Support\CanonicalJson;
 use AIArmada\Rewards\Contracts\RewardPayoutExecutor;
 use AIArmada\Rewards\Data\RewardPayoutInstruction;
 use AIArmada\Rewards\Enums\RewardBudgetMovementKind;
@@ -175,6 +176,18 @@ final readonly class ConfirmRewardPayoutAction
 
             if ($actorId === (string) $locked->requested_by_id) {
                 throw new InvalidArgumentException('Payout confirmation requires a confirmer independent of the requester.');
+            }
+
+            if ($locked->status === RewardPayoutRequestStatus::Confirmed
+                && ! is_array($locked->evidence['confirmation'] ?? null)
+            ) {
+                if ($locked->provider_reference === null
+                    || (string) $locked->provider_reference !== $bankReference
+                ) {
+                    throw new InvalidArgumentException('Payout is already confirmed without a durable confirmation attempt; the bank reference does not match the recorded provider reference.');
+                }
+
+                return $locked;
             }
 
             if ($locked->external_payout_id === null) {
@@ -368,7 +381,7 @@ final readonly class ConfirmRewardPayoutAction
         string $actorRole,
     ): void {
         if ($confirmation['bank_reference'] !== $bankReference
-            || $confirmation['transfer'] !== $transferEvidence
+            || CanonicalJson::normalize($confirmation['transfer']) !== CanonicalJson::normalize($transferEvidence)
             || $confirmation['actor_type'] !== $actorType
             || $confirmation['actor_id'] !== $actorId
             || $confirmation['actor_role'] !== $actorRole

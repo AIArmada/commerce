@@ -13,9 +13,10 @@ use AIArmada\Links\Exceptions\LinkUnavailableException;
 use AIArmada\Links\Models\Link;
 use AIArmada\Links\Models\LinkClick;
 use AIArmada\Links\Support\LinkAttributes;
+use AIArmada\Links\Support\LinkOwnerResolution;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\Eloquent\ModelNotFoundException;
-use InvalidArgumentException;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
@@ -31,7 +32,7 @@ final class RecordLinkClick
     /**
      * @param  array<string, mixed>  $context  Explicit click context. Missing values fall back to the current request.
      */
-    public function handle(Link $link, array $context = []): ?LinkClick
+    public function handle(Link $link, array $context = [], ?LinkOwnerResolution $ownerResolution = null): ?LinkClick
     {
         $userAgent = $this->stringValue($context['user_agent'] ?? null) ?? $this->requestUserAgent();
         $userAgent = $userAgent === null ? null : mb_substr($userAgent, 0, 4096);
@@ -67,15 +68,31 @@ final class RecordLinkClick
             'owner_id' => $this->nullableIdentity($link->owner_id),
         ]);
 
-        try {
-            $owner = OwnerContext::fromTypeAndIdOrFail($link->owner_type, $link->owner_id);
-        } catch (ModelNotFoundException | InvalidArgumentException) {
+        $resolution = $ownerResolution ?? app(ResolveLink::class)->resolveOwner($link);
+
+        if (! $resolution->valid) {
             throw new LinkUnavailableException('owner_unknown');
         }
 
-        OwnerContext::withOwner($owner, function () use ($click, $link, $isBot, $record): void {
-            $link->getConnection()->transaction(function () use ($click, $link, $isBot, $record): void {
-                $locked = $link->newQuery()->withoutOwnerScope()->whereKey($link->getKey())->lockForUpdate()->first();
+        $owner = $resolution->owner;
+        $recordedLink = null;
+        $counted = ! $isBot || (bool) config('links.features.tracking.bots.count', false);
+
+        OwnerContext::withOwner($owner, function () use ($click, $link, $isBot, $record, $counted, &$recordedLink): void {
+            $link->getConnection()->transaction(function () use ($click, $link, $isBot, $record, $counted, &$recordedLink): void {
+                $needsLock = $link->max_clicks !== null;
+                $lockedQuery = $link->newQuery()->withoutOwnerScope()->whereKey($link->getKey());
+
+                if ($needsLock) {
+                    $lockedQuery->lockForUpdate();
+                }
+
+                $locked = $lockedQuery->first();
+
+                if ($locked !== null && ! $needsLock && $locked->max_clicks !== null) {
+                    $needsLock = true;
+                    $locked = $link->newQuery()->withoutOwnerScope()->whereKey($link->getKey())->lockForUpdate()->first();
+                }
 
                 if ($locked === null) {
                     throw new LinkUnavailableException('link_unknown');
@@ -119,32 +136,82 @@ final class RecordLinkClick
                     throw new RuntimeException('Link click recording was cancelled.');
                 }
 
-                $locked->total_clicks++;
+                $occurredAt = $click->occurred_at ?? CarbonImmutable::now();
 
-                if (! $isBot) {
-                    $locked->human_clicks++;
+                if ($needsLock) {
+                    $locked->total_clicks++;
+
+                    if (! $isBot) {
+                        $locked->human_clicks++;
+                    }
+
+                    if ($counted) {
+                        $locked->counted_clicks++;
+                    }
+
+                    if ($locked->first_clicked_at === null || $locked->first_clicked_at->greaterThan($occurredAt)) {
+                        $locked->first_clicked_at = $occurredAt;
+                    }
+
+                    if ($locked->last_clicked_at === null || $locked->last_clicked_at->lessThan($occurredAt)) {
+                        $locked->last_clicked_at = $occurredAt;
+                    }
+
+                    if (! $locked->save()) {
+                        throw new RuntimeException('Link click counter persistence was cancelled.');
+                    }
+                } else {
+                    $occurredAtValue = $occurredAt->format('Y-m-d H:i:s.uP');
+                    $updated = $locked->newQueryWithoutScopes()->whereKey($locked->getKey())->update([
+                        'total_clicks' => DB::raw('total_clicks + 1'),
+                        'human_clicks' => DB::raw('human_clicks + ' . ($isBot ? 0 : 1)),
+                        'counted_clicks' => DB::raw('counted_clicks + ' . ($counted ? 1 : 0)),
+                    ]);
+
+                    if ($updated !== 1) {
+                        throw new LinkUnavailableException('link_changed');
+                    }
+
+                    $locked->newQueryWithoutScopes()
+                        ->whereKey($locked->getKey())
+                        ->where(static function (Builder $query) use ($occurredAtValue): void {
+                            $query->whereNull('first_clicked_at')->orWhere('first_clicked_at', '>', $occurredAtValue);
+                        })
+                        ->update(['first_clicked_at' => $occurredAtValue]);
+
+                    $locked->newQueryWithoutScopes()
+                        ->whereKey($locked->getKey())
+                        ->where(static function (Builder $query) use ($occurredAtValue): void {
+                            $query->whereNull('last_clicked_at')->orWhere('last_clicked_at', '<', $occurredAtValue);
+                        })
+                        ->update(['last_clicked_at' => $occurredAtValue]);
+
+                    $locked->total_clicks = (int) $locked->total_clicks + 1;
+
+                    if (! $isBot) {
+                        $locked->human_clicks = (int) $locked->human_clicks + 1;
+                    }
+
+                    if ($counted) {
+                        $locked->counted_clicks = (int) $locked->counted_clicks + 1;
+                    }
+
+                    if ($locked->first_clicked_at === null || $locked->first_clicked_at->greaterThan($occurredAt)) {
+                        $locked->first_clicked_at = $occurredAt;
+                    }
+
+                    if ($locked->last_clicked_at === null || $locked->last_clicked_at->lessThan($occurredAt)) {
+                        $locked->last_clicked_at = $occurredAt;
+                    }
                 }
 
-                if (! $isBot || (bool) config('links.features.tracking.bots.count', false)) {
-                    $locked->counted_clicks++;
-                }
-
-                if ($locked->first_clicked_at === null || $locked->first_clicked_at->greaterThan($click->occurred_at)) {
-                    $locked->first_clicked_at = $click->occurred_at;
-                }
-
-                if ($locked->last_clicked_at === null || $locked->last_clicked_at->lessThan($click->occurred_at)) {
-                    $locked->last_clicked_at = $click->occurred_at;
-                }
-
-                if (! $locked->save()) {
-                    throw new RuntimeException('Link click counter persistence was cancelled.');
-                }
-
-                event(new LinkClickRecorded($locked, $click));
-
+                $recordedLink = $locked;
                 $link->setRawAttributes($locked->getAttributes(), true);
             });
+
+            if ($recordedLink instanceof Link) {
+                event(new LinkClickRecorded($recordedLink, $click));
+            }
         });
 
         if (! $record) {

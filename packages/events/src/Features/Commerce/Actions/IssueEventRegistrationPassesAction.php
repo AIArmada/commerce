@@ -73,16 +73,15 @@ final class IssueEventRegistrationPassesAction implements EventPassIssuanceServi
             }
 
             $scope = $this->scopeResolver->resolve($scopeRef['type'], $scopeRef['id']);
-
-            if ($respectFreePassPolicy && ! $scope->shouldIssuePasses) {
-                return [];
-            }
-
             $registrationType = $this->registrations->registrationMorphClass();
             $existing = $this->registrations->passIdsForRegistration($registrationId);
             $items = $this->registrations->orderItemsForRegistration($registrationId);
 
             if ($items === []) {
+                if ($summary->totalAmount <= 0 && ! $scope->shouldIssuePasses) {
+                    return [];
+                }
+
                 $ticketTypeId = $this->ensureFreeTicketType($scope, $scopeRef);
 
                 return $this->issueForTicket(
@@ -97,6 +96,7 @@ final class IssueEventRegistrationPassesAction implements EventPassIssuanceServi
 
             $quantities = [];
             $itemIds = [];
+            $isFreeRegistration = true;
 
             foreach ($items as $item) {
                 $ticketTypeId = $item->ticketTypeId;
@@ -115,9 +115,17 @@ final class IssueEventRegistrationPassesAction implements EventPassIssuanceServi
                     throw new InvalidArgumentException('Registration items must reference a ticket type that belongs to the same event scope.');
                 }
 
+                if (! $ticketType->effectivePricingMode()->isFreeOnly()) {
+                    $isFreeRegistration = false;
+                }
+
                 $admits = max(1, (int) $ticketType->admits_quantity);
                 $quantities[$ticketTypeId] = ($quantities[$ticketTypeId] ?? 0) + max(1, $item->quantity) * $admits;
                 $itemIds[$ticketTypeId][] = $item->id;
+            }
+
+            if (! $scope->shouldIssuePasses && ($respectFreePassPolicy || $isFreeRegistration)) {
+                return [];
             }
 
             $issued = $existing;

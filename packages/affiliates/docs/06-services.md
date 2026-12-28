@@ -105,8 +105,9 @@ promotions, and rule context live in `Features\Commissions\Api\CommissionRuleCal
 and `AllocateUplineCommissions`, not here.
 
 Per-program rules, volume tiers, and promotions are evaluated by
-`CommissionRuleCalculation::calculate()` with the affiliate's program rules;
-see [Programs](07-programs.md).
+`CommissionRuleCalculation::calculate()` with the affiliate's program rules
+using the same `affiliates.currency.percentage_scale` denominator; volume tiers
+evaluate attainment over each tier's own `period` window; see [Programs](07-programs.md).
 
 ## PayoutReconciliationQueries
 

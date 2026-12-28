@@ -11,17 +11,24 @@ use AIArmada\Affiliates\Features\Conversions\Api\ConversionHistoryReader;
 use AIArmada\Cart\Cart;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
+use AIArmada\CommerceSupport\Support\OwnerScopeKey;
 
 final class CartBridge
 {
     private bool $available;
+
+    /** @var array<string, array<string, mixed>> */
+    private array $cache = [];
 
     public function __construct()
     {
         $this->available = \class_exists('AIArmada\\Cart\\Features\\Snapshots\\Models\\CartSnapshot') && \class_exists('AIArmada\\FilamentCart\\Resources\\CartResource');
     }
 
-    public function warm(): void {}
+    public function warm(): void
+    {
+        $this->cache = [];
+    }
 
     public function hydrateAffiliateFromCookie(Cart $cart): ?AffiliateAttributionData
     {
@@ -53,37 +60,79 @@ final class CartBridge
             return null;
         }
 
-        if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
-            $hasReference = app(ConversionHistoryReader::class)->hasSubjectReference($identifier, $instance);
+        $ownerKey = OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled
+            ? OwnerScopeKey::forOwner(OwnerContext::resolve())
+            : 'unscoped';
+        $cacheKey = $identifier . '|' . ($instance ?? '') . '|' . $ownerKey;
 
-            if (! $hasReference) {
+        $url = $this->cached('urls', $cacheKey, function () use ($identifier, $instance, $cacheKey): ?string {
+            if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
+                $hasReference = $this->cached('references', $cacheKey, fn (): bool => app(ConversionHistoryReader::class)->hasSubjectReference($identifier, $instance));
+
+                if ($hasReference !== true) {
+                    return null;
+                }
+            }
+
+            $cartResourceClass = 'AIArmada\\FilamentCart\\Resources\\CartResource';
+            $cartQuery = $cartResourceClass::getEloquentQuery()->where('identifier', $identifier);
+
+            if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
+                $owner = OwnerContext::resolve();
+                $cartQuery->forOwner($owner, false);
+            }
+
+            if ($instance) {
+                $cartQuery->where('instance', $instance);
+            }
+
+            $cart = $cartQuery->latest('created_at')->first();
+
+            if (! $cart) {
                 return null;
             }
+
+            if (! $cartResourceClass::canView($cart)) {
+                return null;
+            }
+
+            return $cartResourceClass::getUrl('view', ['record' => $cart]);
+        });
+
+        return is_string($url) ? $url : null;
+    }
+
+    private function cached(string $bucket, string $key, callable $resolver): mixed
+    {
+        if (app()->bound('request')) {
+            $attributeKey = 'affiliates.integrations.cart_bridge.' . $bucket;
+            $cache = request()->attributes->get($attributeKey);
+            $cache = is_array($cache) ? $cache : [];
+
+            if (array_key_exists($key, $cache)) {
+                return $cache[$key];
+            }
+
+            $value = $resolver();
+
+            if ($value !== null && $value !== false) {
+                $cache[$key] = $value;
+                request()->attributes->set($attributeKey, $cache);
+            }
+
+            return $value;
         }
 
-        $cartResourceClass = 'AIArmada\\FilamentCart\\Resources\\CartResource';
-
-        $cartQuery = $cartResourceClass::getEloquentQuery()->where('identifier', $identifier);
-
-        if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
-            $owner = OwnerContext::resolve();
-            $cartQuery->forOwner($owner, false);
+        if (array_key_exists($key, $this->cache[$bucket] ?? [])) {
+            return $this->cache[$bucket][$key];
         }
 
-        if ($instance) {
-            $cartQuery->where('instance', $instance);
+        $value = $resolver();
+
+        if ($value !== null && $value !== false) {
+            $this->cache[$bucket][$key] = $value;
         }
 
-        $cart = $cartQuery->latest('created_at')->first();
-
-        if (! $cart) {
-            return null;
-        }
-
-        if (! $cartResourceClass::canView($cart)) {
-            return null;
-        }
-
-        return $cartResourceClass::getUrl('view', ['record' => $cart]);
+        return $value;
     }
 }

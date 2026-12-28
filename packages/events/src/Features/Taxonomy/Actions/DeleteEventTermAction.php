@@ -9,6 +9,7 @@ use AIArmada\Events\Features\Taxonomy\Models\EventTermPolicy;
 use AIArmada\Events\Features\Taxonomy\Queries\EventTaxonomyHierarchyService;
 use AIArmada\Events\Features\Taxonomy\Queries\EventTaxonomyReferenceGuard;
 use Illuminate\Support\Facades\DB;
+use RuntimeException;
 
 final readonly class DeleteEventTermAction
 {
@@ -42,6 +43,7 @@ final readonly class DeleteEventTermAction
         EventTerm::query()->whereKey($term->getKey())->lockForUpdate()->firstOrFail();
 
         $termIds = [(string) $term->getKey()];
+        $visited = [$termIds[0] => true];
         $frontier = $termIds;
 
         while ($frontier !== []) {
@@ -53,10 +55,18 @@ final readonly class DeleteEventTermAction
                 ->map(static fn (mixed $id): string => (string) $id)
                 ->all();
 
-            $termIds = [...$termIds, ...$children];
+            foreach ($children as $childId) {
+                if (isset($visited[$childId])) {
+                    throw new RuntimeException('Cycle detected in event taxonomy hierarchy.');
+                }
+
+                $visited[$childId] = true;
+                $termIds[] = $childId;
+            }
+
             $frontier = $children;
         }
 
-        return array_values($termIds);
+        return $termIds;
     }
 }

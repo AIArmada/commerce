@@ -154,9 +154,16 @@ trait ManagesConditions
      */
     public function clearConditions(): bool
     {
-        $this->mutateConditions(static fn (): CartConditionCollection => new CartConditionCollection);
+        $removed = [];
+
+        $this->mutateConditions(function (CartConditionCollection $conditions) use (&$removed): CartConditionCollection {
+            $removed = $conditions->all();
+
+            return new CartConditionCollection;
+        });
 
         $this->conditionStorageChanged();
+        $this->dispatchCartConditionRemovals($removed);
 
         return true;
     }
@@ -174,12 +181,16 @@ trait ManagesConditions
      */
     public function removeConditionsByType(string $type): bool
     {
-        $mutated = $this->mutateConditions(function (CartConditionCollection $conditions) use ($type): ?CartConditionCollection {
+        $removed = [];
+
+        $mutated = $this->mutateConditions(function (CartConditionCollection $conditions) use ($type, &$removed): ?CartConditionCollection {
             $conditionsToRemove = $conditions->filter(fn (CartCondition $condition) => $condition->getType() === $type);
 
             if ($conditionsToRemove->isEmpty()) {
                 return null;
             }
+
+            $removed = $conditionsToRemove->all();
 
             foreach ($conditionsToRemove as $condition) {
                 $conditions->forget($condition->getName());
@@ -193,6 +204,7 @@ trait ManagesConditions
         }
 
         $this->conditionStorageChanged();
+        $this->dispatchCartConditionRemovals($removed);
 
         return true;
     }
@@ -211,13 +223,18 @@ trait ManagesConditions
             );
         }
 
-        $mutated = $this->mutateItems(function (CartCollection $cartItems) use ($itemId, $condition): ?CartCollection {
+        $baseValue = null;
+
+        $mutated = $this->mutateItems(function (CartCollection $cartItems) use ($itemId, $condition, &$baseValue): ?CartCollection {
+            $baseValue = null;
+
             if (! $cartItems->has($itemId)) {
                 return null;
             }
 
             $item = $cartItems->get($itemId);
             assert($item !== null, 'Item should exist since we checked has()');
+            $baseValue = $item->getRawSubtotal();
             $cartItems->put($itemId, $item->addCondition($condition));
 
             return $cartItems;
@@ -229,7 +246,7 @@ trait ManagesConditions
 
         $this->conditionStorageChanged();
 
-        $this->dispatchEvent(new ItemConditionAdded($condition, $this, $itemId));
+        $this->dispatchEvent(new ItemConditionAdded($condition, $this, $itemId, $baseValue));
 
         return true;
     }
@@ -346,13 +363,18 @@ trait ManagesConditions
      */
     public function clearItemConditions(string $itemId): bool
     {
-        $mutated = $this->mutateItems(function (CartCollection $cartItems) use ($itemId): ?CartCollection {
+        $removed = [];
+
+        $mutated = $this->mutateItems(function (CartCollection $cartItems) use ($itemId, &$removed): ?CartCollection {
+            $removed = [];
+
             if (! $cartItems->has($itemId)) {
                 return null;
             }
 
             $item = $cartItems->get($itemId);
             assert($item !== null, 'Item should exist since we checked has()');
+            $removed = $item->conditions->all();
             $cartItems->put($itemId, $item->clearConditions());
 
             return $cartItems;
@@ -363,6 +385,10 @@ trait ManagesConditions
         }
 
         $this->conditionStorageChanged();
+
+        foreach (array_values($removed) as $index => $condition) {
+            $this->dispatchEvent(new ItemConditionRemoved($condition, $this, $itemId, syncSnapshot: $index === 0));
+        }
 
         return true;
     }
@@ -558,6 +584,8 @@ trait ManagesConditions
      */
     private function addCartCondition(CartCondition $condition): void
     {
+        $baseValue = $this->events !== null && $this->areEventsEnabled() ? $this->getRawSubtotal() : null;
+
         $this->mutateConditions(function (CartConditionCollection $conditions) use ($condition): CartConditionCollection {
             $conditions->put($condition->getName(), $condition);
 
@@ -566,7 +594,15 @@ trait ManagesConditions
 
         $this->conditionStorageChanged();
 
-        $this->dispatchEvent(new CartConditionAdded($condition, $this));
+        $this->dispatchEvent(new CartConditionAdded($condition, $this, $baseValue));
+    }
+
+    /** @param array<string|int, CartCondition> $removed */
+    private function dispatchCartConditionRemovals(array $removed): void
+    {
+        foreach (array_values($removed) as $index => $condition) {
+            $this->dispatchEvent(new CartConditionRemoved($condition, $this, syncSnapshot: $index === 0));
+        }
     }
 
     /**

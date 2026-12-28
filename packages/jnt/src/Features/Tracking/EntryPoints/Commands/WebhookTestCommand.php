@@ -8,6 +8,7 @@ use AIArmada\Jnt\EntryPoints\Commands\JntCommand;
 use AIArmada\Jnt\Features\Tracking\Support\WebhookService;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Route;
 
 /**
  * CLI-only diagnostic: posts a signed sample payload to a webhook URL.
@@ -24,10 +25,25 @@ class WebhookTestCommand extends JntCommand
     public function handle(WebhookService $webhookService): int
     {
         return $this->withErrorHandling(function () use ($webhookService): int {
-            $url = $this->option('url')
-                ?: config('jnt.webhook.url', route('jnt.webhooks.status'));
+            $url = $this->option('url');
 
-            if (! self::isSafeTestUrl((string) $url)) {
+            if (! is_string($url) || $url === '') {
+                $configuredUrl = config('jnt.webhook.url');
+
+                if (is_string($configuredUrl) && $configuredUrl !== '') {
+                    $url = $configuredUrl;
+                } elseif (Route::has('jnt.webhooks.status')) {
+                    $url = route('jnt.webhooks.status');
+                }
+            }
+
+            if (! is_string($url) || $url === '') {
+                $this->failure('No J&T webhook URL is configured.');
+
+                return self::FAILURE;
+            }
+
+            if (! self::isSafeTestUrl($url)) {
                 $this->failure('Refusing to post test webhook: URL must use http(s) without credentials and must not target cloud metadata or link-local addresses.');
 
                 return self::FAILURE;

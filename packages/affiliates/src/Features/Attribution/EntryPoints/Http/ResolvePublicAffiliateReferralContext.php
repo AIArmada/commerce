@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Affiliates\Features\Attribution\EntryPoints\Http;
 
+use AIArmada\Affiliates\Features\Attribution\Support\PublicReferralPath;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateDirectory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -51,7 +52,7 @@ final readonly class ResolvePublicAffiliateReferralContext
             'default_voucher_code' => $resolvedAffiliate['default_voucher_code'],
             'checkout_url' => $this->destinationUrl('checkout', $resolvedAffiliate['code']),
             'home_url' => $this->destinationUrl('home', $resolvedAffiliate['code']),
-            'entry_url' => url('/r/' . $resolvedAffiliate['code']),
+            'entry_url' => PublicReferralPath::entryUrl($resolvedAffiliate['code']),
             'source' => $resolvedAffiliate['source'],
         ];
     }

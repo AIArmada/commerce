@@ -5,12 +5,15 @@ declare(strict_types=1);
 namespace AIArmada\Events\Features\Commerce\Queries;
 
 use AIArmada\Cart\Runtime\CartManagerInterface;
+use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Events\Contracts\EventCartDriver;
 use AIArmada\Events\Contracts\EventCheckoutIntentResolver;
 use AIArmada\Events\Features\Commerce\Actions\AddEventTicketTypeToCartAction;
 use AIArmada\Events\Features\Registrations\Api\EventRegistrationParticipantData;
 use AIArmada\Events\Features\Registrations\Api\RegistrationsApi;
+use AIArmada\Events\Features\Registrations\Api\RegistrationSummary;
 use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use RuntimeException;
 
 final class DefaultEventCheckoutIntentResolver implements EventCheckoutIntentResolver
@@ -35,6 +38,23 @@ final class DefaultEventCheckoutIntentResolver implements EventCheckoutIntentRes
             identifier: 'registration-' . $registrationId,
         );
 
+        $cartId = $cart->getId();
+
+        if (is_string($cartId) && $cartId !== '') {
+            $active = CheckoutSession::query()
+                ->where('cart_id', $cartId)
+                ->whereNotIn('status', ['completed', 'cancelled', 'expired'])
+                ->where(fn ($query) => $query->where('status', '!=', 'pending')->orWhere('expires_at', '>', now()))
+                ->latest('created_at')
+                ->latest('id')
+                ->first();
+
+            if ($active instanceof CheckoutSession) {
+                return $active;
+            }
+        }
+
+        $cart->clear();
         $participants = $this->participantsPayload($registrationId);
 
         foreach ($this->registrations->orderItemsForRegistration($registrationId) as $item) {
@@ -66,7 +86,27 @@ final class DefaultEventCheckoutIntentResolver implements EventCheckoutIntentRes
             throw new RuntimeException('Failed to create a checkout cart for the registration.');
         }
 
-        return $this->cart->startCheckout($cartId, $summary->registrantId);
+        return $this->cart->startCheckout($cartId, $this->customerId($summary));
+    }
+
+    private function customerId(RegistrationSummary $summary): ?string
+    {
+        $registrantType = $summary->registrantType;
+        $registrantId = $summary->registrantId;
+
+        if (! is_string($registrantType) || $registrantType === '' || ! is_string($registrantId) || $registrantId === '') {
+            return null;
+        }
+
+        $customerModel = config('events.integrations.customer_model');
+
+        if (! is_string($customerModel) || $customerModel === '') {
+            return null;
+        }
+
+        $registrantClass = Relation::getMorphedModel($registrantType) ?? $registrantType;
+
+        return is_a($registrantClass, $customerModel, true) ? $registrantId : null;
     }
 
     /**

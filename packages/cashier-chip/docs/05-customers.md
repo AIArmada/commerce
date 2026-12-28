@@ -167,7 +167,7 @@ The `chip_customers` table is owned by `aiarmada/chip` and stores the relationsh
 | Column | Type | Description |
 |--------|------|-------------|
 | `id` | uuid | Primary key |
-| `subject_id` | uuid | Morph key for the local billable subject |
+| `subject_id` | uuid / char(26) / bigint | Morph key for the local billable subject, following `commerce-support.database.morph_key_type` |
 | `subject_type` | string | Morph type for the local billable subject |
 | `chip_customer_id` | string | CHIP client ID |
 | `owner_id` | uuid nullable | Owner scope morph key when multitenancy is enabled |

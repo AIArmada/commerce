@@ -29,7 +29,7 @@ final readonly class ImportPostalCodeAdminDataAction implements PostalCodeAdminI
         array $coverage,
     ): string {
         $countryCode = mb_strtoupper(mb_trim($countryCode));
-        $code = mb_trim($code);
+        $code = mb_strtoupper(mb_trim($code));
 
         if (mb_strlen($countryCode) !== 2) {
             throw ValidationException::withMessages([

@@ -435,7 +435,9 @@ it('warns when the authz role for a management assignment is missing', function 
     config()->set('authz.scopes.enabled', true);
     Log::spy();
 
-    OwnerContext::withOwner(null, function (): void {
+    $owner = User::factory()->create();
+
+    OwnerContext::withOwner($owner, function () use ($owner): void {
         $manageable = EventOrganizer::create([
             'name' => 'Warn Org',
             'slug' => 'warn-org-' . uniqid(),
@@ -451,7 +453,7 @@ it('warns when the authz role for a management assignment is missing', function 
         $requestor->forceFill(['status' => 'active'])->save();
 
         $request = (new SubmitAssignmentRequestAction)->handle($manageable, $requestor, 'Please.');
-        (new ApproveAssignmentRequestAction)->handle($request, $requestor, 'ghost-role-' . uniqid());
+        (new ApproveAssignmentRequestAction)->handle($request, $owner, 'ghost-role-' . uniqid());
     });
 
     Log::shouldHaveReceived('warning')->once();

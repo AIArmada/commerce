@@ -7,6 +7,7 @@ namespace AIArmada\Addressing\Support;
 use AIArmada\Addressing\Data\AddressLocationData;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 
 final class AddressLocationScope
 {
@@ -23,6 +24,18 @@ final class AddressLocationScope
 
         if ($criteria === [] && $assignments === []) {
             return $query;
+        }
+
+        foreach ($criteria as $value) {
+            if (! Str::isUuid($value)) {
+                return $query->whereRaw('1 = 0');
+            }
+        }
+
+        foreach ($assignments as $role => $areaId) {
+            if ($role === '' || ! Str::isUuid($areaId)) {
+                return $query->whereRaw('1 = 0');
+            }
         }
 
         return $query->whereHas($relation, function (Builder $addressQuery) use ($criteria, $assignments): void {

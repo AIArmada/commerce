@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace AIArmada\Events\Features\Catalog\Actions;
 
 use AIArmada\CommerceSupport\Support\LikeSearch;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\Events\Contracts\EventTemplateService;
+use AIArmada\Events\Data\ScheduleKind;
 use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
@@ -29,7 +31,7 @@ use InvalidArgumentException;
 final class DefaultEventTemplateService implements EventTemplateService
 {
     private const array EVENT_OVERRIDES = [
-        'title', 'slug', 'summary', 'description', 'type', 'visibility',
+        'title', 'slug', 'summary', 'description', 'type', 'schedule_kind', 'visibility',
         'delivery_mode', 'timezone', 'pricing_mode', 'registration_mode',
         'issue_passes_for_free', 'metadata',
     ];
@@ -157,14 +159,21 @@ final class DefaultEventTemplateService implements EventTemplateService
                 throw new InvalidArgumentException('The configured events model must extend the Catalog Event model.');
             }
 
+            $scheduleKind = $payload['schedule_kind'] ?? ScheduleKind::Single->value;
+            $scheduleKind = $scheduleKind instanceof ScheduleKind ? $scheduleKind->value : $scheduleKind;
+
+            if (! is_string($scheduleKind) || ScheduleKind::tryFrom($scheduleKind) === null) {
+                throw new InvalidArgumentException('Unknown schedule kind.');
+            }
+
             $event->forceFill([
-                'owner_type' => $template->owner_type,
-                'owner_id' => $template->owner_id,
+                ...$this->eventOwnerAttributes($template),
                 'title' => $this->contentNormalizer->normalizeTitle((string) ($payload['title'] ?? $template->name)),
                 'slug' => $payload['slug'] ?? Str::slug($template->name) . '-' . Str::random(6),
                 'summary' => $this->contentNormalizer->normalizeSummary($payload['summary'] ?? $template->description),
                 'description' => $this->contentNormalizer->normalizeDescription($payload['description'] ?? null),
                 'type' => $payload['type'] ?? 'event',
+                'schedule_kind' => $scheduleKind,
                 'status' => 'draft',
                 'visibility' => $payload['visibility'] ?? 'public',
                 'delivery_mode' => $payload['delivery_mode'] ?? 'physical',
@@ -368,11 +377,35 @@ final class DefaultEventTemplateService implements EventTemplateService
      */
     private function assertOverridesSafe(array $overrides): void
     {
-        foreach (self::GUARDED_OVERRIDES as $key) {
+        $templateConfig = OwnerScopeConfigFactory::forModelClass(EventTemplate::class);
+        $eventConfig = OwnerScopeConfigFactory::forModelClass(ModelResolver::eventClass());
+        $guarded = [
+            ...self::GUARDED_OVERRIDES,
+            $templateConfig->ownerTypeColumn,
+            $templateConfig->ownerIdColumn,
+            $eventConfig->ownerTypeColumn,
+            $eventConfig->ownerIdColumn,
+        ];
+
+        foreach (array_values(array_unique($guarded)) as $key) {
             if (array_key_exists($key, $overrides)) {
                 throw new InvalidArgumentException(sprintf('Template overrides cannot set [%s].', $key));
             }
         }
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function eventOwnerAttributes(EventTemplate $template): array
+    {
+        $templateConfig = OwnerScopeConfigFactory::forModelClass(EventTemplate::class);
+        $eventConfig = OwnerScopeConfigFactory::forModelClass(ModelResolver::eventClass());
+
+        return [
+            $eventConfig->ownerTypeColumn => $template->getAttribute($templateConfig->ownerTypeColumn),
+            $eventConfig->ownerIdColumn => $template->getAttribute($templateConfig->ownerIdColumn),
+        ];
     }
 
     private function findTemplate(string $templateId): EventTemplate

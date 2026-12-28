@@ -6,6 +6,7 @@ namespace AIArmada\Ticketing\Features\Passes\Actions;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Ticketing\Contracts\PassTransferServiceInterface;
 use AIArmada\Ticketing\Data\TransferInputData;
 use AIArmada\Ticketing\Features\Passes\Models\Pass;
@@ -56,7 +57,11 @@ final readonly class TransferPassToHolderAction
 
             $resolve = fn (): PassHolder => PassHolder::query()->where('pass_id', $lockedPass->getKey())->where('is_current', true)->findOrFail($holderId);
 
-            return $lockedPass->owner_type === null && $lockedPass->owner_id === null
+            $ownerConfig = OwnerScopeConfigFactory::forModelClass($lockedPass::class);
+            $isGlobalPass = $lockedPass->getAttribute($ownerConfig->ownerTypeColumn) === null
+                && $lockedPass->getAttribute($ownerConfig->ownerIdColumn) === null;
+
+            return $isGlobalPass
                 ? OwnerContext::withOwner(null, $resolve)
                 : $resolve();
         });

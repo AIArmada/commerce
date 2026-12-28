@@ -88,7 +88,8 @@ final readonly class SerialService
         SerialCondition $condition = SerialCondition::New,
         ?int $unitCostMinor = null,
         ?CarbonImmutable $warrantyExpiresAt = null,
-        ?string $userId = null
+        ?string $userId = null,
+        ?string $currency = null
     ): InventorySerial {
         $serialNumber = mb_trim($serialNumber);
 
@@ -104,7 +105,8 @@ final readonly class SerialService
             $condition,
             $unitCostMinor,
             $warrantyExpiresAt,
-            $userId
+            $userId,
+            $currency
         ): InventorySerial {
             $this->assertLocationIdAllowedForCurrentOwner($locationId);
 
@@ -134,6 +136,7 @@ final readonly class SerialService
                 'status' => SerialStatus::normalize(Available::class),
                 'condition' => $condition->value,
                 'unit_cost_minor' => $unitCostMinor,
+                'currency' => $currency ?? (string) config('inventory.defaults.currency', 'MYR'),
                 'warranty_expires_at' => $warrantyExpiresAt,
                 'received_at' => CarbonImmutable::now(),
             ]);
@@ -163,12 +166,13 @@ final readonly class SerialService
         SerialCondition $condition = SerialCondition::New,
         ?int $unitCostMinor = null,
         ?CarbonImmutable $warrantyExpiresAt = null,
+        ?string $currency = null,
     ): Collection {
-        return $this->connection()->transaction(function () use ($model, $serialNumbers, $locationId, $batchId, $condition, $unitCostMinor, $warrantyExpiresAt): Collection {
+        return $this->connection()->transaction(function () use ($model, $serialNumbers, $locationId, $batchId, $condition, $unitCostMinor, $warrantyExpiresAt, $currency): Collection {
             $serials = new Collection;
 
             foreach ($serialNumbers as $serialNumber) {
-                $serials->push($this->register($model, $serialNumber, $locationId, $batchId, $condition, $unitCostMinor, $warrantyExpiresAt));
+                $serials->push($this->register($model, $serialNumber, $locationId, $batchId, $condition, $unitCostMinor, $warrantyExpiresAt, currency: $currency));
             }
 
             return $serials;

@@ -169,11 +169,25 @@ final class DeductOrderInventory
         }
 
         try {
-            return DB::transaction(fn (): InventoryOperation => InventoryOperation::create([
-                'order_id' => $order->id,
-                'kind' => $kind,
-                'status' => InventoryOperation::STATUS_PENDING,
-            ]));
+            return DB::transaction(function () use ($order, $kind): InventoryOperation {
+                $owner = InventoryOwnerScope::isEnabled() ? OwnerContext::resolve() : null;
+                $operation = new InventoryOperation([
+                    'order_id' => $order->id,
+                    'kind' => $kind,
+                    'status' => InventoryOperation::STATUS_PENDING,
+                ]);
+
+                if ($owner !== null) {
+                    $operation->owner_type = $owner->getMorphClass();
+                    $operation->owner_id = $owner->getKey();
+                }
+
+                if (! $operation->save()) {
+                    throw new RuntimeException('Inventory operation creation was cancelled.');
+                }
+
+                return $operation;
+            });
         } catch (UniqueConstraintViolationException) {
             return InventoryOwnerScope::forMutation(InventoryOperation::query())
                 ->where('order_id', $order->id)
@@ -266,6 +280,7 @@ final class DeductOrderInventory
 
             $availability = app(DeductionCandidates::class)->locked(array_values($identities));
             $preferredLocation = $order->metadata['fulfillment_location_id'] ?? null;
+            $allowSplit = (bool) config('inventory.allow_split_allocation', true);
             $plan = [];
 
             foreach ($demand as $key => $entry) {
@@ -293,11 +308,52 @@ final class DeductOrderInventory
                     }
                 }
 
-                if ($locationId === null) {
+                if ($locationId !== null) {
+                    $plan[] = ['model' => $entry['model'], 'location_id' => $locationId, 'quantity' => $quantity];
+
+                    continue;
+                }
+
+                if (! $allowSplit) {
                     throw new RuntimeException('Insufficient inventory to deduct the complete order.');
                 }
 
-                $plan[] = ['model' => $entry['model'], 'location_id' => $locationId, 'quantity' => $quantity];
+                $remaining = $quantity;
+                $slotRemaining = [];
+
+                foreach ($slots as $slot) {
+                    $slotRemaining[$slot['location_id']] = ($slotRemaining[$slot['location_id']] ?? 0) + max(0, $slot['available']);
+                }
+
+                if (is_string($preferredLocation) && isset($slotRemaining[$preferredLocation])) {
+                    $take = min($remaining, $slotRemaining[$preferredLocation]);
+
+                    if ($take > 0) {
+                        $plan[] = ['model' => $entry['model'], 'location_id' => $preferredLocation, 'quantity' => $take];
+                        $remaining -= $take;
+                        $slotRemaining[$preferredLocation] = 0;
+                    }
+                }
+
+                foreach ($slotRemaining as $slotLocationId => $available) {
+                    if ($remaining <= 0) {
+                        break;
+                    }
+
+                    $take = min($remaining, $available);
+
+                    if ($take <= 0) {
+                        continue;
+                    }
+
+                    $plan[] = ['model' => $entry['model'], 'location_id' => $slotLocationId, 'quantity' => $take];
+                    $remaining -= $take;
+                    $slotRemaining[$slotLocationId] = $available - $take;
+                }
+
+                if ($remaining > 0) {
+                    throw new RuntimeException('Insufficient inventory to deduct the complete order.');
+                }
             }
 
             foreach ($plan as $shipment) {

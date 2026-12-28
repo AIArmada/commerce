@@ -66,6 +66,8 @@ final readonly class CreateAddressSnapshotAction implements AddressSnapshotWrite
                 'navigation_links' => $data->navigationLinks !== [] ? $data->navigationLinks : null,
             ]);
 
+            AddressOwnerGuard::assignConfiguredOwner($snapshot);
+
             if (! $snapshot->save()) {
                 throw new RuntimeException('The address snapshot could not be created.');
             }

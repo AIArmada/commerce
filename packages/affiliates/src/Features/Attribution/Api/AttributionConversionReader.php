@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace AIArmada\Affiliates\Features\Attribution\Api;
 
+use Carbon\CarbonImmutable;
+
 interface AttributionConversionReader
 {
-    public function active(?string $attributionId, ?string $cartIdentifier, string $cartInstance, int $connectionIdentity): ?AttributionConversionRecord;
+    public function active(?string $attributionId, ?string $cartIdentifier, string $cartInstance, int $connectionIdentity, ?CarbonImmutable $asOf = null): ?AttributionConversionRecord;
 
     public function frozen(string $id, int $connectionIdentity): AttributionConversionRecord;
 

@@ -62,6 +62,34 @@ class InMemoryStorage implements StorageInterface
         $this->carts = $carts ?? new ArrayObject;
     }
 
+    /**
+     * @return array{ownerType: string|null, ownerId: string|int|null, carts: array<string, mixed>}
+     */
+    public function exportState(): array
+    {
+        return [
+            'ownerType' => $this->ownerType,
+            'ownerId' => $this->ownerId,
+            'carts' => $this->carts->getArrayCopy(),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $state
+     */
+    public static function fromState(array $state): self
+    {
+        $carts = $state['carts'] ?? [];
+        $ownerId = $state['ownerId'] ?? null;
+
+        $storage = new self;
+        $storage->carts->exchangeArray(is_array($carts) ? $carts : []);
+        $storage->ownerType = is_string($state['ownerType'] ?? null) ? $state['ownerType'] : null;
+        $storage->ownerId = is_string($ownerId) || is_int($ownerId) ? $ownerId : null;
+
+        return $storage;
+    }
+
     public function withOwner(?Model $owner): static
     {
         $clone = clone $this;

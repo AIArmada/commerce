@@ -195,10 +195,32 @@ final readonly class PercentageRate
         return match ($mode) {
             'half_up' => $this->roundHalfUp($numerator, $denominator),
             'half_even' => $this->roundHalfEven($numerator, $denominator),
-            'floor' => intdiv($numerator, $denominator),
-            'ceil' => (int) ceil($numerator / $denominator),
+            'floor' => $this->roundFloor($numerator, $denominator),
+            'ceil' => $this->roundCeil($numerator, $denominator),
             default => $this->roundHalfUp($numerator, $denominator),
         };
+    }
+
+    private function roundFloor(int $numerator, int $denominator): int
+    {
+        $quotient = intdiv($numerator, $denominator);
+
+        if ($quotient * $denominator !== $numerator && (($numerator < 0) !== ($denominator < 0))) {
+            $quotient--;
+        }
+
+        return $quotient;
+    }
+
+    private function roundCeil(int $numerator, int $denominator): int
+    {
+        $quotient = intdiv($numerator, $denominator);
+
+        if ($quotient * $denominator !== $numerator && (($numerator < 0) === ($denominator < 0))) {
+            $quotient++;
+        }
+
+        return $quotient;
     }
 
     /**

@@ -48,13 +48,13 @@ final readonly class ReadAnalytics implements AnalyticsRead
         return $this->read($specification, 10000, 30_000, isExport: true);
     }
 
-    /** @return array{rows: list<array{dimensions: array<string, string|null>, value: string|null}>, truncated: bool, currency: string|null} */
+    /** @return array{rows: list<array{dimensions: array<string, string|null>, value: string|null}>, truncated: bool, currency: string|null, raw_incomplete: bool} */
     private function read(AnalyticsQuery $specification, int $limit, ?int $timeoutMs = null, bool $isExport = false): array
     {
         return ReportStatementTimeout::run((new SignalEvent)->getConnection(), fn (): array => $this->executeRead($specification, $limit, $isExport), $timeoutMs);
     }
 
-    /** @return array{rows: list<array{dimensions: array<string, string|null>, value: string|null}>, truncated: bool, currency: string|null} */
+    /** @return array{rows: list<array{dimensions: array<string, string|null>, value: string|null}>, truncated: bool, currency: string|null, raw_incomplete: bool} */
     private function executeRead(AnalyticsQuery $specification, int $limit, bool $isExport = false): array
     {
         OwnerContext::assertResolvedOrExplicitGlobal(OwnerContext::resolve(), 'Signals analytics requires an owner context or explicit global context.');
@@ -70,7 +70,15 @@ final readonly class ReadAnalytics implements AnalyticsRead
         $rollup = $this->rollupRead($specification, $property, $limit, $isExport);
 
         if ($rollup !== null) {
-            return $rollup;
+            return [...$rollup, 'raw_incomplete' => false];
+        }
+
+        $rawIncomplete = $property !== null
+            && $property->raw_pruned_before !== null
+            && $this->rangeBounds($specification, $property)[0]->lessThan($property->raw_pruned_before);
+
+        if ($rawIncomplete) {
+            return ['rows' => [], 'truncated' => false, 'currency' => $property->currency, 'raw_incomplete' => true];
         }
 
         $policy = $this->consent->policy($property?->id);
@@ -164,10 +172,10 @@ final readonly class ReadAnalytics implements AnalyticsRead
             $rows[] = ['dimensions' => $dimensions, 'value' => $result->metric_value === null ? null : (string) $result->metric_value];
         }
 
-        return ['rows' => $rows, 'truncated' => $results->count() > $limit, 'currency' => $property?->currency];
+        return ['rows' => $rows, 'truncated' => $results->count() > $limit, 'currency' => $property?->currency, 'raw_incomplete' => false];
     }
 
-    /** @return array{rows: list<array{dimensions: array<string, string|null>, value: string|null}>, truncated: bool, currency: string|null}|null */
+    /** @return array{rows: list<array{dimensions: array<string, string|null>, value: string|null}>, truncated: bool, currency: string|null, raw_incomplete: bool}|null */
     private function rollupRead(AnalyticsQuery $specification, ?TrackedProperty $property, int $limit, bool $isExport = false): ?array
     {
         if ($property === null || $specification->segmentId !== null || $specification->eventNames !== [] || $specification->conditions !== []) {
@@ -204,13 +212,7 @@ final readonly class ReadAnalytics implements AnalyticsRead
             return null;
         }
 
-        $timezone = $property->timezone !== '' ? $property->timezone : 'UTC';
-        $fromUtc = CarbonImmutable::parse($specification->from, $timezone)->startOfDay()->utc();
-        $untilUtc = CarbonImmutable::parse($specification->until, $timezone)->startOfDay()->addDay()->utc();
-
-        if ($property->raw_pruned_before !== null && $fromUtc->lessThan($property->raw_pruned_before)) {
-            return null;
-        }
+        [$fromUtc, $untilUtc] = $this->rangeBounds($specification, $property);
 
         if ($specification->metric === 'sum' && in_array($specification->field, ['revenue_minor', 'refunded_minor', 'net_revenue_minor'], true)) {
             $currency = SignalCurrency::code($property->currency);
@@ -264,7 +266,18 @@ final readonly class ReadAnalytics implements AnalyticsRead
             ];
         }
 
-        return ['rows' => $rows, 'truncated' => $results->count() > $limit, 'currency' => $property->currency];
+        return ['rows' => $rows, 'truncated' => $results->count() > $limit, 'currency' => $property->currency, 'raw_incomplete' => false];
+    }
+
+    /** @return array{0: CarbonImmutable, 1: CarbonImmutable} */
+    private function rangeBounds(AnalyticsQuery $specification, TrackedProperty $property): array
+    {
+        $timezone = $property->timezone !== '' ? $property->timezone : 'UTC';
+
+        return [
+            CarbonImmutable::parse($specification->from, $timezone)->startOfDay()->utc(),
+            CarbonImmutable::parse($specification->until, $timezone)->startOfDay()->addDay()->utc(),
+        ];
     }
 
     private function joinSessions(Builder $query, bool $precise, ResolvedPrivacyPolicy $policy): void

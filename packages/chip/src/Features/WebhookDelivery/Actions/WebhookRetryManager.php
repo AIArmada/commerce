@@ -11,6 +11,7 @@ use AIArmada\CommerceSupport\Features\Webhooks\Api\WebhookRetries;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -117,13 +118,24 @@ class WebhookRetryManager
      */
     public function getRetryableWebhooks(int $limit = 100): Collection
     {
+        return $this->applyRetryableScope(Webhook::query()->forOwner(OwnerContext::CURRENT, false))
+            ->orderBy('id')
+            ->limit(max(0, $limit))
+            ->get();
+    }
+
+    /**
+     * @param  Builder<Webhook>  $query
+     * @return Builder<Webhook>
+     */
+    public function applyRetryableScope(Builder $query): Builder
+    {
         $now = CarbonImmutable::now();
         $maxAttempts = count($this->backoffSchedule);
         $backoffSchedule = $this->backoffSchedule;
         $staleCutoff = $now->subMinutes(self::STALE_PROCESSING_MINUTES);
 
-        return Webhook::query()
-            ->forOwner(OwnerContext::CURRENT, false)
+        return $query
             ->whereNotNull('event_type')
             ->where('event_type', '!=', '')
             ->whereNull('processed_at')
@@ -148,10 +160,7 @@ class WebhookRetryManager
                     $query->where('status', 'processing')
                         ->where('updated_at', '<=', $staleCutoff);
                 });
-            })
-            ->orderBy('id')
-            ->limit(max(0, $limit))
-            ->get();
+            });
     }
 
     /**

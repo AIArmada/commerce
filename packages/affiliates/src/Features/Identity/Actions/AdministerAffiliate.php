@@ -15,6 +15,7 @@ use AIArmada\Affiliates\Features\Upline\Api\UplineApi;
 use AIArmada\Affiliates\States\Active;
 use AIArmada\Affiliates\States\Disabled;
 use AIArmada\Affiliates\States\Paused;
+use AIArmada\Affiliates\Support\PercentageScale;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Arr;
 use Illuminate\Validation\ValidationException;
@@ -115,7 +116,7 @@ final readonly class AdministerAffiliate implements AffiliateAdministration
 
     private function assertCommission(Affiliate $affiliate): void
     {
-        if ($affiliate->commission_rate < 0 || ($affiliate->commission_type === CommissionType::Percentage && $affiliate->commission_rate > 10000)) {
+        if ($affiliate->commission_rate < 0 || ($affiliate->commission_type === CommissionType::Percentage && $affiliate->commission_rate > PercentageScale::maxRate())) {
             throw ValidationException::withMessages(['data.commission_rate' => 'The commission rate is outside the allowed range.']);
         }
     }

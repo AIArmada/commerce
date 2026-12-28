@@ -28,6 +28,7 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Models\SignalInteractionRule;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Reporting\Actions\CleanupReportExportArtifacts;
 use AIArmada\Signals\Features\Reporting\EntryPoints\Console\AggregateDailyMetricsCommand;
 use AIArmada\Signals\Features\Reporting\EntryPoints\Console\CleanupReportExportArtifactsCommand;
 use AIArmada\Signals\Features\Reporting\EntryPoints\Console\ProcessReportExportsCommand;
@@ -66,9 +67,7 @@ final class SignalsServiceProvider extends PackageServiceProvider
             ->hasCommand(CapturePageSnapshotsCommand::class)
             ->hasCommand(CleanUpPageSnapshotsCommand::class);
 
-        if ($this->app->runningInConsole()) {
-            $package->discoversMigrations();
-        }
+        $package->discoversMigrations();
     }
 
     public function packageRegistered(): void
@@ -77,6 +76,12 @@ final class SignalsServiceProvider extends PackageServiceProvider
         $this->app->bind(ReportReadyTransport::class, DefaultAlertTransport::class);
         $this->app->bind(ReverseGeocoderContract::class, NominatimGeocoder::class);
         $this->app->singleton(UserAgentParser::class, MatomoUserAgentParser::class);
+        $this->app->bind(CleanupReportExportArtifacts::class, static function (): CleanupReportExportArtifacts {
+            $configured = config('signals.reporting.exports.max_writer_lifetime_seconds', 3600);
+            $maxWriterLifetime = $configured === null ? null : (int) $configured;
+
+            return new CleanupReportExportArtifacts(enforcedMaxWriterLifetimeSeconds: $maxWriterLifetime);
+        });
 
         $this->app->register(Features\Alerts\FeatureServiceProvider::class);
         $this->app->register(Features\Browser\FeatureServiceProvider::class);

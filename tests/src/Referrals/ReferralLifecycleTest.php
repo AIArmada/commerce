@@ -1758,6 +1758,76 @@ it('rejects acceptance after the program becomes inactive', function (): void {
         ->and($created->invite->fresh()->status)->toBe(ReferralInviteStatus::Pending);
 });
 
+it('returns unavailable when landing resolution has no owner context', function (): void {
+    $owner = $this->newOwner();
+    $referrer = User::factory()->create();
+    $invitee = User::factory()->create(['email' => 'no-owner-landing@example.com']);
+    $program = $this->newProgram($owner);
+    $created = $this->newInvite($owner, $program, $referrer, $invitee->email);
+
+    request()->attributes->remove(OwnerContext::REQUEST_KEY);
+    Model::clearBootedModels();
+
+    expect(app(ResolveReferralInviteLandingAction::class)->handle((string) $created->token, $invitee)->outcome)
+        ->toBe(ReferralInviteLandingOutcome::Unavailable);
+});
+
+it('returns unavailable when a global invite is not writable in tenant context', function (): void {
+    config(['referrals.owner.include_global' => true]);
+
+    $owner = $this->newOwner();
+    $referrer = User::factory()->create();
+    $invitee = User::factory()->create(['email' => 'global-landing@example.com']);
+    $program = globalReferralProgram('global-landing-' . bin2hex(random_bytes(4)));
+    $created = globalReferralInvite($program, $referrer, $invitee->email);
+
+    expect(OwnerContext::withOwner($owner, fn () => app(ResolveReferralInviteLandingAction::class)->handle((string) $created->token, $invitee)->outcome))
+        ->toBe(ReferralInviteLandingOutcome::Unavailable);
+});
+
+it('hides the invitee hash from serialized referral invites', function (): void {
+    $owner = $this->newOwner();
+    $referrer = User::factory()->create();
+    $program = $this->newProgram($owner);
+    $created = $this->newInvite($owner, $program, $referrer, 'hidden-hash@example.com');
+    $invite = $created->invite->fresh();
+    $hash = (string) $invite->getAttribute('invitee_hash');
+
+    expect($hash)->not->toBe('')
+        ->and(array_key_exists('invitee_hash', $invite->toArray()))->toBeFalse()
+        ->and($invite->toJson())->not->toContain($hash);
+});
+
+it('expires due invites in chunked transactions with bounded queries', function (): void {
+    $start = CarbonImmutable::parse('2026-06-01 12:00:00 UTC');
+    CarbonImmutable::setTestNow($start);
+
+    $owner = $this->newOwner();
+    $referrer = User::factory()->create();
+    $program = $this->newProgram($owner, ['invite_expiry_days' => 1]);
+    $invites = collect(range(1, 5))->map(
+        fn (int $index): ReferralInvite => $this->newInvite($owner, $program, $referrer, "batch-expire-{$index}@example.com")->invite,
+    );
+
+    CarbonImmutable::setTestNow($start->addDays(2));
+
+    $connection = (new ReferralInvite)->getConnection();
+    $connection->flushQueryLog();
+    $connection->enableQueryLog();
+
+    try {
+        $expired = app(ExpireReferralInvites::class)->handle(CarbonImmutable::now());
+        $queryCount = count($connection->getQueryLog());
+    } finally {
+        $connection->disableQueryLog();
+        $connection->flushQueryLog();
+    }
+
+    expect($expired)->toBe(5)
+        ->and($invites->every(fn (ReferralInvite $invite): bool => $invite->fresh()->status === ReferralInviteStatus::Expired))->toBeTrue()
+        ->and($queryCount)->toBeLessThanOrEqual(15);
+});
+
 it('serializes verified contact revocation and referral acceptance in both orders', function (): void {
     ExtractionRaceDatabase::run('referrals', function (ExtractionRaceDatabase $race): void {
         $owner = $this->newOwner();

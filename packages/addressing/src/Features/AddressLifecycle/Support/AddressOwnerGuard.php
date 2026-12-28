@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace AIArmada\Addressing\Features\AddressLifecycle\Support;
 
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
+use AIArmada\Addressing\Features\AddressLifecycle\Models\Addressable;
+use AIArmada\Addressing\Features\AddressLifecycle\Models\AddressSnapshot;
 use AIArmada\Addressing\Support\ModelResolver;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
@@ -27,7 +29,7 @@ final class AddressOwnerGuard
             return $relation;
         }
 
-        $owner = OwnerContext::resolve();
+        $owner = OwnerContext::resolveConfigured($config);
 
         OwnerContext::assertResolvedOrExplicitGlobal(
             $owner,
@@ -99,12 +101,15 @@ final class AddressOwnerGuard
 
     public static function assertAddressableIsWritable(mixed $addressableType, mixed $addressableId): void
     {
-        if (! ModelResolver::addressableClass()::ownerScopeConfig()->enabled) {
+        $config = ModelResolver::addressableClass()::ownerScopeConfig();
+
+        if (! $config->enabled) {
             return;
         }
 
+        $owner = OwnerContext::resolveConfigured($config);
         OwnerContext::assertResolvedOrExplicitGlobal(
-            OwnerContext::resolve(),
+            $owner,
             'An owner context or explicit global context is required to write an addressable record.',
         );
 
@@ -132,6 +137,25 @@ final class AddressOwnerGuard
 
         if (! $query->whereKey($addressableId)->exists()) {
             throw new AuthorizationException(self::inaccessibleMessage());
+        }
+    }
+
+    public static function assignConfiguredOwner(Address | Addressable | AddressSnapshot $model): void
+    {
+        $config = $model::ownerScopeConfig();
+
+        if (! $config->enabled) {
+            return;
+        }
+
+        $owner = OwnerContext::resolveConfigured($config);
+        OwnerContext::assertResolvedOrExplicitGlobal(
+            $owner,
+            sprintf('%s requires an owner context or explicit global context.', $model::class),
+        );
+
+        if ($owner !== null) {
+            $model->assignOwner($owner);
         }
     }
 

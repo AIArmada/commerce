@@ -7,6 +7,7 @@ namespace AIArmada\Events\Features\Catalog\Actions;
 use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Platform\EventContentNormalizer;
 use AIArmada\Events\Platform\EventWriteGuard;
+use Illuminate\Support\Arr;
 use Lorisleiva\Actions\Concerns\AsAction;
 
 final class SynchronizeEventContent
@@ -26,7 +27,7 @@ final class SynchronizeEventContent
 
         $content = array_merge(
             $event->only(['title', 'summary', 'description']),
-            $options,
+            Arr::only($options, ['title', 'summary', 'description']),
         );
 
         $event->update($this->contentNormalizer->normalize($content));

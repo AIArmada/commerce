@@ -185,7 +185,9 @@ final readonly class ManageResponsesAction
 
         $responseType = $responseType === null ? null : EngagementModelGuard::requiredString($responseType, 'response_type');
 
-        return (new Response)->getConnection()->transaction(function () use ($actor, $subject, $responseType): ?RemovedInteractionData {
+        $connection = (new Response)->getConnection();
+
+        return $connection->transaction(function () use ($connection, $actor, $subject, $responseType): ?RemovedInteractionData {
             $actorIdentity = EngagementModelGuard::identity($actor, 'actor');
             $subjectIdentity = EngagementModelGuard::identity($subject, 'subject');
             $query = Response::query()->forOwner()
@@ -206,7 +208,7 @@ final readonly class ManageResponsesAction
                     throw new RuntimeException('Response update was cancelled.');
                 }
 
-                event(new ResponseCancelled(
+                $event = new ResponseCancelled(
                     $response->id,
                     $response->responder_type,
                     $response->responder_id,
@@ -215,7 +217,11 @@ final readonly class ManageResponsesAction
                     $response->owner_type,
                     $response->owner_id,
                     $response->response_type,
-                ));
+                );
+
+                $connection->afterCommit(static function () use ($event): void {
+                    event($event);
+                });
 
                 return new RemovedInteractionData((string) $response->getKey(), true);
             }
@@ -228,13 +234,33 @@ final readonly class ManageResponsesAction
     {
         EngagementModelGuard::assertWritableIdentity($actor, 'actor');
 
+        $connection = (new Response)->getConnection();
+
         Response::query()->forOwner()->forResponder($actor)
             ->whereIn('respondable_type', $selection->respondableTypes)
             ->when($selection->responseTypes !== [], static fn ($query) => $query->whereIn('response_type', $selection->responseTypes))
             ->lockForUpdate()
-            ->eachById(static function (Response $record): void {
+            ->eachById(static function (Response $record) use ($connection): void {
+                $wasActive = $record->status === ResponseStatus::Active;
+                $event = new ResponseCancelled(
+                    $record->id,
+                    $record->responder_type,
+                    $record->responder_id,
+                    $record->respondable_type,
+                    $record->respondable_id,
+                    $record->owner_type,
+                    $record->owner_id,
+                    $record->response_type,
+                );
+
                 if ($record->delete() !== true) {
                     throw new RuntimeException('Interaction deletion failed.');
+                }
+
+                if ($wasActive) {
+                    $connection->afterCommit(static function () use ($event): void {
+                        event($event);
+                    });
                 }
             });
     }

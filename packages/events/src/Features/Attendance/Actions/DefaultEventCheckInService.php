@@ -213,8 +213,45 @@ final class DefaultEventCheckInService implements EventCheckInService
                 attendeeId: $data['attendee_id'] ?? null,
             );
 
-            if ($existing !== null) {
+            if ($existing !== null && ! $this->isDidNotAttend($existing)) {
                 return [$existing, false];
+            }
+
+            if ($existing !== null) {
+                $metadata = $existing->getAttribute('metadata');
+                $metadata = is_array($metadata) ? $metadata : [];
+                $incomingMetadata = $data['metadata'] ?? null;
+
+                if (is_array($incomingMetadata)) {
+                    $metadata = array_replace_recursive($metadata, $incomingMetadata);
+                }
+
+                if (! $existing->update([
+                    'attendance_type' => $data['attendance_type'] ?? 'registered',
+                    'checked_in_at' => CarbonImmutable::now(),
+                    'checked_out_at' => null,
+                    'check_in_source' => $data['check_in_source'] ?? 'manual',
+                    'verified_by_user_id' => $data['verified_by_user_id'] ?? null,
+                    'notes' => $data['notes'] ?? $existing->getAttribute('notes'),
+                    'metadata' => $metadata === [] ? null : $metadata,
+                ])) {
+                    throw new RuntimeException('Check-in persistence was cancelled.');
+                }
+
+                $log = EventAttendanceLog::query()->create([
+                    'event_attendance_id' => $existing->getKey(),
+                    'action' => 'checked_in',
+                    'source' => $data['check_in_source'] ?? 'manual',
+                    'performed_by_type' => $data['performed_by_type'] ?? null,
+                    'performed_by_id' => $data['performed_by_id'] ?? null,
+                    'occurred_at' => CarbonImmutable::now(),
+                ]);
+
+                if (! $log->exists) {
+                    throw new RuntimeException('Check-in log persistence was cancelled.');
+                }
+
+                return [$existing->refresh(), true];
             }
 
             $attendanceClass = ModelResolver::attendanceClass();
@@ -342,7 +379,6 @@ final class DefaultEventCheckInService implements EventCheckInService
 
             if (! $attendance->update([
                 'cancelled_at' => $now,
-                'notes' => $reason,
             ])) {
                 throw new RuntimeException('Check-in cancellation persistence was cancelled.');
             }
@@ -650,6 +686,11 @@ final class DefaultEventCheckInService implements EventCheckInService
         if ($actualId !== null && (string) $actualId !== (string) $expectedId) {
             throw new InvalidArgumentException($message);
         }
+    }
+
+    private function isDidNotAttend(Model $attendance): bool
+    {
+        return $attendance->getAttribute('attendance_type') === 'did_not_attend';
     }
 
     private function findActiveAttendance(

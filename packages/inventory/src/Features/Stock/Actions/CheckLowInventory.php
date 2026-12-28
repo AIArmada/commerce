@@ -23,16 +23,16 @@ final class CheckLowInventory
      */
     public function handle(Model $model, InventoryLevel $level): bool
     {
-        if (! config('inventory.events.low_inventory', true)) {
-            return false;
-        }
-
         $level->refresh();
 
         if ($level->available === 0 && config('inventory.events.out_of_inventory', true)) {
             Event::dispatch(new OutOfInventory($model, $level));
 
             return true;
+        }
+
+        if (! config('inventory.events.low_inventory', true)) {
+            return false;
         }
 
         if ($level->isLowStock()) {

@@ -55,17 +55,17 @@ trait ManagesBuyables
 
         $line = BuyableLineData::fromBuyable($buyable, $quantity, $this->withoutCanonicalCompositeAttributes($extraAttributes));
         $lineId = $this->resolveBuyableLineIdentifier($buyable, $lineIdentifier, $purchaseContext);
+        $cartCurrency = $this->currency();
 
         $addedItem = null;
         $isFirstItem = false;
 
-        $this->mutateItems(function (CartCollection $cartItems) use ($buyable, $line, $quantity, $lineId, $purchaseContext, &$addedItem, &$isFirstItem): CartCollection {
+        $this->mutateItems(function (CartCollection $cartItems) use ($buyable, $line, $quantity, $lineId, $purchaseContext, $cartCurrency, &$addedItem, &$isFirstItem): CartCollection {
             $addedItem = null;
             $isFirstItem = false;
 
             $this->assertBuyableOwner($buyable);
-            $this->assertBuyableCurrency($buyable, $line);
-            $this->rememberCartCurrency($line->currency);
+            $this->assertBuyableCurrency($buyable, $line, $cartCurrency);
 
             $existingItem = $cartItems->get($lineId);
             if ($existingItem instanceof CartItem) {
@@ -81,7 +81,7 @@ trait ManagesBuyables
                 $this->accumulatedContextQuantity($cartItems, $buyable, $purchaseContext) + $quantity,
             );
 
-            $pricing = $this->quoteBuyable($buyable, $lineQuantity, $purchaseContext);
+            $pricing = $this->quoteBuyable($buyable, $lineQuantity, $purchaseContext, $cartCurrency);
             $attributes = $this->buildBuyableAttributes(
                 $buyable,
                 $line,
@@ -108,6 +108,8 @@ trait ManagesBuyables
         });
 
         assert($addedItem instanceof CartItem);
+
+        $this->rememberCartCurrency($line->currency);
 
         $this->invalidatePipelineCacheIfEnabled();
         $this->markDynamicConditionsDirty();
@@ -142,15 +144,15 @@ trait ManagesBuyables
         }
 
         $line = BuyableLineData::fromBuyable($buyable, $newQuantity, $this->withoutCanonicalCompositeAttributes($extraAttributes));
+        $cartCurrency = $this->currency();
 
         $updatedItem = null;
 
-        $this->mutateItems(function (CartCollection $cartItems) use ($buyable, $line, $newQuantity, $lineId, $purchaseContext, &$updatedItem): ?CartCollection {
+        $this->mutateItems(function (CartCollection $cartItems) use ($buyable, $line, $newQuantity, $lineId, $purchaseContext, $cartCurrency, &$updatedItem): ?CartCollection {
             $updatedItem = null;
 
             $this->assertBuyableOwner($buyable);
-            $this->assertBuyableCurrency($buyable, $line);
-            $this->rememberCartCurrency($line->currency);
+            $this->assertBuyableCurrency($buyable, $line, $cartCurrency);
 
             $existingItem = $cartItems->get($lineId);
 
@@ -168,7 +170,7 @@ trait ManagesBuyables
                 $this->accumulatedContextQuantity($cartItems, $buyable, $purchaseContext, $lineId) + $newQuantity,
             );
 
-            $pricing = $this->quoteBuyable($buyable, $newQuantity, $purchaseContext);
+            $pricing = $this->quoteBuyable($buyable, $newQuantity, $purchaseContext, $cartCurrency);
             $attributes = $this->buildBuyableAttributes(
                 $buyable,
                 $line,
@@ -196,6 +198,8 @@ trait ManagesBuyables
         if (! $updatedItem instanceof CartItem) {
             return null;
         }
+
+        $this->rememberCartCurrency($line->currency);
 
         $this->invalidatePipelineCacheIfEnabled();
         $this->markDynamicConditionsDirty();
@@ -302,6 +306,9 @@ trait ManagesBuyables
             $changes = [];
             $updatedItems = [];
 
+            $metadata = $this->getAllMetadata();
+            $cartCurrency = CartMoney::currency(is_string($metadata['currency'] ?? null) ? $metadata['currency'] : null);
+
             foreach ($cartItems as $item) {
                 $model = $item->getAssociatedModel();
 
@@ -319,8 +326,8 @@ trait ManagesBuyables
                 $this->assertBuyableMatchesLine($fresh, $item, $itemContext);
                 $this->assertBuyableOwner($fresh);
                 $line = BuyableLineData::fromBuyable($fresh, $item->quantity);
-                $this->assertBuyableCurrency($fresh, $line);
-                $pricing = $this->quoteBuyable($fresh, $item->quantity, $itemContext);
+                $this->assertBuyableCurrency($fresh, $line, $cartCurrency);
+                $pricing = $this->quoteBuyable($fresh, $item->quantity, $itemContext, $cartCurrency, $metadata);
                 $attributes = $this->buildBuyableAttributes($fresh, $line, $pricing, $item->attributes->toArray(), $itemContext);
                 $oldPrice = $item->price;
 
@@ -633,15 +640,16 @@ trait ManagesBuyables
         return null;
     }
 
-    private function quoteBuyable(Buyable $buyable, int $quantity, ?PurchaseContext $purchaseContext = null): BuyablePriceData
+    /** @param array<string, mixed>|null $metadata */
+    private function quoteBuyable(Buyable $buyable, int $quantity, ?PurchaseContext $purchaseContext = null, ?string $cartCurrency = null, ?array $metadata = null): BuyablePriceData
     {
-        $cartCurrency = $this->cartCurrency();
+        $cartCurrency ??= $this->cartCurrency();
 
         if (function_exists('app') && app()->bound(BuyablePriceResolver::class)) {
             $pricing = app(BuyablePriceResolver::class)->resolve(
                 $buyable,
                 $quantity,
-                $this->buyablePricingContext($cartCurrency, $purchaseContext),
+                $this->buyablePricingContext($cartCurrency, $purchaseContext, $metadata),
             );
         } else {
             $pricing = new BuyablePriceData(
@@ -668,9 +676,10 @@ trait ManagesBuyables
     }
 
     /**
+     * @param  array<string, mixed>|null  $metadata
      * @return array<string, mixed>
      */
-    private function buyablePricingContext(string $currency, ?PurchaseContext $purchaseContext = null): array
+    private function buyablePricingContext(string $currency, ?PurchaseContext $purchaseContext = null, ?array $metadata = null): array
     {
         $context = ['currency' => $currency];
 
@@ -678,13 +687,14 @@ trait ManagesBuyables
             $context['purchase_context'] = $purchaseContext->values;
             $context['purchase_context_fingerprint'] = $purchaseContext->fingerprint;
         }
-        $customerId = $this->getMetadata('customer_id');
+
+        $customerId = $metadata !== null ? ($metadata['customer_id'] ?? null) : $this->getMetadata('customer_id');
 
         if (is_string($customerId) || is_int($customerId)) {
             $context['customer_id'] = $customerId;
         }
 
-        $customerType = $this->getMetadata('customer_type');
+        $customerType = $metadata !== null ? ($metadata['customer_type'] ?? null) : $this->getMetadata('customer_type');
 
         if (is_string($customerType) && $customerType !== '') {
             $context['customer_type'] = $customerType;
@@ -695,9 +705,7 @@ trait ManagesBuyables
 
     private function cartCurrency(): string
     {
-        $currency = $this->getMetadata('currency');
-
-        return CartMoney::currency(is_string($currency) ? $currency : null);
+        return $this->currency();
     }
 
     private function rememberCartCurrency(string $currency): void
@@ -710,9 +718,9 @@ trait ManagesBuyables
         );
     }
 
-    private function assertBuyableCurrency(Buyable $buyable, BuyableLineData $line): void
+    private function assertBuyableCurrency(Buyable $buyable, BuyableLineData $line, ?string $cartCurrency = null): void
     {
-        $cartCurrency = $this->cartCurrency();
+        $cartCurrency ??= $this->cartCurrency();
         $buyableCurrency = mb_strtoupper(mb_trim($buyable->getBuyableCurrency()));
 
         if ($buyableCurrency === '' || $buyableCurrency !== $cartCurrency) {

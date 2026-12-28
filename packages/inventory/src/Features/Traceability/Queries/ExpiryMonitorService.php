@@ -7,6 +7,7 @@ namespace AIArmada\Inventory\Features\Traceability\Queries;
 use AIArmada\Inventory\Features\Traceability\Models\InventoryBatch;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 
 final class ExpiryMonitorService
@@ -101,20 +102,21 @@ final class ExpiryMonitorService
      */
     public function getSlowMovingExpiringBatches(int $averageDailySales = 1): Collection
     {
+        $now = CarbonImmutable::now();
+
         $query = InventoryOwnerScope::applyToLocationQuery(
             InventoryBatch::query()
                 ->active()
                 ->whereNotNull('expires_at')
-                ->where('expires_at', '>', CarbonImmutable::now())
+                ->where('expires_at', '>', $now)
         );
 
-        return $query->get()
-            ->filter(function (InventoryBatch $batch) use ($averageDailySales): bool {
-                $daysUntilExpiry = $batch->days_until_expiry ?? 0;
-                $quantityCanSell = $daysUntilExpiry * $averageDailySales;
-
-                return $batch->quantity_on_hand > $quantityCanSell;
-            });
+        return $query
+            ->whereRaw(
+                'quantity_on_hand > FLOOR(EXTRACT(EPOCH FROM (expires_at - CAST(? AS timestamptz))) / 86400) * ?',
+                [$now, $averageDailySales],
+            )
+            ->get();
     }
 
     /**
@@ -124,19 +126,7 @@ final class ExpiryMonitorService
      */
     public function getDisposalCandidates(): Collection
     {
-        $query = InventoryOwnerScope::applyToLocationQuery(
-            InventoryBatch::query()
-                ->where(function ($query): void {
-                    $query->expired()
-                        ->orWhere(function ($q): void {
-                            $q->expiringSoon(3)
-                                ->where('quantity_on_hand', '>', 0);
-                        });
-                })
-                ->where('quantity_reserved', 0)
-        );
-
-        return $query->get();
+        return $this->disposalCandidatesQuery()->get();
     }
 
     /**
@@ -146,17 +136,34 @@ final class ExpiryMonitorService
      */
     public function calculateWriteOffValue(): array
     {
-        $disposalCandidates = $this->getDisposalCandidates();
-
-        $totalValue = $disposalCandidates->sum(function (InventoryBatch $batch): int {
-            return $batch->quantity_on_hand * ($batch->unit_cost_minor ?? 0);
-        });
+        $row = $this->disposalCandidatesQuery()
+            ->toBase()
+            ->selectRaw('COUNT(*) AS candidate_count')
+            ->selectRaw('COALESCE(SUM(quantity_on_hand), 0) AS total_quantity')
+            ->selectRaw('COALESCE(SUM(quantity_on_hand * COALESCE(unit_cost_minor, 0)), 0) AS total_value_minor')
+            ->first();
 
         return [
-            'count' => $disposalCandidates->count(),
-            'total_quantity' => $disposalCandidates->sum('quantity_on_hand'),
-            'total_value_minor' => $totalValue,
+            'count' => (int) ($row->candidate_count ?? 0),
+            'total_quantity' => (int) ($row->total_quantity ?? 0),
+            'total_value_minor' => (int) ($row->total_value_minor ?? 0),
         ];
+    }
+
+    /** @return Builder<InventoryBatch> */
+    private function disposalCandidatesQuery(): Builder
+    {
+        return InventoryOwnerScope::applyToLocationQuery(
+            InventoryBatch::query()
+                ->where(function (Builder $query): void {
+                    $query->expired()
+                        ->orWhere(function (Builder $nearExpiry): void {
+                            $nearExpiry->expiringSoon(3)
+                                ->where('quantity_on_hand', '>', 0);
+                        });
+                })
+                ->where('quantity_reserved', 0)
+        );
     }
 
     /**

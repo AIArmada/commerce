@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Links\Contracts\LinkGateInterface;
 use AIArmada\Links\Data\LinkGateContext;
 use AIArmada\Links\Models\Link;
+use AIArmada\Links\Support\LinkOwnerResolution;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use InvalidArgumentException;
@@ -49,13 +50,24 @@ final class ResolveLink
         return $this->blockedReasonFor($link);
     }
 
-    public function blockedReasonFor(Link $link): ?string
+    public function resolveOwner(Link $link): LinkOwnerResolution
     {
         try {
-            $owner = OwnerContext::fromTypeAndIdOrFail($link->owner_type, $link->owner_id);
+            return new LinkOwnerResolution(true, OwnerContext::fromTypeAndIdOrFail($link->owner_type, $link->owner_id));
         } catch (ModelNotFoundException | InvalidArgumentException) {
+            return new LinkOwnerResolution(false, null);
+        }
+    }
+
+    public function blockedReasonFor(Link $link, ?LinkOwnerResolution $ownerResolution = null): ?string
+    {
+        $resolution = $ownerResolution ?? $this->resolveOwner($link);
+
+        if (! $resolution->valid) {
             return 'owner_unknown';
         }
+
+        $owner = $resolution->owner;
 
         if ($link->deactivated_at !== null) {
             return 'deactivated';

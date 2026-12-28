@@ -8,6 +8,7 @@ use AIArmada\Signals\Features\Ingestion\Actions\IdentifySignalIdentity;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 
 final readonly class IdentifyController
 {
@@ -40,7 +41,12 @@ final readonly class IdentifyController
             writeKey: (string) $payload['write_key'],
         );
         $trackedProperty = $this->requestValidator->resolveTrackedProperty($request, (string) $payload['write_key']);
-        $identity = $this->action->handle($trackedProperty, $payload);
+
+        try {
+            $identity = $this->action->handle($trackedProperty, $payload);
+        } catch (InvalidArgumentException $exception) {
+            throw ValidationException::withMessages(['payload' => $exception->getMessage()]);
+        }
 
         return response()->json([
             'status' => 'ok',

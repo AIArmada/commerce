@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Affiliates\Features\Commissions\Models;
 
 use AIArmada\Affiliates\Models\Concerns\ScopesByProgramOwner;
+use AIArmada\Affiliates\Support\PercentageScale;
 use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
 use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
 use Carbon\CarbonImmutable;
@@ -115,7 +116,7 @@ class AffiliateCommissionPromotion extends Model implements Auditable
     public function calculateBonus(int $baseCommissionMinor): int
     {
         return match ($this->bonus_type) {
-            'percentage' => (int) round($baseCommissionMinor * $this->bonus_value / 10000),
+            'percentage' => PercentageScale::apply($this->bonus_value, $baseCommissionMinor),
             'flat' => $this->bonus_value,
             'multiplier' => (int) round($baseCommissionMinor * ($this->bonus_value / 100 - 1)),
             default => 0,

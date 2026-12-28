@@ -225,11 +225,12 @@ final class InventoryLevel extends Model implements Auditable
      */
     public function scopeNeedsReorder(Builder $query): Builder
     {
-        return $query->whereIn('alert_status', [
-            AlertStatus::LowStock->value,
-            AlertStatus::SafetyBreached->value,
-            AlertStatus::OutOfStock->value,
-        ]);
+        $defaultReorderPoint = (int) config('inventory.default_reorder_point', 10);
+
+        return $query->whereRaw(
+            '(quantity_on_hand - quantity_reserved) <= GREATEST(COALESCE(reorder_point, ?), COALESCE(safety_stock, 0), 0)',
+            [$defaultReorderPoint],
+        );
     }
 
     /**

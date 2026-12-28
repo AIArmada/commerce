@@ -80,12 +80,14 @@ class JntStatusMapper implements StatusMappingStrategyInterface
             str_contains($normalized, 'PENDING') => TrackingStatus::Pending,
             str_contains($normalized, 'PICKED UP'),
             str_contains($normalized, 'PICKUP'),
-            str_contains($normalized, 'COLLECTED FROM SENDER') => TrackingStatus::PickedUp,
+            str_contains($normalized, 'COLLECTED'),
+            str_contains($normalized, 'COLLECTION') => TrackingStatus::PickedUp,
 
             str_contains($normalized, 'DEPARTED'),
             str_contains($normalized, 'OUTBOUND'),
             str_contains($normalized, 'IN TRANSIT'),
             str_contains($normalized, 'ON THE WAY'),
+            str_contains($normalized, 'DISPATCH'),
             str_contains($normalized, 'SHIPPED') => TrackingStatus::InTransit,
 
             str_contains($normalized, 'ARRIVED'),
@@ -102,12 +104,15 @@ class JntStatusMapper implements StatusMappingStrategyInterface
             str_contains($normalized, 'ATTEMPT'),
             str_contains($normalized, 'FAILED DELIVERY') => TrackingStatus::DeliveryAttempted,
 
+            str_contains($normalized, 'RETURNED'),
+            str_contains($normalized, 'RETURN SIGN'),
+            str_contains($normalized, 'RETURN SIGNED'),
+            str_contains($normalized, 'RETURN COMPLETED') => TrackingStatus::Returned,
+
             str_contains($normalized, 'DELIVERED'),
             str_contains($normalized, 'SIGNED'),
+            str_contains($normalized, 'POD'),
             str_contains($normalized, 'RECEIVED BY') => TrackingStatus::Delivered,
-
-            str_contains($normalized, 'RETURNED'),
-            str_contains($normalized, 'RETURN COMPLETED') => TrackingStatus::Returned,
 
             str_contains($normalized, 'RETURN'),
             str_contains($normalized, 'RETURNING') => TrackingStatus::ReturnInitiated,

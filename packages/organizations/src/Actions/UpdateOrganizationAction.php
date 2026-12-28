@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Authorization\PermissionKey;
 use AIArmada\Organizations\Authorization\OrganizationAuthorization;
 use AIArmada\Organizations\Models\Organization;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -64,8 +65,19 @@ final readonly class UpdateOrganizationAction
             }
 
             $locked->fill($attributes);
-            if (! $locked->save()) {
-                throw new RuntimeException('Organization save was cancelled.');
+
+            try {
+                if (! $locked->save()) {
+                    throw new RuntimeException('Organization save was cancelled.');
+                }
+            } catch (UniqueConstraintViolationException $exception) {
+                if ($exception->index !== 'organizations_slug_unique') {
+                    throw $exception;
+                }
+
+                throw ValidationException::withMessages([
+                    'slug' => 'The organization slug has already been taken.',
+                ]);
             }
 
             return $locked;

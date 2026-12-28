@@ -15,6 +15,7 @@ use AIArmada\Rewards\Enums\RewardBenefitStockKind;
 use AIArmada\Rewards\Features\Benefits\Models\RewardBenefitGrant;
 use AIArmada\Rewards\Features\Benefits\Models\RewardBenefitItem;
 use AIArmada\Rewards\Features\Benefits\Persistence\RewardBenefitStockLedger;
+use AIArmada\Rewards\Support\RewardOperationKeys;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
 
@@ -67,6 +68,26 @@ final class RewardBenefitCatalogService implements RewardBenefitCatalog
             );
         }
 
+        if ($fulfill) {
+            $grant = RewardBenefitGrant::query()
+                ->where('award_id', $award->id)
+                ->first();
+
+            if ($grant instanceof RewardBenefitGrant) {
+                if (! in_array($grant->status, [RewardBenefitGrantStatus::Reserved, RewardBenefitGrantStatus::Issued], true)) {
+                    return new RewardFinancialReadinessAssessment(
+                        ready: false,
+                        blockers: ['benefit-grant-not-issuable:' . $grant->status->value],
+                    );
+                }
+
+                return new RewardFinancialReadinessAssessment(
+                    ready: true,
+                    notes: ['Direct grant issues inside the fulfillment transition.'],
+                );
+            }
+        }
+
         if (! $this->itemReady((string) $award->programId, $key)) {
             return new RewardFinancialReadinessAssessment(
                 ready: false,
@@ -79,19 +100,6 @@ final class RewardBenefitCatalogService implements RewardBenefitCatalog
             return new RewardFinancialReadinessAssessment(
                 ready: true,
                 notes: ['Catalog item is available for the frozen benefit key.'],
-            );
-        }
-
-        $grant = RewardBenefitGrant::query()
-            ->where('award_id', $award->id)
-            ->first();
-
-        if ($grant instanceof RewardBenefitGrant
-            && ! in_array($grant->status, [RewardBenefitGrantStatus::Reserved, RewardBenefitGrantStatus::Issued], true)
-        ) {
-            return new RewardFinancialReadinessAssessment(
-                ready: false,
-                blockers: ['benefit-grant-not-issuable:' . $grant->status->value],
             );
         }
 
@@ -161,7 +169,7 @@ final class RewardBenefitCatalogService implements RewardBenefitCatalog
 
         RewardBenefitStockLedger::append(
             RewardBenefitStockKind::Reserve,
-            "stock-reserve:{$grantKey}",
+            RewardOperationKeys::bounded("stock-reserve:{$grantKey}"),
             (string) $item->getKey(),
             1,
             (string) $grant->getKey(),
@@ -206,13 +214,15 @@ final class RewardBenefitCatalogService implements RewardBenefitCatalog
         $item = RewardBenefitItem::query()
             ->where('program_id', $programId)
             ->where('benefit_key', $key)
+            ->where('status', RewardBenefitItemStatus::Active)
+            ->orderByDesc('id')
             ->first();
 
         if (! $item instanceof RewardBenefitItem) {
             return false;
         }
 
-        if ($item->status !== RewardBenefitItemStatus::Active) {
+        if (! $item->direct_entitlement) {
             return false;
         }
 

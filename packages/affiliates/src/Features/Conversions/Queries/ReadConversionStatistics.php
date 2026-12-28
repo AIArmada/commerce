@@ -24,11 +24,21 @@ use stdClass;
 
 final readonly class ReadConversionStatistics implements ConversionStatisticsReader
 {
+    private const string DIRECT_COMMERCIAL_SQL = "parent_conversion_id IS NULL AND COALESCE(channel, '') <> 'upline' AND COALESCE(conversion_type, '') NOT IN ('reward_award', 'performance_bonus') AND performance_bonus_key IS NULL";
+
+    /** @var list<string> */
+    private const array DEFAULT_STATUSES = [
+        'pending',
+        'qualified',
+        'approved',
+        'paid',
+    ];
+
     public function count(array $affiliateIds, int $connectionIdentity, ?DateTimeInterface $from = null, ?DateTimeInterface $until = null, ?array $statuses = null, bool $includeGlobal = true, bool $inclusiveUntil = false): int
     {
         $query = $this->query($connectionIdentity, $from, $until, $statuses, $includeGlobal, $inclusiveUntil);
 
-        return $affiliateIds === [] ? 0 : $query->whereIn('affiliate_id', $affiliateIds)->whereNull('parent_conversion_id')->count();
+        return $affiliateIds === [] ? 0 : $query->whereIn('affiliate_id', $affiliateIds)->whereRaw(self::DIRECT_COMMERCIAL_SQL)->count();
     }
 
     /**
@@ -52,7 +62,7 @@ final readonly class ReadConversionStatistics implements ConversionStatisticsRea
             }
 
             $rows = $this->query($connectionIdentity, $chunk[0]['from'], $chunk[array_key_last($chunk)]['until'], $statuses, $includeGlobal, true, explicitGlobal: true)
-                ->whereNull('parent_conversion_id')
+                ->whereRaw(self::DIRECT_COMMERCIAL_SQL)
                 ->toBase()
                 ->select('affiliate_id')
                 ->selectRaw('CASE ' . implode(' ', $cases) . ' END AS window_index', $bindings)
@@ -75,10 +85,11 @@ final readonly class ReadConversionStatistics implements ConversionStatisticsRea
 
     public function totals(string $affiliateId, string $fallbackCurrency, int $connectionIdentity, ?DateTimeInterface $from = null, ?DateTimeInterface $until = null, ?array $statuses = null, bool $includeGlobal = true, bool $inclusiveUntil = false, bool $explicitGlobal = false): array
     {
+        $statuses ??= self::DEFAULT_STATUSES;
         $rows = $this->query($connectionIdentity, $from, $until, $statuses, $includeGlobal, $inclusiveUntil, $explicitGlobal)
             ->where('affiliate_id', $affiliateId)
             ->toBase()
-            ->selectRaw('commission_currency AS currency, COUNT(CASE WHEN parent_conversion_id IS NULL THEN 1 END) AS conversion_count, COALESCE(SUM(value_minor), 0) AS revenue_minor, COALESCE(SUM(commission_minor), 0) AS commission_minor')
+            ->selectRaw('commission_currency AS currency, COUNT(CASE WHEN ' . self::DIRECT_COMMERCIAL_SQL . ' THEN 1 END) AS conversion_count, COALESCE(SUM(value_minor), 0) AS revenue_minor, COALESCE(SUM(commission_minor), 0) AS commission_minor')
             ->groupBy('commission_currency')
             ->get();
 
@@ -88,13 +99,14 @@ final readonly class ReadConversionStatistics implements ConversionStatisticsRea
     public function totalsForAffiliates(array $affiliateIds, string $fallbackCurrency, int $connectionIdentity, ?DateTimeInterface $from = null, ?DateTimeInterface $until = null, bool $includeGlobal = true): array
     {
         $this->assertConnection($connectionIdentity);
+        $statuses = self::DEFAULT_STATUSES;
         $totals = [];
 
         foreach (array_chunk(array_values(array_unique($affiliateIds)), 500) as $ids) {
-            $rows = $this->query($connectionIdentity, $from, $until, null, $includeGlobal, true)
+            $rows = $this->query($connectionIdentity, $from, $until, $statuses, $includeGlobal, true)
                 ->whereIn('affiliate_id', $ids)
                 ->toBase()
-                ->selectRaw('commission_currency AS currency, COUNT(CASE WHEN parent_conversion_id IS NULL THEN 1 END) AS conversion_count, COALESCE(SUM(value_minor), 0) AS revenue_minor, COALESCE(SUM(commission_minor), 0) AS commission_minor')
+                ->selectRaw('commission_currency AS currency, COUNT(CASE WHEN ' . self::DIRECT_COMMERCIAL_SQL . ' THEN 1 END) AS conversion_count, COALESCE(SUM(value_minor), 0) AS revenue_minor, COALESCE(SUM(commission_minor), 0) AS commission_minor')
                 ->groupBy('commission_currency')
                 ->get();
 
@@ -143,7 +155,7 @@ final readonly class ReadConversionStatistics implements ConversionStatisticsRea
 
     public function revenueWindow(string $affiliateId, string $fallbackCurrency, int $connectionIdentity, DateTimeInterface $from, DateTimeInterface $until, bool $includeLifetime = true): ConversionRevenueWindow
     {
-        $rows = $this->query($connectionIdentity, $includeLifetime ? null : $from, $until, null, true, true)
+        $rows = $this->query($connectionIdentity, $includeLifetime ? null : $from, $until, self::DEFAULT_STATUSES, true, true)
             ->where('affiliate_id', $affiliateId)
             ->toBase()
             ->selectRaw('commission_currency AS currency, COALESCE(SUM(CASE WHEN occurred_at >= ? THEN COALESCE(value_minor, 0) ELSE 0 END), 0) AS personal', [$from])

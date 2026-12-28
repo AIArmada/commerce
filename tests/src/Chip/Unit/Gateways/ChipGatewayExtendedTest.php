@@ -2,13 +2,54 @@
 
 declare(strict_types=1);
 
+use AIArmada\Chip\Builders\PurchaseBuilder;
+use AIArmada\Chip\Data\PaymentData;
 use AIArmada\Chip\Data\PurchaseData;
 use AIArmada\Chip\Gateways\ChipGateway;
 use AIArmada\Chip\Gateways\ChipPaymentIntent;
 use AIArmada\Chip\Services\ChipCollectService;
 use AIArmada\Chip\Services\WebhookService;
+use AIArmada\CommerceSupport\Contracts\Payment\CheckoutableInterface;
+use AIArmada\CommerceSupport\Contracts\Payment\LineItemInterface;
 use AIArmada\CommerceSupport\Exceptions\PaymentGatewayException;
 use Akaunting\Money\Money;
+
+function gatewayExtendedCheckoutable(string $reference = 'ORDER-1'): CheckoutableInterface
+{
+    $lineItem = Mockery::mock(LineItemInterface::class);
+    $lineItem->shouldReceive('getLineItemName')->andReturn('Item');
+    $lineItem->shouldReceive('getLineItemPrice')->andReturn(Money::MYR(1000));
+    $lineItem->shouldReceive('getLineItemQuantity')->andReturn(1);
+    $lineItem->shouldReceive('getLineItemDiscount')->andReturn(Money::MYR(0));
+    $lineItem->shouldReceive('getLineItemTaxPercent')->andReturn(0.0);
+    $lineItem->shouldReceive('getLineItemCategory')->andReturn(null);
+
+    $checkoutable = Mockery::mock(CheckoutableInterface::class);
+    $checkoutable->shouldReceive('getCheckoutCurrency')->andReturn('MYR');
+    $checkoutable->shouldReceive('getCheckoutLineItems')->andReturn([$lineItem]);
+    $checkoutable->shouldReceive('getCheckoutSubtotal')->andReturn(Money::MYR(1000));
+    $checkoutable->shouldReceive('getCheckoutDiscount')->andReturn(Money::MYR(0));
+    $checkoutable->shouldReceive('getCheckoutTax')->andReturn(Money::MYR(0));
+    $checkoutable->shouldReceive('getCheckoutTotal')->andReturn(Money::MYR(1000));
+    $checkoutable->shouldReceive('getCheckoutReference')->andReturn($reference);
+    $checkoutable->shouldReceive('getCheckoutNotes')->andReturn(null);
+    $checkoutable->shouldReceive('getCheckoutMetadata')->andReturn([]);
+
+    return $checkoutable;
+}
+
+function gatewayExtendedPurchaseData(string $id): PurchaseData
+{
+    return PurchaseData::from([
+        'id' => $id,
+        'type' => 'purchase',
+        'status' => 'created',
+        'is_test' => true,
+        'client_id' => 'client-123',
+        'created_on' => time(),
+        'updated_on' => time(),
+    ]);
+}
 
 describe('ChipGateway', function (): void {
     beforeEach(function (): void {
@@ -139,12 +180,100 @@ describe('ChipGateway', function (): void {
             expect($result)->toBeInstanceOf(ChipPaymentIntent::class);
         });
 
+        it('allows repeated same-amount partial refunds without a derived idempotency key', function (): void {
+            $purchaseData = PurchaseData::from([
+                'id' => 'purchase-123',
+                'type' => 'purchase',
+                'status' => 'refunded',
+                'is_test' => true,
+                'client_id' => 'client-123',
+                'created_on' => time(),
+                'updated_on' => time(),
+            ]);
+
+            $this->collectService->shouldReceive('refundPurchase')
+                ->twice()
+                ->with('purchase-123', 5000)
+                ->andReturn($purchaseData);
+
+            $first = $this->gateway->refundPayment('purchase-123', Money::MYR(5000));
+            $second = $this->gateway->refundPayment('purchase-123', Money::MYR(5000));
+
+            expect($first)->toBeInstanceOf(ChipPaymentIntent::class)
+                ->and($second)->toBeInstanceOf(ChipPaymentIntent::class);
+        });
+
         it('throws PaymentGatewayException on failure', function (): void {
             $this->collectService->shouldReceive('refundPurchase')
                 ->andThrow(new Exception('Cannot refund'));
 
             expect(fn () => $this->gateway->refundPayment('purchase-123'))
                 ->toThrow(PaymentGatewayException::class);
+        });
+
+        it('surfaces retrieval failure distinctly after a successful refund', function (): void {
+            $refund = PaymentData::from([
+                'type' => 'payment',
+                'id' => 'payment-refund-123',
+                'related_to' => [
+                    'type' => 'purchase',
+                    'id' => 'purchase-123',
+                ],
+                'payment' => [
+                    'amount' => 5000,
+                    'currency' => 'MYR',
+                    'net_amount' => 5000,
+                    'fee_amount' => 0,
+                    'pending_amount' => 0,
+                    'payment_type' => 'refund',
+                    'is_outgoing' => true,
+                ],
+            ]);
+
+            $this->collectService->shouldReceive('refundPurchase')
+                ->once()
+                ->with('purchase-123', 5000)
+                ->andReturn($refund);
+
+            $this->collectService->shouldReceive('getPurchase')
+                ->once()
+                ->with('purchase-123')
+                ->andThrow(new Exception('fetch failed'));
+
+            try {
+                $this->gateway->refundPayment('purchase-123', Money::MYR(5000));
+                $this->fail('Expected retrieval failure to be surfaced.');
+            } catch (PaymentGatewayException $exception) {
+                expect($exception->getErrorCode())->toBe('refund_retrieval_failed')
+                    ->and($exception->getMessage())->toContain('succeeded');
+            }
+        });
+    });
+
+    describe('createPayment', function (): void {
+        it('forwards distinct idempotency keys to purchase creation', function (): void {
+            $service = Mockery::mock(ChipCollectService::class);
+            $service->shouldReceive('purchase')
+                ->twice()
+                ->andReturnUsing(fn (): PurchaseBuilder => new PurchaseBuilder($service));
+
+            $service->shouldReceive('createPurchase')
+                ->twice()
+                ->withArgs(function (array $data, ?string $key): bool {
+                    return is_string($key) && in_array($key, ['retry-key-a', 'retry-key-b'], true);
+                })
+                ->andReturnUsing(fn (array $data, ?string $key): PurchaseData => gatewayExtendedPurchaseData(
+                    $key === 'retry-key-a' ? 'purchase-a' : 'purchase-b'
+                ));
+
+            $gateway = new ChipGateway($service, Mockery::mock(WebhookService::class));
+            $checkoutable = gatewayExtendedCheckoutable();
+
+            $first = $gateway->createPayment($checkoutable, null, ['idempotency_key' => 'retry-key-a']);
+            $second = $gateway->createPayment($checkoutable, null, ['idempotency_key' => 'retry-key-b']);
+
+            expect($first->getPaymentId())->toBe('purchase-a')
+                ->and($second->getPaymentId())->toBe('purchase-b');
         });
     });
 

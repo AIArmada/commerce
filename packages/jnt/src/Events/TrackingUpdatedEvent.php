@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace AIArmada\Jnt\Events;
 
+use AIArmada\Jnt\Contracts\StatusMappingStrategyInterface;
 use AIArmada\Jnt\Data\TrackingData;
 use AIArmada\Jnt\Data\TrackingDetailData;
+use AIArmada\Jnt\Data\TrackingStatus;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
@@ -57,28 +59,45 @@ final class TrackingUpdatedEvent
     public function isDelivered(): bool
     {
         return collect($this->tracking->details)->some(
-            fn (TrackingDetailData $detail): bool => in_array($detail->scanType, ['DELIVER', 'SIGNED'], true)
+            fn (TrackingDetailData $detail): bool => $detail->isDelivered()
         );
     }
 
     public function isInTransit(): bool
     {
         return collect($this->tracking->details)->some(
-            fn (TrackingDetailData $detail): bool => in_array($detail->scanType, ['TRANSFER', 'ARRIVAL'], true)
+            fn (TrackingDetailData $detail): bool => $detail->isInTransit()
         );
     }
 
     public function hasProblems(): bool
     {
         return collect($this->tracking->details)->some(
-            fn (TrackingDetailData $detail): bool => in_array($detail->scanType, ['RETURN', 'REJECT', 'PROBLEM'], true)
+            fn (TrackingDetailData $detail): bool => in_array($this->resolveStatus($detail), [
+                TrackingStatus::Exception,
+                TrackingStatus::DeliveryAttempted,
+                TrackingStatus::ReturnInitiated,
+                TrackingStatus::Returned,
+            ], true)
         );
     }
 
     public function isCollected(): bool
     {
         return collect($this->tracking->details)->some(
-            fn (TrackingDetailData $detail): bool => $detail->scanType === 'COLLECT'
+            fn (TrackingDetailData $detail): bool => $this->resolveStatus($detail) === TrackingStatus::PickedUp
+        );
+    }
+
+    private function resolveStatus(TrackingDetailData $detail): TrackingStatus
+    {
+        $description = $detail->description !== ''
+            ? $detail->description
+            : ($detail->scanTypeName !== '' ? $detail->scanTypeName : $detail->scanType);
+
+        return app(StatusMappingStrategyInterface::class)->resolve(
+            scanTypeCode: $detail->scanTypeCode !== '' ? $detail->scanTypeCode : null,
+            statusDescription: $description !== '' ? $description : null,
         );
     }
 

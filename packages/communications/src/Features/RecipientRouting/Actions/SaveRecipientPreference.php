@@ -35,7 +35,16 @@ final readonly class SaveRecipientPreference
             $record->fill($this->attributes($attributes));
             $record->recipient()->associate($recipient);
 
+            $config = CommunicationPreference::ownerScopeConfig();
+            if ($config->enabled && $config->autoAssignOnCreate) {
+                $owner = OwnerContext::resolveConfigured($config);
+                if ($owner !== null) {
+                    $record->assignOwner($owner);
+                }
+            }
+
             $this->validate($record);
+            $this->assertExactKeyAvailable($record);
             $this->persist($record);
 
             return $record;
@@ -69,6 +78,7 @@ final readonly class SaveRecipientPreference
             $locked->fill($this->attributes($attributes));
 
             $this->validate($locked);
+            $this->assertExactKeyAvailable($locked);
             $this->persist($locked);
 
             return $locked;
@@ -190,6 +200,50 @@ final readonly class SaveRecipientPreference
     {
         if (! $record->save()) {
             throw new RuntimeException('Recipient preference save was cancelled.');
+        }
+    }
+
+    private function assertExactKeyAvailable(CommunicationPreference $record): void
+    {
+        $key = new RecipientPreferenceKey(
+            channel: $record->channel,
+            category: $record->category,
+            scopeType: $record->scope_type,
+            scopeKey: $record->scope_key,
+        );
+
+        $config = CommunicationPreference::ownerScopeConfig();
+        $ownerTypeColumn = $config->ownerTypeColumn;
+        $ownerIdColumn = $config->ownerIdColumn;
+        $ownerType = $record->getAttribute($ownerTypeColumn);
+        $ownerId = $record->getAttribute($ownerIdColumn);
+
+        $query = CommunicationPreference::query()->withoutOwnerScope()
+            ->where('recipient_type', $record->recipient_type)
+            ->where('recipient_id', $record->recipient_id);
+
+        if ($ownerType === null && $ownerId === null) {
+            $query->whereNull($ownerTypeColumn)->whereNull($ownerIdColumn);
+        } elseif ($ownerType !== null && $ownerId !== null) {
+            $query->where($ownerTypeColumn, $ownerType)->where($ownerIdColumn, $ownerId);
+        } else {
+            throw new InvalidArgumentException('Preference owner tuple must contain both type and identifier.');
+        }
+
+        if ($record->exists) {
+            $query->whereKeyNot($record->getKey());
+        }
+
+        foreach ($key->attributes() as $column => $value) {
+            if ($value === null) {
+                $query->whereNull($column);
+            } else {
+                $query->where($column, $value);
+            }
+        }
+
+        if ($query->exists()) {
+            throw new RuntimeException('Duplicate recipient preference key.');
         }
     }
 

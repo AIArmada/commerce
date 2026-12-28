@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Referrals\Actions;
 
+use AIArmada\CommerceSupport\Exceptions\NoCurrentOwnerException;
 use AIArmada\Referrals\Actions\Results\ReferralInviteLandingResult;
 use AIArmada\Referrals\Contracts\VerifiedReferralContactReader;
 use AIArmada\Referrals\Enums\ReferralInviteLandingOutcome;
@@ -15,6 +16,7 @@ use AIArmada\Referrals\Support\ReferralContactNormalizer;
 use AIArmada\Referrals\Support\ReferralDatabase;
 use AIArmada\Referrals\Support\ReferralProgramGuard;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use InvalidArgumentException;
@@ -41,13 +43,13 @@ final readonly class ResolveReferralInviteLandingAction
 
             try {
                 $scoped = $guard->inviteByToken($token);
-            } catch (ReferralInviteNotFoundException | ModelNotFoundException) {
+            } catch (ReferralInviteNotFoundException | ModelNotFoundException | NoCurrentOwnerException | AuthorizationException) {
                 return new ReferralInviteLandingResult(ReferralInviteLandingOutcome::Unavailable);
             }
 
             try {
                 $program = $guard->program((string) $scoped->program_id, true);
-            } catch (ModelNotFoundException) {
+            } catch (ModelNotFoundException | NoCurrentOwnerException | AuthorizationException) {
                 return new ReferralInviteLandingResult(ReferralInviteLandingOutcome::Unavailable);
             }
             $invite = ReferralInvite::query()

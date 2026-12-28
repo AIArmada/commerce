@@ -265,6 +265,12 @@ class Condition extends Model implements Auditable
         if ($this->operator === '%') {
             $this->is_discount = $numericValue < 0;
             $this->is_charge = $numericValue > 0;
+        } elseif ($this->operator === '*') {
+            $this->is_discount = $numericValue < 1;
+            $this->is_charge = $numericValue > 1;
+        } elseif ($this->operator === '/') {
+            $this->is_discount = $numericValue > 1;
+            $this->is_charge = $numericValue > 0 && $numericValue < 1;
         } else {
             $this->is_discount = $this->operator === '-';
             $this->is_charge = $this->operator === '+';
@@ -451,7 +457,7 @@ class Condition extends Model implements Auditable
         $factoryKeys = $this->getRuleFactoryKeys();
 
         return [
-            'name' => $customName ?? $this->display_name,
+            'name' => $customName ?? $this->display_name ?? $this->name,
             'type' => $this->type,
             'target' => $this->target,
             'target_definition' => $target->toArray(),
@@ -540,6 +546,8 @@ class Condition extends Model implements Auditable
         self::saving(function (Condition $condition): void {
             if ($condition->isDirty('is_active') && $condition->is_active === false && $condition->getOriginal('is_active') === true) {
                 $condition->deactivated_at = CarbonImmutable::now();
+            } elseif ($condition->isDirty('is_active') && $condition->is_active === true) {
+                $condition->deactivated_at = null;
             }
 
             if (OwnerScopeConfigFactory::fromConfig('cart.owner')->enabled) {
@@ -565,7 +573,9 @@ class Condition extends Model implements Auditable
                         throw new RuntimeException('Conditions cannot be saved with an explicit owner when no owner context is active.');
                     }
                 } elseif ($currentOwner !== null) {
-                    $condition->assignOwner($currentOwner);
+                    if (OwnerScopeConfigFactory::fromConfig('cart.owner')->autoAssignOnCreate) {
+                        $condition->assignOwner($currentOwner);
+                    }
                 } elseif (! OwnerContext::isExplicitGlobal()) {
                     throw new RuntimeException('Conditions require an owner context when cart.owner.enabled=true.');
                 }
@@ -637,7 +647,10 @@ class Condition extends Model implements Auditable
     #[Scope]
     protected function forItems(Builder $query): void
     {
-        $query->where('target', 'like', 'items@%');
+        $query->where(function (Builder $query): void {
+            $query->where('target', 'like', 'items@%')
+                ->orWhere('target', 'like', 'items:%');
+        });
     }
 
     /**

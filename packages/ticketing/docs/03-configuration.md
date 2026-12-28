@@ -93,7 +93,7 @@ registrations.
 
 | Key | Description |
 |-----|-------------|
-| `bulk_max_size` | Maximum passes per bulk transfer operation |
+| `bulk_max_size` | Maximum passes per bulk transfer operation (numeric environment values are coerced to integers) |
 
 ## Issuance Settings
 
@@ -105,7 +105,7 @@ registrations.
 
 | Key | Description |
 |-----|-------------|
-| `max_quantity` | Maximum passes per issuance call; larger requests throw `IssuanceQuantityExceededException` |
+| `max_quantity` | Maximum passes per issuance call; larger requests throw `IssuanceQuantityExceededException`. Cart additions reject quantities above this limit, and order fulfillment issues larger orders in chunks |
 
 ## Holder Settings
 
@@ -181,7 +181,8 @@ pass transfers are owner-scoped. All seven models (`TicketType`, `TicketTypeComp
 read the same scope config key, `ticketing.owner`. Owner context is required for owner-enabled
 reads and writes; global operations must be wrapped in an explicit
 `OwnerContext::withOwner(null, ...)` scope. Existing rows with no owner are not
-implicitly visible to tenants.
+implicitly visible to tenants. Issuance, transfer, and deletion paths honor custom
+`owner_type_column` / `owner_id_column` settings from the shared owner-scope configuration.
 
 ## Environment Variables
 

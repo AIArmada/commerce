@@ -134,7 +134,9 @@ final readonly class ManageBookmarksAction
     {
         $this->assertModels($actor, $subject, Bookmarkable::class);
 
-        return (new Bookmark)->getConnection()->transaction(function () use ($actor, $subject): ?RemovedInteractionData {
+        $connection = (new Bookmark)->getConnection();
+
+        return $connection->transaction(function () use ($connection, $actor, $subject): ?RemovedInteractionData {
             $actorIdentity = EngagementModelGuard::identity($actor, 'actor');
             $subjectIdentity = EngagementModelGuard::identity($subject, 'subject');
             $bookmark = Bookmark::query()->forOwner()
@@ -151,7 +153,7 @@ final readonly class ManageBookmarksAction
                     throw new RuntimeException('Bookmark update was cancelled.');
                 }
 
-                event(new BookmarkRemoved(
+                $event = new BookmarkRemoved(
                     $bookmark->id,
                     $bookmark->bookmarker_type,
                     $bookmark->bookmarker_id,
@@ -159,7 +161,11 @@ final readonly class ManageBookmarksAction
                     $bookmark->bookmarkable_id,
                     $bookmark->owner_type,
                     $bookmark->owner_id,
-                ));
+                );
+
+                $connection->afterCommit(static function () use ($event): void {
+                    event($event);
+                });
 
                 return new RemovedInteractionData((string) $bookmark->getKey(), true);
             }
@@ -207,12 +213,31 @@ final readonly class ManageBookmarksAction
     {
         EngagementModelGuard::assertWritableIdentity($actor, 'actor');
 
+        $connection = (new Bookmark)->getConnection();
+
         Bookmark::query()->forOwner()->forBookmarker($actor)
             ->whereIn('bookmarkable_type', $selection->bookmarkableTypes)
             ->lockForUpdate()
-            ->eachById(static function (Bookmark $record): void {
+            ->eachById(static function (Bookmark $record) use ($connection): void {
+                $wasActive = $record->status === BookmarkStatus::Active;
+                $event = new BookmarkRemoved(
+                    $record->id,
+                    $record->bookmarker_type,
+                    $record->bookmarker_id,
+                    $record->bookmarkable_type,
+                    $record->bookmarkable_id,
+                    $record->owner_type,
+                    $record->owner_id,
+                );
+
                 if ($record->delete() !== true) {
                     throw new RuntimeException('Interaction deletion failed.');
+                }
+
+                if ($wasActive) {
+                    $connection->afterCommit(static function () use ($event): void {
+                        event($event);
+                    });
                 }
             });
     }

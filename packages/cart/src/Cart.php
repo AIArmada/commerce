@@ -20,7 +20,7 @@ use AIArmada\Cart\Runtime\Conditions\Pipeline\ConditionPipelineResult;
 use AIArmada\Cart\Services\CartConditionResolver;
 use AIArmada\Cart\Services\CartFactory;
 use AIArmada\Cart\Storage\StorageInterface;
-use AIArmada\Cart\Support\CartMoney;
+use AIArmada\Cart\Testing\InMemoryStorage;
 use AIArmada\Cart\Traits\CalculatesTotals;
 use AIArmada\Cart\Traits\DispatchesEvents;
 use AIArmada\Cart\Traits\HasLazyPipeline;
@@ -33,6 +33,7 @@ use AIArmada\Cart\Traits\ManagesMetadata;
 use AIArmada\Cart\Traits\ManagesStorage;
 use AIArmada\CommerceSupport\Contracts\Payment\CheckoutableInterface;
 use AIArmada\CommerceSupport\Support\CanonicalJson;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use Akaunting\Money\Currency;
 use Akaunting\Money\Money;
 use Illuminate\Contracts\Events\Dispatcher;
@@ -55,6 +56,8 @@ final class Cart implements CheckoutableInterface
     private ?ConditionProviderRegistry $conditionProviderRegistry = null;
 
     private bool $syncingConditionProviders = false;
+
+    private int $conditionProviderSyncGeneration = 0;
 
     private ?CartFactory $cartFactory = null;
 
@@ -130,14 +133,103 @@ final class Cart implements CheckoutableInterface
             $this->events,
             $this->instanceName,
             $this->eventsEnabled,
-            $this->conditionResolver
+            $this->conditionResolver,
+            $this->conditionProviderRegistry,
+            $this->cartFactory,
+            $this->pipelineFactory,
+            $this->conditionTypeHandlerRegistry,
         );
     }
 
     /**
-     * Line items for checkout. Each wrapper reports its condition-adjusted
-     * price with a zero line discount; cart-level adjustments surface on the
-     * cart's own discount term instead of being double-counted per line.
+     * @return array<string, mixed>
+     */
+    public function __serialize(): array
+    {
+        return [
+            'identifier' => $this->identifier,
+            'instanceName' => $this->instanceName,
+            'eventsEnabled' => $this->eventsEnabled,
+            'ownerType' => $this->storage->getOwnerType(),
+            'ownerId' => $this->storage->getOwnerId(),
+            'storage' => $this->storage instanceof InMemoryStorage ? $this->storage->exportState() : null,
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    public function __unserialize(array $data): void
+    {
+        $this->identifier = (string) $data['identifier'];
+        $this->instanceName = (string) ($data['instanceName'] ?? 'default');
+        $this->eventsEnabled = (bool) ($data['eventsEnabled'] ?? true);
+
+        $storageData = $data['storage'] ?? null;
+
+        $this->storage = is_array($storageData)
+            ? InMemoryStorage::fromState($storageData)
+            : $this->resolveUnserializedStorage($data);
+
+        $this->events = function_exists('app') && app()->bound(Dispatcher::class)
+            ? app(Dispatcher::class)
+            : null;
+        $this->conditionResolver = function_exists('app') && app()->bound(CartConditionResolver::class)
+            ? app(CartConditionResolver::class)
+            : new CartConditionResolver;
+        $this->conditionProviderRegistry = function_exists('app') && app()->bound(ConditionProviderRegistry::class)
+            ? app(ConditionProviderRegistry::class)
+            : null;
+        $this->cartFactory = function_exists('app') && app()->bound(CartFactory::class)
+            ? app(CartFactory::class)
+            : null;
+        $this->pipelineFactory = function_exists('app') && app()->bound(ConditionPipelineFactory::class)
+            ? app(ConditionPipelineFactory::class)
+            : null;
+        $this->conditionTypeHandlerRegistry = function_exists('app') && app()->bound(ConditionTypeHandlerRegistry::class)
+            ? app(ConditionTypeHandlerRegistry::class)
+            : null;
+
+        if ($this->conditionTypeHandlerRegistry !== null) {
+            $this->setConditionTypeHandlerRegistry($this->conditionTypeHandlerRegistry);
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function resolveUnserializedStorage(array $data): StorageInterface
+    {
+        if (! function_exists('app') || ! app()->bound(StorageInterface::class)) {
+            return new InMemoryStorage;
+        }
+
+        $ownerType = is_string($data['ownerType'] ?? null) ? $data['ownerType'] : null;
+        $ownerId = $data['ownerId'] ?? null;
+        $ownerId = is_string($ownerId) || is_int($ownerId) ? $ownerId : null;
+        $owner = OwnerContext::fromTypeAndId($ownerType, $ownerId);
+
+        $storage = OwnerContext::withOwner(
+            $owner,
+            static fn (): StorageInterface => app(StorageInterface::class),
+        );
+
+        if ($owner !== null) {
+            if ($storage->getOwnerType() !== $ownerType || (string) $storage->getOwnerId() !== (string) $ownerId) {
+                $storage = $storage->withOwner($owner);
+            }
+        } elseif ($storage->getOwnerType() !== null || $storage->getOwnerId() !== null) {
+            $storage = $storage->withOwner(null);
+        }
+
+        return $storage;
+    }
+
+    /**
+     * Line items for checkout. Each wrapper reports its pre-condition unit
+     * price and exact line discount so unit_price * quantity - discount
+     * reconciles with the line subtotal; cart-level adjustments surface on
+     * the cart's discount and tax terms.
      *
      * @return iterable<CartCheckoutLineItem>
      */
@@ -146,6 +238,16 @@ final class Cart implements CheckoutableInterface
         return $this->getItems()->map(
             fn (CartItem $item): CartCheckoutLineItem => new CartCheckoutLineItem($item)
         );
+    }
+
+    public function getCheckoutCurrency(): string
+    {
+        return $this->currency();
+    }
+
+    private function checkoutMoney(int $amount): Money
+    {
+        return new Money($amount, new Currency($this->currency()), false);
     }
 
     /**
@@ -177,6 +279,11 @@ final class Cart implements CheckoutableInterface
         return $this->checkoutMoney(max(0, $this->checkoutTotalMinor() - $this->checkoutSubtotalMinor()) + $this->checkoutAttributeTaxMinor());
     }
 
+    public function getCheckoutAttributeTax(): Money
+    {
+        return $this->checkoutMoney($this->checkoutAttributeTaxMinor());
+    }
+
     /**
      * Condition-adjusted total plus attribute-declared line taxes, matching
      * what the gateway charges for the yielded line items.
@@ -184,11 +291,6 @@ final class Cart implements CheckoutableInterface
     public function getCheckoutTotal(): Money
     {
         return $this->checkoutMoney($this->checkoutTotalMinor() + $this->checkoutAttributeTaxMinor());
-    }
-
-    public function getCheckoutCurrency(): string
-    {
-        return CartMoney::currency();
     }
 
     public function getCheckoutReference(): string
@@ -226,7 +328,7 @@ final class Cart implements CheckoutableInterface
         $minor = 0;
 
         foreach ($this->getCheckoutLineItems() as $item) {
-            $minor += (int) $item->getLineItemSubtotal()->getAmount();
+            $minor += (int) $item->getLineItemPrice()->getAmount() * $item->getLineItemQuantity();
         }
 
         return $minor;
@@ -259,11 +361,6 @@ final class Cart implements CheckoutableInterface
         }
 
         return $minor;
-    }
-
-    private function checkoutMoney(int $amount): Money
-    {
-        return new Money($amount, new Currency(CartMoney::currency()), false);
     }
 
     public function getConditionResolver(): CartConditionResolver
@@ -303,6 +400,7 @@ final class Cart implements CheckoutableInterface
             return;
         }
 
+        $this->conditionProviderSyncGeneration++;
         $this->syncingConditionProviders = true;
 
         try {
@@ -310,6 +408,16 @@ final class Cart implements CheckoutableInterface
         } finally {
             $this->syncingConditionProviders = false;
         }
+    }
+
+    public function isSyncingConditionProviders(): bool
+    {
+        return $this->syncingConditionProviders;
+    }
+
+    public function getConditionProviderSyncGeneration(): int
+    {
+        return $this->conditionProviderSyncGeneration;
     }
 
     private function applyConditionProviders(): void

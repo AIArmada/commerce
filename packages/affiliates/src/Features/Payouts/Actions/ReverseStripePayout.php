@@ -84,6 +84,8 @@ final readonly class ReverseStripePayout implements PayoutReversal
                 }
 
                 $operation->frozenMethodDetails();
+                $skipProvider = $operation->status === 'reversing'
+                    && $operation->last_error_code === 'REVERSAL_SETTLEMENT_UNVERIFIED';
 
                 if (! $operation->forceFill([
                     'status' => 'reversing',
@@ -96,6 +98,7 @@ final readonly class ReverseStripePayout implements PayoutReversal
                 return [
                     'request' => PayoutRequestQuery::fromPayout($payout),
                     'lease' => $operation->fresh()?->lease_expires_at?->toISOString(),
+                    'skip_provider' => $skipProvider,
                 ];
             });
         }, attempts: 3);
@@ -104,8 +107,11 @@ final readonly class ReverseStripePayout implements PayoutReversal
             return $claim['result'];
         }
 
-        $cancelled = PayoutRouting::processor($claim['request'], $this->processors)->cancel($claim['request']);
+        $cancelled = $claim['skip_provider']
+            ? true
+            : PayoutRouting::processor($claim['request'], $this->processors)->cancel($claim['request']);
         $transition = null;
+        $completionBlocked = false;
         if ($cancelled) {
             $preview = AffiliatePayout::query()->withoutOwnerScope()->findOrFail($payoutId);
 
@@ -119,14 +125,14 @@ final readonly class ReverseStripePayout implements PayoutReversal
                     providerReference: $claim['request']->externalReference,
                 ));
             } catch (PayoutCompletionBlockedException) {
-                $cancelled = false;
+                $completionBlocked = true;
             }
         }
 
-        return $connection->transaction(function () use ($payoutId, $claim, $cancelled, $transition): bool {
+        return $connection->transaction(function () use ($payoutId, $claim, $cancelled, $transition, $completionBlocked): bool {
             $payout = AffiliatePayout::query()->withoutOwnerScope()->lockForUpdate()->findOrFail($payoutId);
 
-            return OwnerContext::withOwner($this->ownerContext($payout), function () use ($payout, $claim, $cancelled, $transition): bool {
+            return OwnerContext::withOwner($this->ownerContext($payout), function () use ($payout, $claim, $cancelled, $transition, $completionBlocked): bool {
                 $operation = PayoutOperationQuery::forPayout($payout, $payout->owner)->lockForUpdate()->first();
 
                 if (! $operation instanceof AffiliatePayoutOperation) {
@@ -167,11 +173,29 @@ final readonly class ReverseStripePayout implements PayoutReversal
                     return false;
                 }
 
-                if ($transition === null) {
-                    throw new PayoutCompletionBlockedException('Prepared payout reversal evidence is missing.');
+                if ($completionBlocked || $transition === null) {
+                    if (! $operation->forceFill([
+                        'last_error_code' => 'REVERSAL_SETTLEMENT_UNVERIFIED',
+                        'lease_expires_at' => null,
+                    ])->save()) {
+                        throw new LogicException('Payout reversal outcome write was cancelled.');
+                    }
+
+                    return false;
                 }
 
-                $transition();
+                try {
+                    $transition();
+                } catch (PayoutCompletionBlockedException) {
+                    if (! $operation->refresh()->forceFill([
+                        'last_error_code' => 'REVERSAL_SETTLEMENT_UNVERIFIED',
+                        'lease_expires_at' => null,
+                    ])->save()) {
+                        throw new LogicException('Payout reversal outcome write was cancelled.');
+                    }
+
+                    return false;
+                }
 
                 if (! $operation->refresh()->forceFill([
                     'status' => 'reversed',

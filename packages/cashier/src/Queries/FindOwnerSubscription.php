@@ -10,6 +10,7 @@ use AIArmada\CashierChip\Billing\Cashier as CashierChip;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
+use Laravel\Cashier\Cashier as StripeCashier;
 use Laravel\Cashier\Subscription;
 use Throwable;
 
@@ -70,7 +71,14 @@ final class FindOwnerSubscription
     {
         try {
             if ($gateway === 'stripe' && class_exists(Subscription::class)) {
-                return OwnerScopedQuery::apply(Subscription::query())
+                $modelClass = StripeCashier::$subscriptionModel;
+
+                if (! class_exists($modelClass) || ! is_subclass_of($modelClass, Model::class)) {
+                    return collect();
+                }
+
+                /** @var class-string<Model> $modelClass */
+                return OwnerScopedQuery::apply($modelClass::query())
                     ->with('items')
                     ->whereKey($ids)
                     ->get();

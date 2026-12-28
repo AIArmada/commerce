@@ -14,6 +14,7 @@ use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 final class PurchaseIdempotencyLedger
 {
@@ -149,14 +150,62 @@ final class PurchaseIdempotencyLedger
             }
 
             $stubMetadata = $stub->getAttribute('metadata');
-            $metadata = is_array($stubMetadata) ? $stubMetadata : [];
+            $stubMetadata = is_array($stubMetadata) ? $stubMetadata : [];
+            $responseMetadata = $purchase->purchase->metadata;
+            $responseMetadata = is_array($responseMetadata) ? $responseMetadata : [];
+            unset($responseMetadata[self::METADATA_KEY]);
+            $metadata = array_merge($responseMetadata, $stubMetadata);
             $metadata[self::METADATA_KEY] = $entry;
 
             $stub->forceFill([
                 'id' => $purchase->id,
-                'metadata' => $metadata,
-                'status' => $this->terminalStatus($stub->getAttribute('status'), $purchase->status),
+                'type' => $purchase->type,
+                'created_on' => $purchase->created_on,
                 'updated_on' => $purchase->updated_on,
+                'client' => $purchase->client->toArray(),
+                'purchase' => $purchase->purchase->toArray(),
+                'brand_id' => $purchase->brand_id,
+                'company_id' => $purchase->company_id,
+                'user_id' => $purchase->user_id,
+                'billing_template_id' => $purchase->billing_template_id,
+                'client_id' => is_string($purchase->client_id) && Str::isUuid($purchase->client_id) ? $purchase->client_id : null,
+                'payment' => $purchase->payment?->toArray(),
+                'issuer_details' => $purchase->issuer_details->toArray(),
+                'transaction_data' => $purchase->transaction_data->toArray(),
+                'status' => $this->terminalStatus($stub->getAttribute('status'), $purchase->status),
+                'status_history' => $purchase->status_history,
+                'viewed_on' => $purchase->viewed_on,
+                'send_receipt' => $purchase->send_receipt,
+                'is_test' => $purchase->is_test,
+                'is_recurring_token' => $purchase->is_recurring_token,
+                'recurring_token' => $purchase->recurring_token,
+                'skip_capture' => $purchase->skip_capture,
+                'force_recurring' => $purchase->force_recurring,
+                'marked_as_paid' => $purchase->marked_as_paid,
+                'total_minor' => $purchase->getAmountInCents(),
+                'payment_method' => $purchase->transaction_data->payment_method,
+                'reference_generated' => $purchase->reference_generated,
+                'reference' => $purchase->reference,
+                'notes' => $purchase->notes ?? $purchase->purchase->notes,
+                'issued' => $purchase->issued,
+                'due' => $purchase->due,
+                'order_id' => $purchase->order_id,
+                'refund_availability' => $purchase->refund_availability,
+                'refundable_amount' => $purchase->getRefundableAmountInCents(),
+                'currency_conversion' => $purchase->currency_conversion?->toArray(),
+                'payment_method_whitelist' => $purchase->payment_method_whitelist !== [] ? $purchase->payment_method_whitelist : null,
+                'success_redirect' => $purchase->success_redirect,
+                'failure_redirect' => $purchase->failure_redirect,
+                'cancel_redirect' => $purchase->cancel_redirect,
+                'success_callback' => $purchase->success_callback,
+                'invoice_url' => $purchase->invoice_url,
+                'checkout_url' => $purchase->checkout_url,
+                'direct_post_url' => $purchase->direct_post_url,
+                'creator_agent' => $purchase->creator_agent,
+                'platform' => $purchase->platform,
+                'product' => $purchase->product,
+                'created_from_ip' => $purchase->created_from_ip,
+                'metadata' => $metadata,
             ]);
 
             Purchase::withoutEvents(function () use ($stub): void {

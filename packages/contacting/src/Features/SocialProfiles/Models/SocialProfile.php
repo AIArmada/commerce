@@ -177,7 +177,11 @@ final class SocialProfile extends Model
 
             $profile->normalizeForSave();
             $profile->guardAllowedPlatform();
-            $profile->guardSocialableOwner();
+
+            if (! $profile->exists || $profile->isDirty(['socialable_type', 'socialable_id'])) {
+                $profile->guardSocialableOwner();
+            }
+
             $profile->syncVerificationState();
         });
     }
@@ -204,11 +208,12 @@ final class SocialProfile extends Model
     {
         $handleWasExplicitlyChanged = $this->exists && $this->isDirty('handle');
         $urlWasExplicitlyChanged = $this->exists && $this->isDirty('url');
+        $handleOrPlatformChanged = $this->exists && $this->isDirty(['handle', 'platform']);
 
         $normalized = app(SocialProfileNormalizer::class)->normalize(
             $this->platform,
             $this->handle,
-            $this->url,
+            ! $urlWasExplicitlyChanged && $handleOrPlatformChanged ? null : $this->url,
         );
 
         if (! $handleWasExplicitlyChanged
@@ -217,7 +222,7 @@ final class SocialProfile extends Model
         }
 
         if (! $urlWasExplicitlyChanged
-            && (! $this->exists || $this->isDirty('handle') || $this->url === null)) {
+            && (! $this->exists || $this->isDirty(['handle', 'platform']) || $this->url === null)) {
             $this->url = $normalized['normalized_url'];
         }
 

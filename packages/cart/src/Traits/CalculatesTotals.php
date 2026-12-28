@@ -6,7 +6,6 @@ namespace AIArmada\Cart\Traits;
 
 use AIArmada\Cart\Models\CartItem;
 use AIArmada\Cart\Runtime\Conditions\Pipeline\ConditionPipelineResult;
-use AIArmada\Cart\Support\CartMoney;
 use Akaunting\Money\Currency;
 use Akaunting\Money\Money;
 
@@ -45,16 +44,11 @@ trait CalculatesTotals
     }
 
     /**
-     * Get savings (subtotal without conditions - total) - returns Money object for chaining
+     * Get savings (sum of discount condition impacts) - returns Money object for chaining
      */
     public function savings(): Money
     {
-        $withoutConditions = $this->getSubtotalWithoutConditions();
-        $withConditions = $this->getTotal();
-
-        $savings = $withoutConditions->subtract($withConditions);
-
-        return $savings->isNegative() || $savings->isZero() ? $this->moneyFromMinor(0) : $savings;
+        return $this->moneyFromMinor($this->getPricingResult()->discountTotal());
     }
 
     /**
@@ -168,7 +162,7 @@ trait CalculatesTotals
     {
         return new Money(
             $amount,
-            new Currency(CartMoney::currency()),
+            new Currency($this->currency()),
             false,
         );
     }

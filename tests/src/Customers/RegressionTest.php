@@ -29,6 +29,7 @@ use AIArmada\Customers\Features\Segmentation\Models\Segment;
 use AIArmada\Customers\Features\Segmentation\Services\SegmentationService;
 use AIArmada\Customers\Models\Customer;
 use AIArmada\Persons\Models\Person;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -556,7 +557,41 @@ describe('owner-safe address attach and merge', function (): void {
             $customer,
             $foreignAddress,
             'shipping',
-        )))->toThrow(InvalidArgumentException::class, 'same owner context');
+        )))->toThrow(AuthorizationException::class);
+    });
+
+    it('rejects default address changes for foreign-owner records loaded out of scope', function (): void {
+        config([
+            'customers.owner.enabled' => true,
+            'customers.owner.include_global' => false,
+            'addressing.owner.enabled' => true,
+            'addressing.owner.include_global' => false,
+        ]);
+
+        $ownerA = CustomersTestOwner::query()->create(['name' => 'Owner A']);
+        $ownerB = CustomersTestOwner::query()->create(['name' => 'Owner B']);
+
+        $customer = OwnerContext::withOwner($ownerB, fn (): Customer => Customer::query()->create([
+            'first_name' => 'Foreign',
+            'last_name' => 'Customer',
+            'status' => CustomerStatus::Active,
+        ]));
+        $address = OwnerContext::withOwner($ownerB, fn (): Address => Address::query()->create([
+            'line1' => '1 Foreign Street',
+            'city' => 'Kuala Lumpur',
+            'postcode' => '50000',
+            'country_code' => 'MY',
+        ]));
+        OwnerContext::withOwner($ownerB, fn () => $customer->attachAddress($address, type: 'billing'));
+
+        $staleCustomer = Customer::withoutOwnerScope()->findOrFail($customer->getKey());
+        $staleAddress = Address::withoutOwnerScope()->findOrFail($address->getKey());
+
+        expect(fn (): mixed => OwnerContext::withOwner($ownerA, fn (): mixed => app(SetDefaultCustomerAddress::class)->execute(
+            $staleCustomer,
+            $staleAddress,
+            'billing',
+        )))->toThrow(AuthorizationException::class);
     });
 
     it('preserves group pivot role and joined_at when merging', function (): void {

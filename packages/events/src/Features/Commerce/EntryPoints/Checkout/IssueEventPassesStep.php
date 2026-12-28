@@ -92,7 +92,7 @@ final class IssueEventPassesStep extends AbstractCheckoutStep
 
                 $stepData['pass_ids'] = array_values(array_unique([
                     ...$this->stringList($stepData['pass_ids']),
-                    ...$passIds,
+                    ...$newPassIds,
                 ]));
 
                 CheckoutSessionStore::setStepData($session, $this->getIdentifier(), $stepData);
@@ -102,9 +102,13 @@ final class IssueEventPassesStep extends AbstractCheckoutStep
                     $this->stringList($stepData['delivered_pass_ids']),
                 ));
 
-                if ($pendingDelivery !== []) {
-                    $this->ticketing->deliverPasses($pendingDelivery);
+                $manualDelivery = array_values(array_diff($pendingDelivery, $newPassIds));
 
+                if ($manualDelivery !== []) {
+                    $this->ticketing->deliverPasses($manualDelivery);
+                }
+
+                if ($pendingDelivery !== []) {
                     $stepData['delivered_pass_ids'] = array_values(array_unique([
                         ...$this->stringList($stepData['delivered_pass_ids']),
                         ...$pendingDelivery,

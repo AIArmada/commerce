@@ -45,15 +45,16 @@ final class EvaluateSignalAlertsForEvent implements OwnerScopedJob, ShouldQueue
 
     protected function performJob(): void
     {
-        $propertyId = $this->trackedPropertyId ?? app(EventPropertyLookup::class)->propertyId($this->signalEventId);
-
-        if ($propertyId === null) {
-            return;
-        }
-
+        $propertyId = null;
         $evaluatedGeneration = null;
 
         try {
+            $propertyId = $this->trackedPropertyId ?? app(EventPropertyLookup::class)->propertyId($this->signalEventId);
+
+            if ($propertyId === null) {
+                return;
+            }
+
             for ($pass = 0; $pass < 3; $pass++) {
                 $targetGeneration = AlertEvaluationGate::current($this->ownerType, $this->ownerId, $propertyId);
                 app(EvaluateAlertRules::class)->handle($propertyId);
@@ -64,7 +65,9 @@ final class EvaluateSignalAlertsForEvent implements OwnerScopedJob, ShouldQueue
                 }
             }
         } catch (Throwable $exception) {
-            AlertEvaluationGate::release($this->ownerType, $this->ownerId, $propertyId, $this->dispatchToken);
+            if ($propertyId === null) {
+                throw $exception;
+            }
 
             throw new RuntimeException(
                 sprintf(
@@ -77,9 +80,11 @@ final class EvaluateSignalAlertsForEvent implements OwnerScopedJob, ShouldQueue
                 ),
                 previous: $exception,
             );
+        } finally {
+            if ($propertyId !== null) {
+                AlertEvaluationGate::release($this->ownerType, $this->ownerId, $propertyId, $this->dispatchToken);
+            }
         }
-
-        AlertEvaluationGate::release($this->ownerType, $this->ownerId, $propertyId, $this->dispatchToken);
 
         if (AlertEvaluationGate::current($this->ownerType, $this->ownerId, $propertyId) <= (int) $evaluatedGeneration) {
             return;

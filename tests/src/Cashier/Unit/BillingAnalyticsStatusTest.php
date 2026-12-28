@@ -23,10 +23,10 @@ beforeEach(function (): void {
     ]);
 
     Schema::create('subscriptions', function (Blueprint $table): void {
-        $table->string('id')->primary();
+        $table->id();
         $table->unsignedBigInteger('user_id');
         $table->string('type');
-        $table->string('stripe_id')->nullable();
+        $table->string('stripe_id')->unique();
         $table->string('stripe_status');
         $table->string('stripe_price')->nullable();
         $table->integer('quantity')->nullable();
@@ -36,13 +36,12 @@ beforeEach(function (): void {
     });
 
     Schema::create('subscription_items', function (Blueprint $table): void {
-        $table->string('id')->primary();
-        $table->string('subscription_id');
-        $table->string('stripe_id')->nullable();
-        $table->string('stripe_product')->nullable();
-        $table->string('stripe_price')->nullable();
+        $table->id();
+        $table->unsignedBigInteger('subscription_id');
+        $table->string('stripe_id')->unique();
+        $table->string('stripe_product');
+        $table->string('stripe_price');
         $table->integer('quantity')->nullable();
-        $table->integer('unit_amount')->nullable();
         $table->timestamps();
     });
 });
@@ -50,7 +49,6 @@ beforeEach(function (): void {
 function billingAnalyticsSubscription(string $id, string $status, array $overrides = []): Subscription
 {
     return Subscription::query()->create(array_merge([
-        'id' => $id,
         'user_id' => 1,
         'type' => 'default',
         'stripe_id' => 'sub_' . $id,

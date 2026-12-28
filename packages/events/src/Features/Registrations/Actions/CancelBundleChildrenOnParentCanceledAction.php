@@ -7,6 +7,8 @@ namespace AIArmada\Events\Features\Registrations\Actions;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Contracts\RegistrationServiceInterface;
 use AIArmada\Events\Features\Registrations\Models\EventRegistration;
+use AIArmada\Events\Features\Registrations\States\RegistrationStatus\Cancelled;
+use AIArmada\Events\Features\Registrations\States\RegistrationStatus\RegistrationStatus as RegistrationStatusState;
 use AIArmada\Events\Platform\EventOwnerResolver;
 
 final class CancelBundleChildrenOnParentCanceledAction
@@ -27,8 +29,15 @@ final class CancelBundleChildrenOnParentCanceledAction
         $children = EventRegistration::query()
             ->where('parent_registration_id', $registrationId)
             ->whereNotIn('status', ['cancelled', 'refunded'])
-            ->pluck('id')
-            ->map(static fn (mixed $id): string => (string) $id)
+            ->get(['id', 'status'])
+            ->filter(static function (EventRegistration $child): bool {
+                $status = $child->getAttribute('status');
+
+                return $status instanceof RegistrationStatusState
+                    && $status->canTransitionTo(Cancelled::class);
+            })
+            ->map(static fn (EventRegistration $child): string => (string) $child->getKey())
+            ->values()
             ->all();
 
         if ($children === []) {

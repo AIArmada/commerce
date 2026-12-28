@@ -59,6 +59,25 @@ test('rejects duplicate slugs', function (): void {
     ]);
 })->throws(ValidationException::class);
 
+test('rejects non-ascii slugs', function (): void {
+    expect(fn () => CreateLink::run([
+        'name' => 'Cafe',
+        'slug' => 'café',
+        'destination_url' => 'https://merchant.example/cafe',
+    ]))->toThrow(ValidationException::class);
+});
+
+test('trims and normalizes allowed hosts', function (): void {
+    config()->set('links.features.security.allowed_hosts', ['merchant.example', ' Partner.Example ']);
+
+    $link = CreateLink::run([
+        'name' => 'Padded host',
+        'destination_url' => 'https://partner.example/ok',
+    ]);
+
+    expect($link->destination_url)->toBe('https://partner.example/ok');
+});
+
 test('rejects reserved slugs', function (): void {
     CreateLink::run([
         'name' => 'Admin',

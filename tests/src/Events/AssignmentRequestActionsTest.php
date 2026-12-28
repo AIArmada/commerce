@@ -61,7 +61,7 @@ test('assignment requests can be submitted only once while pending', function ()
 test('assignment requests can be approved and rejected with timestamps', function (): void {
     $manageable = makeEventOrganizer('workflow');
     $requestor = makeCustomer('requestor-workflow');
-    $reviewer = makeCustomer('reviewer-workflow');
+    $reviewer = $manageable->getRelationValue('owner');
 
     $submitAction = new SubmitAssignmentRequestAction;
     $approveAction = new ApproveAssignmentRequestAction;
@@ -108,7 +108,7 @@ test('approved assignments sync their configured role to the resolved authz scop
 
     $manageable = makeEventOrganizer('authz-sync');
     $requestor = makeCustomer('requestor-authz-sync');
-    $reviewer = makeCustomer('reviewer-authz-sync');
+    $reviewer = $manageable->getRelationValue('owner');
     $scopeId = AuthzScopeResolver::resolveId($manageable);
 
     expect($scopeId)->not->toBeNull();

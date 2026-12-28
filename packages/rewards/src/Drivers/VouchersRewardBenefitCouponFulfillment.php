@@ -188,6 +188,10 @@ final class VouchersRewardBenefitCouponFulfillment implements RewardBenefitCoupo
     {
         $this->assertOutsideTransaction('Coupon revocation');
 
+        if (! \interface_exists('AIArmada\\Vouchers\\Features\\Lifecycle\\Api\\VoucherRevocation')) {
+            throw new InvalidArgumentException('The vouchers package public API is unavailable.');
+        }
+
         if (! \class_exists('AIArmada\\Vouchers\\Features\\Lifecycle\\Models\\Voucher')) {
             throw new InvalidArgumentException('The vouchers package models are unavailable.');
         }

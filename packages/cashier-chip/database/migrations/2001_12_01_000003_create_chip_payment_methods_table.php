@@ -14,10 +14,20 @@ return new class extends Migration
         $tablePrefix = $databaseConfig['table_prefix'] ?? 'cashier_chip_';
         $tables = $databaseConfig['tables'] ?? [];
         $tableName = $tables['payment_methods'] ?? $tablePrefix . 'payment_methods';
-        Schema::create($tableName, function (Blueprint $table) use ($tableName): void {
+        $morphKeyType = (string) config('commerce-support.database.morph_key_type', 'uuid');
+
+        Schema::create($tableName, function (Blueprint $table) use ($tableName, $morphKeyType): void {
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
-            $table->uuidMorphs('billable');
+
+            if ($morphKeyType === 'ulid') {
+                $table->ulidMorphs('billable');
+            } elseif ($morphKeyType === 'uuid') {
+                $table->uuidMorphs('billable');
+            } else {
+                $table->numericMorphs('billable');
+            }
+
             $table->text('recurring_token');
             $table->string('type')->nullable();
             $table->string('brand')->nullable();

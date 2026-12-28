@@ -6,6 +6,7 @@ namespace AIArmada\Organizations\Actions;
 
 use AIArmada\CommerceSupport\Authorization\PermissionKey;
 use AIArmada\Organizations\Authorization\OrganizationAuthorization;
+use AIArmada\Organizations\Authorization\OrganizationVisibilityTransitionAuthorizer;
 use AIArmada\Organizations\Enums\OrganizationStatus;
 use AIArmada\Organizations\Enums\OrganizationVisibility;
 use AIArmada\Organizations\Extensions\OrganizationLifecycleHook;
@@ -21,6 +22,7 @@ final class RestoreOrganizationAction
 
     public function __construct(
         private readonly OrganizationAuthorization $authorization,
+        private readonly OrganizationVisibilityTransitionAuthorizer $visibilityAuthorization,
         private readonly OrganizationLifecycleHook $lifecycleHook,
     ) {}
 
@@ -32,6 +34,11 @@ final class RestoreOrganizationAction
             $this->authorization->authorize($actor, $organization, PermissionKey::forModel(Organization::class, 'changeStatus'));
 
             $from = $organization->status;
+            $becomesPrivate = $from !== OrganizationStatus::Active && $organization->visibility === OrganizationVisibility::Public;
+
+            if ($becomesPrivate) {
+                $this->visibilityAuthorization->authorize($actor, $organization, OrganizationVisibility::Private);
+            }
 
             if ($from !== OrganizationStatus::Active) {
                 $organization->transitionToStatus(
@@ -39,7 +46,7 @@ final class RestoreOrganizationAction
                     CarbonImmutable::now(),
                 );
 
-                if ($organization->visibility === OrganizationVisibility::Public) {
+                if ($becomesPrivate) {
                     $organization->transitionToVisibility(
                         OrganizationVisibility::Private,
                         CarbonImmutable::now(),

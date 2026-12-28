@@ -144,7 +144,9 @@ final readonly class ManageFollowsAction
     {
         $this->assertModels($actor, $subject, Followable::class);
 
-        return (new Follow)->getConnection()->transaction(function () use ($actor, $subject): ?RemovedInteractionData {
+        $connection = (new Follow)->getConnection();
+
+        return $connection->transaction(function () use ($connection, $actor, $subject): ?RemovedInteractionData {
             $actorIdentity = EngagementModelGuard::identity($actor, 'actor');
             $subjectIdentity = EngagementModelGuard::identity($subject, 'subject');
             $follow = Follow::query()->forOwner()
@@ -167,7 +169,7 @@ final readonly class ManageFollowsAction
                 }
 
                 if ($wasActive) {
-                    event(new FollowRemoved(
+                    $event = new FollowRemoved(
                         $follow->id,
                         $follow->follower_type,
                         $follow->follower_id,
@@ -175,7 +177,11 @@ final readonly class ManageFollowsAction
                         $follow->followable_id,
                         $follow->owner_type,
                         $follow->owner_id,
-                    ));
+                    );
+
+                    $connection->afterCommit(static function () use ($event): void {
+                        event($event);
+                    });
                 }
 
                 return new RemovedInteractionData((string) $follow->getKey(), $wasActive);
@@ -259,12 +265,31 @@ final readonly class ManageFollowsAction
     {
         EngagementModelGuard::assertWritableIdentity($actor, 'actor');
 
+        $connection = (new Follow)->getConnection();
+
         Follow::query()->forOwner()->forFollower($actor)
             ->whereIn('followable_type', $selection->followableTypes)
             ->lockForUpdate()
-            ->eachById(static function (Follow $record): void {
+            ->eachById(static function (Follow $record) use ($connection): void {
+                $wasActive = $record->status === FollowStatus::Active;
+                $event = new FollowRemoved(
+                    $record->id,
+                    $record->follower_type,
+                    $record->follower_id,
+                    $record->followable_type,
+                    $record->followable_id,
+                    $record->owner_type,
+                    $record->owner_id,
+                );
+
                 if ($record->delete() !== true) {
                     throw new RuntimeException('Interaction deletion failed.');
+                }
+
+                if ($wasActive) {
+                    $connection->afterCommit(static function () use ($event): void {
+                        event($event);
+                    });
                 }
             });
     }

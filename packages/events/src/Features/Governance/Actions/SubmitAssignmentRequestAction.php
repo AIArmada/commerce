@@ -7,7 +7,6 @@ namespace AIArmada\Events\Features\Governance\Actions;
 use AIArmada\Events\Data\AssignmentRequestStatus;
 use AIArmada\Events\Features\Governance\Models\EventManagementAssignmentRequest;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 final class SubmitAssignmentRequestAction
@@ -18,7 +17,7 @@ final class SubmitAssignmentRequestAction
         string $justification,
         ?string $requestedRole = null,
     ): EventManagementAssignmentRequest {
-        return DB::transaction(function () use ($manageable, $requestor, $justification, $requestedRole): EventManagementAssignmentRequest {
+        return (new EventManagementAssignmentRequest)->getConnection()->transaction(function () use ($manageable, $requestor, $justification, $requestedRole): EventManagementAssignmentRequest {
             $manageable::query()
                 ->whereKey($manageable->getKey())
                 ->lockForUpdate()

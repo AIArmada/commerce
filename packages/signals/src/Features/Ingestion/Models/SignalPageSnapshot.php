@@ -7,6 +7,7 @@ namespace AIArmada\Signals\Features\Ingestion\Models;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Signals\Features\Ingestion\Api\PageSnapshotStatus;
+use AIArmada\Signals\Features\Ingestion\Support\SignalOwnershipGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -301,5 +302,12 @@ final class SignalPageSnapshot extends Model
     public function isExpired(?CarbonImmutable $now = null): bool
     {
         return $this->expires_at === null || $this->expires_at->lessThanOrEqualTo($now ?? CarbonImmutable::now());
+    }
+
+    protected static function booted(): void
+    {
+        static::saving(function (SignalPageSnapshot $snapshot): void {
+            SignalOwnershipGuard::assertPageSnapshotWrite($snapshot);
+        });
     }
 }

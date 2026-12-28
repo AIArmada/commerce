@@ -435,23 +435,27 @@ final class CohortQuery implements CohortApi
         }
 
         $conversionsTable = $this->conversionTable();
-
-        $query = $this->connection()->table($conversionsTable)
-            ->whereIn('affiliate_id', $affiliateIds)
-            ->select('affiliate_id')
-            ->selectRaw('COUNT(CASE WHEN parent_conversion_id IS NULL THEN 1 END) as count, COALESCE(SUM(COALESCE(value_minor, 0)), 0) as revenue, COALESCE(SUM(commission_minor), 0) as commissions')
-            ->groupBy('affiliate_id');
-
-        $this->applyConversionsOwnerScope($query, $conversionsTable);
-
         $totals = [];
 
-        foreach ($query->get() as $row) {
-            $totals[(string) $row->affiliate_id] = [
-                'count' => (int) ($row->count ?? 0),
-                'revenue' => (int) ($row->revenue ?? 0),
-                'commissions' => (int) ($row->commissions ?? 0),
-            ];
+        foreach (array_chunk($affiliateIds, 500) as $ids) {
+            $query = $this->connection()->table($conversionsTable)
+                ->whereIn('affiliate_id', $ids)
+                ->select('affiliate_id')
+                ->selectRaw('COUNT(CASE WHEN parent_conversion_id IS NULL THEN 1 END) as count, COALESCE(SUM(COALESCE(value_minor, 0)), 0) as revenue, COALESCE(SUM(commission_minor), 0) as commissions')
+                ->groupBy('affiliate_id');
+
+            $this->applyConversionsOwnerScope($query, $conversionsTable);
+
+            foreach ($query->get() as $row) {
+                $affiliateId = (string) $row->affiliate_id;
+                $previous = $totals[$affiliateId] ?? ['count' => 0, 'revenue' => 0, 'commissions' => 0];
+
+                $totals[$affiliateId] = [
+                    'count' => $previous['count'] + (int) ($row->count ?? 0),
+                    'revenue' => $previous['revenue'] + (int) ($row->revenue ?? 0),
+                    'commissions' => $previous['commissions'] + (int) ($row->commissions ?? 0),
+                ];
+            }
         }
 
         return $totals;
@@ -477,35 +481,38 @@ final class CohortQuery implements CohortApi
 
         $rangeStart = $cohortDate->copy()->startOfMonth();
         $rangeEnd = $cohortDate->copy()->addMonths($maxMonth - 1)->endOfMonth();
-
-        $query = $this->connection()->table($conversionsTable)
-            ->whereIn('affiliate_id', $affiliateIds)
-            ->whereBetween('occurred_at', [$rangeStart, $rangeEnd])
-            ->selectRaw("{$monthExpression} as month_key")
-            ->selectRaw('COUNT(CASE WHEN parent_conversion_id IS NULL THEN 1 END) as count, COALESCE(SUM(COALESCE(value_minor, 0)), 0) as revenue, COALESCE(SUM(commission_minor), 0) as commissions')
-            ->groupBy('month_key');
-
-        $this->applyConversionsOwnerScope($query, $conversionsTable);
-
         $aggregates = [];
 
-        foreach ($query->get() as $row) {
-            if (! isset($row->month_key) || ! is_string($row->month_key)) {
-                continue;
+        foreach (array_chunk($affiliateIds, 500) as $ids) {
+            $query = $this->connection()->table($conversionsTable)
+                ->whereIn('affiliate_id', $ids)
+                ->whereBetween('occurred_at', [$rangeStart, $rangeEnd])
+                ->selectRaw("{$monthExpression} as month_key")
+                ->selectRaw('COUNT(CASE WHEN parent_conversion_id IS NULL THEN 1 END) as count, COALESCE(SUM(COALESCE(value_minor, 0)), 0) as revenue, COALESCE(SUM(commission_minor), 0) as commissions')
+                ->groupBy('month_key');
+
+            $this->applyConversionsOwnerScope($query, $conversionsTable);
+
+            foreach ($query->get() as $row) {
+                if (! isset($row->month_key) || ! is_string($row->month_key)) {
+                    continue;
+                }
+
+                $rowMonth = CarbonImmutable::parse($row->month_key . '-01');
+                $index = ($rowMonth->year - $cohortDate->year) * 12 + ($rowMonth->month - $cohortDate->month);
+
+                if ($index < 0 || $index >= $maxMonth) {
+                    continue;
+                }
+
+                $previous = $aggregates[$index] ?? ['count' => 0, 'revenue' => 0, 'commissions' => 0];
+
+                $aggregates[$index] = [
+                    'count' => $previous['count'] + (int) ($row->count ?? 0),
+                    'revenue' => $previous['revenue'] + (int) ($row->revenue ?? 0),
+                    'commissions' => $previous['commissions'] + (int) ($row->commissions ?? 0),
+                ];
             }
-
-            $rowMonth = CarbonImmutable::parse($row->month_key . '-01');
-            $index = ($rowMonth->year - $cohortDate->year) * 12 + ($rowMonth->month - $cohortDate->month);
-
-            if ($index < 0 || $index >= $maxMonth) {
-                continue;
-            }
-
-            $aggregates[$index] = [
-                'count' => (int) ($row->count ?? 0),
-                'revenue' => (int) ($row->revenue ?? 0),
-                'commissions' => (int) ($row->commissions ?? 0),
-            ];
         }
 
         return $aggregates;

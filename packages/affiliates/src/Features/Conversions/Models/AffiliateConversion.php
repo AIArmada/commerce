@@ -114,6 +114,8 @@ use Spatie\ModelStates\HasStates;
  */
 class AffiliateConversion extends Model
 {
+    public bool $skipAutoApproval = false;
+
     use HasOwner {
         scopeForOwner as baseScopeForOwner;
     }
@@ -271,10 +273,8 @@ class AffiliateConversion extends Model
     /** @return Builder<self> */
     public function dependentUplines(): Builder
     {
-        return self::query()->withoutOwnerScope()
+        $query = self::query()->withoutOwnerScope()
             ->where('channel', 'upline')
-            ->whereNotNull('program_policy_version_id')
-            ->where('program_policy_version_id', $this->program_policy_version_id)
             ->where('affiliate_program_id', $this->affiliate_program_id)
             ->where('metadata->base_conversion', (string) $this->getKey())
             ->where('owner_type', $this->owner_type)
@@ -282,11 +282,19 @@ class AffiliateConversion extends Model
             ->where('payer_reference', $this->payer_reference)
             ->where('commission_currency', $this->commission_currency)
             ->whereNull('parent_conversion_id');
+
+        if ($this->program_policy_version_id === null) {
+            $query->whereNull('program_policy_version_id');
+        } else {
+            $query->where('program_policy_version_id', $this->program_policy_version_id);
+        }
+
+        return $query;
     }
 
     public function assertNoOpenDependentPayouts(): void
     {
-        if ($this->program_policy_version_id === null || $this->channel === 'upline') {
+        if ($this->channel === 'upline') {
             return;
         }
 
@@ -459,7 +467,7 @@ class AffiliateConversion extends Model
         });
 
         static::saving(function (self $conversion): void {
-            if (! $conversion->exists && $conversion->conversion_type !== 'adjustment' && config('affiliates.commissions.auto_approve', false)
+            if (! $conversion->exists && ! $conversion->skipAutoApproval && $conversion->conversion_type !== 'adjustment' && config('affiliates.commissions.auto_approve', false)
                 && $conversion->status->equals(PendingConversion::class)
                 && app(ConversionPolicyGate::class)
                     ->approvalBlockReason($conversion, CarbonImmutable::now()) === null) {

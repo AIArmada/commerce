@@ -252,8 +252,12 @@ final class CartCheckoutBuilder
 
         $checkoutBuilder = $this->gateway->checkout($this->customer);
 
-        foreach ($this->cart->getItems() as $item) {
-            $this->addItemToCheckout($checkoutBuilder, $item);
+        if ($checkoutBuilder instanceof DynamicCheckoutBuilderContract) {
+            $this->addDynamicItemsToCheckout($checkoutBuilder);
+        } else {
+            foreach ($this->cart->getItems() as $item) {
+                $this->addItemToCheckout($checkoutBuilder, $item);
+            }
         }
 
         if ($this->successUrl) {
@@ -268,13 +272,69 @@ final class CartCheckoutBuilder
 
         $metadata = array_merge($this->metadata, [
             CartPaymentMetadata::cartIdKey() => $this->cart->getId(),
-            'cart_total' => $this->cart->total(),
+            'cart_total' => (int) $this->cart->getCheckoutTotal()->getAmount(),
             'cart_items_count' => $this->cart->count(),
         ]);
 
         $checkoutBuilder->metadata($metadata);
 
         return $checkoutBuilder->create();
+    }
+
+    private function addDynamicItemsToCheckout(DynamicCheckoutBuilderContract $builder): void
+    {
+        $lineTotal = 0;
+
+        foreach ($this->cart->getItems() as $item) {
+            $metadata = $item->getLineItemMetadata();
+            $priceId = $metadata['price_id'] ?? null;
+            $quantity = (int) $item->getLineItemQuantity();
+
+            if (is_string($priceId) && $priceId !== '') {
+                $builder->price($priceId, $quantity);
+                $lineTotal += (int) $item->getLineItemSubtotal()->getAmount();
+
+                continue;
+            }
+
+            $unitAmount = (int) $item->getLineItemPrice()->getAmount();
+            $builder->product($item->getLineItemName(), $unitAmount, $quantity);
+            $lineTotal += $unitAmount * $quantity;
+        }
+
+        $delta = (int) $this->cart->getCheckoutTotal()->getAmount() - $lineTotal;
+
+        if ($delta < 0) {
+            $builder->discount(-$delta);
+
+            return;
+        }
+
+        if ($delta === 0) {
+            return;
+        }
+
+        $remaining = $delta;
+        $pricing = $this->cart->getPricingResult();
+        $shipping = max(0, $pricing->shippingTotal());
+
+        if ($shipping > 0) {
+            $amount = min($shipping, $remaining);
+            $builder->product('Shipping', $amount, 1);
+            $remaining -= $amount;
+        }
+
+        $tax = max(0, $pricing->taxTotal()) + max(0, (int) $this->cart->getCheckoutAttributeTax()->getAmount());
+
+        if ($remaining > 0 && $tax > 0) {
+            $amount = min($tax, $remaining);
+            $builder->product('Tax', $amount, 1);
+            $remaining -= $amount;
+        }
+
+        if ($remaining > 0) {
+            $builder->product('Adjustments', $remaining, 1);
+        }
     }
 
     /**
@@ -290,18 +350,6 @@ final class CartCheckoutBuilder
 
         if (is_string($priceId) && $priceId !== '') {
             $builder->price($priceId, $quantity);
-
-            return;
-        }
-
-        // For gateways with dynamic pricing (like CHIP) the real unit
-        // amount travels with the item name so the purchase never posts 0.
-        if ($builder instanceof DynamicCheckoutBuilderContract) {
-            $builder->product(
-                $item->getLineItemName(),
-                (int) $item->getLineItemPrice()->getAmount(),
-                $quantity,
-            );
 
             return;
         }

@@ -8,6 +8,7 @@ use AIArmada\Chip\Features\WebhookDelivery\Actions\CleanWebhooks;
 use AIArmada\Chip\Features\WebhookDelivery\Support\WebhookOwnerBatchRunner;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 final class CleanWebhooksCommand extends Command
@@ -32,9 +33,20 @@ final class CleanWebhooksCommand extends Command
         $cutoffDate = CarbonImmutable::now()->subDays($days);
         $dryRun = (bool) $this->option('dry-run');
 
-        return $batchRunner->run(function (?Model $owner, ?int $_remainingLimit = null) use ($action, $cutoffDate, $status, $days, $dryRun): array {
-            return $this->handleForOwner($action, $cutoffDate, $status, $days, $dryRun, $owner);
-        })['failed'] > 0 ? self::FAILURE : self::SUCCESS;
+        return $batchRunner->run(
+            function (?Model $owner, ?int $_remainingLimit = null) use ($action, $cutoffDate, $status, $days, $dryRun): array {
+                return $this->handleForOwner($action, $cutoffDate, $status, $days, $dryRun, $owner);
+            },
+            0,
+            function (Builder $query) use ($cutoffDate, $status): void {
+                $query->where('created_at', '<', $cutoffDate)
+                    ->where('status', '!=', 'processing');
+
+                if ($status !== 'all') {
+                    $query->where('status', $status);
+                }
+            },
+        )['failed'] > 0 ? self::FAILURE : self::SUCCESS;
     }
 
     /**
