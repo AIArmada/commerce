@@ -36,6 +36,7 @@ return [
             'subscription_items' => 'cashier_chip_subscription_items',
             'payment_methods' => 'cashier_chip_payment_methods',
             'renewal_attempts' => 'cashier_chip_renewal_attempts',
+            'processed_purchases' => 'cashier_chip_processed_purchases',
         ],
     ],
 
@@ -102,6 +103,7 @@ After the `aiarmada/chip` and `aiarmada/cashier-chip` migrations run, these tabl
 - `cashier_chip_subscriptions` - Subscription records
 - `cashier_chip_subscription_items` - Subscription line items
 - `cashier_chip_renewal_attempts` - Claimed and completed renewal attempts
+- `cashier_chip_processed_purchases` - Durable purchase webhook idempotency markers
 
 Cashier CHIP stores CHIP-specific customer and payment-method state in its own package tables.
 Your billable model does **not** need `chip_id`, `default_pm_id`, `pm_type`, or `pm_last_four`

@@ -26,6 +26,7 @@ These keys control package-owned schema naming:
 | `database.tables.subscription_items` | Subscription items table name |
 | `database.tables.payment_methods` | Stored payment method table name |
 | `database.tables.renewal_attempts` | Renewal attempts table name |
+| `database.tables.processed_purchases` | Processed purchase idempotency marker table name |
 
 ## Defaults
 

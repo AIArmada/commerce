@@ -594,6 +594,27 @@ $ended = Subscription::ended()->get();
 | `lease_expires_at` | timestamp nullable | Claim lease expiry |
 | `completed_at` | timestamp nullable | Completion time |
 
+### cashier_chip_processed_purchases
+
+| Column | Type | Description |
+|--------|------|-------------|
+| `id` | uuid | Primary key |
+| `owner_type` | string nullable | Owner scope morph type when multitenancy is enabled |
+| `owner_id` | uuid nullable | Owner scope morph key when multitenancy is enabled |
+| `billable_type` | string | Morph type for the billable model |
+| `billable_id` | uuid | Morph key for the billable model |
+| `purchase_id` | string | CHIP purchase ID |
+| `event` | string | Webhook event marker (`payment_succeeded`, `payment_failed`) |
+| `amount_minor` | int | Purchase amount in minor currency units |
+| `processed_at` | timestamp nullable | Processing completion time |
+| `created_at` | timestamp | Creation time |
+| `updated_at` | timestamp | Last update time |
+
+The `(purchase_id, event)` pair is unique, preventing duplicate webhook side effects across
+retries and concurrent deliveries. The table backs the durable marker used by
+`SyncChipPurchaseStatus` for all CHIP purchases, including one-off payments, failed payments,
+checkout activation, and renewals.
+
 ### chip_customers
 
 | Column | Type | Description |
