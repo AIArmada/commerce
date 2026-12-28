@@ -10,6 +10,8 @@
   "exports": [
     "FeatureServiceProvider.php",
     "Models/Subscription.php",
-    "Models/SubscriptionItem.php"
+    "Models/SubscriptionItem.php",
+    "Models/RenewalAttempt.php",
+    "Actions/ProvisionCheckoutSubscription.php"
   ]
 }

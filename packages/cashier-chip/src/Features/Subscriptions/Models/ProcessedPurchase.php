@@ -14,7 +14,7 @@ use Illuminate\Support\Carbon;
 /**
  * @property string $id
  * @property string $billable_type
- * @property string $billable_id
+ * @property string|int $billable_id
  * @property string $purchase_id
  * @property string $event
  * @property int $amount_minor

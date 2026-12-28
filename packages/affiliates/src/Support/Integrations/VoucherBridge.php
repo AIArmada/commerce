@@ -6,6 +6,7 @@ namespace AIArmada\Affiliates\Support\Integrations;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
+use AIArmada\CommerceSupport\Support\OwnerScopeKey;
 
 final class VoucherBridge
 {
@@ -35,7 +36,12 @@ final class VoucherBridge
             return null;
         }
 
-        $value = $this->cached($code, function () use ($code): ?string {
+        $ownerKey = OwnerScopeConfigFactory::fromConfig('vouchers.owner')->enabled
+            ? OwnerScopeKey::forOwner(OwnerContext::resolve())
+            : 'unscoped';
+        $cacheKey = $code . '|' . $ownerKey;
+
+        $value = $this->cached($cacheKey, function () use ($code): ?string {
             $voucherResourceClass = 'AIArmada\\FilamentVouchers\\Resources\\VoucherResource';
             $voucherQuery = $voucherResourceClass::getEloquentQuery()->where('code', $code);
 
@@ -68,8 +74,11 @@ final class VoucherBridge
             }
 
             $value = $resolver();
-            $cache[$key] = $value;
-            request()->attributes->set($attributeKey, $cache);
+
+            if ($value !== null) {
+                $cache[$key] = $value;
+                request()->attributes->set($attributeKey, $cache);
+            }
 
             return $value;
         }
@@ -79,7 +88,10 @@ final class VoucherBridge
         }
 
         $value = $resolver();
-        $this->cache[$key] = $value;
+
+        if ($value !== null) {
+            $this->cache[$key] = $value;
+        }
 
         return $value;
     }

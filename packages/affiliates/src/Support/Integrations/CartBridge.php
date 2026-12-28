@@ -11,6 +11,7 @@ use AIArmada\Affiliates\Features\Conversions\Api\ConversionHistoryReader;
 use AIArmada\Cart\Cart;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
+use AIArmada\CommerceSupport\Support\OwnerScopeKey;
 
 final class CartBridge
 {
@@ -59,7 +60,10 @@ final class CartBridge
             return null;
         }
 
-        $cacheKey = $identifier . '|' . ($instance ?? '');
+        $ownerKey = OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled
+            ? OwnerScopeKey::forOwner(OwnerContext::resolve())
+            : 'unscoped';
+        $cacheKey = $identifier . '|' . ($instance ?? '') . '|' . $ownerKey;
 
         $url = $this->cached('urls', $cacheKey, function () use ($identifier, $instance, $cacheKey): ?string {
             if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
@@ -110,8 +114,11 @@ final class CartBridge
             }
 
             $value = $resolver();
-            $cache[$key] = $value;
-            request()->attributes->set($attributeKey, $cache);
+
+            if ($value !== null && $value !== false) {
+                $cache[$key] = $value;
+                request()->attributes->set($attributeKey, $cache);
+            }
 
             return $value;
         }
@@ -121,7 +128,10 @@ final class CartBridge
         }
 
         $value = $resolver();
-        $this->cache[$bucket][$key] = $value;
+
+        if ($value !== null && $value !== false) {
+            $this->cache[$bucket][$key] = $value;
+        }
 
         return $value;
     }

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\Affiliates\Features\Commissions\Support;
+namespace AIArmada\Affiliates\Support;
 
 use Brick\Math\BigInteger;
 use Brick\Math\RoundingMode;

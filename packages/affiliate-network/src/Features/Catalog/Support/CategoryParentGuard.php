@@ -34,7 +34,7 @@ final class CategoryParentGuard
                 throw ValidationException::withMessages(['parent_id' => 'The selected parent category is invalid.']);
             }
 
-            $this->assertAcyclic($parent, $category);
+            $this->assertAcyclic($parent, $category, $lock);
         }
     }
 
@@ -67,7 +67,7 @@ final class CategoryParentGuard
         return $parent instanceof AffiliateOfferCategory ? $parent : null;
     }
 
-    private function assertAcyclic(AffiliateOfferCategory $parent, AffiliateOfferCategory $category): void
+    private function assertAcyclic(AffiliateOfferCategory $parent, AffiliateOfferCategory $category, bool $lock): void
     {
         $seen = [];
         $current = $parent;
@@ -85,7 +85,13 @@ final class CategoryParentGuard
                 return;
             }
 
-            $next = AffiliateOfferCategory::query()->withoutOwnerScope()->whereKey($current->parent_id)->first();
+            $query = AffiliateOfferCategory::query()->withoutOwnerScope()->whereKey($current->parent_id);
+
+            if ($lock) {
+                $query->lockForUpdate();
+            }
+
+            $next = $query->first();
 
             if (! $next instanceof AffiliateOfferCategory
                 || $next->owner_type !== $category->owner_type

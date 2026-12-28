@@ -24,6 +24,7 @@
         "Models/SignalDailyMetric.php",
         "EntryPoints/Console/ProcessReportExportsCommand.php",
         "EntryPoints/Console/CleanupReportExportArtifactsCommand.php",
-        "EntryPoints/Console/ProcessSignalProjectionsCommand.php"
+        "EntryPoints/Console/ProcessSignalProjectionsCommand.php",
+        "Actions/CleanupReportExportArtifacts.php"
     ]
 }

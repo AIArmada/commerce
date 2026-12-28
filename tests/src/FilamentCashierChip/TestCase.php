@@ -15,13 +15,14 @@ use AIArmada\Chip\ChipServiceProvider;
 use AIArmada\Commerce\Tests\FilamentCashierChip\Fixtures\TestPanelProvider;
 use AIArmada\Commerce\Tests\FilamentCashierChip\Fixtures\User;
 use AIArmada\Commerce\Tests\Support\RefreshPostgresDatabase;
+use AIArmada\CommerceSupport\SupportServiceProvider as CommerceSupportServiceProvider;
 use AIArmada\FilamentCashierChip\FilamentCashierChipServiceProvider;
 use BladeUI\Heroicons\BladeHeroiconsServiceProvider;
 use BladeUI\Icons\BladeIconsServiceProvider;
 use DateInterval;
 use Filament\FilamentServiceProvider;
 use Filament\Notifications\NotificationsServiceProvider;
-use Filament\Support\SupportServiceProvider;
+use Filament\Support\SupportServiceProvider as FilamentSupportServiceProvider;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 use Livewire\LivewireServiceProvider;
@@ -66,7 +67,8 @@ abstract class TestCase extends Orchestra
         return [
             BladeHeroiconsServiceProvider::class,
             BladeIconsServiceProvider::class,
-            SupportServiceProvider::class,
+            CommerceSupportServiceProvider::class,
+            FilamentSupportServiceProvider::class,
             FilamentServiceProvider::class,
             NotificationsServiceProvider::class,
             LivewireServiceProvider::class,
@@ -162,6 +164,10 @@ abstract class TestCase extends Orchestra
                 $table->timestamp('trial_ends_at')->nullable();
                 $table->timestamps();
             });
+        }
+
+        if (! Schema::hasTable('webhook_calls')) {
+            (require __DIR__ . '/../../../packages/commerce-support/database/migrations/1970_01_01_000004_create_webhook_calls_table.php.stub')->up();
         }
 
         $this->loadMigrationsFrom(__DIR__ . '/../../../packages/cashier-chip/database/migrations');

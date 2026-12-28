@@ -15,6 +15,7 @@ use AIArmada\Cart\Features\Snapshots\Models\CartSnapshotItem;
 use AIArmada\Cart\Models\CartItem as BaseCartItem;
 use AIArmada\Cart\Runtime\CartOwnerIdentity;
 use AIArmada\Cart\Storage\CartStorageSnapshot;
+use AIArmada\Cart\Support\CartMoney;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
@@ -76,7 +77,7 @@ class NormalizedCartSynchronizer
         $conditions = $cart->conditionsFromStorageSnapshot($storageSnapshot);
         $metadata = $storageSnapshot->metadata;
 
-        $currency = $cart->currency();
+        $currency = CartMoney::currency(is_string($metadata['currency'] ?? null) ? $metadata['currency'] : null);
 
         $cartModel = CartSnapshot::query()->forOwner($owner, false)->lockForUpdate()->firstOrNew([
             'identifier' => $identifier,

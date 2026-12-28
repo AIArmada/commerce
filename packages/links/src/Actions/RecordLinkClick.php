@@ -7,14 +7,15 @@ namespace AIArmada\Links\Actions;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Links\Contracts\BotDetectorInterface;
 use AIArmada\Links\Contracts\UserAgentParserInterface;
-use AIArmada\Links\Data\LinkOwnerResolution;
 use AIArmada\Links\Events\LinkClicked;
 use AIArmada\Links\Events\LinkClickRecorded;
 use AIArmada\Links\Exceptions\LinkUnavailableException;
 use AIArmada\Links\Models\Link;
 use AIArmada\Links\Models\LinkClick;
 use AIArmada\Links\Support\LinkAttributes;
+use AIArmada\Links\Support\LinkOwnerResolution;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
@@ -160,19 +161,30 @@ final class RecordLinkClick
                         throw new RuntimeException('Link click counter persistence was cancelled.');
                     }
                 } else {
-                    $connection = $locked->getConnection();
-                    $quotedOccurredAt = $connection->getPdo()->quote($occurredAt->format('Y-m-d H:i:s.uP'));
+                    $occurredAtValue = $occurredAt->format('Y-m-d H:i:s.uP');
                     $updated = $locked->newQueryWithoutScopes()->whereKey($locked->getKey())->update([
                         'total_clicks' => DB::raw('total_clicks + 1'),
                         'human_clicks' => DB::raw('human_clicks + ' . ($isBot ? 0 : 1)),
                         'counted_clicks' => DB::raw('counted_clicks + ' . ($counted ? 1 : 0)),
-                        'first_clicked_at' => DB::raw("CASE WHEN first_clicked_at IS NULL OR first_clicked_at > {$quotedOccurredAt} THEN {$quotedOccurredAt} ELSE first_clicked_at END"),
-                        'last_clicked_at' => DB::raw("CASE WHEN last_clicked_at IS NULL OR last_clicked_at < {$quotedOccurredAt} THEN {$quotedOccurredAt} ELSE last_clicked_at END"),
                     ]);
 
                     if ($updated !== 1) {
                         throw new LinkUnavailableException('link_changed');
                     }
+
+                    $locked->newQueryWithoutScopes()
+                        ->whereKey($locked->getKey())
+                        ->where(static function (Builder $query) use ($occurredAtValue): void {
+                            $query->whereNull('first_clicked_at')->orWhere('first_clicked_at', '>', $occurredAtValue);
+                        })
+                        ->update(['first_clicked_at' => $occurredAtValue]);
+
+                    $locked->newQueryWithoutScopes()
+                        ->whereKey($locked->getKey())
+                        ->where(static function (Builder $query) use ($occurredAtValue): void {
+                            $query->whereNull('last_clicked_at')->orWhere('last_clicked_at', '<', $occurredAtValue);
+                        })
+                        ->update(['last_clicked_at' => $occurredAtValue]);
 
                     $locked->total_clicks = (int) $locked->total_clicks + 1;
 

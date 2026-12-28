@@ -37,7 +37,6 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use Akaunting\Money\Currency;
 use Akaunting\Money\Money;
 use Illuminate\Contracts\Events\Dispatcher;
-use Throwable;
 
 final class Cart implements CheckoutableInterface
 {
@@ -147,20 +146,13 @@ final class Cart implements CheckoutableInterface
      */
     public function __serialize(): array
     {
-        $serializedStorage = null;
-
-        try {
-            $serializedStorage = serialize($this->storage);
-        } catch (Throwable) {
-        }
-
         return [
             'identifier' => $this->identifier,
             'instanceName' => $this->instanceName,
             'eventsEnabled' => $this->eventsEnabled,
             'ownerType' => $this->storage->getOwnerType(),
             'ownerId' => $this->storage->getOwnerId(),
-            'storage' => $serializedStorage,
+            'storage' => $this->storage instanceof InMemoryStorage ? $this->storage->exportState() : null,
         ];
     }
 
@@ -174,10 +166,9 @@ final class Cart implements CheckoutableInterface
         $this->eventsEnabled = (bool) ($data['eventsEnabled'] ?? true);
 
         $storageData = $data['storage'] ?? null;
-        $storage = is_string($storageData) ? unserialize($storageData) : null;
 
-        $this->storage = $storage instanceof StorageInterface
-            ? $storage
+        $this->storage = is_array($storageData)
+            ? InMemoryStorage::fromState($storageData)
             : $this->resolveUnserializedStorage($data);
 
         $this->events = function_exists('app') && app()->bound(Dispatcher::class)

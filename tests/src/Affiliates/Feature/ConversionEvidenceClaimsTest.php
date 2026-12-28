@@ -139,6 +139,35 @@ it('paginates only host-authorized claims without exposing another claimant or s
     });
 });
 
+it('enforces per-claim read authorization during scope listing', function (): void {
+    OwnerContext::withOwner(null, function (): void {
+        $actor = 'customer-1';
+        $access = Mockery::mock(ConversionEvidenceClaimAccess::class);
+        $access->shouldReceive('actorReference')->andReturnUsing(function (string $scope, string $operation, ?string $claimant) use (&$actor): ?string {
+            if ($scope !== 'merchant-1') {
+                return null;
+            }
+
+            return match ($operation) {
+                'submit', 'list_own' => $actor,
+                'list_scope' => 'scope-lister',
+                'read' => $claimant === 'customer-1' ? 'scope-lister' : null,
+                default => null,
+            };
+        });
+        app()->instance(ConversionEvidenceClaimAccess::class, $access);
+        $claims = app(ConversionEvidenceClaims::class);
+        $deadline = CarbonImmutable::now()->addDay();
+        $claims->submit('merchant-1', 'invoice-1', 'service_paid', 5000, 'MYR', 'receipt-1', 'submission-1', $deadline);
+
+        $actor = 'customer-2';
+        $claims->submit('merchant-1', 'invoice-2', 'service_paid', 6000, 'MYR', 'receipt-2', 'submission-2', $deadline);
+
+        $actor = 'scope-lister';
+        expect(fn () => $claims->listForScope('merchant-1'))->toThrow(AuthorizationException::class);
+    });
+});
+
 it('preserves an outstanding independent evidence request when a merchant responds', function (): void {
     OwnerContext::withOwner(null, function (): void {
         $actor = 'customer';

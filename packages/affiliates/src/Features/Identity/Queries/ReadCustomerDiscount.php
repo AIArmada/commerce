@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace AIArmada\Affiliates\Features\Identity\Queries;
 
-use AIArmada\Affiliates\Features\Commissions\Support\PercentageScale;
 use AIArmada\Affiliates\Features\Identity\Api\CustomerDiscount;
 use AIArmada\Affiliates\Features\Identity\Api\CustomerDiscountReader;
 use AIArmada\Affiliates\Features\Upline\Api\RankDirectory;
+use AIArmada\Affiliates\Support\PercentageScale;
 
 final readonly class ReadCustomerDiscount implements CustomerDiscountReader
 {

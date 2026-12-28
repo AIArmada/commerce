@@ -65,6 +65,7 @@ final readonly class ProgramEligibilityQuery implements ProgramEligibilityReader
             : RevenueVolume::default();
         $eligible = [];
         $asOf = CarbonImmutable::now();
+        $unassociatedVolume = null;
 
         foreach ($programs as $program) {
             if ($invited ? ! $program->isActive() : ! $program->isOpen()) {
@@ -89,11 +90,11 @@ final readonly class ProgramEligibilityQuery implements ProgramEligibilityReader
                         approvedOnly: true,
                         until: $asOf,
                     );
-                    $legacy = $this->unassociatedVolume($affiliateId, $fallbackCurrency, $asOf);
-                    $count = $volume->count + $legacy['count'];
+                    $unassociatedVolume ??= $this->unassociatedVolume($affiliateId, $fallbackCurrency, $asOf);
+                    $count = $volume->count + $unassociatedVolume['count'];
                     $byCurrency = $volume->byCurrency;
 
-                    foreach ($legacy['by_currency'] as $currency => $amount) {
+                    foreach ($unassociatedVolume['by_currency'] as $currency => $amount) {
                         $byCurrency[$currency] = RevenueVolume::addMinor($byCurrency[$currency] ?? 0, $amount);
                     }
                 } catch (FinancialValuationUnavailable) {
@@ -133,7 +134,7 @@ final readonly class ProgramEligibilityQuery implements ProgramEligibilityReader
     private function unassociatedVolume(string $affiliateId, string $fallbackCurrency, CarbonImmutable $asOf): array
     {
         $rows = AffiliateConversion::query()
-            ->forOwner(includeGlobal: true)
+            ->forOwner(includeGlobal: OwnerScopeConfigFactory::fromConfig('affiliates.owner')->includeGlobal)
             ->where('affiliate_id', $affiliateId)
             ->whereNull('affiliate_program_id')
             ->whereNull('affiliate_link_id')

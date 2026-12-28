@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
+use AIArmada\CashierChip\Billing\Cashier;
 use AIArmada\CashierChip\Billing\Checkout;
 use AIArmada\CashierChip\Enums\SubscriptionStatus;
+use AIArmada\CashierChip\Events\PaymentFailed;
 use AIArmada\CashierChip\Events\PaymentSucceeded;
 use AIArmada\CashierChip\Events\SubscriptionRenewed;
 use AIArmada\CashierChip\Exceptions\InvalidCoupon;
@@ -12,13 +14,18 @@ use AIArmada\CashierChip\Features\Subscriptions\Models\ProcessedPurchase;
 use AIArmada\CashierChip\Features\Subscriptions\Models\Subscription;
 use AIArmada\Chip\Data\PurchaseData;
 use AIArmada\Commerce\Tests\CashierChip\CashierChipTestCase;
+use AIArmada\Commerce\Tests\CashierChip\Fixtures\User;
 use AIArmada\Vouchers\Data\VoucherData;
 use AIArmada\Vouchers\Data\VoucherType;
 use AIArmada\Vouchers\Services\VoucherService;
 use Akaunting\Money\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 
 uses(CashierChipTestCase::class);
 
@@ -52,6 +59,20 @@ final class CashierChipAuditVoucherService extends VoucherService
         ?string $voucherId = null,
     ): void {
         $this->recordCalls++;
+    }
+}
+
+final class CashierChipAuditFailingSubscription extends Subscription
+{
+    public static bool $failChipIdSave = false;
+
+    public function save(array $options = []): bool
+    {
+        if (self::$failChipIdSave && $this->exists && $this->isDirty('chip_id')) {
+            throw new RuntimeException('Simulated local save failure.');
+        }
+
+        return parent::save($options);
     }
 }
 
@@ -205,4 +226,138 @@ it('settles paid webhook renewals with renewal bookkeeping and processes each pu
 
     Event::assertDispatchedTimes(SubscriptionRenewed::class, 1);
     Event::assertDispatchedTimes(PaymentSucceeded::class, 1);
+});
+
+it('processes payment succeeded after an earlier failure for the same purchase and ignores a later failure', function (): void {
+    $user = $this->createUser(['chip_id' => 'cli_audit_recover']);
+    $subscription = $this->createTrustedSubscription($user, [
+        'type' => 'default',
+        'chip_id' => 'sub_audit_recover',
+        'chip_status' => SubscriptionStatus::Active,
+        'chip_price' => 'price_monthly',
+        'quantity' => 1,
+        'billing_interval' => 'month',
+        'billing_interval_count' => 1,
+        'next_billing_at' => CarbonImmutable::now()->subDay(),
+    ]);
+    $this->createTrustedSubscriptionItem($subscription, [
+        'chip_id' => 'item_audit_recover',
+        'chip_product' => 'prod',
+        'chip_price' => 'price_monthly',
+        'quantity' => 1,
+        'unit_amount' => 1000,
+    ]);
+
+    Event::fake([PaymentFailed::class, PaymentSucceeded::class, SubscriptionRenewed::class]);
+
+    $failedPayload = [
+        'id' => 'pur_audit_recover_1',
+        'client_id' => 'cli_audit_recover',
+        'status' => 'error',
+        'purchase' => [
+            'total' => 1000,
+            'currency' => 'MYR',
+            'metadata' => ['subscription_type' => 'default'],
+        ],
+    ];
+
+    SyncChipPurchaseStatus::make()->syncFailed($user, PurchaseData::from($failedPayload), $failedPayload);
+
+    $paidPayload = [
+        'id' => 'pur_audit_recover_1',
+        'client_id' => 'cli_audit_recover',
+        'status' => 'paid',
+        'purchase' => [
+            'total' => 1000,
+            'currency' => 'MYR',
+            'metadata' => ['subscription_type' => 'default'],
+        ],
+    ];
+
+    SyncChipPurchaseStatus::run($user, PurchaseData::from($paidPayload), $paidPayload);
+    SyncChipPurchaseStatus::make()->syncFailed($user, PurchaseData::from($failedPayload), $failedPayload);
+
+    expect($subscription->fresh()?->chip_status)->toBe(SubscriptionStatus::Active)
+        ->and($subscription->fresh()?->renewed_at)->not->toBeNull()
+        ->and(ProcessedPurchase::query()->withoutOwnerScope()->where('purchase_id', 'pur_audit_recover_1')->pluck('event')->sort()->values()->all())
+        ->toBe(['payment_failed', 'payment_succeeded']);
+
+    Event::assertDispatchedTimes(PaymentFailed::class, 1);
+    Event::assertDispatchedTimes(PaymentSucceeded::class, 1);
+    Event::assertDispatchedTimes(SubscriptionRenewed::class, 1);
+});
+
+it('keeps the local incomplete subscription when persisting the checkout id fails', function (): void {
+    $user = $this->createUser(['chip_id' => 'cli_audit_checkout_failure']);
+    Cashier::useSubscriptionModel(CashierChipAuditFailingSubscription::class);
+    CashierChipAuditFailingSubscription::$failChipIdSave = true;
+
+    try {
+        $builder = $user->newSubscription('default')
+            ->price(['price' => 'price_monthly_failure', 'unit_amount' => 1000]);
+
+        expect(fn () => $builder->checkout())->toThrow(RuntimeException::class, 'Simulated local save failure.');
+    } finally {
+        CashierChipAuditFailingSubscription::$failChipIdSave = false;
+    }
+
+    $subscription = CashierChipAuditFailingSubscription::query()->withoutOwnerScope()->sole();
+
+    expect($subscription->chip_status)->toBe(SubscriptionStatus::Incomplete)
+        ->and($this->fakeChip->getFakeClient()->getPurchases())->toHaveCount(1);
+});
+
+it('records processed purchase markers for non-uuid billable keys', function (): void {
+    $table = 'cashier_chip_processed_purchases_int_' . Str::lower(Str::random(8));
+    config()->set('cashier-chip.database.tables.processed_purchases', $table);
+
+    Schema::create($table, function (Blueprint $blueprint): void {
+        $blueprint->uuid('id')->primary();
+        $blueprint->nullableUuidMorphs('owner');
+        $blueprint->string('billable_type');
+        $blueprint->unsignedBigInteger('billable_id');
+        $blueprint->string('purchase_id');
+        $blueprint->string('event');
+        $blueprint->unsignedBigInteger('amount_minor')->default(0);
+        $blueprint->timestampTz('processed_at')->nullable();
+        $blueprint->timestampsTz();
+        $blueprint->unique(['purchase_id', 'event']);
+    });
+
+    try {
+        $billable = new class extends User
+        {
+            public function getKey(): mixed
+            {
+                return 42;
+            }
+
+            public function getMorphClass(): string
+            {
+                return 'user';
+            }
+        };
+
+        Event::fake([PaymentSucceeded::class]);
+
+        $payload = [
+            'id' => 'pur_audit_integer_billable_1',
+            'client_id' => 'cli_audit_integer_billable',
+            'status' => 'paid',
+            'purchase' => [
+                'total' => 1000,
+                'currency' => 'MYR',
+            ],
+        ];
+
+        SyncChipPurchaseStatus::run($billable, PurchaseData::from($payload), $payload);
+
+        expect(DB::table($table)
+            ->where('purchase_id', 'pur_audit_integer_billable_1')
+            ->where('event', 'payment_succeeded')
+            ->where('billable_id', 42)
+            ->count())->toBe(1);
+    } finally {
+        Schema::dropIfExists($table);
+    }
 });

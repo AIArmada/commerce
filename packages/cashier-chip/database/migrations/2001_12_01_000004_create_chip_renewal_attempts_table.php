@@ -34,17 +34,28 @@ return new class extends Migration
         });
 
         Schema::create($processedPurchasesTable, function (Blueprint $table) use ($processedPurchasesTable): void {
+            $indexPrefix = str_replace(['.', '-', ' '], '_', $processedPurchasesTable);
+            $morphKeyType = (string) config('commerce-support.database.morph_key_type', 'uuid');
+            $billableIndex = $indexPrefix . '_billable_idx';
+
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
-            $table->uuidMorphs('billable');
+
+            if ($morphKeyType === 'ulid') {
+                $table->ulidMorphs('billable', $billableIndex);
+            } elseif ($morphKeyType === 'uuid') {
+                $table->uuidMorphs('billable', $billableIndex);
+            } else {
+                $table->numericMorphs('billable', $billableIndex);
+            }
+
             $table->string('purchase_id');
             $table->string('event');
-            $table->integer('amount_minor')->default(0);
+            $table->unsignedBigInteger('amount_minor')->default(0);
             $table->timestampTz('processed_at')->nullable();
             $table->timestampsTz();
 
-            $table->unique(['purchase_id', 'event'], $processedPurchasesTable . '_purchase_event_unique');
-            $table->index(['billable_type', 'billable_id'], $processedPurchasesTable . '_billable_idx');
+            $table->unique(['purchase_id', 'event'], $indexPrefix . '_purchase_event_unique');
         });
     }
 };

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Membership\Support;
 
+use AIArmada\CommerceSupport\Support\IdentifierExpression;
 use AIArmada\Membership\Data\InvitationActorData;
 use AIArmada\Membership\Drivers\EmailInvitationChannel;
 use AIArmada\Membership\Drivers\EmailInvitationRecipientVerifier;
@@ -108,8 +109,7 @@ final readonly class MembershipRequestConflictGuard
     private function assertNoIndexedEmailMember(BelongsToMany $relation, string $channel, string $recipient): void
     {
         $related = $relation->getRelated();
-        $grammar = $related->getConnection()->getQueryGrammar();
-        $emailExpression = 'lower(trim(' . $grammar->wrap($related->qualifyColumn('email')) . ')) = ?';
+        $emailExpression = new IdentifierExpression('lower(trim(%s)) = ?', [$related->qualifyColumn('email')]);
 
         $members = $relation->getQuery()
             ->whereRaw($emailExpression, [$recipient])
@@ -127,8 +127,7 @@ final readonly class MembershipRequestConflictGuard
     {
         $userModel = MembershipUserModel::resolve();
         $prototype = new $userModel;
-        $grammar = $prototype->getConnection()->getQueryGrammar();
-        $emailExpression = 'lower(trim(' . $grammar->wrap($prototype->qualifyColumn('email')) . ')) = ?';
+        $emailExpression = new IdentifierExpression('lower(trim(%s)) = ?', [$prototype->qualifyColumn('email')]);
 
         $candidates = $prototype->newQuery()
             ->whereRaw($emailExpression, [$recipient])
@@ -169,11 +168,16 @@ final readonly class MembershipRequestConflictGuard
      */
     private function actorColumns(Model $model): array
     {
-        return [
+        $columns = [
             $model->qualifyColumn($model->getKeyName()),
             $model->qualifyColumn('email'),
-            $model->qualifyColumn('email_verified_at'),
         ];
+
+        if ($model->getConnection()->getSchemaBuilder()->hasColumn($model->getTable(), 'email_verified_at')) {
+            $columns[] = $model->qualifyColumn('email_verified_at');
+        }
+
+        return $columns;
     }
 
     private function matches(Model $user, string $channel, string $recipient): bool

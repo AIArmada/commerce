@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Affiliates\Features\Commissions\Api;
 
 use AIArmada\Affiliates\Enums\CommissionType;
-use AIArmada\Affiliates\Features\Commissions\Support\PercentageScale;
+use AIArmada\Affiliates\Support\PercentageScale;
 use Brick\Math\BigInteger;
 use Brick\Math\RoundingMode;
 use InvalidArgumentException;

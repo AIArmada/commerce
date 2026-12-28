@@ -92,21 +92,21 @@ final class ManageConversionEvidenceClaims implements ConversionEvidenceClaims
     {
         $actor = $this->actor($scopeReference, 'list_own', null);
 
-        return $this->page($this->claims($this->owner(), $scopeReference)->where('claimant_reference', $actor), $afterId, $limit);
+        return $this->page($scopeReference, $this->claims($this->owner(), $scopeReference)->where('claimant_reference', $actor), $afterId, $limit);
     }
 
     public function listForScope(string $scopeReference, ?string $afterId = null, int $limit = 50): array
     {
         $this->actor($scopeReference, 'list_scope', null);
 
-        return $this->page($this->claims($this->owner(), $scopeReference), $afterId, $limit);
+        return $this->page($scopeReference, $this->claims($this->owner(), $scopeReference), $afterId, $limit);
     }
 
     /**
      * @param  Builder<ConversionEvidenceClaim>  $query
      * @return list<ConversionEvidenceClaimRecord>
      */
-    private function page(Builder $query, ?string $afterId, int $limit): array
+    private function page(string $scopeReference, Builder $query, ?string $afterId, int $limit): array
     {
         if ($limit < 1 || $limit > 100 || ($afterId !== null && ! Str::isUuid($afterId))) {
             throw new InvalidArgumentException('Invalid claim page.');
@@ -121,6 +121,10 @@ final class ManageConversionEvidenceClaims implements ConversionEvidenceClaims
 
         if (! $first instanceof ConversionEvidenceClaim) {
             return [];
+        }
+
+        foreach ($claims as $claim) {
+            $this->actor($scopeReference, 'read', $claim->claimant_reference);
         }
 
         $latestEvents = ConversionEvidenceClaimEvent::query()

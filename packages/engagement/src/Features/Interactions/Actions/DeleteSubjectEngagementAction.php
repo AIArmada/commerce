@@ -31,7 +31,7 @@ final readonly class DeleteSubjectEngagementAction
             throw new RuntimeException('Subject engagement deletion requires a shared database connection.');
         }
 
-        $connection->transaction(function () use ($subject, $bookmarkStatus, $responseType): void {
+        $connection->transaction(function () use ($connection, $subject, $bookmarkStatus, $responseType): void {
             $identity = EngagementModelGuard::assertWritableIdentity($subject, 'subject');
 
             Bookmark::query()->forOwner()
@@ -39,7 +39,7 @@ final readonly class DeleteSubjectEngagementAction
                 ->where('bookmarkable_id', $identity['id'])
                 ->where('status', $bookmarkStatus)
                 ->lockForUpdate()
-                ->chunkById(200, function ($bookmarks): void {
+                ->chunkById(200, function ($bookmarks) use ($connection): void {
                     $ids = $bookmarks->modelKeys();
 
                     $items = BookmarkCollectionItem::query()->forOwner()->whereIn('bookmark_id', $ids);
@@ -71,8 +71,12 @@ final readonly class DeleteSubjectEngagementAction
 
                     Bookmark::query()->forOwner()->whereKey($ids)->delete();
 
-                    foreach ($events as $event) {
-                        event($event);
+                    if ($events !== []) {
+                        $connection->afterCommit(static function () use ($events): void {
+                            foreach ($events as $event) {
+                                event($event);
+                            }
+                        });
                     }
                 });
 
@@ -81,7 +85,7 @@ final readonly class DeleteSubjectEngagementAction
                 ->where('respondable_id', $identity['id'])
                 ->where('response_type', $responseType)
                 ->lockForUpdate()
-                ->chunkById(200, function ($responses): void {
+                ->chunkById(200, function ($responses) use ($connection): void {
                     $events = [];
 
                     foreach ($responses as $response) {
@@ -101,8 +105,12 @@ final readonly class DeleteSubjectEngagementAction
 
                     Response::query()->forOwner()->whereKey($responses->modelKeys())->delete();
 
-                    foreach ($events as $event) {
-                        event($event);
+                    if ($events !== []) {
+                        $connection->afterCommit(static function () use ($events): void {
+                            foreach ($events as $event) {
+                                event($event);
+                            }
+                        });
                     }
                 });
         });

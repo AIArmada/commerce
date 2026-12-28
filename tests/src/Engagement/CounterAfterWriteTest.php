@@ -3,6 +3,9 @@
 declare(strict_types=1);
 
 use AIArmada\Engagement\Enums\BookmarkStatus;
+use AIArmada\Engagement\Events\BookmarkRemoved;
+use AIArmada\Engagement\Events\FollowRemoved;
+use AIArmada\Engagement\Events\ResponseCancelled;
 use AIArmada\Engagement\Features\Counters\Actions\UpdateEngagementCountersAction;
 use AIArmada\Engagement\Features\Counters\Models\EngagementCounter;
 use AIArmada\Engagement\Features\Interactions\Actions\DeleteSubjectEngagementAction;
@@ -11,6 +14,8 @@ use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
 use AIArmada\Engagement\Features\Interactions\Data\ActorInteractionSelection;
 use AIArmada\Engagement\Features\Interactions\Models\Follow;
 use AIArmada\Engagement\Features\Interactions\Models\Reaction;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 
 beforeEach(function (): void {
     $this->manager = app(ManageInteractionsAction::class);
@@ -118,4 +123,44 @@ it('updates cached counters when subject engagement is deleted', function (): vo
     expect($this->counters->value($this->subject, 'bookmarks'))->toBe(0)
         ->and($this->counters->value($this->subject, 'responses'))->toBe(0)
         ->and($this->counters->value($this->subject, 'responses', 'going'))->toBe(0);
+});
+
+it('does not emit actor removal events when the outer transaction rolls back', function (): void {
+    Event::fake([BookmarkRemoved::class, FollowRemoved::class, ResponseCancelled::class]);
+
+    $this->manager->follow($this->actor, $this->subject);
+    $this->manager->bookmark($this->actor, $this->subject);
+    $this->manager->respond($this->actor, $this->subject, 'going');
+
+    $selection = new ActorInteractionSelection(
+        [$this->subject->getMorphClass()],
+        [$this->subject->getMorphClass()],
+        [$this->subject->getMorphClass()],
+    );
+
+    expect(fn () => DB::transaction(function () use ($selection): void {
+        app(ManageActorEngagementLifecycleAction::class)->detach($this->actor, $selection);
+
+        throw new RuntimeException('rollback');
+    }))->toThrow(RuntimeException::class, 'rollback');
+
+    Event::assertNotDispatched(BookmarkRemoved::class);
+    Event::assertNotDispatched(FollowRemoved::class);
+    Event::assertNotDispatched(ResponseCancelled::class);
+});
+
+it('does not emit subject removal events when the transaction rolls back', function (): void {
+    Event::fake([BookmarkRemoved::class, ResponseCancelled::class]);
+
+    $this->manager->bookmark($this->actor, $this->subject);
+    $this->manager->respond($this->actor, $this->subject, 'going');
+
+    expect(fn () => DB::transaction(function (): void {
+        app(DeleteSubjectEngagementAction::class)->execute($this->subject, BookmarkStatus::Active, 'going');
+
+        throw new RuntimeException('rollback');
+    }))->toThrow(RuntimeException::class, 'rollback');
+
+    Event::assertNotDispatched(BookmarkRemoved::class);
+    Event::assertNotDispatched(ResponseCancelled::class);
 });

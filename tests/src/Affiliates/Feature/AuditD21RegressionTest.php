@@ -120,6 +120,7 @@ test('claim pagination batch loads latest events without per claim queries', fun
             return match ($operation) {
                 'submit', 'list_own' => $actor === 'customer' ? $actor : null,
                 'merchant_confirm' => $actor === 'merchant' ? $actor : null,
+                'read' => $claimant === $actor ? $actor : null,
                 default => null,
             };
         });

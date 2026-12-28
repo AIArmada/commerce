@@ -98,11 +98,6 @@ final readonly class GuardReferenceContributorWrite
         }
 
         $related = $contributor->reference()->getRelated();
-
-        if (! $related instanceof Reference) {
-            throw new InvalidArgumentException('Reference contributor relation must resolve a Reference model.');
-        }
-
         $referenceClass = $related::class;
         /** @var Reference $reference */
         $reference = new $referenceClass;

@@ -184,7 +184,7 @@ final readonly class ValidateCartInventory
             $current = $cart->storageSnapshot();
 
             if ($current === null) {
-                break;
+                return;
             }
 
             $items = [];
@@ -208,12 +208,12 @@ final readonly class ValidateCartInventory
                 );
 
                 return;
-            } catch (CartConflictException) {
-                continue;
+            } catch (CartConflictException $exception) {
+                if ($attempt === 2) {
+                    throw $exception;
+                }
             }
         }
-
-        $cart->remove((string) $item->id);
     }
 
     /**

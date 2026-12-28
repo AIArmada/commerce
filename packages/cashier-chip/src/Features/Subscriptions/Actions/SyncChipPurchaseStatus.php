@@ -45,7 +45,7 @@ final class SyncChipPurchaseStatus
     {
         try {
             DB::transaction(function () use ($billable, $purchaseData, $purchase): void {
-                if ($this->alreadyProcessed($purchaseData->id)) {
+                if ($this->alreadyProcessed($purchaseData->id, 'payment_succeeded')) {
                     return;
                 }
 
@@ -77,7 +77,7 @@ final class SyncChipPurchaseStatus
     {
         try {
             DB::transaction(function () use ($billable, $purchaseData, $purchase): void {
-                if ($this->alreadyProcessed($purchaseData->id)) {
+                if ($this->alreadyProcessed($purchaseData->id, 'payment_failed')) {
                     return;
                 }
 
@@ -183,7 +183,7 @@ final class SyncChipPurchaseStatus
                     return null;
                 }
 
-                if ($this->alreadyProcessed($purchaseId)) {
+                if ($this->alreadyProcessed($purchaseId, 'payment_succeeded')) {
                     return null;
                 }
 
@@ -426,9 +426,9 @@ final class SyncChipPurchaseStatus
 
     private function recordProcessedPurchaseMarker(Model $billable, PurchaseData $purchaseData, string $event): void
     {
-        $billableId = (string) $billable->getKey();
+        $billableId = $billable->getKey();
 
-        if (! Str::isUuid($billableId)) {
+        if (! is_string($billableId) && ! is_int($billableId)) {
             return;
         }
 
@@ -453,12 +453,16 @@ final class SyncChipPurchaseStatus
         $record->save();
     }
 
-    private function alreadyProcessed(string $purchaseId): bool
+    private function alreadyProcessed(string $purchaseId, string $event): bool
     {
+        $events = $event === 'payment_failed'
+            ? ['payment_failed', 'payment_succeeded']
+            : ['payment_succeeded'];
+
         if (ProcessedPurchase::query()
             ->withoutOwnerScope()
             ->where('purchase_id', $purchaseId)
-            ->whereIn('event', ['payment_succeeded', 'payment_failed'])
+            ->whereIn('event', $events)
             ->exists()) {
             return true;
         }

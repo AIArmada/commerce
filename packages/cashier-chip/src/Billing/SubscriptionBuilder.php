@@ -419,15 +419,15 @@ class SubscriptionBuilder
                     'reference' => "Subscription: {$this->type}",
                 ], $sessionOptions)
             );
-
-            $subscription->forceFill(['chip_id' => $created->id()])->save();
-
-            return $created;
         } catch (Throwable $exception) {
             $subscription->delete();
 
             throw $exception;
         }
+
+        $subscription->forceFill(['chip_id' => $created->id()])->save();
+
+        return $created;
     }
 
     /** @return array<array-key, array<string, mixed>> */

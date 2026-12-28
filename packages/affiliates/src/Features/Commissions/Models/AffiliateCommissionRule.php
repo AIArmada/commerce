@@ -6,8 +6,8 @@ namespace AIArmada\Affiliates\Features\Commissions\Models;
 
 use AIArmada\Affiliates\Enums\CommissionRuleType;
 use AIArmada\Affiliates\Enums\CommissionType;
-use AIArmada\Affiliates\Features\Commissions\Support\PercentageScale;
 use AIArmada\Affiliates\Models\Concerns\ScopesByProgramOwner;
+use AIArmada\Affiliates\Support\PercentageScale;
 use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
 use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
 use Carbon\CarbonImmutable;

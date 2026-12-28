@@ -249,6 +249,10 @@ final readonly class ReadReportExport implements ReportExportRead
 
     private function assertOwnerContext(): void
     {
+        if (! SignalReportExport::ownerScopeConfig()->enabled) {
+            return;
+        }
+
         OwnerContext::assertResolvedOrExplicitGlobal(OwnerContext::resolve(), 'Report export access requires an owner context.');
     }
 }

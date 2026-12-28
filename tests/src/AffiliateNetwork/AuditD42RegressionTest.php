@@ -224,6 +224,33 @@ it('rejects missing, self-parenting, and cyclic category parents', function (): 
         ->toThrow(ValidationException::class);
 });
 
+it('locks every ancestor category while checking parent cycles during update', function (): void {
+    $root = app(CreateCategory::class)->execute(['name' => 'Lock Root', 'slug' => 'lock-root']);
+    $parent = app(CreateCategory::class)->execute(['name' => 'Lock Parent', 'slug' => 'lock-parent', 'parent_id' => $root->id]);
+    $leaf = app(CreateCategory::class)->execute(['name' => 'Lock Leaf', 'slug' => 'lock-leaf']);
+
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+
+    try {
+        $updated = app(UpdateCategory::class)->execute($leaf, ['parent_id' => $parent->id]);
+        $queries = DB::getQueryLog();
+    } finally {
+        DB::disableQueryLog();
+        DB::flushQueryLog();
+    }
+
+    $lockedBindings = collect($queries)
+        ->filter(static fn (array $query): bool => str_contains(mb_strtolower((string) $query['query']), 'for update'))
+        ->flatMap(static fn (array $query): array => $query['bindings'])
+        ->filter(static fn (mixed $binding): bool => is_string($binding))
+        ->values()
+        ->all();
+
+    expect($updated->parent_id)->toBe($parent->id)
+        ->and($lockedBindings)->toContain((string) $root->getKey(), (string) $parent->getKey(), (string) $leaf->getKey());
+});
+
 it('pushes discovery restriction filters into sql', function (): void {
     $site = AffiliateSite::factory()->verified()->create(['domain' => 'd42-discovery.example']);
     $blocked = auditD42OfferForSite($site, ['restrictions' => ['blocked_countries' => ['US']]]);

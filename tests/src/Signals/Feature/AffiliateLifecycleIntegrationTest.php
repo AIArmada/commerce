@@ -9,6 +9,7 @@ use AIArmada\Affiliates\Enums\ProgramVisibility;
 use AIArmada\Affiliates\Events\AffiliateCreated;
 use AIArmada\Affiliates\Events\AffiliateProgramJoined;
 use AIArmada\Affiliates\Events\FraudSignalDetected;
+use AIArmada\Affiliates\Features\Attribution\FeatureServiceProvider as AttributionFeatureServiceProvider;
 use AIArmada\Affiliates\Features\Conversions\FeatureServiceProvider as ConversionsFeatureServiceProvider;
 use AIArmada\Affiliates\Features\Fraud\Api\FraudSeverity;
 use AIArmada\Affiliates\Features\Fraud\Api\FraudSignalReader;
@@ -54,6 +55,7 @@ function fraudSignalReference(AffiliateFraudSignal $signal): FraudSignalReferenc
 beforeEach(function (): void {
     app()->bind(FraudSignalReader::class, FraudSignalQuery::class);
     (new IdentityFeatureServiceProvider(app()))->register();
+    (new AttributionFeatureServiceProvider(app()))->register();
     (new ConversionsFeatureServiceProvider(app()))->register();
     (new FeatureServiceProvider(app()))->register();
     Schema::dropIfExists('affiliate_fraud_signals');

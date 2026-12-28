@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\Links\Data;
+namespace AIArmada\Links\Support;
 
 use Illuminate\Database\Eloquent\Model;
 

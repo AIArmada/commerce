@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Governance\Actions;
 
-use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Events\Contracts\CanManageEventsFor;
 use AIArmada\Events\Features\Governance\Models\EventManagementAssignment;
 use AIArmada\Events\Features\Governance\Models\EventManagementAssignmentRequest;
@@ -42,10 +41,6 @@ final class AuthorizeAssignmentRequestReviewAction
         $eventClass = ModelResolver::eventClass();
 
         if ($manageable instanceof $eventClass && Gate::forUser($reviewer)->allows('update', $manageable)) {
-            return true;
-        }
-
-        if (! OwnerScopeConfigFactory::forModelClass($eventClass)->enabled) {
             return true;
         }
 

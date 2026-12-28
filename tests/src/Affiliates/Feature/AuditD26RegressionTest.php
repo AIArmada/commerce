@@ -7,6 +7,7 @@ use AIArmada\Affiliates\Enums\ProgramStatus;
 use AIArmada\Affiliates\Enums\ProgramVisibility;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
+use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramAdministration;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramEligibilityReader;
@@ -19,6 +20,8 @@ use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicyReader;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramPortalReader;
 use AIArmada\Affiliates\Features\Programs\EntryPoints\Http\ProgramMembershipController;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
+use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
+use AIArmada\Affiliates\Features\Programs\Queries\ProgramEligibilityQuery;
 use AIArmada\Affiliates\Features\Reporting\Api\CohortApi;
 use AIArmada\Affiliates\Features\Reporting\Api\DailyStatsWriter;
 use AIArmada\Affiliates\Features\Reporting\Models\AffiliateDailyStat;
@@ -112,6 +115,89 @@ test('program eligibility thresholds are scoped to the evaluated program', funct
     auditD26Conversion($affiliate, (string) $programB->getKey(), 6000, 'D26-ELIG-B-' . Str::uuid());
 
     expect(app(ProgramEligibilityReader::class)->canJoin((string) $affiliate->getKey(), (string) $programB->getKey()))->toBeTrue();
+});
+
+test('program eligibility unassociated volume respects include_global', function (): void {
+    config([
+        'affiliates.owner.enabled' => true,
+        'affiliates.owner.include_global' => false,
+        'affiliates.owner.auto_assign_on_create' => true,
+    ]);
+
+    $owner = auditD26User();
+    $affiliate = OwnerContext::withOwner($owner, fn (): Affiliate => auditD26Affiliate());
+    $program = OwnerContext::withOwner($owner, fn (): AffiliateProgram => auditD26Program([
+        'eligibility_rules' => ['min_conversions' => 1, 'min_revenue' => 5000, 'min_revenue_currency' => 'USD'],
+    ]));
+
+    OwnerContext::withOwner(null, fn (): AffiliateConversion => auditD26Conversion(
+        $affiliate,
+        null,
+        10000,
+        'D26-GLOBAL-' . Str::uuid(),
+    ));
+
+    $reader = app(ProgramEligibilityReader::class);
+
+    expect(OwnerContext::withOwner($owner, fn (): bool => $reader->canJoin(
+        (string) $affiliate->getKey(),
+        (string) $program->getKey(),
+    )))->toBeFalse();
+
+    config(['affiliates.owner.include_global' => true]);
+
+    expect(OwnerContext::withOwner($owner, fn (): bool => $reader->canJoin(
+        (string) $affiliate->getKey(),
+        (string) $program->getKey(),
+    )))->toBeTrue();
+});
+
+test('program eligibility queries unassociated volume once across programs', function (): void {
+    config([
+        'affiliates.owner.enabled' => true,
+        'affiliates.owner.include_global' => false,
+        'affiliates.owner.auto_assign_on_create' => true,
+    ]);
+
+    $owner = auditD26User();
+    $affiliate = OwnerContext::withOwner($owner, fn (): Affiliate => auditD26Affiliate());
+    $programA = OwnerContext::withOwner($owner, fn (): AffiliateProgram => auditD26Program([
+        'eligibility_rules' => ['min_conversions' => 1],
+    ]));
+    $programB = OwnerContext::withOwner($owner, fn (): AffiliateProgram => auditD26Program([
+        'eligibility_rules' => ['min_conversions' => 1],
+    ]));
+    $profile = OwnerContext::withOwner($owner, fn () => app(AffiliateProfileReader::class)->find(
+        (string) $affiliate->getKey(),
+        spl_object_id((new AffiliateProgramMembership)->getConnection()),
+    ));
+
+    if ($profile === null) {
+        throw new RuntimeException('Expected affiliate profile.');
+    }
+
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+
+    try {
+        $eligible = OwnerContext::withOwner($owner, fn (): array => app(ProgramEligibilityQuery::class)->eligibleIds(
+            $profile,
+            [$programA, $programB],
+        ));
+        $queries = DB::getQueryLog();
+    } finally {
+        DB::disableQueryLog();
+        DB::flushQueryLog();
+    }
+
+    $unassociatedQueries = array_filter(
+        $queries,
+        static fn (array $query): bool => str_contains((string) $query['query'], '"affiliate_program_id" is null')
+            && str_contains((string) $query['query'], '"affiliate_attribution_id" is null'),
+    );
+
+    expect($eligible)->toBe([])
+        ->and($unassociatedQueries)->toHaveCount(1);
 });
 
 test('delegated cross-owner and global program policies resolve for authorized callers', function (): void {
