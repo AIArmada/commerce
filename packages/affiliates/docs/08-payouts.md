@@ -182,7 +182,7 @@ $holdId = $holds->place(
     'Fraud investigation pending',
     notes: 'Ticket FR-42',
     expiresAt: now()->addDays(30)->toImmutable(),
-    placedBy: 'admin-1',
+    placedBy: '11111111-1111-4111-8111-000000000001',
 );
 
 $holds->release((string) $affiliate->getKey(), $holdId, 'Investigation complete, no issues found');
@@ -460,9 +460,12 @@ use Carbon\CarbonImmutable;
 
 $evidence = app(PayoutAllocationEvidence::class);
 $row = $evidence->forConversion($conversionId);                          // ?array
-$rows = $evidence->forSourceReference($externalReference);               // list<array>
-$historical = $evidence->forSourceReference($externalReference, CarbonImmutable::parse('2026-06-30T23:59:59Z'));
+$rows = $evidence->forSourceReference($externalReference);               // list<array>, capped at 500 rows by default
+$historical = $evidence->forSourceReference($externalReference, CarbonImmutable::parse('2026-06-30T23:59:59Z'), 200);
 ```
+
+`forSourceReference()` accepts an optional `$limit` from 1 to 500 and returns at most that
+many rows in `occurred_at` order.
 
 Every row carries exact conversion/source identity: `conversion_id`, `conversion_type`,
 `event_type`, `origin`, `source_reference`, `accepted_external_leg_id`, `source_ref`,

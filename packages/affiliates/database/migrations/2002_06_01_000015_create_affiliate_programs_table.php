@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -38,7 +39,11 @@ return new class extends Migration
             $table->timestampsTz();
 
             $table->index('status');
-            $table->unique(['owner_type', 'owner_id', 'slug'], 'affiliate_programs_owner_slug_unique');
         });
+
+        DB::statement(sprintf(
+            'CREATE UNIQUE INDEX affiliate_programs_owner_slug_unique ON %s (owner_type, owner_id, slug) NULLS NOT DISTINCT',
+            $tableName,
+        ));
     }
 };

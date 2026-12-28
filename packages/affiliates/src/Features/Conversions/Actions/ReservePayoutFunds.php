@@ -50,9 +50,10 @@ final readonly class ReservePayoutFunds implements PayoutReservation
                 ->where(static fn ($query) => $query->where('commission_minor', '>', 0)->orWhere(static fn ($adjustments) => $adjustments->where('conversion_type', 'adjustment')->where('commission_minor', '<', 0)));
 
             $selected = (clone $query)->whereNull('affiliate_payout_id')->orderBy('id')->lockForUpdate()->get();
+            $policyGate = app(ConversionPolicyGate::class)->withSnapshotsFor($selected);
 
             foreach ($selected as $conversion) {
-                if (app(ConversionPolicyGate::class)->payoutBlockReason($conversion, CarbonImmutable::now(), lockRoot: true) !== null) {
+                if ($policyGate->payoutBlockReason($conversion, CarbonImmutable::now(), lockRoot: true) !== null) {
                     throw new InvalidArgumentException('Conversion is blocked by its accepted policy or maturity hold.');
                 }
             }

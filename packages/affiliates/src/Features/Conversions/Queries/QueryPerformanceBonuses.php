@@ -11,6 +11,7 @@ use AIArmada\Affiliates\Features\Commissions\Api\PerformanceBonusCalculation;
 use AIArmada\Affiliates\Features\Conversions\Api\PerformanceBonusQueries;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
+use AIArmada\Affiliates\Features\Conversions\States\PaidConversion;
 use AIArmada\Affiliates\States\Active;
 use AIArmada\Affiliates\Support\RevenueVolume;
 use AIArmada\CommerceSupport\Support\CurrencyConverter;
@@ -115,11 +116,16 @@ final readonly class QueryPerformanceBonuses implements PerformanceBonusQueries
                 "{$affiliatesTable}.code as affiliate_code",
                 "{$conversionsTable}.commission_currency as currency",
                 new IdentifierExpression('SUM(COALESCE(%s, 0)) as total_revenue', ["{$conversionsTable}.value_minor"]),
-                new IdentifierExpression('COUNT(CASE WHEN %s IS NULL THEN 1 END) as total_conversions', ["{$conversionsTable}.parent_conversion_id"]),
+                new IdentifierExpression('COUNT(CASE WHEN %s IS NULL AND COALESCE(%s, \'\') <> \'upline\' AND COALESCE(%s, \'\') NOT IN (\'reward_award\', \'performance_bonus\') AND %s IS NULL THEN 1 END) as total_conversions', [
+                    "{$conversionsTable}.parent_conversion_id",
+                    "{$conversionsTable}.channel",
+                    "{$conversionsTable}.conversion_type",
+                    "{$conversionsTable}.performance_bonus_key",
+                ]),
                 new IdentifierExpression('SUM(%s) as total_commissions', ["{$conversionsTable}.commission_minor"]),
             ])
             ->whereBetween("{$conversionsTable}.occurred_at", [$from, $to])
-            ->where("{$conversionsTable}.status", ApprovedConversion::value())
+            ->whereIn("{$conversionsTable}.status", [ApprovedConversion::value(), PaidConversion::value()])
             ->where("{$affiliatesTable}.status", Active::$name)
             ->where(static function ($query) use ($affiliatesTable, $purposeColumn): void {
                 $query->whereNull("{$affiliatesTable}.purpose")

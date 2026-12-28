@@ -384,6 +384,7 @@ final readonly class RecordAffiliateOutcome implements OutcomePosting
                 'owner_type' => $affiliate->reference->ownerType,
                 'owner_id' => $affiliate->reference->ownerId,
             ]);
+            $conversion->skipAutoApproval = true;
 
             $canonicalProgramId = $this->resolveCanonicalProgramId($lockedAttribution ?? $attribution, $linkId, $programId, $affiliate->reference->id, spl_object_id($connection));
 

@@ -15,6 +15,7 @@ use AIArmada\Affiliates\Features\Payouts\States\CancelledPayout;
 use AIArmada\Affiliates\Features\Payouts\States\CompletedPayout;
 use AIArmada\Affiliates\Features\Payouts\States\FailedPayout;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Str;
 
 final readonly class ReadPayoutAllocationEvidence implements PayoutAllocationEvidence
 {
@@ -23,6 +24,10 @@ final readonly class ReadPayoutAllocationEvidence implements PayoutAllocationEvi
     /** @return array<string, mixed>|null */
     public function forConversion(string $conversionId, ?CarbonImmutable $asOf = null): ?array
     {
+        if (! Str::isUuid($conversionId)) {
+            return null;
+        }
+
         $at = ($asOf ?? CarbonImmutable::now())->utc();
         $conversion = AffiliateConversion::query()
             ->forOwner()
@@ -36,11 +41,11 @@ final readonly class ReadPayoutAllocationEvidence implements PayoutAllocationEvi
     }
 
     /** @return list<array<string, mixed>> */
-    public function forSourceReference(string $externalReference, ?CarbonImmutable $asOf = null): array
+    public function forSourceReference(string $externalReference, ?CarbonImmutable $asOf = null, int $limit = 500): array
     {
         $at = ($asOf ?? CarbonImmutable::now())->utc();
 
-        return array_values(AffiliateConversion::query()
+        $conversions = array_values(AffiliateConversion::query()
             ->forOwner()
             ->where('external_reference', $externalReference)
             ->where(function ($query) use ($at): void {
@@ -48,9 +53,339 @@ final readonly class ReadPayoutAllocationEvidence implements PayoutAllocationEvi
             })
             ->orderBy('occurred_at')
             ->orderBy('id')
+            ->limit(max(1, min(500, $limit)))
             ->get()
-            ->map(fn (AffiliateConversion $conversion): array => $this->evidenceFor($conversion, $at))
             ->all());
+
+        return $this->evidenceForBatch($conversions, $at);
+    }
+
+    /**
+     * @param  list<AffiliateConversion>  $conversions
+     * @return list<array<string, mixed>>
+     */
+    private function evidenceForBatch(array $conversions, CarbonImmutable $asOf): array
+    {
+        if ($conversions === []) {
+            return [];
+        }
+
+        $payoutIds = [];
+
+        foreach ($conversions as $conversion) {
+            $payoutIds[] = $conversion->affiliate_payout_id;
+
+            foreach ($conversion->released_payout_ids ?? [] as $releasedId) {
+                $payoutIds[] = $releasedId;
+            }
+        }
+
+        $payoutIds = array_values(array_unique(array_filter($payoutIds, static fn (mixed $id): bool => is_string($id) && $id !== '')));
+        $payoutsById = [];
+
+        if ($payoutIds !== []) {
+            foreach (AffiliatePayout::query()->withoutOwnerScope()->whereIn('id', $payoutIds)->get() as $payout) {
+                $payoutsById[(string) $payout->getKey()] = $payout;
+            }
+        }
+
+        $resolved = [];
+        $usedPayouts = [];
+
+        foreach ($conversions as $conversion) {
+            [$payout, $linked] = $this->payoutForFromMap($conversion, $payoutsById, $asOf);
+            $resolved[] = [$payout, $linked];
+
+            if ($payout instanceof AffiliatePayout) {
+                $usedPayouts[(string) $payout->getKey()] = $payout;
+            }
+        }
+
+        $aggregateValidity = $this->allocationValidityByPayout(array_values($usedPayouts), $asOf);
+        $parentIds = [];
+
+        foreach ($conversions as $conversion) {
+            if (! in_array($conversion->conversion_type, ['adjustment', 'reversal'], true)) {
+                $parentIds[] = (string) $conversion->getKey();
+            }
+        }
+
+        $childrenByParent = [];
+
+        if ($parentIds !== []) {
+            $children = AffiliateConversion::query()
+                ->withoutOwnerScope()
+                ->whereIn('parent_conversion_id', array_values(array_unique($parentIds)))
+                ->where(function ($query) use ($asOf): void {
+                    $query->whereNull('occurred_at')->orWhere('occurred_at', '<=', $asOf);
+                })
+                ->get([
+                    'id',
+                    'parent_conversion_id',
+                    'conversion_type',
+                    'status',
+                    'commission_minor',
+                    'commission_currency',
+                    'owner_type',
+                    'owner_id',
+                    'payer_reference',
+                    'rejected_at',
+                    'reversed_at',
+                ]);
+
+            foreach ($children as $child) {
+                $childrenByParent[(string) $child->parent_conversion_id][] = $child;
+            }
+        }
+
+        $rows = [];
+
+        foreach ($conversions as $index => $conversion) {
+            [$payout, $linked] = $resolved[$index];
+            $allocationValid = $payout instanceof AffiliatePayout
+                && $this->conversionMatchesPayout($conversion, $payout, $asOf)
+                && ($aggregateValidity[(string) $payout->getKey()] ?? false);
+            [$adjustmentMinor, $reversalMinor] = $this->adjustmentTotalsFromChildren(
+                $conversion,
+                $childrenByParent[(string) $conversion->getKey()] ?? [],
+                $asOf,
+            );
+
+            $rows[] = $this->formatEvidence(
+                $conversion,
+                $asOf,
+                $payout,
+                $linked,
+                $allocationValid,
+                $adjustmentMinor,
+                $reversalMinor,
+            );
+        }
+
+        return $rows;
+    }
+
+    /**
+     * @param  array<string, AffiliatePayout>  $payoutsById
+     * @return array{AffiliatePayout|null, bool}
+     */
+    private function payoutForFromMap(AffiliateConversion $conversion, array $payoutsById, CarbonImmutable $asOf): array
+    {
+        $current = $conversion->affiliate_payout_id;
+        $released = $conversion->released_payout_ids ?? [];
+        $ids = array_values(array_unique(array_filter([...$released, $current], static fn (?string $id): bool => $id !== null)));
+
+        if ($ids === []) {
+            return [null, false];
+        }
+
+        if (($conversion->owner_type === null) !== ($conversion->owner_id === null)) {
+            return [null, true];
+        }
+
+        $payouts = [];
+
+        foreach ($ids as $id) {
+            $payout = $payoutsById[(string) $id] ?? null;
+
+            if (! $payout instanceof AffiliatePayout
+                || ! $this->sameOwner($conversion->owner_type, $conversion->owner_id, $payout->owner_type, $payout->owner_id)) {
+                return [null, true];
+            }
+
+            $payouts[] = $payout;
+        }
+
+        $candidates = array_values(array_filter($payouts, function (AffiliatePayout $payout) use ($current, $asOf): bool {
+            if ($payout->created_at === null || $payout->created_at->greaterThan($asOf)) {
+                return false;
+            }
+
+            return (string) $payout->getKey() === $current || ! $this->payoutClosedByAsOf($payout, $asOf);
+        }));
+
+        if (count($candidates) > 1) {
+            return [null, true];
+        }
+
+        $candidate = $candidates[0] ?? null;
+
+        return [$candidate, $candidate !== null];
+    }
+
+    /**
+     * @param  list<AffiliatePayout>  $payouts
+     * @return array<string, bool>
+     */
+    private function allocationValidityByPayout(array $payouts, CarbonImmutable $asOf): array
+    {
+        if ($payouts === []) {
+            return [];
+        }
+
+        $payoutIds = array_map(static fn (AffiliatePayout $payout): string => (string) $payout->getKey(), $payouts);
+        $linkedByPayout = [];
+
+        $linkedConversions = AffiliateConversion::query()
+            ->withoutOwnerScope()
+            ->where(function ($query) use ($payoutIds): void {
+                $query->whereIn('affiliate_payout_id', $payoutIds);
+
+                foreach ($payoutIds as $payoutId) {
+                    $query->orWhereJsonContains('released_payout_ids', $payoutId);
+                }
+            })
+            ->where(function ($query) use ($asOf): void {
+                $query->whereNull('occurred_at')->orWhere('occurred_at', '<=', $asOf);
+            })
+            ->get([
+                'id',
+                'affiliate_payout_id',
+                'released_payout_ids',
+                'commission_minor',
+                'commission_currency',
+                'affiliate_id',
+                'owner_type',
+                'owner_id',
+                'payer_reference',
+            ]);
+
+        foreach ($linkedConversions as $conversion) {
+            $linkedIds = [];
+
+            if ($conversion->affiliate_payout_id !== null) {
+                $linkedIds[] = (string) $conversion->affiliate_payout_id;
+            }
+
+            foreach ($conversion->released_payout_ids ?? [] as $releasedId) {
+                $linkedIds[] = $releasedId;
+            }
+
+            foreach (array_unique($linkedIds) as $payoutId) {
+                if (! in_array($payoutId, $payoutIds, true)) {
+                    continue;
+                }
+
+                $linkedByPayout[$payoutId][(string) $conversion->getKey()] = $conversion;
+            }
+        }
+
+        $validity = [];
+
+        foreach ($payouts as $payout) {
+            $payoutId = (string) $payout->getKey();
+            $linked = array_values($linkedByPayout[$payoutId] ?? []);
+            $validity[$payoutId] = $this->allocationAggregateValid($payout, $linked, $asOf);
+        }
+
+        return $validity;
+    }
+
+    /** @param list<AffiliateConversion> $linked */
+    private function allocationAggregateValid(AffiliatePayout $payout, array $linked, CarbonImmutable $asOf): bool
+    {
+        if ($payout->created_at === null || $payout->created_at->greaterThan($asOf)) {
+            return false;
+        }
+
+        if (count($linked) !== (int) $payout->conversion_count || count($linked) < 1) {
+            return false;
+        }
+
+        $total = 0;
+        $affiliates = [];
+        $payoutCurrency = mb_strtoupper(mb_trim((string) $payout->currency));
+
+        foreach ($linked as $conversion) {
+            $total += (int) $conversion->commission_minor;
+            $affiliates[(string) $conversion->affiliate_id] = true;
+
+            if (mb_strtoupper(mb_trim((string) $conversion->commission_currency)) !== $payoutCurrency
+                || ! $this->sameNullableString($conversion->payer_reference, $payout->payer_reference)
+                || ! $this->sameOwner($conversion->owner_type, $conversion->owner_id, $payout->owner_type, $payout->owner_id)) {
+                return false;
+            }
+        }
+
+        return $total === (int) $payout->total_minor && count($affiliates) === 1;
+    }
+
+    private function conversionMatchesPayout(AffiliateConversion $conversion, AffiliatePayout $payout, CarbonImmutable $asOf): bool
+    {
+        if ($payout->created_at === null || $payout->created_at->greaterThan($asOf)) {
+            return false;
+        }
+
+        if (! $this->sameOwner($conversion->owner_type, $conversion->owner_id, $payout->owner_type, $payout->owner_id)) {
+            return false;
+        }
+
+        $conversionCurrency = mb_strtoupper(mb_trim((string) $conversion->commission_currency));
+        $payoutCurrency = mb_strtoupper(mb_trim((string) $payout->currency));
+
+        if ($conversionCurrency === '' || $conversionCurrency !== $payoutCurrency) {
+            return false;
+        }
+
+        if (! $this->sameNullableString($conversion->payer_reference, $payout->payer_reference)) {
+            return false;
+        }
+
+        return app(AffiliateProfileReader::class)->matchesMorphType($payout->payee_type)
+            && $payout->payee_id !== null
+            && (string) $payout->payee_id === (string) $conversion->affiliate_id;
+    }
+
+    /**
+     * @param  list<AffiliateConversion>  $children
+     * @return array{int, int}
+     */
+    private function adjustmentTotalsFromChildren(AffiliateConversion $conversion, array $children, CarbonImmutable $asOf): array
+    {
+        if ($conversion->conversion_type === 'adjustment' || $conversion->conversion_type === 'reversal') {
+            return [0, 0];
+        }
+
+        $parentCurrency = mb_strtoupper((string) $conversion->commission_currency);
+        $adjustmentMinor = 0;
+        $reversalMinor = 0;
+
+        foreach ($children as $child) {
+            if (mb_strtoupper((string) $child->commission_currency) !== $parentCurrency
+                || ! $this->sameOwner($conversion->owner_type, $conversion->owner_id, $child->owner_type, $child->owner_id)
+                || ! $this->sameNullableString($conversion->payer_reference, $child->payer_reference)) {
+                continue;
+            }
+
+            $status = $child->status->getValue();
+
+            if ($child->conversion_type === 'reversal') {
+                if ($status === ReversedConversion::value()) {
+                    $reversalMinor += (int) $child->commission_minor;
+                }
+
+                continue;
+            }
+
+            if ($child->conversion_type !== 'adjustment') {
+                continue;
+            }
+
+            $qualifies = in_array($status, self::ACTIVE_ADJUSTMENT_STATUSES, true)
+                || ($status === RejectedConversion::value() && $child->rejected_at !== null && $child->rejected_at->greaterThan($asOf))
+                || ($status === ReversedConversion::value() && $child->reversed_at !== null && (
+                    $child->reversed_at->greaterThan($asOf)
+                    || ($conversion->status->equals(ReversedConversion::class)
+                        && $conversion->reversed_at !== null
+                        && $child->reversed_at->equalTo($conversion->reversed_at))
+                ));
+
+            if ($qualifies) {
+                $adjustmentMinor += (int) $child->commission_minor;
+            }
+        }
+
+        return [$adjustmentMinor, $reversalMinor];
     }
 
     /** @return array<string, mixed> */
@@ -58,6 +393,14 @@ final readonly class ReadPayoutAllocationEvidence implements PayoutAllocationEvi
     {
         [$payout, $linked] = $this->payoutFor($conversion, $asOf);
         $allocationValid = $payout instanceof AffiliatePayout && $this->allocationIsValid($conversion, $payout, $asOf);
+        [$adjustmentMinor, $reversalMinor] = $this->adjustmentTotals($conversion, $asOf);
+
+        return $this->formatEvidence($conversion, $asOf, $payout, $linked, $allocationValid, $adjustmentMinor, $reversalMinor);
+    }
+
+    /** @return array<string, mixed> */
+    private function formatEvidence(AffiliateConversion $conversion, CarbonImmutable $asOf, ?AffiliatePayout $payout, bool $linked, bool $allocationValid, int $adjustmentMinor, int $reversalMinor): array
+    {
         $payoutStatus = $payout instanceof AffiliatePayout ? $this->payoutStatusAsOf($payout, $asOf) : null;
         $payoutCreatedAt = $payout?->created_at;
         $payoutPaidAt = $payout?->paid_at;
@@ -91,7 +434,6 @@ final readonly class ReadPayoutAllocationEvidence implements PayoutAllocationEvi
             }
         }
 
-        [$adjustmentMinor, $reversalMinor] = $this->adjustmentTotals($conversion, $asOf);
         $commissionMinor = (int) $conversion->commission_minor;
         $netMinor = $commissionMinor + $adjustmentMinor + $reversalMinor;
         $reversedMinor = max(0, -($adjustmentMinor + $reversalMinor));

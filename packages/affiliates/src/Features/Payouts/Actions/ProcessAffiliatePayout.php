@@ -128,8 +128,8 @@ final readonly class ProcessAffiliatePayout
                         return ['error' => PayoutResult::failure('The payout payee or operation does not match the reservation.', 'PAYOUT_RESERVATION_MISMATCH')];
                     }
 
-                    $needsReconciliation = $locked->status->equals(ProcessingPayout::class)
-                        || in_array($operation->status, ['submitting', 'unknown', 'submitted'], true);
+                    $needsReconciliation = in_array($operation->status, ['submitting', 'unknown', 'submitted'], true)
+                        || $operation->provider_reference !== null;
 
                     if ($needsReconciliation && $operation->lease_expires_at?->isFuture()) {
                         return ['error' => PayoutResult::unknown('PAYOUT_LEASE_ACTIVE')];
@@ -182,7 +182,9 @@ final readonly class ProcessAffiliatePayout
                         return ['error' => PayoutResult::failure('No default payout method is configured.', 'NO_DEFAULT_PAYOUT_METHOD')];
                     }
 
-                    if (! $locked->status->equals(PendingPayout::class) && ! $needsReconciliation) {
+                    if (! $locked->status->equals(PendingPayout::class)
+                        && ! $locked->status->equals(ProcessingPayout::class)
+                        && ! $needsReconciliation) {
                         return ['error' => PayoutResult::failure('The payout is not processable.', 'PAYOUT_NOT_PROCESSABLE')];
                     }
 

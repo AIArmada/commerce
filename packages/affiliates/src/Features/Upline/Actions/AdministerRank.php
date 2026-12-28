@@ -9,6 +9,8 @@ use AIArmada\Affiliates\Features\Identity\Api\AffiliateRankMaintenance;
 use AIArmada\Affiliates\Features\Upline\Api\RankAdministration;
 use AIArmada\Affiliates\Features\Upline\Models\AffiliateRank;
 use AIArmada\Affiliates\Features\Upline\Models\AffiliateRankHistory;
+use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
@@ -20,7 +22,22 @@ final readonly class AdministerRank implements RankAdministration
 
     public function create(array $data): string
     {
-        return (string) AffiliateRank::query()->create($this->attributes($data, creating: true))->getKey();
+        return (new AffiliateRank)->getConnection()->transaction(function () use ($data): string {
+            $rank = new AffiliateRank($this->attributes($data, creating: true));
+
+            if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
+                $owner = OwnerContext::resolveConfigured(AffiliateRank::ownerScopeConfig());
+                OwnerContext::assertResolvedOrExplicitGlobal($owner, 'Rank creation requires an owner context or explicit global context.');
+
+                if ($owner !== null) {
+                    $rank->owner()->associate($owner);
+                }
+            }
+
+            $rank->save();
+
+            return (string) $rank->getKey();
+        }, attempts: 3);
     }
 
     public function update(string $rankId, array $data): void

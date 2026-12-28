@@ -24,5 +24,5 @@ interface PayoutAllocationEvidence
      *
      * @return list<array<string, mixed>>
      */
-    public function forSourceReference(string $externalReference, ?CarbonImmutable $asOf = null): array;
+    public function forSourceReference(string $externalReference, ?CarbonImmutable $asOf = null, int $limit = 500): array;
 }

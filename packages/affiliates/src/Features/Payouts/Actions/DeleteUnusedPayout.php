@@ -14,6 +14,7 @@ use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayoutHold;
 use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayoutMethod;
 use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayoutOperation;
 use AIArmada\Affiliates\Features\Payouts\States\PendingPayout;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use LogicException;
 
@@ -23,6 +24,10 @@ final readonly class DeleteUnusedPayout implements PayoutRemoval
 
     public function deleteUnused(string $payoutId): bool
     {
+        if (! Str::isUuid($payoutId)) {
+            return false;
+        }
+
         $connection = (new AffiliatePayout)->getConnection();
 
         if ($connection !== (new AffiliatePayoutEvent)->getConnection()

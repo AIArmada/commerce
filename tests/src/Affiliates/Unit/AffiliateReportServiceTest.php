@@ -398,5 +398,5 @@ test('cart touchpoints carry current pseudonymized fraud evidence', function ():
     expect($touch->touchpoint_type)->toBe('cart')
         ->and($touch->ip_address)->toBe(IpHasher::hash('192.0.2.11'))
         ->and($touch->user_agent)->toBe('Test browser')
-        ->and($touch->fingerprint)->toBe(hash('sha256', 'Test browser|192.0.2.11'));
+        ->and($touch->fingerprint)->toBe(hash_hmac('sha256', 'Test browser|192.0.2.11', (string) (config('affiliates.security.ip_hash_key') ?? config('app.key'))));
 });

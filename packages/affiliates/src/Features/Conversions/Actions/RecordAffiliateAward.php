@@ -538,6 +538,7 @@ final readonly class RecordAffiliateAward implements AwardPosting
             'owner_type' => $recipient->reference->ownerType,
             'owner_id' => $recipient->reference->ownerId,
         ]);
+        $conversion->skipAutoApproval = true;
 
         return $conversion;
     }

@@ -189,11 +189,13 @@ final readonly class ApplyConversionAccounting
 
             foreach ($children as $child) {
                 $child->assertNotReservedByOpenPayout();
-                $net += (int) $child->commission_minor;
 
-                if (! $child->status->equals(PaidConversion::class)) {
-                    $this->assertWritten($child->forceFill(['status' => $target::class, 'held_minor' => 0, ...$terminalTimestamps])->save());
+                if ($child->status->equals(PaidConversion::class)) {
+                    continue;
                 }
+
+                $net += (int) $child->commission_minor;
+                $this->assertWritten($child->forceFill(['status' => $target::class, 'held_minor' => 0, ...$terminalTimestamps])->save());
             }
 
             $this->assertWritten($balance->decrement('available_minor', $net));

@@ -13,6 +13,7 @@ use AIArmada\Affiliates\Features\Conversions\Api\ConversionDecisionRecord;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversionDecision;
 use AIArmada\Affiliates\Features\Conversions\Support\MinorApportioner;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Brick\Math\Exception\IntegerOverflowException;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -26,7 +27,7 @@ final readonly class ReadConversionDecision implements ConversionDecisionReader
         }
 
         $decision = AffiliateConversionDecision::query()
-            ->forOwner(includeGlobal: true)
+            ->forOwner(includeGlobal: OwnerScopeConfigFactory::fromConfig('affiliates.owner')->includeGlobal)
             ->where('conversion_id', $conversionId)
             ->first();
 
@@ -51,7 +52,10 @@ final readonly class ReadConversionDecision implements ConversionDecisionReader
 
         $hashMatches = hash_equals($record->replayHash, RecordConversionDecision::hash($record->snapshot));
         $expected = $this->expectedPortionCommission($record->snapshot);
-        $conversion = AffiliateConversion::query()->forOwner(includeGlobal: true)->whereKey($conversionId)->first();
+        $conversion = AffiliateConversion::query()
+            ->forOwner(includeGlobal: OwnerScopeConfigFactory::fromConfig('affiliates.owner')->includeGlobal)
+            ->whereKey($conversionId)
+            ->first();
 
         return [
             'hash_matches' => $hashMatches,

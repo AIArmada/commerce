@@ -45,7 +45,8 @@ final class ReadAnnualPayouts implements AnnualPayoutReader
         if ($config->enabled) {
             $owner = OwnerContext::resolveConfigured($config);
             OwnerContext::assertResolvedOrExplicitGlobal($owner);
-            OwnerQuery::applyToQueryBuilder($query, $owner, $config->includeGlobal && ! OwnerScopeOverride::suppressIncludeGlobal(), $config->ownerTypeColumn, $config->ownerIdColumn);
+            $includeGlobal = $config->includeGlobal && ! OwnerScopeOverride::suppressIncludeGlobal() && OwnerContext::isExplicitGlobal();
+            OwnerQuery::applyToQueryBuilder($query, $owner, $includeGlobal, $config->ownerTypeColumn, $config->ownerIdColumn);
         }
 
         return array_values($query->orderBy($reference->keyColumn)->pluck($reference->keyColumn)->map(static fn ($id): string => (string) $id)->all());

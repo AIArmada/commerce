@@ -176,6 +176,10 @@ return [
         ],
     ],
 
+    'security' => [
+        'ip_hash_key' => env('AFFILIATES_IP_HASH_KEY'),
+    ],
+
     'tracking' => [
         'attribution_ttl_days' => env('AFFILIATES_ATTRIBUTION_TTL_DAYS', 30),
         'max_attributions_per_identifier' => env('AFFILIATES_ATTRIBUTION_MAX', 5),

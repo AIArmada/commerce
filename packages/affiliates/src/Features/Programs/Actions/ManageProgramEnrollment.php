@@ -159,7 +159,11 @@ final readonly class ManageProgramEnrollment implements ProgramEnrollment
             return AffiliateProgram::query()->sharedLock()->findOrFail($programId);
         }
 
-        $program = OwnerWriteGuard::findOrFailForOwner(AffiliateProgram::class, $programId, includeGlobal: true);
+        $program = OwnerWriteGuard::findOrFailForOwner(
+            AffiliateProgram::class,
+            $programId,
+            includeGlobal: OwnerScopeConfigFactory::fromConfig('affiliates.owner')->includeGlobal,
+        );
 
         return AffiliateProgram::query()->withoutOwnerScope()
             ->where('owner_type', $program->owner_type)

@@ -4,17 +4,13 @@ declare(strict_types=1);
 
 namespace AIArmada\Affiliates\Support;
 
-/**
- * One-way pseudonymisation for stored IP addresses.
- *
- * Deterministic so equality-based fraud checks (unique-visitor counts,
- * IP-change detection) keep working without persisting raw addresses.
- */
+use RuntimeException;
+
 final class IpHasher
 {
     public static function fingerprint(?string $ip, ?string $userAgent): string
     {
-        return hash('sha256', $userAgent . '|' . $ip);
+        return hash_hmac('sha256', $userAgent . '|' . $ip, self::key());
     }
 
     public static function hash(?string $ip): ?string
@@ -23,6 +19,17 @@ final class IpHasher
             return null;
         }
 
-        return hash('sha256', 'affiliates-ip-v1|' . $ip);
+        return hash_hmac('sha256', 'affiliates-ip-v1|' . $ip, self::key());
+    }
+
+    private static function key(): string
+    {
+        $key = config('affiliates.security.ip_hash_key') ?? config('app.key');
+
+        if (! is_string($key) || $key === '') {
+            throw new RuntimeException('Affiliate IP hashing requires a configured secret key.');
+        }
+
+        return $key;
     }
 }

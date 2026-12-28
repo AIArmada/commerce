@@ -8,13 +8,65 @@ use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
 use AIArmada\Affiliates\Features\Conversions\States\PaidConversion;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicyReader;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramPolicySnapshot;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Support\Str;
 
 final readonly class ConversionPolicyGate
 {
-    public function __construct(private ?ProgramPolicyReader $policies = null) {}
+    /** @param array<string, ProgramPolicySnapshot|null> $policySnapshots */
+    public function __construct(
+        private ?ProgramPolicyReader $policies = null,
+        private array $policySnapshots = [],
+    ) {}
+
+    /**
+     * @param  iterable<AffiliateConversion>  $conversions
+     */
+    public function withSnapshotsFor(iterable $conversions): self
+    {
+        $ids = [];
+
+        foreach ($conversions as $conversion) {
+            $id = $conversion->program_policy_version_id;
+
+            if (is_string($id) && $id !== '') {
+                $ids[] = $id;
+            }
+        }
+
+        $ids = array_values(array_unique($ids));
+
+        if ($ids === [] || $this->policies === null) {
+            return $this;
+        }
+
+        if (method_exists($this->policies, 'snapshotsByIds')) {
+            $loader = Closure::fromCallable([$this->policies, 'snapshotsByIds']);
+            $loaded = $loader($ids);
+
+            if (is_array($loaded)) {
+                $snapshots = [];
+
+                foreach ($ids as $id) {
+                    $snapshot = $loaded[$id] ?? null;
+                    $snapshots[$id] = $snapshot instanceof ProgramPolicySnapshot ? $snapshot : null;
+                }
+
+                return new self($this->policies, $snapshots);
+            }
+        }
+
+        $snapshots = [];
+
+        foreach ($ids as $id) {
+            $snapshots[$id] = $this->policies->snapshotById($id);
+        }
+
+        return new self($this->policies, $snapshots);
+    }
 
     public function payoutBlockReason(AffiliateConversion $conversion, CarbonImmutable $at, bool $lockRoot = false): ?string
     {
@@ -93,7 +145,9 @@ final readonly class ConversionPolicyGate
         $snapshot = null;
 
         if (is_string($versionId) && $versionId !== '') {
-            $snapshot = $this->policies?->snapshotById($versionId);
+            $snapshot = array_key_exists($versionId, $this->policySnapshots)
+                ? $this->policySnapshots[$versionId]
+                : $this->policies?->snapshotById($versionId);
 
             if ($snapshot === null || $snapshot->programId !== $conversion->affiliate_program_id || $snapshot->publishedAt === null) {
                 return 'accepted policy version unavailable';

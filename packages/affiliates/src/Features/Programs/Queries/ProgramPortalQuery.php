@@ -10,7 +10,9 @@ use AIArmada\Affiliates\Features\Programs\Api\ProgramPortalReader;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramCreative;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Str;
 
 final readonly class ProgramPortalQuery implements ProgramPortalReader
 {
@@ -18,14 +20,22 @@ final readonly class ProgramPortalQuery implements ProgramPortalReader
 
     public function programExists(string $programId): bool
     {
-        return AffiliateProgram::query()->forOwner(includeGlobal: false)->whereKey($programId)->exists();
+        return Str::isUuid($programId) && AffiliateProgram::query()
+            ->forOwner(includeGlobal: OwnerScopeConfigFactory::fromConfig('affiliates.owner')->includeGlobal)
+            ->whereKey($programId)
+            ->exists();
     }
 
     public function programs(string $affiliateId): array
     {
         $affiliate = app(AffiliateProfileReader::class)->find($affiliateId, spl_object_id((new AffiliateProgramMembership)->getConnection()))
             ?? throw new ModelNotFoundException('Affiliate not found.');
-        $programs = AffiliateProgram::query()->forOwner(includeGlobal: false)->active()->public()->orderBy('id')->get();
+        $programs = AffiliateProgram::query()
+            ->forOwner(includeGlobal: OwnerScopeConfigFactory::fromConfig('affiliates.owner')->includeGlobal)
+            ->active()
+            ->public()
+            ->orderBy('id')
+            ->get();
 
         $memberships = AffiliateProgramMembership::query()
             ->where('affiliate_id', $affiliateId)

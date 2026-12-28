@@ -96,7 +96,7 @@ final readonly class GenerateTaxDocument
                         throw new InvalidArgumentException('Sent documents cannot be regenerated.');
                     }
 
-                    return ['record' => TaxDocumentQuery::record($document), 'obsolete' => null];
+                    return ['record' => TaxDocumentQuery::record($document), 'obsolete' => null, 'written_unused' => true];
                 }
 
                 if ($this->payouts->total($affiliateId, $year, $plan['currency']) !== $plan['amount']) {
@@ -136,6 +136,10 @@ final readonly class GenerateTaxDocument
             }
 
             throw $exception;
+        }
+
+        if (($result['written_unused'] ?? false) && $written !== null) {
+            $this->deleteSafely($written);
         }
 
         if ($result['obsolete'] !== null && $result['obsolete'] !== $written) {

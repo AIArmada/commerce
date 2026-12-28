@@ -63,9 +63,10 @@ final readonly class SelectPayoutConversions implements PayoutConversionSelectio
         $payerReference = (string) $first->payer_reference;
         $total = 0;
         $onlyRewardAwards = true;
+        $policyGate = app(ConversionPolicyGate::class)->withSnapshotsFor($rows);
 
         foreach ($rows as $row) {
-            if (app(ConversionPolicyGate::class)->payoutBlockReason($row, CarbonImmutable::now()) !== null) {
+            if ($policyGate->payoutBlockReason($row, CarbonImmutable::now()) !== null) {
                 throw new InvalidArgumentException('Conversion is blocked by its accepted policy or maturity hold.');
             }
 
@@ -122,23 +123,34 @@ final readonly class SelectPayoutConversions implements PayoutConversionSelectio
         $conversionIds = [];
         $amountMinor = 0;
 
-        foreach ($query->lazy(1000) as $conversion) {
-            $commissionMinor = (int) $conversion->commission_minor;
+        foreach ($query->lazy(1000)->chunk(1000) as $chunk) {
+            $policyGate = app(ConversionPolicyGate::class)->withSnapshotsFor($chunk);
+            $stop = false;
 
-            if (app(ConversionPolicyGate::class)->payoutBlockReason($conversion, CarbonImmutable::now()) !== null) {
-                if ($commissionMinor < 0) {
-                    return new PayoutAllocation([], 0);
+            foreach ($chunk as $conversion) {
+                $commissionMinor = (int) $conversion->commission_minor;
+
+                if ($policyGate->payoutBlockReason($conversion, CarbonImmutable::now()) !== null) {
+                    if ($commissionMinor < 0) {
+                        return new PayoutAllocation([], 0);
+                    }
+
+                    continue;
                 }
 
-                continue;
+                if ($commissionMinor > $availableMinor - $amountMinor) {
+                    $stop = true;
+
+                    break;
+                }
+
+                $conversionIds[] = (string) $conversion->id;
+                $amountMinor += $commissionMinor;
             }
 
-            if ($commissionMinor > $availableMinor - $amountMinor) {
+            if ($stop) {
                 break;
             }
-
-            $conversionIds[] = (string) $conversion->id;
-            $amountMinor += $commissionMinor;
         }
 
         return $amountMinor > 0 ? new PayoutAllocation($conversionIds, $amountMinor) : new PayoutAllocation([], 0);
