@@ -77,9 +77,6 @@ class InvalidCoupon extends CashierChipException
         return new self("The coupon [{$couponId}] has reached its maximum usage limit.");
     }
 
-    /**
-     * Create a new exception when a coupon currency does not match the checkout currency.
-     */
     public static function currencyMismatch(string $couponId, string $expectedCurrency, string $actualCurrency): self
     {
         return new self(

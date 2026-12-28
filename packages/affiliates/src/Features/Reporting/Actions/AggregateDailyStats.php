@@ -92,9 +92,6 @@ final readonly class AggregateDailyStats implements DailyStatsWriter
         }, attempts: 3);
     }
 
-    /**
-     * Recalculate derived statistics for a requested date range.
-     */
     public function aggregateRange(CarbonImmutable $startDate, CarbonImmutable $endDate): int
     {
         $totalProcessed = 0;

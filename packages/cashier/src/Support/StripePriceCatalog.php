@@ -11,8 +11,6 @@ use Throwable;
 final class StripePriceCatalog
 {
     /**
-     * Resolve normalized Stripe price metadata with a bounded cache.
-     *
      * @return array{price_id: string, unit_amount: int, currency: string, interval: string, interval_count: int}|null
      */
     public static function resolve(?string $priceId): ?array

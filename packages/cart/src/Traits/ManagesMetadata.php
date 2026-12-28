@@ -12,9 +12,6 @@ use AIArmada\Cart\Support\CartMoney;
 
 trait ManagesMetadata
 {
-    /**
-     * Resolve the authoritative cart currency from metadata with config fallback.
-     */
     public function currency(): string
     {
         $currency = $this->getMetadata('currency');

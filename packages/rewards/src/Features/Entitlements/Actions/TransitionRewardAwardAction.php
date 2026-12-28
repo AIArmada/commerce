@@ -329,7 +329,7 @@ final readonly class TransitionRewardAwardAction
             RewardAwardStatus::Reversed,
             RewardAwardStatus::Corrected,
         ], true)) {
-            $this->releaseRejectedCashObligation($locked, $actorType, $actorId, $actorRole, $decided);
+            $this->releaseTerminalCashObligation($locked, $actorType, $actorId, $actorRole, $decided);
         }
 
         $column = $toEnum->transitionColumn();
@@ -945,15 +945,7 @@ final readonly class TransitionRewardAwardAction
         return $role->binds($fact->actorId, $fact->actorRole, $fact->sharerId, $recipientId);
     }
 
-    /**
-     * Terminal rejection/reversal/correction retires the held cash
-     * obligation: the award is no longer a debt, so its reserve returns
-     * under the same authority (same key the request path retires), and
-     * idempotent replay makes a second release — or a release after a
-     * payout request already retired it — a silent no-op instead of a
-     * double credit.
-     */
-    private function releaseRejectedCashObligation(
+    private function releaseTerminalCashObligation(
         RewardAward $award,
         string $actorType,
         ?string $actorId,
