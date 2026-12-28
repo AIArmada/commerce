@@ -183,9 +183,15 @@ class Event extends Model implements HasMedia, TicketableInterface
 
     protected static function booted(): void
     {
+        static::saving(function (Event $event): void {
+            if ($event->exists && $event->isDirty('status')) {
+                $event->last_state_change_at = CarbonImmutable::now();
+            }
+        });
+
         static::deleting(function (Event $event): void {
             EventWriteGuard::findOrFail($event, lockForUpdate: true);
-            app(DeleteCatalogScopeDependents::class)->deleteForScope('event', (string) $event->getKey(), $event->getMorphClass());
+            app(DeleteCatalogScopeDependents::class)->deleteForScope('event', (string) $event->getKey(), $event->getMorphClass(), (string) $event->getKey());
         });
     }
 

@@ -69,11 +69,11 @@ final class EventSubmissionOwnerScope implements Scope
 
     public static function register(): void
     {
-        $submissionClass = ModelResolver::submissionClass();
-
-        $submissionClass::addGlobalScope(new self);
-        $submissionClass::saving(self::guardSaving(...));
-        $submissionClass::deleting(self::guardDeleting(...));
+        foreach (self::submissionClasses() as $submissionClass) {
+            $submissionClass::addGlobalScope(new self);
+            $submissionClass::saving(self::guardSaving(...));
+            $submissionClass::deleting(self::guardDeleting(...));
+        }
     }
 
     /**
@@ -81,11 +81,38 @@ final class EventSubmissionOwnerScope implements Scope
      */
     public static function supports(string $modelClass): bool
     {
-        try {
-            return $modelClass === ModelResolver::submissionClass();
-        } catch (RuntimeException) {
-            return false;
+        foreach (self::submissionClasses() as $submissionClass) {
+            if (is_a($modelClass, $submissionClass, true)) {
+                return true;
+            }
         }
+
+        return false;
+    }
+
+    /**
+     * @return list<class-string<Model>>
+     */
+    private static function submissionClasses(): array
+    {
+        try {
+            $submissionClass = ModelResolver::submissionClass();
+        } catch (RuntimeException) {
+            return [];
+        }
+
+        $classes = [$submissionClass];
+        $parent = get_parent_class($submissionClass);
+
+        while (is_string($parent) && ! str_starts_with($parent, 'Illuminate\\')) {
+            if (is_a($parent, Model::class, true)) {
+                $classes[] = $parent;
+            }
+
+            $parent = get_parent_class($parent);
+        }
+
+        return array_values(array_unique($classes));
     }
 
     private static function guardSaving(Model $model): void

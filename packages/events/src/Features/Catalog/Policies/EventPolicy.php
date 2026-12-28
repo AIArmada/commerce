@@ -35,7 +35,7 @@ final class EventPolicy
 
     public function delete(mixed $user, Event $event): bool
     {
-        return false;
+        return $this->canManageEvent($user, 'delete', $event);
     }
 
     public function publish(mixed $user, Event $event): bool

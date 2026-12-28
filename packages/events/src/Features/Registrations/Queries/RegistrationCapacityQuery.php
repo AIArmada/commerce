@@ -6,6 +6,7 @@ namespace AIArmada\Events\Features\Registrations\Queries;
 
 use AIArmada\Events\Features\Registrations\Models\EventRegistration;
 use AIArmada\Events\Platform\ModelResolver;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 final class RegistrationCapacityQuery
@@ -53,6 +54,22 @@ final class RegistrationCapacityQuery
         if ($sessionId !== null) {
             $query->where('event_session_id', $sessionId);
         }
+
+        $query->where(function (Builder $capacityQuery) use ($eventId, $occurrenceId, $sessionId): void {
+            $capacityQuery
+                ->whereNull('parent_registration_id')
+                ->orWhereDoesntHave('parentRegistration', function (Builder $parentQuery) use ($eventId, $occurrenceId, $sessionId): void {
+                    $parentQuery->where('event_id', $eventId);
+
+                    if ($occurrenceId !== null) {
+                        $parentQuery->where('event_occurrence_id', $occurrenceId);
+                    }
+
+                    if ($sessionId !== null) {
+                        $parentQuery->where('event_session_id', $sessionId);
+                    }
+                });
+        });
 
         return (int) $query
             ->whereIn('status', config(

@@ -7,16 +7,19 @@ namespace AIArmada\Events\Features\Governance\Actions;
 use AIArmada\Events\Features\Governance\Models\EventSubmission;
 use AIArmada\Events\Features\Governance\Models\EventSubmissionAttachment;
 use AIArmada\Events\Features\Governance\Models\EventSubmissionLog;
+use AIArmada\Events\Platform\ModelResolver;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
 
 final class DeleteSubmissionDependents
 {
     public function handle(EventSubmission $submission): void
     {
-        DB::transaction(function () use ($submission): void {
-            $this->deleteThroughModels(EventSubmissionLog::class, (string) $submission->getKey());
-            $this->deleteThroughModels(EventSubmissionAttachment::class, (string) $submission->getKey());
+        $submission->getConnection()->transaction(function () use ($submission): void {
+            $submissionId = (string) $submission->getKey();
+
+            $this->deleteThroughModels(EventSubmissionLog::class, $submissionId);
+            $this->deleteThroughModels(EventSubmissionAttachment::class, $submissionId);
+            $this->deleteApprovalRequests($submissionId, $submission->getMorphClass());
         });
     }
 
@@ -27,6 +30,20 @@ final class DeleteSubmissionDependents
     {
         $modelClass::query()
             ->where('event_submission_id', $submissionId)
+            ->chunkById(200, function (iterable $children): void {
+                foreach ($children as $child) {
+                    $child->delete();
+                }
+            });
+    }
+
+    private function deleteApprovalRequests(string $submissionId, string $submissionMorphClass): void
+    {
+        $approvalRequestClass = ModelResolver::approvalRequestClass();
+
+        $approvalRequestClass::query()
+            ->where('approvable_type', $submissionMorphClass)
+            ->where('approvable_id', $submissionId)
             ->chunkById(200, function (iterable $children): void {
                 foreach ($children as $child) {
                     $child->delete();

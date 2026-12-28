@@ -12,7 +12,7 @@ use AIArmada\Events\Features\Search\Actions\DeleteEventSearchDocumentAction;
 use AIArmada\Events\Features\Search\Actions\UpsertEventSearchDocumentAction;
 use AIArmada\Events\Platform\ModelResolver;
 use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldBeUnique;
+use Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -20,7 +20,7 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
-final class BuildEventSearchDocumentJob implements OwnerScopedJob, ShouldBeUnique, ShouldQueue
+final class BuildEventSearchDocumentJob implements OwnerScopedJob, ShouldBeUniqueUntilProcessing, ShouldQueue
 {
     use Dispatchable;
     use InteractsWithQueue;

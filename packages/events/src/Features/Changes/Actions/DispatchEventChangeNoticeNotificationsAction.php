@@ -29,10 +29,16 @@ final class DispatchEventChangeNoticeNotificationsAction
             : 'followers';
 
         $update = $changeLog->getRelationValue('eventUpdate');
+        $reason = $changeLog->reason;
+
+        if (! is_string($reason) || mb_trim($reason) === '') {
+            $fallback = data_get($changeLog->metadata ?? [], 'reason');
+            $reason = is_string($fallback) ? $fallback : $reason;
+        }
 
         $notice = new EventChangeNoticeNotificationData(
             title: 'Event Change Notice',
-            message: $changeLog->reason,
+            message: $reason,
             eventId: (string) $changeLog->event_id,
             eventType: $event->getMorphClass(),
             changeLogId: $changeLogId,

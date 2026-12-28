@@ -9,6 +9,7 @@ use AIArmada\CommerceSupport\Persistence\DeletesAtomically;
 use AIArmada\Events\Database\Factories\VenueSpaceFactory;
 use AIArmada\Events\Features\Venues\Actions\DeleteVenueSpaceDependents;
 use AIArmada\Events\Features\Venues\Actions\GuardVenueSpaceDeletionAction;
+use AIArmada\Events\Platform\EventWriteGuard;
 use AIArmada\Events\Platform\ModelResolver;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -137,9 +138,11 @@ class VenueSpace extends Model
             throw new InvalidArgumentException("Venue [{$venueId}] does not exist.");
         }
 
-        if ($this->exists && $this->isDirty('venue_id') && $this->facilities()->exists()) {
+        if ($this->exists && $this->isDirty('venue_id')
+            && ($this->facilities()->exists()
+                || $this->eventLocations()->withoutGlobalScope(EventWriteGuard::OWNER_SCOPE)->exists())) {
             throw new InvalidArgumentException(
-                'VenueSpace venue cannot be changed while facilities are attached. Remove the space facilities first.'
+                'VenueSpace venue cannot be changed while facilities are attached or event locations reference the space. Remove the space facilities first.'
             );
         }
     }

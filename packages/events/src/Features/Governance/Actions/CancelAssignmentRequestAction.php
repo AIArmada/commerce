@@ -11,7 +11,6 @@ use AIArmada\Events\Features\Governance\Models\EventManagementAssignmentRequest;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 final class CancelAssignmentRequestAction
@@ -20,7 +19,7 @@ final class CancelAssignmentRequestAction
         EventManagementAssignmentRequest $request,
         Model $canceller,
     ): void {
-        DB::transaction(function () use ($request, $canceller): void {
+        (new EventManagementAssignmentRequest)->getConnection()->transaction(function () use ($request, $canceller): void {
             $locked = EventManagementAssignmentRequest::query()
                 ->whereKey($request->getKey())
                 ->lockForUpdate()

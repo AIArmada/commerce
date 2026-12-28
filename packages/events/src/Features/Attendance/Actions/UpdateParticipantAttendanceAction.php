@@ -135,7 +135,9 @@ final readonly class UpdateParticipantAttendanceAction
                     'attendance_type' => $status->value,
                     'checked_in_at' => $status === ParticipantAttendanceStatus::Attended ? ($attendance->checked_in_at ?? $now) : null,
                 ];
-                $logAction = 'attendance_updated';
+                $logAction = $status === ParticipantAttendanceStatus::Attended && $previous !== ParticipantAttendanceStatus::Attended
+                    ? 'checked_in'
+                    : 'attendance_updated';
             }
 
             if ($attendance === null) {

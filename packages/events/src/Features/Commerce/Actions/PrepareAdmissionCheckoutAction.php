@@ -134,6 +134,7 @@ final readonly class PrepareAdmissionCheckoutAction
             'agreement' => $request->agreement,
             'buyer_id' => (string) $buyer->getKey(),
             'idempotency_key' => $request->idempotencyKey,
+            'fingerprint' => $fingerprint,
         ];
 
         $this->addTicket->handle(

@@ -52,6 +52,22 @@ final class EloquentRegistrationsApi implements RegistrationsApi
         return $registration instanceof EventRegistration ? $this->summary($registration) : null;
     }
 
+    public function summarizeMany(array $registrationIds): array
+    {
+        if ($registrationIds === []) {
+            return [];
+        }
+
+        $registrationClass = ModelResolver::registrationClass();
+
+        return array_values($registrationClass::query()
+            ->whereIn('id', array_values(array_unique($registrationIds)))
+            ->get()
+            ->filter(static fn (Model $registration): bool => $registration instanceof EventRegistration)
+            ->map(fn (EventRegistration $registration): RegistrationSummary => $this->summary($registration))
+            ->all());
+    }
+
     public function offlineAdmissionForOrder(string $eventId, string $orderId, string $orderType): ?RegistrationSummary
     {
         $registrationClass = ModelResolver::registrationClass();
@@ -102,6 +118,7 @@ final class EloquentRegistrationsApi implements RegistrationsApi
         $this->applyScopeColumns($query, $occurrenceId, $sessionId);
 
         return array_values($query
+            ->whereNull('parent_registration_id')
             ->whereHas('items', function (Builder $items) use ($orderItemId, $orderItemType): void {
                 $items
                     ->where('external_order_item_id', $orderItemId)
@@ -140,8 +157,20 @@ final class EloquentRegistrationsApi implements RegistrationsApi
         return array_values($registrationClass::query()
             ->where('external_order_id', $orderId)
             ->where('external_order_type', $orderType)
-            ->whereHas('items', function (Builder $items) use ($ticketTypeIds): void {
-                $items->whereIn('ticket_type_id', $ticketTypeIds);
+            ->where(function (Builder $query) use ($ticketTypeIds): void {
+                $query
+                    ->whereHas('items', function (Builder $items) use ($ticketTypeIds): void {
+                        $items->whereIn('ticket_type_id', $ticketTypeIds);
+                    })
+                    ->orWhere(function (Builder $children) use ($ticketTypeIds): void {
+                        $children
+                            ->whereNotNull('parent_registration_id')
+                            ->whereHas('parentRegistration', function (Builder $parent) use ($ticketTypeIds): void {
+                                $parent->whereHas('items', function (Builder $items) use ($ticketTypeIds): void {
+                                    $items->whereIn('ticket_type_id', $ticketTypeIds);
+                                });
+                            });
+                    });
             })
             ->orderBy('id')
             ->pluck('id')
@@ -156,6 +185,24 @@ final class EloquentRegistrationsApi implements RegistrationsApi
             ->get()
             ->map(fn (EventRegistrationItem $item): EventRegistrationOrderItemRef => $this->orderItemRef($item))
             ->all());
+    }
+
+    public function orderItemsForRegistrations(array $registrationIds): array
+    {
+        if ($registrationIds === []) {
+            return [];
+        }
+
+        $grouped = [];
+
+        foreach (EventRegistrationItem::query()
+            ->whereIn('event_registration_id', array_values(array_unique($registrationIds)))
+            ->orderBy('id')
+            ->get() as $item) {
+            $grouped[(string) $item->event_registration_id][] = $this->orderItemRef($item);
+        }
+
+        return $grouped;
     }
 
     public function lockOrderLinks(
@@ -232,6 +279,7 @@ final class EloquentRegistrationsApi implements RegistrationsApi
         $participantClass = ModelResolver::registrationParticipantClass();
 
         return array_values($participantClass::query()
+            ->with('contactMethods')
             ->where('event_registration_id', $registrationId)
             ->orderByDesc('is_primary')
             ->orderBy('created_at')
@@ -244,7 +292,7 @@ final class EloquentRegistrationsApi implements RegistrationsApi
     public function findParticipant(string $participantId): ?EventRegistrationParticipantData
     {
         $participantClass = ModelResolver::registrationParticipantClass();
-        $participant = $participantClass::query()->whereKey($participantId)->first();
+        $participant = $participantClass::query()->with('contactMethods')->whereKey($participantId)->first();
 
         return $participant instanceof EventRegistrationParticipant ? $this->participantData($participant) : null;
     }

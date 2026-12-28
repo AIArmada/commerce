@@ -33,8 +33,8 @@ final readonly class SyncEventLocationsAction
         }
 
         $selections = [];
-        foreach (array_values(array_unique($spaceIds)) as $index => $spaceId) {
-            $selections[] = new EventLocationSelection($index === 0 ? $venueId : null, $spaceId);
+        foreach (array_values(array_unique($spaceIds)) as $spaceId) {
+            $selections[] = new EventLocationSelection($venueId, $spaceId);
         }
 
         if ($selections === [] && $venueId !== null) {
@@ -91,10 +91,29 @@ final readonly class SyncEventLocationsAction
                 'event_session_id' => $resolved['session_id'],
             ];
 
-            $spaces = $spaceClass::query()->whereKey($spaceIds)->orderBy('id')->lockForUpdate()->get(['id', 'name', 'space_type'])->keyBy(fn (Model $space): string => (string) $space->getKey());
+            $spaces = $spaceClass::query()->whereKey($spaceIds)->orderBy('id')->lockForUpdate()->get(['id', 'name', 'space_type', 'venue_id'])->keyBy(fn (Model $space): string => (string) $space->getKey());
 
             if ($spaces->count() !== count($spaceIds)) {
                 throw ValidationException::withMessages(['space_ids' => 'One or more selected spaces are unavailable.']);
+            }
+
+            foreach ($selections as $selection) {
+                if ($selection->spaceId === null) {
+                    continue;
+                }
+
+                $space = $spaces->get($selection->spaceId);
+
+                if (! $space instanceof Model) {
+                    throw ValidationException::withMessages(['space_ids' => 'One or more selected spaces are unavailable.']);
+                }
+
+                $spaceVenueId = $space->getAttribute('venue_id');
+                $spaceVenueId = is_string($spaceVenueId) && $spaceVenueId !== '' ? $spaceVenueId : null;
+
+                if ($spaceVenueId !== $selection->venueId) {
+                    throw ValidationException::withMessages(['space_ids' => 'One or more selected spaces do not belong to the selected venue.']);
+                }
             }
 
             if (count($venueClass::query()->whereKey($venueIds)->orderBy('id')->lockForUpdate()->pluck('id')->all()) !== count($venueIds)) {

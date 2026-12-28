@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Events\Features\Venues\Models;
 
 use AIArmada\Addressing\Features\AddressLifecycle\Traits\HasAddresses;
+use AIArmada\CommerceSupport\Persistence\DeletesAtomically;
 use AIArmada\Events\Database\Factories\FacilityTypeFactory;
 use AIArmada\Events\Features\Venues\Actions\DeleteFacilityTypeDependents;
 use Illuminate\Database\Eloquent\Builder;
@@ -31,6 +32,7 @@ use Illuminate\Support\Carbon;
  */
 final class FacilityType extends Model
 {
+    use DeletesAtomically;
     use HasAddresses;
     use HasFactory;
     use HasUuids;

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Catalog\Actions;
 
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
+use AIArmada\Events\Data\ScheduleKind;
 use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
@@ -26,8 +28,7 @@ final class SaveEventTemplateAction
 
             $template = $this->createTemplate([
                 ...$attributes,
-                'owner_type' => $event->owner_type,
-                'owner_id' => $event->owner_id,
+                ...$this->templateOwnerAttributes($event),
                 'templateable_type' => $event->getMorphClass(),
                 'templateable_id' => $event->getKey(),
                 'template_type' => 'event',
@@ -75,8 +76,7 @@ final class SaveEventTemplateAction
 
             $template = $this->createTemplate([
                 ...$attributes,
-                'owner_type' => $event->owner_type,
-                'owner_id' => $event->owner_id,
+                ...$this->templateOwnerAttributes($event),
                 'templateable_type' => $occurrence->getMorphClass(),
                 'templateable_id' => $occurrence->getKey(),
                 'template_type' => 'occurrence',
@@ -113,8 +113,7 @@ final class SaveEventTemplateAction
 
         return $this->createTemplate([
             ...$attributes,
-            'owner_type' => $event->owner_type,
-            'owner_id' => $event->owner_id,
+            ...$this->templateOwnerAttributes($event),
             'templateable_type' => $session->getMorphClass(),
             'templateable_id' => $session->getKey(),
             'template_type' => 'session',
@@ -133,8 +132,9 @@ final class SaveEventTemplateAction
         $data['visibility'] ??= 'private';
 
         $template = new EventTemplate;
+        $templateConfig = OwnerScopeConfigFactory::forModelClass(EventTemplate::class);
         $template->forceFill(Arr::only($data, [
-            'owner_type', 'owner_id',
+            $templateConfig->ownerTypeColumn, $templateConfig->ownerIdColumn,
             'templateable_type', 'templateable_id',
             'code', 'name', 'description',
             'template_type', 'status', 'visibility',
@@ -143,6 +143,20 @@ final class SaveEventTemplateAction
         ]))->save();
 
         return $template;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function templateOwnerAttributes(Event $event): array
+    {
+        $eventConfig = OwnerScopeConfigFactory::forModelClass($event::class);
+        $templateConfig = OwnerScopeConfigFactory::forModelClass(EventTemplate::class);
+
+        return [
+            $templateConfig->ownerTypeColumn => $event->getAttribute($eventConfig->ownerTypeColumn),
+            $templateConfig->ownerIdColumn => $event->getAttribute($eventConfig->ownerIdColumn),
+        ];
     }
 
     /**
@@ -161,11 +175,14 @@ final class SaveEventTemplateAction
      */
     private function eventPayload(Event $event): array
     {
+        $scheduleKind = $event->getAttribute('schedule_kind');
+
         return [
             'title' => $event->title,
             'summary' => $event->summary,
             'description' => $event->description,
             'type' => $event->type,
+            'schedule_kind' => $scheduleKind instanceof ScheduleKind ? $scheduleKind->value : ScheduleKind::Single->value,
             'visibility' => $event->visibility,
             'delivery_mode' => $event->delivery_mode,
             'timezone' => $event->timezone,

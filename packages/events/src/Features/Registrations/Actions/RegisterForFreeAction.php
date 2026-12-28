@@ -47,29 +47,6 @@ final class RegisterForFreeAction
         ?string $registrantId = null,
         array $options = [],
     ): array {
-        $scope = $this->scopeResolver->resolve($scopeType, $scopeId);
-        $this->eligibility->ensureEligible($scope);
-        EventWriteGuard::findOrFail($scope->eventId);
-
-        if (! $scope->isFreeOnly() && $scope->pricingMode !== PricingMode::Mixed) {
-            throw new NotFreeEventException(
-                "Event {$scope->eventId} is not free. Use the paid path or set pricing_mode to 'free' or 'mixed'.",
-            );
-        }
-
-        if ($scope->isOpenDoor()) {
-            $this->throwOpenDoorException();
-        }
-
-        $deferPassIssuance = (bool) ($options['defer_pass_issuance'] ?? false);
-        $withPass = $deferPassIssuance
-            ? false
-            : ($scope->requiresRegistration()
-                ? true
-                : (bool) ($options['with_pass'] ?? $scope->shouldIssuePasses));
-
-        $status = ($withPass || $deferPassIssuance) ? 'confirmed' : 'interested';
-        $source = $this->source($options, $deferPassIssuance, $withPass);
         $idempotencyKey = $this->idempotencyKey($options);
 
         $result = DB::transaction(function () use (
@@ -78,16 +55,44 @@ final class RegisterForFreeAction
             $participants,
             $registrantId,
             $registrantType,
-            $scope,
-            $source,
-            $status,
+            $scopeId,
+            $scopeType,
         ): array {
-            $this->lockScope->handle($scope);
+            $this->lockScope->handle($this->scopeResolver->resolve($scopeType, $scopeId));
+
+            $scope = $this->scopeResolver->resolve($scopeType, $scopeId);
+            $this->eligibility->ensureEligible($scope);
+            EventWriteGuard::findOrFail($scope->eventId);
+
+            if (! $scope->isFreeOnly() && $scope->pricingMode !== PricingMode::Mixed) {
+                throw new NotFreeEventException(
+                    "Event {$scope->eventId} is not free. Use the paid path or set pricing_mode to 'free' or 'mixed'.",
+                );
+            }
+
+            if ($scope->isOpenDoor()) {
+                $this->throwOpenDoorException();
+            }
+
+            $deferPassIssuance = (bool) ($options['defer_pass_issuance'] ?? false);
+            $withPass = $deferPassIssuance
+                ? false
+                : ($scope->requiresRegistration()
+                    ? true
+                    : (bool) ($options['with_pass'] ?? $scope->shouldIssuePasses));
+
+            $status = ($withPass || $deferPassIssuance) ? 'confirmed' : 'interested';
+            $source = $this->source($options, $deferPassIssuance, $withPass);
 
             $existing = $this->findIdempotentRegistrations($scope, $idempotencyKey, count($participants));
 
             if ($existing !== null) {
-                return ['ids' => $existing, 'created' => false];
+                return [
+                    'ids' => $existing,
+                    'created' => false,
+                    'eventId' => $scope->eventId,
+                    'withPass' => $withPass,
+                ];
             }
 
             $this->checkCapacity($scope, count($participants));
@@ -107,12 +112,17 @@ final class RegisterForFreeAction
                 ));
             }
 
-            return ['ids' => $ids, 'created' => true];
+            return [
+                'ids' => $ids,
+                'created' => true,
+                'eventId' => $scope->eventId,
+                'withPass' => $withPass,
+            ];
         });
 
         if ($result['created']) {
             foreach ($result['ids'] as $registrationId) {
-                event(new EventFreeRegistrationConfirmed($registrationId, $scope->eventId, $withPass));
+                event(new EventFreeRegistrationConfirmed($registrationId, $result['eventId'], $result['withPass']));
             }
         }
 

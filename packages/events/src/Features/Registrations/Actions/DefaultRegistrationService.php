@@ -6,6 +6,7 @@ namespace AIArmada\Events\Features\Registrations\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Contacting\Data\ContactMethodData;
+use AIArmada\Events\Contracts\EventRegistrationScopeResolver;
 use AIArmada\Events\Contracts\RegistrationServiceInterface;
 use AIArmada\Events\Data\EventWelcomeNotificationData;
 use AIArmada\Events\Events\EventRegistrationApproved;
@@ -17,11 +18,13 @@ use AIArmada\Events\Events\EventRegistrationRefundPending;
 use AIArmada\Events\Events\EventRegistrationRefundRestored;
 use AIArmada\Events\Events\EventRegistrationRejected;
 use AIArmada\Events\Events\EventRegistrationWaitlisted;
+use AIArmada\Events\Exceptions\EventCapacityExceededException;
 use AIArmada\Events\Features\Catalog\Api\CatalogApi;
 use AIArmada\Events\Features\Registrations\Models\EventRegistration;
 use AIArmada\Events\Features\Registrations\Models\EventRegistrationAnswer;
 use AIArmada\Events\Features\Registrations\Models\EventRegistrationItem;
 use AIArmada\Events\Features\Registrations\Models\EventRegistrationParticipant;
+use AIArmada\Events\Features\Registrations\Queries\RegistrationCapacityQuery;
 use AIArmada\Events\Features\Registrations\States\RegistrationStatus\Cancelled;
 use AIArmada\Events\Features\Registrations\States\RegistrationStatus\CheckedIn;
 use AIArmada\Events\Features\Registrations\States\RegistrationStatus\Completed;
@@ -34,12 +37,13 @@ use AIArmada\Events\Features\Registrations\States\RegistrationStatus\Registratio
 use AIArmada\Events\Features\Registrations\States\RegistrationStatus\Rejected;
 use AIArmada\Events\Features\Registrations\States\RegistrationStatus\Waitlisted;
 use AIArmada\Events\Notifications\EventWelcomeNotification;
+use AIArmada\Events\Platform\EventScopeWriteLock;
 use AIArmada\Events\Platform\EventTicketScope;
 use AIArmada\Events\Platform\EventWriteGuard;
 use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\ConnectionInterface;
+use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -57,6 +61,9 @@ final class DefaultRegistrationService implements RegistrationServiceInterface
 
     public function __construct(
         private readonly CatalogApi $catalog,
+        private readonly EventScopeWriteLock $scopeLock,
+        private readonly EventRegistrationScopeResolver $scopeResolver,
+        private readonly RegistrationCapacityQuery $capacity,
     ) {}
 
     public function register(array $data): string
@@ -65,7 +72,9 @@ final class DefaultRegistrationService implements RegistrationServiceInterface
             throw new InvalidArgumentException('An event_id is required to create a registration.');
         }
 
-        $created = $this->connection()->transaction(function () use ($data): EventRegistrationCreated {
+        $connection = $this->connection();
+
+        $created = $connection->transaction(function () use ($data): EventRegistrationCreated {
             $event = EventWriteGuard::findOrFail($data['event_id'], lockForUpdate: true);
 
             if ($event->getConnection() !== $this->connection()) {
@@ -203,6 +212,14 @@ final class DefaultRegistrationService implements RegistrationServiceInterface
     public function approve(string $registrationId, mixed $actor = null): void
     {
         $this->connection()->transaction(function () use ($registrationId): void {
+            $registrationClass = ModelResolver::registrationClass();
+            $scopeProbe = $registrationClass::query()->whereKey($registrationId)->firstOrFail();
+
+            if (! $scopeProbe instanceof EventRegistration) {
+                throw new LogicException('The configured registration model must extend EventRegistration.');
+            }
+
+            $this->lockRegistrationScope($scopeProbe);
             $registration = $this->lockedRegistration($registrationId);
 
             if ($registration->status instanceof Confirmed) {
@@ -214,10 +231,35 @@ final class DefaultRegistrationService implements RegistrationServiceInterface
                 return;
             }
 
-            $registration->transitionStatus(Confirmed::class);
+            $previousStatus = $registration->status;
+            $blockingStatuses = config(
+                'events.lifecycle.registration.capacity_blocking_statuses',
+                EventRegistration::CAPACITY_BLOCKING_STATUSES,
+            );
+
+            if (! in_array($previousStatus->getValue(), $blockingStatuses, true)) {
+                $this->assertApprovalCapacity($registration);
+            }
+
+            $registration->transitionStatus(
+                Confirmed::class,
+                overwriteLifecycleTimestamp: ! $previousStatus instanceof RefundPending,
+            );
 
             if ($registration->status->getValue() === 'confirmed' && $registration->waitlisted_at !== null) {
                 $registration->waitlisted_at = null;
+            }
+
+            if ($previousStatus instanceof RefundPending) {
+                $registration->refund_pending_at = null;
+                $metadata = $registration->metadata ?? [];
+                Arr::forget($metadata, 'refund.original_status');
+
+                if (($metadata['refund'] ?? null) === []) {
+                    unset($metadata['refund']);
+                }
+
+                $registration->metadata = $metadata === [] ? null : $metadata;
             }
 
             $this->persistIfDirty($registration);
@@ -262,7 +304,7 @@ final class DefaultRegistrationService implements RegistrationServiceInterface
             $registration->transitionStatus(Cancelled::class);
             $this->persistIfDirty($registration);
 
-            event(new EventRegistrationCancelled(
+            $this->dispatchAfterCommit($registration, new EventRegistrationCancelled(
                 (string) $registration->getKey(),
                 (string) $registration->event_id,
                 $this->nullableString($registration->getAttribute('registrant_type')),
@@ -291,7 +333,7 @@ final class DefaultRegistrationService implements RegistrationServiceInterface
             $registration->transitionStatus(Rejected::class);
             $this->persistIfDirty($registration);
 
-            event(new EventRegistrationRejected(
+            $this->dispatchAfterCommit($registration, new EventRegistrationRejected(
                 (string) $registration->getKey(),
                 (string) $registration->event_id,
                 $reason,
@@ -318,7 +360,7 @@ final class DefaultRegistrationService implements RegistrationServiceInterface
             $registration->transitionStatus(Waitlisted::class);
             $this->persistIfDirty($registration);
 
-            event(new EventRegistrationWaitlisted(
+            $this->dispatchAfterCommit($registration, new EventRegistrationWaitlisted(
                 (string) $registration->getKey(),
                 (string) $registration->event_id,
             ));
@@ -342,7 +384,7 @@ final class DefaultRegistrationService implements RegistrationServiceInterface
             $registration->transitionStatus(Completed::class);
             $this->persistIfDirty($registration);
 
-            event(new EventRegistrationCompleted(
+            $this->dispatchAfterCommit($registration, new EventRegistrationCompleted(
                 (string) $registration->getKey(),
                 (string) $registration->event_id,
             ));
@@ -369,7 +411,7 @@ final class DefaultRegistrationService implements RegistrationServiceInterface
             $registration->transitionStatus(Refunded::class);
             $this->persistIfDirty($registration);
 
-            event(new EventRegistrationRefunded(
+            $this->dispatchAfterCommit($registration, new EventRegistrationRefunded(
                 (string) $registration->getKey(),
                 (string) $registration->event_id,
                 $this->nullableString($registration->getAttribute('registrant_type')),
@@ -401,7 +443,7 @@ final class DefaultRegistrationService implements RegistrationServiceInterface
             $registration->transitionStatus(RefundPending::class);
             $this->persistIfDirty($registration);
 
-            event(new EventRegistrationRefundPending(
+            $this->dispatchAfterCommit($registration, new EventRegistrationRefundPending(
                 (string) $registration->getKey(),
                 (string) $registration->event_id,
                 $reason,
@@ -435,7 +477,7 @@ final class DefaultRegistrationService implements RegistrationServiceInterface
             $registration->transitionStatus($targetState, overwriteLifecycleTimestamp: false);
             $this->persistIfDirty($registration);
 
-            event(new EventRegistrationRefundRestored(
+            $this->dispatchAfterCommit($registration, new EventRegistrationRefundRestored(
                 (string) $registration->getKey(),
                 (string) $registration->event_id,
                 $reason,
@@ -477,7 +519,7 @@ final class DefaultRegistrationService implements RegistrationServiceInterface
                 throw new RuntimeException('Registration creation was vetoed.');
             }
 
-            event($this->registrationCreated($registration, $event));
+            $this->dispatchAfterCommit($registration, $this->registrationCreated($registration, $event));
         });
     }
 
@@ -519,11 +561,58 @@ final class DefaultRegistrationService implements RegistrationServiceInterface
         );
     }
 
-    private function connection(): ConnectionInterface
+    private function connection(): Connection
     {
         $registrationClass = ModelResolver::registrationClass();
 
         return (new $registrationClass)->getConnection();
+    }
+
+    private function lockRegistrationScope(EventRegistration $registration): void
+    {
+        [$scopeClass, $scopeId] = match (true) {
+            $registration->event_session_id !== null => [ModelResolver::sessionClass(), (string) $registration->event_session_id],
+            $registration->event_occurrence_id !== null => [ModelResolver::occurrenceClass(), (string) $registration->event_occurrence_id],
+            default => [ModelResolver::eventClass(), (string) $registration->event_id],
+        };
+
+        $scope = $scopeClass::query()->whereKey($scopeId)->firstOrFail();
+
+        $this->scopeLock->handle($scope);
+    }
+
+    private function assertApprovalCapacity(EventRegistration $registration): void
+    {
+        $scopeRef = match (true) {
+            $registration->event_session_id !== null => ['session', (string) $registration->event_session_id],
+            $registration->event_occurrence_id !== null => ['occurrence', (string) $registration->event_occurrence_id],
+            default => ['event', (string) $registration->event_id],
+        };
+
+        $scope = $this->scopeResolver->resolve($scopeRef[0], $scopeRef[1]);
+        $remaining = $this->capacity->remaining(
+            eventId: $scope->eventId,
+            occurrenceId: $scope->occurrenceId,
+            sessionId: $scope->sessionId,
+            capacity: $scope->capacity,
+        );
+        $seatsRequired = max(1, (int) $registration->total_participants);
+
+        if ($remaining !== null && $remaining < $seatsRequired) {
+            throw new EventCapacityExceededException(sprintf(
+                'The event scope does not have enough capacity to approve registration %s.',
+                (string) $registration->getKey(),
+            ));
+        }
+    }
+
+    private function dispatchAfterCommit(EventRegistration $registration, object $event): void
+    {
+        $owner = OwnerContext::resolve();
+
+        $registration->getConnection()->afterCommit(static function () use ($owner, $event): void {
+            OwnerContext::withOwner($owner, static fn () => event($event));
+        });
     }
 
     private function lockedRegistration(string $registrationId): EventRegistration
@@ -924,6 +1013,22 @@ final class DefaultRegistrationService implements RegistrationServiceInterface
         foreach ($answers as $answerData) {
             if (! is_array($answerData)) {
                 throw new InvalidArgumentException('Each registration answer must be an array.');
+            }
+
+            foreach (['field_key', 'question'] as $requiredField) {
+                $value = $answerData[$requiredField] ?? null;
+
+                if (! is_string($value) || mb_trim($value) === '') {
+                    throw new InvalidArgumentException(sprintf('Each registration answer %s must be a non-empty string.', $requiredField));
+                }
+
+                if (mb_strlen($value) > 255) {
+                    throw new InvalidArgumentException(sprintf('Each registration answer %s may not exceed 255 characters.', $requiredField));
+                }
+            }
+
+            if (array_key_exists('answer', $answerData) && $answerData['answer'] !== null && ! is_string($answerData['answer'])) {
+                throw new InvalidArgumentException('Each registration answer answer must be a string.');
             }
 
             foreach (['metadata', 'answer_json'] as $jsonField) {

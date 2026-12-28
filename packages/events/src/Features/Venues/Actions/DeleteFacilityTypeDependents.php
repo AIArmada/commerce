@@ -7,8 +7,8 @@ namespace AIArmada\Events\Features\Venues\Actions;
 use AIArmada\Events\Features\Venues\Models\EventFacility;
 use AIArmada\Events\Features\Venues\Models\FacilityType;
 use AIArmada\Events\Features\Venues\Models\VenueFacility;
-use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
+use RuntimeException;
 
 final class DeleteFacilityTypeDependents
 {
@@ -25,14 +25,14 @@ final class DeleteFacilityTypeDependents
             );
         }
 
-        DB::transaction(function () use ($type): void {
-            VenueFacility::query()
-                ->where('facility_type_id', $type->getKey())
-                ->chunkById(200, function (iterable $facilities): void {
-                    foreach ($facilities as $facility) {
-                        $facility->delete();
+        VenueFacility::query()
+            ->where('facility_type_id', $type->getKey())
+            ->chunkById(200, function (iterable $facilities): void {
+                foreach ($facilities as $facility) {
+                    if ($facility->delete() !== true) {
+                        throw new RuntimeException('Venue facility deletion was vetoed.');
                     }
-                });
-        });
+                }
+            });
     }
 }

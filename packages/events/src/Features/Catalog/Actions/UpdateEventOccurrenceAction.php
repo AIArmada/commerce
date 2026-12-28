@@ -73,20 +73,28 @@ final class UpdateEventOccurrenceAction
                 $allowed['title'] = $this->contentNormalizer->normalizeTitle((string) $allowed['title']);
             }
 
+            if (array_key_exists('timezone', $allowed)) {
+                ScheduleLifecycle::assertTimezone($allowed['timezone']);
+            }
+
             if (array_key_exists('starts_at', $allowed) && blank($allowed['starts_at'])) {
                 throw new InvalidArgumentException('Occurrence start time is required.');
             }
 
+            $timezone = array_key_exists('timezone', $allowed) && is_string($allowed['timezone']) && $allowed['timezone'] !== ''
+                ? $allowed['timezone']
+                : (is_string($occurrence->timezone ?? null) && $occurrence->timezone !== ''
+                    ? $occurrence->timezone
+                    : (is_string($event->timezone ?? null) && $event->timezone !== ''
+                        ? $event->timezone
+                        : (string) config('events.defaults.timezone', 'UTC')));
+
             $startsAt = array_key_exists('starts_at', $allowed)
-                ? ScheduleLifecycle::parseTime($allowed['starts_at'], 'starts_at')
+                ? ScheduleLifecycle::parseTime($allowed['starts_at'], 'starts_at', $timezone)
                 : $occurrence->starts_at;
             $endsAt = ! array_key_exists('ends_at', $allowed)
                 ? $occurrence->ends_at
-                : ($allowed['ends_at'] === null ? null : ScheduleLifecycle::parseTime($allowed['ends_at'], 'ends_at'));
-
-            if (array_key_exists('timezone', $allowed)) {
-                ScheduleLifecycle::assertTimezone($allowed['timezone']);
-            }
+                : ($allowed['ends_at'] === null ? null : ScheduleLifecycle::parseTime($allowed['ends_at'], 'ends_at', $timezone));
 
             if ($endsAt instanceof CarbonImmutable && $startsAt instanceof CarbonImmutable && $endsAt->lessThanOrEqualTo($startsAt)) {
                 throw new InvalidArgumentException('Occurrence end time must be after the start time.');

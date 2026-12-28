@@ -39,10 +39,10 @@ final class ScheduleLifecycle
         return is_string($status) ? (self::TIMESTAMP_COLUMNS[$status] ?? null) : null;
     }
 
-    public static function parseTime(mixed $value, string $field): CarbonImmutable
+    public static function parseTime(mixed $value, string $field, ?string $timezone = null): CarbonImmutable
     {
         if ($value instanceof DateTimeInterface) {
-            return CarbonImmutable::createFromInterface($value);
+            return CarbonImmutable::createFromInterface($value)->setTimezone('UTC');
         }
 
         if (! is_string($value) || mb_trim($value) === '') {
@@ -50,7 +50,7 @@ final class ScheduleLifecycle
         }
 
         try {
-            return CarbonImmutable::parse($value);
+            return CarbonImmutable::parse($value, $timezone)->setTimezone('UTC');
         } catch (InvalidFormatException) {
             throw ValidationException::withMessages([$field => 'The selected schedule time is invalid.']);
         }

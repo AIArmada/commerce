@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Traits;
 
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Events\Data\EventVisibility;
 use AIArmada\Events\Platform\ModelResolver;
 use Illuminate\Database\Eloquent\Model;
@@ -16,7 +17,10 @@ trait OwnsEvents
      */
     public function ownedEvents(): MorphMany
     {
-        return $this->morphMany(ModelResolver::eventClass(), 'owner');
+        $eventClass = ModelResolver::eventClass();
+        $config = OwnerScopeConfigFactory::forModelClass($eventClass);
+
+        return $this->morphMany($eventClass, 'owner', $config->ownerTypeColumn, $config->ownerIdColumn);
     }
 
     public function defaultEventVisibility(): string

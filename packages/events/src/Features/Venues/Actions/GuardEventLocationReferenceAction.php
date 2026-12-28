@@ -36,15 +36,26 @@ final class GuardEventLocationReferenceAction
             app(GuardEventVenueScopeReferenceAction::class)->handle($location);
         }
 
-        if ($location->venue_space_id !== null && (! $location->exists || $location->isDirty('venue_space_id'))) {
+        if ($location->venue_space_id !== null && (! $location->exists || $location->isDirty(['venue_id', 'venue_space_id']))) {
             $space = $location->venueSpace();
 
             if ($space->getRelated()->getConnection() !== $connection) {
                 throw new LogicException('Event location and venue space must share an active database transaction.');
             }
 
-            if ($space->lockForUpdate()->first(['id']) === null) {
+            $lockedSpace = $space->lockForUpdate()->first(['id', 'venue_id']);
+
+            if ($lockedSpace === null) {
                 throw ValidationException::withMessages(['venue_space_id' => 'The selected space is unavailable.']);
+            }
+
+            $spaceVenueId = $lockedSpace->getAttribute('venue_id');
+            $spaceVenueId = is_string($spaceVenueId) && $spaceVenueId !== '' ? $spaceVenueId : null;
+            $locationVenueId = $location->venue_id;
+            $locationVenueId = is_string($locationVenueId) && $locationVenueId !== '' ? $locationVenueId : null;
+
+            if ($spaceVenueId !== $locationVenueId) {
+                throw ValidationException::withMessages(['venue_space_id' => 'The selected space does not belong to the selected venue.']);
             }
         }
 

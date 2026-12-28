@@ -6,6 +6,7 @@ namespace AIArmada\Events\Features\Venues\Models;
 
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\Addressing\Features\AddressLifecycle\Traits\HasAddresses;
+use AIArmada\CommerceSupport\Persistence\DeletesAtomically;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Contacting\Features\ContactMethods\Concerns\HasContactMethods;
 use AIArmada\Contacting\Features\ContactMethods\Models\ContactMethod;
@@ -69,6 +70,7 @@ use Spatie\MediaLibrary\InteractsWithMedia;
  */
 class Venue extends Model implements HasMedia
 {
+    use DeletesAtomically;
     use HasAddresses {
         primaryAddress as private primaryAddressRelation;
     }

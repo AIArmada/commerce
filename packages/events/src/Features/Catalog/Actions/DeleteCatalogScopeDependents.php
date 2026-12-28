@@ -67,7 +67,7 @@ final class DeleteCatalogScopeDependents
         private readonly iterable $deleters,
     ) {}
 
-    public function deleteForScope(string $scopeType, string $scopeId, ?string $morphClass = null): void
+    public function deleteForScope(string $scopeType, string $scopeId, ?string $morphClass = null, ?string $eventId = null): void
     {
         $column = match ($scopeType) {
             'event' => 'event_id',
@@ -78,11 +78,18 @@ final class DeleteCatalogScopeDependents
 
         $class = ModelResolver::resolve($scopeType);
         $connection = (new $class)->getConnection();
+        $resolvedEventId = $scopeType === 'event'
+            ? $scopeId
+            : ($eventId ?? (string) $class::query()->whereKey($scopeId)->firstOrFail()->getAttribute('event_id'));
 
-        $connection->transaction(function () use ($scopeType, $scopeId, $column, $morphClass, $class, $connection): void {
-            $scope = $class::query()->whereKey($scopeId)->firstOrFail();
-            $eventId = $scopeType === 'event' ? $scopeId : (string) $scope->getAttribute('event_id');
-            $event = EventWriteGuard::findOrFail($eventId, lockForUpdate: true);
+        if ($scopeType !== 'event' && app(EventDeletionScope::class)->isDeleting($resolvedEventId)) {
+            $this->deleteDependents($scopeType, $scopeId, $morphClass, $column);
+
+            return;
+        }
+
+        $operation = function () use ($scopeType, $scopeId, $morphClass, $column, $class, $connection, $resolvedEventId): void {
+            $event = EventWriteGuard::findOrFail($resolvedEventId, lockForUpdate: true);
 
             if ($event->getConnection() !== $connection) {
                 throw new RuntimeException('Event scope deletion requires a shared database connection.');
@@ -90,17 +97,30 @@ final class DeleteCatalogScopeDependents
 
             $locked = $class::query()->whereKey($scopeId)->lockForUpdate()->firstOrFail();
 
-            if ($scopeType !== 'event' && (string) $locked->getAttribute('event_id') !== $eventId) {
+            if ($scopeType !== 'event' && (string) $locked->getAttribute('event_id') !== $resolvedEventId) {
                 throw new RuntimeException('Event scope changed before deletion.');
             }
 
-            app(RegistrationDeletionPreflight::class)->assertEventCanBeDeleted($eventId);
+            app(RegistrationDeletionPreflight::class)->assertEventCanBeDeleted($resolvedEventId);
 
+            $this->deleteDependents($scopeType, $scopeId, $morphClass, $column);
+        };
+
+        if ($connection->transactionLevel() > 0) {
+            $operation();
+
+            return;
+        }
+
+        $connection->transaction($operation);
+    }
+
+    private function deleteDependents(string $scopeType, string $scopeId, ?string $morphClass, string $column): void
+    {
+        $operation = function () use ($scopeType, $scopeId, $morphClass, $column): void {
             if ($scopeType === 'event') {
-                app(EventDeletionScope::class)->whileDeleting($scopeId, function () use ($scopeId): void {
-                    $this->deleteThroughModels(ModelResolver::occurrenceClass(), 'event_id', $scopeId);
-                    $this->deleteThroughModels(ModelResolver::sessionClass(), 'event_id', $scopeId);
-                });
+                $this->deleteThroughModels(ModelResolver::occurrenceClass(), 'event_id', $scopeId);
+                $this->deleteThroughModels(ModelResolver::sessionClass(), 'event_id', $scopeId);
             }
 
             if ($scopeType === 'occurrence') {
@@ -118,7 +138,15 @@ final class DeleteCatalogScopeDependents
             foreach ($this->deleters as $deleter) {
                 $deleter->deleteForScope($scopeType, $scopeId, $morphClass);
             }
-        });
+        };
+
+        if ($scopeType === 'event') {
+            app(EventDeletionScope::class)->whileDeleting($scopeId, $operation);
+
+            return;
+        }
+
+        $operation();
     }
 
     /**

@@ -226,8 +226,13 @@ final class EventSearchDocumentBuilder implements EventSearchDocumentBuilderCont
     private function audienceFacetQuery(Model $target, string $documentType): Builder
     {
         $audienceClass = ModelResolver::audienceClass();
+        $query = $audienceClass::query()->where($this->scopeColumn($documentType), $target->getKey());
 
-        return $audienceClass::query()->where($this->scopeColumn($documentType), $target->getKey());
+        return match ($documentType) {
+            'event' => $query->whereNull('event_occurrence_id')->whereNull('event_session_id'),
+            'occurrence' => $query->whereNull('event_session_id'),
+            default => $query,
+        };
     }
 
     /**
@@ -236,8 +241,13 @@ final class EventSearchDocumentBuilder implements EventSearchDocumentBuilderCont
     private function classificationFacetQuery(Model $target, string $documentType): Builder
     {
         $classificationClass = ModelResolver::classificationClass();
+        $query = $classificationClass::query()->where($this->scopeColumn($documentType), $target->getKey());
 
-        return $classificationClass::query()->where($this->scopeColumn($documentType), $target->getKey());
+        return match ($documentType) {
+            'event' => $query->whereNull('event_occurrence_id')->whereNull('event_session_id'),
+            'occurrence' => $query->whereNull('event_session_id'),
+            default => $query,
+        };
     }
 
     private function scopeColumn(string $documentType): string

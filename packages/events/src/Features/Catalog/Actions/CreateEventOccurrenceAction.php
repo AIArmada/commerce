@@ -56,17 +56,21 @@ final class CreateEventOccurrenceAction
             ? throw new InvalidArgumentException('Occurrence title is required.')
             : $this->contentNormalizer->normalizeTitle((string) $attributes['title']);
 
+        ScheduleLifecycle::assertTimezone($attributes['timezone'] ?? null);
+
+        $timezone = blank($attributes['timezone'] ?? null)
+            ? (blank($event->timezone ?? null) ? (string) config('events.defaults.timezone', 'UTC') : (string) $event->timezone)
+            : (string) $attributes['timezone'];
+
         $startsAt = blank($attributes['starts_at'] ?? null)
             ? CarbonImmutable::now()->addDay()
-            : ScheduleLifecycle::parseTime($attributes['starts_at'], 'starts_at');
+            : ScheduleLifecycle::parseTime($attributes['starts_at'], 'starts_at', $timezone);
 
-        $endsAt = $this->resolveEndsAt($attributes, $startsAt);
+        $endsAt = $this->resolveEndsAt($attributes, $startsAt, $timezone);
 
         if ($endsAt instanceof CarbonImmutable && $endsAt->lessThanOrEqualTo($startsAt)) {
             throw new InvalidArgumentException('Occurrence end time must be after the start time.');
         }
-
-        ScheduleLifecycle::assertTimezone($attributes['timezone'] ?? null);
 
         $status = blank($attributes['status'] ?? null)
             ? EventOccurrence::SCHEDULED
@@ -103,9 +107,7 @@ final class CreateEventOccurrenceAction
             'slug' => $slug,
             'starts_at' => $startsAt,
             'ends_at' => $endsAt,
-            'timezone' => blank($attributes['timezone'] ?? null)
-                ? (blank($event->timezone ?? null) ? config('events.defaults.timezone', 'UTC') : $event->timezone)
-                : (string) $attributes['timezone'],
+            'timezone' => $timezone,
             'status' => $status,
             'visibility' => blank($attributes['visibility'] ?? null)
                 ? (blank($event->visibility ?? null) ? Event::PUBLIC : $event->visibility)
@@ -134,7 +136,7 @@ final class CreateEventOccurrenceAction
     /**
      * @param  array<string, mixed>  $attributes
      */
-    private function resolveEndsAt(array $attributes, CarbonImmutable $startsAt): ?CarbonImmutable
+    private function resolveEndsAt(array $attributes, CarbonImmutable $startsAt, string $timezone): ?CarbonImmutable
     {
         if (! array_key_exists('ends_at', $attributes) || $attributes['ends_at'] === '') {
             return $startsAt->addHours(2);
@@ -144,7 +146,7 @@ final class CreateEventOccurrenceAction
             return null;
         }
 
-        return ScheduleLifecycle::parseTime($attributes['ends_at'], 'ends_at');
+        return ScheduleLifecycle::parseTime($attributes['ends_at'], 'ends_at', $timezone);
     }
 
     private function resolveEventForWrite(Event $event): Event

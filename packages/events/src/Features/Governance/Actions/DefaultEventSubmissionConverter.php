@@ -13,7 +13,6 @@ use AIArmada\Events\Features\Governance\States\EventModerationStatus\EventModera
 use AIArmada\Events\Platform\EventContentNormalizer;
 use AIArmada\Events\Platform\ModelResolver;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use RuntimeException;
 
@@ -51,7 +50,7 @@ final class DefaultEventSubmissionConverter implements EventSubmissionConverter
             blank($data['description'] ?? null) ? null : (string) $data['description'],
         );
 
-        return DB::transaction(function () use (
+        return (new $submissionClass)->getConnection()->transaction(function () use (
             $data,
             $eventDescription,
             $eventSummary,

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Catalog\Actions;
 
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
+use AIArmada\Events\Data\ScheduleKind;
 use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Platform\EventContentNormalizer;
 use AIArmada\Events\Platform\EventWriteGuard;
@@ -38,10 +40,12 @@ final class CloneEventAction
                 ? $event->title . ' (Copy)'
                 : $this->contentNormalizer->normalizeTitle((string) $options['title']);
 
+            $ownerConfig = OwnerScopeConfigFactory::forModelClass($event::class);
+            $scheduleKind = $event->getAttribute('schedule_kind');
             $clone = $event->newInstance();
             $clone->forceFill([
-                'owner_type' => $event->owner_type,
-                'owner_id' => $event->owner_id,
+                $ownerConfig->ownerTypeColumn => $event->getAttribute($ownerConfig->ownerTypeColumn),
+                $ownerConfig->ownerIdColumn => $event->getAttribute($ownerConfig->ownerIdColumn),
                 'created_by_type' => $event->created_by_type,
                 'created_by_id' => $event->created_by_id,
                 'title' => $title,
@@ -55,6 +59,7 @@ final class CloneEventAction
                     ? $this->contentNormalizer->normalizeDescription($options['description'] !== null ? (string) $options['description'] : null)
                     : $this->contentNormalizer->normalizeDescription($event->description),
                 'type' => $event->type,
+                'schedule_kind' => $scheduleKind instanceof ScheduleKind ? $scheduleKind->value : ScheduleKind::Single->value,
                 'status' => 'draft',
                 'visibility' => $options['visibility'] ?? $event->visibility,
                 'delivery_mode' => $event->delivery_mode,

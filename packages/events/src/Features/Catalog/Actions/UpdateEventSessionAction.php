@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace AIArmada\Events\Features\Catalog\Actions;
 
 use AIArmada\Events\Events\EventSessionUpdated;
+use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
 use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\OccurrenceStatus as OccurrenceStatusState;
 use AIArmada\Events\Features\Catalog\Support\ScheduleLifecycle;
 use AIArmada\Events\Features\Changes\Api\ChangesApi;
 use AIArmada\Events\Platform\EventContentNormalizer;
+use AIArmada\Events\Platform\EventScopeWriteLock;
 use AIArmada\Events\Platform\EventWriteGuard;
 use AIArmada\Events\Platform\ModelResolver;
 use Carbon\CarbonImmutable;
@@ -21,6 +23,7 @@ final class UpdateEventSessionAction
 {
     public function __construct(
         private readonly EventContentNormalizer $contentNormalizer,
+        private readonly EventScopeWriteLock $scopeLock,
     ) {}
 
     /**
@@ -30,14 +33,15 @@ final class UpdateEventSessionAction
     public function handle(EventSession $session, array $attributes): array
     {
         [$session, $changes, $original] = DB::transaction(function () use ($session, $attributes): array {
+            $resolved = $this->scopeLock->handle($session);
+
             /** @var EventSession $session */
             $session = $session->newQuery()
                 ->withoutGlobalScope(EventWriteGuard::OWNER_SCOPE)
-                ->whereKey($session->getKey())
-                ->lockForUpdate()
+                ->whereKey($resolved['session_id'])
                 ->firstOrFail();
 
-            $event = EventWriteGuard::findOrFail((string) $session->getAttribute('event_id'));
+            $event = EventWriteGuard::findOrFail($resolved['event_id']);
 
             $original = $session->getRawOriginal();
 
@@ -75,20 +79,33 @@ final class UpdateEventSessionAction
                 $allowed['description'] = $this->contentNormalizer->normalizeDescription($allowed['description'] !== null ? (string) $allowed['description'] : null);
             }
 
+            if (array_key_exists('timezone', $allowed)) {
+                ScheduleLifecycle::assertTimezone($allowed['timezone']);
+            }
+
             if (array_key_exists('starts_at', $allowed) && blank($allowed['starts_at'])) {
                 throw new InvalidArgumentException('Session start time is required.');
             }
 
+            $occurrence = $session->getRelationValue('occurrence');
+            $occurrenceTimezone = $occurrence instanceof EventOccurrence ? $occurrence->timezone : null;
+
+            $timezone = array_key_exists('timezone', $allowed) && is_string($allowed['timezone']) && $allowed['timezone'] !== ''
+                ? $allowed['timezone']
+                : (is_string($session->timezone ?? null) && $session->timezone !== ''
+                    ? $session->timezone
+                    : (is_string($occurrenceTimezone) && $occurrenceTimezone !== ''
+                        ? $occurrenceTimezone
+                        : (is_string($event->timezone ?? null) && $event->timezone !== ''
+                            ? $event->timezone
+                            : (string) config('events.defaults.timezone', 'UTC'))));
+
             $startsAt = array_key_exists('starts_at', $allowed)
-                ? ScheduleLifecycle::parseTime($allowed['starts_at'], 'starts_at')
+                ? ScheduleLifecycle::parseTime($allowed['starts_at'], 'starts_at', $timezone)
                 : $session->starts_at;
             $endsAt = ! array_key_exists('ends_at', $allowed)
                 ? $session->ends_at
-                : ($allowed['ends_at'] === null ? null : ScheduleLifecycle::parseTime($allowed['ends_at'], 'ends_at'));
-
-            if (array_key_exists('timezone', $allowed)) {
-                ScheduleLifecycle::assertTimezone($allowed['timezone']);
-            }
+                : ($allowed['ends_at'] === null ? null : ScheduleLifecycle::parseTime($allowed['ends_at'], 'ends_at', $timezone));
 
             if ($endsAt instanceof CarbonImmutable && $startsAt instanceof CarbonImmutable && $endsAt->lessThanOrEqualTo($startsAt)) {
                 throw new InvalidArgumentException('Session end time must be after the start time.');
@@ -99,8 +116,6 @@ final class UpdateEventSessionAction
             }
 
             if (array_key_exists('slug', $allowed) && ! blank($allowed['slug']) && $allowed['slug'] !== $session->slug) {
-                $event->newQuery()->whereKey($event->getKey())->lockForUpdate()->firstOrFail();
-
                 $duplicate = ModelResolver::sessionClass()::query()
                     ->withoutGlobalScope(EventWriteGuard::OWNER_SCOPE)
                     ->where('event_id', $session->event_id)
