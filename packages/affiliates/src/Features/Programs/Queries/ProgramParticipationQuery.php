@@ -19,6 +19,75 @@ use LogicException;
 
 final readonly class ProgramParticipationQuery implements ProgramParticipationReader
 {
+    public function eligible(string $affiliateId, string $programId, ProgramParticipationScope $scope, CarbonImmutable $occurredAt): ProgramParticipationEligibility
+    {
+        $connection = (new AffiliateProgramMembership)->getConnection();
+        $profile = app(AffiliateProfileReader::class)->find($affiliateId, spl_object_id($connection));
+
+        if ($profile === null || ! $profile->canBeAttributed) {
+            throw new AuthorizationException('Program participation requires an attributable affiliate.');
+        }
+
+        if (! Str::isUuid($programId) || $profile->reference->ownerType === null || $profile->reference->ownerId === null) {
+            throw new AuthorizationException('Delegated participation requires an owned affiliate.');
+        }
+
+        $program = AffiliateProgram::query()->withoutOwnerScope()->whereKey($programId)->first();
+
+        if ($program === null || $program->owner_type === null || $program->owner_id === null) {
+            throw new AuthorizationException('Program participation requires an owned program.');
+        }
+
+        $grant = AffiliateProgramParticipationGrant::query()->withoutGlobalScope('program_owner')
+            ->where('program_id', $programId)
+            ->where('program_owner_type', $program->owner_type)
+            ->where('program_owner_id', $program->owner_id)
+            ->where('affiliate_id', $profile->reference->id)
+            ->where('affiliate_owner_type', $profile->reference->ownerType)
+            ->where('affiliate_owner_id', $profile->reference->ownerId)
+            ->where('scope_reference', $scope->scopeReference)
+            ->where('agreement_reference', $scope->agreementReference)
+            ->where('operator_reference', $scope->operatorReference)
+            ->whereNull('revoked_at')
+            ->where(static fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', $occurredAt))
+            ->first();
+
+        if ($grant === null) {
+            throw new AuthorizationException('No active grant authorizes this commercial program participation.');
+        }
+
+        $membership = AffiliateProgramMembership::query()
+            ->where('program_id', $programId)
+            ->where('affiliate_id', $affiliateId)
+            ->first();
+
+        if ($membership === null || ! $membership->isActive() || $membership->approved_at === null
+            || $membership->approved_at->gt($occurredAt)
+            || ($membership->expires_at !== null && ! $membership->expires_at->greaterThan($occurredAt))
+            || $grant->created_at === null || $grant->created_at->gt($occurredAt)
+            || ($grant->expires_at !== null && $grant->expires_at->lte($occurredAt))) {
+            throw new AuthorizationException('Program participation requires an approved membership and grant at the event occurrence.');
+        }
+
+        $this->assertMembershipOriginMatch($membership, $grant, false);
+        $terms = app(ProgramReferenceQuery::class)->projectTerms($program, $occurredAt);
+
+        if (! $program->isActive() || ! $terms->active) {
+            throw new AuthorizationException('Program participation requires an active program.');
+        }
+
+        return new ProgramParticipationEligibility(
+            $grant->id,
+            $programId,
+            $affiliateId,
+            $grant->program_owner_type,
+            $grant->program_owner_id,
+            $terms,
+            app(ProgramMembershipQuery::class)->project($membership),
+            $scope,
+        );
+    }
+
     public function lockEligible(string $affiliateId, string $programId, ProgramParticipationScope $scope, CarbonImmutable $occurredAt, int $connectionIdentity): ProgramParticipationEligibility
     {
         $connection = (new AffiliateProgramMembership)->getConnection();
@@ -161,6 +230,11 @@ final readonly class ProgramParticipationQuery implements ProgramParticipationRe
             throw new LogicException('Delegated membership requires a shared active transaction.');
         }
 
+        $this->assertMembershipOriginMatch($membership, $grant, true);
+    }
+
+    private function assertMembershipOriginMatch(AffiliateProgramMembership $membership, AffiliateProgramParticipationGrant $grant, bool $lock): void
+    {
         if ($membership->program_id !== $grant->program_id || $membership->affiliate_id !== $grant->affiliate_id || $membership->participation_grant_id === null) {
             throw new AuthorizationException('Delegated membership has a different program or affiliate identity.');
         }
@@ -173,7 +247,8 @@ final readonly class ProgramParticipationQuery implements ProgramParticipationRe
             ->where('affiliate_id', $grant->affiliate_id)
             ->where('affiliate_owner_type', $grant->affiliate_owner_type)
             ->where('affiliate_owner_id', $grant->affiliate_owner_id)
-            ->sharedLock()->first();
+            ->when($lock, static fn ($query) => $query->sharedLock())
+            ->first();
 
         if ($origin === null) {
             throw new AuthorizationException('Delegated membership has a different originating owner identity.');

@@ -9,6 +9,8 @@ use Carbon\CarbonImmutable;
 
 interface ProgramParticipationReader
 {
+    public function eligible(string $affiliateId, string $programId, ProgramParticipationScope $scope, CarbonImmutable $occurredAt): ProgramParticipationEligibility;
+
     public function lockEligible(string $affiliateId, string $programId, ProgramParticipationScope $scope, CarbonImmutable $occurredAt, int $connectionIdentity): ProgramParticipationEligibility;
 
     public function assertAccepted(string $grantId, AffiliateLifecycleReference $affiliate, string $programId, ProgramParticipationScope $scope, CarbonImmutable $occurredAt, CarbonImmutable $acceptedAt, int $connectionIdentity): void;

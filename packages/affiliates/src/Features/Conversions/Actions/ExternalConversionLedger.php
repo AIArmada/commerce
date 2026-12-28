@@ -639,6 +639,45 @@ final readonly class ExternalConversionLedger implements MerchantLedger, Verifie
     }
 
     /**
+     * @param  list<string>  $externalReferences
+     * @return array<string, array<int, array{origin: string|null, source_scope: string|null, source_ref: string|null, commission_currency: string|null, commission_minor: int, event_type: string}>>
+     */
+    public function postingsForExternalReferences(array $externalReferences): array
+    {
+        $references = array_values(array_unique(array_filter($externalReferences, static fn (string $reference): bool => $reference !== '')));
+
+        if ($references === []) {
+            return [];
+        }
+
+        $grouped = [];
+
+        foreach ($references as $reference) {
+            $grouped[$reference] = [];
+        }
+
+        $rows = AffiliateConversion::query()
+            ->withoutOwnerScope()
+            ->whereIn('external_reference', $references)
+            ->whereIn('status', self::ACTIVE_POSTING_STATUSES)
+            ->get(['external_reference', 'origin', 'source_scope', 'source_ref', 'commission_currency', 'commission_minor', 'event_type']);
+
+        foreach ($rows as $row) {
+            $reference = (string) $row->external_reference;
+            $grouped[$reference][] = [
+                'origin' => $row->origin,
+                'event_type' => $row->event_type,
+                'source_scope' => $row->source_scope,
+                'source_ref' => $row->source_ref,
+                'commission_currency' => $row->commission_currency,
+                'commission_minor' => (int) $row->commission_minor,
+            ];
+        }
+
+        return $grouped;
+    }
+
+    /**
      * @param  array<string, mixed>  $attributes
      */
     private function createIdempotent(array $attributes): AffiliateConversion
