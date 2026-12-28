@@ -181,7 +181,7 @@ describe('ChipGateway', function (): void {
 
         $this->collectService->shouldReceive('refundPurchase')
             ->once()
-            ->with('purchase-123', null, 'gateway-refund:purchase-123:full')
+            ->with('purchase-123', null)
             ->andReturn($refund);
 
         $this->collectService->shouldReceive('getPurchase')

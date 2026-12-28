@@ -150,7 +150,7 @@ describe('ChipGateway', function (): void {
             ]);
 
             $this->collectService->shouldReceive('refundPurchase')
-                ->with('purchase-123', null, 'gateway-refund:purchase-123:full')
+                ->with('purchase-123', null)
                 ->andReturn($purchaseData);
 
             $result = $this->gateway->refundPayment('purchase-123');
@@ -172,12 +172,35 @@ describe('ChipGateway', function (): void {
             $amount = Money::MYR(5000);
 
             $this->collectService->shouldReceive('refundPurchase')
-                ->with('purchase-123', 5000, 'gateway-refund:purchase-123:5000')
+                ->with('purchase-123', 5000)
                 ->andReturn($purchaseData);
 
             $result = $this->gateway->refundPayment('purchase-123', $amount);
 
             expect($result)->toBeInstanceOf(ChipPaymentIntent::class);
+        });
+
+        it('allows repeated same-amount partial refunds without a derived idempotency key', function (): void {
+            $purchaseData = PurchaseData::from([
+                'id' => 'purchase-123',
+                'type' => 'purchase',
+                'status' => 'refunded',
+                'is_test' => true,
+                'client_id' => 'client-123',
+                'created_on' => time(),
+                'updated_on' => time(),
+            ]);
+
+            $this->collectService->shouldReceive('refundPurchase')
+                ->twice()
+                ->with('purchase-123', 5000)
+                ->andReturn($purchaseData);
+
+            $first = $this->gateway->refundPayment('purchase-123', Money::MYR(5000));
+            $second = $this->gateway->refundPayment('purchase-123', Money::MYR(5000));
+
+            expect($first)->toBeInstanceOf(ChipPaymentIntent::class)
+                ->and($second)->toBeInstanceOf(ChipPaymentIntent::class);
         });
 
         it('throws PaymentGatewayException on failure', function (): void {
@@ -209,7 +232,7 @@ describe('ChipGateway', function (): void {
 
             $this->collectService->shouldReceive('refundPurchase')
                 ->once()
-                ->with('purchase-123', 5000, 'gateway-refund:purchase-123:5000')
+                ->with('purchase-123', 5000)
                 ->andReturn($refund);
 
             $this->collectService->shouldReceive('getPurchase')

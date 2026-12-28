@@ -155,14 +155,9 @@ final class ChipGateway implements PaymentGatewayInterface
     public function refundPayment(string $paymentId, ?Money $amount = null): PaymentIntentInterface
     {
         $amountInCents = $amount !== null ? (int) $amount->getAmount() : null;
-        $idempotencyKey = sprintf(
-            'gateway-refund:%s:%s',
-            $paymentId,
-            $amountInCents === null ? 'full' : (string) $amountInCents,
-        );
 
         try {
-            $refund = $this->service->refundPurchase($paymentId, $amountInCents, $idempotencyKey);
+            $refund = $this->service->refundPurchase($paymentId, $amountInCents);
         } catch (Throwable $e) {
             throw PaymentGatewayException::refundFailed(
                 gatewayName: $this->getName(),
