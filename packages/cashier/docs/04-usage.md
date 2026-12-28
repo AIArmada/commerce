@@ -80,6 +80,17 @@ The `Concerns\Billable` trait is the package-owned gateway management entrypoint
 
 Every new gateway must implement all 12 contracts. Missing implementations will break at runtime.
 
+### Breaking contract changes
+
+Custom gateway implementations must update for two contract changes:
+
+- `GatewayContract::refund()` now accepts an optional provider idempotency key:
+  `refund(string $paymentId, ?int $amount = null, ?string $idempotencyKey = null): mixed`.
+  Accept the third parameter and forward it to the provider's refund API when supported.
+- `DynamicCheckoutBuilderContract` now requires `discount(int $discountInCents): static`.
+  Implement line-discount distribution so cart-level discounts are forwarded by dynamic checkout
+  builders.
+
 ## 6. Console commands
 
 ```bash

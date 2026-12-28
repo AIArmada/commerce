@@ -17,6 +17,7 @@ use AIArmada\Inventory\Features\Reservations\EntryPoints\Listeners\ReleaseInvent
 use AIArmada\Inventory\Features\Reservations\Models\InventoryAllocation;
 use AIArmada\Inventory\Features\Reservations\Persistence\CheckoutReservationService;
 use AIArmada\Inventory\Features\Reservations\Persistence\InventoryAllocationService;
+use AIArmada\Inventory\Features\Reservations\Queries\CartReservationIdentity;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLevel;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\Features\Stock\Persistence\LocationTreeService;
@@ -111,13 +112,14 @@ describe('Inventory audit regressions', function (): void {
         ]);
 
         $allocationService = app(InventoryAllocationService::class);
-        $allocationService->allocate($item, 5, 'audit_cart_default', 30);
+        $reference = CartReservationIdentity::referenceFor('audit_cart', 'default');
+        $allocationService->allocate($item, 5, $reference, 30);
 
         (new ReleaseInventoryOnCartClear($allocationService))->handleDestroyed(
             new CartDestroyed(identifier: 'audit_cart', instance: 'default', cartId: null)
         );
 
-        expect(InventoryAllocation::query()->where('cart_id', 'audit_cart_default')->count())->toBe(0)
+        expect(InventoryAllocation::query()->where('cart_id', $reference)->count())->toBe(0)
             ->and($level->fresh()->quantity_reserved)->toBe(0);
     });
 

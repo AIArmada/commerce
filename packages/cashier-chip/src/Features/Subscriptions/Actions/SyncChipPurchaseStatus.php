@@ -59,8 +59,33 @@ final class SyncChipPurchaseStatus
                     $this->syncSubscriptionPayment($billable, $subscriptionType, $purchaseData, $purchase);
                 }
 
-                $this->recordCouponUsage($billable, $purchaseData);
+                $couponRecordingFailure = null;
+
+                try {
+                    $this->recordCouponUsage($billable, $purchaseData);
+                } catch (Throwable $exception) {
+                    $couponRecordingFailure = $exception;
+                }
+
                 $this->recordProcessedPurchaseMarker($billable, $purchaseData, 'payment_succeeded');
+
+                if ($couponRecordingFailure instanceof Throwable) {
+                    DB::afterCommit(static function () use ($billable, $purchaseData, $couponRecordingFailure): void {
+                        $metadata = $purchaseData->getMetadata() ?? [];
+                        $couponId = is_string($metadata['coupon_id'] ?? null)
+                            ? $metadata['coupon_id']
+                            : null;
+
+                        Log::warning('CHIP coupon usage recording failed; host reconciliation required.', [
+                            'purchase_id' => $purchaseData->id,
+                            'coupon_id' => $couponId,
+                            'billable_type' => $billable->getMorphClass(),
+                            'billable_id' => (string) $billable->getKey(),
+                            'exception' => $couponRecordingFailure::class,
+                            'message' => $couponRecordingFailure->getMessage(),
+                        ]);
+                    });
+                }
 
                 DB::afterCommit(static function () use ($billable, $purchaseData): void {
                     PaymentSucceeded::dispatch($billable, Arr::except($purchaseData->toArray(), ['recurring_token']));
@@ -628,8 +653,31 @@ final class SyncChipPurchaseStatus
     {
         $metadata = Arr::get($payload, 'purchase.metadata', []);
 
-        $subscriptionType = is_array($metadata) ? $metadata['subscription_type'] ?? null : null;
+        if (! is_array($metadata)) {
+            return null;
+        }
 
-        return is_string($subscriptionType) && $subscriptionType !== '' ? $subscriptionType : null;
+        $subscriptionType = $metadata['subscription_type'] ?? null;
+
+        if (is_string($subscriptionType) && $subscriptionType !== '') {
+            return $subscriptionType;
+        }
+
+        if (OwnerScopeConfigFactory::fromConfig('cashier-chip.owner')->enabled && OwnerContext::resolve() === null) {
+            return null;
+        }
+
+        $subscriptionId = $metadata['subscription_id'] ?? null;
+
+        if (! is_string($subscriptionId) || ! Str::isUuid($subscriptionId)) {
+            return null;
+        }
+
+        $resolvedType = Subscription::query()
+            ->forOwner(includeGlobal: false)
+            ->whereKey($subscriptionId)
+            ->value('type');
+
+        return is_string($resolvedType) && $resolvedType !== '' ? $resolvedType : null;
     }
 }

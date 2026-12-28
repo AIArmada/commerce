@@ -73,7 +73,15 @@ final readonly class ReleaseInventoryOnCartClear
             }
 
             if (method_exists($cart, 'getIdentifier') && method_exists($cart, 'instance')) {
-                return sprintf('%s_%s', $cart->getIdentifier(), $cart->instance());
+                $identifier = $cart->getIdentifier();
+                $instance = $cart->instance();
+
+                if (is_string($identifier) && $identifier !== '') {
+                    return CartReservationIdentity::referenceFor(
+                        $identifier,
+                        is_string($instance) && $instance !== '' ? $instance : 'default',
+                    );
+                }
             }
         }
 
@@ -88,7 +96,7 @@ final readonly class ReleaseInventoryOnCartClear
         if (is_string($identifier) && $identifier !== '') {
             $instanceName = is_string($instance) && $instance !== '' ? $instance : 'default';
 
-            return sprintf('%s_%s', $identifier, $instanceName);
+            return CartReservationIdentity::referenceFor($identifier, $instanceName);
         }
 
         $cart = $event->cart ?? null;
@@ -98,7 +106,15 @@ final readonly class ReleaseInventoryOnCartClear
         }
 
         if (is_object($cart) && method_exists($cart, 'getIdentifier') && method_exists($cart, 'instance')) {
-            return sprintf('%s_%s', $cart->getIdentifier(), $cart->instance());
+            $identifier = $cart->getIdentifier();
+            $instance = $cart->instance();
+
+            if (is_string($identifier) && $identifier !== '') {
+                return CartReservationIdentity::referenceFor(
+                    $identifier,
+                    is_string($instance) && $instance !== '' ? $instance : 'default',
+                );
+            }
         }
 
         return null;

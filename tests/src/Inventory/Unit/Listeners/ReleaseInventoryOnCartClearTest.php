@@ -2,10 +2,12 @@
 
 declare(strict_types=1);
 
+use AIArmada\Cart\Events\CartDestroyed;
 use AIArmada\Commerce\Tests\Inventory\Fixtures\InventoryItem;
 use AIArmada\Inventory\Features\Reservations\EntryPoints\Listeners\ReleaseInventoryOnCartClear;
 use AIArmada\Inventory\Features\Reservations\Models\InventoryAllocation;
 use AIArmada\Inventory\Features\Reservations\Persistence\InventoryAllocationService;
+use AIArmada\Inventory\Features\Reservations\Queries\CartReservationIdentity;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLevel;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 
@@ -81,7 +83,8 @@ describe('ReleaseInventoryOnCartClear', function (): void {
         });
 
         it('extracts cart id from cart with getIdentifier and instance methods', function (): void {
-            $this->allocationService->allocate($this->item, 5, 'user_default', 30);
+            $reference = CartReservationIdentity::referenceFor('user', 'default');
+            $this->allocationService->allocate($this->item, 5, $reference, 30);
 
             $cart = new class
             {
@@ -108,7 +111,25 @@ describe('ReleaseInventoryOnCartClear', function (): void {
 
             $this->listener->handleCleared($event);
 
-            expect(InventoryAllocation::where('cart_id', 'user_default')->count())->toBe(0);
+            expect(InventoryAllocation::where('cart_id', $reference)->count())->toBe(0);
+        });
+
+        it('does not release reservations belonging to another cart with an ambiguous identifier pair', function (): void {
+            $referenceA = CartReservationIdentity::referenceFor('shop_a', 'default');
+            $referenceB = CartReservationIdentity::referenceFor('shop', 'a_default');
+
+            expect($referenceA)->not->toBe($referenceB);
+
+            $this->allocationService->allocate($this->item, 4, 'cart-a-id', 30, cartReference: $referenceA);
+            $this->allocationService->allocate($this->item, 3, 'cart-b-id', 30, cartReference: $referenceB);
+
+            $this->listener->handleCleared(
+                new CartDestroyed(identifier: 'shop_a', instance: 'default', cartId: 'cart-a-id')
+            );
+
+            expect(InventoryAllocation::where('cart_id', 'cart-a-id')->count())->toBe(0)
+                ->and(InventoryAllocation::where('cart_id', 'cart-b-id')->count())->toBe(1)
+                ->and(InventoryAllocation::where('cart_id', 'cart-b-id')->value('quantity'))->toBe(3);
         });
     });
 

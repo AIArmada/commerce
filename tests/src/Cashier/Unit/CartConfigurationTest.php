@@ -8,6 +8,7 @@ use AIArmada\Cart\Testing\InMemoryStorage;
 use AIArmada\Cashier\Checkout\CartCheckoutBuilder;
 use AIArmada\Cashier\Contracts\CheckoutBuilderContract;
 use AIArmada\Cashier\Contracts\CheckoutContract;
+use AIArmada\Cashier\Contracts\DynamicCheckoutBuilderContract;
 use AIArmada\Cashier\Contracts\GatewayContract;
 use AIArmada\Cashier\Exceptions\CheckoutException;
 use AIArmada\Commerce\Tests\Cashier\CashierTestCase;
@@ -141,4 +142,61 @@ it('validates and reserves the explicit checkout cart through inventory contract
     $gateway->shouldReceive('checkout')->once()->with($customer)->andReturn($checkoutBuilder);
 
     expect((new CartCheckoutBuilder($cart, $gateway))->customer($customer)->process())->toBe($checkout);
+});
+
+it('forwards attribute-declared line taxes in dynamic checkout products and metadata', function (): void {
+    $cart = new Cart(
+        new InMemoryStorage,
+        'dynamic-tax-checkout',
+        events: null,
+        conditionResolver: new CartConditionResolver,
+    );
+    $cart->add('sku-1', 'Widget', 1000, 2);
+    $cart->add('sku-2', 'Gadget', 500, 1);
+    $cart->add('sku-3', 'Taxed Widget', 1000, 2, ['tax_percent' => 8.0]);
+
+    $products = [];
+    $metadata = [];
+    $discount = 0;
+
+    $dynamic = Mockery::mock(DynamicCheckoutBuilderContract::class);
+    $dynamic->shouldReceive('product')->andReturnUsing(function (string $name, int $price, int $quantity = 1) use (&$products, $dynamic): DynamicCheckoutBuilderContract {
+        $products[] = compact('name', 'price', 'quantity');
+
+        return $dynamic;
+    });
+    $dynamic->shouldReceive('discount')->andReturnUsing(function (int $amount) use (&$discount, $dynamic): DynamicCheckoutBuilderContract {
+        $discount = $amount;
+
+        return $dynamic;
+    });
+    $dynamic->shouldReceive('metadata')->once()->andReturnUsing(function (array $value) use (&$metadata, $dynamic): DynamicCheckoutBuilderContract {
+        $metadata = $value;
+
+        return $dynamic;
+    });
+    $dynamic->shouldReceive('mode')->once()->andReturn($dynamic);
+    $dynamic->shouldReceive('create')->once()->andReturn(Mockery::mock(CheckoutContract::class));
+
+    $customer = $this->createUser();
+    $gateway = Mockery::mock(GatewayContract::class);
+    $gateway->shouldReceive('checkout')->once()->with($customer)->andReturn($dynamic);
+
+    (new CartCheckoutBuilder($cart, $gateway))
+        ->customer($customer)
+        ->withoutInventoryAllocation()
+        ->validateStock(false)
+        ->process();
+
+    $productTotal = array_sum(array_map(
+        fn (array $product): int => $product['price'] * $product['quantity'],
+        $products,
+    )) - $discount;
+    $taxLine = collect($products)->firstWhere('name', 'Tax');
+
+    expect($productTotal)->toBe(4660)
+        ->and($metadata['cart_total'] ?? null)->toBe(4660)
+        ->and($taxLine)->not->toBeNull()
+        ->and($taxLine['price'])->toBe(160)
+        ->and($taxLine['quantity'])->toBe(1);
 });

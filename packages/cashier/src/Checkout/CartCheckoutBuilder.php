@@ -272,7 +272,7 @@ final class CartCheckoutBuilder
 
         $metadata = array_merge($this->metadata, [
             CartPaymentMetadata::cartIdKey() => $this->cart->getId(),
-            'cart_total' => $this->cart->getRawTotal(),
+            'cart_total' => (int) $this->cart->getCheckoutTotal()->getAmount(),
             'cart_items_count' => $this->cart->count(),
         ]);
 
@@ -302,7 +302,7 @@ final class CartCheckoutBuilder
             $lineTotal += $unitAmount * $quantity;
         }
 
-        $delta = $this->cart->getRawTotal() - $lineTotal;
+        $delta = (int) $this->cart->getCheckoutTotal()->getAmount() - $lineTotal;
 
         if ($delta < 0) {
             $builder->discount(-$delta);
@@ -324,7 +324,7 @@ final class CartCheckoutBuilder
             $remaining -= $amount;
         }
 
-        $tax = max(0, $pricing->taxTotal());
+        $tax = max(0, (int) $this->cart->getCheckoutTax()->getAmount());
 
         if ($remaining > 0 && $tax > 0) {
             $amount = min($tax, $remaining);

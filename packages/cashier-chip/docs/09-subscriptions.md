@@ -155,6 +155,10 @@ cashier-chip.integrations.vouchers.enabled value auto-detects the package and th
 LogicException when it is missing. Setting the flag to false also makes coupon paths fail
 loudly instead of silently skipping validation or usage recording.
 
+Coupon usage recording on a paid webhook is isolated from payment settlement: if voucher
+redemption fails after CHIP has taken payment, the subscription or renewal settlement still
+commits and a warning with the purchase and coupon identifiers is logged for host reconciliation.
+
 ### Via Checkout
 
 Collect payment details during subscription:

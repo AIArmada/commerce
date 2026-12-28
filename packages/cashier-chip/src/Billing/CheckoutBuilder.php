@@ -202,18 +202,23 @@ class CheckoutBuilder
         $products = $this->products;
         $metadata = $this->metadata;
 
+        $configuredCurrency = $options['currency'] ?? $this->currency ?? config('cashier-chip.currency', 'MYR');
+        $checkoutCurrency = mb_strtoupper(mb_trim(is_string($configuredCurrency) ? $configuredCurrency : ''));
+
+        if ($checkoutCurrency === '') {
+            $checkoutCurrency = mb_strtoupper(mb_trim((string) config('cashier-chip.currency', 'MYR')));
+        }
+
+        if ($checkoutCurrency === '') {
+            $checkoutCurrency = 'MYR';
+        }
+
         if ($couponId) {
             $this->validateCouponForCheckout($couponId);
 
             $coupon = $this->retrieveCoupon($couponId);
 
             if ($coupon) {
-                $checkoutCurrency = mb_strtoupper(mb_trim((string) ($this->currency ?? config('cashier-chip.currency', 'MYR'))));
-
-                if ($checkoutCurrency === '') {
-                    $checkoutCurrency = 'MYR';
-                }
-
                 $couponCurrency = mb_strtoupper(mb_trim($coupon->currency()));
 
                 if ($couponCurrency !== '' && $couponCurrency !== $checkoutCurrency) {

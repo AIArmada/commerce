@@ -42,6 +42,16 @@ it('maps terminal Stripe events before generic object status fields', function (
         ['id' => 'ch_2', 'status' => 'succeeded'],
         PaymentStatus::REFUNDED,
     ],
+    'charge partially refunded' => [
+        'charge.refunded',
+        ['id' => 'ch_2p', 'status' => 'succeeded', 'amount' => 10000, 'amount_refunded' => 2500, 'refunded' => false],
+        PaymentStatus::PARTIALLY_REFUNDED,
+    ],
+    'charge fully refunded' => [
+        'charge.refunded',
+        ['id' => 'ch_2f', 'status' => 'succeeded', 'amount' => 10000, 'amount_refunded' => 10000, 'refunded' => true],
+        PaymentStatus::REFUNDED,
+    ],
     'payment intent canceled' => [
         'payment_intent.canceled',
         ['id' => 'pi_2', 'status' => 'requires_payment_method'],

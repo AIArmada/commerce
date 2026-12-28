@@ -160,6 +160,7 @@ final readonly class RenewSubscriptions
                         'reference' => "Renewal {$attempt->id}",
                         'idempotency_key' => "renewal-{$attempt->id}",
                         'metadata' => [
+                            'subscription_type' => $subscription->type,
                             'subscription_id' => $subscription->id,
                             'renewal_attempt_id' => $attempt->id,
                             'renewal_period' => $attempt->period_key,
