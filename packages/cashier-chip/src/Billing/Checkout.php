@@ -72,9 +72,15 @@ class Checkout implements Arrayable, Jsonable, JsonSerializable, Responsable
         Cashier::assertAmountWithinBounds($amount);
 
         $currency = $options['currency'] ?? config('cashier-chip.currency', 'MYR');
-        $currency = is_string($currency) && $currency !== ''
-            ? mb_strtoupper($currency)
-            : config('cashier-chip.currency', 'MYR');
+        $currency = is_string($currency) ? mb_strtoupper(mb_trim($currency)) : '';
+
+        if ($currency === '') {
+            $currency = mb_strtoupper(mb_trim((string) config('cashier-chip.currency', 'MYR')));
+        }
+
+        if ($currency === '') {
+            $currency = 'MYR';
+        }
 
         RedirectUrlValidator::assertValid($options['success_url'] ?? null, 'success_url');
         RedirectUrlValidator::assertValid($options['failure_url'] ?? null, 'failure_url');

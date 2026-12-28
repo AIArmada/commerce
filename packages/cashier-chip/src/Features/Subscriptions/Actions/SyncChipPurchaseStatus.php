@@ -184,8 +184,11 @@ final class SyncChipPurchaseStatus
      */
     private function syncSubscriptionPayment(Model $billable, string $subscriptionType, PurchaseData $purchaseData, array $purchase): void
     {
-        $subscription = $this->findSubscriptionForWebhook($billable, $subscriptionType, $purchaseData)
-            ?? $this->provisionFromPurchaseMetadata($billable, $subscriptionType, $purchaseData);
+        $subscription = $this->findSubscriptionForWebhook($billable, $subscriptionType, $purchaseData);
+
+        if (! $subscription instanceof Subscription && ! $this->hasExplicitSubscriptionId($purchaseData)) {
+            $subscription = $this->provisionFromPurchaseMetadata($billable, $subscriptionType, $purchaseData);
+        }
 
         if (! $subscription instanceof Subscription) {
             return;
@@ -317,7 +320,11 @@ final class SyncChipPurchaseStatus
         $metadata = $purchaseData->getMetadata() ?? [];
         $subscriptionId = $metadata['subscription_id'] ?? null;
 
-        if (is_string($subscriptionId) && Str::isUuid($subscriptionId)) {
+        if ($subscriptionId !== null && $subscriptionId !== '') {
+            if (! is_string($subscriptionId) || ! Str::isUuid($subscriptionId)) {
+                return null;
+            }
+
             $subscription = Subscription::query()->forOwner(includeGlobal: false)->whereKey($subscriptionId)->first();
 
             if ($subscription instanceof Subscription
@@ -326,6 +333,8 @@ final class SyncChipPurchaseStatus
                 && $subscription->type === $subscriptionType) {
                 return $subscription;
             }
+
+            return null;
         }
 
         return Subscription::query()->forOwner(includeGlobal: false)
@@ -334,6 +343,14 @@ final class SyncChipPurchaseStatus
             ->where('type', $subscriptionType)
             ->latest('created_at')
             ->first();
+    }
+
+    private function hasExplicitSubscriptionId(PurchaseData $purchaseData): bool
+    {
+        $metadata = $purchaseData->getMetadata() ?? [];
+        $subscriptionId = $metadata['subscription_id'] ?? null;
+
+        return $subscriptionId !== null && $subscriptionId !== '';
     }
 
     private function provisionFromPurchaseMetadata(Model $billable, string $subscriptionType, PurchaseData $purchaseData): ?Subscription

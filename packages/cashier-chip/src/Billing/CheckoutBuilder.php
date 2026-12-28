@@ -205,6 +205,10 @@ class CheckoutBuilder
         $configuredCurrency = $options['currency'] ?? $this->currency ?? config('cashier-chip.currency', 'MYR');
         $checkoutCurrency = mb_strtoupper(mb_trim(is_string($configuredCurrency) ? $configuredCurrency : ''));
 
+        if ($checkoutCurrency === '' && is_string($this->currency)) {
+            $checkoutCurrency = mb_strtoupper(mb_trim($this->currency));
+        }
+
         if ($checkoutCurrency === '') {
             $checkoutCurrency = mb_strtoupper(mb_trim((string) config('cashier-chip.currency', 'MYR')));
         }
@@ -257,6 +261,7 @@ class CheckoutBuilder
             'allow_promotion_codes' => $this->allowPromotionCodes,
         ], $options);
 
+        $options['currency'] = $checkoutCurrency;
         $options = array_filter($options, fn ($value) => ! is_null($value));
 
         return Checkout::create($this->owner, $amount, $options);

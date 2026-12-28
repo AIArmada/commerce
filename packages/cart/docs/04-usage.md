@@ -280,6 +280,8 @@ The mapping always reconciles (`total = subtotal - discount + tax`):
 - The tax and total terms include attribute-declared line taxes, computed
   per line from the gateway-facing rate and the line subtotal, so the
   overrides match what the gateway charges for the yielded lines.
+  `getCheckoutAttributeTax()` exposes that attribute-declared portion
+  separately from net surcharges in `getCheckoutTax()`.
 - The reference is the stored cart id, falling back to `identifier:instance`.
 - The cart must contain at least one item; gateways reject empty checkouts.
 

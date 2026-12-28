@@ -110,6 +110,7 @@ it('includes attribute-declared line taxes in the tax and total terms', function
     expect($discount)->toBe(0);
     expect($tax)->toBe(160);
     expect($total)->toBe(4660);
+    expect((int) $this->cart->getCheckoutAttributeTax()->getAmount())->toBe(160);
     expect($total)->toBe($subtotal - $discount + $tax);
 });
 

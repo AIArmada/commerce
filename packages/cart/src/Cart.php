@@ -279,6 +279,11 @@ final class Cart implements CheckoutableInterface
         return $this->checkoutMoney(max(0, $this->checkoutTotalMinor() - $this->checkoutSubtotalMinor()) + $this->checkoutAttributeTaxMinor());
     }
 
+    public function getCheckoutAttributeTax(): Money
+    {
+        return $this->checkoutMoney($this->checkoutAttributeTaxMinor());
+    }
+
     /**
      * Condition-adjusted total plus attribute-declared line taxes, matching
      * what the gateway charges for the yielded line items.

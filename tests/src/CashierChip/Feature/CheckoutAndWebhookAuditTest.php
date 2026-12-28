@@ -334,8 +334,16 @@ it('validates coupon currency and usage limits and records coupon usage once on 
     $usd = new CashierChipAuditVoucherService(cashierChipAuditVoucher('USD10B', 'USD'));
     $this->app->instance(VoucherService::class, $usd);
     $usdCheckout = Checkout::customer($user)->currency('MYR')->withCoupon('USD10B')->create(1000, ['currency' => 'USD']);
+    $nullCurrencyCheckout = Checkout::customer($user)->currency('USD')->withCoupon('USD10B')->create(1000, ['currency' => null]);
+    $paddedCurrencyCheckout = Checkout::customer($user)->currency(' usd ')->withCoupon('USD10B')->create(1000);
+    $paddedOptionCheckout = Checkout::customer($user)->currency('MYR')->withCoupon('USD10B')->create(1000, ['currency' => '  usd  ']);
+    $directCheckout = Checkout::create($user, 1000, ['currency' => '  usd  ']);
 
-    expect($usdCheckout->asChipPurchase()->getCurrency())->toBe('USD');
+    expect($usdCheckout->asChipPurchase()->getCurrency())->toBe('USD')
+        ->and($nullCurrencyCheckout->asChipPurchase()->getCurrency())->toBe('USD')
+        ->and($paddedCurrencyCheckout->asChipPurchase()->getCurrency())->toBe('USD')
+        ->and($paddedOptionCheckout->asChipPurchase()->getCurrency())->toBe('USD')
+        ->and($directCheckout->asChipPurchase()->getCurrency())->toBe('USD');
 
     $this->app->instance(VoucherService::class, $valid);
 
@@ -414,6 +422,67 @@ it('settles a paid subscription when coupon usage recording fails', function ():
         fn (string $message, array $context): bool => str_contains($message, 'coupon usage')
             && ($context['coupon_id'] ?? null) === 'SAVE100'
             && ($context['purchase_id'] ?? null) === 'pur_audit_coupon_failure_1'
+    );
+});
+
+it('activates a paid incomplete subscription when coupon usage recording fails', function (): void {
+    $user = $this->createUser(['chip_id' => 'cli_audit_coupon_failure_incomplete']);
+    $subscription = $this->createTrustedSubscription($user, [
+        'type' => 'default',
+        'chip_id' => 'sub_audit_coupon_failure_incomplete',
+        'chip_status' => SubscriptionStatus::Incomplete,
+        'chip_price' => 'price_monthly',
+        'quantity' => 1,
+        'billing_interval' => 'month',
+        'billing_interval_count' => 1,
+        'next_billing_at' => CarbonImmutable::now(),
+    ]);
+    $this->createTrustedSubscriptionItem($subscription, [
+        'chip_id' => 'item_audit_coupon_failure_incomplete',
+        'chip_product' => 'prod',
+        'chip_price' => 'price_monthly',
+        'quantity' => 1,
+        'unit_amount' => 1000,
+    ]);
+
+    $voucher = new CashierChipAuditVoucherService(cashierChipAuditVoucher('SAVE100'));
+    $voucher->failRecording = true;
+    $this->app->instance(VoucherService::class, $voucher);
+
+    Event::fake([PaymentSucceeded::class, SubscriptionRenewed::class]);
+    Log::spy();
+
+    $payload = [
+        'id' => 'pur_audit_coupon_failure_incomplete_1',
+        'client_id' => 'cli_audit_coupon_failure_incomplete',
+        'status' => 'paid',
+        'purchase' => [
+            'total' => 1000,
+            'currency' => 'MYR',
+            'metadata' => [
+                'subscription_type' => 'default',
+                'subscription_id' => (string) $subscription->getKey(),
+                'coupon_id' => 'SAVE100',
+                'coupon_discount' => 100,
+            ],
+        ],
+    ];
+
+    SyncChipPurchaseStatus::run($user, PurchaseData::from($payload), $payload);
+
+    expect($subscription->fresh()?->chip_status)->toBe(SubscriptionStatus::Active)
+        ->and($subscription->fresh()?->renewed_at)->not->toBeNull()
+        ->and(ProcessedPurchase::query()
+            ->withoutOwnerScope()
+            ->where('purchase_id', 'pur_audit_coupon_failure_incomplete_1')
+            ->count())->toBe(1);
+
+    Event::assertDispatchedTimes(PaymentSucceeded::class, 1);
+
+    Log::shouldHaveReceived('warning')->once()->withArgs(
+        fn (string $message, array $context): bool => str_contains($message, 'coupon usage')
+            && ($context['coupon_id'] ?? null) === 'SAVE100'
+            && ($context['purchase_id'] ?? null) === 'pur_audit_coupon_failure_incomplete_1'
     );
 });
 
@@ -594,6 +663,122 @@ it('settles renewal webhooks that carry subscription_id metadata without subscri
         ->and($subscription->fresh()?->next_billing_at?->isFuture())->toBeTrue()
         ->and($attempt?->fresh()?->status)->toBe('completed')
         ->and($attempt?->fresh()?->purchase_id)->toBe('pur_audit_renewal_fallback_1');
+});
+
+it('ignores paid webhook subscription_id belonging to another billable instead of settling a fallback subscription', function (): void {
+    $userA = $this->createUser(['chip_id' => 'cli_audit_billable_a']);
+    $userB = $this->createUser(['chip_id' => 'cli_audit_billable_b']);
+    $subscriptionA = $this->createTrustedSubscription($userA, [
+        'type' => 'default',
+        'chip_id' => 'sub_audit_billable_a',
+        'chip_status' => SubscriptionStatus::Active,
+        'chip_price' => 'price_monthly',
+        'quantity' => 1,
+        'billing_interval' => 'month',
+        'billing_interval_count' => 1,
+        'next_billing_at' => CarbonImmutable::now()->subDay(),
+    ]);
+    $this->createTrustedSubscriptionItem($subscriptionA, [
+        'chip_id' => 'item_audit_billable_a',
+        'chip_product' => 'prod',
+        'chip_price' => 'price_monthly',
+        'quantity' => 1,
+        'unit_amount' => 1000,
+    ]);
+    $subscriptionB = $this->createTrustedSubscription($userB, [
+        'type' => 'default',
+        'chip_id' => 'sub_audit_billable_b',
+        'chip_status' => SubscriptionStatus::Active,
+        'chip_price' => 'price_monthly',
+        'quantity' => 1,
+        'billing_interval' => 'month',
+        'billing_interval_count' => 1,
+        'next_billing_at' => CarbonImmutable::now()->subDay(),
+    ]);
+    $this->createTrustedSubscriptionItem($subscriptionB, [
+        'chip_id' => 'item_audit_billable_b',
+        'chip_product' => 'prod',
+        'chip_price' => 'price_monthly',
+        'quantity' => 1,
+        'unit_amount' => 1000,
+    ]);
+
+    $subscriptionANextBilling = $subscriptionA->next_billing_at?->toIso8601String();
+    $subscriptionBNextBilling = $subscriptionB->next_billing_at?->toIso8601String();
+    $payload = [
+        'id' => 'pur_audit_cross_billable_paid_1',
+        'client_id' => 'cli_audit_billable_a',
+        'status' => 'paid',
+        'purchase' => [
+            'total' => 1000,
+            'currency' => 'MYR',
+            'metadata' => [
+                'subscription_id' => (string) $subscriptionB->getKey(),
+                'items' => json_encode([
+                    'price_monthly' => [
+                        'price' => 'price_monthly',
+                        'quantity' => 1,
+                        'unit_amount' => 1000,
+                    ],
+                ]),
+            ],
+        ],
+    ];
+
+    SyncChipPurchaseStatus::run($userA, PurchaseData::from($payload), $payload);
+
+    expect($subscriptionA->fresh()?->renewed_at)->toBeNull()
+        ->and($subscriptionA->fresh()?->next_billing_at?->toIso8601String())->toBe($subscriptionANextBilling)
+        ->and($subscriptionB->fresh()?->renewed_at)->toBeNull()
+        ->and($subscriptionB->fresh()?->next_billing_at?->toIso8601String())->toBe($subscriptionBNextBilling)
+        ->and(Subscription::query()
+            ->where('billable_type', $userA->getMorphClass())
+            ->where('billable_id', (string) $userA->getKey())
+            ->count())->toBe(1);
+});
+
+it('ignores failed webhook subscription_id belonging to another billable instead of marking a fallback subscription past due', function (): void {
+    $userA = $this->createUser(['chip_id' => 'cli_audit_billable_failed_a']);
+    $userB = $this->createUser(['chip_id' => 'cli_audit_billable_failed_b']);
+    $subscriptionA = $this->createTrustedSubscription($userA, [
+        'type' => 'default',
+        'chip_id' => 'sub_audit_billable_failed_a',
+        'chip_status' => SubscriptionStatus::Active,
+        'chip_price' => 'price_monthly',
+        'quantity' => 1,
+        'billing_interval' => 'month',
+        'billing_interval_count' => 1,
+        'next_billing_at' => CarbonImmutable::now()->subDay(),
+    ]);
+    $subscriptionB = $this->createTrustedSubscription($userB, [
+        'type' => 'default',
+        'chip_id' => 'sub_audit_billable_failed_b',
+        'chip_status' => SubscriptionStatus::Active,
+        'chip_price' => 'price_monthly',
+        'quantity' => 1,
+        'billing_interval' => 'month',
+        'billing_interval_count' => 1,
+        'next_billing_at' => CarbonImmutable::now()->subDay(),
+    ]);
+    $payload = [
+        'id' => 'pur_audit_cross_billable_failed_1',
+        'client_id' => 'cli_audit_billable_failed_a',
+        'status' => 'error',
+        'purchase' => [
+            'total' => 1000,
+            'currency' => 'MYR',
+            'metadata' => [
+                'subscription_id' => (string) $subscriptionB->getKey(),
+            ],
+        ],
+    ];
+
+    SyncChipPurchaseStatus::make()->syncFailed($userA, PurchaseData::from($payload), $payload);
+
+    expect($subscriptionA->fresh()?->chip_status)->toBe(SubscriptionStatus::Active)
+        ->and($subscriptionA->fresh()?->past_due_at)->toBeNull()
+        ->and($subscriptionB->fresh()?->chip_status)->toBe(SubscriptionStatus::Active)
+        ->and($subscriptionB->fresh()?->past_due_at)->toBeNull();
 });
 
 it('processes payment succeeded after an earlier failure for the same purchase and ignores a later failure', function (): void {

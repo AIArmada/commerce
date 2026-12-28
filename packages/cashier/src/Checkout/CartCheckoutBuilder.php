@@ -324,7 +324,7 @@ final class CartCheckoutBuilder
             $remaining -= $amount;
         }
 
-        $tax = max(0, (int) $this->cart->getCheckoutTax()->getAmount());
+        $tax = max(0, $pricing->taxTotal()) + max(0, (int) $this->cart->getCheckoutAttributeTax()->getAmount());
 
         if ($remaining > 0 && $tax > 0) {
             $amount = min($tax, $remaining);
