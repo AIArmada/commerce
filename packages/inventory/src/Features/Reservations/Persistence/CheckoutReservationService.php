@@ -18,6 +18,7 @@ use AIArmada\Inventory\Support\InventoryOwnerScope;
 use AIArmada\Products\Models\Product;
 use AIArmada\Products\Models\Variant;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -249,31 +250,62 @@ final class CheckoutReservationService implements CheckoutReservationServiceInte
 
     public function commitByCartAcrossOwners(string $cartId, string $orderId): bool
     {
-        $group = $this->findGroupAcrossOwners($cartId);
+        $owner = InventoryOwnerScope::resolveOwner();
+
+        if ($owner !== null) {
+            $group = $this->findGroupForOwner($cartId, [
+                'type' => $owner->getMorphClass(),
+                'id' => $owner->getKey(),
+            ]);
+
+            if (! $group instanceof InventoryReservation) {
+                return false;
+            }
+
+            OwnerContext::withOwner($owner, fn (): ReservationOutcome => $this->commit($cartId, $orderId));
+
+            return true;
+        }
+
+        $groups = $this->findGroupsAcrossOwners($cartId);
+
+        if ($groups->count() > 1) {
+            throw new ReservationReferenceConflict(
+                $cartId,
+                'Reservation reference matches multiple owners and cannot be committed ambiguously.',
+            );
+        }
+
+        $group = $groups->first();
 
         if (! $group instanceof InventoryReservation) {
             return false;
         }
 
-        $owner = $group->owner_type === null && $group->owner_id === null
+        $groupOwner = $group->owner_type === null && $group->owner_id === null
             ? null
             : OwnerContext::fromTypeAndIdOrFail($group->owner_type, $group->owner_id);
 
-        OwnerContext::withOwner($owner, fn (): ReservationOutcome => $this->commit($cartId, $orderId));
+        OwnerContext::withOwner($groupOwner, fn (): ReservationOutcome => $this->commit($cartId, $orderId));
 
         return true;
     }
 
-    private function findGroupAcrossOwners(string $reference): ?InventoryReservation
+    /**
+     * @return Collection<int, InventoryReservation>
+     */
+    private function findGroupsAcrossOwners(string $reference): Collection
     {
         if (mb_trim($reference) === '') {
-            return null;
+            return new Collection;
         }
 
         return InventoryReservation::query()
             ->withoutOwnerScope()
             ->where('reference', $reference)
-            ->first();
+            ->orderBy('id')
+            ->limit(2)
+            ->get();
     }
 
     public function extend(string $reference, int $ttlSeconds): ReservationOutcome

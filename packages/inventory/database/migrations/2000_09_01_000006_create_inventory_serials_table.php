@@ -26,7 +26,7 @@ return new class extends Migration
             $table->string('condition')->default('new');
 
             $table->unsignedBigInteger('unit_cost_minor')->nullable();
-            $table->string('currency', 3)->default('USD');
+            $table->string('currency', 3)->default('MYR');
 
             $table->date('warranty_expires_at')->nullable();
             $table->date('manufactured_at')->nullable();

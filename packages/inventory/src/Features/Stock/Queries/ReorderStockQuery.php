@@ -41,6 +41,31 @@ final readonly class ReorderStockQuery implements ReorderStock
         return $this->snapshot($level);
     }
 
+    /**
+     * @param  list<string>  $levelIds
+     * @return list<ReorderStockLevel>
+     */
+    public function lockedMany(array $levelIds): array
+    {
+        if ((new InventoryLevel)->getConnection()->transactionLevel() === 0) {
+            throw new LogicException('Reorder stock reads require an active transaction.');
+        }
+
+        if ($levelIds === []) {
+            return [];
+        }
+
+        $levels = InventoryOwnerScope::forMutation(InventoryLevel::query())
+            ->whereKey($levelIds)
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get()
+            ->map(fn (InventoryLevel $level): ReorderStockLevel => $this->snapshot($level))
+            ->all();
+
+        return array_values($levels);
+    }
+
     private function snapshot(InventoryLevel $level): ReorderStockLevel
     {
         return new ReorderStockLevel(

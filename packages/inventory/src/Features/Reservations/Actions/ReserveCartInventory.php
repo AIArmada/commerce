@@ -21,11 +21,12 @@ final readonly class ReserveCartInventory
     public function execute(Cart $cart): void
     {
         $cartId = CartReservationIdentity::fromCart($cart);
+        $cartReference = CartReservationIdentity::referenceFromCart($cart);
         $ttlMinutes = (int) config('inventory.allocation_ttl_minutes', 30);
         $demand = InventoryDemandResolver::forCart($cart->getItems());
         $reservedAt = CarbonImmutable::now();
 
-        [$allocations, $errors] = DB::transaction(function () use ($demand, $cartId, $ttlMinutes, $reservedAt): array {
+        [$allocations, $errors] = DB::transaction(function () use ($demand, $cartId, $cartReference, $ttlMinutes, $reservedAt): array {
             $allocations = [];
             $errors = [];
 
@@ -38,6 +39,7 @@ final readonly class ReserveCartInventory
                         $entry['quantity'],
                         $cartId,
                         $ttlMinutes,
+                        cartReference: $cartReference,
                     );
 
                     if ($itemAllocations->isEmpty()) {

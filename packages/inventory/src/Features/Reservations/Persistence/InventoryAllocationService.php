@@ -20,6 +20,7 @@ use AIArmada\Inventory\Features\Stock\Api\ReservationStock;
 use AIArmada\Inventory\Features\Stock\Api\StockAvailability;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -82,6 +83,7 @@ final class InventoryAllocationService implements CartStockReservations
         string $cartId,
         int $ttlMinutes = 30,
         ?string $reservationGroupId = null,
+        ?string $cartReference = null,
     ): Collection {
         if ($quantity <= 0) {
             throw new InvalidArgumentException('Quantity must be positive');
@@ -95,7 +97,7 @@ final class InventoryAllocationService implements CartStockReservations
             throw new InvalidArgumentException('Allocation reference must not be empty');
         }
 
-        return DB::transaction(function () use ($model, $quantity, $cartId, $ttlMinutes, $reservationGroupId): Collection {
+        return DB::transaction(function () use ($model, $quantity, $cartId, $ttlMinutes, $reservationGroupId, $cartReference): Collection {
             if ($reservationGroupId === null) {
                 $this->release($model, $cartId);
             } else {
@@ -145,6 +147,7 @@ final class InventoryAllocationService implements CartStockReservations
                     'location_id' => $level['location_id'],
                     'level_id' => $level['id'],
                     'cart_id' => $cartId,
+                    'cart_reference' => $cartReference,
                     'reservation_group_id' => $reservationGroupId,
                     'quantity' => $toAllocate,
                     'expires_at' => $expiresAt,
@@ -280,14 +283,33 @@ final class InventoryAllocationService implements CartStockReservations
      */
     public function releaseAllForCart(string $cartId): int
     {
-        return DB::transaction(function () use ($cartId): int {
+        return $this->releaseAllForCartQuery(
+            InventoryAllocation::query()
+                ->forCart($cartId)
+                ->whereNull('reservation_group_id')
+        );
+    }
+
+    public function releaseAllForCartReference(string $cartReference): int
+    {
+        return $this->releaseAllForCartQuery(
+            InventoryAllocation::query()
+                ->whereNull('reservation_group_id')
+                ->where(function (Builder $query) use ($cartReference): void {
+                    $query->where('cart_reference', $cartReference)
+                        ->orWhere('cart_id', $cartReference);
+                })
+        );
+    }
+
+    /** @param Builder<InventoryAllocation> $query */
+    private function releaseAllForCartQuery(Builder $query): int
+    {
+        return DB::transaction(function () use ($query): int {
             $allocationsQuery = InventoryOwnerScope::forMutation(
-                InventoryAllocation::query()
-                    ->forCart($cartId)->whereNull('reservation_group_id')
-                    ->with('location')
+                $query->with('location')
                     ->orderBy('id')
-                    ->lockForUpdate()
-            );
+            )->lockForUpdate();
 
             $allocations = $allocationsQuery->get();
 

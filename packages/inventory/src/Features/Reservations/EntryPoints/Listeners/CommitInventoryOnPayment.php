@@ -7,8 +7,10 @@ namespace AIArmada\Inventory\Features\Reservations\EntryPoints\Listeners;
 use AIArmada\Cashier\Events\PaymentSucceeded as CashierPaymentSucceeded;
 use AIArmada\CashierChip\Events\PaymentSucceeded as CashierChipPaymentSucceeded;
 use AIArmada\Inventory\Contracts\ProvidesInventoryCommitContext;
+use AIArmada\Inventory\Exceptions\InvalidReservationTransition;
 use AIArmada\Inventory\Features\Reservations\Persistence\CheckoutReservationService;
 use AIArmada\Inventory\Features\Reservations\Persistence\InventoryAllocationService;
+use Illuminate\Support\Facades\Log;
 
 final readonly class CommitInventoryOnPayment
 {
@@ -26,9 +28,18 @@ final readonly class CommitInventoryOnPayment
         $orderId = $this->getOrderReference($event);
 
         if ($cartId !== null) {
-            if ($orderId !== null
-                && ($this->reservationService ?? app(CheckoutReservationService::class))->commitByCartAcrossOwners($cartId, $orderId)) {
-                return;
+            if ($orderId !== null) {
+                try {
+                    if (($this->reservationService ?? app(CheckoutReservationService::class))->commitByCartAcrossOwners($cartId, $orderId)) {
+                        return;
+                    }
+                } catch (InvalidReservationTransition $exception) {
+                    Log::warning('Inventory reservation could not be committed after payment; falling back to cart allocation commit.', [
+                        'cart_id' => $cartId,
+                        'order_id' => $orderId,
+                        'reason' => $exception->getMessage(),
+                    ]);
+                }
             }
 
             $this->allocationService->commit($cartId, $orderId);

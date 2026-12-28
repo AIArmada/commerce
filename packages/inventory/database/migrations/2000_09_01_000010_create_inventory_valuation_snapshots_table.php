@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -33,8 +34,11 @@ return new class extends Migration
 
             $table->index(['snapshot_date', 'location_id']);
             $table->index('costing_method');
-            $table->unique(['location_id', 'costing_method', 'snapshot_date']);
             $table->index(['owner_type', 'owner_id'], 'inventory_valuation_snapshots_owner_idx');
         });
+
+        DB::statement(
+            "CREATE UNIQUE INDEX inventory_valuation_snapshots_identity_unique ON {$tableName} (owner_type, owner_id, location_id, costing_method, currency, snapshot_date) NULLS NOT DISTINCT"
+        );
     }
 };

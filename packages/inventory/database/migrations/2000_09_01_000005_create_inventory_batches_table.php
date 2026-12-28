@@ -33,7 +33,7 @@ return new class extends Migration
             $table->string('status')->default('active');
 
             $table->unsignedBigInteger('unit_cost_minor')->nullable();
-            $table->string('currency', 3)->default('USD');
+            $table->string('currency', 3)->default('MYR');
 
             $table->foreignUuid('supplier_id')->nullable();
             $table->string('purchase_order_number')->nullable();

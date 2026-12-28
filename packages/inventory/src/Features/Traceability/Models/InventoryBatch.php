@@ -23,6 +23,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
+use InvalidArgumentException;
 use OwenIt\Auditing\Contracts\Auditable;
 
 /**
@@ -301,10 +302,18 @@ final class InventoryBatch extends Model implements Auditable
             $batch->owner_id = $location['owner_id'];
         });
 
+        static::updating(function (InventoryBatch $batch): void {
+            if ($batch->isDirty(['inventoryable_type', 'inventoryable_id'])) {
+                throw new InvalidArgumentException('Inventory batch identity cannot be changed.');
+            }
+        });
+
         self::deleting(function (InventoryBatch $batch): bool {
             $record = InventoryOwnerScope::forMutation(self::query())->whereKey($batch->getKey())->firstOrFail();
 
-            return $record->quantity_reserved === 0
+            return $record->quantity_on_hand === 0
+                && $record->quantity_reserved === 0
+                && $record->quantity_received === 0
                 && ! $record->hasTraceabilityReferences();
         });
     }

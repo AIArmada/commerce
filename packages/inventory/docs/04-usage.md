@@ -672,7 +672,7 @@ php artisan inventory:create-valuation-snapshot --date=2026-01-31
 | Command | Option | Default | Purpose |
 |---------|--------|---------|---------|
 | `inventory:cleanup-allocations` | `--dry-run` | off | Report what would be cleaned without changing anything |
-| `inventory:create-valuation-snapshot` | `--method=` | `fifo` | Costing method (`fifo`, `weighted_average`, `standard`, `lifo`, `specific_identification`) |
+| `inventory:create-valuation-snapshot` | `--method=` | `fifo` | Costing method (`fifo`, `weighted_average`, `standard`) |
 | `inventory:create-valuation-snapshot` | `--location=` | all locations | Limit the snapshot to one location UUID |
 | `inventory:create-valuation-snapshot` | `--date=` | today | Snapshot date |
 

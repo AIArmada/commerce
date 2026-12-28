@@ -21,6 +21,7 @@ use AIArmada\Inventory\Features\Stock\Api\StockExportRows;
 use AIArmada\Inventory\Features\Stock\Api\StockHealth;
 use AIArmada\Inventory\Features\Stock\Api\StockIdentity;
 use AIArmada\Inventory\Features\Stock\Api\StockKpiMetrics;
+use AIArmada\Inventory\Features\Stock\Persistence\AlertDispatchService;
 use AIArmada\Inventory\Features\Stock\Persistence\ReservationStockStore;
 use AIArmada\Inventory\Features\Stock\Queries\AllocationCandidatesQuery;
 use AIArmada\Inventory\Features\Stock\Queries\DeductionCandidatesQuery;
@@ -49,6 +50,7 @@ final class FeatureServiceProvider extends ServiceProvider
 
         $app->singleton(InventoryService::class);
         $app->alias(InventoryService::class, 'inventory');
+        $app->singleton(AlertDispatchService::class);
         $app->singleton(InventoryStockQuery::class);
         $app->singleton(FulfillmentLocationService::class);
         $app->singleton(MovementAnalysisReport::class);

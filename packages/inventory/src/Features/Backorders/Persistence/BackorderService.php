@@ -12,8 +12,8 @@ use AIArmada\Inventory\Features\Backorders\States\Expired;
 use AIArmada\Inventory\Features\Backorders\States\Fulfilled;
 use AIArmada\Inventory\Features\Backorders\States\PartiallyFulfilled;
 use AIArmada\Inventory\Features\Backorders\States\Pending;
-use AIArmada\Inventory\Features\Stock\Api\LocationVisibility;
 use AIArmada\Inventory\Features\Stock\Api\StockAvailability;
+use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -46,14 +46,7 @@ final class BackorderService
         }
 
         $this->assertOwnerContext();
-
-        if ($locationId !== null && InventoryOwnerScope::isEnabled()) {
-            $isAllowed = app(LocationVisibility::class)->isWritable($locationId);
-
-            if (! $isAllowed) {
-                throw new InvalidArgumentException('Invalid location for current owner');
-            }
-        }
+        $this->assertWritableLocation($locationId);
 
         $backorder = new InventoryBackorder([
             'inventoryable_type' => $model->getMorphClass(),
@@ -194,13 +187,7 @@ final class BackorderService
             }
 
             if ($locationId !== null) {
-                if (InventoryOwnerScope::isEnabled()) {
-                    $isAllowed = app(LocationVisibility::class)->isWritable($locationId);
-
-                    if (! $isAllowed) {
-                        throw new InvalidArgumentException('Invalid location for current owner');
-                    }
-                }
+                $this->assertWritableLocation($locationId);
 
                 $query->where(function ($q) use ($locationId): void {
                     $q->where('location_id', $locationId)
@@ -247,14 +234,22 @@ final class BackorderService
      */
     public function escalateOverdue(): int
     {
-        $overdue = InventoryOwnerScope::forMutation(InventoryBackorder::query())->overdue()->reorder()->lazyById(500);
+        $this->assertOwnerContext();
         $escalated = 0;
 
-        foreach ($overdue as $backorder) {
-            if ($this->mutate($backorder, fn (InventoryBackorder $locked): bool => $locked->isOverdue() && $locked->priority !== BackorderPriority::Urgent && $this->escalateLocked($locked))) {
-                $escalated++;
-            }
-        }
+        InventoryOwnerScope::forMutation(InventoryBackorder::query())
+            ->overdue()
+            ->reorder()
+            ->chunkById(500, function (Collection $chunk) use (&$escalated): void {
+                $ids = array_values(array_map(static fn (int | string $id): string => (string) $id, $chunk->modelKeys()));
+                $this->mutateByIds($ids, function (InventoryBackorder $locked) use (&$escalated): void {
+                    if ($locked->isOverdue()
+                        && $locked->priority !== BackorderPriority::Urgent
+                        && $this->escalateLocked($locked)) {
+                        $escalated++;
+                    }
+                });
+            });
 
         return $escalated;
     }
@@ -268,21 +263,21 @@ final class BackorderService
             throw new InvalidArgumentException('Backorder expiry age must be non-negative.');
         }
 
+        $this->assertOwnerContext();
         $cutoff = CarbonImmutable::now()->subDays($daysOld);
-
-        $oldBackordersQuery = InventoryOwnerScope::forMutation(InventoryBackorder::query())
-            ->whereIn('status', InventoryBackorder::openStatuses())
-            ->where('requested_at', '<', $cutoff);
-
-        $oldBackorders = $oldBackordersQuery->lazyById(500);
-
         $expired = 0;
 
-        foreach ($oldBackorders as $backorder) {
-            if ($this->mutate($backorder, fn (InventoryBackorder $locked): bool => $locked->requested_at < $cutoff && $this->expireLocked($locked))) {
-                $expired++;
-            }
-        }
+        InventoryOwnerScope::forMutation(InventoryBackorder::query())
+            ->whereIn('status', InventoryBackorder::openStatuses())
+            ->where('requested_at', '<', $cutoff)
+            ->chunkById(500, function (Collection $chunk) use ($cutoff, &$expired): void {
+                $ids = array_values(array_map(static fn (int | string $id): string => (string) $id, $chunk->modelKeys()));
+                $this->mutateByIds($ids, function (InventoryBackorder $locked) use ($cutoff, &$expired): void {
+                    if ($locked->requested_at < $cutoff && $this->expireLocked($locked)) {
+                        $expired++;
+                    }
+                });
+            });
 
         return $expired;
     }
@@ -513,19 +508,61 @@ final class BackorderService
         }
     }
 
+    private function assertWritableLocation(?string $locationId): void
+    {
+        if ($locationId === null) {
+            return;
+        }
+
+        $isWritable = InventoryOwnerScope::forMutation(InventoryLocation::query())
+            ->whereKey($locationId)
+            ->where('is_active', true)
+            ->exists();
+
+        if (! $isWritable) {
+            throw new InvalidArgumentException('Invalid location for current owner');
+        }
+    }
+
+    /**
+     * @param  list<string>  $ids
+     * @param  callable(InventoryBackorder): void  $operation
+     */
+    private function mutateByIds(array $ids, callable $operation): void
+    {
+        if ($ids === []) {
+            return;
+        }
+
+        (new InventoryBackorder)->getConnection()->transaction(function () use ($ids, $operation): void {
+            $query = InventoryBackorder::query()->whereKey($ids)->orderBy('id');
+
+            if (InventoryOwnerScope::isEnabled()) {
+                $query->forOwner(InventoryOwnerScope::resolveOwner(), false);
+            }
+
+            foreach ($query->lockForUpdate()->get() as $backorder) {
+                $operation($backorder);
+            }
+        });
+    }
+
     /**
      * @param  Builder<InventoryBackorder>  $query
      */
     private function applyOwnerScopeToBackorderQuery(Builder $query): void
     {
-        InventoryOwnerScope::applyToLocationQuery($query);
-
-        if (InventoryOwnerScope::isEnabled()) {
-            $includeNullLocation = InventoryOwnerScope::includeGlobal() || InventoryOwnerScope::resolveOwner() === null;
-
-            if (! $includeNullLocation) {
-                $query->whereNotNull('location_id');
-            }
+        if (! InventoryOwnerScope::isEnabled()) {
+            return;
         }
+
+        $owner = InventoryOwnerScope::resolveOwner();
+        OwnerContext::assertResolvedOrExplicitGlobal($owner);
+
+        $query->forOwner($owner, InventoryOwnerScope::includeGlobal())
+            ->where(function (Builder $builder): void {
+                $builder->whereNull('location_id')
+                    ->orWhereHas('location', fn (Builder $location): Builder => InventoryOwnerScope::applyToLocationQuery($location));
+            });
     }
 }

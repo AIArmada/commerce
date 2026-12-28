@@ -433,6 +433,56 @@ describe('composite add and checkout reservation listeners', function (): void {
         expect(InventoryAllocation::query()->count())->toBe(0);
     });
 
+    it('does not persist an oversold line when validate_on_add rejects it', function (): void {
+        config()->set('inventory.cart.validate_on_add', true);
+        config()->set('inventory.cart.auto_allocate_on_add', false);
+        config()->set('inventory.cart.allow_backorder', false);
+
+        $item = InventoryItem::create(['name' => 'Oversold Item']);
+        $this->inventoryService->receive($item, $this->location->id, 1);
+
+        $cart = new Cart(new InMemoryStorage, 'standalone-add-short-cart', app('events'));
+
+        expect(fn () => $cart->add(
+            id: 'oversold-item',
+            name: 'Oversold Item',
+            price: 500,
+            quantity: 2,
+            associatedModel: $item,
+        ))->toThrow(InsufficientInventoryException::class);
+
+        expect($cart->has('oversold-item'))->toBeFalse()
+            ->and($cart->getItems())->toBeEmpty();
+    });
+
+    it('restores an existing line quantity when a failed add exceeds inventory', function (): void {
+        config()->set('inventory.cart.validate_on_add', true);
+        config()->set('inventory.cart.auto_allocate_on_add', false);
+        config()->set('inventory.cart.allow_backorder', false);
+
+        $item = InventoryItem::create(['name' => 'Partially Stocked Item']);
+        $this->inventoryService->receive($item, $this->location->id, 4);
+
+        $cart = new Cart(new InMemoryStorage, 'standalone-add-restore-cart', app('events'));
+        $cart->add(
+            id: 'partial-item',
+            name: 'Partially Stocked Item',
+            price: 500,
+            quantity: 2,
+            associatedModel: $item,
+        );
+
+        expect(fn () => $cart->add(
+            id: 'partial-item',
+            name: 'Partially Stocked Item',
+            price: 500,
+            quantity: 3,
+            associatedModel: $item,
+        ))->toThrow(InsufficientInventoryException::class);
+
+        expect($cart->getItems()->get('partial-item')?->quantity)->toBe(2);
+    });
+
     it('auto-allocates the merged component demand without allocating the parent', function (): void {
         config()->set('inventory.cart.validate_on_add', true);
         config()->set('inventory.cart.auto_allocate_on_add', true);

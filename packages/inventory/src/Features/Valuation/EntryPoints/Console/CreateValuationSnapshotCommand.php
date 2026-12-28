@@ -29,7 +29,7 @@ final class CreateValuationSnapshotCommand extends Command
         $methodValue = $this->option('method') ?? 'fifo';
         $method = CostingMethod::tryFrom($methodValue);
 
-        if ($method === null) {
+        if (! $method instanceof CostingMethod || ! in_array($method, [CostingMethod::Fifo, CostingMethod::WeightedAverage, CostingMethod::Standard], true)) {
             $this->error("Invalid costing method: {$methodValue}");
             $this->info('Valid methods: fifo, weighted_average, standard');
 
@@ -67,6 +67,24 @@ final class CreateValuationSnapshotCommand extends Command
     {
         if (! InventoryOwnerScope::isEnabled()) {
             return $callback();
+        }
+
+        $currentOwner = InventoryOwnerScope::resolveOwner();
+
+        if ($currentOwner !== null) {
+            if (! $locations->isWritable($locationId)) {
+                $this->error('Invalid location for the current owner context.');
+
+                return self::FAILURE;
+            }
+
+            return OwnerContext::withOwner($currentOwner, $callback);
+        }
+
+        if (! OwnerContext::isExplicitGlobal()) {
+            $this->error('Invalid location for the current owner context.');
+
+            return self::FAILURE;
         }
 
         $location = $locations->ownerTuple($locationId);

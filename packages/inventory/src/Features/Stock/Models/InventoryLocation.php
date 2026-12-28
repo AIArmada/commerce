@@ -16,6 +16,7 @@ use AIArmada\Inventory\Enums\TemperatureZone;
 use AIArmada\Inventory\Features\Stock\Models\Concerns\HasLocationHierarchy;
 use AIArmada\Inventory\Features\Stock\Persistence\LocationTreeService;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
+use AIArmada\Inventory\Support\InventoryOwnerWriteGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
@@ -377,6 +378,8 @@ final class InventoryLocation extends Model implements Auditable
             }
 
             if (! OwnerScopeConfigFactory::fromConfig('inventory.owner')->autoAssignOnCreate) {
+                InventoryOwnerWriteGuard::assertOwnerResolved($location, 'Inventory location');
+
                 return;
             }
 

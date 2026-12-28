@@ -36,32 +36,45 @@ final readonly class BatchAgingQuery implements BatchAging
             ];
         }
 
+        $today = $now->toDateString();
+
+        $caseExpression = implode(' ', [
+            'CASE',
+            "WHEN (CAST(? AS date) - manufactured_at) <= 30 THEN '0-30 days'",
+            "WHEN (CAST(? AS date) - manufactured_at) <= 60 THEN '31-60 days'",
+            "WHEN (CAST(? AS date) - manufactured_at) <= 90 THEN '61-90 days'",
+            "WHEN (CAST(? AS date) - manufactured_at) <= 180 THEN '91-180 days'",
+            "WHEN (CAST(? AS date) - manufactured_at) <= 365 THEN '181-365 days'",
+            "ELSE 'Over 1 year' END",
+        ]);
+
         $query = InventoryOwnerScope::applyToLocationQuery(InventoryBatch::query())
             ->whereNotNull('manufactured_at')
-            ->where('manufactured_at', '<=', $now);
+            ->where('manufactured_at', '<=', $today);
 
-        foreach ($query->lazyById() as $batch) {
-            if ($batch->manufactured_at === null) {
+        $rows = $query->toBase()
+            ->selectRaw("{$caseExpression} AS age_range", array_fill(0, 5, $today))
+            ->selectRaw('COUNT(*) AS batch_count')
+            ->selectRaw('COALESCE(SUM(quantity_on_hand), 0) AS total_quantity')
+            ->selectRaw('COALESCE(SUM(quantity_on_hand * COALESCE(unit_cost_minor, 0)), 0) AS total_value')
+            ->selectRaw(
+                'COALESCE(SUM(CASE WHEN expires_at IS NOT NULL AND expires_at >= ? AND expires_at <= ? THEN 1 ELSE 0 END), 0) AS expiring_soon',
+                [$now, $expiryCutoff],
+            )
+            ->groupByRaw('1')
+            ->get();
+
+        foreach ($rows as $row) {
+            $label = (string) $row->age_range;
+
+            if (! isset($buckets[$label])) {
                 continue;
             }
 
-            $age = (int) $batch->manufactured_at->diffInDays($now);
-
-            foreach ($ranges as $label => [$minimum, $maximum]) {
-                if ($age < $minimum || $age > $maximum) {
-                    continue;
-                }
-
-                $buckets[$label]['batch_count']++;
-                $buckets[$label]['total_quantity'] += $batch->quantity_on_hand;
-                $buckets[$label]['total_value'] += $batch->quantity_on_hand * ($batch->unit_cost_minor ?? 0);
-
-                if ($batch->expires_at !== null && $batch->expires_at >= $now && $batch->expires_at <= $expiryCutoff) {
-                    $buckets[$label]['expiring_soon']++;
-                }
-
-                break;
-            }
+            $buckets[$label]['batch_count'] = (int) $row->batch_count;
+            $buckets[$label]['total_quantity'] = (int) $row->total_quantity;
+            $buckets[$label]['total_value'] = (int) $row->total_value;
+            $buckets[$label]['expiring_soon'] = (int) $row->expiring_soon;
         }
 
         return array_values($buckets);

@@ -268,12 +268,14 @@ describe('StockThresholdService', function (): void {
     });
 
     describe('getLevelsNeedingReorder', function (): void {
-        it('returns levels with alert statuses', function (): void {
+        it('returns levels below the reorder threshold', function (): void {
             InventoryLevel::factory()->create([
                 'inventoryable_type' => $this->item->getMorphClass(),
                 'inventoryable_id' => $this->item->getKey(),
                 'location_id' => $this->location->id,
-                'alert_status' => AlertStatus::LowStock->value,
+                'quantity_on_hand' => 5,
+                'quantity_reserved' => 0,
+                'reorder_point' => 10,
             ]);
 
             $levels = $this->service->getLevelsNeedingReorder();

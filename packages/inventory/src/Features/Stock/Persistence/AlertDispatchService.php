@@ -52,7 +52,11 @@ final class AlertDispatchService
      */
     public function dispatchAlert(InventoryLevel $level, AlertStatus $status): void
     {
-        if (! config('inventory.events.low_inventory', true)) {
+        $configKey = $status === AlertStatus::OutOfStock
+            ? 'inventory.events.out_of_inventory'
+            : 'inventory.events.low_inventory';
+
+        if (! config($configKey, true)) {
             return;
         }
 

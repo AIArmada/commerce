@@ -102,7 +102,7 @@ final class ScopedCapacityReservations implements ScopedCapacityReservationServi
                 foreach ($requirements as $line) {
                     $pool = $pools[$line->key()];
                     $pool->reserved += $line->quantity;
-                    $pool->save();
+                    $this->persist($pool, 'Capacity pool update was cancelled.');
 
                     $hold = new CapacityHold;
                     $hold->forceFill([
@@ -112,7 +112,8 @@ final class ScopedCapacityReservations implements ScopedCapacityReservationServi
                         'status' => CapacityHold::HELD,
                         'expires_at' => $expires,
                         ...$owner,
-                    ])->save();
+                    ]);
+                    $this->persist($hold, 'Capacity hold creation was cancelled.');
                 }
 
                 return $this->outcome($reference, $this->referenceHolds($reference));
@@ -133,6 +134,7 @@ final class ScopedCapacityReservations implements ScopedCapacityReservationServi
         }
 
         return $this->transition($reference, function (CapacityHold $hold, CapacityPool $pool) use ($orderId): void {
+
             if ($hold->status === CapacityHold::COMMITTED && $hold->order_id === $orderId) {
                 return;
             }
@@ -142,10 +144,10 @@ final class ScopedCapacityReservations implements ScopedCapacityReservationServi
 
             $pool->reserved -= $hold->quantity;
             $pool->committed += $hold->quantity;
-            $pool->save();
+            $this->persist($pool, 'Capacity pool update was cancelled.');
             $hold->status = CapacityHold::COMMITTED;
             $hold->order_id = $orderId;
-            $hold->save();
+            $this->persist($hold, 'Capacity hold update was cancelled.');
         });
     }
 
@@ -160,9 +162,9 @@ final class ScopedCapacityReservations implements ScopedCapacityReservationServi
             }
 
             $pool->reserved -= $hold->quantity;
-            $pool->save();
+            $this->persist($pool, 'Capacity pool update was cancelled.');
             $hold->status = CapacityHold::RELEASED;
-            $hold->save();
+            $this->persist($hold, 'Capacity hold update was cancelled.');
         });
     }
 
@@ -176,7 +178,7 @@ final class ScopedCapacityReservations implements ScopedCapacityReservationServi
             }
 
             $hold->expires_at = CarbonImmutable::now()->addSeconds($ttlSeconds);
-            $hold->save();
+            $this->persist($hold, 'Capacity hold update was cancelled.');
         });
     }
 
@@ -230,7 +232,8 @@ final class ScopedCapacityReservations implements ScopedCapacityReservationServi
                             'reserved' => 0,
                             'committed' => 0,
                             ...$this->owner(),
-                        ])->save();
+                        ]);
+                        $this->persist($pool, 'Capacity pool creation was cancelled.');
 
                         return;
                     }
@@ -243,7 +246,7 @@ final class ScopedCapacityReservations implements ScopedCapacityReservationServi
                     }
 
                     $pool->capacity = $capacity;
-                    $pool->save();
+                    $this->persist($pool, 'Capacity pool update was cancelled.');
                 });
             });
     }
@@ -254,7 +257,7 @@ final class ScopedCapacityReservations implements ScopedCapacityReservationServi
         $this->assertReference($reference);
 
         return $this->withReferenceLock($reference, function () use ($reference, $mutate): ScopedCapacityOutcome {
-            $result = DB::transaction(function () use ($reference, $mutate): ScopedCapacityOutcome | RuntimeException {
+            return DB::transaction(function () use ($reference, $mutate): ScopedCapacityOutcome {
                 $holds = $this->referenceHolds($reference);
                 if ($holds->isEmpty()) {
                     throw new RuntimeException('Capacity reservation reference not found.');
@@ -268,21 +271,11 @@ final class ScopedCapacityReservations implements ScopedCapacityReservationServi
                 }
 
                 foreach ($holds as $hold) {
-                    try {
-                        $mutate($hold, $pools[$hold->pool_id]);
-                    } catch (RuntimeException $exception) {
-                        return $exception;
-                    }
+                    $mutate($hold, $pools[$hold->pool_id]);
                 }
 
                 return $this->outcome($reference, $this->referenceHolds($reference));
             });
-
-            if ($result instanceof RuntimeException) {
-                throw $result;
-            }
-
-            return $result;
         });
     }
 
@@ -348,9 +341,16 @@ final class ScopedCapacityReservations implements ScopedCapacityReservationServi
             }
 
             $pool->reserved -= $hold->quantity;
-            $pool->save();
+            $this->persist($pool, 'Capacity pool update was cancelled.');
             $hold->status = CapacityHold::EXPIRED;
-            $hold->save();
+            $this->persist($hold, 'Capacity hold update was cancelled.');
+        }
+    }
+
+    private function persist(CapacityPool | CapacityHold $model, string $message): void
+    {
+        if (! $model->save()) {
+            throw new RuntimeException($message);
         }
     }
 

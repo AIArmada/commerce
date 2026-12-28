@@ -8,12 +8,14 @@ use AIArmada\Inventory\Enums\MovementType;
 use AIArmada\Inventory\Features\Stock\Actions\CheckLowInventory;
 use AIArmada\Inventory\Features\Stock\Api\CommittedStockMovement;
 use AIArmada\Inventory\Features\Stock\Api\ReservationStock;
+use AIArmada\Inventory\Features\Stock\Events\InventoryShipped;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLevel;
 use AIArmada\Inventory\Features\Stock\Models\InventoryMovement;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use InvalidArgumentException;
 use RuntimeException;
 
@@ -84,8 +86,11 @@ final readonly class ReservationStockStore implements ReservationStock
                 throw new RuntimeException('Inventory movement creation was cancelled.');
             }
 
-            if ($record->inventoryable instanceof Model) {
-                app(CheckLowInventory::class)->handle($record->inventoryable, $record);
+            $inventoryable = $record->inventoryable;
+
+            if ($inventoryable instanceof Model) {
+                Event::dispatch(new InventoryShipped($inventoryable, $record, $movement));
+                app(CheckLowInventory::class)->handle($inventoryable, $record);
             }
 
             return new CommittedStockMovement(

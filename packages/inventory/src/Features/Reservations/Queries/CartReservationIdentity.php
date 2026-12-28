@@ -14,6 +14,11 @@ final readonly class CartReservationIdentity
 
         return $id !== null && $id !== ''
             ? (string) $id
-            : sprintf('%s_%s', $cart->getIdentifier(), $cart->instance());
+            : self::referenceFromCart($cart);
+    }
+
+    public static function referenceFromCart(Cart $cart): string
+    {
+        return sprintf('%s_%s', $cart->getIdentifier(), $cart->instance());
     }
 }
