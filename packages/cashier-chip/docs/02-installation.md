@@ -109,6 +109,11 @@ Cashier CHIP stores CHIP-specific customer and payment-method state in its own p
 Your billable model does **not** need `chip_id`, `default_pm_id`, `pm_type`, or `pm_last_four`
 columns.
 
+Billable and customer-link morph columns follow
+`commerce-support.database.morph_key_type` (`uuid` by default, or `ulid` / `int`), while owner
+columns stay UUID. Set the morph key type before running migrations if your billable model does
+not use UUID keys; see [Identifier contract](03-configuration.md#identifier-contract).
+
 ## Billable Model
 
 Add the `Billable` trait to your User model:

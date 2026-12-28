@@ -28,6 +28,24 @@ These keys control package-owned schema naming:
 | `database.tables.renewal_attempts` | Renewal attempts table name |
 | `database.tables.processed_purchases` | Processed purchase idempotency marker table name |
 
+### Identifier contract
+
+Polymorphic billable identifiers (`billable_id` on subscriptions, payment methods, and processed
+purchases) and CHIP customer-link identifiers (`chip_customers.subject_id`) follow
+`commerce-support.database.morph_key_type`:
+
+| `morph_key_type` | Storage type |
+| --- | --- |
+| `uuid` (default) | `uuid` |
+| `ulid` | `char(26)` (ULID) |
+| `int` | `bigint` |
+
+Owner columns (`owner_type` / `owner_id`) remain UUID morph columns; see
+[commerce-support configuration](../../commerce-support/docs/03-configuration.md#morph_key_type)
+for the mixed-schema warning when using `int`. Set the morph key type before running migrations.
+Changing it after tables and references exist requires migrating the affected columns and stored
+identifiers.
+
 ## Defaults
 
 | Key | Purpose |

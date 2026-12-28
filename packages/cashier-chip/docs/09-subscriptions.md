@@ -520,7 +520,8 @@ protected $listen = [
 
 There is no `SubscriptionPaymentFailed` event — renewal failures dispatch
 `SubscriptionRenewalFailed`, and inbound CHIP payment failures dispatch
-`AIArmada\CashierChip\Events\PaymentFailed` and move the subscription to Past Due.
+`AIArmada\CashierChip\Events\PaymentFailed` and move an active subscription to Past Due. A failed
+initial checkout keeps the subscription `Incomplete` until a paid webhook retry settles it.
 
 ## Scopes
 
@@ -547,13 +548,17 @@ $ended = Subscription::ended()->get();
 
 ## Database Schema
 
+Polymorphic `billable_id` and `subject_id` columns follow
+`commerce-support.database.morph_key_type` (`uuid` by default, or ULID / bigint); owner columns
+remain UUID. See [Identifier contract](03-configuration.md#identifier-contract).
+
 ### cashier_chip_subscriptions
 
 | Column | Type | Description |
 |--------|------|-------------|
 | `id` | uuid | Primary key |
 | `billable_type` | string | Morph type for the billable model |
-| `billable_id` | uuid | Morph key for the billable model |
+| `billable_id` | uuid / char(26) / bigint | Morph key for the billable model, following `commerce-support.database.morph_key_type` |
 | `type` | string | Subscription type name |
 | `chip_id` | string | Local subscription ID |
 | `chip_status` | string | Status (active, canceled, etc.) |
@@ -602,7 +607,7 @@ $ended = Subscription::ended()->get();
 | `owner_type` | string nullable | Owner scope morph type when multitenancy is enabled |
 | `owner_id` | uuid nullable | Owner scope morph key when multitenancy is enabled |
 | `billable_type` | string | Morph type for the billable model |
-| `billable_id` | uuid | Morph key for the billable model |
+| `billable_id` | uuid / char(26) / bigint | Morph key for the billable model, following `commerce-support.database.morph_key_type` |
 | `purchase_id` | string | CHIP purchase ID |
 | `event` | string | Webhook event marker (`payment_succeeded`, `payment_failed`) |
 | `amount_minor` | int | Purchase amount in minor currency units |
@@ -621,7 +626,7 @@ checkout activation, and renewals.
 |--------|------|-------------|
 | `id` | uuid | Primary key |
 | `subject_type` | string | Morph type for the local billable subject |
-| `subject_id` | uuid | Morph key for the local billable subject |
+| `subject_id` | uuid / char(26) / bigint | Morph key for the local billable subject, following `commerce-support.database.morph_key_type` |
 | `chip_customer_id` | string | Remote CHIP customer ID |
 | `owner_type` | string nullable | Owner scope morph type when multitenancy is enabled |
 | `owner_id` | uuid nullable | Owner scope morph key when multitenancy is enabled |
@@ -635,7 +640,7 @@ This table is owned by `aiarmada/chip`; Cashier CHIP uses it through the CHIP cu
 |--------|------|-------------|
 | `id` | uuid | Primary key |
 | `billable_type` | string | Morph type for the billable model |
-| `billable_id` | uuid | Morph key for the billable model |
+| `billable_id` | uuid / char(26) / bigint | Morph key for the billable model, following `commerce-support.database.morph_key_type` |
 | `recurring_token` | string | Stored CHIP recurring token |
 | `brand` | string nullable | Card brand / payment method brand |
 | `type` | string nullable | Payment method type |

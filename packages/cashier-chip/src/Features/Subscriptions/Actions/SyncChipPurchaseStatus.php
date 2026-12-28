@@ -45,6 +45,8 @@ final class SyncChipPurchaseStatus
     {
         try {
             DB::transaction(function () use ($billable, $purchaseData, $purchase): void {
+                $this->lockPurchase($purchaseData->id);
+
                 if ($this->alreadyProcessed($purchaseData->id, 'payment_succeeded')) {
                     return;
                 }
@@ -77,6 +79,8 @@ final class SyncChipPurchaseStatus
     {
         try {
             DB::transaction(function () use ($billable, $purchaseData, $purchase): void {
+                $this->lockPurchase($purchaseData->id);
+
                 if ($this->alreadyProcessed($purchaseData->id, 'payment_failed')) {
                     return;
                 }
@@ -87,9 +91,13 @@ final class SyncChipPurchaseStatus
                     if ($subscription instanceof Subscription) {
                         $locked = Subscription::query()->forOwner(includeGlobal: false)->whereKey($subscription->getKey())->lockForUpdate()->first();
 
+                        if ($this->alreadyProcessed($purchaseData->id, 'payment_succeeded')) {
+                            return;
+                        }
+
                         if ($locked instanceof Subscription
                             && ! $locked->canceled()
-                            && ! in_array($locked->chip_status, [SubscriptionStatus::Canceled, SubscriptionStatus::Paused, SubscriptionStatus::IncompleteExpired, SubscriptionStatus::Unpaid], true)) {
+                            && ! in_array($locked->chip_status, [SubscriptionStatus::Canceled, SubscriptionStatus::Paused, SubscriptionStatus::IncompleteExpired, SubscriptionStatus::Unpaid, SubscriptionStatus::Incomplete], true)) {
                             $locked->forceFill(['chip_status' => SubscriptionStatus::PastDue])->save();
                         }
                     }
@@ -166,9 +174,10 @@ final class SyncChipPurchaseStatus
         $actualAmount = $purchaseData->getAmountInCents();
         $actualCurrency = mb_strtoupper($purchaseData->getCurrency());
 
-        $settledPeriodKey = $subscription->next_billing_at instanceof CarbonImmutable
-            ? ClaimRenewalAttempt::periodKeyFor($subscription)
-            : null;
+        $settledPeriodKey = $subscription->chip_status !== SubscriptionStatus::Incomplete
+            && $subscription->next_billing_at instanceof CarbonImmutable
+                ? ClaimRenewalAttempt::periodKeyFor($subscription)
+                : null;
 
         try {
             /** @var array{mismatch: false}|array{mismatch: true, expected_amount: int, actual_amount: int, expected_currency: string, actual_currency: string, period_key: string|null}|null $outcome */
@@ -189,9 +198,10 @@ final class SyncChipPurchaseStatus
 
                 $locked->loadMissing('items');
 
-                $lockedPeriodKey = $locked->next_billing_at instanceof CarbonImmutable
-                    ? ClaimRenewalAttempt::periodKeyFor($locked)
-                    : null;
+                $isCheckoutSettlement = $locked->chip_status === SubscriptionStatus::Incomplete;
+                $lockedPeriodKey = $isCheckoutSettlement || ! ($locked->next_billing_at instanceof CarbonImmutable)
+                    ? null
+                    : ClaimRenewalAttempt::periodKeyFor($locked);
                 $expectedAttempt = $lockedPeriodKey === null
                     ? null
                     : RenewalAttempt::query()
@@ -219,7 +229,6 @@ final class SyncChipPurchaseStatus
                     ];
                 }
 
-                $isCheckoutSettlement = $locked->chip_status === SubscriptionStatus::Incomplete;
                 $advanceBilling = ! ($isCheckoutSettlement
                     && $locked->trial_ends_at instanceof CarbonImmutable
                     && $locked->trial_ends_at->isFuture());
@@ -451,6 +460,15 @@ final class SyncChipPurchaseStatus
         }
 
         $record->save();
+    }
+
+    private function lockPurchase(string $purchaseId): void
+    {
+        DB::select(
+            'select pg_advisory_xact_lock(hashtextextended(?, 0))',
+            ['cashier-chip:purchase:' . $purchaseId],
+            false,
+        );
     }
 
     private function alreadyProcessed(string $purchaseId, string $event): bool

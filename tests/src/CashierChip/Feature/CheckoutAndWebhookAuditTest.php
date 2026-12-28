@@ -9,23 +9,23 @@ use AIArmada\CashierChip\Events\PaymentFailed;
 use AIArmada\CashierChip\Events\PaymentSucceeded;
 use AIArmada\CashierChip\Events\SubscriptionRenewed;
 use AIArmada\CashierChip\Exceptions\InvalidCoupon;
+use AIArmada\CashierChip\Features\Subscriptions\Actions\ClaimRenewalAttempt;
 use AIArmada\CashierChip\Features\Subscriptions\Actions\SyncChipPurchaseStatus;
 use AIArmada\CashierChip\Features\Subscriptions\Models\ProcessedPurchase;
+use AIArmada\CashierChip\Features\Subscriptions\Models\RenewalAttempt;
 use AIArmada\CashierChip\Features\Subscriptions\Models\Subscription;
 use AIArmada\Chip\Data\PurchaseData;
 use AIArmada\Commerce\Tests\CashierChip\CashierChipTestCase;
 use AIArmada\Commerce\Tests\CashierChip\Fixtures\User;
+use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
 use AIArmada\Vouchers\Data\VoucherData;
 use AIArmada\Vouchers\Data\VoucherType;
 use AIArmada\Vouchers\Services\VoucherService;
 use Akaunting\Money\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
-use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Str;
 
 uses(CashierChipTestCase::class);
 
@@ -90,6 +90,82 @@ function cashierChipAuditVoucher(string $code, string $currency = 'MYR'): Vouche
     ]);
 }
 
+/**
+ * @return array<string, mixed>
+ */
+function cashierChipAuditSubscriptionPayload(string $purchaseId, string $clientId, Subscription $subscription, string $status = 'paid'): array
+{
+    return [
+        'id' => $purchaseId,
+        'client_id' => $clientId,
+        'status' => $status,
+        'purchase' => [
+            'total' => 1000,
+            'currency' => 'MYR',
+            'metadata' => [
+                'subscription_type' => $subscription->type,
+                'subscription_id' => (string) $subscription->getKey(),
+                'billing_interval' => $subscription->billing_interval,
+                'billing_interval_count' => $subscription->billing_interval_count,
+                'items' => json_encode([
+                    (string) $subscription->chip_price => [
+                        'price' => (string) $subscription->chip_price,
+                        'quantity' => 1,
+                        'unit_amount' => 1000,
+                    ],
+                ]),
+            ],
+        ],
+    ];
+}
+
+/**
+ * @return array{0: Subscription, 1: Checkout}
+ */
+function cashierChipAuditTrialCheckout(User $user, string $price): array
+{
+    $checkout = $user->newSubscription('default')
+        ->price(['price' => $price, 'unit_amount' => 1000])
+        ->trialDays(14)
+        ->checkout();
+
+    /** @var Subscription $subscription */
+    $subscription = Subscription::query()
+        ->where('billable_type', $user->getMorphClass())
+        ->where('billable_id', (string) $user->getKey())
+        ->where('type', 'default')
+        ->firstOrFail();
+
+    return [$subscription, $checkout];
+}
+
+function cashierChipAuditSettleFirstRenewal(User $user, Subscription $subscription, CarbonImmutable $trialEndsAt, string $clientId, string $purchaseId): void
+{
+    $claimed = ClaimRenewalAttempt::run((string) $subscription->getKey());
+
+    expect($claimed)->toBeInstanceOf(RenewalAttempt::class)
+        ->and($claimed?->status)->toBe('claimed')
+        ->and($claimed?->period_key)->toBe(ClaimRenewalAttempt::periodKeyFor($subscription->fresh()));
+
+    $payload = cashierChipAuditSubscriptionPayload($purchaseId, $clientId, $subscription, 'paid');
+    SyncChipPurchaseStatus::run($user, PurchaseData::from($payload), $payload);
+
+    $fresh = $subscription->fresh();
+
+    expect($fresh?->chip_status)->toBe(SubscriptionStatus::Active)
+        ->and($fresh?->next_billing_at?->toIso8601String())->toBe($trialEndsAt->add('month', 1)->toIso8601String());
+
+    $completed = $claimed?->fresh();
+
+    expect($completed?->status)->toBe('completed')
+        ->and($completed?->purchase_id)->toBe($purchaseId)
+        ->and(RenewalAttempt::query()->where('subscription_id', $subscription->getKey())->count())->toBe(2)
+        ->and(RenewalAttempt::query()
+            ->where('subscription_id', $subscription->getKey())
+            ->where('period_key', $claimed?->period_key)
+            ->count())->toBe(1);
+}
+
 it('provisions a local incomplete subscription at checkout and activates it on paid webhook', function (): void {
     $user = $this->createUser(['chip_id' => 'cli_audit_checkout']);
 
@@ -130,6 +206,94 @@ it('provisions a local incomplete subscription at checkout and activates it on p
 
     expect($subscription->fresh()?->chip_status)->toBe(SubscriptionStatus::Active)
         ->and($subscription->fresh()?->next_billing_at)->not->toBeNull();
+});
+
+it('settles a trial checkout without consuming the first scheduled renewal period', function (): void {
+    $now = CarbonImmutable::parse('2027-01-10 09:00:00', 'UTC');
+    CarbonImmutable::setTestNow($now);
+
+    try {
+        $clientId = 'cli_audit_trial_clean';
+        $user = $this->createUser(['chip_id' => $clientId]);
+        [$subscription, $checkout] = cashierChipAuditTrialCheckout($user, 'price_trial_clean');
+        $trialEndsAt = $now->addDays(14);
+
+        expect($subscription->chip_status)->toBe(SubscriptionStatus::Incomplete)
+            ->and($subscription->next_billing_at?->toIso8601String())->toBe($trialEndsAt->toIso8601String());
+
+        Event::fake([PaymentSucceeded::class, PaymentFailed::class, SubscriptionRenewed::class]);
+
+        $payload = cashierChipAuditSubscriptionPayload($checkout->id(), $clientId, $subscription, 'paid');
+        SyncChipPurchaseStatus::run($user, PurchaseData::from($payload), $payload);
+
+        $fresh = $subscription->fresh();
+        $attempts = RenewalAttempt::query()->where('subscription_id', $subscription->getKey())->get();
+
+        expect($fresh?->chip_status)->toBe(SubscriptionStatus::Trialing)
+            ->and($fresh?->next_billing_at?->toIso8601String())->toBe($trialEndsAt->toIso8601String())
+            ->and($attempts)->toHaveCount(1)
+            ->and($attempts[0]->status)->toBe('completed')
+            ->and($attempts[0]->period_key)->toBeNull()
+            ->and($attempts[0]->purchase_id)->toBe($checkout->id());
+
+        CarbonImmutable::setTestNow($trialEndsAt->addSecond());
+        cashierChipAuditSettleFirstRenewal($user, $subscription, $trialEndsAt, $clientId, 'pur_trial_clean_renewal_1');
+
+        Event::assertDispatchedTimes(PaymentSucceeded::class, 2);
+        Event::assertDispatchedTimes(SubscriptionRenewed::class, 2);
+        Event::assertNotDispatched(PaymentFailed::class);
+    } finally {
+        CarbonImmutable::setTestNow();
+    }
+});
+
+it('keeps a failed trial checkout incomplete and preserves the trial through paid retry and first renewal', function (): void {
+    $now = CarbonImmutable::parse('2027-02-05 09:00:00', 'UTC');
+    CarbonImmutable::setTestNow($now);
+
+    try {
+        $clientId = 'cli_audit_trial_recover';
+        $user = $this->createUser(['chip_id' => $clientId]);
+        [$subscription, $checkout] = cashierChipAuditTrialCheckout($user, 'price_trial_recover');
+        $trialEndsAt = $now->addDays(14);
+
+        Event::fake([PaymentSucceeded::class, PaymentFailed::class, SubscriptionRenewed::class]);
+
+        $failedPayload = cashierChipAuditSubscriptionPayload($checkout->id(), $clientId, $subscription, 'error');
+        SyncChipPurchaseStatus::make()->syncFailed($user, PurchaseData::from($failedPayload), $failedPayload);
+
+        expect($subscription->fresh()?->chip_status)->toBe(SubscriptionStatus::Incomplete)
+            ->and($subscription->fresh()?->next_billing_at?->toIso8601String())->toBe($trialEndsAt->toIso8601String());
+
+        $paidPayload = cashierChipAuditSubscriptionPayload($checkout->id(), $clientId, $subscription, 'paid');
+        SyncChipPurchaseStatus::run($user, PurchaseData::from($paidPayload), $paidPayload);
+
+        $fresh = $subscription->fresh();
+        $attempts = RenewalAttempt::query()->where('subscription_id', $subscription->getKey())->get();
+
+        expect($fresh?->chip_status)->toBe(SubscriptionStatus::Trialing)
+            ->and($fresh?->next_billing_at?->toIso8601String())->toBe($trialEndsAt->toIso8601String())
+            ->and(ProcessedPurchase::query()
+                ->withoutOwnerScope()
+                ->where('purchase_id', $checkout->id())
+                ->pluck('event')
+                ->sort()
+                ->values()
+                ->all())->toBe(['payment_failed', 'payment_succeeded'])
+            ->and($attempts)->toHaveCount(1)
+            ->and($attempts[0]->status)->toBe('completed')
+            ->and($attempts[0]->period_key)->toBeNull()
+            ->and($attempts[0]->purchase_id)->toBe($checkout->id());
+
+        CarbonImmutable::setTestNow($trialEndsAt->addSecond());
+        cashierChipAuditSettleFirstRenewal($user, $subscription, $trialEndsAt, $clientId, 'pur_trial_recover_renewal_1');
+
+        Event::assertDispatchedTimes(PaymentFailed::class, 1);
+        Event::assertDispatchedTimes(PaymentSucceeded::class, 2);
+        Event::assertDispatchedTimes(SubscriptionRenewed::class, 2);
+    } finally {
+        CarbonImmutable::setTestNow();
+    }
 });
 
 it('validates coupon currency and usage limits and records coupon usage once on payment', function (): void {
@@ -307,24 +471,34 @@ it('keeps the local incomplete subscription when persisting the checkout id fail
         ->and($this->fakeChip->getFakeClient()->getPurchases())->toHaveCount(1);
 });
 
-it('records processed purchase markers for non-uuid billable keys', function (): void {
-    $table = 'cashier_chip_processed_purchases_int_' . Str::lower(Str::random(8));
-    config()->set('cashier-chip.database.tables.processed_purchases', $table);
+it('records processed purchase markers once for non-uuid billable keys through the production migration', function (): void {
+    $schema = 'cashier_chip_audit_' . bin2hex(random_bytes(8));
+    $connectionName = 'cashier_chip_audit_migration';
+    $originalMorphKeyType = config('commerce-support.database.morph_key_type');
+    $previousDefaultConnection = (string) DB::getDefaultConnection();
+    $previousDefaultDatabase = (string) config('database.default');
 
-    Schema::create($table, function (Blueprint $blueprint): void {
-        $blueprint->uuid('id')->primary();
-        $blueprint->nullableUuidMorphs('owner');
-        $blueprint->string('billable_type');
-        $blueprint->unsignedBigInteger('billable_id');
-        $blueprint->string('purchase_id');
-        $blueprint->string('event');
-        $blueprint->unsignedBigInteger('amount_minor')->default(0);
-        $blueprint->timestampTz('processed_at')->nullable();
-        $blueprint->timestampsTz();
-        $blueprint->unique(['purchase_id', 'event']);
-    });
+    config()->set('commerce-support.database.morph_key_type', 'int');
+    config()->set("database.connections.{$connectionName}", [
+        ...PostgresTestDatabase::configuration(),
+        'search_path' => $schema,
+    ]);
+    DB::purge($connectionName);
+    $connection = DB::connection($connectionName);
+    $connection->statement(sprintf('CREATE SCHEMA "%s"', $schema));
+    DB::setDefaultConnection($connectionName);
+    config()->set('database.default', $connectionName);
 
     try {
+        foreach ([
+            dirname(__DIR__, 4) . '/packages/cashier-chip/database/migrations/2001_12_01_000001_create_chip_subscriptions_table.php',
+            dirname(__DIR__, 4) . '/packages/cashier-chip/database/migrations/2001_12_01_000002_create_chip_subscription_items_table.php',
+            dirname(__DIR__, 4) . '/packages/cashier-chip/database/migrations/2001_12_01_000003_create_chip_payment_methods_table.php',
+            dirname(__DIR__, 4) . '/packages/cashier-chip/database/migrations/2001_12_01_000004_create_chip_renewal_attempts_table.php',
+        ] as $migrationPath) {
+            (require $migrationPath)->up();
+        }
+
         $billable = new class extends User
         {
             public function getKey(): mixed
@@ -349,15 +523,23 @@ it('records processed purchase markers for non-uuid billable keys', function ():
                 'currency' => 'MYR',
             ],
         ];
+        $purchaseData = PurchaseData::from($payload);
 
-        SyncChipPurchaseStatus::run($billable, PurchaseData::from($payload), $payload);
+        SyncChipPurchaseStatus::run($billable, $purchaseData, $payload);
+        SyncChipPurchaseStatus::run($billable, $purchaseData, $payload);
 
-        expect(DB::table($table)
+        expect($connection->table('cashier_chip_processed_purchases')
             ->where('purchase_id', 'pur_audit_integer_billable_1')
             ->where('event', 'payment_succeeded')
             ->where('billable_id', 42)
             ->count())->toBe(1);
+
+        Event::assertDispatchedTimes(PaymentSucceeded::class, 1);
     } finally {
-        Schema::dropIfExists($table);
+        DB::setDefaultConnection($previousDefaultConnection);
+        config()->set('database.default', $previousDefaultDatabase);
+        config()->set('commerce-support.database.morph_key_type', $originalMorphKeyType);
+        $connection->statement(sprintf('DROP SCHEMA IF EXISTS "%s" CASCADE', $schema));
+        DB::purge($connectionName);
     }
 });

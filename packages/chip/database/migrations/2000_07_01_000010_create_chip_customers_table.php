@@ -12,9 +12,19 @@ return new class extends Migration
     public function up(): void
     {
         $table = (string) config('chip.database.table_prefix', 'chip_') . 'customers';
-        Schema::create($table, function (Blueprint $table): void {
+        $morphKeyType = (string) config('commerce-support.database.morph_key_type', 'uuid');
+
+        Schema::create($table, function (Blueprint $table) use ($morphKeyType): void {
             $table->uuid('id')->primary();
-            $table->uuidMorphs('subject');
+
+            if ($morphKeyType === 'ulid') {
+                $table->ulidMorphs('subject');
+            } elseif ($morphKeyType === 'uuid') {
+                $table->uuidMorphs('subject');
+            } else {
+                $table->numericMorphs('subject');
+            }
+
             $table->nullableUuidMorphs('owner');
             $table->string('chip_customer_id')->index();
             $table->jsonb('metadata')->nullable();

@@ -495,7 +495,9 @@ describe('composite add and checkout reservation listeners', function (): void {
 
         $storage = new class extends InMemoryStorage
         {
-            public int $failuresRemaining = 0;
+            public int $restorationAttempts = 0;
+
+            public bool $rejectRestoration = false;
 
             public function putItems(
                 string $identifier,
@@ -504,10 +506,16 @@ describe('composite add and checkout reservation listeners', function (): void {
                 CartRevision $expectedRevision,
                 ?array $metadata = null,
             ): CartRevision {
-                if ($this->failuresRemaining > 0) {
-                    $this->failuresRemaining--;
+                if ($this->rejectRestoration) {
+                    foreach ($items as $storedItem) {
+                        if (is_array($storedItem)
+                            && ($storedItem['id'] ?? null) === 'partial-item'
+                            && (int) ($storedItem['quantity'] ?? 0) < 5) {
+                            $this->restorationAttempts++;
 
-                    throw new CartConflictException('Simulated concurrent cart write', $expectedRevision->version ?? 0, $expectedRevision->version ?? 0);
+                            throw new CartConflictException('Simulated concurrent cart write', $expectedRevision->version ?? 0, $expectedRevision->version ?? 0);
+                        }
+                    }
                 }
 
                 return parent::putItems($identifier, $instance, $items, $expectedRevision, $metadata);
@@ -522,7 +530,7 @@ describe('composite add and checkout reservation listeners', function (): void {
             quantity: 2,
             associatedModel: $item,
         );
-        $storage->failuresRemaining = 3;
+        $storage->rejectRestoration = true;
 
         expect(fn () => $cart->add(
             id: 'partial-item',
@@ -532,7 +540,8 @@ describe('composite add and checkout reservation listeners', function (): void {
             associatedModel: $item,
         ))->toThrow(CartConflictException::class, 'Simulated concurrent cart write');
 
-        expect($cart->getItems()->get('partial-item')?->quantity)->toBe(2);
+        expect($storage->restorationAttempts)->toBe(3)
+            ->and($cart->getItems()->get('partial-item')?->quantity)->toBe(5);
     });
 
     it('auto-allocates the merged component demand without allocating the parent', function (): void {

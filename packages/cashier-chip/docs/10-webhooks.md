@@ -79,7 +79,7 @@ Cashier CHIP registers three listeners on CHIP's events
 | CHIP event type | CHIP event class | Cashier CHIP listener | Description |
 |-----------------|------------------|-----------------------|-------------|
 | `purchase.paid` | `AIArmada\Chip\Events\PurchasePaid` | `HandlePurchasePaid` | Payment completed; saves recurring token, syncs subscription |
-| `purchase.payment_failure` | `AIArmada\Chip\Events\PurchasePaymentFailure` | `HandlePurchasePaymentFailure` | Payment failed; moves subscription to Past Due |
+| `purchase.payment_failure` | `AIArmada\Chip\Events\PurchasePaymentFailure` | `HandlePurchasePaymentFailure` | Payment failed; moves an active subscription to Past Due (incomplete checkouts stay Incomplete) |
 | `purchase.preauthorized` | `AIArmada\Chip\Events\PurchasePreauthorized` | `HandlePurchasePreauthorized` | Setup purchase; saves recurring token |
 
 The full set of CHIP event types is `AIArmada\Chip\Enums\WebhookEventType` (for example
@@ -183,7 +183,7 @@ All monetary amounts are integers in the smallest currency unit (for MYR, this i
         ],
         "metadata": {
             "billable_type": "App\\Models\\User",
-            "billable_id": "uuid",
+            "billable_id": "billable-key",
             "subscription_type": "default"
         }
     },

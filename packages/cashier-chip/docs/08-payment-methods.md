@@ -181,7 +181,7 @@ Payment methods are stored in `cashier_chip_payment_methods` (rename via
 | `id` | uuid | Primary key |
 | `owner_type` | string nullable | Owner scope morph type when multitenancy is enabled |
 | `owner_id` | uuid nullable | Owner scope morph key when multitenancy is enabled |
-| `billable_id` | uuid | Foreign key to billable |
+| `billable_id` | uuid / char(26) / bigint | Billable morph key following `commerce-support.database.morph_key_type` |
 | `billable_type` | string | Billable model class |
 | `owner_id` | uuid nullable | Owner scope morph key when multitenancy is enabled |
 | `owner_type` | string nullable | Owner scope morph type when multitenancy is enabled |

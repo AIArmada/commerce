@@ -184,7 +184,7 @@ $link = $directory->link($subject, $client->id, [
 $chipCustomerId = $directory->getChipCustomerId($subject);
 ```
 
-The directory stores links in `chip_customers` and applies owner scoping through `commerce-support` when CHIP owner mode is enabled.
+The directory stores links in `chip_customers` and applies owner scoping through `commerce-support` when CHIP owner mode is enabled. The `subject_id` column follows `commerce-support.database.morph_key_type` (`uuid` by default, or ULID / bigint); owner columns remain UUID.
 
 ### Account Information
 
