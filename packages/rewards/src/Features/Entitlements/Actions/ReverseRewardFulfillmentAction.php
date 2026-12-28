@@ -19,27 +19,6 @@ use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-/**
- * Post-fulfillment reversal connector for cash and benefit awards.
- *
- * Open payout operations cancel or reconcile BEFORE reversal: requested,
- * approved, submitted, and unknown requests refuse — the operator drives
- * them terminal through the payout actions first. Cancelled/failed
- * requests (reservation already released) reverse plainly. Confirmed
- * payouts open a receivable recovery and then reverse; the original
- * fulfillment stays immutable and no money is pretended back.
- *
- * Benefit grants must be terminal (revoked/expired/consumed) before
- * reversal: reserved/issued grants refuse so the operator cancels,
- * revokes-unused, or confirms use first. Consumed grants open a dispute
- * recovery per grant and then reverse. An approved cash award whose
- * payout is already confirmed is reversible as paid value already
- * moved. Points/recognition/badge awards delegate straight to the award
- * transition (point settlement handles clawback, expiry evidence, and
- * consumed-value disputes; badge grants are revoked).
- *
- * @return array{award: RewardAward, recovery_ids: list<string>}
- */
 final readonly class ReverseRewardFulfillmentAction
 {
     use AsAction;

@@ -226,11 +226,6 @@ final class Cart implements CheckoutableInterface
     }
 
     /**
-     * Line items for checkout. Each wrapper reports its pre-condition unit
-     * price and exact line discount so unit_price * quantity - discount
-     * reconciles with the line subtotal; cart-level adjustments surface on
-     * the cart's discount and tax terms.
-     *
      * @return iterable<CartCheckoutLineItem>
      */
     public function getCheckoutLineItems(): iterable

@@ -150,10 +150,8 @@ final readonly class ReadIngestionHealth implements IngestionHealthRead
     }
 
     /**
-     * Table-wide row estimates (pg_class.reltuples) are only ever returned when
-     * owner scoping is disabled, because the estimate covers every owner's rows.
-     * Owner-scoped and explicit-global callers always get a bounded count over
-     * their own rows.
+     * PostgreSQL's table-wide pg_class.reltuples estimates cover every owner's rows,
+     * so they are only used when owner scoping is disabled.
      *
      * @param  Builder<SignalEvent>  $events
      * @return array{count: int, is_capped: bool, is_approximate: bool}

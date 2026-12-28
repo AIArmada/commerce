@@ -7,17 +7,6 @@ namespace AIArmada\Cart\Models;
 use AIArmada\CommerceSupport\Contracts\Payment\LineItemInterface;
 use Akaunting\Money\Money;
 
-/**
- * Checkout view of a cart item.
- *
- * Lines expose their pre-condition unit price and exact line discount so
- * unit_price * quantity - discount reconciles with the line subtotal. When
- * item conditions increase the line total, the unit price rounds up and the
- * odd minor units surface as a discount so the equation still holds with
- * non-negative money. A line with a tax condition reports a zero tax percent
- * (its tax is already baked into the price); an attribute-declared tax rate
- * passes through for the gateway to apply.
- */
 final readonly class CartCheckoutLineItem implements LineItemInterface
 {
     public function __construct(private CartItem $item) {}

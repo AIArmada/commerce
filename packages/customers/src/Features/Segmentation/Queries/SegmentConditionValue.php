@@ -25,8 +25,6 @@ final class SegmentConditionValue
     }
 
     /**
-     * Resolve and validate the comparison operator for a segment condition.
-     *
      * @param  array<string, mixed>  $condition
      */
     public static function operator(string $field, array $condition): ?string

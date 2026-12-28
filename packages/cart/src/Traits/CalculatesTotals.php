@@ -43,9 +43,6 @@ trait CalculatesTotals
         return $this->getSubtotalWithoutConditions();
     }
 
-    /**
-     * Get savings (sum of discount condition impacts) - returns Money object for chaining
-     */
     public function savings(): Money
     {
         return $this->moneyFromMinor($this->getPricingResult()->discountTotal());
