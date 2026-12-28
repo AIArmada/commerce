@@ -7,6 +7,7 @@ namespace AIArmada\Persons\Features\Titles\Actions;
 use AIArmada\Persons\Enums\AssignmentStatus;
 use AIArmada\Persons\Features\Titles\Models\Title;
 use AIArmada\Persons\Features\Titles\Models\TitleAssignment;
+use AIArmada\Persons\Features\Titles\Models\TitleIssuer;
 use AIArmada\Persons\Models\Person;
 use AIArmada\Persons\Support\PersonsModelReferenceGuard;
 use DateTimeInterface;
@@ -34,6 +35,8 @@ final class AssignTitleAction
         return $assignment->getConnection()->transaction(function () use ($titleable, $titleId, $validated, $assignment): TitleAssignment {
             $target = app(PersonsModelReferenceGuard::class)->lockTarget($titleable, $assignment);
             $title = Title::query()->whereKey($titleId)->sharedLock()->firstOrFail();
+
+            $this->lockIssuer($validated['issuer_id'] ?? null);
 
             $existing = TitleAssignment::query()
                 ->where('titleable_type', $target->getMorphClass())
@@ -95,12 +98,17 @@ final class AssignTitleAction
                 }
             }
 
+            $this->lockIssuer($attributes['issuer_id'] ?? null);
             $record = $this->lockAssignment($person, $assignment);
             $reference = $attributes['title_id'] ?? $record->title_id;
             unset($attributes['title_id']);
 
             if (! is_string($reference) || ! Str::isUuid($reference)) {
                 throw new InvalidArgumentException('A valid assignment reference is required.');
+            }
+
+            if (mb_strtolower($reference) !== $record->title_id && $person->titleAssignments()->where('title_id', $reference)->exists()) {
+                throw new InvalidArgumentException('The selected title already belongs to another assignment.');
             }
 
             $record->fill($this->validate($attributes));
@@ -179,12 +187,21 @@ final class AssignTitleAction
             }
         }
 
-        $issuerId = $attributes['issuer_id'] ?? null;
+        return $attributes;
+    }
 
-        if ($issuerId !== null && (! is_string($issuerId) || ! Str::isUuid($issuerId))) {
+    private function lockIssuer(mixed $issuerId): void
+    {
+        if ($issuerId === null) {
+            return;
+        }
+
+        if (! is_string($issuerId) || ! Str::isUuid($issuerId)) {
             throw new InvalidArgumentException('Title assignment issuer id must be a valid UUID.');
         }
 
-        return $attributes;
+        if (TitleIssuer::query()->whereKey($issuerId)->sharedLock()->first() === null) {
+            throw new InvalidArgumentException('The title assignment issuer must reference a persisted title issuer.');
+        }
     }
 }

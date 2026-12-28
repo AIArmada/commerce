@@ -62,3 +62,23 @@ it('syncs condition providers into cart conditions', function (): void {
 
     expect(Cart::getVersion())->toBe($version);
 });
+
+it('syncs providers before running rules for the first total', function (): void {
+    Cart::add('item', 'Item', 10000, 1);
+    app(ConditionProviderRegistry::class)->register(new RegistryTestConditionProvider);
+    $observed = [];
+    Cart::registerDynamicCondition(new CartCondition(
+        'dependent',
+        'discount',
+        'cart@cart_subtotal/aggregate',
+        '-100',
+        rules: [function (AIArmada\Cart\Cart $cart) use (&$observed): bool {
+            $observed[] = $cart->getStoredConditions()->has('test_provider_condition');
+
+            return false;
+        }],
+    ));
+
+    Cart::total();
+    expect($observed)->toBe([true]);
+});

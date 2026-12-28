@@ -46,7 +46,7 @@ final readonly class AnalyzeFraud implements FraudApi
 
         $signals = [];
         $ip = IpHasher::hash($ipAddress);
-        $fingerprint = hash('sha256', $userAgent . '|' . $ipAddress);
+        $fingerprint = IpHasher::fingerprint($ipAddress, $userAgent);
         $count = config('affiliates.fraud.velocity.enabled', true) ? $this->counter->execute($affiliateId, $ip) : null;
         $evidence = $this->evidence->click($affiliateId, $ip, $fingerprint, $count);
 

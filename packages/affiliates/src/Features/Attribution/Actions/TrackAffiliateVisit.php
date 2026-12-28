@@ -7,6 +7,7 @@ namespace AIArmada\Affiliates\Features\Attribution\Actions;
 use AIArmada\Affiliates\Data\AffiliateAttributionData;
 use AIArmada\Affiliates\Features\Attribution\Api\AttributionTracking;
 use AIArmada\Affiliates\Features\Attribution\Api\TrackingLinkReader;
+use AIArmada\Affiliates\Features\Attribution\Data\VisitTouchpointData;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Attribution\Queries\ReadAttributions;
@@ -35,6 +36,7 @@ final readonly class TrackAffiliateVisit implements AttributionTracking
         private ReadAttributions $attributions,
         private FraudApi $fraud,
         private TrackingProgramGuard $programs,
+        private RecordAffiliateTouchpoint $touchpoints,
     ) {}
 
     public function track(string $code, array $context = [], ?string $cookieValue = null): ?AffiliateAttributionData
@@ -154,6 +156,30 @@ final readonly class TrackAffiliateVisit implements AttributionTracking
         if (! $attribution->save()) {
             throw new RuntimeException('Unable to persist affiliate attribution.');
         }
+
+        $this->touchpoints->recordVisit(new VisitTouchpointData(
+            attributionId: $attribution->id,
+            affiliateId: $affiliate->reference->id,
+            affiliateCode: $affiliate->code,
+            source: $payload['source'],
+            medium: $payload['medium'],
+            campaign: $payload['campaign'],
+            term: $payload['term'],
+            content: $payload['content'],
+            ipAddressHash: $payload['ip_address'],
+            visitKind: 'referral',
+            linkId: $resolved['linkId'],
+            visitorKey: $payload['visitor_key'],
+            channel: $payload['channel'],
+            origin: $payload['origin'],
+            url: $payload['landing_url'],
+            subjectType: $attribution->subject_type,
+            subjectKey: $attribution->subject_key,
+            subjectId: $attribution->subject_id,
+            touchedAt: $referredAt,
+            userAgent: $payload['user_agent'],
+            fingerprint: $payload['fingerprint'],
+        ));
 
         return $attribution;
     }
@@ -423,7 +449,7 @@ final readonly class TrackAffiliateVisit implements AttributionTracking
             return null;
         }
 
-        return hash('sha256', ($ua ?? '') . '|' . ($ip ?? ''));
+        return IpHasher::fingerprint($ip, $ua);
     }
 
     private function normalizeSubjectTitleSnapshot(mixed $value): ?string

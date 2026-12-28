@@ -455,3 +455,19 @@ $explicitGlobalRead = OwnerContext::withOwner(null, function () {
 ```
 
 Avoid using `withoutOwnerScope()` unless you are intentionally performing a documented system-level operation.
+
+## Automatic collection conditions
+
+Tag rules match the translated tag name in the current application locale. Category rules require a UUID belonging to a visible category. Saving a malformed category rule raises a validation error. Evaluating a malformed stored rule raises `InvalidArgumentException` before querying products.
+
+## Composite updates and stock
+
+When converting an active simple product to an active composite, supply the component list to `UpdateCompositeProduct`. The action prepares the graph before publishing within the same transaction. Variant stock helpers use the selected variant's component availability. Unbounded capacity still allows purchases.
+
+**Schema change** — Existing installations must replace both component identity constraints with the partial unique indexes in the product components migration. Resolve duplicate memberships before applying the indexes. An absent parent or component variant now participates in uniqueness.
+
+## Catalog currency and identity
+
+Import, export and fixed-amount bulk edits use each product's currency precision. An import without a currency uses the existing product's currency on update and the configured catalog default on creation. A JPY price of `1234` and a KWD price of `1.234` both store 1234 minor units.
+
+Generated category slugs are unique within the owner and parent category. Collection slugs are unique within the owner. Explicit slugs are preserved and must satisfy the same uniqueness rules.

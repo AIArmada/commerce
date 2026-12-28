@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Docs\Features\Delivery\Actions\DeliverDocReminders;
 use AIArmada\Docs\Features\Delivery\Actions\DocEmailService;
@@ -329,4 +330,23 @@ test('manual reminders skip paid documents', function (): void {
     (new SendDocReminderJob($doc->id))->handle(app(DeliverDocReminders::class), app(DueDocReminders::class));
 
     expect($doc->emails()->count())->toBe(0);
+});
+
+test('manual reminders retain the dispatching owner across queue boundaries', function (): void {
+    config(['docs.owner.enabled' => true, 'docs.owner.auto_assign_on_create' => true, 'docs.email.queue_enabled' => true]);
+    Queue::fake();
+    $owner = User::query()->create(['name' => 'Owner', 'email' => 'owner@example.test', 'password' => bcrypt('password')]);
+    $doc = OwnerContext::withOwner($owner, fn () => Doc::factory()->create([
+        'status' => Sent::class,
+        'due_date' => now()->addDay(),
+        'customer_data' => ['email' => 'manual@example.test'],
+    ]));
+
+    $job = OwnerContext::withOwner($owner, fn () => new SendDocReminderJob($doc->id));
+    $global = OwnerContext::withOwner(null, fn () => new SendDocReminderJob($doc->id));
+    expect($job->uniqueId())->not->toBe($global->uniqueId());
+    $global->handle(app(DeliverDocReminders::class), app(DueDocReminders::class));
+    expect(OwnerContext::withOwner($owner, fn () => $doc->emails()->count()))->toBe(0);
+    $job->handle(app(DeliverDocReminders::class), app(DueDocReminders::class));
+    expect(OwnerContext::withOwner($owner, fn () => $doc->emails()->count()))->toBe(1);
 });

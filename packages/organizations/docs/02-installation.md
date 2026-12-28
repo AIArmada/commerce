@@ -22,3 +22,5 @@ Bind `AIArmada\Organizations\Resolvers\CurrentOrganizationResolver` to the
 application resolver, then apply
 `AIArmada\Organizations\Http\Middleware\CurrentOrganizationMiddleware` to
 routes that need organization context.
+
+Host bindings for `CurrentOrganizationResolver` and `OwnerResolverInterface` take precedence. Organizations supplies the configured current-organization resolver when none is bound and replaces Commerce Support's default `NullOwnerResolver` with `OrganizationOwnerResolver`.

@@ -10,7 +10,10 @@ use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\Features\Valuation\Models\InventoryCostLayer;
 use AIArmada\Inventory\Features\Valuation\Models\InventoryStandardCost;
 use AIArmada\Inventory\Features\Valuation\Models\InventoryValuationSnapshot;
+use AIArmada\Inventory\Features\Valuation\Persistence\FifoCostService;
+use AIArmada\Inventory\Features\Valuation\Persistence\StandardCostService;
 use AIArmada\Inventory\Features\Valuation\Persistence\ValuationService;
+use AIArmada\Inventory\Features\Valuation\Queries\InventoryValuesQuery;
 use AIArmada\Inventory\Features\Valuation\Queries\StandardStockValuesQuery;
 use Carbon\CarbonImmutable;
 
@@ -235,6 +238,19 @@ describe('createSnapshot', function (): void {
             ->and($snapshot->breakdown[$this->product->getMorphClass()])->toBe(['units' => 10, 'value' => 2500])
             ->and($this->service->getLocationValuation($this->location->id, CostingMethod::Standard)['total_value'])->toBe(2500)
             ->and($this->service->calculateValuation($this->product, CostingMethod::Standard, $this->location->id))->toBe(['quantity' => 10, 'value' => 2500, 'average_cost' => 250]);
+    });
+
+    it('stores and aggregates valuation amounts beyond the PostgreSQL integer limit', function (): void {
+        config(['inventory.defaults.currency' => 'MYR']);
+        $fifo = app(FifoCostService::class);
+        $fifo->addLayer($this->product, 50000, 50000, $this->location->id);
+
+        expect($fifo->calculateValuation($this->product)['value'])->toBe(2500000000)
+            ->and(app(InventoryValuesQuery::class)->total(CostingMethod::Fifo->value, 'MYR'))->toBe(2500000000)
+            ->and($this->service->createSnapshot(CostingMethod::Fifo)->fresh()->total_value_minor)->toBe(2500000000);
+
+        $cost = app(StandardCostService::class)->setStandardCost($this->product, 3000000000, CarbonImmutable::now());
+        expect($cost->fresh()->standard_cost_minor)->toBe(3000000000);
     });
 
     it('creates a valuation snapshot', function (): void {

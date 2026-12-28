@@ -10,8 +10,10 @@ use InvalidArgumentException;
 
 final readonly class InstitutionAffiliationData
 {
+    public string $institutionId;
+
     public function __construct(
-        public string $institutionId,
+        string $institutionId,
         public AffiliationType $newType,
         public ?string $position,
         public bool $isPrimary,
@@ -23,5 +25,7 @@ final readonly class InstitutionAffiliationData
         if ($position !== null && mb_strlen($position) > 50) {
             throw new InvalidArgumentException('The affiliation position must not exceed 50 characters.');
         }
+
+        $this->institutionId = mb_strtolower($institutionId);
     }
 }

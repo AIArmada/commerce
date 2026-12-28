@@ -54,6 +54,8 @@ final class Cart implements CheckoutableInterface
 
     private ?ConditionProviderRegistry $conditionProviderRegistry = null;
 
+    private bool $syncingConditionProviders = false;
+
     private ?CartFactory $cartFactory = null;
 
     private ?ConditionPipelineFactory $pipelineFactory = null;
@@ -297,6 +299,21 @@ final class Cart implements CheckoutableInterface
      */
     public function syncConditionProviders(): void
     {
+        if ($this->syncingConditionProviders) {
+            return;
+        }
+
+        $this->syncingConditionProviders = true;
+
+        try {
+            $this->applyConditionProviders();
+        } finally {
+            $this->syncingConditionProviders = false;
+        }
+    }
+
+    private function applyConditionProviders(): void
+    {
         $registry = $this->getConditionProviderRegistry();
 
         if ($registry === null) {
@@ -353,7 +370,7 @@ final class Cart implements CheckoutableInterface
         });
 
         if ($mutated) {
-            $this->invalidatePipelineCache();
+            $this->conditionStorageChanged();
         }
     }
 

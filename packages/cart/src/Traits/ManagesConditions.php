@@ -26,7 +26,16 @@ trait ManagesConditions
 {
     private ?ConditionTypeHandlerRegistry $conditionTypeHandlerRegistry = null;
 
-    abstract public function invalidatePipelineCache(): void;
+    private function conditionStorageChanged(): void
+    {
+        if ($this->evaluatingDynamicConditions) {
+            $this->invalidatePipelineCache();
+
+            return;
+        }
+
+        $this->markDynamicConditionsDirty();
+    }
 
     public function setConditionTypeHandlerRegistry(ConditionTypeHandlerRegistry $registry): void
     {
@@ -131,7 +140,7 @@ trait ManagesConditions
             return false;
         }
 
-        $this->invalidatePipelineCache();
+        $this->conditionStorageChanged();
 
         if ($removedCondition) {
             $this->dispatchEvent(new CartConditionRemoved($removedCondition, $this));
@@ -147,7 +156,7 @@ trait ManagesConditions
     {
         $this->mutateConditions(static fn (): CartConditionCollection => new CartConditionCollection);
 
-        $this->invalidatePipelineCache();
+        $this->conditionStorageChanged();
 
         return true;
     }
@@ -183,7 +192,7 @@ trait ManagesConditions
             return false;
         }
 
-        $this->invalidatePipelineCache();
+        $this->conditionStorageChanged();
 
         return true;
     }
@@ -218,7 +227,7 @@ trait ManagesConditions
             return false;
         }
 
-        $this->invalidatePipelineCache();
+        $this->conditionStorageChanged();
 
         $this->dispatchEvent(new ItemConditionAdded($condition, $this, $itemId));
 
@@ -254,7 +263,7 @@ trait ManagesConditions
             return false;
         }
 
-        $this->invalidatePipelineCache();
+        $this->conditionStorageChanged();
 
         if ($removedCondition) {
             $this->dispatchEvent(new ItemConditionRemoved($removedCondition, $this, $itemId));
@@ -319,7 +328,7 @@ trait ManagesConditions
             return [];
         }
 
-        $this->invalidatePipelineCache();
+        $this->conditionStorageChanged();
 
         return $removed;
     }
@@ -353,7 +362,7 @@ trait ManagesConditions
             return false;
         }
 
-        $this->invalidatePipelineCache();
+        $this->conditionStorageChanged();
 
         return true;
     }
@@ -555,7 +564,7 @@ trait ManagesConditions
             return $conditions;
         });
 
-        $this->invalidatePipelineCache();
+        $this->conditionStorageChanged();
 
         $this->dispatchEvent(new CartConditionAdded($condition, $this));
     }

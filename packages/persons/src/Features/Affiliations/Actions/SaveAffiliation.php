@@ -8,6 +8,7 @@ use AIArmada\Persons\Features\Affiliations\Models\Affiliation;
 use AIArmada\Persons\Support\PersonsModelReferenceGuard;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
+use InvalidArgumentException;
 use RuntimeException;
 
 final readonly class SaveAffiliation
@@ -63,6 +64,10 @@ final readonly class SaveAffiliation
 
     private function persist(Affiliation $affiliation): void
     {
+        if ($affiliation->getAttribute('affiliation_type') === null) {
+            throw new InvalidArgumentException('An affiliation requires a type.');
+        }
+
         if ($affiliation->is_primary) {
             $siblings = $affiliation->newQuery()
                 ->where('affiliatable_type', $affiliation->affiliatable_type)

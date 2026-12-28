@@ -90,8 +90,6 @@ trait HasLazyPipeline
     protected function getLazyPipeline(): LazyConditionPipeline
     {
         if ($this->lazyPipeline === null || ! $this->lazyPipeline->isCached()) {
-            $this->evaluateDynamicConditionsIfDirty();
-
             $context = ConditionPipelineContext::fromCart($this);
 
             if (isset($this->pipelineFactory)) {
@@ -122,8 +120,6 @@ trait HasLazyPipeline
     protected function getSubtotalWithLazyPipeline(): int
     {
         if (! $this->isLazyPipelineEnabled()) {
-            $this->evaluateDynamicConditionsIfDirty();
-
             return $this->evaluateConditionPipeline()->subtotal();
         }
 
@@ -136,8 +132,6 @@ trait HasLazyPipeline
     protected function getTotalWithLazyPipeline(): int
     {
         if (! $this->isLazyPipelineEnabled()) {
-            $this->evaluateDynamicConditionsIfDirty();
-
             return $this->evaluateConditionPipeline()->total();
         }
 

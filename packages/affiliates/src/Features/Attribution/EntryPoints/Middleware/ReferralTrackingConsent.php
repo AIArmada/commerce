@@ -24,7 +24,6 @@ final readonly class ReferralTrackingConsent
 
         $cookie = (string) config('affiliates.cookies.consent_cookie', 'affiliate_consent');
 
-        return $request->boolean('affiliate_consent')
-            || filter_var($request->cookie($cookie), FILTER_VALIDATE_BOOLEAN);
+        return filter_var($request->cookie($cookie), FILTER_VALIDATE_BOOLEAN);
     }
 }

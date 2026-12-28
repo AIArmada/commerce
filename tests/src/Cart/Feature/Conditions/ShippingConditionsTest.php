@@ -225,3 +225,18 @@ describe('Isolated shipping bucket', function (): void {
         'percentage shipping' => ['10%', '-50%', false, 500],
     ]);
 });
+
+it('exempts cart tax while preserving merchandise shipping and fees', function (bool $lazy): void {
+    Cart::withLazyPipeline($lazy);
+    Cart::add('item', 'Item', 10000, 1);
+    Cart::addCondition(ConditionPresets::taxExempt());
+    expect(Cart::total()->getAmount())->toBe(10000);
+
+    Cart::addShipping('Shipping', 500);
+    Cart::addCondition(ConditionPresets::serviceFee(100));
+    Cart::addCondition(ConditionPresets::taxRate(6));
+    expect(Cart::total()->getAmount())->toBe(10600);
+
+    Cart::removeCondition('Tax Exempt');
+    expect(Cart::total()->getAmount())->toBeGreaterThan(10600);
+})->with([true, false]);

@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace AIArmada\Products\Actions;
 
+use AIArmada\CommerceSupport\Support\MoneyNormalizer;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Products\Enums\ProductStatus;
 use AIArmada\Products\Enums\ProductType;
 use AIArmada\Products\Enums\ProductVisibility;
 use AIArmada\Products\Models\Product;
+use Brick\Math\Exception\MathException;
 use Closure;
 use Exception;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -53,7 +55,7 @@ final readonly class ImportCatalogProducts
                             throw new AuthorizationException('Not authorized to import this product.');
                         }
 
-                        $data = self::validateImportRow($record, $existing instanceof Product);
+                        $data = self::validateImportRow($record, $existing instanceof Product, $existing?->currency);
 
                         if ($existing instanceof Product) {
                             $existing->update($data);
@@ -106,7 +108,7 @@ final readonly class ImportCatalogProducts
      * @param  array<string, mixed>  $record
      * @return array<string, mixed>
      */
-    public static function validateImportRow(array $record, bool $isUpdate): array
+    public static function validateImportRow(array $record, bool $isUpdate, ?string $existingCurrency = null): array
     {
         $present = static fn (string $key): bool => isset($record[$key]) && mb_trim((string) $record[$key]) !== '';
         $text = static fn (string $key): string => mb_trim((string) ($record[$key] ?? ''));
@@ -163,13 +165,29 @@ final readonly class ImportCatalogProducts
             }
         }
 
+        if ($present('currency')) {
+            $currency = mb_strtoupper($text('currency'));
+
+            if (! preg_match('/^[A-Z]{3}$/', $currency)) {
+                throw new Exception('The currency must be a three-letter code.');
+            }
+
+            $data['currency'] = $currency;
+        }
+
+        if (! $isUpdate && ! isset($data['currency'])) {
+            $data['currency'] = config('products.defaults.currency', 'MYR');
+        }
+
+        $currency = $data['currency'] ?? $existingCurrency ?? config('products.defaults.currency', 'MYR');
+
         if (! $isUpdate || $present('price')) {
-            $data['price'] = self::importMinorAmount($record, 'price', true);
+            $data['price'] = self::importMinorAmount($record, 'price', $currency);
         }
 
         foreach (['compare_price', 'cost'] as $key) {
             if ($present($key)) {
-                $data[$key] = self::importMinorAmount($record, $key, false);
+                $data[$key] = self::importMinorAmount($record, $key, $currency);
             }
         }
 
@@ -185,16 +203,6 @@ final readonly class ImportCatalogProducts
             }
 
             $data['weight'] = $weight;
-        }
-
-        if ($present('currency')) {
-            $currency = mb_strtoupper($text('currency'));
-
-            if (! preg_match('/^[A-Z]{3}$/', $currency)) {
-                throw new Exception('The currency must be a three-letter code.');
-            }
-
-            $data['currency'] = $currency;
         }
 
         $enumDefaults = [
@@ -239,43 +247,22 @@ final readonly class ImportCatalogProducts
     /**
      * @param  array<string, mixed>  $record
      */
-    private static function importMinorAmount(array $record, string $key, bool $required): int
+    private static function importMinorAmount(array $record, string $key, string $currency): int
     {
         $raw = isset($record[$key]) ? mb_trim((string) $record[$key]) : '';
 
         if ($raw === '') {
-            if ($required) {
-                throw new Exception("The {$key} field is required.");
-            }
-
-            return 0;
+            throw new Exception("The {$key} field is required.");
         }
 
-        if (preg_match('/^\+?(?:(\d+)(?:\.(\d*))?|\.(\d+))$/D', $raw, $matches) !== 1) {
+        if (preg_match('/^\+?(?:\d+(?:\.\d*)?|\.\d+)$/D', $raw) !== 1) {
             throw new Exception("The {$key} must be a positive number.");
         }
 
-        $whole = $matches[1];
-        $fraction = $matches[3] ?? ($matches[2] ?? '');
-        $digits = mb_ltrim($whole . mb_str_pad(mb_substr($fraction, 0, 2), 2, '0'), '0');
-        $digits = $digits === '' ? '0' : $digits;
-        $limit = (string) PHP_INT_MAX;
-
-        if (mb_strlen($digits) > mb_strlen($limit)
-            || (mb_strlen($digits) === mb_strlen($limit) && strcmp($digits, $limit) > 0)) {
-            throw new Exception("The {$key} must be a positive number.");
+        try {
+            return MoneyNormalizer::fromDecimal($raw, $currency);
+        } catch (MathException $exception) {
+            throw new Exception("The {$key} must be a positive number.", previous: $exception);
         }
-
-        $minor = (int) $digits;
-
-        if (isset($fraction[2]) && $fraction[2] >= '5') {
-            if ($minor === PHP_INT_MAX) {
-                throw new Exception("The {$key} must be a positive number.");
-            }
-
-            $minor++;
-        }
-
-        return $minor;
     }
 }

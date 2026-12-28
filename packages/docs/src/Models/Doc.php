@@ -54,6 +54,7 @@ use Spatie\ModelStates\HasStates;
  * @property CarbonImmutable|null $refunded_at
  * @property CarbonImmutable|null $overdue_at
  * @property int $subtotal_minor
+ * @property int $tax_rate_basis_points
  * @property int $tax_amount_minor
  * @property int $discount_amount_minor
  * @property int $total_minor
@@ -131,6 +132,7 @@ final class Doc extends Model implements Auditable
         'refunded_at',
         'overdue_at',
         'subtotal_minor',
+        'tax_rate_basis_points',
         'tax_amount_minor',
         'discount_amount_minor',
         'total_minor',
@@ -286,6 +288,7 @@ final class Doc extends Model implements Auditable
             'refunded_at' => 'immutable_datetime',
             'overdue_at' => 'immutable_datetime',
             'subtotal_minor' => 'integer',
+            'tax_rate_basis_points' => 'integer',
             'tax_amount_minor' => 'integer',
             'discount_amount_minor' => 'integer',
             'total_minor' => 'integer',

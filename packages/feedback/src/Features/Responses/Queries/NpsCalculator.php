@@ -6,18 +6,36 @@ namespace AIArmada\Feedback\Features\Responses\Queries;
 
 use AIArmada\Feedback\Data\NpsResultData;
 use AIArmada\Feedback\Features\Responses\Models\FeedbackAnswer;
-use AIArmada\Feedback\Features\Responses\Models\FeedbackResponse;
 use Illuminate\Database\Eloquent\Builder;
 
 final class NpsCalculator
 {
     public function calculate(?string $formId = null, ?string $questionKey = null): NpsResultData
     {
-        $query = $questionKey !== null
-            ? $this->answerQuery($formId, $questionKey)
-            : $this->baseQuery($formId);
+        $query = AnswerQuestionFilter::apply(
+            FeedbackAnswer::query()->whereNotNull('score'),
+            $formId,
+            $questionKey,
+            $questionKey === null ? ['nps'] : [],
+        );
 
-        $counts = (clone $query)
+        return $this->aggregate($query);
+    }
+
+    public function forSubject(string $subjectType, string $subjectId, ?string $formId): NpsResultData
+    {
+        $answers = FeedbackAnswer::query()->whereNotNull('score')
+            ->whereHas('response', fn (Builder $query) => $query
+                ->where('subject_type', $subjectType)
+                ->where('subject_id', $subjectId));
+
+        return $this->aggregate(AnswerQuestionFilter::apply($answers, $formId, types: ['nps']));
+    }
+
+    /** @param Builder<FeedbackAnswer> $query */
+    private function aggregate(Builder $query): NpsResultData
+    {
+        $counts = $query
             ->selectRaw('
                 COUNT(CASE WHEN score >= 9 THEN 1 END) as promoters,
                 COUNT(CASE WHEN score BETWEEN 7 AND 8 THEN 1 END) as passives,
@@ -58,32 +76,5 @@ final class NpsCalculator
             passivePercentage: round(($passives / $total) * 100, 2),
             detractorPercentage: round($detractorPct, 2),
         );
-    }
-
-    private function baseQuery(?string $formId = null): Builder
-    {
-        /** @var Builder<FeedbackResponse> $query */
-        $query = FeedbackResponse::query()
-            ->whereIn('status', ['submitted', 'reviewed'])
-            ->whereNotNull('score');
-
-        if ($formId !== null) {
-            $query->where('feedback_form_id', $formId);
-        }
-
-        return $query;
-    }
-
-    /**
-     * @return Builder<FeedbackAnswer>
-     */
-    private function answerQuery(?string $formId, string $questionKey): Builder
-    {
-        /** @var Builder<FeedbackAnswer> $query */
-        $query = FeedbackAnswer::query()->whereNotNull('score');
-
-        AnswerQuestionFilter::apply($query, $formId, $questionKey);
-
-        return $query;
     }
 }

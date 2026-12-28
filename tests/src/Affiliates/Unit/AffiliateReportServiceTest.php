@@ -11,6 +11,7 @@ use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Reporting\Api\ReportingApi;
 use AIArmada\Affiliates\States\Active;
+use AIArmada\Affiliates\Support\IpHasher;
 use AIArmada\CommerceSupport\Settings\ExchangeRateSettings;
 use Illuminate\Support\Facades\Artisan;
 
@@ -383,4 +384,19 @@ test('affiliate report never displays an unlabelled partial converted valuation'
         ->and($summary['valuation_failures'])->toBe(['commission' => 'numeric_limit'])
         ->and($summary['by_currency']['USD']['commission_minor'])->toBe(PHP_INT_MAX)
         ->and($summary['by_currency']['MYR']['commission_minor'])->toBe(PHP_INT_MAX);
+});
+
+test('cart touchpoints carry current pseudonymized fraud evidence', function (): void {
+    config(['affiliates.tracking.fingerprint.enabled' => true]);
+    app(CartAttribution::class)->attach($this->affiliate->id, $this->cart, [
+        'source' => 'test-cart',
+        'user_agent' => 'Test browser',
+        'ip_address' => '192.0.2.11',
+    ]);
+
+    $touch = AffiliateTouchpoint::query()->where('source', 'test-cart')->sole();
+    expect($touch->touchpoint_type)->toBe('cart')
+        ->and($touch->ip_address)->toBe(IpHasher::hash('192.0.2.11'))
+        ->and($touch->user_agent)->toBe('Test browser')
+        ->and($touch->fingerprint)->toBe(hash('sha256', 'Test browser|192.0.2.11'));
 });

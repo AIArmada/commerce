@@ -353,6 +353,8 @@ ConditionPresets::taxRate(percentage: 7, name: 'Sales Tax');
 ConditionPresets::taxExempt();
 ```
 
+The tax exemption preset skips cart-level `tax` conditions during the tax phase. Merchandise, shipping and fees retain their value. Remove the exemption to apply the configured tax rates again.
+
 ### Item-Level
 
 ```php

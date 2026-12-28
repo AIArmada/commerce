@@ -60,6 +60,8 @@ the canonical buyable API. Cart validates accumulated quantity, owner, currency,
 quantity rules, and stock before writing, and optionally quotes through the
 Pricing calculator when `aiarmada/pricing` is installed.
 
+With cart ownership enabled, select both owner columns when loading a `HasOwner` buyable. Cart uses the model’s configured columns to validate writes and reload associated models. A partial selection that omits either column now throws `InvalidCartItemException`.
+
 ```php
 use AIArmada\Cart\Facades\Cart;
 
@@ -305,6 +307,8 @@ Cart::addShipping(
 ```
 
 ### Managing Conditions
+
+Changes to metadata and conditions invalidate cached totals. On the next calculation, provider conditions sync before dynamic rules run. When registering factory rules, pass the rule parameters directly as metadata or under `context`. Restored rules receive those parameters under a single `context` key. Calling `clearDynamicConditions()` removes matching applied cart and item conditions as well as their definitions.
 
 ```php
 // Get all conditions

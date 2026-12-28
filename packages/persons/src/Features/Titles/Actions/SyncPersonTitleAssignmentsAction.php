@@ -50,12 +50,6 @@ final readonly class SyncPersonTitleAssignmentsAction
                         throw new InvalidArgumentException('Duplicate assignment identifiers are not allowed.');
                     }
 
-                    $occupant = $byTitle->get($row->titleId);
-
-                    if ($occupant instanceof TitleAssignment && ! $occupant->is($assignment)) {
-                        throw new InvalidArgumentException('The selected title already belongs to another assignment.');
-                    }
-
                     $retained[$assignment->id] = true;
                 }
             }
@@ -83,7 +77,7 @@ final readonly class SyncPersonTitleAssignmentsAction
             }
         }
 
-        $titleIds = array_values(array_unique($titleIds));
+        $titleIds = array_values(array_unique(array_map('strtolower', $titleIds)));
 
         $person->getConnection()->transaction(function () use ($person, $titleIds): void {
             $this->guard->lockTarget($person, new TitleAssignment);

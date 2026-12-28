@@ -17,6 +17,7 @@ use AIArmada\Feedback\Features\Responses\Models\FeedbackResponse;
 use AIArmada\Feedback\Features\Testimonials\Actions\ApproveFeedbackTestimonialAction;
 use AIArmada\Feedback\Features\Testimonials\Actions\HideFeedbackTestimonialAction;
 use AIArmada\Feedback\Features\Testimonials\Actions\PublishFeedbackTestimonialAction;
+use AIArmada\Feedback\Features\Testimonials\Actions\RecordTestimonialPermissionAction;
 use AIArmada\Feedback\Features\Testimonials\Actions\RejectFeedbackTestimonialAction;
 use AIArmada\Feedback\Features\Testimonials\Api\ExtractsTestimonials;
 use AIArmada\Feedback\Features\Testimonials\Models\FeedbackTestimonial;
@@ -41,7 +42,10 @@ it('requires approval and permission before a testimonial is public', function (
         ->and(fn () => app(PublishFeedbackTestimonialAction::class)->execute($approved))
         ->toThrow(RuntimeException::class, 'Permission');
 
-    $approved->forceFill(['permission_given_at' => CarbonImmutable::now()])->save();
+    $permission = app(RecordTestimonialPermissionAction::class);
+    $given = $permission->execute($approved)->permission_given_at;
+    $this->travel(1)->minute();
+    expect($permission->execute($approved)->permission_given_at->equalTo($given))->toBeTrue();
     $published = app(PublishFeedbackTestimonialAction::class)->execute($approved);
 
     expect($published->status->value)->toBe('published')
@@ -61,6 +65,8 @@ it('blocks testimonial lifecycle writes from another owner', function (): void {
     ]));
 
     expect(fn () => app(ApproveFeedbackTestimonialAction::class)->execute($testimonial))
+        ->toThrow(AuthorizationException::class)
+        ->and(fn () => app(RecordTestimonialPermissionAction::class)->execute($testimonial))
         ->toThrow(AuthorizationException::class);
 });
 

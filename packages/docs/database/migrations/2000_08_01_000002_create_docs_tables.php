@@ -54,6 +54,7 @@ return new class extends Migration
             $table->timestampTz('refunded_at')->nullable();
             $table->timestampTz('overdue_at')->nullable();
             $table->unsignedBigInteger('subtotal_minor')->default(0);
+            $table->unsignedInteger('tax_rate_basis_points')->default(0);
             $table->unsignedBigInteger('tax_amount_minor')->default(0);
             $table->unsignedBigInteger('discount_amount_minor')->default(0);
             $table->unsignedBigInteger('total_minor')->default(0);

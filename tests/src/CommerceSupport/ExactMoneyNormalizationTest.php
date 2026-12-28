@@ -25,3 +25,10 @@ it('rejects oversized database minor-unit aggregates without truncation', functi
     expect(fn (): int => MoneyNormalizer::checkedMinor('9223372036854775808'))->toThrow(IntegerOverflowException::class);
     expect(fn (): int => MoneyNormalizer::addMinor(PHP_INT_MAX, 1))->toThrow(IntegerOverflowException::class);
 });
+
+it('rounds decimal money at the explicit currency precision', function (): void {
+    expect(MoneyNormalizer::fromDecimal('12.5', 'JPY'))->toBe(13)
+        ->and(MoneyNormalizer::fromDecimal('1.2345', 'KWD'))->toBe(1235)
+        ->and(MoneyNormalizer::toDecimalString(1234, 'JPY'))->toBe('1234')
+        ->and(MoneyNormalizer::toDecimalString(1234, 'KWD'))->toBe('1.234');
+});

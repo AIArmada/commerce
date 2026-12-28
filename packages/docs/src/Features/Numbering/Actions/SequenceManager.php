@@ -12,7 +12,6 @@ use AIArmada\Docs\Enums\ResetFrequency;
 use AIArmada\Docs\Features\Numbering\Models\DocSequence;
 use AIArmada\Docs\Features\Numbering\Support\SequenceWriteLock;
 use AIArmada\Docs\Support\DocTypeKey;
-use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Cache;
@@ -42,7 +41,7 @@ final readonly class SequenceManager implements DocumentSequence
 
         return OwnerContext::withOwner($owner, function () use ($type, $owner): string {
             $number = DB::transaction(function () use ($type, $owner): ?string {
-                $sequence = $this->getActiveSequence($type, $owner, forUpdate: false);
+                $sequence = $this->getActiveSequence($type, $owner);
 
                 return $sequence === null ? null : $this->advance($sequence);
             });
@@ -84,28 +83,8 @@ final readonly class SequenceManager implements DocumentSequence
      */
     public function createDefaultSequence(string $docType, ?Model $owner = null): DocSequence
     {
-        $typeKey = DocTypeKey::sanitize($docType);
-        $typeConfig = $typeKey !== null ? config("docs.types.{$typeKey}", []) : [];
-        $numberingConfig = $typeConfig['numbering'] ?? [];
-
-        $prefix = $numberingConfig['prefix']
-            ?? DocType::tryFrom($docType)?->defaultPrefix()
-            ?? mb_strtoupper(mb_substr($docType, 0, 3));
-
-        $data = [
-            'name' => ucfirst(str_replace('_', ' ', $docType)) . ' Sequence',
-            'doc_type' => $docType,
-            'prefix' => $prefix,
-            'format' => config('docs.numbering.format.default', '{PREFIX}-{YYMM}-{NUMBER}'),
-            'reset_frequency' => ResetFrequency::Yearly,
-            'start_number' => 1,
-            'increment' => 1,
-            'padding' => config('docs.numbering.format.suffix_length', 6),
-            'is_active' => true,
-        ];
-
-        return OwnerContext::withOwner($owner, function () use ($data, $owner): DocSequence {
-            $sequence = new DocSequence($data);
+        return OwnerContext::withOwner($owner, function () use ($docType, $owner): DocSequence {
+            $sequence = $this->defaultSequence($docType);
 
             if ($owner !== null) {
                 $sequence->assignOwner($owner);
@@ -117,6 +96,29 @@ final readonly class SequenceManager implements DocumentSequence
         });
     }
 
+    private function defaultSequence(string $docType): DocSequence
+    {
+        $typeKey = DocTypeKey::sanitize($docType);
+        $typeConfig = $typeKey !== null ? config("docs.types.{$typeKey}", []) : [];
+        $numberingConfig = $typeConfig['numbering'] ?? [];
+
+        $prefix = $numberingConfig['prefix']
+            ?? DocType::tryFrom($docType)?->defaultPrefix()
+            ?? mb_strtoupper(mb_substr($docType, 0, 3));
+
+        return new DocSequence([
+            'name' => ucfirst(str_replace('_', ' ', $docType)) . ' Sequence',
+            'doc_type' => $docType,
+            'prefix' => $prefix,
+            'format' => config('docs.numbering.format.default', '{PREFIX}-{YYMM}-{NUMBER}'),
+            'reset_frequency' => ResetFrequency::Yearly,
+            'start_number' => 1,
+            'increment' => 1,
+            'padding' => config('docs.numbering.format.suffix_length', 6),
+            'is_active' => true,
+        ]);
+    }
+
     /**
      * Preview what the next number would be without generating it.
      */
@@ -126,11 +128,9 @@ final readonly class SequenceManager implements DocumentSequence
         $sequence = $this->getActiveSequence($type, $owner, false);
 
         if (! $sequence) {
-            $prefix = DocType::tryFrom($type)?->defaultPrefix() ?? mb_strtoupper(mb_substr($type, 0, 3));
-            $padding = config('docs.numbering.format.suffix_length', 6);
-            $number = mb_str_pad('1', $padding, '0', STR_PAD_LEFT);
+            $sequence = $this->defaultSequence($type);
 
-            return $prefix . '-' . CarbonImmutable::now()->format('ym') . '-' . $number;
+            return $sequence->formatNumber($sequence->start_number);
         }
 
         return $sequence->previewNextNumber();
@@ -148,10 +148,14 @@ final readonly class SequenceManager implements DocumentSequence
         $type = $docType instanceof DocType ? $docType->value : $docType;
 
         return OwnerContext::withOwner($owner, function () use ($type, $number, $owner): bool {
-            $existing = $this->getActiveSequence($type, $owner, forUpdate: false);
+            $reserved = DB::transaction(function () use ($type, $owner, $number): bool {
+                $sequence = $this->getActiveSequence($type, $owner);
 
-            if ($existing !== null) {
-                return DB::transaction(fn (): bool => $this->reserveOnSequence($existing, $number));
+                return $sequence !== null && $this->reserveOnSequence($sequence, $number);
+            });
+
+            if ($reserved) {
+                return true;
             }
 
             return Cache::lock(SequenceWriteLock::key($owner, $type), 60)->block(5, function () use ($type, $number, $owner): bool {

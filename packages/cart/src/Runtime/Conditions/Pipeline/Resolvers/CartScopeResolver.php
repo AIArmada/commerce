@@ -29,7 +29,14 @@ final class CartScopeResolver implements ConditionScopeResolverInterface
             return $currentAmount + $shipping;
         }
 
+        $taxExempt = $phaseContext->phase === ConditionPhase::TAX
+            && $conditions->byType('tax_exemption')->isNotEmpty();
+
         foreach ($conditions->sortByOrder() as $condition) {
+            if ($taxExempt && in_array($condition->getType(), ['tax', 'tax_exemption'], true)) {
+                continue;
+            }
+
             $nextAmount = $condition->apply($currentAmount);
             $phaseContext->pipelineContext->state()->record($condition, $nextAmount - $currentAmount);
             $currentAmount = $nextAmount;

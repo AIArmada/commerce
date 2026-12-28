@@ -6,7 +6,6 @@ namespace AIArmada\Persons\Models;
 
 use AIArmada\CommerceSupport\Concerns\ParsesPostgresTimestamps;
 use AIArmada\CommerceSupport\Persistence\DeletesAtomically;
-use AIArmada\Persons\Enums\AssignmentStatus;
 use AIArmada\Persons\Enums\Gender;
 use AIArmada\Persons\Enums\PersonStatus;
 use AIArmada\Persons\Features\Identity\Api\PersonDependentsCleaner;
@@ -173,9 +172,7 @@ class Person extends Model implements Sortable
      */
     public function scopeWithFormattedName(Builder $query): Builder
     {
-        return $query->with(['titleAssignments' => fn ($assignments): mixed => $assignments
-            ->where('status', AssignmentStatus::Active)
-            ->with('title.category')]);
+        return $query->with('titleAssignments.title.category');
     }
 
     /**

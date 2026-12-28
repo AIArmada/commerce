@@ -6,8 +6,10 @@ use AIArmada\Affiliates\Features\Attribution\Api\AttributionActivity;
 use AIArmada\Affiliates\Features\Attribution\Api\AttributionTracking;
 use AIArmada\Affiliates\Features\Attribution\EntryPoints\Http\ResolvePublicAffiliateReferralContext;
 use AIArmada\Affiliates\Features\Attribution\EntryPoints\Middleware\CaptureAffiliateReferralFromPath;
+use AIArmada\Affiliates\Features\Attribution\EntryPoints\Middleware\ReferralTrackingConsent;
 use AIArmada\Affiliates\Features\Attribution\EntryPoints\Middleware\TrackAffiliateCookie;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
+use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\States\Active;
 use AIArmada\Affiliates\Support\IpHasher;
@@ -268,5 +270,31 @@ test('cancelled attribution persistence never reports a successful visit', funct
         expect(AffiliateAttribution::query()->where('cookie_value', 'cancelled-visit')->exists())->toBeFalse();
     } finally {
         AffiliateAttribution::setEventDispatcher($dispatcher);
+    }
+});
+
+test('only the configured consent cookie authorizes tracking when consent is required', function (string $method): void {
+    config(['affiliates.cookies.require_consent' => true, 'affiliates.cookies.consent_cookie' => 'opt_in']);
+    $consent = app(ReferralTrackingConsent::class);
+    $request = Request::create('/r/ref', $method, ['affiliate_consent' => '1']);
+    expect($consent->allows($request))->toBeFalse();
+    $request->cookies->set('opt_in', '1');
+    expect($consent->allows($request))->toBeTrue();
+})->with(['GET', 'POST']);
+
+test('each accepted visit records current fraud evidence without raw IPs', function (): void {
+    config(['affiliates.tracking.fingerprint.enabled' => true, 'affiliates.tracking.fingerprint.block_duplicates' => false]);
+    $tracking = app(AttributionTracking::class);
+    $context = ['ip_address' => '192.0.2.11', 'user_agent' => 'Test browser'];
+    $first = $tracking->track($this->affiliate->code, $context, 'evidence-cookie');
+    $tracking->track($this->affiliate->code, $context, 'evidence-cookie');
+    $visits = AffiliateTouchpoint::query()->where('affiliate_attribution_id', $first->id)->get();
+
+    expect($visits)->toHaveCount(2);
+    foreach ($visits as $visit) {
+        expect($visit->touchpoint_type)->toBe('visit')
+            ->and($visit->ip_address)->toBe(IpHasher::hash('192.0.2.11'))
+            ->and($visit->user_agent)->toBe('Test browser')
+            ->and($visit->fingerprint)->toBe(hash('sha256', 'Test browser|192.0.2.11'));
     }
 });

@@ -632,37 +632,37 @@ describe('site domain and verified lifecycle', function (): void {
             ->and($pending->verified_at)->toBeNull();
     });
 
-    test('site updates keep verified_at in sync with status transitions', function (): void {
+    test('site updates leave lifecycle fields to the lifecycle actions', function (): void {
         $verifiedSite = AffiliateSite::factory()->verified()->create(['domain' => 'l4sync-v-' . uniqid() . '.example']);
         $pendingSite = AffiliateSite::factory()->create([
             'domain' => 'l4sync-p-' . uniqid() . '.example',
             'status' => SiteStatus::Pending,
             'verified_at' => null,
+            'verification_method' => null,
         ]);
 
-        $exit = app(UpdateSite::class)->execute($verifiedSite, [
+        $verified = app(UpdateSite::class)->execute($verifiedSite, [
             'name' => $verifiedSite->name,
             'domain' => $verifiedSite->domain,
             'status' => SiteStatus::Suspended,
+            'verified_at' => null,
+            'verification_method' => 'dns',
         ]);
 
-        expect($exit->verified_at)->toEqual($verifiedSite->verified_at);
+        expect($verified->status)->toBe(SiteStatus::Verified)
+            ->and($verified->verified_at)->toEqual($verifiedSite->verified_at);
 
-        $entry = app(UpdateSite::class)->execute($pendingSite, [
+        $pending = app(UpdateSite::class)->execute($pendingSite, [
             'name' => $pendingSite->name,
             'domain' => $pendingSite->domain,
             'status' => SiteStatus::Verified,
+            'verified_at' => now(),
+            'verification_method' => 'dns',
         ]);
 
-        expect($entry->verified_at)->not->toBeNull();
-
-        $unchanged = app(UpdateSite::class)->execute($pendingSite->fresh(), [
-            'name' => $pendingSite->name,
-            'domain' => $pendingSite->domain,
-            'status' => SiteStatus::Pending,
-        ]);
-
-        expect($unchanged->verified_at)->toBeNull();
+        expect($pending->status)->toBe(SiteStatus::Pending)
+            ->and($pending->verified_at)->toBeNull()
+            ->and($pending->verification_method)->toBeNull();
     });
 });
 

@@ -725,7 +725,11 @@ class Product extends Model implements Auditable, Buyable, HasMedia, Inventoryab
                 : $this->variants()->get();
 
             if ($variants->isNotEmpty()) {
-                return $variants->sum(fn (Variant $variant): int => $variant->getStockQuantity());
+                if (app()->bound(InventoryService::class)) {
+                    return array_sum(app(InventoryService::class)->getAvailabilityForMany($variants));
+                }
+
+                return $variants->sum(fn (Variant $variant): int => (int) ($variant->stock ?? 0));
             }
         }
 

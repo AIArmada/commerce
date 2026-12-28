@@ -533,6 +533,8 @@ $variance = $stdCost->calculateVariance($product, actualCostMinor: 1600);
 
 ### Valuation Snapshots
 
+Cost layers, standard costs and snapshots use PostgreSQL `bigint` for minor-unit amounts and quantities. Existing installations must widen these columns in place before storing larger values. The updated table creation migrations apply to new installations. The maximum supported layer value remains the signed 64-bit integer limit.
+
 ```php
 use AIArmada\Inventory\Features\Valuation\Persistence\ValuationService;
 

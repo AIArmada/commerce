@@ -9,7 +9,9 @@ use AIArmada\Products\Enums\ProductStatus;
 use AIArmada\Products\Models\Option;
 use AIArmada\Products\Models\OptionValue;
 use AIArmada\Products\Models\Product;
+use AIArmada\Products\Models\Variant;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Str;
 
 it('rejects unsupported currencies at write time', function (): void {
     expect(fn () => Product::create(['name' => 'Bad Currency', 'price' => 1000, 'currency' => 'XX']))
@@ -101,4 +103,21 @@ it('caches factory column listings per table', function (): void {
     Product::factory()->create();
 
     expect($property->getValue())->toHaveKey((new Product)->getTable());
+});
+
+it('rejects orphan variants when ownership is disabled', function (): void {
+    config(['products.owner.enabled' => false]);
+
+    expect(fn () => Variant::create(['product_id' => (string) Str::uuid(), 'sku' => 'ORPHAN', 'price' => 1000]))
+        ->toThrow(InvalidArgumentException::class, 'product not found');
+});
+
+it('persists the longest valid color and image swatches', function (): void {
+    $product = Product::create(['name' => 'Swatches', 'price' => 1000]);
+    $option = Option::create(['product_id' => $product->id, 'name' => 'Shade']);
+    $image = str_repeat('a', 2048);
+    $value = OptionValue::create(['option_id' => $option->id, 'name' => 'Tint', 'swatch_color' => '#11223344', 'swatch_image' => $image]);
+
+    expect($value->refresh()->swatch_color)->toBe('#11223344')
+        ->and($value->swatch_image)->toBe($image);
 });

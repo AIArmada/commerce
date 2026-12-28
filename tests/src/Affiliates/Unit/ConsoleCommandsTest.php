@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Affiliates\Contracts\PayoutCsvWriter;
 use AIArmada\Affiliates\Events\DailyStatsAggregated;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
@@ -187,4 +188,18 @@ test('payout export rejects a reference matching more than one payout', function
     $this->artisan('affiliates:payout:export', ['payout' => $first->id])
         ->expectsOutputToContain('reference is ambiguous')
         ->assertFailed();
+});
+
+test('payout CSV round trips quoted references with literal backslashes', function (): void {
+    $path = storage_path('payouts/quoted-reference.csv');
+    $row = ['AFF', 'ref,"quoted"\\\"value', 1250, 'MYR', 'paid'];
+
+    try {
+        app(PayoutCsvWriter::class)->write($path, [$row]);
+        $file = new SplFileObject($path);
+        $file->fgetcsv(escape: '');
+        expect($file->fgetcsv(escape: ''))->toBe(array_map('strval', $row));
+    } finally {
+        File::delete($path);
+    }
 });

@@ -262,7 +262,7 @@ describe('structured offer editors', function (): void {
         $evaluator = app(EvaluateOfferRestrictions::class);
 
         expect($evaluator->evaluate($offer->toRecord(), new RestrictionContext(country: 'US')))->toBe('country_restricted')
-            ->and($evaluator->evaluate($offer->toRecord(), new RestrictionContext(orderMinor: 100)))->toBe('order_below_minimum')
+            ->and($evaluator->evaluate($offer->toRecord(), new RestrictionContext(country: 'MY', orderMinor: 100)))->toBe('order_below_minimum')
             ->and($evaluator->evaluate($offer->toRecord(), new RestrictionContext(country: 'MY', orderMinor: 500)))->toBeNull();
     });
 });
@@ -482,7 +482,8 @@ describe('creator postback resource', function (): void {
     });
 
     test('delete action removes the endpoint and its deliveries', function (): void {
-        $endpoint = CreatorPostbackEndpoint::factory()->create();
+        $affiliate = powerFeatureAffiliate();
+        $endpoint = CreatorPostbackEndpoint::factory()->forAffiliateId((string) $affiliate->getKey())->create();
         CreatorPostbackDelivery::factory()->forEndpoint($endpoint)->create();
 
         $host = new PowerFeatureHostComponent;
@@ -496,8 +497,9 @@ describe('creator postback resource', function (): void {
     });
 
     test('bulk delete delegates each record to DeleteCreatorPostback', function (): void {
-        $first = CreatorPostbackEndpoint::factory()->create();
-        $second = CreatorPostbackEndpoint::factory()->create();
+        $affiliate = powerFeatureAffiliate();
+        $first = CreatorPostbackEndpoint::factory()->forAffiliateId((string) $affiliate->getKey())->create();
+        $second = CreatorPostbackEndpoint::factory()->forAffiliateId((string) $affiliate->getKey())->create();
 
         $host = new PowerFeatureHostComponent;
         $bulk = CreatorPostbacksTable::configure(Table::make($host))->getBulkAction('delete');
@@ -508,7 +510,8 @@ describe('creator postback resource', function (): void {
     });
 
     test('deliveries relation retries a failed delivery through the transport', function (): void {
-        $endpoint = CreatorPostbackEndpoint::factory()->create();
+        $affiliate = powerFeatureAffiliate();
+        $endpoint = CreatorPostbackEndpoint::factory()->forAffiliateId((string) $affiliate->getKey())->create();
         $delivery = CreatorPostbackDelivery::factory()->forEndpoint($endpoint)->pending()->create();
 
         app()->instance(CreatorPostbackTransport::class, new class implements CreatorPostbackTransport

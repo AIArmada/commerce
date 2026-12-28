@@ -174,6 +174,8 @@ $response = app(SubmitFeedbackResponseAction::class)->execute(
 
 ## NPS / CSAT
 
+**Breaking change** — Form, dashboard and subject metrics count individual answers to the corresponding NPS or CSAT question type. Each matching answer from a submitted or reviewed response counts once. A metric without matching answers returns a null score. Explicit question keys still select the requested question.
+
 ```php
 use AIArmada\Feedback\Features\Analytics\Queries\FeedbackAnalyticsQuery;
 
@@ -190,10 +192,14 @@ $questionKey)` return the calculated result objects directly.
 
 ## Testimonials
 
+Record permission only after receiving the respondent’s consent to publish the quote. Approval alone does not grant permission. Repeating the permission action preserves the original timestamp.
+
 ```php
 use AIArmada\Feedback\Features\Testimonials\Actions\ApproveFeedbackTestimonialAction;
 use AIArmada\Feedback\Features\Testimonials\Actions\PublishFeedbackTestimonialAction;
+use AIArmada\Feedback\Features\Testimonials\Actions\RecordTestimonialPermissionAction;
 
+app(RecordTestimonialPermissionAction::class)->execute($testimonial);
 app(ApproveFeedbackTestimonialAction::class)->execute($testimonial);
 app(PublishFeedbackTestimonialAction::class)->execute($testimonial);
 ```

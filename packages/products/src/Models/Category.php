@@ -134,7 +134,7 @@ class Category extends Model implements Auditable, HasMedia
         $tables = config('products.database.tables', []);
         $prefix = config('products.database.table_prefix', 'product_');
 
-        return $tables['categories'] ?? $prefix . 'categories';
+        return $this->table ?? $tables['categories'] ?? $prefix . 'categories';
     }
 
     /**
@@ -260,6 +260,11 @@ class Category extends Model implements Auditable, HasMedia
         return SlugOptions::create()
             ->generateSlugsFrom('name')
             ->saveSlugsTo('slug')
+            ->preventOverwrite()
+            ->extraScope(fn (Builder $query) => $query
+                ->where('owner_type', $this->owner_type)
+                ->where('owner_id', $this->owner_id)
+                ->where('parent_id', $this->parent_id))
             ->doNotGenerateSlugsOnUpdate()
             ->slugsShouldBeNoLongerThan((int) config('products.seo.slug_max_length', 100));
     }

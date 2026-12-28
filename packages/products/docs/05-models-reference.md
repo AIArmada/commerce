@@ -172,7 +172,7 @@ Collections can be manual or automatic. Automatic-collection conditions accept t
 
 ## Option and OptionValue
 
-Options describe configurable dimensions such as size or color, and option values provide the actual selectable values. Swatches are validated on save (`swatch_color` must be hex, `swatch_image` a plain path/URL); legacy invalid values render no style. Deleting an option removes its values individually so variant pivots detach.
+Options describe configurable dimensions such as size or color, and option values provide the actual selectable values. **Schema change** — Widen existing `swatch_color` and `swatch_image` columns to 9 and 2048 characters respectively to support alpha hex colors and long image paths. Swatches are validated on save (`swatch_color` must be hex, `swatch_image` a plain path/URL); legacy invalid values render no style. Deleting an option removes its values individually so variant pivots detach.
 
 Parentage is fixed at creation: `Option.product_id` and `OptionValue.option_id` cannot change afterwards, even when owner enforcement is disabled. Re-parenting is rejected before any write, so the original parent keeps its children, the owner tuple, and variant pivots stay unchanged. Create a new option or value under the new parent instead.
 

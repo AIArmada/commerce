@@ -406,3 +406,27 @@ it('updates tenant variants without reading a nonexistent slug under strict attr
         }
     });
 });
+
+it('isolates category children in self-relation counts and existence filters', function (): void {
+    $owner = TestOwner::query()->create(['name' => 'Parent owner']);
+    $other = TestOwner::query()->create(['name' => 'Child owner']);
+    $parent = OwnerContext::withOwner($owner, static fn () => Category::query()->create(['name' => 'Parent']));
+    $child = OwnerContext::withOwner($other, static fn () => Category::query()->create(['name' => 'Child']));
+
+    $child->getConnection()->table($child->getTable())->where('id', $child->id)->update(['parent_id' => $parent->id]);
+
+    OwnerContext::withOwner($owner, static function () use ($parent): void {
+        expect(Category::query()->withCount('children')->findOrFail($parent->id)->children_count)->toBe(0)
+            ->and(Category::query()->whereHas('children')->exists())->toBeFalse();
+    });
+});
+
+it('generates catalog slugs within each owner namespace', function (string $model): void {
+    $owner = TestOwner::query()->create(['name' => 'First']);
+    $other = TestOwner::query()->create(['name' => 'Second']);
+    $create = static fn () => $model::query()->create(['name' => 'Shared Name'])->slug;
+
+    expect(OwnerContext::withOwner($owner, $create))->toBe('shared-name')
+        ->and(OwnerContext::withOwner($other, $create))->toBe('shared-name')
+        ->and(OwnerContext::withOwner($other, $create))->toBe('shared-name-1');
+})->with([Category::class, Collection::class]);

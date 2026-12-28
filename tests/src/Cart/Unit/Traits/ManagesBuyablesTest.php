@@ -9,12 +9,14 @@ use AIArmada\Cart\Exceptions\InvalidCartItemException;
 use AIArmada\Cart\Exceptions\ProductNotPurchasableException;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Contracts\Buyable;
+use AIArmada\CommerceSupport\Traits\HasOwner;
+use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 use Tests\Support\Cart\InMemoryStorage;
 
-final class CartUnitTestBuyable extends Model implements Buyable
+class CartUnitTestBuyable extends Model implements Buyable
 {
     public $timestamps = false;
 
@@ -106,6 +108,18 @@ final class CartUnitTestBuyable extends Model implements Buyable
     }
 }
 
+final class TenantCartBuyable extends CartUnitTestBuyable
+{
+    use HasOwner;
+    use HasOwnerScopeConfig;
+
+    protected static bool $ownerScopeEnabled = true;
+
+    protected static string $ownerScopeOwnerTypeColumn = 'tenant_type';
+
+    protected static string $ownerScopeOwnerIdColumn = 'tenant_id';
+}
+
 function createTestBuyable(
     string $id = 'product-1',
     string $name = 'Test Product',
@@ -151,6 +165,7 @@ describe('ManagesBuyables Trait', function (): void {
             $table->string('catalog_id')->nullable();
             $table->string('owner_type')->nullable();
             $table->string('owner_id')->nullable();
+            $table->nullableMorphs('tenant');
         });
 
         $this->storage = new InMemoryStorage;
@@ -325,6 +340,28 @@ describe('ManagesBuyables Trait', function (): void {
 
         expect(fn () => $this->cart->addBuyable($buyable))
             ->toThrow(InvalidCartItemException::class, 'currency');
+    });
+
+    it('checks custom owner columns on buyable writes and associated model reads', function (): void {
+        config(['cart.owner.enabled' => true, 'cart.owner.include_global' => true]);
+        $owner = (new User)->forceFill(['id' => fake()->uuid()]);
+        $storage = (new InMemoryStorage)->withOwner($owner);
+        $cart = new Cart($storage, 'tenant-cart');
+        $base = createTestBuyable();
+        $base->forceFill(['tenant_type' => $owner->getMorphClass(), 'tenant_id' => $owner->getKey()])->save();
+        $buyable = TenantCartBuyable::withoutOwnerScope()->findOrFail($base->getKey());
+
+        $cart->addBuyable($buyable);
+        expect($cart->get('product-1')?->associatedModel)->toBeInstanceOf(TenantCartBuyable::class);
+
+        $base->forceFill(['tenant_id' => fake()->uuid()])->save();
+        $foreign = TenantCartBuyable::withoutOwnerScope()->findOrFail($base->getKey());
+        $partial = clone $foreign;
+        unset($partial->tenant_type, $partial->tenant_id);
+
+        expect((new Cart($storage, 'tenant-cart'))->get('product-1')?->associatedModel)->toBeNull()
+            ->and(fn () => $cart->addBuyable($foreign))->toThrow(InvalidCartItemException::class, 'owner')
+            ->and(fn () => $cart->addBuyable($partial))->toThrow(InvalidCartItemException::class, 'owner');
     });
 
     it('rejects a buyable owned by another owner when cart owner mode is enabled', function (): void {

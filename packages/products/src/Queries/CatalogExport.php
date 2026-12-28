@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Products\Queries;
 
+use AIArmada\CommerceSupport\Support\MoneyNormalizer;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Products\Enums\ProductStatus;
@@ -41,7 +42,7 @@ final readonly class CatalogExport
         }
 
         $query = Product::query()->forOwner($owner, OwnerScopeConfigFactory::fromConfig('products.owner')->includeGlobal)
-            ->select(array_values(array_unique(['id', ...$fields])));
+            ->select(array_values(array_unique(['id', 'currency', ...$fields])));
 
         if ($status !== 'all') {
             $query->where('status', $status);
@@ -54,8 +55,7 @@ final readonly class CatalogExport
                 $value = $product->getAttribute($field);
 
                 if (in_array($field, ['price', 'compare_price', 'cost'], true) && is_numeric($value)) {
-                    $minor = (int) $value;
-                    $row[] = ($minor < 0 ? '-' : '') . abs(intdiv($minor, 100)) . '.' . mb_str_pad((string) abs($minor % 100), 2, '0', STR_PAD_LEFT);
+                    $row[] = MoneyNormalizer::toDecimalString((int) $value, $product->getBuyableCurrency());
 
                     continue;
                 }

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Commerce\Tests\Support\ExtractionRaceDatabase;
 use AIArmada\Docs\Contracts\DocumentSequenceSettings;
 use AIArmada\Docs\Data\DocType;
 use AIArmada\Docs\Features\Numbering\Actions\SequenceManager;
@@ -169,4 +170,30 @@ test('sequence settings preserve issued numbering and reject duplicate active se
     $settings->update($id, ['name' => 'Renamed']);
     expect(DocSequence::query()->findOrFail($id)->name)->toBe('Renamed');
     expect(app(SequenceManager::class)->generate('invoice'))->toEndWith('000002');
+});
+
+test('preview formats the first number without persisting a sequence', function (): void {
+    config([
+        'docs.types.invoice.numbering.prefix' => 'BILL',
+        'docs.numbering.format.default' => '{PREFIX}/{YYYY}/{NUMBER}',
+        'docs.numbering.format.suffix_length' => 4,
+    ]);
+    $manager = app(SequenceManager::class);
+    $preview = $manager->preview('invoice');
+
+    expect($preview)->toBe('BILL/' . now()->format('Y') . '/0001')
+        ->and(DocSequence::query()->exists())->toBeFalse()
+        ->and($manager->generate('invoice'))->toBe($preview);
+});
+
+test('the sequence row serializes generation and reservation before the first period counter exists', function (): void {
+    ExtractionRaceDatabase::run('docs', function (ExtractionRaceDatabase $race): void {
+        $manager = app(SequenceManager::class);
+        $manager->createDefaultSequence('invoice');
+        $lock = fn () => $manager->getActiveSequence('invoice');
+        $race->blocked($lock, fn () => $manager->generate('invoice'));
+        $race->blocked($lock, fn () => $manager->reserve('invoice', 7));
+        $manager->reserve('invoice', 7);
+        expect($manager->generate('invoice'))->toEndWith('000008');
+    });
 });
