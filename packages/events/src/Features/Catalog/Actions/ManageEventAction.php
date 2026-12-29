@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Events\Features\Catalog\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Events\Data\EventFormat;
 use AIArmada\Events\Data\EventVisibility;
 use AIArmada\Events\Data\RegistrationMode;
 use AIArmada\Events\Data\ScheduleKind;
@@ -88,7 +89,7 @@ final readonly class ManageEventAction
                 'description' => ['sometimes', 'nullable', 'string'],
                 'type' => ['sometimes', 'nullable', 'string', 'max:255'],
                 'visibility' => ['sometimes', 'string', Rule::in(array_keys(EventVisibility::options()))],
-                'delivery_mode' => ['sometimes', 'nullable', Rule::in([Event::DELIVERY_PHYSICAL, Event::DELIVERY_ONLINE, Event::DELIVERY_HYBRID])],
+                'delivery_mode' => ['sometimes', 'nullable', Rule::enum(EventFormat::class)],
                 'schedule_kind' => ['sometimes', Rule::enum(ScheduleKind::class)],
                 'pricing_mode' => ['sometimes', 'nullable', Rule::enum(PricingMode::class)],
                 'registration_mode' => ['sometimes', 'nullable', Rule::enum(RegistrationMode::class)],
@@ -102,7 +103,7 @@ final readonly class ManageEventAction
 
             if ($eventId === null) {
                 $event->visibility = Event::PUBLIC;
-                $event->delivery_mode = Event::DELIVERY_PHYSICAL;
+                $event->delivery_mode = EventFormat::InPerson->value;
             }
 
             $event->fill($attributes);

@@ -8,9 +8,9 @@ title: Usage
 
 `EventResource` manages event definitions with lifecycle actions on the list page, and Create/Edit forms for event configuration. Record actions delegate to the core scalar-ID workflows: Publish and Archive/Cancel call `EventLifecycleWorkflow` (`publish($eventId)`, `archive('event', $eventId)`, `cancel('event', $eventId, $reason)`), and Clone calls `EventCloneService::cloneEvent($eventId, $options)` before redirecting to the new edit page.
 
-**Table columns:** title (searchable), status (badge, color-coded by the state class), visibility (badge), delivery_mode (badge), occurrences_count, published_at, last_state_change_at, updated_at.
+**Table columns:** title (searchable), status (badge, color-coded by the state class), visibility (badge), delivery_mode (badge, using `EventFormat` labels), occurrences_count, published_at, last_state_change_at, updated_at.
 
-**Filters:** status, visibility, delivery_mode.
+**Filters:** status, visibility, delivery_mode (`EventFormat` options: `in_person`, `online`, `hybrid`).
 
 **Row actions:**
 - **Publish** — promotes the event through `EventLifecycleWorkflow::publish()`
@@ -74,6 +74,8 @@ scoped, matching the core package's intentional shared vocabularies.
 **Table columns:** name (searchable), venue_type (badge), city, state, country, status (badge), created_at.
 
 **Filters:** venue_type, status.
+
+`VenueResource` uses `name` as its record title attribute and exposes protected `getTableColumns()`, `getTableFilters()`, `getTableHeaderActions()`, and `getTableRecordActions()` hooks so host subclasses can adapt venue type and status presentation without duplicating the table.
 
 ### Registrations
 

@@ -70,7 +70,7 @@ it('updates the held record through every domain-delegating edit save entry poin
     $occurrence = EventOccurrence::factory()->create([
         'event_id' => $event->id,
         'title' => 'Original Occurrence',
-        'delivery_mode' => 'physical',
+        'delivery_mode' => 'in_person',
     ]);
     $session = EventSession::factory()->create([
         'event_id' => $event->id,
@@ -79,7 +79,7 @@ it('updates the held record through every domain-delegating edit save entry poin
         'starts_at' => now()->addDay(),
         'ends_at' => now()->addDay()->addHour(),
         'timezone' => 'UTC',
-        'delivery_mode' => 'physical',
+        'delivery_mode' => 'in_person',
     ]);
     $template = EventTemplate::factory()->create(['name' => 'Original Template']);
     $taxonomy = EventTaxonomy::factory()->create(['name' => 'Original Taxonomy']);

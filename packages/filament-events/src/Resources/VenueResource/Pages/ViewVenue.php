@@ -7,7 +7,7 @@ namespace AIArmada\FilamentEvents\Resources\VenueResource\Pages;
 use AIArmada\FilamentEvents\Resources\VenueResource;
 use Filament\Resources\Pages\ViewRecord;
 
-final class ViewVenue extends ViewRecord
+class ViewVenue extends ViewRecord
 {
     protected static string $resource = VenueResource::class;
 }

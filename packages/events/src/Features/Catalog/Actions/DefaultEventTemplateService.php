@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\Events\Contracts\EventTemplateService;
+use AIArmada\Events\Data\EventFormat;
 use AIArmada\Events\Data\ScheduleKind;
 use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
@@ -176,7 +177,7 @@ final class DefaultEventTemplateService implements EventTemplateService
                 'schedule_kind' => $scheduleKind,
                 'status' => 'draft',
                 'visibility' => $payload['visibility'] ?? 'public',
-                'delivery_mode' => $payload['delivery_mode'] ?? 'physical',
+                'delivery_mode' => $payload['delivery_mode'] ?? EventFormat::InPerson->value,
                 'timezone' => $payload['timezone'] ?? config('events.defaults.timezone', 'UTC'),
                 'pricing_mode' => $payload['pricing_mode'] ?? null,
                 'registration_mode' => $payload['registration_mode'] ?? null,

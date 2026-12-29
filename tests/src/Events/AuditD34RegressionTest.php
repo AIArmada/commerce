@@ -62,7 +62,7 @@ function auditD34Occurrence(Event $event, array $attributes = []): EventOccurren
         'timezone' => 'Asia/Kuala_Lumpur',
         'status' => 'scheduled',
         'visibility' => 'public',
-        'delivery_mode' => 'physical',
+        'delivery_mode' => 'in_person',
     ], $attributes));
 }
 
@@ -79,7 +79,7 @@ function auditD34Session(EventOccurrence $occurrence, array $attributes = []): E
         'timezone' => 'Asia/Kuala_Lumpur',
         'status' => 'scheduled',
         'visibility' => 'public',
-        'delivery_mode' => 'physical',
+        'delivery_mode' => 'in_person',
         'sort_order' => 1,
     ], $attributes));
 }

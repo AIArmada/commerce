@@ -9,6 +9,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Events\Contracts\EventCloneService;
 use AIArmada\Events\Contracts\EventLifecycleWorkflow;
+use AIArmada\Events\Data\EventFormat;
 use AIArmada\Events\Data\EventVisibility;
 use AIArmada\Events\Data\RegistrationMode;
 use AIArmada\Events\Features\Catalog\Models\Event;
@@ -121,9 +122,9 @@ class EventResource extends Resource
                 }),
             Tables\Columns\TextColumn::make('delivery_mode')
                 ->badge()
-                ->formatStateUsing(static fn (mixed $state): string => static::extractString($state))
+                ->formatStateUsing(static fn (mixed $state): string => EventFormat::tryFrom(static::extractString($state))?->label() ?? static::extractString($state))
                 ->color(static fn (mixed $state): string => match (static::extractString($state)) {
-                    'physical' => 'info',
+                    'in_person' => 'info',
                     'online' => 'success',
                     'hybrid' => 'warning',
                     default => 'gray',
@@ -155,11 +156,7 @@ class EventResource extends Resource
             Tables\Filters\SelectFilter::make('visibility')
                 ->options(EventVisibility::options()),
             Tables\Filters\SelectFilter::make('delivery_mode')
-                ->options([
-                    'physical' => 'Physical',
-                    'online' => 'Online',
-                    'hybrid' => 'Hybrid',
-                ]),
+                ->options(EventFormat::options()),
         ];
     }
 
@@ -262,7 +259,7 @@ class EventResource extends Resource
                 ->schema([
                     TextEntry::make('status')->badge(),
                     TextEntry::make('visibility')->badge()->formatStateUsing(static fn (mixed $state): string => static::extractString($state)),
-                    TextEntry::make('delivery_mode')->badge()->formatStateUsing(static fn (mixed $state): string => static::extractString($state)),
+                    TextEntry::make('delivery_mode')->badge()->formatStateUsing(static fn (mixed $state): string => EventFormat::tryFrom(static::extractString($state))?->label() ?? static::extractString($state)),
                     TextEntry::make('published_at')->dateTime(),
                     TextEntry::make('cancelled_at')->dateTime(),
                     TextEntry::make('postponed_at')->dateTime(),
@@ -324,12 +321,8 @@ class EventResource extends Resource
                         ->hiddenOn('edit')
                         ->required(),
                     Select::make('delivery_mode')
-                        ->options([
-                            'physical' => 'Physical',
-                            'online' => 'Online',
-                            'hybrid' => 'Hybrid',
-                        ])
-                        ->default('physical'),
+                        ->options(EventFormat::options())
+                        ->default(EventFormat::InPerson->value),
                 ])->columns(3),
             Section::make('Pricing & Registration')
                 ->schema([

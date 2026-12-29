@@ -40,7 +40,7 @@ function createSearchOccurrence(?Event $event = null, array $attributes = []): E
         'timezone' => 'Asia/Kuala_Lumpur',
         'status' => 'scheduled',
         'visibility' => 'public',
-        'delivery_mode' => 'physical',
+        'delivery_mode' => 'in_person',
     ], $attributes)));
 }
 
@@ -59,7 +59,7 @@ function createSearchSession(?EventOccurrence $occurrence = null, array $attribu
         'timezone' => 'Asia/Kuala_Lumpur',
         'status' => 'scheduled',
         'visibility' => 'public',
-        'delivery_mode' => 'physical',
+        'delivery_mode' => 'in_person',
         'sort_order' => 1,
     ], $attributes)));
 }

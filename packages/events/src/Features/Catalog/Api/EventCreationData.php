@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Catalog\Api;
 
+use AIArmada\Events\Data\EventFormat;
+
 final readonly class EventCreationData
 {
     /**
@@ -19,7 +21,7 @@ final readonly class EventCreationData
         public ?string $type = null,
         public string $status = 'draft',
         public string $visibility = 'public',
-        public string $deliveryMode = 'physical',
+        public string $deliveryMode = EventFormat::InPerson->value,
         public string $timezone = 'UTC',
         public ?string $startsAt = null,
         public ?string $endsAt = null,

@@ -161,12 +161,6 @@ class Event extends Model implements HasMedia, TicketableInterface
 
     public const HIDDEN = 'hidden';
 
-    public const DELIVERY_PHYSICAL = 'physical';
-
-    public const DELIVERY_ONLINE = 'online';
-
-    public const DELIVERY_HYBRID = 'hybrid';
-
     protected $fillable = [
         'title', 'slug', 'summary', 'description',
         'type', 'schedule_kind', 'status', 'visibility', 'delivery_mode',

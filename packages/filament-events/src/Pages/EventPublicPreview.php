@@ -6,6 +6,7 @@ namespace AIArmada\FilamentEvents\Pages;
 
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRecordOwnerContext;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\Events\Data\EventFormat;
 use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Platform\ModelResolver;
 use BackedEnum;
@@ -109,7 +110,7 @@ final class EventPublicPreview extends Page
                         Infolists\Components\TextEntry::make('summary'),
                         Infolists\Components\TextEntry::make('description'),
                         Infolists\Components\TextEntry::make('status')->badge(),
-                        Infolists\Components\TextEntry::make('delivery_mode')->badge(),
+                        Infolists\Components\TextEntry::make('delivery_mode')->badge()->formatStateUsing(static fn (mixed $state): string => EventFormat::tryFrom((string) $state)?->label() ?? (string) $state),
                     ]),
                 Section::make('Occurrences')
                     ->schema([

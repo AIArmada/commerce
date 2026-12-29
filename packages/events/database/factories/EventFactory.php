@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Database\Factories;
 
+use AIArmada\Events\Data\EventFormat;
 use AIArmada\Events\Data\RegistrationMode;
 use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Ticketing\Data\PricingMode;
@@ -26,7 +27,7 @@ class EventFactory extends Factory
             'description' => $this->faker->text(),
             'status' => Event::DRAFT,
             'visibility' => Event::PUBLIC,
-            'delivery_mode' => Event::DELIVERY_PHYSICAL,
+            'delivery_mode' => EventFormat::InPerson->value,
             'timezone' => 'UTC',
         ];
     }
