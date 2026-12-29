@@ -110,7 +110,13 @@ final class EventPublicPreview extends Page
                         Infolists\Components\TextEntry::make('summary'),
                         Infolists\Components\TextEntry::make('description'),
                         Infolists\Components\TextEntry::make('status')->badge(),
-                        Infolists\Components\TextEntry::make('delivery_mode')->badge()->formatStateUsing(static fn (mixed $state): string => EventFormat::tryFrom((string) $state)?->label() ?? (string) $state),
+                        Infolists\Components\TextEntry::make('delivery_mode')
+                            ->badge()
+                            ->formatStateUsing(static function (mixed $state): string {
+                                $value = (string) ($state instanceof BackedEnum ? $state->value : $state);
+
+                                return EventFormat::tryFrom($value)?->label() ?? $value;
+                            }),
                     ]),
                 Section::make('Occurrences')
                     ->schema([

@@ -6,9 +6,12 @@ use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
+use AIArmada\Events\Data\EventFormat;
 use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\FilamentEvents\Pages\EventPublicPreview;
 use Filament\Facades\Filament;
+use Filament\Infolists\Components\TextEntry;
+use Filament\Schemas\Schema;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
@@ -53,6 +56,22 @@ it('stamps a visible event at mount', function (): void {
 
     expect($page->event)->not->toBeNull()
         ->and($page->recordOwnerStamp)->toBeString();
+});
+
+it('renders delivery modes from enum-cast event models in the preview', function (): void {
+    $owner = previewOwner('Preview Format Owner');
+    app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($owner));
+    $this->actingAs($owner);
+
+    $page = app(EventPublicPreview::class);
+    $page->mount(previewEvent($owner, 'format')->id);
+    $page->event->mergeCasts(['delivery_mode' => EventFormat::class]);
+
+    $entry = $page->infolist(Schema::make($page))->getComponentByStatePath('delivery_mode');
+    expect($entry)->toBeInstanceOf(TextEntry::class)
+        ->and($entry->formatState($entry->getState()))->toBe('In Person')
+        ->and($entry->formatState('online'))->toBe('Online')
+        ->and($entry->formatState('custom'))->toBe('custom');
 });
 
 it('clears the event after an owner switch', function (): void {
