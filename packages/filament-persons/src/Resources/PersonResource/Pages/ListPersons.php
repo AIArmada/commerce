@@ -9,7 +9,7 @@ use AIArmada\Persons\Features\Identity\Actions\ReorderFeaturedPersonsAction;
 use Filament\Actions;
 use Filament\Resources\Pages\ListRecords;
 
-final class ListPersons extends ListRecords
+class ListPersons extends ListRecords
 {
     protected static string $resource = PersonResource::class;
 

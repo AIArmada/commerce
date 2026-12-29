@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Catalog\Actions;
 
+use AIArmada\Events\Data\EventFormat;
 use AIArmada\Events\Data\RegistrationMode;
 use AIArmada\Events\Events\EventOccurrenceCreated;
 use AIArmada\Events\Features\Catalog\Models\Event;
@@ -113,7 +114,7 @@ final class CreateEventOccurrenceAction
                 ? (blank($event->visibility ?? null) ? Event::PUBLIC : $event->visibility)
                 : (string) $attributes['visibility'],
             'delivery_mode' => blank($attributes['delivery_mode'] ?? null)
-                ? (blank($event->delivery_mode ?? null) ? Event::DELIVERY_PHYSICAL : $event->delivery_mode)
+                ? (blank($event->delivery_mode ?? null) ? EventFormat::InPerson->value : $event->delivery_mode)
                 : (string) $attributes['delivery_mode'],
             'capacity' => blank($attributes['capacity'] ?? null)
                 ? null

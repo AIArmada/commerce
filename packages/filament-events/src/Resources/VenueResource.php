@@ -13,6 +13,7 @@ use AIArmada\FilamentEvents\Actions\Importer\Jobs\OwnerAwareImportCsv;
 use AIArmada\FilamentEvents\Actions\Importer\VenueImporter;
 use AIArmada\FilamentEvents\Support\OwnerContextOptions;
 use BackedEnum;
+use Filament\Actions\Action;
 use Filament\Actions\ExportAction;
 use Filament\Actions\ImportAction;
 use Filament\Actions\ViewAction;
@@ -29,6 +30,8 @@ use UnitEnum;
 class VenueResource extends Resource
 {
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-map-pin';
+
+    protected static ?string $recordTitleAttribute = 'name';
 
     /**
      * @return class-string<Venue>
@@ -58,62 +61,94 @@ class VenueResource extends Resource
     {
         return $table
             ->modifyQueryUsing(static fn (Builder $query): Builder => $query->with('addresses'))
-            ->columns([
-                Tables\Columns\TextColumn::make('name')
-                    ->searchable(),
-                Tables\Columns\TextColumn::make('venue_type')
-                    ->badge(),
-                Tables\Columns\TextColumn::make('city')
-                    ->state(static fn (Venue $record): ?string => static::address($record)?->city),
-                Tables\Columns\TextColumn::make('state')
-                    ->state(static fn (Venue $record): ?string => static::address($record)?->state),
-                Tables\Columns\TextColumn::make('country_code')
-                    ->label('Country')
-                    ->state(static fn (Venue $record): ?string => static::address($record)?->country_code),
-                Tables\Columns\TextColumn::make('status')
-                    ->badge()
-                    ->color(fn (mixed $state): string => match ((string) $state) {
-                        'active' => 'success',
-                        'inactive' => 'gray',
-                        'closed' => 'danger',
-                        default => 'gray',
-                    }),
-                Tables\Columns\TextColumn::make('created_at')
-                    ->dateTime(),
-            ])
-            ->filters([
-                Tables\Filters\SelectFilter::make('venue_type')
-                    ->options([
-                        'physical' => 'Physical',
-                        'online' => 'Online',
-                        'virtual' => 'Virtual',
-                    ]),
-                Tables\Filters\SelectFilter::make('status')
-                    ->options([
-                        'active' => 'Active',
-                        'inactive' => 'Inactive',
-                        'closed' => 'Closed',
-                    ]),
-            ])
-            ->headerActions([
-                ImportAction::make()
-                    ->importer(VenueImporter::class)
-                    ->label('Import Venues')
-                    ->job(OwnerAwareImportCsv::class)
-                    ->options(fn (): array => OwnerContextOptions::explicitGlobal())
-                    ->visible(fn (): bool => static::canCreate())
-                    ->authorize(fn (): bool => static::canCreate()),
-                ExportAction::make()
-                    ->exporter(VenueExporter::class)
-                    ->label('Export Venues')
-                    ->job(OwnerAwarePrepareCsvExport::class)
-                    ->options(fn (): array => OwnerContextOptions::explicitGlobal())
-                    ->visible(fn (): bool => static::canViewAny())
-                    ->authorize(fn (): bool => static::canViewAny()),
-            ])
-            ->actions([
-                ViewAction::make(),
-            ]);
+            ->columns(static::getTableColumns())
+            ->filters(static::getTableFilters())
+            ->headerActions(static::getTableHeaderActions())
+            ->actions(static::getTableRecordActions());
+    }
+
+    /**
+     * @return array<int, Tables\Columns\Column>
+     */
+    protected static function getTableColumns(): array
+    {
+        return [
+            Tables\Columns\TextColumn::make('name')
+                ->searchable(),
+            Tables\Columns\TextColumn::make('venue_type')
+                ->badge(),
+            Tables\Columns\TextColumn::make('city')
+                ->state(static fn (Venue $record): ?string => static::address($record)?->city),
+            Tables\Columns\TextColumn::make('state')
+                ->state(static fn (Venue $record): ?string => static::address($record)?->state),
+            Tables\Columns\TextColumn::make('country_code')
+                ->label('Country')
+                ->state(static fn (Venue $record): ?string => static::address($record)?->country_code),
+            Tables\Columns\TextColumn::make('status')
+                ->badge()
+                ->color(fn (mixed $state): string => match ((string) $state) {
+                    'active' => 'success',
+                    'inactive' => 'gray',
+                    'closed' => 'danger',
+                    default => 'gray',
+                }),
+            Tables\Columns\TextColumn::make('created_at')
+                ->dateTime(),
+        ];
+    }
+
+    /**
+     * @return array<int, Tables\Filters\BaseFilter>
+     */
+    protected static function getTableFilters(): array
+    {
+        return [
+            Tables\Filters\SelectFilter::make('venue_type')
+                ->options([
+                    'physical' => 'Physical',
+                    'online' => 'Online',
+                    'virtual' => 'Virtual',
+                ]),
+            Tables\Filters\SelectFilter::make('status')
+                ->options([
+                    'active' => 'Active',
+                    'inactive' => 'Inactive',
+                    'closed' => 'Closed',
+                ]),
+        ];
+    }
+
+    /**
+     * @return array<int, Action>
+     */
+    protected static function getTableHeaderActions(): array
+    {
+        return [
+            ImportAction::make()
+                ->importer(VenueImporter::class)
+                ->label('Import Venues')
+                ->job(OwnerAwareImportCsv::class)
+                ->options(fn (): array => OwnerContextOptions::explicitGlobal())
+                ->visible(fn (): bool => static::canCreate())
+                ->authorize(fn (): bool => static::canCreate()),
+            ExportAction::make()
+                ->exporter(VenueExporter::class)
+                ->label('Export Venues')
+                ->job(OwnerAwarePrepareCsvExport::class)
+                ->options(fn (): array => OwnerContextOptions::explicitGlobal())
+                ->visible(fn (): bool => static::canViewAny())
+                ->authorize(fn (): bool => static::canViewAny()),
+        ];
+    }
+
+    /**
+     * @return array<int, Action>
+     */
+    protected static function getTableRecordActions(): array
+    {
+        return [
+            ViewAction::make(),
+        ];
     }
 
     public static function infolist(Schema $schema): Schema

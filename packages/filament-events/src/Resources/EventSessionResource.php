@@ -7,6 +7,7 @@ namespace AIArmada\FilamentEvents\Resources;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\Events\Contracts\EventCloneService;
 use AIArmada\Events\Contracts\EventLifecycleWorkflow;
+use AIArmada\Events\Data\EventFormat;
 use AIArmada\Events\Data\EventVisibility;
 use AIArmada\Events\Data\RegistrationMode;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
@@ -294,12 +295,7 @@ final class EventSessionResource extends Resource
                             ->required()
                             ->maxLength(64),
                         Select::make('delivery_mode')
-                            ->options([
-                                'physical' => 'Physical',
-                                'in_person' => 'In Person',
-                                'online' => 'Online',
-                                'hybrid' => 'Hybrid',
-                            ])
+                            ->options(EventFormat::options())
                             ->required(),
                         TextInput::make('capacity')
                             ->numeric()

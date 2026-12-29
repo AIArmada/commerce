@@ -46,7 +46,7 @@ function createIndexedOccurrence(?Event $event = null): EventOccurrence
         'timezone' => 'Asia/Kuala_Lumpur',
         'status' => 'scheduled',
         'visibility' => 'public',
-        'delivery_mode' => 'physical',
+        'delivery_mode' => 'in_person',
     ]));
 }
 
@@ -65,7 +65,7 @@ function createIndexedSession(?EventOccurrence $occurrence = null): EventSession
         'timezone' => 'Asia/Kuala_Lumpur',
         'status' => 'scheduled',
         'visibility' => 'public',
-        'delivery_mode' => 'physical',
+        'delivery_mode' => 'in_person',
         'sort_order' => 1,
     ]));
 }
@@ -130,7 +130,7 @@ it('does not index sessions whose occurrence is hidden', function (): void {
         'timezone' => 'Asia/Kuala_Lumpur',
         'status' => 'scheduled',
         'visibility' => 'hidden',
-        'delivery_mode' => 'physical',
+        'delivery_mode' => 'in_person',
     ]));
     $session = createIndexedSession($occurrence);
 

@@ -9,7 +9,7 @@ use AIArmada\Persons\Features\Identity\Actions\CreatePersonAction;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
 
-final class CreatePerson extends CreateRecord
+class CreatePerson extends CreateRecord
 {
     protected static string $resource = PersonResource::class;
 

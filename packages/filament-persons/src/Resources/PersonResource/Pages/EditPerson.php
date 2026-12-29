@@ -13,7 +13,7 @@ use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 
-final class EditPerson extends EditRecord
+class EditPerson extends EditRecord
 {
     protected static string $resource = PersonResource::class;
 

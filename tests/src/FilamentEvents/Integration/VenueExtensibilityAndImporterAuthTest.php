@@ -22,6 +22,7 @@ use Filament\Actions\ImportAction;
 use Filament\Actions\Imports\Exceptions\RowImportFailedException;
 use Filament\Actions\Imports\Models\Import;
 use Filament\Resources\RelationManagers\RelationManager;
+use Filament\Tables;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -120,6 +121,45 @@ it('resolves configured venue models, navigation groups, and relation managers',
         ->and(VenueSpaceResource::getNavigationGroup())->toBe('Places')
         ->and(VenueResource::getRelations())->toBe([TestVenueRelationManager::class])
         ->and(VenueSpaceResource::getRelations())->toBe([TestVenueSpaceRelationManager::class]);
+});
+
+it('exposes venue resource table hooks and defaults the record title attribute', function (): void {
+    $subclass = new class extends VenueResource
+    {
+        protected static function getTableColumns(): array
+        {
+            return [
+                Tables\Columns\TextColumn::make('name'),
+            ];
+        }
+
+        protected static function getTableFilters(): array
+        {
+            return [
+                Tables\Filters\SelectFilter::make('status')->options([
+                    'verified' => 'Verified',
+                ]),
+            ];
+        }
+
+        protected static function getTableHeaderActions(): array
+        {
+            return [];
+        }
+
+        protected static function getTableRecordActions(): array
+        {
+            return [];
+        }
+    };
+
+    $table = $subclass::table(Table::make(Mockery::mock(HasTable::class)));
+
+    expect(VenueResource::getRecordTitleAttribute())->toBe('name')
+        ->and(array_keys($table->getColumns()))->toBe(['name'])
+        ->and(array_keys($table->getFilters()))->toBe(['status'])
+        ->and($table->getHeaderActions())->toBe([])
+        ->and($table->getActions())->toBe([]);
 });
 
 it('enforces model create policies on venue, session, and registration importers', function (): void {

@@ -6,6 +6,7 @@ namespace AIArmada\Events\Features\Governance\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Contracts\EventSubmissionConverter;
+use AIArmada\Events\Data\EventFormat;
 use AIArmada\Events\Features\Catalog\Api\CatalogApi;
 use AIArmada\Events\Features\Catalog\Api\EventCreationData;
 use AIArmada\Events\Features\Governance\States\EventModerationStatus\Converted;
@@ -94,7 +95,7 @@ final class DefaultEventSubmissionConverter implements EventSubmissionConverter
                     description: $eventDescription,
                     type: isset($data['type']) ? (string) $data['type'] : null,
                     visibility: isset($data['visibility']) ? (string) $data['visibility'] : 'public',
-                    deliveryMode: isset($data['delivery_mode']) ? (string) $data['delivery_mode'] : 'physical',
+                    deliveryMode: isset($data['delivery_mode']) ? (string) $data['delivery_mode'] : EventFormat::InPerson->value,
                     timezone: isset($data['timezone']) ? (string) $data['timezone'] : 'UTC',
                     startsAt: isset($data['starts_at']) ? (string) $data['starts_at'] : null,
                     endsAt: isset($data['ends_at']) ? (string) $data['ends_at'] : null,
