@@ -25,6 +25,7 @@ use AIArmada\FilamentEvents\Support\OwnerContextOptions;
 use AIArmada\Ticketing\Data\PricingMode;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\EditAction;
 use Filament\Actions\ExportAction;
 use Filament\Actions\ViewAction;
@@ -85,7 +86,7 @@ class EventResource extends Resource
             ->columns(static::getTableColumns())
             ->filters(static::getTableFilters())
             ->headerActions(static::getTableHeaderActions())
-            ->actions(static::getTableRecordActions());
+            ->recordActions(static::getTableRecordActions());
     }
 
     public static function infolist(Schema $schema): Schema
@@ -177,7 +178,7 @@ class EventResource extends Resource
     }
 
     /**
-     * @return array<int, Action>
+     * @return array<int, Action | ActionGroup>
      */
     protected static function getTableRecordActions(): array
     {

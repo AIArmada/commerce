@@ -14,6 +14,7 @@ use AIArmada\FilamentEvents\Actions\Importer\VenueImporter;
 use AIArmada\FilamentEvents\Support\OwnerContextOptions;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\ExportAction;
 use Filament\Actions\ImportAction;
 use Filament\Actions\ViewAction;
@@ -64,7 +65,7 @@ class VenueResource extends Resource
             ->columns(static::getTableColumns())
             ->filters(static::getTableFilters())
             ->headerActions(static::getTableHeaderActions())
-            ->actions(static::getTableRecordActions());
+            ->recordActions(static::getTableRecordActions());
     }
 
     /**
@@ -142,7 +143,7 @@ class VenueResource extends Resource
     }
 
     /**
-     * @return array<int, Action>
+     * @return array<int, Action | ActionGroup>
      */
     protected static function getTableRecordActions(): array
     {
