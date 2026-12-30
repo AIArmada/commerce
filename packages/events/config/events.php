@@ -236,15 +236,15 @@ return [
 
     'lifecycle' => [
         'event' => [
-            'registration_blocked_statuses' => ['cancelled', 'completed', 'archived', 'expired', 'voided'],
+            'registration_blocked_statuses' => ['cancelled', 'postponed', 'completed', 'archived', 'expired', 'voided'],
         ],
         'session' => [
-            'registration_accepting_statuses' => ['scheduled', 'published', 'live'],
+            'registration_accepting_statuses' => ['scheduled', 'published', 'rescheduled', 'live'],
         ],
         'occurrence' => [
-            'registration_accepting_statuses' => ['scheduled', 'published', 'live'],
-            'check_in_accepting_statuses' => ['scheduled', 'published', 'live'],
-            'walk_in_accepting_statuses' => ['scheduled', 'published', 'live'],
+            'registration_accepting_statuses' => ['scheduled', 'published', 'rescheduled', 'live'],
+            'check_in_accepting_statuses' => ['scheduled', 'published', 'rescheduled', 'live'],
+            'walk_in_accepting_statuses' => ['scheduled', 'published', 'rescheduled', 'live'],
         ],
         'registration' => [
             'check_in_allowed_statuses' => ['confirmed'],

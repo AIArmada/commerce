@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Catalog\Actions;
 
+use AIArmada\Events\Contracts\EventChangeGuard;
 use AIArmada\Events\Contracts\EventLifecycleWorkflow;
 use AIArmada\Events\Events\EventArchived;
 use AIArmada\Events\Events\EventCancelled;
@@ -33,7 +34,9 @@ use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\Completed as Occurr
 use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\Delayed as OccurrenceDelayedState;
 use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\Postponed as OccurrencePostponedState;
 use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\Rescheduled as OccurrenceRescheduledState;
+use AIArmada\Events\Features\Catalog\Support\ScheduleLifecycle;
 use AIArmada\Events\Features\Changes\Api\ChangesApi;
+use AIArmada\Events\Platform\EventScopeWriteLock;
 use AIArmada\Events\Platform\EventWriteGuard;
 use AIArmada\Events\Platform\ModelResolver;
 use Carbon\CarbonImmutable;
@@ -43,6 +46,8 @@ use InvalidArgumentException;
 
 final class DefaultEventLifecycleWorkflow implements EventLifecycleWorkflow
 {
+    public function __construct(private readonly EventScopeWriteLock $scopeLock) {}
+
     public function publish(string $eventId): void
     {
         DB::transaction(function () use ($eventId): void {
@@ -163,6 +168,15 @@ final class DefaultEventLifecycleWorkflow implements EventLifecycleWorkflow
 
             if ($endsAt instanceof CarbonImmutable && $endsAt->lessThanOrEqualTo($startsAt)) {
                 throw new InvalidArgumentException('Rescheduled end time must be after the start time.');
+            }
+
+            ScheduleLifecycle::assertTimezone($options['timezone'] ?? null);
+            if (app()->bound(EventChangeGuard::class)) {
+                app(EventChangeGuard::class)->assertChangeAllowed($targetType, $targetId, $context['event_id'], [
+                    'starts_at' => $startsAt,
+                    'ends_at' => $endsAt,
+                    'timezone' => $options['timezone'] ?? $target->timezone,
+                ]);
             }
 
             $previousStartsAt = $this->toImmutable($target->getAttribute('starts_at'));
@@ -290,7 +304,9 @@ final class DefaultEventLifecycleWorkflow implements EventLifecycleWorkflow
             default => throw new InvalidArgumentException(sprintf('Unknown lifecycle target type [%s].', $targetType)),
         };
 
-        $target = $class::query()->whereKey($targetId)->lockForUpdate()->firstOrFail();
+        $target = $class::query()->whereKey($targetId)->firstOrFail();
+        $this->scopeLock->handle($target);
+        $target->refresh();
 
         if (! $target instanceof Event && ! $target instanceof EventOccurrence && ! $target instanceof EventSession) {
             throw new InvalidArgumentException('The configured events models must extend the Catalog models.');

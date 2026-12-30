@@ -738,8 +738,8 @@ final class DefaultEventCheckInService implements EventCheckInService
 
         if ($occurrenceId === null) {
             $statuses = $isWalkIn
-                ? config('events.lifecycle.occurrence.walk_in_accepting_statuses', ['scheduled', 'published', 'live'])
-                : config('events.lifecycle.occurrence.check_in_accepting_statuses', ['scheduled', 'published', 'live']);
+                ? config('events.lifecycle.occurrence.walk_in_accepting_statuses', ['scheduled', 'published', 'rescheduled', 'live'])
+                : config('events.lifecycle.occurrence.check_in_accepting_statuses', ['scheduled', 'published', 'rescheduled', 'live']);
 
             /** @var Model|null $occurrence */
             $occurrence = $occurrenceClass::query()

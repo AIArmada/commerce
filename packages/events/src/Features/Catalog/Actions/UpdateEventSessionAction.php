@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Catalog\Actions;
 
+use AIArmada\Events\Contracts\EventChangeGuard;
+use AIArmada\Events\Contracts\EventLifecycleWorkflow;
 use AIArmada\Events\Events\EventSessionUpdated;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
@@ -24,6 +26,7 @@ final class UpdateEventSessionAction
     public function __construct(
         private readonly EventContentNormalizer $contentNormalizer,
         private readonly EventScopeWriteLock $scopeLock,
+        private readonly EventLifecycleWorkflow $lifecycleWorkflow,
     ) {}
 
     /**
@@ -135,6 +138,55 @@ final class UpdateEventSessionAction
                 throw new InvalidArgumentException('Session status must be a state name.');
             }
 
+            $allowed = array_replace($allowed, array_intersect_key([
+                'starts_at' => $startsAt,
+                'ends_at' => $endsAt,
+                'timezone' => $timezone,
+            ], $allowed));
+
+            if (app()->bound(EventChangeGuard::class)) {
+                app(EventChangeGuard::class)->assertChangeAllowed(
+                    'session',
+                    (string) $session->getKey(),
+                    (string) $event->getKey(),
+                    $allowed,
+                );
+            }
+
+            $currentStatus = (string) $session->status->getValue();
+            $scheduleChanged = $this->scheduleChanged($session, $startsAt, $endsAt, $allowed['timezone'] ?? null);
+            $eventStatus = $event->getAttribute('status');
+            $eventStatusValue = is_object($eventStatus) && method_exists($eventStatus, 'getValue')
+                ? (string) $eventStatus->getValue()
+                : (string) $eventStatus;
+
+            if ($scheduleChanged && in_array($currentStatus, ['live', 'cancelled', 'completed', 'archived'], true)) {
+                throw new InvalidArgumentException('Live and terminal sessions cannot be rescheduled through a direct update.');
+            }
+
+            $routeThroughLifecycle = $scheduleChanged && (
+                in_array($currentStatus, ['published', 'delayed', 'postponed', 'rescheduled'], true)
+                || ($currentStatus === 'scheduled' && $eventStatusValue !== 'draft')
+            );
+
+            if ($routeThroughLifecycle) {
+                if ($statusValue !== null && $statusValue !== $currentStatus) {
+                    throw new InvalidArgumentException('A reschedule cannot be combined with a direct status transition.');
+                }
+
+                $statusValue = null;
+                $this->lifecycleWorkflow->reschedule(
+                    'session',
+                    (string) $session->getKey(),
+                    $startsAt ?? throw new InvalidArgumentException('Session start time is required.'),
+                    $endsAt,
+                    ['timezone' => $timezone],
+                );
+
+                unset($allowed['starts_at'], $allowed['ends_at'], $allowed['timezone']);
+                $session->refresh();
+            }
+
             $session->update($allowed);
 
             if ($statusValue !== null) {
@@ -144,9 +196,13 @@ final class UpdateEventSessionAction
             $session->refresh();
 
             $current = $session->getAttributes();
+            $changedKeys = array_values(array_unique(array_merge(
+                array_keys($allowed),
+                $routeThroughLifecycle ? ['starts_at', 'ends_at', 'timezone', 'status'] : [],
+            )));
 
             $changes = [];
-            foreach ($allowed as $key => $newValue) {
+            foreach ($changedKeys as $key) {
                 $oldValue = $original[$key] ?? null;
                 $normalizedNewValue = $current[$key] ?? null;
 
@@ -159,7 +215,7 @@ final class UpdateEventSessionAction
                 $changes['status'] = ['old' => $original['status'] ?? null, 'new' => $current['status'] ?? null];
             }
 
-            if (isset($changes['status'])) {
+            if (! $routeThroughLifecycle && isset($changes['status'])) {
                 $this->recordChange($session, $original);
             }
 
@@ -207,6 +263,28 @@ final class UpdateEventSessionAction
             oldValue: ['status' => $original['status'] ?? null],
             newValue: ['status' => $session->status->getValue()],
         );
+    }
+
+    private function scheduleChanged(
+        EventSession $session,
+        mixed $startsAt,
+        mixed $endsAt,
+        ?string $timezone,
+    ): bool {
+        $currentStarts = $session->starts_at;
+        $currentEnds = $session->ends_at;
+
+        if (($currentStarts === null) !== ($startsAt === null)
+            || ($currentStarts?->getTimestamp() !== $startsAt?->getTimestamp())) {
+            return true;
+        }
+
+        if (($currentEnds === null) !== ($endsAt === null)
+            || ($currentEnds?->getTimestamp() !== $endsAt?->getTimestamp())) {
+            return true;
+        }
+
+        return $timezone !== null && (string) $session->timezone !== $timezone;
     }
 
     private function transitionStatus(EventSession $session, string $statusValue): void

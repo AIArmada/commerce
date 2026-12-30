@@ -8,7 +8,7 @@ final class LifecyclePolicy
 {
     public function canAcceptRegistrations(string $occurrenceStatus): bool
     {
-        $statuses = config('events.lifecycle.occurrence.registration_accepting_statuses', ['scheduled', 'published', 'live']);
+        $statuses = config('events.lifecycle.occurrence.registration_accepting_statuses', ['scheduled', 'published', 'rescheduled', 'live']);
 
         return in_array($occurrenceStatus, $statuses, true);
     }
@@ -17,7 +17,7 @@ final class LifecyclePolicy
     {
         $blocked = config(
             'events.lifecycle.event.registration_blocked_statuses',
-            ['cancelled', 'completed', 'archived', 'expired', 'voided'],
+            ['cancelled', 'postponed', 'completed', 'archived', 'expired', 'voided'],
         );
 
         return ! in_array($eventStatus, $blocked, true);
@@ -25,21 +25,21 @@ final class LifecyclePolicy
 
     public function canAcceptRegistrationsForSession(string $sessionStatus): bool
     {
-        $statuses = config('events.lifecycle.session.registration_accepting_statuses', ['scheduled', 'published', 'live']);
+        $statuses = config('events.lifecycle.session.registration_accepting_statuses', ['scheduled', 'published', 'rescheduled', 'live']);
 
         return in_array($sessionStatus, $statuses, true);
     }
 
     public function canCheckIn(string $occurrenceStatus): bool
     {
-        $statuses = config('events.lifecycle.occurrence.check_in_accepting_statuses', ['scheduled', 'published', 'live']);
+        $statuses = config('events.lifecycle.occurrence.check_in_accepting_statuses', ['scheduled', 'published', 'rescheduled', 'live']);
 
         return in_array($occurrenceStatus, $statuses, true);
     }
 
     public function canWalkIn(string $occurrenceStatus): bool
     {
-        $statuses = config('events.lifecycle.occurrence.walk_in_accepting_statuses', ['scheduled', 'published', 'live']);
+        $statuses = config('events.lifecycle.occurrence.walk_in_accepting_statuses', ['scheduled', 'published', 'rescheduled', 'live']);
 
         return in_array($occurrenceStatus, $statuses, true);
     }
