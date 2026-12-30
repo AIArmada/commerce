@@ -107,11 +107,20 @@ final class CloneEventContentsAction
             $this->validateScope($targetEventId, $targetOccurrenceId, $targetSessionId);
 
             $cloned = new Collection;
+            $publicOnly = $options['public_only'] ?? false;
 
             foreach ($relations as $relation) {
                 $modelClass = self::modelMap()[$relation];
 
                 $query = $modelClass::query()->where('event_id', $sourceEventId);
+
+                if ($publicOnly && (new $modelClass)->isFillable('visibility')) {
+                    $query->where('visibility', 'public');
+                }
+
+                if ($publicOnly && $relation === 'involvements') {
+                    $query->where('status', 'active');
+                }
 
                 if ($sourceSessionId !== null) {
                     $query->where('event_session_id', $sourceSessionId);
@@ -125,12 +134,15 @@ final class CloneEventContentsAction
 
                 $query->chunkById(200, function ($children) use (
                     $cloned,
+                    $publicOnly,
                     $targetEventId,
                     $targetOccurrenceId,
                     $targetSessionId,
                 ): void {
                     foreach ($children as $child) {
-                        $replica = $child->replicate(['id', 'created_at', 'updated_at']);
+                        $replica = $child->replicate($publicOnly
+                            ? ['id', 'created_at', 'updated_at', 'metadata', 'notes', 'replaced_by_involvement_id', 'replacement_reason', 'resolver_context']
+                            : ['id', 'created_at', 'updated_at']);
                         $replica->setAttribute('event_id', $targetEventId);
 
                         if ($targetOccurrenceId !== null) {
@@ -158,6 +170,10 @@ final class CloneEventContentsAction
                     'target_event_id' => $targetEventId,
                     'target_occurrence_id' => $targetOccurrenceId,
                 ]);
+            }
+
+            if ($publicOnly) {
+                return $cloned;
             }
 
             $this->cloneSpatieMedia(

@@ -46,8 +46,8 @@ final class CloneEventAction
             $clone->forceFill([
                 $ownerConfig->ownerTypeColumn => $event->getAttribute($ownerConfig->ownerTypeColumn),
                 $ownerConfig->ownerIdColumn => $event->getAttribute($ownerConfig->ownerIdColumn),
-                'created_by_type' => $event->created_by_type,
-                'created_by_id' => $event->created_by_id,
+                'created_by_type' => $options['created_by_type'] ?? $event->created_by_type,
+                'created_by_id' => $options['created_by_id'] ?? $event->created_by_id,
                 'title' => $title,
                 'slug' => blank($options['slug'] ?? null)
                     ? Str::slug($title) . '-' . Str::random(6)
@@ -68,7 +68,7 @@ final class CloneEventAction
                 'pricing_mode' => $event->pricing_mode,
                 'registration_mode' => $event->registration_mode,
                 'issue_passes_for_free' => $event->issue_passes_for_free,
-                'metadata' => $event->metadata,
+                'metadata' => array_key_exists('metadata', $options) ? $options['metadata'] : $event->metadata,
             ])->save();
 
             $this->cloneContents->handle(

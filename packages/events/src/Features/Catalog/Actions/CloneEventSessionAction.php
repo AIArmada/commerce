@@ -73,7 +73,7 @@ final class CloneEventSessionAction
                 'registration_mode' => array_key_exists('registration_mode', $options) ? $options['registration_mode'] : $session->registration_mode,
                 'issue_passes_for_free' => array_key_exists('issue_passes_for_free', $options) ? $options['issue_passes_for_free'] : $session->issue_passes_for_free,
                 'sort_order' => $options['sort_order'] ?? $session->sort_order,
-                'metadata' => $options['metadata'] ?? $session->metadata,
+                'metadata' => array_key_exists('metadata', $options) ? $options['metadata'] : $session->metadata,
             ]);
 
             if ($options['clone_children'] ?? true) {

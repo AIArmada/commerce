@@ -40,7 +40,10 @@ final class CloneTaxonomyScopeAction
             throw new InvalidArgumentException('Both clone scopes must exist in the current owner scope.');
         }
 
-        DB::transaction(function () use ($source, $target): void {
+        $publicOnly = $options['public_only'] ?? false;
+        $excluded = $publicOnly ? ['id', 'created_at', 'updated_at', 'metadata', 'notes'] : ['id', 'created_at', 'updated_at'];
+
+        DB::transaction(function () use ($source, $target, $excluded): void {
             $classifications = EventClassification::query()
                 ->where('event_id', $source->eventId)
                 ->where('event_occurrence_id', $source->occurrenceId)
@@ -68,7 +71,7 @@ final class CloneTaxonomyScopeAction
                         continue;
                     }
 
-                    $replica = $classification->replicate(['id', 'created_at', 'updated_at']);
+                    $replica = $classification->replicate($excluded);
                     $replica->setAttribute('event_id', $target->eventId);
                     $replica->setAttribute('event_occurrence_id', $target->occurrenceId);
                     $replica->setAttribute('event_session_id', $target->sessionId);
