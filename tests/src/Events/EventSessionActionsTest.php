@@ -734,3 +734,20 @@ it('normalizes blank session slugs and validates schedule values on update', fun
         ->and(fn () => app(UpdateEventSessionAction::class)->handle($session, ['timezone' => 'Not/AZone']))
         ->toThrow(ValidationException::class);
 });
+
+it('persists the normalized instant when a session update repeats the same local clock time', function (): void {
+    $session = app(CreateEventSessionAction::class)->handle($this->occurrence, [
+        'title' => 'Local session',
+        'timezone' => 'Asia/Kuala_Lumpur',
+        'starts_at' => '2027-07-01 09:00:00',
+        'ends_at' => '2027-07-01 10:00:00',
+    ]);
+
+    $result = app(UpdateEventSessionAction::class)->handle($session, [
+        'starts_at' => '2027-07-01 09:00:00',
+        'ends_at' => '2027-07-01 10:00:00',
+    ]);
+
+    expect($result['session']->starts_at->utc()->toDateTimeString())->toBe('2027-07-01 01:00:00')
+        ->and($result['changes'])->toBeEmpty();
+});

@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Catalog\Actions;
 
+use AIArmada\Events\Contracts\EventChangeGuard;
+use AIArmada\Events\Contracts\EventLifecycleWorkflow;
 use AIArmada\Events\Events\EventOccurrenceUpdated;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\OccurrenceStatus as OccurrenceStatusState;
 use AIArmada\Events\Features\Catalog\Support\ScheduleLifecycle;
 use AIArmada\Events\Features\Changes\Api\ChangesApi;
 use AIArmada\Events\Platform\EventContentNormalizer;
+use AIArmada\Events\Platform\EventScopeWriteLock;
 use AIArmada\Events\Platform\EventWriteGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -20,6 +23,8 @@ final class UpdateEventOccurrenceAction
 {
     public function __construct(
         private readonly EventContentNormalizer $contentNormalizer,
+        private readonly EventScopeWriteLock $scopeLock,
+        private readonly EventLifecycleWorkflow $lifecycleWorkflow,
     ) {}
 
     /**
@@ -32,11 +37,12 @@ final class UpdateEventOccurrenceAction
     public function handle(EventOccurrence $occurrence, array $attributes): array
     {
         [$occurrence, $changes, $original] = DB::transaction(function () use ($occurrence, $attributes): array {
+            $resolved = $this->scopeLock->handle($occurrence);
+
             /** @var EventOccurrence $occurrence */
             $occurrence = $occurrence->newQuery()
                 ->withoutOwnerScope()
-                ->whereKey($occurrence->getKey())
-                ->lockForUpdate()
+                ->whereKey($resolved['occurrence_id'])
                 ->firstOrFail();
 
             $event = EventWriteGuard::findOrFail((string) $occurrence->getAttribute('event_id'));
@@ -111,6 +117,55 @@ final class UpdateEventOccurrenceAction
                 throw new InvalidArgumentException('Occurrence status must be a state name.');
             }
 
+            $allowed = array_replace($allowed, array_intersect_key([
+                'starts_at' => $startsAt,
+                'ends_at' => $endsAt,
+                'timezone' => $timezone,
+            ], $allowed));
+
+            if (app()->bound(EventChangeGuard::class)) {
+                app(EventChangeGuard::class)->assertChangeAllowed(
+                    'occurrence',
+                    (string) $occurrence->getKey(),
+                    (string) $occurrence->getAttribute('event_id'),
+                    $allowed,
+                );
+            }
+
+            $currentStatus = (string) $occurrence->status->getValue();
+            $scheduleChanged = $this->scheduleChanged($occurrence, $startsAt, $endsAt, $allowed['timezone'] ?? null);
+            $eventStatus = $event->getAttribute('status');
+            $eventStatusValue = is_object($eventStatus) && method_exists($eventStatus, 'getValue')
+                ? (string) $eventStatus->getValue()
+                : (string) $eventStatus;
+
+            if ($scheduleChanged && in_array($currentStatus, ['live', 'cancelled', 'completed', 'archived'], true)) {
+                throw new InvalidArgumentException('Live and terminal occurrences cannot be rescheduled through a direct update.');
+            }
+
+            $routeThroughLifecycle = $scheduleChanged && (
+                in_array($currentStatus, ['published', 'delayed', 'postponed', 'rescheduled'], true)
+                || ($currentStatus === 'scheduled' && $eventStatusValue !== 'draft')
+            );
+
+            if ($routeThroughLifecycle) {
+                if ($statusValue !== null && $statusValue !== $currentStatus) {
+                    throw new InvalidArgumentException('A reschedule cannot be combined with a direct status transition.');
+                }
+
+                $statusValue = null;
+                $this->lifecycleWorkflow->reschedule(
+                    'occurrence',
+                    (string) $occurrence->getKey(),
+                    $startsAt ?? throw new InvalidArgumentException('Occurrence start time is required.'),
+                    $endsAt,
+                    ['timezone' => $timezone],
+                );
+
+                unset($allowed['starts_at'], $allowed['ends_at'], $allowed['timezone']);
+                $occurrence->refresh();
+            }
+
             $occurrence->update($allowed);
 
             if ($statusValue !== null) {
@@ -120,10 +175,14 @@ final class UpdateEventOccurrenceAction
             $occurrence->refresh();
 
             $current = $occurrence->getAttributes();
+            $changedKeys = array_values(array_unique(array_merge(
+                array_keys($allowed),
+                $routeThroughLifecycle ? ['starts_at', 'ends_at', 'timezone', 'status'] : [],
+            )));
 
             $changes = [];
 
-            foreach ($allowed as $key => $newValue) {
+            foreach ($changedKeys as $key) {
                 $oldValue = $original[$key] ?? null;
                 $normalizedNewValue = $current[$key] ?? null;
 
@@ -136,7 +195,7 @@ final class UpdateEventOccurrenceAction
                 $changes['status'] = ['old' => $original['status'] ?? null, 'new' => $current['status'] ?? null];
             }
 
-            if (isset($changes['status'])) {
+            if (! $routeThroughLifecycle && isset($changes['status'])) {
                 $this->recordChange($occurrence, $original);
             }
 
@@ -183,6 +242,28 @@ final class UpdateEventOccurrenceAction
             oldValue: ['status' => $original['status'] ?? null],
             newValue: ['status' => $occurrence->status->getValue()],
         );
+    }
+
+    private function scheduleChanged(
+        EventOccurrence $occurrence,
+        mixed $startsAt,
+        mixed $endsAt,
+        ?string $timezone,
+    ): bool {
+        $currentStarts = $occurrence->starts_at;
+        $currentEnds = $occurrence->ends_at;
+
+        if (($currentStarts === null) !== ($startsAt === null)
+            || ($currentStarts?->getTimestamp() !== $startsAt?->getTimestamp())) {
+            return true;
+        }
+
+        if (($currentEnds === null) !== ($endsAt === null)
+            || ($currentEnds?->getTimestamp() !== $endsAt?->getTimestamp())) {
+            return true;
+        }
+
+        return $timezone !== null && (string) $occurrence->timezone !== $timezone;
     }
 
     private function transitionStatus(EventOccurrence $occurrence, string $statusValue): void

@@ -39,16 +39,20 @@ final class CloneVenuesScopeAction
             throw new InvalidArgumentException('Both clone scopes must exist in the current owner scope.');
         }
 
-        DB::transaction(function () use ($source, $target): void {
+        $publicOnly = $options['public_only'] ?? false;
+        $excluded = $publicOnly ? ['id', 'created_at', 'updated_at', 'metadata', 'notes'] : ['id', 'created_at', 'updated_at'];
+
+        DB::transaction(function () use ($source, $target, $publicOnly, $excluded): void {
             $locationIds = [];
 
             EventLocation::query()
                 ->where('event_id', $source->eventId)
                 ->where('event_occurrence_id', $source->occurrenceId)
                 ->where('event_session_id', $source->sessionId)
-                ->chunkById(200, function (iterable $locations) use ($target, &$locationIds): void {
+                ->when($publicOnly, static fn ($query) => $query->where('visibility', 'public'))
+                ->chunkById(200, function (iterable $locations) use ($target, &$locationIds, $excluded): void {
                     foreach ($locations as $location) {
-                        $replica = $location->replicate(['id', 'created_at', 'updated_at']);
+                        $replica = $location->replicate($excluded);
                         $replica->setAttribute('event_id', $target->eventId);
                         $replica->setAttribute('event_occurrence_id', $target->occurrenceId);
                         $replica->setAttribute('event_session_id', $target->sessionId);
@@ -61,9 +65,10 @@ final class CloneVenuesScopeAction
                 ->where('event_id', $source->eventId)
                 ->where('event_occurrence_id', $source->occurrenceId)
                 ->where('event_session_id', $source->sessionId)
-                ->chunkById(200, function (iterable $facilities) use ($target, $locationIds): void {
+                ->when($publicOnly, static fn ($query) => $query->where('visibility', 'public'))
+                ->chunkById(200, function (iterable $facilities) use ($target, $locationIds, $excluded): void {
                     foreach ($facilities as $facility) {
-                        $replica = $facility->replicate(['id', 'created_at', 'updated_at']);
+                        $replica = $facility->replicate($excluded);
                         $replica->setAttribute('event_id', $target->eventId);
                         $replica->setAttribute('event_occurrence_id', $target->occurrenceId);
                         $replica->setAttribute('event_session_id', $target->sessionId);

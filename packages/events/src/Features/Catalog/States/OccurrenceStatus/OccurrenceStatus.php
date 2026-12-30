@@ -50,6 +50,7 @@ abstract class OccurrenceStatus extends State
             ->allowTransition(Delayed::class, Published::class)
             ->allowTransition(Delayed::class, Live::class)
             ->allowTransition(Delayed::class, Archived::class)
+            ->allowTransition(Delayed::class, Postponed::class)
             ->allowTransition(Delayed::class, Rescheduled::class)
             ->allowTransition(Delayed::class, Cancelled::class)
             ->allowTransition(Postponed::class, Rescheduled::class)
@@ -59,8 +60,11 @@ abstract class OccurrenceStatus extends State
             ->allowTransition(Rescheduled::class, Scheduled::class)
             ->allowTransition(Rescheduled::class, Published::class)
             ->allowTransition(Rescheduled::class, Live::class)
+            ->allowTransition(Rescheduled::class, Delayed::class)
+            ->allowTransition(Rescheduled::class, Postponed::class)
             ->allowTransition(Rescheduled::class, Archived::class)
             ->allowTransition(Rescheduled::class, Cancelled::class)
+            ->allowTransition(Rescheduled::class, Completed::class)
             ->allowTransition(Cancelled::class, Archived::class)
             ->allowTransition(Completed::class, Archived::class);
     }

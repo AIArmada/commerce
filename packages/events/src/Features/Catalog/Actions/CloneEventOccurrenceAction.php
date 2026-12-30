@@ -50,7 +50,7 @@ final class CloneEventOccurrenceAction
                 'pricing_mode' => array_key_exists('pricing_mode', $options) ? $options['pricing_mode'] : $occurrence->pricing_mode,
                 'registration_mode' => array_key_exists('registration_mode', $options) ? $options['registration_mode'] : $occurrence->registration_mode,
                 'issue_passes_for_free' => array_key_exists('issue_passes_for_free', $options) ? $options['issue_passes_for_free'] : $occurrence->issue_passes_for_free,
-                'metadata' => $options['metadata'] ?? $occurrence->metadata,
+                'metadata' => array_key_exists('metadata', $options) ? $options['metadata'] : $occurrence->metadata,
             ]);
 
             $this->cloneContents->handle(
@@ -63,11 +63,15 @@ final class CloneEventOccurrenceAction
             );
 
             if ($cloneSessions) {
-                $occurrence->loadMissing('sessions');
+                $sessions = $occurrence->sessions();
+                if ($options['public_only'] ?? false) {
+                    $sessions->where('visibility', 'public')->whereIn('status', ['scheduled', 'published', 'delayed', 'rescheduled']);
+                }
 
-                foreach ($occurrence->sessions as $session) {
+                foreach ($sessions->get() as $session) {
                     $this->cloneSession->handle($session, [
-                        ...$options,
+                        ...array_intersect_key($options, array_flip(['relations', 'metadata', 'public_only', 'clone_children'])),
+                        'title' => ($options['public_only'] ?? false) ? $session->title : null,
                         'event_id' => $targetEvent->getKey(),
                         'event_occurrence_id' => $clone->getKey(),
                         'status' => 'scheduled',

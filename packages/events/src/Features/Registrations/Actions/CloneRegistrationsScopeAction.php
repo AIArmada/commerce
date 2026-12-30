@@ -25,6 +25,10 @@ final class CloneRegistrationsScopeAction
         string $targetScopeId,
         array $options = [],
     ): void {
+        if ($options['public_only'] ?? false) {
+            return;
+        }
+
         if ($sourceScopeType !== $targetScopeType) {
             throw new InvalidArgumentException('Registration questions can only be cloned between the same scope type.');
         }
