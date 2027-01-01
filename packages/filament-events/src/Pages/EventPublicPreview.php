@@ -9,7 +9,6 @@ use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\Events\Data\EventFormat;
 use AIArmada\Events\Features\Catalog\Models\Event;
-use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Platform\ModelResolver;
 use BackedEnum;
 use Filament\Facades\Filament;
@@ -163,7 +162,9 @@ final class EventPublicPreview extends Page
      */
     public function ticketEntries(): array
     {
-        if (! $this->event instanceof Event) {
+        $event = $this->event;
+
+        if (! $event instanceof Event) {
             return [];
         }
 
@@ -183,7 +184,7 @@ final class EventPublicPreview extends Page
                 $price = $ticket->getAttribute('price');
                 $currency = $ticket->getAttribute('currency');
                 $status = $ticket->getAttribute('status');
-                $status = $status instanceof BackedEnum ? $status->value : (string) $status;
+                $status = $status instanceof BackedEnum ? (string) $status->value : (string) $status;
 
                 $entries[$ticketId] = [
                     'name' => (string) $ticket->getAttribute('name'),
@@ -196,14 +197,10 @@ final class EventPublicPreview extends Page
             }
         };
 
-        $append($this->event->relationLoaded('ticketTypes') ? $this->event->ticketTypes : [], 'Event');
+        $append($event->relationLoaded('ticketTypes') ? $event->ticketTypes : [], 'Event');
 
-        if ($this->event->relationLoaded('occurrences')) {
-            foreach ($this->event->occurrences as $occurrence) {
-                if (! $occurrence instanceof EventOccurrence) {
-                    continue;
-                }
-
+        if ($event->relationLoaded('occurrences')) {
+            foreach ($event->occurrences as $occurrence) {
                 $occurrenceScope = (string) ($occurrence->getAttribute('title') ?? '');
                 $append($occurrence->relationLoaded('ticketTypes') ? $occurrence->ticketTypes : [], $occurrenceScope);
 
@@ -212,10 +209,6 @@ final class EventPublicPreview extends Page
                 }
 
                 foreach ($occurrence->sessions as $session) {
-                    if (! $session instanceof Model) {
-                        continue;
-                    }
-
                     $sessionScope = (string) ($session->getAttribute('title') ?? $occurrenceScope);
                     $append($session->relationLoaded('ticketTypes') ? $session->ticketTypes : [], $sessionScope);
                 }
