@@ -18,6 +18,7 @@ use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Locked;
+use Override;
 use UnitEnum;
 
 final class EventPublicPreview extends Page
@@ -99,7 +100,8 @@ final class EventPublicPreview extends Page
         return config('filament-events.navigation.group');
     }
 
-    public function infolist(Schema $schema): Schema
+    #[Override]
+    public function content(Schema $schema): Schema
     {
         return $schema
             ->record($this->event)
