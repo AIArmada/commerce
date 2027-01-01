@@ -156,10 +156,10 @@ Approval decisions and request updates are atomic. Only pending requests can be 
 The Event Public Preview page shows an event as the public would see it. Accessed via a link from the View Event page, at `events/public-preview/{eventId}`. Mounting without an id, with a malformed or unknown id, or with a cross-owner id aborts with 404 (missing, malformed, and cross-owner ids are indistinguishable, so the URL never leaks event existence). Displays:
 
 - Event details (title, summary, description, status, delivery_mode)
-- Occurrences
+- Publicly eligible occurrences
 - Speakers and organizers
-- Pinned updates and notices
-- Ticket types
+- Pinned public updates within their display window
+- Public tickets across event, occurrence, and session scopes with formatted prices
 
 Mounting and every later Livewire request re-check both the owner scope and
 the configured event model's `view` policy. A denied `view` ability aborts with
