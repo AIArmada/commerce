@@ -58,6 +58,17 @@ it('stamps a visible event at mount', function (): void {
         ->and($page->recordOwnerStamp)->toBeString();
 });
 
+it('renders mounted event details through the page content schema', function (): void {
+    $owner = previewOwner('Preview Render Owner');
+    $event = previewEvent($owner, 'render');
+    app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($owner));
+    $this->actingAs($owner);
+
+    Livewire::test(EventPublicPreview::class, ['eventId' => $event->getKey()])
+        ->assertSee('Event Details')
+        ->assertSee($event->title);
+});
+
 it('renders delivery modes from enum-cast event models in the preview', function (): void {
     $owner = previewOwner('Preview Format Owner');
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($owner));
@@ -67,7 +78,7 @@ it('renders delivery modes from enum-cast event models in the preview', function
     $page->mount(previewEvent($owner, 'format')->id);
     $page->event->mergeCasts(['delivery_mode' => EventFormat::class]);
 
-    $entry = $page->infolist(Schema::make($page))->getComponentByStatePath('delivery_mode');
+    $entry = $page->content(Schema::make($page))->getComponentByStatePath('delivery_mode');
     expect($entry)->toBeInstanceOf(TextEntry::class)
         ->and($entry->formatState($entry->getState()))->toBe('In Person')
         ->and($entry->formatState('online'))->toBe('Online')
