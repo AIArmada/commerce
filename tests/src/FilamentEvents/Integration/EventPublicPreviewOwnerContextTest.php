@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
+use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use AIArmada\Events\Data\EventFormat;
 use AIArmada\Events\Features\Catalog\Models\Event;
+use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
+use AIArmada\Events\Features\Catalog\Models\EventSession;
+use AIArmada\Events\Features\Changes\Models\EventUpdate;
 use AIArmada\FilamentEvents\Pages\EventPublicPreview;
 use Filament\Facades\Filament;
 use Filament\Infolists\Components\TextEntry;
@@ -236,4 +240,194 @@ it('clears the preview when view permission is revoked without an owner switch',
 
     expect($test->get('event'))->toBeNull()
         ->and($test->get('recordOwnerStamp'))->toBeNull();
+});
+
+it('renders only publicly eligible occurrences and pinned updates in the preview', function (): void {
+    $owner = previewOwner('Preview Public Parity Owner');
+    app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($owner));
+    $event = previewEvent($owner, 'public-parity');
+
+    OwnerContext::withOwner($owner, function () use ($event): void {
+        EventOccurrence::factory()->create([
+            'event_id' => (string) $event->getKey(),
+            'title' => 'Visible Preview Occurrence',
+            'status' => 'scheduled',
+            'visibility' => 'public',
+            'starts_at' => now()->addDay(),
+            'ends_at' => now()->addDay()->addHour(),
+        ]);
+        EventOccurrence::factory()->create([
+            'event_id' => (string) $event->getKey(),
+            'title' => 'Hidden Draft Preview Occurrence',
+            'status' => 'draft',
+            'visibility' => 'public',
+            'starts_at' => now()->addDay(),
+            'ends_at' => now()->addDay()->addHour(),
+        ]);
+        EventOccurrence::factory()->create([
+            'event_id' => (string) $event->getKey(),
+            'title' => 'Hidden Private Preview Occurrence',
+            'status' => 'scheduled',
+            'visibility' => 'private',
+            'starts_at' => now()->addDay(),
+            'ends_at' => now()->addDay()->addHour(),
+        ]);
+
+        EventUpdate::factory()->create([
+            'event_id' => (string) $event->getKey(),
+            'title' => 'Visible Preview Notice',
+            'message' => 'Visible pinned notice.',
+            'visibility' => 'public',
+            'is_pinned' => true,
+            'published_at' => now()->subHour(),
+        ]);
+        EventUpdate::factory()->create([
+            'event_id' => (string) $event->getKey(),
+            'title' => 'Hidden Internal Preview Notice',
+            'message' => 'Internal pinned notice.',
+            'visibility' => 'internal',
+            'is_pinned' => true,
+            'published_at' => now()->subHour(),
+        ]);
+        EventUpdate::factory()->create([
+            'event_id' => (string) $event->getKey(),
+            'title' => 'Hidden Unpublished Preview Notice',
+            'message' => 'Unpublished pinned notice.',
+            'visibility' => 'public',
+            'is_pinned' => true,
+            'published_at' => null,
+        ]);
+        EventUpdate::factory()->create([
+            'event_id' => (string) $event->getKey(),
+            'title' => 'Hidden Archived Preview Notice',
+            'message' => 'Archived pinned notice.',
+            'visibility' => 'public',
+            'is_pinned' => true,
+            'published_at' => now()->subDay(),
+            'archived_at' => now()->subHour(),
+        ]);
+        EventUpdate::factory()->create([
+            'event_id' => (string) $event->getKey(),
+            'title' => 'Hidden Future Preview Notice',
+            'message' => 'Future pinned notice.',
+            'visibility' => 'public',
+            'is_pinned' => true,
+            'published_at' => now()->subHour(),
+            'starts_showing_at' => now()->addDay(),
+        ]);
+        EventUpdate::factory()->create([
+            'event_id' => (string) $event->getKey(),
+            'title' => 'Hidden Expired Preview Notice',
+            'message' => 'Expired pinned notice.',
+            'visibility' => 'public',
+            'is_pinned' => true,
+            'published_at' => now()->subDay(),
+            'stops_showing_at' => now()->subMinute(),
+        ]);
+        EventUpdate::factory()->create([
+            'event_id' => (string) $event->getKey(),
+            'title' => 'Hidden Unpinned Preview Notice',
+            'message' => 'Unpinned notice.',
+            'visibility' => 'public',
+            'is_pinned' => false,
+            'published_at' => now()->subHour(),
+        ]);
+    });
+
+    $this->actingAs($owner);
+
+    $test = Livewire::test(EventPublicPreview::class, ['eventId' => $event->getKey()]);
+    $loadedEvent = $test->get('event');
+
+    expect($loadedEvent->occurrences->pluck('title')->all())->toContain('Visible Preview Occurrence')
+        ->not->toContain('Hidden Draft Preview Occurrence')
+        ->and($loadedEvent->updates->pluck('title')->all())->toContain('Visible Preview Notice')
+        ->and($loadedEvent->updates->pluck('title')->all())->not->toContain('Hidden Internal Preview Notice');
+
+    $test->assertSee('Visible Preview Occurrence')
+        ->assertDontSee('Hidden Draft Preview Occurrence')
+        ->assertDontSee('Hidden Private Preview Occurrence')
+        ->assertSee('Visible Preview Notice')
+        ->assertDontSee('Hidden Internal Preview Notice')
+        ->assertDontSee('Hidden Unpublished Preview Notice')
+        ->assertDontSee('Hidden Archived Preview Notice')
+        ->assertDontSee('Hidden Future Preview Notice')
+        ->assertDontSee('Hidden Expired Preview Notice')
+        ->assertDontSee('Hidden Unpinned Preview Notice');
+
+    $test->call('$refresh')
+        ->assertSee('Visible Preview Occurrence')
+        ->assertDontSee('Hidden Draft Preview Occurrence')
+        ->assertSee('Visible Preview Notice')
+        ->assertDontSee('Hidden Internal Preview Notice');
+});
+
+it('renders public event, occurrence and session tickets with formatted money in the preview', function (): void {
+    $owner = previewOwner('Preview Ticket Parity Owner');
+    app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($owner));
+    $event = previewEvent($owner, 'tickets');
+    $occurrence = null;
+
+    OwnerContext::withOwner($owner, function () use ($event, &$occurrence): void {
+        $occurrence = EventOccurrence::factory()->create([
+            'event_id' => (string) $event->getKey(),
+            'title' => 'Ticket Preview Occurrence',
+            'status' => 'scheduled',
+            'visibility' => 'public',
+            'starts_at' => now()->addDay(),
+            'ends_at' => now()->addDay()->addHour(),
+        ]);
+        $session = EventSession::query()->create([
+            'event_id' => (string) $event->getKey(),
+            'event_occurrence_id' => (string) $occurrence->getKey(),
+            'title' => 'Ticket Preview Session',
+            'slug' => 'ticket-preview-session',
+            'starts_at' => now()->addDay()->addHour(),
+            'ends_at' => now()->addDay()->addHours(2),
+            'status' => 'scheduled',
+            'visibility' => 'public',
+            'delivery_mode' => 'in_person',
+            'sort_order' => 1,
+        ]);
+
+        createEventTicketType($event, [
+            'name' => 'Event Admission Preview',
+            'price' => 1250,
+            'currency' => 'MYR',
+            'status' => 'active',
+            'visibility' => 'public',
+        ]);
+        createEventTicketType($occurrence, [
+            'name' => 'Occurrence Admission Preview',
+            'price' => 1500,
+            'currency' => 'MYR',
+            'status' => 'active',
+            'visibility' => 'public',
+        ]);
+        createEventTicketType($occurrence, [
+            'name' => 'Hidden Preview Ticket',
+            'price' => 9900,
+            'currency' => 'MYR',
+            'status' => 'active',
+            'visibility' => 'private',
+        ]);
+        createEventTicketType($session, [
+            'name' => 'Session Admission Preview',
+            'price' => 2000,
+            'currency' => 'MYR',
+            'status' => 'active',
+            'visibility' => 'public',
+        ]);
+    });
+
+    $this->actingAs($owner);
+
+    Livewire::test(EventPublicPreview::class, ['eventId' => $event->getKey()])
+        ->assertSee('Event Admission Preview')
+        ->assertSee('Occurrence Admission Preview')
+        ->assertSee('Session Admission Preview')
+        ->assertSee(MoneyFormatter::formatMinor(1250, 'MYR'))
+        ->assertSee(MoneyFormatter::formatMinor(1500, 'MYR'))
+        ->assertSee(MoneyFormatter::formatMinor(2000, 'MYR'))
+        ->assertDontSee('Hidden Preview Ticket');
 });
